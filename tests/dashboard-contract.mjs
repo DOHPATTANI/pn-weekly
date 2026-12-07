@@ -35,3 +35,21 @@ test('date and workspace guards reject malformed data before replacement',()=>{
  assert(A.isValidISODate('2028-02-29'));assert.throws(()=>A.validateLoadedWorkspace({loadedScope:{}}),/โครงสร้าง/);assert.throws(()=>A.validateBackup(null),/รูปแบบ/);
  assert.throws(()=>A.validateFinancialAmounts({contractValue:100,actualCost:101}),/ไม่เกิน/);assert.throws(()=>A.validateFinancialAmounts({actualCost:-1}),/ไม่ติดลบ/);assert.doesNotThrow(()=>A.validateFinancialAmounts({contractValue:100,actualCost:100}));assert.doesNotThrow(()=>A.validateFinancialAmounts({contractValue:'',actualCost:''}));
 });
+test('clean path router resolves GitHub Pages subpath and root paths deterministically',()=>{
+ assert.equal(A.detectBasePath('/pn-weekly/dashboard'),'/pn-weekly');
+ assert.equal(A.detectBasePath('/weekly'), '');
+ assert.equal(A.viewToPath('assetHistory','/pn-weekly'),'/pn-weekly/asset-history');
+ assert.equal(A.viewToPath('projects',''),'/projects');
+ assert.equal(A.pathToView('/pn-weekly/p301','/pn-weekly'),'p301');
+ assert.equal(A.pathToView('/pn-weekly/asset-history/','/pn-weekly'),'assetHistory');
+ assert.equal(A.pathToView('/unknown-route',''),'dashboard');
+});
+test('extended live-data selectors summarize budgets and sub-pages without mutation',()=>{
+ const state={contractors:[{id:'c1'}],supervisors:[{id:'s1'}],workCodes:[{id:'wc1'}],budgetAccounts:[{id:'b1'}],settings:{roadSections:[{routeNumber:'42',controlSection:'0100'}]},reports:[],contractRegistry:[]};
+ const records=[{id:'r1',projectId:'p1',year:2569,funding:'DOH',contractValue:5000000,actualCost:3000000,payment:'เบิกจ่ายแล้ว',finalPaymentDate:'2026-08-01'},{id:'r2',projectId:'p2',year:2569,funding:'DOH',contractValue:5000000,actualCost:1000000}];
+ const budget=A.selectScopeBudgetSummary(state,records,[row('p1',100,'เบิกจ่ายแล้ว'),row('p2',40)]);
+ assert.equal(budget.totalValue,10000000);assert.equal(budget.actualCost,4000000);assert.equal(budget.remaining,6000000);assert.equal(budget.disbursePct,40);assert.equal(budget.completed,1);
+ assert.equal(A.selectReportsReferenceMetrics([{id:'r1',locked:true},{id:'r2',locked:false,modifiedAt:'2026-09-01'}])[1].value,'1 รอบ');
+ assert.equal(A.selectCatalogReferenceMetrics(state)[0].value,'1 ราย');
+ assert.equal(A.selectManagementReferenceMetrics({openIssues:3,reviewedIssues:7,importCount:2,auditCount:9})[1].value,'7 รายการ');
+});

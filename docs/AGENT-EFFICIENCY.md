@@ -24,6 +24,7 @@ Stage audit/plan/data/ui/performance/security/qa/release เป็น checklist 
 
 ## ลำดับประหยัดที่ยังตรวจสอบได้
 
+- **ใช้ [AI-ENTRY-MAP.md](./AI-ENTRY-MAP.md) เป็นทางเข้าแรกเสมอ:** ระบุ URL Path / หน้า / PWA / CSS ที่ต้องแก้แล้วเปิดเฉพาะไฟล์ของส่วนนั้น + targeted test แทนการสแกนโค้ดทั้งโปรเจกต์
 - อ่านกฎครบครั้งแรกใน task; ถ้าไม่เปลี่ยนอย่าดึงเนื้อหาเดิมซ้ำใน context เดิม ใช้ skill ที่ตรงงานและอ่าน reference เฉพาะจำเป็น
 - ก่อนแบ่งงานกำหนด files owned, dependencies, acceptance และคำสั่งตรวจ ห้ามหลายตัวเขียนไฟล์เดียวพร้อมกัน; reviewer อ่านอย่างเดียว
 - ระหว่างพัฒนาใช้ syntax/source consistency และ test ที่เกี่ยวข้อง เก็บ full logs ใน work/ ส่งกลับ exit/result/error excerpt สั้น

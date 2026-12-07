@@ -1,1032 +1,1783 @@
-/* 2026-10-30 owner reference. Operational screen geometry only. */
-:root{
- --ref-forest:#0a2e23;--ref-gold:#e4b84a;--ref-paper:#fff;--ref-page:#f3f6f3;
- --ref-line:#dbe4df;--ref-ink:#0d281e;--ref-muted:#526b62;
- --ref-shadow:0 1px 3px rgb(10 46 35 / 4%),0 6px 18px -4px rgb(10 46 35 / 6%);
- --ref-header:56px;--ref-radius:12px;
- --ref-route:#135c47;
+/* PLANNET DOH v27.4 — 100% Reference Executive Glass UI Layer (Emerald Dark Default + Light/Ocean/Slate) */
+/* Official print outputs (.main-report, .p301-accessible, .report-preview, .p301-paper) stay completely unaffected. */
+
+:root {
+ --bg-app: #f2f5f3;
+ --bg-card: #ffffff;
+ --bg-elevated: #edf3f0;
+ --bg-sidebar: #0d2b24;
+ --bg-sidebar-end: #031c22;
+ --bg-sidebar-hover: rgba(255, 255, 255, 0.08);
+ --bg-sidebar-active: linear-gradient(90deg, #98701e80, #d5ad4d15);
+ --text-primary: #0f172a;
+ --text-secondary: #475569;
+ --text-muted: #64748b;
+ --text-sidebar: #d1fae5;
+ --text-sidebar-muted: #93c5ba;
+ --border-subtle: #d4dfda;
+ --brand-primary: #146451;
+ --brand-primary-hover: #0d4a3b;
+ --brand-accent: #a77a29;
+ --brand-soft: #ecfdf5;
+ --brand-soft-text: #065f46;
+ --focus-ring: rgba(20, 100, 81, 0.35);
+ --glass-accent: #e7c681;
+ --glass-hero: #092f32;
+ --glass-hero-end: #174c43;
+ --btn-gold-from: #f2d18a;
+ --btn-gold-to: #b98832;
+ --btn-gold-text: #142329;
+ --card-bg-css: color-mix(in srgb, var(--bg-card) 94%, transparent);
+ --card-border-css: color-mix(in srgb, var(--border-subtle) 85%, var(--brand-primary));
+ --card-shadow-css: 0 5px 18px rgba(16, 45, 36, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+ --ref-page: var(--bg-app);
+ --ref-card: var(--bg-card);
+ --ref-forest: var(--glass-hero);
+ --ref-gold: var(--glass-accent);
+ --ref-ink: var(--text-primary);
+ --ref-muted: var(--text-muted);
+ --ref-line: var(--border-subtle);
+ --ui-page: var(--bg-app);
+ --ui-surface: var(--bg-card);
+ --ui-surface-muted: var(--bg-elevated);
+ --ui-ink: var(--text-primary);
+ --ui-ink-muted: var(--text-secondary);
+ --ui-line: var(--border-subtle);
 }
-@media screen and (max-width:640px){
- #app.highways-ui[data-screen=weekly] table.mobile-records>tbody>tr>td{padding:4px 0!important}
- #app.highways-ui[data-screen=weekly] table.mobile-records>tbody>tr{gap:8px;align-content:start}
- #app.highways-ui .reference-road-segment{min-height:44px}
+
+html[data-ui-theme="ocean"] {
+ --bg-app: #f1f5f9;
+ --bg-card: #ffffff;
+ --bg-elevated: #e8eef5;
+ --bg-sidebar: #0f172a;
+ --bg-sidebar-end: #0a1428;
+ --bg-sidebar-active: linear-gradient(90deg, rgba(56, 189, 248, 0.25), rgba(56, 189, 248, 0.05));
+ --text-sidebar: #e2e8f0;
+ --text-sidebar-muted: #94a3b8;
+ --border-subtle: #cbd5e1;
+ --brand-primary: #1d4ed8;
+ --brand-primary-hover: #1e40af;
+ --brand-accent: #0284c7;
+ --brand-soft: #eff6ff;
+ --brand-soft-text: #1e40af;
+ --focus-ring: rgba(29, 78, 216, 0.35);
+ --glass-accent: #a8d3ff;
+ --glass-hero: #142b4d;
+ --glass-hero-end: #23466d;
 }
-@media screen{
- /* Resolve previous cascade variants at the shared reference owner. */
- .highways-shell{background:var(--ref-page)!important;background-image:none!important}
- html[data-ui-mode=dark] .highways-shell{background:var(--ui-page)!important}
- html[data-ui-mode=light] .highways-shell .sidebar nav button.active{background:#e7f2ec!important;color:#10553d!important}
- html[data-ui-mode=light] .highways-shell .sidebar .nav-caption{color:var(--ref-muted)!important}
- .highways-shell #app-sidebar .sidebar-toggle{top:12px!important;right:14px!important;transform:none!important;width:30px!important;height:30px!important}
- .highways-shell .sidebar-management{margin-top:0}
- .highways-shell .sidebar-connection{flex:none}
- #institutional-scope select{appearance:auto!important;background:var(--ref-forest)!important;color:white!important;border:0!important;border-radius:4px!important;min-height:34px!important;padding-right:4px!important}
- .highways-shell .topbar .page-context>.field{white-space:nowrap;min-width:0;flex:none;width:auto}
- .highways-shell .topbar .page-context>.field select{min-width:220px;width:auto}
- body.highways-shell:has(#app[data-screen]) .topbar .page-primary-actions:not(:empty){display:flex!important}
- .highways-shell .topbar [hidden]{display:none!important}
- #app.highways-ui[data-screen] .weekly-bento-card,#app.highways-ui[data-screen] .budget-summary-card{background:var(--ui-control-bg,white)!important;border:1px solid var(--ref-line)!important;border-top:3px solid var(--bento-accent,var(--green))!important;box-shadow:var(--ref-shadow)!important;border-radius:12px!important;min-height:126px;padding:16px!important}
- #app.highways-ui[data-screen] .weekly-bento-card.active,#app.highways-ui[data-screen] .budget-summary-card.active{outline:2px solid var(--green);outline-offset:1px}
- #app.highways-ui[data-screen=dashboard] .dash-v25-hero-card .hname{font-size:30px!important;line-height:1.3!important}
- #app.highways-ui[data-screen=dashboard] .dash-v25-hero-card .hweek{font-size:12px!important;line-height:1.6}
- #app.highways-ui[data-screen=dashboard] .dash-v25-card.pipe .pbar{display:none}
- #app.highways-ui[data-screen=dashboard] .dash-v25-card{min-height:0;padding:20px!important}
- #app.highways-ui[data-screen=dashboard] .dash-v25-card.pipe{padding-bottom:16px!important}
- #app.highways-ui[data-screen=dashboard] .dash-visual-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
- #app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card{background:var(--ui-control-bg,white)!important;border-color:var(--ref-line);border-top-color:var(--green)}
- #app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card.k2{border-top-color:#00af80}
- #app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card.k3{border-top-color:#3264ed}
- #app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card.k4{border-top-color:#e5385f}
- #app.highways-ui[data-screen=dashboard] .pill-box{background:var(--ui-control-bg,white)!important;border-color:var(--ref-line);border-top-color:var(--ref-gold)}
- #app.highways-ui[data-screen=dashboard] .pill-box.p1{border-top-color:#177245}
- #app.highways-ui[data-screen=dashboard] .pill-box.p3{border-top-color:#1455aa}
- #app.highways-ui[data-screen=dashboard] .pill-box.p4{border-top-color:#e22222}
- #app.highways-ui[data-screen=dashboard] .pill-box.p5{border-top-color:#64748b}
- html[data-ui-mode=light] .highways-shell{background:var(--ref-page)}
- .institutional-header{position:fixed;inset:0 0 auto;z-index:130;min-height:var(--ref-header);display:flex;align-items:center;gap:20px;padding:10px 24px;background:var(--ref-forest);border-bottom:1px solid var(--ref-gold);color:white;box-shadow:0 2px 6px rgb(10 46 35 / 12%)}
- .institutional-header .brand{display:flex;align-items:center;gap:12px;padding:0;margin:0;border:0;background:none;box-shadow:none;min-width:0;color:white;letter-spacing:0;font-size:17px;line-height:1.3}
- .institutional-header .logo{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:1px solid var(--ref-gold);border-radius:11px;font-size:20px;flex:none;background:#104d3a}
- .institutional-header .logo span{color:var(--ref-gold)}
- .institutional-header .logo img{width:100%;height:100%;object-fit:contain}
- .institutional-header .brand-details{display:block!important}
- .institutional-header .brand small{display:block;color:#c6e1d5;font-size:11px;line-height:1.6;font-weight:400}
- #institutional-scope{margin-left:auto;min-width:0}
- #institutional-scope .period-control{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
- #institutional-scope .field{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:8px!important;margin:0!important;padding:3px 10px;min-width:0!important;width:auto!important;flex:none!important;border:1px solid #28705a;border-radius:7px;color:#c6e1d5;font-size:11px;white-space:nowrap}
- #institutional-scope select{width:auto!important;min-width:72px!important;max-width:190px;box-sizing:border-box;flex:none;background:var(--ref-forest);color:white;border:0;box-shadow:none;height:34px;padding:4px 22px 4px 4px;font-size:12px;font-weight:600}
- #institutional-scope option{background:var(--ref-forest);color:white}
- .institutional-help{border:1px solid #28705a;background:#164f3e;color:#e5f3eb;border-radius:7px;min-height:40px;padding:8px 12px;font-size:12px;white-space:nowrap}
- .highways-shell .sidebar{top:var(--ref-header)!important;height:calc(100dvh - var(--ref-header));padding:18px 14px 12px!important;overflow-y:auto;border-right:1px solid var(--ref-line);box-shadow:none}
- html[data-ui-mode=light] .highways-shell .sidebar{background:var(--ref-paper)!important;color:var(--ref-ink)}
- .sidebar-section-title{padding:0 10px 16px;font-size:12px;font-weight:600;border-bottom:1px solid var(--ref-line);margin-bottom:12px}
- .sidebar-section-title small{display:block;font-size:10px;font-weight:400;color:var(--ref-muted);margin-top:3px}
- .highways-shell .sidebar .sidebar-toggle{position:absolute;right:14px;top:12px;left:auto;transform:none;width:30px;height:30px;min-height:30px;border:0;border-radius:6px;background:transparent;color:var(--ref-muted);box-shadow:none}
- .highways-shell .sidebar.is-collapsed{padding-top:56px!important}
- .highways-shell .sidebar.is-collapsed .sidebar-toggle{right:22px}
- .highways-shell .sidebar .nav-caption{font-size:10px;color:var(--ref-muted);letter-spacing:0;margin:16px 10px 8px}
- .highways-shell .sidebar nav button{padding:10px 11px;min-height:40px;margin-bottom:4px;gap:10px;border:0;border-left:3px solid transparent;border-radius:7px;font-size:12px;line-height:1.4}
- html[data-ui-mode=light] .highways-shell .sidebar nav button{color:#334b42;background:transparent}
- html[data-ui-mode=light] .highways-shell .sidebar nav button:hover{background:#f0f6f2;color:#145d47}
- html[data-ui-mode=light] .highways-shell .sidebar nav button.active{background:#e7f2ec;color:#10553d;border-left-color:#145d47;font-weight:600}
- .highways-shell .sidebar .nav-text{font-size:12px}
- .highways-shell .sidebar .nav-icon{width:17px;height:17px;flex:none}
- .highways-shell .sidebar .badge{background:#e8f3ee;color:#145d47;font-size:10px}
- .highways-shell .sidebar .sidebar-utility-row{display:flex;flex-direction:column;align-items:stretch;gap:0}
- .highways-shell .sidebar .sidebar-quality{width:100%}
- .highways-shell .sidebar .sidebar-quality::after{content:'ตรวจข้อมูล';font-size:12px}
- .highways-shell .sidebar.is-collapsed .sidebar-quality::after{display:none}
- .highways-shell .sidebar-connection{margin-top:auto;padding:14px 10px 4px;border-top:1px solid var(--ref-line);color:var(--ref-muted);font-size:10px}
- .highways-shell .release-label{font-size:9px;color:var(--ref-muted);padding:4px 10px}
- .highways-shell main{padding-top:calc(var(--ref-header) + 24px)}
- .highways-shell .topbar{position:relative!important;top:auto!important;z-index:75;height:auto;min-height:88px;margin:0 24px;padding:18px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 20px;border:1px solid var(--ref-line);border-radius:var(--ref-radius);box-shadow:var(--ref-shadow);backdrop-filter:none}
- html[data-ui-mode=light] .highways-shell .topbar{background:white}
- .highways-shell .topbar .breadcrumb{display:block;min-width:0}
- .highways-shell #crumb{font:600 24px/1.4 'Kanit','IBM Plex Sans Thai',Tahoma,sans-serif;letter-spacing:-.4px;margin:0;padding:0;border:0;background:none;color:var(--ui-control-ink,var(--ref-ink));box-shadow:none;border-radius:0}
- .highways-shell #crumb::before,.highways-shell #crumb::after{display:none}
- #page-description{font-size:12px;color:var(--ref-muted);line-height:1.6;margin:4px 0 0}
- #page-description:empty{display:none}
- .highways-shell .topbar .executive-eyebrow,.highways-shell .topbar .top-actions{display:none}
- .highways-shell .topbar .page-primary-actions{display:flex!important;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0;min-width:0}
- .highways-shell .topbar .operational-dock{display:flex;flex-direction:row;position:static!important;inset:auto;gap:8px;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;min-height:0;flex:none;width:auto}
- .highways-shell .topbar .operational-dock:empty,.highways-shell .page-primary-actions:empty{display:none!important}
- .highways-shell .page-context{grid-row:2;grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-top:14px;border-top:1px solid var(--ref-line)}
- .highways-shell .page-context[hidden]{display:none}
- .highways-shell .page-context>.field{display:inline-flex;flex-direction:row;align-items:center;gap:10px;font-size:12px;margin:0}
- .highways-shell .page-context select{height:40px;max-width:320px;padding:8px 12px;border:1px solid var(--ref-line);border-radius:7px;background:var(--ui-control-bg,white);color:inherit}
- .highways-shell .page-context .weekly-batch-tools{margin-left:auto}
- .highways-shell .page-context .week-management{margin:0;display:flex;gap:8px}
- .highways-shell .save-status-bar:has(#save-status:empty){display:none}
- .highways-shell #app.highways-ui{padding:20px 24px 32px!important;max-width:none;min-height:calc(100vh - 220px)}
- #app.highways-ui:has(>.operational-dock){padding-top:0!important}
- #app.highways-ui>.operational-dock{margin-top:0!important;margin-bottom:20px;border:1px solid var(--ref-line);border-top:0;border-radius:0 0 12px 12px;box-shadow:var(--ref-shadow)}
- #app.highways-ui>.page-heading,.highways-ui .dash-v25-header-bar{display:none!important}
- .highways-shell .topbar .btn,#app.highways-ui .btn{min-height:38px;border-radius:7px;font-size:12px;font-weight:500;padding:8px 12px}
- .highways-shell :is(.topbar,#app) .btn.primary{background:#145d47;border-color:#145d47;color:white;box-shadow:0 2px 4px rgb(10 46 35 / 12%)}
- .highways-shell :is(.institutional-header,.topbar,#app) :is(button,a,select,input):focus-visible{outline:3px solid var(--ref-gold);outline-offset:3px}
- #app.highways-ui :is(.card,.table-card,.registry-panel,.archive-panel){border-radius:var(--ref-radius);box-shadow:var(--ref-shadow)}
- #app.highways-ui :is(.registry-controls,.weekly-controls){padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;margin-bottom:20px;gap:16px!important}
- #app.highways-ui :is(.weekly-summary,.registry-bento-summary,.register-summary){gap:16px!important}
- #app.highways-ui .p301-controls{padding:0!important;border:0;box-shadow:none;background:none}
- #app.highways-ui .p301-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:0 0 20px!important}
- #app.highways-ui .p301-stat{padding:20px;border-radius:12px!important;box-shadow:var(--ref-shadow);min-height:120px}
- #app.highways-ui .p301-stat>span{font-size:13px;font-weight:500}
- #app.highways-ui .p301-stat>strong{font-size:28px;font-variant-numeric:tabular-nums}
- #app.highways-ui .p301-register{padding:0!important;overflow:visible}
- #app.highways-ui .table-density{display:flex;align-items:center;gap:10px 12px!important;padding:12px 16px!important;min-height:64px;border:0;border-bottom:1px solid var(--ref-line);border-radius:12px 12px 0 0;box-shadow:none}
- #app.highways-ui .table-density .search-field{flex:1 1 300px;max-width:560px}
- #app.highways-ui .table-density>.selection-toolbar{margin-left:auto!important;display:flex;align-items:center;gap:8px}
- #app.highways-ui .table-density>label{margin:0!important;flex:none;white-space:nowrap}
- #app.highways-ui :is(.operational-table,.dash-v25-clean-table) th{font-size:12px;font-weight:600;text-align:left;line-height:1.6;padding:12px 14px}
- #app.highways-ui :is(.operational-table,.dash-v25-clean-table) td{font-size:13px;line-height:1.65;padding:12px 14px;font-variant-numeric:tabular-nums}
- #app.highways-ui .operational-table.sticky-head-docked>thead{visibility:hidden}
- html[data-ui-mode=light] #app.highways-ui :is(.operational-table,.dash-v25-clean-table) th{background:#f4f9f6;color:#164c39;border-bottom:1px solid var(--ref-line)}
- #app.highways-ui .operational-table .sub{font-size:11px;line-height:1.6;margin-top:4px}
- #app.highways-ui .operational-table .sort-head{gap:8px}
- #app.highways-ui .catalog-tabs{padding:12px!important;gap:8px!important}
- #app.highways-ui .catalog-group-label{font-size:10px;font-weight:600;line-height:1.4}
- #app.highways-ui .notice{padding:12px 16px;border-radius:10px;font-size:12px;line-height:1.6}
- #app.highways-ui .dashboard-shell{max-width:none;padding:0;gap:20px}
- #app.highways-ui .dash-v25-filter{display:grid;grid-template-columns:minmax(160px,210px) minmax(240px,1fr) auto auto;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--ref-line);box-shadow:none;border-radius:12px;margin-bottom:16px}
- #app.highways-ui .dash-v25-filter>#category-filter{grid-column:1;grid-row:1;min-width:0;height:40px}
- #app.highways-ui .dash-v25-filter>label.search{grid-column:2;grid-row:1;min-width:0;max-width:none;border:0;padding:0}
- #app.highways-ui .dash-v25-filter>.dash-create-btn{grid-column:3;grid-row:1;white-space:nowrap}
- #app.highways-ui .dash-v25-filter .search-field{width:100%;max-width:none}
- #app.highways-ui .dash-reference-tools{grid-column:4;grid-row:1;min-width:0;margin:0;text-align:right}
- #app.highways-ui .dash-reference-tools>summary{white-space:nowrap}
- #app.highways-ui .dash-reference-tools[open]{grid-column:1/-1;grid-row:2;position:relative;z-index:80;width:100%;text-align:left}
- #app.highways-ui .dash-reference-tools[open]>summary{display:flex;width:max-content;margin-left:auto}
- #app.highways-ui .dash-reference-tools-panel{width:100%;box-sizing:border-box}
- #app.highways-ui .dash-v25-hero-card{min-height:160px;padding:26px 30px;border-radius:16px;background:linear-gradient(110deg,#082d22,#145d47);border:1px solid #b7985070;box-shadow:0 8px 20px -8px #082d2240;margin:0 0 20px}
- #app.highways-ui .dash-v25-hero-card::before{height:4px;background:var(--ref-gold)}
- #app.highways-ui .dash-v25-hero-card .hname{font-size:30px;line-height:1.3;margin:10px 0 8px}
- #app.highways-ui .dash-v25-hero-card .hscore{font-size:25px}
- #app.highways-ui .dash-v25-hero-card .hbadge{font-size:12px;background:var(--ref-gold);color:#082d22}
- #app.highways-ui .dash-v25-hero-card .hweek,#app.highways-ui .dash-v25-hero-card .hsub{font-size:12px}
- #app.highways-ui .dash-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:20px}
- #app.highways-ui .dash-v25-kpi-card{min-height:158px;padding:20px;border-radius:13px;border:1px solid var(--ref-line);border-top:3px solid var(--green);box-shadow:var(--ref-shadow);text-align:left;background:var(--ui-control-bg,white)}
- #app.highways-ui .dash-v25-kpi-card.k2{border-top-color:#00af80}
- #app.highways-ui .dash-v25-kpi-card.k3{border-top-color:#3264ed}
- #app.highways-ui .dash-v25-kpi-card.k4{border-top-color:#e5385f}
- #app.highways-ui .dash-v25-kpi-card h4{font-size:12px;font-weight:500;color:var(--ref-muted);margin:0 0 10px}
- #app.highways-ui .dash-v25-kpi-card .v{font-size:29px;line-height:1.25;font-weight:700}
- #app.highways-ui .dash-v25-kpi-card .s{font-size:11px;margin-top:5px}
- #app.highways-ui .dash-visual-grid{gap:20px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);margin-bottom:20px}
- #app.highways-ui .dash-visual-grid>.pipe{grid-column:1/-1}
- #app.highways-ui .dash-v25-card{border:1px solid var(--ref-line);border-radius:13px;padding:20px;box-shadow:var(--ref-shadow)}
- #app.highways-ui .dash-v25-card h3{font-size:14px;font-weight:600}
- #app.highways-ui .pipe .pbar{display:none}
- #app.highways-ui .pipe .pills{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:16px}
- #app.highways-ui .pill-box{padding:12px;border-radius:9px;min-height:84px;background:var(--ui-control-bg,white);text-align:left;box-shadow:none;border:1px solid var(--ref-line);border-top:2px solid var(--ref-gold)}
- #app.highways-ui .pill-box>span{font-size:11px;display:block}
- #app.highways-ui .pill-box>b{font-size:16px;display:block;margin:4px 0}
- #app.highways-ui .dash-table-grid{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px}
- #app.highways-ui .dash-v25-clean-table{min-width:580px}
- #app.highways-ui .dash-v25-card.table-card,#app.highways-ui .dash-v25-card.mini{padding:16px}
- #app.highways-ui .dash-v25-card .chips{gap:6px;flex-wrap:wrap}
- #app.highways-ui .dash-v25-card .chip{font-size:11px;padding:6px 8px}
- #app.highways-ui .dash-pending{border-top:2px solid #e5385f}
- .highways-shell main>footer{padding:12px 24px;color:var(--ref-muted);font-size:10px}
- /* Refine to the compact proportions in the supplied PLANNET DOH screen. */
- .institutional-header{min-height:var(--ref-header);padding:6px 18px;gap:14px}
- .institutional-header .logo{width:34px;height:34px;font-size:17px;border-radius:9px}
- .institutional-header .brand{font-size:15px;gap:10px}
- .institutional-header .brand small{font-size:10px}
- .institutional-help{min-height:34px;padding:6px 10px;font-size:11px}
- #institutional-scope .field{padding:1px 8px;font-size:10px}
- #institutional-scope select{height:30px;font-size:11px}
- .highways-shell main{padding-top:calc(var(--ref-header) + 24px)}
- .highways-shell .topbar:has(.page-context:not(:empty)){min-height:72px;padding:12px 20px}
- .highways-shell .page-context{padding-top:9px;gap:9px}
- .highways-shell .page-context select{height:36px}
- #app.highways-ui{padding-top:16px!important}
- #app.highways-ui .catalog-tabs{padding:6px!important}
- #app.highways-ui .catalog-tabs .btn{min-height:34px;padding:6px 10px}
- #app.highways-ui .basic-data{margin-top:12px}
- .highways-shell main:has(>.topbar[data-screen=dashboard]){padding-top:calc(var(--ref-header) + 12px)}
- .highways-shell main:has(>.topbar[data-screen=dashboard])>.topbar{display:none!important}
- .highways-shell main:has(>.topbar[data-screen=dashboard])>#app.highways-ui{padding:0 24px 24px!important}
- #app.highways-ui .dashboard-shell{gap:14px}
- #app.highways-ui .dash-v25-filter{height:48px;min-height:48px;margin-bottom:12px;padding:5px 12px}
- #app.highways-ui .dash-v25-filter>#category-filter{height:34px}
- #app.highways-ui .dash-v25-hero-card{height:120px;min-height:120px;padding:14px 22px;margin-bottom:12px;border-radius:12px}
- #app.highways-ui .dash-v25-hero-card .hname{font-size:24px;margin:4px 0}
- #app.highways-ui .dash-v25-hero-card .hscore{font-size:20px}
- #app.highways-ui .dash-kpis{gap:12px;margin-bottom:12px}
- #app.highways-ui .dash-v25-kpi-card{height:122px;min-height:122px;padding:12px;border-radius:10px}
- #app.highways-ui .dash-v25-kpi-card h4{margin-bottom:6px}
- #app.highways-ui .dash-v25-kpi-card .v{font-size:24px}
- #app.highways-ui .dash-v25-kpi-card .s{margin-top:3px;font-size:10px}
- #app.highways-ui .dash-visual-grid{gap:12px;margin-bottom:12px}
- #app.highways-ui .dash-v25-card{padding:12px;border-radius:10px}
- #app.highways-ui .dash-pipeline-card{height:116px;min-height:116px;gap:0;padding:12px 14px;margin:0 0 12px;border:1px solid var(--ref-line);border-radius:10px;box-shadow:var(--ref-shadow);overflow:hidden}
- #app.highways-ui .dash-pipeline-header{align-items:center;margin:0 0 8px;gap:8px}
- #app.highways-ui .dash-pipeline-header h2{font-size:13px;line-height:1.3}
- #app.highways-ui .dash-pipeline-header>span{font-size:10px;color:var(--ref-muted)}
- #app.highways-ui .dash-pipeline-card .pipeline-bar-track{height:5px;margin-bottom:8px;border-radius:5px;background:#e7eee9}
- #app.highways-ui .dash-pipeline-card .pipeline-stages{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
- #app.highways-ui .dash-pipeline-card .pipeline-stage{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:2px 8px;min-width:0;height:58px;min-height:58px;padding:7px 9px;border:1px solid var(--ref-line);border-top:2px solid var(--ref-gold);border-radius:7px;background:#fff;text-align:left}
- #app.highways-ui .dash-pipeline-card .pipeline-stage.ongoing{border-top-color:#c58106}
- #app.highways-ui .dash-pipeline-card .pipeline-stage.deliver{border-top-color:#13804d}
- #app.highways-ui .dash-pipeline-card .pipeline-stage.pay{border-top-color:#2463c9}
- #app.highways-ui .dash-pipeline-card .pipeline-stage.paid{border-top-color:#00a97a}
- #app.highways-ui .dash-pipeline-card .pipeline-stage.expired{border-top-color:#dc354b}
- #app.highways-ui .dash-pipeline-card .pipeline-stage .stage-label{grid-column:1/2;grid-row:1;font-size:10px;line-height:1.3;margin:0;white-space:nowrap}
- #app.highways-ui .dash-pipeline-card .pipeline-stage .stage-val{grid-column:1;grid-row:2;gap:3px}
- #app.highways-ui .dash-pipeline-card .pipeline-stage .stage-val strong{font-size:14px;line-height:1.2}
- #app.highways-ui .dash-pipeline-card .pipeline-stage .stage-val{font-size:9px}
- #app.highways-ui .dash-pipeline-card .pipeline-stage .stage-badge{grid-column:2;grid-row:1;font-size:8px;padding:2px 5px}
- #app.highways-ui .dash-pipeline-card .pipeline-stage .stage-mini-track{grid-column:2;grid-row:2;width:42px;height:4px;margin:0}
- #app.highways-ui .dash-v25-card.table-card,#app.highways-ui .dash-v25-card.mini{padding:12px}
- #app.highways-ui .dash-table-grid{gap:14px}
- #app.highways-ui .dash-visual-grid>.route,#app.highways-ui .dash-visual-grid>.donut-card{height:174px;min-height:174px;overflow:hidden}
- #app.highways-ui .dash-budget-progress .budget-chart-container{height:112px;min-height:112px}
- #app.highways-ui .dash-pending>h2{margin-bottom:6px}
- #app.highways-ui .dash-pending>.sub{margin:0 0 8px;font-size:10px}
- #app.highways-ui .dash-table-grid .table-foot{padding-top:6px}
- #app.highways-ui .reference-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 16px}
- #app.highways-ui .reference-metric{display:flex;flex-direction:column;justify-content:space-between;gap:5px;min-width:0;min-height:112px;padding:15px 17px;border:1px solid var(--ref-line);border-top:3px solid #145d47;border-radius:11px;background:white;box-shadow:var(--ref-shadow)}
- #app.highways-ui .reference-metric>span{font-size:12px;color:var(--ref-muted);line-height:1.5}
- #app.highways-ui .reference-metric>strong{font-size:26px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;color:#0d281e}
- #app.highways-ui .reference-metric>small{font-size:10px;line-height:1.45;color:var(--ref-muted)}
- #app.highways-ui .reference-metric.green{border-top-color:#00a97a}
- #app.highways-ui .reference-metric.blue{border-top-color:#3264ed}
- #app.highways-ui .reference-metric.amber{border-top-color:#c58106}
- #app.highways-ui .reference-metric.violet{border-top-color:#8b5cf6}
- #app.highways-ui .reference-metric.red{border-top-color:#dc354b}
- #app.highways-ui .reference-summary-filters{margin:0 0 14px;text-align:right}
- #app.highways-ui .reference-summary-filters>summary{display:inline-flex;min-height:34px;padding:7px 11px;font-size:11px}
- #app.highways-ui .reference-summary-filters[open]{text-align:left}
- #app.highways-ui .reference-summary-filters[open]>.register-summary{margin-top:10px}
- #app.highways-ui .reference-summary-filters:not([open])>.register-summary{display:none!important}
- #app.highways-ui .weekly-table-panel .table-density,#app.highways-ui .registry-control-tools{position:relative}
- #app.highways-ui .weekly-table-panel .table-density>.reference-summary-filters,#app.highways-ui .registry-control-tools>.reference-summary-filters{position:relative;display:inline-flex;flex:none;align-items:center;margin:0 0 0 8px}
- #app.highways-ui .weekly-table-panel .table-density>.reference-summary-filters[open]>.register-summary,#app.highways-ui .registry-control-tools>.reference-summary-filters[open]>.register-summary{position:absolute;z-index:90;right:0;top:calc(100% + 8px);width:min(760px,calc(100vw - 48px));max-height:min(65vh,620px);overflow:auto;margin:0;padding:12px;border:1px solid var(--ref-line);border-radius:10px;background:#fff;box-shadow:0 12px 30px #0a2e2333}
- #app.highways-ui .weekly-table-panel .table-density>.weekly-control-tools{display:flex;align-items:center;gap:8px;margin-left:auto}
- #app.highways-ui .weekly-control-tools .advanced-filter-menu{margin:0}
- #app.highways-ui .weekly-controls:empty{display:none!important}
- #app.highways-ui .reference-summary-filters .budget-summary-grid{display:flex;flex-wrap:wrap;gap:8px}
- #app.highways-ui .reference-summary-filters .budget-summary-card{min-width:180px;flex:1 1 180px;padding:10px 12px}
- #app.highways-ui .reference-summary-filters .weekly-bento-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
- #app.highways-ui .reference-summary-filters .weekly-bento-card{min-width:0;min-height:76px;padding:10px;border:1px solid var(--ref-line);border-top:2px solid var(--ref-gold);border-radius:8px;background:#fff}
- #app.highways-ui .reference-highway{padding:20px;margin:0 0 14px}
- #app.highways-ui .reference-highway h2{font-size:15px}
- #app.highways-ui .reference-highway h2 small{display:inline;margin-left:8px;color:var(--ref-muted);font-size:11px;font-weight:400}
- #app.highways-ui .reference-highway .sub{margin:4px 0 14px;font-size:11px}
- #app.highways-ui .reference-highway-scroll{overflow-x:auto;overscroll-behavior-inline:contain}
- #app.highways-ui .reference-highway-chart{min-width:720px}
- #app.highways-ui .reference-road-row{display:grid;grid-template-columns:132px minmax(0,1fr);align-items:center;gap:12px;margin:0 0 10px}
- #app.highways-ui .reference-road-year{display:flex;flex-direction:column;gap:3px;color:#174b3a;font-size:12px}
- #app.highways-ui .reference-road-year small{font-size:10px;color:var(--ref-muted)}
- #app.highways-ui .reference-road-track{position:relative;min-width:0;overflow:hidden;border:1px solid #445166;border-radius:8px;background-color:#202a39;background-image:linear-gradient(90deg,transparent calc(25% - 1px),#8992a444 25%,transparent calc(25% + 1px)),linear-gradient(90deg,transparent calc(50% - 1px),#8992a444 50%,transparent calc(50% + 1px)),linear-gradient(90deg,transparent calc(75% - 1px),#8992a444 75%,transparent calc(75% + 1px))}
- #app.highways-ui .reference-road-track::after{content:"";position:absolute;inset:50% 0 auto;border-top:1px dashed #d7dde455}
- #app.highways-ui .reference-road-segment{position:absolute;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;height:34px;padding:0;overflow:hidden;border:0;border-radius:3px;background:var(--ref-route);color:var(--ref-paper);font-size:10px;white-space:nowrap;text-overflow:ellipsis}
- #app.highways-ui .reference-road-segment b{overflow:hidden;text-overflow:ellipsis;font-size:11px}
- #app.highways-ui .reference-road-row.tone-1 .reference-road-segment{background:#9a4c1c}
- #app.highways-ui .reference-road-row.tone-2 .reference-road-segment{background:#2050a7;border-color:#91b6ff}
- #app.highways-ui .reference-road-axis{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;margin-top:8px}
- #app.highways-ui .reference-road-axis>div{position:relative;height:23px;border-top:1px solid #b7c7bf}
- #app.highways-ui .reference-road-axis span{position:absolute;top:3px;transform:translateX(-50%);font-size:9px;white-space:nowrap;color:var(--ref-muted)}
- #app.highways-ui[data-screen=weekly] tr.waiting-delivery td{color:#167348}
- #app.highways-ui[data-screen=weekly] tr.waiting-payment td{color:#1455aa}
- #app.highways-ui[data-screen=weekly] tr.paid td{color:#d3263e}
- #app.highways-ui[data-screen=weekly] tr:not(.waiting-delivery):not(.waiting-payment):not(.paid) td{color:#1e293b}
- @media(min-width:851px){.highways-shell .sidebar{width:208px;padding-inline:12px!important}.highways-shell main{margin-left:208px}html.sidebar-is-collapsed .highways-shell .sidebar{width:80px}html.sidebar-is-collapsed .highways-shell main{margin-left:80px}}
- @media(max-width:1200px){.institutional-header{gap:12px;padding-inline:16px}.institutional-header .brand small{max-width:240px}.institutional-help span{display:none}#app.highways-ui .dash-table-grid{grid-template-columns:1fr}#app.highways-ui .p301-summary{grid-template-columns:repeat(3,minmax(0,1fr))}#app.highways-ui .reference-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#app.highways-ui .dash-pipeline-card .pipeline-stages{grid-template-columns:repeat(3,minmax(0,1fr))}}
- @media(max-width:850px){:root{--ref-header:116px}.institutional-header{flex-wrap:wrap;gap:8px;padding:10px 16px}.institutional-header .brand{flex:1}.institutional-header #mobile-menu{order:2;display:inline-flex;align-items:center;justify-content:center;width:42px;height:38px;min-width:42px;min-height:38px;padding:0;border:1px solid #28705a;border-radius:7px;background:#164f3e;color:white;font-size:19px}.institutional-header #institutional-scope{order:3;width:100%;margin:0}.institutional-header .period-control{justify-content:flex-start}.institutional-header .institutional-help{order:2;margin-left:0}.highways-shell main{margin-left:0!important;padding-top:calc(var(--ref-header) + 16px)}.highways-shell .topbar{margin-inline:16px;padding:16px;grid-template-columns:auto minmax(0,1fr)}.highways-shell .topbar .breadcrumb{grid-column:2}.highways-shell .topbar .page-primary-actions{grid-column:1/-1;justify-content:flex-start}.highways-shell .page-context{grid-row:auto}.highways-shell #app.highways-ui{padding:16px!important}.highways-shell #crumb{font-size:21px}#app.highways-ui .dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#app.highways-ui .dash-visual-grid{grid-template-columns:1fr}#app.highways-ui .dash-v25-hero-card{height:auto;min-height:190px;flex-wrap:wrap}#app.highways-ui .dash-pipeline-card{height:auto;min-height:0}#app.highways-ui .dash-pipeline-card .pipeline-stages{grid-template-columns:repeat(2,minmax(0,1fr))}#app.highways-ui .dash-pipeline-card .pipeline-stage{height:64px;min-height:64px}}
- @media(max-width:640px){.institutional-header .brand{font-size:15px}.institutional-header .logo{width:34px;height:34px;font-size:18px}.institutional-header .brand small{font-size:10px}#institutional-scope .period-control{gap:8px}#institutional-scope .field{font-size:10px;padding-inline:6px;gap:4px!important}#institutional-scope select{font-size:12px;min-width:60px!important;max-width:136px;padding-inline:3px}.highways-shell .topbar{margin-inline:12px;padding:14px;gap:10px}.highways-shell #app.highways-ui{padding:16px 12px!important}.highways-shell .page-context{gap:10px}.highways-shell .page-context .weekly-batch-tools{margin-left:0}.highways-shell .page-context>.field{flex-wrap:wrap;max-width:100%}.highways-shell .page-context select{max-width:100%;width:100%}.highways-shell .topbar .btn,#app.highways-ui .btn{min-height:44px}#app.highways-ui .p301-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#app.highways-ui .p301-stat{padding:14px;min-height:100px}#app.highways-ui .table-density{flex-wrap:wrap}#app.highways-ui .table-density>.search-field{flex-basis:100%;max-width:none}#app.highways-ui .table-density>.selection-toolbar{margin-left:0!important;flex-wrap:wrap}#app.highways-ui .operational-table input{font-size:16px}#app.highways-ui .dash-v25-filter{height:auto;min-height:0;align-items:stretch;gap:8px;flex-wrap:wrap;padding:12px}#app.highways-ui .dash-v25-filter>.sel,#app.highways-ui .dash-v25-filter>label.search{flex:1 1 100%;min-width:0}#app.highways-ui .dash-v25-filter>.dash-create-btn{width:100%;justify-content:center}#app.highways-ui .dash-v25-filter>.dash-reference-tools{display:flex;justify-content:flex-start;flex-wrap:wrap;margin:0!important}#app.highways-ui .dash-v25-hero-card{padding:22px;min-height:220px}#app.highways-ui .dash-v25-hero-card .hname{font-size:26px}#app.highways-ui .dash-v25-hero-card .hscore{font-size:20px}#app.highways-ui .dash-v25-hero-card .hright{width:100%;text-align:left}#app.highways-ui .dash-kpis{gap:10px}#app.highways-ui .dash-v25-kpi-card{padding:14px;min-height:150px}#app.highways-ui .dash-v25-kpi-card .v{font-size:25px}#app.highways-ui .dash-v25-card{padding:14px}#app.highways-ui .pipe .pills{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
- @media(max-width:640px){#app.highways-ui .reference-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:12px}#app.highways-ui .reference-metric{min-height:100px;padding:12px}#app.highways-ui .reference-metric>strong{font-size:21px}#app.highways-ui .reference-metric>span{font-size:11px}#app.highways-ui .reference-metric>small{font-size:9px}#app.highways-ui .reference-road-row{grid-template-columns:92px minmax(0,1fr);gap:8px}#app.highways-ui .reference-road-axis{grid-template-columns:92px minmax(0,1fr);gap:8px}#app.highways-ui .reference-road-year{font-size:10px}#app.highways-ui .reference-highway{padding:14px}#app.highways-ui .dash-visual-grid{gap:10px}#app.highways-ui .dash-v25-hero-card{height:auto;min-height:190px}#app.highways-ui .dash-v25-kpi-card{height:auto;min-height:140px}}
- @media(max-width:850px){#app.highways-ui .dash-v25-filter{display:flex;flex-wrap:wrap}}
- @media(prefers-reduced-motion:reduce){.highways-shell *{scroll-behavior:auto!important}}
+
+html[data-ui-theme="slate"] {
+ --bg-app: #f4f4f5;
+ --bg-card: #ffffff;
+ --bg-elevated: #ebebee;
+ --bg-sidebar: #18181b;
+ --bg-sidebar-end: #0d0d10;
+ --bg-sidebar-active: linear-gradient(90deg, rgba(212, 175, 85, 0.25), rgba(255, 255, 255, 0.05));
+ --text-sidebar: #f4f4f5;
+ --text-sidebar-muted: #a1a1aa;
+ --border-subtle: #d4d4d8;
+ --brand-primary: #3f3f46;
+ --brand-primary-hover: #27272a;
+ --brand-accent: #b88b32;
+ --brand-soft: #f4f4f5;
+ --brand-soft-text: #27272a;
+ --focus-ring: rgba(63, 63, 70, 0.35);
+ --glass-accent: #d6d6df;
+ --glass-hero: #29292f;
+ --glass-hero-end: #454550;
 }
-/* Shared operational rhythm; print/export geometry remains independently owned. */
-@media screen{
- :root{--ops-section-gap:24px;--ops-content-gap:16px;--ops-control-gap:8px}
- #app.highways-ui .dashboard-shell{gap:var(--ops-section-gap)}
- #app.highways-ui :is(.dash-kpis,.dash-visual-grid,.dash-table-grid,.reference-metrics,.p301-summary){gap:var(--ops-content-gap)}
- #app.highways-ui .dashboard-shell>:is(.dash-kpis,.dash-visual-grid,.dash-table-grid){margin-bottom:0}
- #app.highways-ui :is(.table-density,.registry-control-tools){display:flex;flex-wrap:wrap;align-items:center;gap:var(--ops-control-gap)!important;min-width:0}
- #app.highways-ui .table-density>.search-field{flex:1 1 260px;min-width:0;max-width:none}
- #app.highways-ui :is(.weekly-control-tools,.selection-toolbar){display:flex;flex-wrap:wrap;align-items:center;gap:var(--ops-control-gap);min-width:0;max-width:100%}
- #app.highways-ui :is(.dash-pipeline-card,.dash-visual-grid>.route,.dash-visual-grid>.donut-card){height:auto;overflow:visible}
- #app.highways-ui .dash-v25-filter{height:auto;min-height:48px}
- @media(max-width:850px){#app.highways-ui[data-screen=dashboard] .dash-visual-grid{grid-template-columns:minmax(0,1fr)}#app.highways-ui .dash-v25-filter{display:grid;grid-template-columns:minmax(0,1fr)}#app.highways-ui .dash-v25-filter>*{grid-column:1!important;grid-row:auto!important;min-width:0}}
- @media(max-width:640px){:root{--ops-section-gap:16px;--ops-content-gap:12px}#app.highways-ui .table-density>.search-field{flex-basis:100%}}
+
+html[data-ui-mode="dark"] {
+ --bg-app: #0b1116;
+ --bg-card: #131c24;
+ --bg-elevated: #1a2530;
+ --text-primary: #f1f5f9;
+ --text-secondary: #cbd5e1;
+ --text-muted: #94a3b8;
+ --border-subtle: #243240;
+ --brand-soft: rgba(16, 185, 129, 0.14);
+ --brand-soft-text: #6ee7b7;
+ --card-bg-css: linear-gradient(145deg, #13212c, #0e1922 72%);
+ --card-border-css: #2b3f52;
+ --card-shadow-css: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.28);
 }
-@media screen{
- :root{--insight-ink:var(--ui-control-ink,#143c30);--insight-muted:var(--ui-muted,#526b62);--insight-track:var(--ui-soft,#e8efeb)}
- #app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;height:auto;min-height:210px;padding:20px!important;gap:8px;border-radius:12px;box-shadow:none;transition:border-color .16s ease,background-color .16s ease}
- #app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card:hover{border-color:var(--green);background:var(--ui-control-bg,#fff)}
- #app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card h4{margin:0;font-size:13px;line-height:1.6;color:var(--insight-muted)}
- #app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card .v{font-size:clamp(26px,2.5vw,36px);line-height:1.25;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--insight-ink)}
- #app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card .s{font-size:12px;line-height:1.65;margin:0;color:var(--insight-muted)}
- #app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card .spark{position:static;display:block;width:100%;height:32px;opacity:1;margin-top:4px}
- #app.highways-ui[data-screen=dashboard] .spark svg{width:100%;height:32px}
- .trend-caption{font-size:11px;line-height:1.6;color:var(--insight-muted)}
- .kpi-action{display:block;margin-top:auto;padding-top:10px;font-size:12px;font-weight:600;color:var(--insight-ink)}
- #app.highways-ui[data-screen=dashboard] .dash-v25-card{height:auto;min-width:0;padding:20px!important;box-shadow:none}
- .chart-description{font-size:12px;line-height:1.65;color:var(--insight-muted);margin:6px 0 16px}
- .work-type-bars{list-style:none;padding:0;margin:0;display:grid;gap:12px}
- .work-type-bars button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:10px 0;min-height:60px;border:0;border-radius:4px;background:transparent;text-align:left;color:var(--insight-ink);cursor:pointer}
- .work-type-bars button:hover{background:var(--insight-track)}
- .work-type-label{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
- .work-type-bars strong{font-size:16px;font-variant-numeric:tabular-nums}.work-type-bars small{font-size:11px;font-weight:400}
- .work-type-track{height:8px;background:var(--insight-track);border-radius:4px;align-self:center;overflow:hidden}.work-type-track i{display:block;height:100%;border-radius:inherit}
- .work-type-percent{font-size:12px;font-variant-numeric:tabular-nums;color:var(--insight-muted)}
- @media(max-width:640px){#app.highways-ui[data-screen=dashboard] .dash-kpis{grid-template-columns:minmax(0,1fr)}#app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card{min-height:180px}}
- @media(prefers-reduced-motion:reduce){#app.highways-ui[data-screen=dashboard] .dash-v25-kpi-card{transition:none}}
+
+html[data-ui-theme="emerald"][data-ui-mode="dark"] {
+ --bg-app: #031b21;
+ --bg-card: #092c32;
+ --bg-elevated: #103940;
+ --bg-sidebar: #082e32;
+ --bg-sidebar-end: #031c22;
+ --text-primary: #f4f6f6;
+ --text-secondary: #c6d9d9;
+ --text-muted: #a3bdbf;
+ --border-subtle: #28545a;
+ --brand-primary: #cda34c;
+ --brand-primary-hover: #b38b39;
+ --brand-accent: #e8bb61;
+ --brand-soft: #133c40;
+ --brand-soft-text: #f4d38d;
+ --focus-ring: rgba(189, 160, 90, 0.45);
+ --card-bg-css: linear-gradient(145deg, #0c353b, #07272d 72%);
+ --card-border-css: #366067;
+ --card-shadow-css: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.22);
 }
-@media print{.institutional-header{display:none!important}}
-/* DOH operational surfaces: compact controls, in-flow filters, readable groups. */
+
+html[data-ui-theme="ocean"][data-ui-mode="dark"] {
+ --bg-app: #0c1726;
+ --bg-card: #122136;
+ --bg-elevated: #182c47;
+ --border-subtle: #2b4566;
+ --brand-primary: #3b82f6;
+ --brand-accent: #7dd3fc;
+ --brand-soft: rgba(59, 130, 246, 0.16);
+ --brand-soft-text: #93c5fd;
+ --card-bg-css: linear-gradient(145deg, #162943, #101e33 72%);
+ --card-border-css: #2e4a6f;
+}
+
+html[data-ui-theme="slate"][data-ui-mode="dark"] {
+ --bg-app: #121216;
+ --bg-card: #1b1b22;
+ --bg-elevated: #24242d;
+ --border-subtle: #33333f;
+ --brand-primary: #a1a1aa;
+ --brand-accent: #d4af55;
+ --brand-soft: rgba(161, 161, 170, 0.16);
+ --brand-soft-text: #e4e4e7;
+ --card-bg-css: linear-gradient(145deg, #22222a, #17171d 72%);
+ --card-border-css: #383846;
+}
+
+html[data-ui-font="14"] { font-size: 14px; }
+html[data-ui-font="16"] { font-size: 15px; }
+html[data-ui-font="18"] { font-size: 16.5px; }
+html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui-motion="off"] *::after { transition: none !important; animation: none !important; }
+
 @media screen {
- #app.highways-ui:not([data-screen="dashboard"]){--ops-section-gap:16px;--ops-content-gap:12px;--ops-control-gap:8px}
- #app.highways-ui:not([data-screen="dashboard"]) .operational-dock{min-height:0;padding:8px 12px;box-shadow:none;gap:8px}
- #app.highways-ui:not([data-screen="dashboard"]) :is(.table-top,.table-density,.command-search-row){min-height:0!important;height:auto!important;padding:12px!important;gap:8px!important;box-shadow:none!important}
- #app.highways-ui:not([data-screen="dashboard"]) .advanced-filter-menu[open]{display:block!important;flex:1 1 100%!important;width:100%!important;max-width:none!important;min-width:0}
- #app.highways-ui .advanced-filter-menu:not([open])>.advanced-filter-panel{display:none!important}
- #app.highways-ui:not([data-screen="dashboard"]) .advanced-filter-panel{position:static!important;inset:auto!important;width:100%!important;max-width:none!important;margin-top:12px;box-shadow:none!important;max-height:none;overflow:visible}
- #app.highways-ui:not([data-screen="dashboard"]) .advanced-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));gap:12px}
- #app.highways-ui[data-screen="catalog"] .catalog-tabs{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px!important}
- .highways-shell .catalog-tab-group{display:flex;flex-wrap:wrap;align-items:center;align-content:start;gap:8px;min-width:0}
- .highways-shell .catalog-tab-group .catalog-group-label{flex-basis:100%;max-width:none;font-size:13px;line-height:1.6}
- .highways-shell .topbar[data-screen="catalog"] .catalog-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px!important}
- #app.highways-ui .record-actions-dock{position:static!important;flex:0 1 auto;margin:0!important;padding:8px 12px!important;border:0!important;box-shadow:none!important;background:transparent!important}
- #app.highways-ui .p301-table-tools{display:flex!important;flex-wrap:wrap;align-items:center;min-height:0!important;padding:12px!important;gap:12px!important}
- #app.highways-ui .reference-all-assets{min-height:44px!important;width:auto!important;display:inline-flex!important;align-items:center;gap:12px;padding:8px 12px!important;box-shadow:none!important}
- #app.highways-ui .reference-all-assets strong{font-size:20px!important}
- #app.highways-ui[data-screen="weekly"] .register-summary{gap:8px!important}
- #app.highways-ui[data-screen="weekly"] .register-summary>button{min-height:0!important;padding:12px!important;box-shadow:none!important}
- #app.highways-ui[data-screen="weekly"] .register-summary>button strong{font-size:24px!important}
- .highways-shell [hidden]{display:none!important}
- @media(max-width:850px){.highways-shell .topbar[data-screen="catalog"] .catalog-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
- @media(max-width:560px){.highways-shell .topbar[data-screen="catalog"] .catalog-tabs{grid-template-columns:minmax(0,1fr)}}
- #app.highways-ui[data-screen="catalog"] .catalog-group-label{flex-basis:100%;max-width:none;font-size:13px;line-height:1.6;color:var(--ink)}
- #app.highways-ui[data-screen="settings"] .grid2{align-items:start}
- #app.highways-ui:not([data-screen="dashboard"]) :is(.registry-controls,.weekly-controls){margin-bottom:12px!important}
- @media(max-width:850px){#app.highways-ui:not([data-screen="dashboard"]) .advanced-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
- @media(max-width:640px){#app.highways-ui :is(input,select,textarea){min-width:44px;min-height:44px}#app.highways-ui .row-select-target{flex-shrink:0;min-width:44px;min-height:44px}#app.highways-ui .row-select-target input{flex-shrink:0}}
- @media(max-width:560px){#app.highways-ui:not([data-screen="dashboard"]) .advanced-filter-grid{grid-template-columns:minmax(0,1fr)}}
-}
-
-/* ==================== v27.3.6 THAI GOVERNMENT UX/UI POLISH & THEME SYSTEM ==================== */
-@media screen {
- /* 1. Theme-aware Design Tokens (Emerald / Ocean / Slate + Dark Mode) */
- :root, html[data-ui-theme="emerald"] {
-  --ref-forest: #0a3326;
-  --ref-forest-2: #145d47;
-  --ref-forest-hover: #0e4a38;
-  --ref-gold: #e4b84a;
-  --ref-paper: #ffffff;
-  --ref-page: #f3f6f4;
-  --ref-line: #d6e2dc;
-  --ref-ink: #0f2920;
-  --ref-muted: #506a61;
-  --ref-route: #135c47;
-  --ref-accent-soft: #e6f3ec;
-  --ref-accent-ink: #0f523c;
-  --ref-th-bg: #f1f7f4;
-  --ref-th-ink: #144936;
-  --ref-header-ctrl-bg: #134a39;
-  --ref-header-ctrl-line: #2a725c;
-  --ref-header-sub: #c6e1d5;
+ html { overflow-x: clip; max-width: 100%; }
+ body.highways-shell {
+  font-family: "Noto Sans Thai", "Inter", system-ui, -apple-system, sans-serif;
+  background: radial-gradient(ellipse at 85% 0%, color-mix(in srgb, var(--brand-primary) 12%, transparent) 0, transparent 52%), var(--bg-app) !important;
+  color: var(--text-primary) !important;
+  margin: 0;
+  min-height: 100vh;
+  max-width: 100%;
  }
- html[data-ui-theme="ocean"] {
-  --ref-forest: #0f2d4d;
-  --ref-forest-2: #1c5d99;
-  --ref-forest-hover: #154b7d;
-  --ref-gold: #e3b952;
-  --ref-paper: #ffffff;
-  --ref-page: #f2f6fb;
-  --ref-line: #cedce9;
-  --ref-ink: #122940;
-  --ref-muted: #4f6980;
-  --ref-route: #1c5d99;
-  --ref-accent-soft: #e6f0fa;
-  --ref-accent-ink: #144c82;
-  --ref-th-bg: #eef4fa;
-  --ref-th-ink: #133c64;
-  --ref-header-ctrl-bg: #17406b;
-  --ref-header-ctrl-line: #326596;
-  --ref-header-sub: #c7dcf0;
+ html[data-ui-theme="emerald"][data-ui-mode="dark"] body.highways-shell {
+  background: radial-gradient(ellipse at 80% 0, #123d40 0, transparent 46%), linear-gradient(140deg, #03191f, #062b30 75%, #031a21) !important;
+  background-attachment: fixed !important;
  }
- html[data-ui-theme="slate"] {
-  --ref-forest: #242e35;
-  --ref-forest-2: #445663;
-  --ref-forest-hover: #35444f;
-  --ref-gold: #d9b45a;
-  --ref-paper: #ffffff;
-  --ref-page: #f3f5f6;
-  --ref-line: #d3dce0;
-  --ref-ink: #1d272d;
-  --ref-muted: #5b6a72;
-  --ref-route: #445663;
-  --ref-accent-soft: #eaeeef;
-  --ref-accent-ink: #2c3b45;
-  --ref-th-bg: #f0f3f4;
-  --ref-th-ink: #2b3942;
-  --ref-header-ctrl-bg: #323f48;
-  --ref-header-ctrl-line: #536470;
-  --ref-header-sub: #cfd8dd;
+ .app-shell-frame {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
  }
- html[data-ui-mode="dark"] {
-  --ref-paper: var(--ui-control);
-  --ref-page: var(--ui-page);
-  --ref-line: var(--ui-control-line);
-  --ref-ink: var(--ui-control-ink);
-  --ref-muted: #a6bab3;
-  --ref-th-bg: color-mix(in srgb, var(--ui-control) 84%, #000);
-  --ref-th-ink: var(--ui-control-ink);
-  --ref-accent-soft: color-mix(in srgb, var(--ref-forest-2) 28%, var(--ui-control));
-  --ref-accent-ink: var(--ui-control-ink);
+ .highways-shell main {
+  flex: 1 1 0%;
+  width: 0;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
  }
-
- /* Wire institutional shell, buttons, hero, tables to active theme tokens */
- .institutional-header { background: var(--ref-forest) !important; border-bottom: 2px solid var(--ref-gold) !important; }
- .institutional-header .logo { background: var(--ref-header-ctrl-bg) !important; border-color: var(--ref-gold) !important; }
- .institutional-header .brand small { color: var(--ref-header-sub) !important; }
- #institutional-scope .field { border-color: var(--ref-header-ctrl-line) !important; color: var(--ref-header-sub) !important; background: color-mix(in srgb, var(--ref-header-ctrl-bg) 55%, transparent); }
- #institutional-scope select, #institutional-scope option { background: var(--ref-forest) !important; color: #fff !important; }
- .institutional-help, .institutional-header #mobile-menu { background: var(--ref-header-ctrl-bg) !important; border-color: var(--ref-header-ctrl-line) !important; color: #f1f8f5 !important; }
- .institutional-help:hover, .institutional-header #mobile-menu:hover { filter: brightness(1.1); }
-
- html[data-ui-mode="light"] .highways-shell .sidebar { background: var(--ref-paper) !important; color: var(--ref-ink) !important; border-right-color: var(--ref-line) !important; }
- html[data-ui-mode="light"] .highways-shell .sidebar nav button { color: color-mix(in srgb, var(--ref-ink) 80%, transparent); }
- html[data-ui-mode="light"] .highways-shell .sidebar nav button:hover { background: color-mix(in srgb, var(--ref-accent-soft) 72%, #fff) !important; color: var(--ref-accent-ink) !important; }
- html[data-ui-mode="light"] .highways-shell .sidebar nav button.active { background: var(--ref-accent-soft) !important; color: var(--ref-accent-ink) !important; border-left-color: var(--ref-forest-2) !important; box-shadow: none !important; font-weight: 600; }
- html[data-ui-mode="dark"] .highways-shell .sidebar { background: var(--ui-control) !important; border-right-color: var(--ui-control-line) !important; color: var(--ui-control-ink) !important; }
- html[data-ui-mode="dark"] .highways-shell .sidebar nav button { color: var(--ui-control-ink) !important; opacity: 0.86; }
- html[data-ui-mode="dark"] .highways-shell .sidebar nav button.active { background: var(--ref-accent-soft) !important; color: #fff !important; border-left-color: var(--ref-gold) !important; opacity: 1; }
- .highways-shell .sidebar .badge { background: var(--ref-accent-soft); color: var(--ref-accent-ink); }
- html[data-ui-mode="dark"] .highways-shell .topbar { background: var(--ui-control) !important; border-color: var(--ui-control-line) !important; color: var(--ui-control-ink) !important; }
-
- .highways-shell :is(.topbar, #app, #modal) .btn.primary,
- #app.highways-ui .dash-create-btn {
-  background: var(--ref-forest-2) !important;
-  border-color: var(--ref-forest-2) !important;
-  color: #ffffff !important;
-  transition: background-color .15s ease, transform .12s ease, box-shadow .15s ease;
- }
- .highways-shell :is(.topbar, #app, #modal) .btn.primary:hover:not(:disabled),
- #app.highways-ui .dash-create-btn:hover:not(:disabled) {
-  background: var(--ref-forest-hover) !important;
-  border-color: var(--ref-forest-hover) !important;
- }
- #app.highways-ui .dash-v25-hero-card {
-  background: linear-gradient(115deg, var(--ref-forest) 0%, var(--ref-forest-2) 100%) !important;
-  border-color: color-mix(in srgb, var(--ref-gold) 48%, transparent) !important;
- }
- #app.highways-ui .dash-v25-hero-card .hbadge { background: var(--ref-gold) !important; color: #0c261d !important; font-weight: 700; }
- #app.highways-ui :is(.operational-table, .dash-v25-clean-table) th {
-  background: var(--ref-th-bg) !important;
-  color: var(--ref-th-ink) !important;
-  border-bottom: 1px solid var(--ref-line) !important;
- }
- #app.highways-ui .reference-metric { background: var(--ref-paper) !important; border-color: var(--ref-line) !important; border-top-color: var(--ref-forest-2); }
- #app.highways-ui .reference-metric > strong { color: var(--ref-ink) !important; }
- #app.highways-ui .reference-metric.green { border-top-color: #0e9f6e; }
- #app.highways-ui .reference-metric.blue { border-top-color: #2563eb; }
- #app.highways-ui .reference-metric.amber { border-top-color: #d97706; }
- #app.highways-ui .reference-metric.violet { border-top-color: #7c3aed; }
- #app.highways-ui .reference-metric.red { border-top-color: #dc2626; }
-
- /* 2. Fix Sidebar Utility Row Alignment ("ตรวจข้อมูล" aligned cleanly with all nav buttons) */
- .highways-shell .sidebar .sidebar-utility-row {
+ /* Sidebar 100% Reference Shell */
+ body.highways-shell #app-sidebar.sidebar {
+  position: sticky !important;
+  top: 0 !important;
+  left: 0 !important;
+  bottom: auto !important;
+  height: 100dvh !important;
+  width: 256px !important;
+  flex-shrink: 0;
+  z-index: 40;
   display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
-  gap: 0 !important;
+  flex-direction: column;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: linear-gradient(165deg, var(--bg-sidebar), var(--bg-sidebar-end) 76%) !important;
+  color: var(--text-sidebar) !important;
+  border-right: 1px solid color-mix(in srgb, #ffffff 12%, var(--bg-sidebar-end)) !important;
+  box-shadow: none !important;
+  transition: width 0.2s ease, transform 0.2s ease;
  }
- .highways-shell .sidebar:not(.is-collapsed) .sidebar-utility-row > button {
-  justify-content: flex-start !important;
-  padding: 10px 11px !important;
-  width: 100% !important;
+ html[data-ui-theme="emerald"][data-ui-mode="dark"] body.highways-shell #app-sidebar.sidebar {
+  background: linear-gradient(165deg, #082e32, #031c22 70%) !important;
+  border-right: 1px solid #305058 !important;
  }
- .highways-shell .sidebar .sidebar-quality .quality-badge {
-  position: static !important;
-  margin-left: auto !important;
+ .sidebar-top-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+ }
+ .sidebar-top-brand .brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
   border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+ }
+ .sidebar-top-brand .brand .logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.03em;
+  background: rgba(251, 191, 36, 0.18) !important;
+  border: 1px solid rgba(252, 211, 77, 0.42) !important;
+  color: #fcd34d !important;
+ }
+ .sidebar-top-brand .brand .logo span { display: inline !important; }
+ .sidebar-top-brand .brand .logo.uploaded-logo {
+  background: rgba(255, 255, 255, 0.92) !important;
+  padding: 4px;
+ }
+ .sidebar-top-brand .brand .logo.uploaded-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+ }
+ .brand-details {
+  min-width: 0;
+ }
+ .brand-details #system-name {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+ }
+ .brand-details #agency-name {
+  display: block;
+  font-size: 11px;
+  color: var(--text-sidebar-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+ }
+ .version-label {
+  font: 500 10px Inter, sans-serif;
+  color: #c6a96b;
+  letter-spacing: 0.06em;
+  margin-top: 3px;
+ }
+ html body.highways-shell #app-sidebar.sidebar .sidebar-toggle {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  transform: none !important;
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.76) !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+ }
+ html body.highways-shell #app-sidebar.sidebar .sidebar-toggle:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #fff !important;
+ }
+ #app-sidebar .nav-caption {
+  padding: 14px 16px 6px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--text-sidebar-muted) 80%, transparent) !important;
+ }
+ #app-sidebar #nav, #app-sidebar .sidebar-management {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 12px !important;
+ }
+ #app-sidebar #nav {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  min-height: 0;
+  padding-top: 4px !important;
+  padding-bottom: 8px !important;
+ }
+ #app-sidebar .sidebar-management {
+  flex-shrink: 0;
+  padding-bottom: 10px !important;
+ }
+ #app-sidebar nav button, #app-sidebar .sidebar-utility {
+  display: flex !important;
+  align-items: center !important;
+  gap: 11px !important;
+  width: 100% !important;
+  text-align: left;
+  padding: 9px 12px !important;
+  min-height: 42px !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--text-sidebar) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+  margin: 0 !important;
+  box-shadow: none !important;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+ }
+ #app-sidebar nav button:hover, #app-sidebar .sidebar-utility:hover {
+  background: var(--bg-sidebar-hover) !important;
+ }
+ #app-sidebar nav button.active {
+  background: var(--bg-sidebar-active) !important;
+  border-color: rgba(205, 163, 76, 0.36) !important;
+  color: #fff0c3 !important;
+  box-shadow: inset 3px 0 #edc46e !important;
+  font-weight: 600 !important;
+ }
+ #app-sidebar .nav-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  opacity: 0.92;
+ }
+ #app-sidebar .nav-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+ }
+ #app-sidebar #pending-count, #app-sidebar #quality-alert-count {
+  margin-left: auto;
   min-width: 22px;
   height: 20px;
-  padding: 0 6px;
-  background: var(--ref-gold);
-  color: #102a21;
+  padding: 0 7px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
   font-size: 11px;
   font-weight: 700;
  }
- html.sidebar-is-collapsed .highways-shell .sidebar .sidebar-utility-row > button {
-  justify-content: center !important;
-  padding: 12px !important;
+ #app-sidebar #pending-count { background: #f59e0b; color: #09201c; }
+ #app-sidebar #quality-alert-count { background: #e11d48; color: #ffffff; }
+ #app-sidebar #pending-count:empty { display: none; }
+ .profile-footer {
+  padding: 10px 12px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
  }
- html.sidebar-is-collapsed .highways-shell .sidebar .sidebar-quality .quality-badge {
-  position: absolute !important;
-  top: 4px;
-  right: 6px;
-  margin-left: 0 !important;
+ .profile-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 6px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  color: #f3e4be;
+  cursor: pointer;
+ }
+ .profile-button:hover { background: rgba(255, 255, 255, 0.08); }
+ .profile-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #31524f;
+  border: 1px solid #c6a96b;
+  color: #f5d48e;
+ }
+ .profile-text { min-width: 0; flex: 1; }
+ .profile-text strong, .profile-text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .profile-text strong { font-size: 12px; font-weight: 600; color: #f6e7c4; }
+ .profile-text small { font-size: 10.5px; color: #a6bdb9; margin-top: 2px; }
+ .profile-chevron { width: 16px; flex: none; opacity: 0.72; }
+
+ /* Collapsed Sidebar */
+ html.sidebar-is-collapsed #app-sidebar.sidebar, #app-sidebar.sidebar.is-collapsed {
+  width: 80px !important;
+ }
+ html.sidebar-is-collapsed #app-sidebar .sidebar-label,
+ html.sidebar-is-collapsed #app-sidebar .nav-caption,
+ html.sidebar-is-collapsed #app-sidebar .nav-text,
+ html.sidebar-is-collapsed #app-sidebar .badge,
+ #app-sidebar.is-collapsed .sidebar-label,
+ #app-sidebar.is-collapsed .nav-caption,
+ #app-sidebar.is-collapsed .nav-text,
+ #app-sidebar.is-collapsed .badge {
+  display: none !important;
+ }
+ html.sidebar-is-collapsed #app-sidebar .sidebar-top-brand,
+ #app-sidebar.is-collapsed .sidebar-top-brand {
+  flex-direction: column;
+  padding: 12px 8px;
+  gap: 8px;
+ }
+ html.sidebar-is-collapsed #app-sidebar .sidebar-toggle svg,
+ #app-sidebar.is-collapsed .sidebar-toggle svg {
+  transform: rotate(180deg);
+ }
+ html.sidebar-is-collapsed #app-sidebar nav button,
+ html.sidebar-is-collapsed #app-sidebar .profile-button,
+ #app-sidebar.is-collapsed nav button,
+ #app-sidebar.is-collapsed .profile-button {
+  justify-content: center !important;
+  padding-inline: 0 !important;
  }
 
- /* Compact, unobtrusive save-status bar */
- .highways-shell .save-status-bar {
-  background: transparent !important;
-  border: 0 !important;
-  padding: 4px 24px 0 !important;
-  min-height: 0 !important;
+ /* Unified Top Executive Hero Header Card */
+ header#executiveHeader.executive-header {
+  position: relative !important;
+  z-index: 20 !important;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 18px 24px 0;
+  min-height: 178px;
+  padding: 24px 78px 24px 28px;
+  border: 1px solid color-mix(in srgb, var(--glass-accent) 35%, transparent) !important;
+  border-radius: 18px !important;
+  background: linear-gradient(110deg, var(--glass-hero), var(--glass-hero-end)) !important;
+  color: #ffffff !important;
+  box-shadow: 0 12px 32px rgba(0, 20, 25, 0.24) !important;
+  display: block !important;
+ }
+ .executive-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  left: auto;
+  width: 76%;
+  background-image: linear-gradient(90deg, var(--glass-hero) 0%, color-mix(in srgb, var(--glass-hero) 35%, transparent) 32%, transparent 68%), url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAgMDAwMDBAcFBAQEBAkGBwUHCgkLCwoJCgoMDREODAwQDAoKDhQPEBESExMTCw4UFhQSFhESExL/2wBDAQMDAwQEBAgFBQgSDAoMEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhISEhL/wAARCAD5Ao0DASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDS+HPg06HY/bb5MX12owD1ij6gfU9T+FdsIjVvyfUU5YK9KpU5ndnmU6PKrIqCKl8n86teTil8oisXI3jTKJh7nNIID3NXvJ966fwd4Y+3Ti8u1/0eFvkUj/WN/gKiVVRV2awouTsi34O8MmwhF5dri4lX92p6op/qa6Uw7u1X/J9qPJx6158qrk7s9CNJRVkZphpjW59a0zB6Ck8g+gqecv2ZmG39qaYM9a1Gg54qMwEGj2g/Zmd9nA6U5Ysdqu+RzTlg4o9oP2bKPk0GGtAQZpRB7Ue0QezM4Q+opDER0rSMFMNvTVRCdMzTDmmNDitExVG0J9KtVTJ0jOMPFRtDWk0BxxTDAcdKpVDN02ZrRHuKb5H61o+Rk9KDCq1ftCHTM02+BUbW5PatRowPuj86iKHPNUqhDpmabY7ajaDHatJojTTCfTNaKoZSgZLwZ5AqNoOeK1mi46VE0AHatFMzdMyjAQaY0HPNajQCozBxxVqZk6RnCHj1pDBjpir5h74poh+laKoZukZzQUnk8VomD2NHkZ6iq9oR7JmY0GelQvbZ61traqfvcUDTHkJ8obz6Dmj2iQexbOea0YjjpUUlqVXJwfbNdC+lTfNuikAHXjpU9v4TmvSvzpbq38c52r+YpPEQirtjjhZydkjiZYNxqs9ufevTD8MmliJh1O1lm/uRKWH50r/Cu4VI2t51mYn5xJ+6C+/cmslmeHTtzGjynEtX5Ty1rNz0FNe0ZRnp+leny+CYdIjeS+El+w+6kIaNB9W5J/Kqy3Equq6follHzjc9uXx9S1V/aEWrxV19xH9lTi7TdvxPOEgLkKuCScdade6LNayRi82xJIMq+4MCPbBrvdbvzpDLNd3WhXEpGDBHagsPbgVzWo+LZLyUi1s7JIyNoDQKSB+NKnjalRpxjoaVMup00+aTv6f8E5xbXZJ1Jwe3Ga6Sy8STW9q1oLeEW0h+dEJ3N/wInNUNNg+0v55WFoYmHmCSUKPoef5VtQ6pplk7To0Vo6fKgGJm+ozwPrVYjEU5e643YsLhKsfeUuVEzMPEKrBaaVGpjGS+SCB7sccVV3N4fnSVQgkOQqhg4x37/rWfqvibTATIl1d3NwxyxYgAfUjvWT/wl6rOTEqumMBZvmC+9Z01Jqyjp2/4c3q8id3LXv8A8MdxBr8jSo9vaCaVvuSTncPwHSsbxL4pv70NDeyuFX/lmBtA/AVizaxe6oisZCy5+VVIAB+g6VTuLW5k/wBfvGf71bUaUFK7SuYYipNxsm7Fyws0c+bdzJEg5CCRS5/DOAKdf6taaUkoWCVXlXgyShmwfbpVS30mIlcJmTOeBk/z61HrelSzyNJeu0cuMnzs7sduDUVqbdROUtPuNcNNezajHX7zOj1iJpAFQjP9+XFXH1vS47ZtwlM/YBhtFcxc25TIGeKz5VYkjmu5QjI4pSnHc3bnxi8SNHbEop6hT1/Gsk6w88uQsS+rPziqDR+ozURibvXXFRS0OGfM3qbT6uIomzOZCf4EAQfpzWZPfvOcJhAfTr+dRCFgMlgB+po2pjL7z7VSaRm6bY9Y1LfvJB9SaGkVRwR+dM8sufkQ4qcWEKxh7uTYP7q8mq50T7BsQXcUaEY3sfU8CoHusA7FH59KJltzIBb71T1c1J9hA+Yn5OzAZp88UheylJ6FOS4kYcnH0qrLI7nJNaEsEKDLSMx9FFU3BIwAAKFNMHSa3KpUk/NwKVYmb7oNWNh64pMkDv8AnVXEoDVgZupAAq3aWckj/Ijt9BVeOWRWHkjn2FadnLqKSAhHB9+KiTZpCKubljolzcw7nKwIo53cGiW3tYImDM0snYqeBUaSTSx/6TPz/cDcUQyRM+G8wY6kiuRQlf3n9x3OpCy5V95asrU3FuUjijQZ+aR25qVbKC0XnMpPTbwPz70yJVzmMqwFStdSFNhJ2jtWc6Tk9HobwxKjGzWpRYSNJsG2NSeCTjH4077FHD8zl3P/AEzTj8zVq3tHujlQAmfvE8VrW+nwW6jzZGdvTOBU1JRjomXSU5e80c6xJBEMTc93bOPwFVZbGVly2B9a7RLmCAYhWFT6lcmm5tpjukHmt79PyrKNeUdom8qMZrWRxkOiPJ80jJGD/eq1FoqB/wDXMw77Yz/Wuqa6ht1C+Wreyx4qF9TijXKQxgjpu7fQVSr1XqkZ/VqMd3+Zg/2ZCOVaU+wXP8qiOkyscrHJt7bhitWTXH24giVW9SCxrMuNSmlfMsjA+hOP0rSLq9TKcaPQ9jFizkfLke1KbAqCVwcdQDWiIQp+Rif0pxt8KDjGa8N1X3PXVIx2tvUUGEY6Vri3BBBBz2PpUsWjSXs8MNkpeSU4Ht9fSodU0VK5R0Lw9Jrl+sUeViTDTSf3V/xNen29jHaQJDbqEjiGFUdqn0fQotEskt4hlusj45dvWr4ts9BiuKriOZ+R20qHKvMzxCPSlMQx0xWgLamNB6A1j7Q3VMz2izxTTDjuKvmHFM8nOan2hXsyl5VJ5PqKveRjqKPI5pe1KVMoCD2pfIPpWgIPajyOtL2o/Zmf5PNL5X4VeMHfFBgwOnWj2oezKDRZ61E0daXk+opht89qaqidMzfJJPpQYMe9aJtvrSraFz0qvakeyMwW2eopPsw7kDH41rvEkOD9/HboKqTkyEk7QOwFUq1yHSsZkqZ4QACoDBWi0GfoaPs6gctWsatjGVIzTD2FRmH8a0zAn97H4VG0ajoSa0VUzdIzjDgdKYY8VfKr3BoEUZwSxHqMVaqkOkZjIT6UxocnkVqS2TFd8Sttz/Fjj/GlfSydhgkWbcOccYPp701XRLoN9DEeCoxFgmurbws4t1kEyMSMspiYbenGe5rPGmQK4E8zZJ+ZY48kfiapYmL2IlhZGGY8dajaP0ArsLPwrBqc5+yTyxW6jLtMmWz7Adaq6hpelabIMzXl0F+8FAQH6Gp+vU07dSvqFRq/Q5fZigADrWiIE1S6KaTDIo/uvJux7lqnudOsrO1Mt3JPEyffBZfmPfAq3jqcbJ7kLAVZXsZGBTGLKflJHuDiq9xrNg04+y+fDDwCZSGPucD+VJL4j0yNmVIbyQD7r7lGffFarExa2M3hJp7osGVx95mP1NNMxHc/nWY/iSyA+ZLneT0VRipxqNlJEXW5QZOAjfe/GtPax2I9hNK5pwXUaAmQz7x9wxybdv19a0bXxjJpkcg/fXBP+rEsnCn3rn47ywWFpri6UIpACJy7fSopJ7CS3lnS7VYwcIjcu3tisZqjO6kjWn7eFnFnZad8RZJ5gl1aMy9zByR+FacmuWmrRSxRefFlcM7pt2j0rzCLUUjjaWKUpEpwZFPQ+h70seuR25LwXRLk+p/WuOtgqcr8mh2UMdVhZT1Na98AWWoNI9hemVx24OT6E8Vmy+ADp1qJrYC+uO6k4RPqP4jVy38boBGsktiDn94rxkHH1FaH/CfWKoySR2zBhgKsxOa5+bEx9290diWFl71kmeVa5aX0k7C8YBo+iLgAewUcVzFxbzFjvLY9M17XfXuh6jZ7Io47aVgQwjXf+RPeuK1bRbZ8m0d2PfcAK9DD4x09JRscGIwaq6xdzgTGemelNCMjAkZFdHJozLn5T+XWmx6FJJ9xST6Yr0Y4+J58stkZ9hO9tMkqRh/mwo3YJNbQ1adJB9r8lVbqh+ciqcugzxE743GPY1C2nP2qJzp1Wnc1p050Y8tjTvL2xhybSWaUsOr/AChTWaupTTTKDMGzxmRs4H1qtNZyIcMDmqcts6deldNPktZu/qcs4yUrpW9DpTcaJaaf5tzi9vGJ/dr8qr/jXN6nf29/IPstvFbgcfKD+pqs9uxPOadHAFHeqhCMXe9xTnKS5baEJtEaMksGbsAOlQPajtitJYN/HmKn1qZdGjl5+0szHttrZYiMd2YPDSnsjEkhSPoQx9RVaRWY/uxXbnwoLOx828gkkdxlSj4C/X3rn59PVX7gZ9adPFwl8JFTBThuYhMyjDEgelMIZq2VsN7jYWyfxqzcaBLFEZHIC9g3DH8Kv6xFNXJ+pyktDAjt8kbsAD17Vf8AtMUEBRFyT3NWI9JkYFtp2juaimsMHgE1UqkZaERpSpmRO5c9Av0qAr61pyafL1EUgX1INV2gI4wDWkaiM3Rk9ymV469aQR+1W/srE8CrUOkySHkbB6tTdZLcSw8nsjOjeSIYQ7fcDmhpHPLMxPqTWmdMCfeOW9hmpYdDmnBKxyEDuRUPEwSuzSODqN2SMYEk8Zq9aMAw8wtj/ZPNX00aVOWi2j1bip1to4FO+UBvSNAf1rOWKi9jWGBktym5YHdE77fUjFDzQIV8y4nkH8SqMEUy6LykAliB6mofIwOQSaOdtblexjF6I0rTxFFZo6W1vINw6ls0DXPMOdj++XqiLWeVdqK2PZcUv9kTAfvflHuamLpxuypwqSt29DSGuxoQyW8WR3YlqLjxJczRFMqqHsqgVQGmlSBu3fQGrKaajAYErn0C4qOaktWUqdVqy0D+3LyQbDNJtIxjNRPPLj74PfIJrQOmAIMiGMD1OTTDanomXx3UVUa0OiJlhp295lAvckfx49elQfOepNaTWchGXVsepNRG0C/eZR+NaKaMZUmfQioSeatEK1sFGTIGPOOMUxSpHK4+lSJIyHchZSK+Qc2fTxghhhyo8vLMTjAr0bwnoA0e1865QG7mX5s/wD+6P61j+E9NErLe3qrhT+5BXqf7x/pXXmYHvXNWrN+6jppUraslZUduVPvR5CZ+QEfWoll96mVznmuX2ljq5BrQ+3NNMOeoq2rKRyM/hTwhc4UE/QVPONRsZzWwPSomgwemK2Xs2A3FGXHcrimNa4P72Jzn0GKOdjSRkCLPWk+z81otEqORhgPcc0zYCeMVm6pooXKZgx9aPK9RWgIgaX7Pmj2g+VGd5P4Unk+vStE2wB6ZpnkHsKPaBylHyc9qQwgDp1q4wwOMVGRnk0e0DkKvkZ6U1/3QxViR1UcVSml3ZpqoLkIZ5TI+SaquMHip2Gc4qIoc81pGoRKBCcnrR5Wan8vNKE4rRVTN0yq0RIxTPs5boKuM4TPSoWmY9KtVSHSK7WpA6HmozAVqyZX7Go2dz945q1VZDpIZFIITnyo39pFzitK18QTWzgx29mDjjEIFZTNzzTfNCjgUOSe4KLWx06eMbphhraJz04yKktLuGdl36GrOeRgHn3rkhdvGcoxU+oNNbVrtP9Xczr24kPT0rNpfZLTvueh/2pF5exrKa3AGMpisi98P6fqy7nWXB/2tua5SHWryMgi4mIB6Fsir7eMLwyhjFblf7pWuWpRm3eLOiFWCVpImv/D+n6ZamOIKQTkBpCDn1rhNV02NpWEOW+mTXbyeK4JlxdaZBIx7hyKfBqOhXMJF3p/kv6Lzn6Gph7aGr1NJSozVloeWXGheWocunPYHms25s9vCglvXFeyNY+Gr0DHn2x/2gcVSPhXQ5yTHeID6SnFdMcXOKvJMyeHpy2aPHTZvj7vNMFi9ewS/DqC4AaxubTB9GPNZd78Mr1DmGa1lHoHwa2hmMOplPAN7HmT2h7/pTfII+5Gv1Y16U3wwuPKQieJnb7y9Nv8AjVO5+Hmowv8AubYyIO5IyfyrRZlCWlyHl0lqee/2aztk55q3DoyuvzyspPQKm4mu5g8EXpXNzbGEey5NaNp4et9KKS3AcnPDPCSPwFTPH9IsI4GO7POF8H3V25XekGOvn/L+lJD8P9RkdjBGZgDgMgOG+lepS6zDasfJiEzn+KSEKc/zqa28Ts0bfaRIG7eUABUPF4lq6RX1bDJ2bPO7L4c6r5y+fBhWGPnbGPrXRWXgOTTX3CBZSR82452+4BrZudavpJQ9pbzrF0BIDHPrWdca61oJBPNOJwPuTR8Z98dq46tfEVFZ/gdtCjh6buiFdFh0ySS4njhvSgJ8uRgoB9SKpTSSzHdHpVth/lXyVP8AOhPFXltuvDDcgn5kWDAX6HvVLWfF/wBpBS1R8YxyduPwFKFKo2ro2nVppblK50yfc0QRonJztdsk1jajpTQAi5eNGHYcmi41WeQBUUjByCM5zVSR7i4Yl92T3NetRjKO7PKqyjLZGdNFAFPmGQsOgFZt2Ytp2o5b1J4rcOlvKecn8KRtDVR+8wPrXoRqwjq2cE6c5aJHK7GY4H5VYtrF5W4ChR1LnAroho0EShmyCehPANNksEz8rRY7cE4rT62nsZLBtayMC6sPJkwmZOOq9KltJGtCNqDf/eYZrTmsXLZyntg4p32V4l5SMk9+pFWqyaSZEqDTbQjy397b4dnaPsOgqomkQkFr4yj0VBVt9OvXTdEshU+lMj0+9X/llMW9cGpVRWspJFezd7yi2UFDW5KwoqD1A5P1NTLeeVG48pDI/G884rROgXjp5kkMgBOCWoXw3M/MqyKP9lcmtPbUmtWZOjWUtEzDjhlnO2JWb6dK0bHRr4ofKMUYJ6kAmrJ8N34ybZJse4xVm30rWoWX96kKj+8QPzpTrpq0ZIqFBp3kmOg8AyaiM3l6OmSuc/pT4vhzZpIN6SSgd2bANXo0vEI8/UYlx12Jmrg1gwnkyzkdyNua5J1K7+GX3aHZCOGXxR+/Uyz4VS3YiC2sbfB4Y/MadJ4MSZfMvJS4HaNeK0ob+8uHJRURSemwcfnV37SC4+0CRsDr71jKpVj1N4KhP7Jy82lJawiO0sySpyDIRSrod3eW25CIR/dA5rpHuLZ/vRZbtnFVpriRBiPy4kPoc0ueb20fmUvZxeuq8ji77wfdn7peRz0FU4vCFypzctGg9A2TXcTaoxIErLJt6YGKzrm7eVmYbBu6jHFdNOriLWbRzVI4W90mYP8AYFksXzIfMB6k5zUZ0KKRgQ6oB2Va1JHA6hSfYVGZiF64HsK3XM+pzucduVFE6Ns/1J3ehc4FQNp0i8ySR/RRmtBpM1FIcjitItrqZSknsigbYY+dn+martGsecIxHqWq+5bspqCSOQj5VxWkTKTbKLylSNigfhUTyysD8zAe1W3glNN+zSEgEV0RlE55QkygQWHzsxHpTQqjoDWg1o/dR9RSfYSeuBWntUZewke+QXVjNLhmlhUnqV34/Kuh0Tw7BrVwRHdwiCPl3YFC3sM9/wCVUdO0CLVLtLdNOliYnLSJu+Qdya7608Oabp9uI0MoCDkspyT69K/PquLcVofaU8NFvUcumLAqxwywYUYCq+7A/Cqr3SwzNFKWUp/EVOKsra2ytmGS6U5yvynitO10+OUhxdI0o5xOp5/OuRYiUtjqdKMVqYv22BePPXd2G01MmpxQEq8jSHHBiIxn6mrj+HIbmQido0l3fwMMH6ccVYXwZbRjPmzl+wCip9rVb0G1RW7KcWqmXHmltvbjJFXY72MNlXYe+MVI2gJEoDyTPIBwoQf5FSf2LGiozO+GOGwm7b7+9NTqEN0mWLfV1LgNO49CcmtJboS4PmRTE9ypyPrWcNHsQv8Ax9MCfWHFB0IA5jmkZexQKf610RnVXn8znlGk+tvkabWMdxuaaJmI6NG39DSrbRhMMrqB/wA9LYH9RVCHRblAHSeQKT0GQf0rUgSWABGbIx95kLN+db025PWNv6+RzztHaVxvmQiMoz2ZUdmhIxVSfUbe0iGEs5/9lEOcfWtNreOdSrqxz97kg/pUTaVbpH80TsB3+9+ea0nCr9mxEJ01vcym1GCXDW1nGrHu3I/Kqt2yykEQbT3KjHP0rbkhtLSJmkEKIejEY5+nJrOl1axt0GJElIPaPJ/PiuSpeOk5L8DppyT1hF/iUjpLyJmASs/XBhIH51TubCSN/LZ4d5Gf9YBj61Yv9ftpvlt0cZ/jYn+WayJrkM2Rtb/gNcs60E7RdztpU6ktZKxBM+CQcce9VJHBNXXuIXx58C4HUodpNQSvbeYPJt5Wz/C0nX8hWft7dToVJ9itzn60jNtq1JcpbqVlslU+jM3FQLeWkuFng2jPLoTk/h0p/WSfYN9CAzADnmkadcDg571PKthMoFq9wj/9NFyG/KiTTVVFcTROrDoGwfyNWsTcHQKUlygPyxk59TUPmk9sCpQVifEkIfngZ6/lVuDUbVJCLiziHvtbiqWJSE8M+iM55SAMDnvULSM3XNdAbzTGKkWyEn0BwPzqQaTbXLB47QEP/cnxT+tpGbw/c5bk8GgoT05rqm8NIrBo4JOOcM4YVJ/Y6McNBbRn/gQqvrhP1dHIGE++Kb5FdnHpHkksn2Td2yhP86cNOkmHzraAj0hp/XA+rnEvGB1FRMoPSu6Glsjgt9mP/bLFPWwCtkC2Ge+wU1jX2JeGXc4a202W6fbGUBPTe23NW08P3Yz8mW9AeTXXyRKnAaI/RBVd1RSWyMnrhyKPrcg+rROdi0O6GfMTYewJ60LpEoYC4jbB9GFbLyR5yFBP1JqN51bGUHFH1iTBUIopLo4RhtG1D1y4z+lSDSoYiMmfn/aNWPPAHyBR+FH2onqwA+mKSnLuDjFLYb9ktkHzCUk/7RpzXEcKqITLkdRk1E94FPy81Gb9s8irUn1JsPmvPOwPLmP/AAMiq8iq7c27sT/t02S6du+ajV3J69aasGqCbS4pDuEOW+oNI9qwTEVudy9OBxQxbu351CzspO0n6ihN9x28hyiVXDXK+YqnO0sAKS5uLeYN5tuJGbqWwaiJLDmgwcZBUn2NElF7jjKa2IvsemuhVrVBnr8gqFdE0aNCFthz3IyasTRszZYc4qBkIOKlKK6v7y+eb6fgVZPC+kEHyvNUn2qrJ4Q01h/rZt3uBWoFGcE4qXyIyMiQk+61XNb7TBXf2UYkfg+zgl3fa5RgdAozSy+DdPnBPnSZPcitaSMBsEjPsMUgjGCWLf8AfNWpy35mTJLblRip8PbIZZrkMccBkJqaPwPpS48+R2b+6g2j/Gr8k8hwu5iB2JqMq3fg+5rSNWp1mZuEekCtJ4K0sE4tZdgHDbs5qBvDWlWw3G1k56ZPWrsgdRgzKme2/n9KgmIwAsrSnvnPFVGcm9ZP8RuNlpH8iBILG2yLe0256ndUb+ShJSFiT6vT2Vs8imNH9a2SgzBzrLRfkVmZB92GMY9cmmNdS5JAQH/dqZ48Z6VEYwc5dR9a2TgjF+1b3IHuJnyGdsGq3lAtmT5z/tVaZBglyAPrVcvGnDyxj6sK1hUitjKdGo9yMxopJEaEn1FV5Ex0AH4VYnvrGMAG6h3d/mFVX1GyPC3MR+hrRTb1J9j0GMO2aikXipGvbNiNkqn175o+2wswECtnsduaPavsUsNfqQKE6uxz6AU1jEoO8OT2wKs+dOWypIHuKjmuZOjseP7q5xS9s/6Zp9Vstfy/4Jmudy4Cjd61A0Tk4I2/73FXZrnB5eRvXLhahmlgcZkVD7s2f610RrS7HO8JG+5lT3CRMVZ0z7HNVpL6FBncW+gq/I9tk/LFj/dquxiY7o1THuuK6I1PIxeGSe5SOoJjIU046iXAxE2fUCrPm4wQiL+FNed/XH0FWpX6C5EupCJZX/5ZH8aTdIOSgH4Ur3DD+IiovPycA81ormbp+Y/ez9R+QpQjHsaYHKjODgd6fFPuJ2kHHBwapMl00IYn9OKjYMp5xVhyWHWoGQZ4xVa9SeWJ9m6Jp7aZa4Z2eaTmQk9PYfStQXBPDE1kJrVqeQx/LFSx6jDK2FO33JFfmSxEb7n1jw8+qNVZT2wfqoqTz3Ppj/drOFyvZh+dSLPzwa0+sIydF9i75zZ5CEe608XJ/wCeafgSKqLNnrT1ce1UsQjOVMuG5Up80Zz7PimtcoRgpKB7SVWJOc/1o80kgFpAPUMK0WIM/ZlmOS3JIYXQI9WJFWUvIsH95cIB0+cDNZhL5wMsn+0FzSkHPyYH1wK1hiGtkRKmnuy9JcxSDBnvMf71QnMbfJcznPQPxj8zUCwyN124/wB4VOkMqDAYqPZq1U5T1aM2ox2YwoNxZpiGPfzuaR1kZMNcbl9PPqcmZePPz/wIGkZpgOHjPtla0dNEqozOutPZlBimhyeoMgrPk0aaQkI8Jx/01FbZMzH5xAfrtpstrHIAZY7Xd+A/lXFVw8XqkdVPEyj1MFdAunBIRfxkWnx6ckKkTcyDjZnG0/1rVNvCnRLcf7rkVE4jBGNn0EhrilBR/r/gHXHESf8AX/BM6XSVmxn92ccFImIP1zWdJos6vhdhAP8AfAreZlHKKg9y5NIZdoJBjB+mf6VhOUTeFaa2MD+y7p8LIsbID0d//r1d/sW3yCYY2z1AlIrQEpPV0P1UUGfa2VMR49B/hWSml1LlUmyktlHatmO3EJIwSJetRyQQTEeZHuI7+bVuWbepDGP9KqkgE58lqf1hIqKZF/Zlq3JgYj2lNJ9htUOBbDJ7sxNSKfTZj60pAPZP++qXt0zRRZGsEKEYit8fSp1KcCMRD34quSSMFV/PNIAFI+VfxFNVQcLl2M7RnK/99GntK38JXHtms66vYrKFpbySG3iRdzPI4RVHqSeg964vxP8AHXwb4PvY7TWNV33DorlbSE3AVW6EleP1renz1HaCuZTUYq8nY9AaVh1C/wDfNMMmRnaufbivnTxT+2JaW9wY/COgyXkK5BnvpPKDHIwVVcnGM9a8r1z9qL4g6pE8VtqFnpis4IaxtFVwBjjc2eK9KjleKqdLepxVcfh6fW/ofcIbp+7DZ6dTmnAsDgQnJOBxX52Xnxi8c35l+2eLNdfzo/LkC3JQMpAB4XGOnbFYSeMNetklWDW9XQToqSgXsnzqpyAea74ZDVe80cU85praLP0ouJXXrFtHrtqlLcEcMMZ9q/Ou0+KfjPTnRrHxVr8TRoET/TnYBRjAwSR2FbPhj4/+OfCr3LWusyX4uQcrqQNyqMTkuoJ4Pb0x2qpZBXt7skwjnlC+sWfebSA9cUxmXHJ/SvjWx/a28bW07vfQ6JexuD+7NqY9h2YG0huAG+Y+vStI/tnayizb/DWkuxI8nM0gCjHIbHUk4IIxj0NZ/wBiY1PRJ/M0/tvBPdtfI+sGliXpub6VC13GTwjfnXyRZ/tneIUlnN/4f0S4SSYNGiNJH5UeOUyCdxzzuP5Va0r9srUoreYa34e0+5nL5ge3do1Rcj5WBznjPPHam8lx6+z+KJjnWAe8vwZ9ViYHlYz+dDyPxsRefU188aF+2Tod1fMviHQ73T7MwrsktmFw4lz8wIyBsxjBHPWuvX9qP4cTOwOq3qKCoDNp0vzZHJAA6Dof0zWE8vx0NHTf5/kdNPH4Gauqi++35nqx83qzRiggEfM+fpxXkWlftNeAtWhunutSl0owSlUS8gbM6dnTaD19Dgipbj9oPwEsmnKviCCQ6kpZCIWxABx++OP3Zzxg5PtWbwmMi7Om/uZvHE4OSuqkfvR6vsjHPX6mkIQKSgQH0LVxlj440nUtSFhpWo6Xe3xXeLaC6V3K4znAJ7VqS6ldqSotoww7HOax5Kt9TqSpdDbDArhlC46EGh7lUHziMg8ZxiuXn1PVCCY4Iwo9IyazptY1UNl4146Dyc1apSvq194PltovwO5N3E6YIK46EdqhldGwTOPbdiuIfW9SlwrB4x/sRbaadW1BcZ3Pt6b484/SrWHk9miHUit0dqZVwVWRCPVVBNQzSkcJKzEdRjGK4Wa41CWRnDSKW67Rtqu0V6xLM02T15NbRwrW8jOVa+0Wd2bgqcMyhvQkCoLnV4rQYu51QdgWz+lcFLZ3LE7hIT75NQGym/iD/rXRGhHrIwlOXSJ2x8R2MkgUXGPcqQKq3Hi2yt2KjzZT6om4fnXInT5Qejc/7OaDpb9cSH8MVqqNLuZ89VfZN+bxbbkny7a8Pf8A1eKov4zmBPkafOfdjj+lUY9JZeWjZ89QZCKtR6RaDBe3Qn080/41dqMfP+vUFGtLy/r0IX8W6nPKVt4LaLPQPk/rU39q6oFzdXlnET2VcmpzBaJjEMSbenIpjSwDuv5Uc8fsxKVCX2pFf+0btxzqJ/4DD/8AWqP7XcEENdysWP3inNW/tEY6cimNPF6L+NWpeX5E+xt1/MzpLaSVgHuZWU9znikOiQk5LvIfY1oter0BUfhUUl8ozkn+VaRnU6EypUupWXR7XaCYQxB5yTzUnkW68R2sSgdOKY96Ox4qFrvnrV8s5bsX7qOyRZBZRiNEQe1RP5u7mTaPQGqzXB6imeeT3q1SZDqRJ33f89nNV5FXacyP7jNMkmz3qu8laxpSM5VI9hzQxf3j+dMHlDjGce9QMc+opg4rZU33MHNdi0GjPVAKb8nbFV8/lQT6DmtVTMpVLkx2Y61la5r+meHrYXOvahZadbM4QS3U6xKWPRQT1PtVxyyqTwABkk9hXknxt8G+G/iZp1nY+J/F2ieG7fR5vtUs93cRu21xtAVASWJHQjgd6VSXs43bMZSVtFqZHjr9o7RLrwdd3fwu13RbjWoZtqW+pK0e5VOHwpxkkfdOcGvmfxP+0h4/8SXxb+1LrSQURHtLBvKTIxkgctk9+asXPwj0e6TVb3wb4lh1Oz0+/itLW1uFEN9fK+NrxR+nHPPftWrP4K8eW2s6Z4fsNI0jQLicvbxOjQo/IVXDysSVYnICnByeK5vbOfX9Dz6sqkt/wOOj+MXxF0i4t75tc8RbbcgxC4Z5IuwwQw2sOg5rpvBXxi8feKfGDW3gi8GnXfiHUUu7uNrpI4ZJFUZAklGEQjOQDz07Cr9voU/w50uzv5NV0XxHri2lxHfeFNVuHmt9FRWKq8hLCOSTd8wjGcFs1zHij4hP4h121i8eadZapY6VZpbwW+hONOiQ5VtyYTkljyMYz0xWivYzTcd2feniHxVYeEdFTU/Fl9Y6dbuqbpDLlGdgMhMcsMnsOnNTQ3wu4kmgbfFKgZGXowIyCPwr498NfD7wnda/p7eK/iF4Xbw9bW8c4tF1CaSVN6r+4AePaHGPmI44xxxXuVt+0x8OrW1iisb28eOEeUiGwaMhFACkD0POPpXXCspbnQppn3a2uXyH/UQHH/TEUqeIbsH57eD/AL81m+fLnO9vzqRbiVhyxNfkrl5H6qqEDTHiFpspM0UBH92M5/nVu21pUXAvmXHcxHFYJYuPnUNnvinLGM8IPyrNyE8PF6HXW3iFCh3XcBK9SeP0q3BrscrALeQH8DXF+Xnqij8KkSZrdg0TFGHTHSsJVGupm8FFnd/2iVUCB4JSWyw80KT9Ksx3KzEEnA+qnH61wkeqTvwwjbPcxjNXIdRkC4VYf++BWTxjhuzmnl2mh2hRmPyMp9Ce9N8mRycFTjrhhxXLx6rcqPl2D6LVmLVJ+5j565Uc045nTvqmck8BUS0aOmhtpW6IxHrkVcit5BwyuB7isKDUZgADDGf+2da1ndtJ/rYlU/QivoMvxWGqSUU3c8jE0q0NWXhBj1H4U14dx4NSoQ1ShMdBX1MaFPl2PJlUncp/ZGPQr/30KjeBgfvICP8AbFWJ5fLBIxx1+Ws24v8A5sEp+Qrwcwq4elod1BVZiurLnLLx23CqzuR3H5003Bfgc/QVXlnAPIr5mvjIdD1aVCTJmlIAyRR9oI6kVnvc5Yjv9KzdQ8T6XpQnOp6haWxtk3zLJKAyL2JXrXIsU5OyO2OHZ0P2g54I/Cmm49wa4C9+MXhGwZA+tQyF1DZhjaQAHpk4/SvNvFv7StytxJB4O0+EQgELd3oLMx4wwQcAdeDmuqlQxNV+7FlOnGO59BmfJ4wabkufkXd64XNfJY+PHjQ6kt2dUQIp/wCPQQL5JHptrE8QfFfxZ4gCDUNbuVSFy6C3xFgn3XqB713QyjEyerRDqQifX+pa9p+jhRql7aWu84VZZVBY+w6965jUfjZ4L0pAbjXbSUtCZVS3RpS47KMDAY+hxXxldzSzuz3M0srMclpHLE/nUAk2dOK9Klki+1M554tLZH0d4k/amgW4ePwtpDvB5GUubs7WMpx8pjHG0cjOc1xPiD9pfxdqU5OirY6RBjARYRMx6clm78dvWvJXuvxqvJeYzXqUcroQ+zf1OOpjJPqW9c1zWfEEu/XdUvr8jIHnzFgATkgD0PpWOY/LHFPkvDjpnNVnumznivWp0nFWSPNq1YvVsWRS3aq0seOtPN22DgConm9R1rshFnBVlFkDqPxqs49amml568dqqvJ611xRxTaI3HPy4phOAc9aVmqFm55rpijlmwZ9ox61VlYE4qZzn7vNQP15Gc10RRxzZCxA6Cm5yMYqTHGCB+FMxgGtEjFtidB0NNaQjGKRyevaomkBHA5rRIych7sW4AphFKH59acGDZ/hNVykuYsE81lKk1lLJBLHykkTlGX6EV1+gfGzx14XtILTSPEV8lpbE+VBKFlVc5zywJ6nPWuPxn04pCRnGOcVFTC0qqtUin6q5pSxtei705Nejse4+GP2uPFWkWMNrr1jp2vrHw1xOXhuJBz1ZTtz77e1ei+Gf2ovCut25HidbvQLpF3MXiM0MnUkIVyRgY6jkmvkcDvinF9vQ/hXnV8gwVW/u2fl/VvwPWwvE+YUGvf5l2a/XR/ifeOi/Ejw34j1CKx8OeINNv7ya389YIZPmC4BIOQBu+b7oyeDXQtPcKOS3UjlMc+lfnO+eChKkHIK/Kc/hXe+E/jx4z8J3811/aLax51slt5Wqs0yIiHK7Rng9s15Vbhm2tKV/U93C8ZRemIhbzX+R9qvdTDq36Cq8l5N/e/8dr550L9riRYp/wDhLvD6SyvMvktpsvlpHH/EGDZJI6jB5r1fwj8YfBPju5mttF1iKK4jbCQ3y/ZmlG0kldxwQMc815tTKq9HWdPTvue3QzvCYlpU6ur6PR/idLJdSn/lp/46KrSTTHpIfyqXTbuw1+OeXQ7uC+ht52gkkgbcokXque/Xr0q0dOYE5ByOvHSpVKMXZo6XVcldMynaXu7VA7yd3atZ7FhnIqBrEntWsYxMm5MzDI/djURYnoK1TpxPO3jvUUunOg4RufatopGUrmU7ueKhYHtWqdPkzjY3020x9OZASynj2rVRRnJtGWVYDljSFferbwEdB+QqJoiOK1UTFyKx6+tNZSx71cW23U/7Jj0rSMDKUzN8s00pjrzWk1tjqBUZtyenNaqBi5meycd6bsz2NaP2NsdKBZN6H8qtQJc0jN8vI6UxovY1rfYj6YoNmI+ZmSMf7bBf51agZuojGMRPak8g46U678U+G9NuGhvdb0+OVBllEhfb9doIzWLefFfwjbPsjvbm4x1aGzZh+ZIrojhqj2i/uOWeNoR3mvvRrfZyPWnLCT0FcJ4v/aG8HeENJk1C9/tOW3jwNyWu3cx6KAT1Nct8Gv2obT4k3l3b3mjLZziZmghhlZnSAYwz54J+mKr2MlJRa1Zi8ww6V+bQ9J8e6TqepeDdUtvD0y299PCVQtFvEi/xx47Flyue2a+DNG+CPi7xdry2Om6Nc28EcrRwXVyvlWsMe/GZZ3AAxnBPtX0l8b/2ovEfw58SpY6N4X0qbTSgMcl3M0j3PTJwpGwDPTFeKah+1T8TvGOnt4X8PRWFlDqczSTQ2dnlpASCVbd/AMZrzsTGTqcqWqFKvQnG99Dqbr4KRfCoQyajNc63erAJEudN0wy6cJwVby3nZd0kaL8xdFwemTVj4p6x8OfiF4Bt08KHX4/GUXleXEtvGsZmZl3NLIcb1ZiNh6rtHSuWg8b/ABBsYdRufHWqajqYurRrOVDqTweRG20FUK4G0gdBngYrze/sL3WpdSGjwEW2nRPdtECFaGIYyT6nGOnpXOqUoS97RmLxEOW0Nj0b9n34jf8ACNXf9ia/pWk6zoh1n7Vf6dc6YLq7nUIQ7JIR8yoV3kMcZHet/wCI3xLX4oeI7e6tvBfhnUVuIJLfTbC2ty86R5CiaXywP3jAbgM4B+tfPdl4s1DRdMuodPujbRXkiiYoMSPjsGxnaQTke9emfCT4waf4QnmTW4fs8Eibp9R0+IC5mkZk/dE9BGqgdBzXp0YQk+WTscdSpUteKPNBpGlve3Vvq13qGnyxttiP2YSjfkBgy5BGOfXpW94e8SW3hbTEi0vUZL+edi900tmoSNhwqoWySMV9NeNk+GOseDxe3sVrfDUIf9Bms49sszfKNyt1Hzdd3PFfNFxoOm2bBI33Z5LsgOfbpxjpXJjeTDyUOZSv2/UrDuUle1j9l4Ws7qLzrS6tJ4vm+eOZWHy/e6Ht3qtaa5ol5qc+nW2q6fJf2yCSW3ScbkUgHPpjkd+9fCWnazLZf8e13PD1/wBVKy4z1796kF6m8ssjqW6sCQT+PWvjJZAk37/4H6UuIk0vc/E+87rVNH0x4l1HU7C3acMYhLcKN4X72PpXMav8YfCGkPaE6gL2O5dlL2a7/JA7uOwr42OpRl1WWR5BnqSWA+mauW+tIkuNrMg6kcE1n/YlOPxSb/Av+25S+GNj7D8QfFvwtY2k0elapBcXvlboWWBpYieeCRj0x7Zrk/Dnx4Uz3S+KdNRYwf8ARWslJLDJ4YH2xyK+fLXxJBEwDRPGpPYg4rSh8VWIYrIXH90la56mV0IxtZs6aeYzkz6AvfjpZ/arf+zdJma3DN9oEjhWIxxt9D9aw7P4x69Fd3jbbeaKdj9nSVP9QMnGMdeK80ttUtJhmKeJjjJw1a9uuW9xXBUwFBLRHpUqrluegx/FHxFdW/lme2jY9ZY4AH65/Ctiz+I+vtKHe/Kt0wkShfy/GuAtV2gdq07e5CcDk141fDKPwo9WlClJWlFHdw+KtTni8ua/unRm3FTIcZzmug0vxNqROxr65KnrmQmvOrKZn6nA9fSt2xvNpwhO0ck+tfOYmNWMrxk182d8sJRnC3IvuR67pfiyeLYkk7Sk9dxzVnUfGErh445GhI6NGcV5fp+rNJcjB4Bqe71UmSTLcg1cc4zKFP2SqO3qeK8goyq8zijb1Txhqof5NQuFZPu/N/nNcteeNdctZS6ahPuJyQ4DA/gaS4vEu06/Ovf1rAvLrGUlG4fyrOlUxNWd5yb+bPXo4DDQjZ019yLOofEHXbuIxzajME3hsRgJyPcdqxb3x9ru1gms3wz1zJVW8TcCYTn271zl4GyQcg19FhaKmveOevRp0/hivuLV3428R+W0Sa3qIjY5IE3P51y95cT3UzS3kktxKxy0krbmP4mp592eaoSybc4zX0OFw8Y/CjxcRVRFLNtBA4/CqckmTzU0k2Cd1VZJVPQCvYpQPIrTGs9QSPSPID04qB2z3rvpwPNq1BJWBPJNVJjtx1P0qWUnAAPFVJHZGPOTiuuEDgnUGPKcZxgVWllIBOTRLO65DHr2qF5ywBbAwMV0xgclSoMaZj1qrJISepqSSUNwzMKryOMgElsdK6owOKdQDLgck1G0pA6kn+dRuwHUYPtUbHIOcY7V0Qgcs5j3c4qBmyTnOKGY4xx9ajYkdPxroUTllMcWwPSo2YY5OaDgHk5NRMwIOR0rWMTCUxWbnimt+dN3jPCsD7UvI527fc1skYSmRMVDdPyqNwMd+aeT2659qZ5DuxwSPTjrVoxbGyjAGSWH8qgI9Af8KstBIgBXj1zSLkHlQeO1bRMZblfYFxv79hQ4ZcZ+7ng1YTB+UxYA6GniJJMZJ46ccVRF9CqEOcg5H6incdz+lSG0kDc/KM8Y5oEG1iCSV9xiqSM2yAsp4OR3FIBnPAJFS+UoOTk+gAoCAtgDafWqSJ5u5HtZhyoxTSAwqbywOAc5ppjYEnauKdiblV1LH5sCoTbh24GfTNXhBk5bHNBgAYjLf40ctw5rF7QfFWteFd58O6vf6YZcb/s0xTdjpkV3/hz9pPxr4f062sjcWWpQ28ysZb6DfM8YbJiL+h556ivNTGOBjPvjrUbKVyDg+lZVMJSqfHFM6qOYYij/AA5tfM+lJ/2x7Ge+tlPhC4gtD/x9ML4M6Hn7gxgge/NSWv7TOn6pFdyNc2+kLE+Io57QszqSQCDznsT6V8wurdGHNRmEsDtrmhleFhtH9fzO+efY6e8/u0/I+rr/AMbXWq3O2DxHavMiAeXa3CLwRkcDqcVz8l9qgeaO11S++9iVY7ktg+hweDXzR9gy4ZAVI6FeDV60W8gWVba5uYxOQZAkpG8joT6muyFCnFWUV9xxTzCs3dzf3s9+FpdHc09zeEt1JmbmhtU1G32/ZLu+jER+UmVv614r/wAJF4ghcOmp3pKrtG58gCkbxt4iiYE387MDnc3OfqK3UafWJj9aqbqTPY7rxD4hupNz6reqfRG2j8hU9l4z1/TZAZ9Qknj7rOAwrxuDxzqplZ7zbKrLgIDtAPrV+38bK6gX1u/J+dlbPHsKFRotW5V9wvr+ITupu/qz11/inqEL/u7pFbPcbgPwqIfFPV0m3nVBLk/6t4ht+mK8oHi+wkaQyW864PybRncP6Vo2mt6TNLEv2ggyDI+XOPY+9XHD4f8AlX3Il4/Ffzv72emT/ETWNSfjUUtV7LbqEqxb+P8AVLLDS6pHJjtNGHzXnv8AbelR25kHnNIASqbOv41LF4g06Z18wmMNFuOU4VvSr+rULW5V9xDzDFXvzv72ei/8Llu0VgYLWRv4SLfFSXHx2uBGFtdCtN+378k7Yz64FedrqWllN4nU89ApJq4zaagXdOh3+gzj60vqOGf2S/7Vxi/5eP8AA09W+KXibVYvLS7isUJ5+yRBCfbd1rkr5LzVZzPqF1c3Mp4Lyyljity4trCDBa4h+bp81RobESiNbmEOwyBmuinRp0/hSRxVcTWq/HJv5mLBpCJ0UD8KTVZLHQ9Mnv8AV5PIs7Vd00uwtsGcZIHOK6ARryI3ifHUKwJH1HWvI/jZP4hlj+zaDcNBpnl+XeLHcIhlJ6hwedoHp1rLF4mNCk5seGpOrNRRW8W6N4c+L19p+naH4piR4Q7G2S1aWOZuDk5wAVGTknAFcjodjYeDfGV7feCxLOllf/ZLOJ2+WYgYdpG7JuBI/CuD0nTrxkklkZ7WBRtLbiu4d1AHJBq2Nag0tiw86VnAVow+M4x1Havkq+ac87qHveR7tLBuK5XL3fM+kNQ8SfDvxE1pH41Ec2qW4VpZIEYqrjB27x94Z6VzPibxtoDai934Z0WC1MOQl6yBZpRxnOOgrxNtbDojwLC0p5iVnC4H0/xrfs5XltoxcQCK4b5po2lAwOMHn/JrzsZnWLa+FRu+i1+9nTQyyjHq389Cbxd4hufE9nHKskVzHbD91awLtWHoCSvvXnF6s0Bjube4MS7xGwVj8qt2z3B712l1fExXEOkxIk0vBmZPLLYxnHsO9cLq139ttTC6eXcxH5sfdYg/5FZ0K9SrJynr67mzpqFkjndRtzDMQW5EjDA6Kc+ldX4Z8MwWyRXOtW0jNLjykbJVemAR3zWZ4VWO+8QwfbArbSXw54yB3ru9Tubi6jK2lv5duvAZh87kY5HoKWMxUoyVJdd2aJPluQXerR2cQjtUxbxjCwRfw5xx9DXOz688srN5QjPTYh4AHTrT9V1K9QkzmUeWPmcABSfXj8vwrnZtSlnfLdugA6VWGw6cbvX5mLlJvQ+vUmxyOn86lWdimG4qiLhWO1R/Snbyj5IwfrxW86J6dOsXknCnLbiR0HapPteSSB19KoCQsDk5J71bghKKHz17VyzpHbCsW4bnocmtK1kEn38D+lZcSkNk4G7t61djVosl42A9M1w16SZ6OHrNG9ZtGQfLOce1btnqE9soK3Lx4/hBzXLWtwIhuwyHsGFWFvXlb5efxrx62Fuz3KGKsjtj45u03IiQ4wNvGTW/ovilLi0ke6jYTxjIVRw4+tef6datM4ZsZHNa094QClv8qnrj/PSvJxOFT91HuYXGSj70j0bT/Gdjc3MdtEs+XIG8rxmur+320CmMToH27tpOOPWvItEkFqRNN8pPCn1zVq71zzZ2BZjz8uR/KvFq5epSsj2IY98t2ew6NOHQzRuCp6EHNV9Q1Ax3D4bvXLeHL9oLNAI3XeM7geGrP1jWbmLUZvK+YEnlug+lcEcvvWaR2/WFGmpSOmOqskm7d9anuHF3FvQ845rgLTWbk7jdshIPUDHFa2leIsSGGY8N92vQWWtapHI8wgX5pGjfntVK6mjn4fAPqOtP1C+y37voOpqjJbSyAMpyG5BFejQwuibOKtitbFO9sWxuhYOPbrWLPDJI+1VO76V1aaNKiqzPh27U+40pCg+0j5m4ytepRTieXXtLU8/uLeRQxJXI7bqqS2rm2eZZYxsPKg5P1rqtQ8MncwjOV7EVg3WkSWo5U7e+O3vXrUfetZnh4huPQw2Vl3KpJ3dc0kqeQULssy4yQmRitiSJ0xGEzHH0XHWqT2EpPyK2Wr0acDyKk2jIuL6JhtjjcEd91UpZmI3cNn3xXQNoDFkCKf8Ab46/SltvCzGVy4JRec11wikjjnOTOZZWfnaQPWontnXBKkA966Y6TIOVXC570r6SfMyAT6g10xRxzkcnLbMgG4Zz2FVpomUAlevTFdh/Ypycg7eoqFtBZRuVOvtXTBHLORyLWzjkoSPWoxAxyXBAPQ4rqH0STGSGxnjHQUwaPIGGFJIPQ81vGJyzmcw1oz8ANj1xUctoY8bucdh6V16+H5pNzAY9v6UjeFpim8jGfzrVRZzOaOQCJwAmaQxhwRsUYHpXVjw04GdpJpo8MvHkyI3PfFaKJk5nIGJ2IUnyx2460z7LISc54rr5dAfZll2jPFJJoASJSOZDycdAP8a0SZg5HJfZ3Vfl+8agaKUYGSCetdXPo4CjO5nPQA4AqFtK2AEh3PcGtYxMnMwEhcDuc+tONuybty8kV0EWkoPm2MCeuT0q1/ZGSCybjjgHjAq0rGbkcg9lyCSTkcgVOtjLgNGBj1PBP0rqv7IliT93F37Dp71BPp0pUAoQB+R96pGbZzwsSyMTuDg8Y6EUp0ljzLvYH0rfFlIsRLYX0FWYdNdypyST29au1iXK5yraWoUAs4z0zSGxVTtZufWuvOgySZYJkdz6VXn0mO0MTXLRp57hIyTkMxp38yTmorFmJ8tQ34VJ/ZDspxF16811Bs0tWljeaJTFnzArD5frSaVdadewu9pdQSxxk+Ywf7vqT/jTUlfcTUjlxojqPu9OtL/ZMjLlRle5GCK4HxtJqWuS7dT8W2tnpl5LIkVtpyNKyohIywUZAPAGTzXG+GtPvNBu86X4zttN1Nbgwx2UzOyzHnG48qAenPSuH+0E3pHT1R1LCO2r19Ge2SaVKwxt4qGTS2GCynParNh4rgsdEt28Wvbx6uARcwWZ3qpBOMH6daqax8QdMWFFsoJrpXHJB24611PF0kt9TH2M29hhsiilpBhF6segqM2yF+QP89656TxxdzzGDUmVrGTIEYUfJ1xz3rlPEtzqHiGVoLNpbW2jBIQOcsOeWPpWNbHxpx5rGlLDOcrXPUY7UOcIAfcVzOrfEjTNN+1W+mxSXWoQnbGHTETnuc9wK4nT7/WNL0aSwl1LyoJ3O0DlyOeFPUDNURpsCSlptQaJACZFRhu7989PavMrZ1fSlp+P3HZDLLXc3c6Cf4s6lHPCL3TrWONW/fCNCS456f3fxruPD2uab4tidtKaQyxjc8ciYKj614rc6rNZq8Vi6CA5yEIJYc/ez1qXwZ47vNH1IwafOLZZ5AXHlg7j7j071thcZWTvUd0YVcPBq0Fqe7tp3lE78YPrWJqHiDSNO1GOxurkR3EvQFCVX6t0FZ3iDxtLfQNHDcW8AC/OgPzt159hXnN/e3F3Kz3cqsqgkHghR6VvLMueVqS+8mOC5Veo/uPUn17TIryW2NzGJYhlu4+gPc8VYsLqDUIEubJi8bng4wcg9xXiZ1S4cqscojQchVAB/E11WneI5bVEUvMbhhg44DVX1yqneUQeHpvRM7DxX4hvLfbBp17FalBmVurMf7oq3B4/Eml2/wBoijjv3UDBbCufUemfSvNNZ8TLMfKAUOrZZwOc+mapTaySVwAdqgDdzt/+vTp160nzN2uRUpwirJbHvGgeLbIxN/a48mVTxsGVf2+tZ+rfEWTTYpGt4YWLsfLUnJH1ry6TxNJFZRtlTKyjk+lNutXLiGXGEaMYGc9atYyvZRbH9XpO7R6ZpHxMS9s2fU7cCVWwvlDh/wAO1TweOJMSOsMaIoJA6kfU15pZ3M7WwuUQC2aTyw3H3sZxip7zUXtdLuLjbvVCECE8Ox7H8KmrjK0YN3HDDUnJKxFo+t3+g+ODqn2/zJriRnkiDs2VP8BGa29fuReTT6vet5slywdvtB+Ueigfyrz+DW1sLyJ9NjSS9uXHQZCjuB6/Wum1uCHUkgN7cPAkYwYlbhm755r5rG1ZpRhKXuvf/hj1qEVrJLU5rUr+5vbtUmmESy/dc8Kg9v5Vz88cXkSTTSM2H2IF48w10WuIBbyjaAhUfZwDljj2zxXFzzTGMI/CdVHbPqKrDNOPu6Fyg76mjYW9pGY7m9uVbOGEaj3/AIjW9LPdaxewRiF44GYeWDHz2ycdTntXP+HNKvLu6W5t4lljt3DfvRlSfp/F9K9M1ANplrA9q0rX16oe4vJFwx6fIg7Yrix1ZRqpLV/kdNGK5HfYludMVtsbODZJGqIWILKePvjrk56Vnz+HbCPTYZ7W2ia6mJCmThUA7j19D701La4mumurVIfKliAkmDfd6ZLc8H0qqL99W8UpHPMY47VSsaNwFjC5OB0BPHWvNippNqWiV2bNRfTco6Zpn9nafc3t+tpZh5cb0jBlkII+7+NY19rE1yfLimkig48xmOTjjk+vsKs6lcRIzBpWFuHIiRRuJPHAHb696xLrUCgVLby1Rf4Sc5PHU9z/ACr16FBN88ldv8DjnOT0GPfTSwTpJFiLgKCcEL2H9ayjeoQFEMahfQ9feklu98rhl3s/AweB7VTkG1iCOevBzXoRil0CMT7SOlOS24oCoycmpbSyYOBHGrnsSMgV0UN94fc3wu0lgihlIiIkJLJk8nHerOpJpNhYtc2sUtwW4iVZid55/T1qp1IPQqnKS1uc9Hpu8OYgoKn5we1T2tmZW2EgAelbeixreRIXs2icbmlVQz564we3/wBeun0Tw/BexyywxR2zhirJPlWH51y1ZwitTtpSk2cTBp63zEw5Vk+U59Kumz2xmNZAzg898f8A167iDwfCHc4QbjyUlHNW4vB0AcqqkEjopHP61wVKtDuelSlI8+azfdujPmo3UGrlpYohwfldui+tehQ+ErSMBdsufqBV5PCdiDueOUt2Jriq1aPc9KjOSOGtreSNFaMhj/EoPIqzBbmVyXOMe1doNEtowVSGUH1z0qa10eCLOYJHJ7k9a86pKi+p6lKtLY5Q2kqKjMH2Hof8KrR2E0k4ChyN3Ga9CgtbcMymB90ZwVLjIrb0nT7UNvnt1BHQeaD/AErilOlFXR6FOpKTVzj9Msby3lT5JHjwMxt0+orVuNDuLmVyrDY3QN2rrGntIC++1ikfszSnisO88Sta3P7i2tQuOQ0mMH864ISipXSPVnVvC1zDufDL2cDT3cgSJBksaqNo7bkZGA7g+1VY11Ke4ulvdXh8m8bMkZlyMZyAB2rqob10t0RtSsisahRmJDwK7NI7O5we3T3Vh2n6GtzbF7qXZ2Ax96tjS9CiZwglUIOmRWYviAW4G7UrP2wi0ieNEhlGdUg2dwIFJoUvIJV49zbm0hYixm5I6EH+VV7nTGkKC2jeQFclh61Tt/G0MjYvL62XccIdgXd7DJ60+18bafczzR2mpQmS3bbICmwKfqQB+VaRqNdDmniafcaPD929wBJERFjtTrjwlJIOITg+oqSXxfbJ11O2Ht5qA1C/jG0lXyJL/wA1ZgfunK49yOB+ddUMQ49DkqTptbmbc+DpVP7uMnj+HnFYOt2a6FCJJU3vkZRTyB610tprunQReXaaisEYOcLJ3/HNMmg0i63X8mqxEr9+Z5FOOnXPP5V208dZ6p29Dza0IuPuvX1MZdLAtVnnMMKFd3znBx9PX2qm19p/k4hk3NnBAUj/ACK3Jm8PlUabVbZvMxtbeT6YyccdRWHnw/NqlxaPepAkcasLlkJhlJx8oI5JFd1PGwfR/cedUpvuiRdNk1GIGzSEoe+4c0yTw/dRkJ5CEn3FcrrE95pmoXFxo+q2kxlTYDEWQEccBTjGKyJfFuvabooih1SOQOSDFnfKucZwxruhXbSsefUS6ncPol3HMsIig82TO1A4JOOuBTpdEubfYl09rA0pARZJQpY+grxaHUL63ulubaeeG4jJKSK53Lnrg5qlf399evG99dTztA++NpHLFG45B9eK6ozmccpQse+p4TngiZ7t7KKGMFpDJMAFA6k+1S6dodtqMaXVnc6bLaHgSpLu8wjggV87yavqF1O73V3czPLw5eQktnHB/IU06le2Kx+RcTwhG3IocrtPHIFaxqVO5zycOx9EPpenvdeXHd6YZg4jMa3Y3Bj0GPXrTptCtI1jaS/06MSNsTdccM3oPevm/wDtOUSGQyPvkO4tnliepzTJ/E00M1pC9++xn3RBmJWNvX0BrR15LqY2i+h9I3Ol6fbPFb3mo6dBcT/6pCxzJ9OOagXRtOmuZbeHUrWS6gA81FOSmemfSvAVudTvrpZo7+Se4iIKlJ97KeOnPH4VDA19b+IITdXb29xqB6Slv3x9Tg/z71KxqtpNClS1+Fntj6VYanLNbrqVuzQPhgvGD+NV5NHsHtmk0+8S6aJwrgfLg8dMmsEXGiaRDB/bdzdWzytt2mZVDNxkcAn65qvc+OPCtpZ3Q8+e2mUYtdtws3mdO46e9c6zdN+67/Iv6h3X4mmNZ8Orqtxp1sguLuzIE4eYfKT9OtTLHHL5hjht8LyCeAB789K8QsfFlloOo3t/5cd1d3G2OOLzioZCcsd2eD9a6vUfiD4dht/NsnvAdm7y1mwzD09zn862eZSXf7iFg0/+HOn17xXpukeH7q8057G5uYoz5aRkkK/QEg9QDXkmk/E/WNJkV7hhqEcjlnjnPXPXB7AGotW1SDXY2OkxzwCQBnR5xJu98cYFYv8AZcptzLuVYlz1bqO+OetN5g39oj6pbdaGi/xn8SMWSO4j++WUmFSyj+6Paup0v4ol9E331xHdXzE/vDF5KRex/vEe1eP6lKLcA2YCRr6dT7mqV9qEqbE3fKBu59TVqdaS0k1czcaSfwndS+MriHXftpuWnaFw/mKxw/sB0xUuq/GHVphOYLjbHcAqFVApj/3cfzrzQai2GUNw4waksoZb2VYoFLueFUd6pRcVdy/Ehz10R13hrxxdaa8yJc3Kxz581TKSr/UZrtR8UHk0xVa3titgP3QiXG0evXrXl9lo00ju1xuihhOJGxyT/dH+1T49a03Q7wC5hleWQfIksgYKPUgdK5amNhTdqd2+yNo0JTV5aLzO/vPEavZ/2gyFUlyWHc9feqVzqn2y3VbIZjnHzeWME9eGHp61yU/jK6u97RTwRwxjgLGu1Bz2PX8M1iapr8t+n7jUbtpOzRkIo61y/XMXUVrJX9X+n6myo0I6t3NzVXlhuWhmTyZNwIXbjnPb1+lcrqNtDaWc0hkG5ZsIo6nvkmi012/sji5vFkRWyIrj94G6/lmtPTptOkuLia5VJFuP9XE/OwnOe/XPSq9rKnH3lf0Dli3dMjtrm/vI1kaWTbJzlj9/3+laMFyU+Xz1kfuq9j7c1szubixjjs4ILklghaKYKEXnqpIPFaUGl6VokbXccqtcIhBupDkA88Kvc01miUPh16In6pzy30KeleH5dRjae8kEEK5xu+8+Aeg/nWjY6ZHdXjRFZFtlj3Ru42i5fnpk8KOaqRXg1u1D2kj2enl8XFw7HdKBn5UGe/OT2NS3fiwKxhgkia3iTh52IBxkZAz90fqfrXh47F4rESalp5dv82ehQw1Gkrx+/v8A8AxNR0+PS57q6BF5NIWRJZG4iPPv1x0rzzUoo7e7UWl4kruMvnOM+me+a9Ek1zT72Y2klx9vN8SWkcCNYzg42KD3ry3XJIJbid7PIiDkAHrjnmvVy1Td1Pc48TZNWKtxcOs5WfKE/dweKNOmlOpQ7MeasgAYdajSzub+2jS2R5mDEEKM4rr/AA/4XhBW51KKVZETbJH5oUMfXPUGvYc4xWpxycYoc1wbt5REwe5tvmbpllHcHuaoM0l20ogikYyLgLGpPP8AjXqehSaP5kNto/h+3mupjtVVVpXkbn8/X0rrLYyzt9m06C2eVOJFtwFghPoXXl29l49zUUK1apLlpU7+rMrQa1keG2ng/XLzabfStQLA53eSQD6da6KLwL4gmuxPPDDAoXAWa4VSDj0ya+g9N8FGKwiv/F93JFay5+z20ICtPjrsUY+X/aPH1q99ssbAhdF062scD7+BLKfq56fgBXrwwVeavNpfe/8AIh8kdrs+co/gtrupMCjrzyTHDI4/76xit+w+Al9Ln+0L9Yjn/ZGfw3GvbrqTZHDPq8k0vnrvht9/zMn94k/dX04ye1ZM2ryyBjaiO2iH/PNe31PNdFLBw/mb+5IJxfVJHG2v7PVnOUN9qs7DgYRAM/ia27T4AeHY5D9rvrycgf6tXAwPwzXTyNHoVvbPq3m3OoXcKzpas5UQxt9xpT1yw5Cjt1I6Vj+I/Gt/ZaZH9gZBNeXJtrdI0CIrAZYnHXAPerqvDYeHPMmNGT0Qsvw68GeFdOa51WForWNgDJPKxOT0AA5ri/ivovh260uCXwLI0xh/11tBG3lP/t5PftXU23hKGCJpddebU55yGkM8uVLewzVLWAqo8UMPkwqMNtwMj0wMAGvjcXxJTq3hRp6dz06GX8uspHzabO8fV4FuHmtproFldE+6vsB2ra17UbbSbaIIjyNEgGX5I92OcZNamq+HNQkn1C8umZnmBjtFQ5LA/wB3mquq+F7m0sI21eRZ7z7MMWwOchemeemP1rnrYiFSpC7+S/rodNOnyxZxV7cNe2kl4kknmyD5ix5x7fSsu0jjiuIDeyGeNmBeNG7Z9a6DU1EdnHKADFJHhYgMbD0P4Vh6aCt3GEEZYsNpk+6T2zXoQ0gzPmuz1vStOvSpFrLb22nyR5SReDF0wQOxP6+1SpdW1xbQ2UVxJeJYn55CcsBnr14HWsDwjcX3iCe5j1CSW1W3+ScrwznsBz/kVv6VJY6TZ3aaQI0nlPlzSs24t+PQL7d6+TxKlCbTd5K235t+h3w95LsHiK8cWUIsbeOHT1bG6PgMeOTz0+tcj4g1C70uKO9TCm7XEm4ckjp3z7mpNe8UXli32QOblkIEQkAIUZHBAPXNVfFt7caglojSC4uvs6iWDA+QjGdoH613YShOPIpJWd/uMpvVtMxJtS82KA3DPJJt+WPoFGe5qlPd20Noyuh+1SH5twxsHGMelR6g7Pp1vPIy+dI5VV9AMfN145qCcs9qj3gMkj9DI2CBXuwikkc3L3K088MiBYFZOOrdTVMBgMVKxSNT8/8AwEdvxqM3rYAAUAdABXQi4p9D7v0fUNK1+G5+27LOFn2+UCwZlHTnnmu30zXtF0+JYNPjgxGuFJDHAGfbk/zr1bTf2Vtfc7n01Ujc5ZjdICqnPOB3/nWF48/Zy8R+F/Bep6/dpp9lb2QYiKfUAskkZJA2n7p5wcZzXiVY06jtz/idcMHXjrynnug/FoXl/NC28RDPluIxGAOccZzitK6+JMSXDJuuJSOCyKcd+Oc1T+H/AOzl4p1m4lmv7dNMs5l3W88029ZgS3+r2FskAZwapeJfgxqvhrxHe6dNcSSG0kwJkugFcEZBAJyDg9DWNTB0HO0ZGsIV1C7idOnjGRlj2h9z/NsIBIXnqScA1oR60zxtJPeeSOchmQ+vb0rzHU/BU+lshur+2V5TgK91ubPPGB1rgtY+IOkaBqN1YTy3VzPaNtla2iDIDg9GJyf8a554BdJfgbKc47o+iG8W2Mcq2s+rFHliZ1wQAVBx1HQ+1RDxNBCAttqUnz5I3Skkj15rw1Nb0jUHgVdUgWeZAyRvOFcZ5wR2PtWxDpU4k3LeyK2MckHiueWBXSZ106kr7HqbeIBPMEj1ORpGPAEp/wAauHUo0VhLfTSugyVWQn8OteaRWE6rg35J9CopGS4VXxd5CdTjpXNPAv8AmO2FRroepWt1ZrH5+5VZhli85DfQ81Lb65byiRjLDHsPH75jx65zXjssV3LkpeLx/s1LYwXe1kmuFJJzyM5rkqYFrXnO+hWd0uU9eOsaWYXku9WtYcnCgBnb6+lMUeHrzB/ttpD/ALEQH9K8y/ti6sZks45FYkcMFHFaMF5eWgeRQW38uGUHP/1q4pYeqnpN/wBfI7Paxtqjvk/4R+A/8ha4JHbGP5CpXutBRedQuCPZCf6V5Jfa/qRkYmOPBBBBizxWVD4pvrSU7bcNGF2+WoYAH1+tbQwVaWvMclTEpaWPYpbzRH5jm1Bsf3YzVP7Zpxk+VdRZe/zCvMpfHl7HCSLWRWA4JLcVVn8SG/eGe+/tGR4R8kcbbUXPsOtdUMFiFu395xVMVHax66z6XOAJbO+lK8rvuQoHuMGmJdaaPljsomC9nu9xH615PJ4otY8B7G5Z2PAKE/jnp+lS23jrTtOkBttNYbvvShNn4cgmq+qYnz/r5nPLEwXY9ciuLAHIs7NQOp+0HitCC404rloLAexYt/SvJLX4laFptuxgsPLkY7mVFALN65NFn8bdOjjY3kRicH5I0Pyge561MsJi3tFmX1ql3R7RHd6fEAVXTVA9I84p39sWLEAGwwPSD/61eP2vxy0ts+ZKzE9FRQuKwde+O7Nazw6DbSQXbcR3MxDKg4yQveiGDxbly2Yniadr3R7xNf2RbO+2/CAUwaxYqvD2h+sAFeGaX8ZdSl0sRtBFNfInzzOo2H3IHf8AGuc1f4m+Ir/R7qxvLi3ZbldvmxxBHQHqMiumGX4py5W7fMwliqdrn0ZJq9hdcxrpsig4LLGpwfTg1TllsN5e5h02NBgF5EVAPqSeK+V/Cl5qvhy+eeynkgjZczqTncvHUHvV7xn461DX9MsoL1IY/KkMirFkBhtxkjNdX1GsqihGd13MXiIuN3E+l/EXiTw74R8OnVry20+8R3WOCK2jjYzOecBuRwOTWR4X+Ingrxbp1w+pWdrpN1axNLJDLGmJEXBJjbHJ7Y65PFfOFvqN2ulGyubnEMzLKbZmydyjAY/3eCajt9VNisck/wA0efuHq44/IV008FNQac3fuc8sSuZNJWPRtU8dx6nZajBZ6ZBbyXqrHpjQwjzIfmG4sfUpj86wfFnitNO0jS0R1fUGgKzqy5aIg4DE56nFc3rvi9wVttJzHEAB8rZd846t/KuV1aVxeqJpA54EmM8H0rvo0ZSavp1OerUSTLkPim8W/jkuiTaiRWmVmOJFBGV/Ece2ap+I/FU2p38j2v8Ao9uWPlwo3Ea9h+XGaybqRpZwzZwzYA9BVGdmMjEHnNejDDQc1NrU4p1pcvKjd0zxFdacS0U0iN/eVsEfQ11A+Jd1fNE9wxluY49hlPUgYxz2rzlpDIyhRgnAA96sXUhtUSNDjby4/vfX2p1cNSm02tTOFScU7PQ6LUfFt9duCJXk7Ek5Y1Ru7mdUSSeVoyW+n5Cqdvci2Pmzo8cZwFbOcH6+tRXl+xMYicylck7/AOVOFOKsoomU29WyydTXlgw2jv0J/WrMOrx2sTI/7yWXliT0HbHNc4ZPPnASPJ/ur1pSzyypn5WLAHPp71o6UXoyVUktUdho+piQb2QSJGeSTjI9M9/pTpddMjTvcTKYAAqojE8+grnbjUWSJokdQq8fJwFpbPTLu5RBbxqvmn5fMYICfUZ61i6cU7vQ0Tk9CzeTCVEijP3jk5P6UWulSa9qcdpASN7YdwMiMAck1qW+jae9/bxeZO7qy+eSRtJ9APftXV3OqJHaXsWmSwiXy9tpBCoXaR6kdW+tefiM3jTjywjr59PM1hgpOV5PQ838RXGk+FZLmzmsZ7m5IAjeSfr/ALWF4H0qbwZq0Wp6be/YrZ9PlYrC92ZCyKCeRknAJq3qNloGmQ/aPExm1G8J3XIVyI1Y/wDLPryfXrXPal46t7qwksbCBbSx6i2hUBW9M9yfeuaFWriKfLFN6q7b0+S/pHRywhK7t6HT6teWENjcWKPNZiwUtKVmEjSk/jjB9q42K7iZ/NVipx92f+NfrWIuqs+VtlYMw2hJDg/gfWo5NZyqrKp3q3zjutehQwrppq9zCrJyeiNO8tpceayTQxyHI83lcc8g9/pVf+2Psm2O2b5V6s38Z9celS6dNHepd23nfPLbloiScKw5x14rD1G1m+SSU4QAc56frXXHV2ZgoJs1FvIp3kmlYKW++v8AX2FPGoGGUbl2rngq+4H8fWucN00DeYqZjPykno3/ANepor/FmwZdyyk4yehHpV8pUqOh1ceozK4kD7427g9B/jXS6Xq1vqLpHrUpMCKcZJx9OvWvNrG/eRxHBuYtxtHUmukuHuVkjt1ULdxJtKBeWHOOh5NY1aaat1MlFwep2WreJ/tkIstFQbIwViQDACjPPXoP581yV/pepXrqJbrZ5ylyS+SAMklsH26V2vgZZrLSfL0/Rp73U7x2+0XDocKvOEA6Eccgnk111x8PdS1K7W6sbW2s5pVxMGkCoTz82M9fWvEliqeHqONkl3bWp3WnOKe54RoCvZ3Ut3M7FLZGY8nknjH161P4f0631G+mk1GcW9tk7Y8ElwSeOOwr3h/gtAsJjvL2xDyHe6R7m3Hnmql58KrfSYRJbvZhRyWbcAOvOTxXR/beFd7S1M3hqrWxiab4Y0Q20a2U9qAV5CyEHv1z1rZ0v4ex6vera6UvnzSgkBX2qqjlnZicKoHJY8AVtaL8NEdYr/VLiHTNMX5jqF5uRJAM/wCrj+/KfTaMerCprvxJDqgn8P8Aw+gnh02ZgL/UJ8edegHjeRwiDqI1+pLHmt8Lhq+JqKzai++79P8AM5pU4QTvqZYgtbSZ9D8FSGaIjbq2shSDc/8ATOLPKwj836njAHo/gbSLWBJbm+TZpGkor3AHBlY/ciB/vOR+ABNUPDvhFma203Rbdri6uHCRquAZHPUk9B3JJ4ABJ4Fb/iGS3tbe20LRpFnsdOYvc3ScC9ujw8g/2FxsT2Ge9fcYbDRowUUcTd9SnrWvT6vey31+wM0uFjRRhY1HCoo7KBwBTtD09dS1SztJMlJ5f3vPVQCzfoDWMzma5CL9yLk+5roPDZMdxqF0VmZbDTLiXdF1RmARSfQfMavETcaUmt7f8Ma4eHNVin3MfV799RmubmdyXlJ/BRwAPYDjFVmZEsSdu5QmSvqByR+Wajdz9kYdTsxVa1uDLb4PVeMVpGKirIzbcnzM6j4vAw/EDVJUIMF+sF3asOjQyRKUx7DBFcposFj4nXUPCet3kel3OrTpeeHNUmbbDb6gq7Dbzn+GKYYUP/C2M8GutvID4z+H1vcQAyav4IjMN3GOWm0x2zHKPXynO1vQEGuAutMjv4WjlCkEHBIzj/61cGNw/t6XIdlGai7taMwrbUNQ0zWbrSfE/wBp06/0+ZoLu2uSUkgkU4ZDk9f0Iwe9b0b6dMmRtuXboGJbP4DiuntLfw/8W7SHRviXfR6D4s0+FbbSPFUql4Z414jtr8D5mQdEnHzIOGyK4zxJoPif4JawmleMtGexknG+2lDCSC9jPSSCZTslUjoVOfUCvgMZgm5NR0l22O9RdJKW8e/+fYvLpsjFXsrOWR0PyExiJR9Sec/SsvWfB8mpTi4ujb2srDDmJyzEf3Sab/ws6IuY1UoSOWkzjPpis7UfGOo6uPs+mPEo/wCWtztICD0AP3jXkRw+MjUukl5s6FOlJWvc4zxZoFlo88xvrpnhkt/KihRcuTntzxiofBvg+1iuUuLq2kJI3o0pyMcdvWurh0C01S6guNYuBKtsc7C2FZvVj/StC41u0t7l1s4nmTH3wDgn29q9Cri6zpKnC7dtXsTClCMnJnn3ia/vtDj8uyEJ+03LbXeTGxOMFhmrt1qUFl4eiFw6zTSJueZIxFv6dB7etc14nsL3WInkMbRSS3LbnkOAE7d+ma049AvNRs7FJ5CbO0RQ7k48wjGMc9KupRpqEHJpO+pUJNt2MvR0vLsfZ4YhuBMjXEg6Jwc8/hzXPXrSadr8E80rmKSRWEpPVMgHPP1r1e/iOnu5CQTSy2wjTc3yQqcZYc85GQK8w1+zkul8qN0EcZLDc2NvAzXVga3tJt2smKaUdCr4lnjs7udYpobhnfELKMlYuCrZPdhj6Vgz3014qCeQt5YwM+lbPj6COHxE8drgRxWtqgx7QR81jWNnJds0cKO8hA2hRmvYgkoJkySTKzHPWkqxcWwiuDGA4xgHd1H5VK0VsvCvI/qQuBWiaJufc/iz9pXxmlho+k2mr3dwnh24N5bOCTIrYIVZWH31GeAawvF/xm8VfEq3txq2ozXThi8iTSk+WeeFXOMc8VwN/ZXUUsraY8kLSjLgc7v8ax57u+jXzHt5Y50OC8YPz9f85rwo0UrOO5bxFVrlbdj3nwb47TQtEuF1ibUZL1FIslikCRpndkt3zz2q9ceJNB1ifTHufEPkXF/I39oyXMDGOy64JI5bNeTaTrDXGmpDeqDdYJZc87ff3qNpwrsBbXbBejAZDVn7WopPU6IVrJJq56J8TLDRbSKDTPD/AIu0281DVHEUVyoaO1hySN0sp5XHtXi3iLwTqOkXt9A2qaZrMOkwxyXt5ps+6FWc42K7YMhyecDsfSs/xhqE5nRJBcQ2PaF143c8k1nTanHDpitHcI7rIP3ABBQc8jsRSftZWbd/kaOrFva3zPX9c/Zt1fwz4IuPFMF1oOsWttb21ww07UVlZTNkhW5BDJxkYOKyNG1XxJ4RtodT1nTnht9XBkSW7yovEUkbkbJ4HHpnivNIbm+1W6it7OR4VmPyRLIVXnOSecdya24Un1DUYdMvdVlk0+OXa00js8cZOcuFJ6fSuOrTcXq/PqddOpHoj3/R9Sg8SQTT6FP9shtsee6oy+WTnrnpyCAe9dVoPgXWdcgkktLC5khaTAfYdp9s15l8K/FWueAIr7+wNSlgF23lzlI1liuFG7aWDA88kj0rtdD+PHinwfqn2rSb6N4wSTa3SCWEk7snZ68muSeKqS0gj06HsY2dRs7zQvgh4h1y7JtLJ1gjJR5ZPlUnnP41d8R/DzSfh4YLrx1qDLZ/b44JLSzYG7mj6yMi542jHUd+KxfD/wC2h4s0OGOCXTPD+oRow3mSN4mlGSTnaeCc4/CuS8JeLvC/iLxf4p1v40W2qX8mtb5bNLCU7YJmJyDznaBgD6V51aeKd29Ldup6tOthFZQ19TutM8d/BPTPiHHcnSfGWqaDtYbLl4wyMCduACC4OAOTxk19AS/Fv4Jy+Dlu9P8ABNyjy8C3ntAjogbBfdu+YYzjHWvjvxlc+AdN0XRpvAy6zJrhlc6qb4j7Og/5Z+UOpOea9htfivpPiD4L6pD8QtXg1EWVtFDpdpbwLDeNIxO3MgGD5Y4Irz60q0V7ut+6T+660OmlKjN2b27Nr77b+Z7jomj/AAI+LM/9n+FILOO+dMrBNut5XP8AdXJ+Zx6CqkP7JvgyG8uHuY9QaLePJUXjD5ccg++a8c/ZefwrZfEsuL7+1bqytWvLAvdrHHbErtkDBh88o7YPevojUfjdokHxH0bwcIr2TUNbZhHMrxmOEBNwLkHvgj2NDnU+y2n5XX4C0i7PVedn+J5b8UP2ZtCtLJLzw497Zx2lsxktw5lEzD+PJ5z7CvFfGXwL1rQblF02G4vbZlUq4TaX3AHpX3v5iuAskbMOCAUJrjdd8feE2n1KC51OIS+HriOHUdkLH7LLIwVIyccsSRwK6cPmFens7+TFUweHq6SVvNH58Xvh+4G5TFPGoYofmI5HUfhVb+w54rceXJcADsWzxX3x4p+E/hu20e8u9Wls7Czgle4nnnfZHFk8knsP615j4T8O/DX4lW9ppvhXXYP7XuWn8m3mVopbhYmwzqCMFccj1Fe7QzVO14njYjKI/Zmj5Yk8OztbmQGUr0yQOPrWLN4ZuWztL4PcxDmvubxH8FNJ8GeAdaub6a2jFpZyzG5uSUjjYL8pY9lzX5i694x1pfES6mlzP9phkzGY5T5XBHCr/dPp6V6NPGxm7RR42LwLw6Tk9z1HT/DUcZZtQdVOcKvlY3Z78VzGraFJBdusEhEYbKMecisnQvjPrUUOprrtgmqi9w9u7/J9nkGOUI6r6is6Xx5rFxFJdSWsU9smDLtTAQcd/WtY1JOonJHFJR5LRZ19uJ7fTgscm6Rmy46AgVTmu71ZFaONTg9QKt+G7uPWdJgvIwyLOuQr9QQcEVq/2QJW+8oPpuroXs09Uc8pTta5zQvryOZVEKoZThnJ47dazru8uo5W32sjt035OMe3tXTSwQRXrWrF/NAByFO0/Q0klljhHYD3rSCp7pGM5y2bOZt9XSD/AF1kV/vBSRu+pNOTW9NeP/TLWeSZ2+Y+Zwi8YrZkskY/M6mqMunQKfu7z7KBWvLBmPO0yra3OiSXySPBc9c5d8KDx+lS3osLkMmnxK5jbc0pkwWJ9Oen+FRPpdu4wY1Ge2arTaNFEuYoWJ9RnApqlFSTuwdSVrGfNYNeESw7RGjBcenSmzaCsSgmZVY9Fbqenar8uliNI+TCztnIycCkXTwJtwlcL3bufz7V0e0t1MeVszJdEZZYgwMaqMkkc+tV5LJg6ySOiKxO1pDjdj0Hc1rzO0bN9nmlweCzck/Ss+8fJhST94YOVzzjNCnJhyowLx53Ur8xiU7sdl9zVYXTxiNs/eyv4V0aWRuYiZg7CVjllGATxxn0psnhwIiB1JReQCCDirVaC0ZDpvdGHAHFwjQE5YgcHqTXYnRk8NCJ7+K31G6ux+7KSB1j46BT1PvVrSoYNGFk2nWHmzXSktcTjeIlBwQB0HrmsnxTq9tdanBLb28JSx/1XH326knnpXh4vHVK1ZUqatHW/n/lr9530KMYR5pasrWrWkxlk04mWWIFmhkQgx+/PBqxEjS3MEkz+Z5jA7s4IHcDnj2rm4/ihffaJVvfKkhkO1kCAYA7ZHatPQvG9rf30UZtbKylBDQu43Lv7degFdCliIJuUfxv+iB04PZnYzyX9w10wVWuHgCWiqgUo7dOh6gdz0qo2lXnhnw9cTeZDd354m2yHag/uZ/vdd1aNjrd5c3E8NnsuA3zSTouB5mOQT2XFYtmbv7FdwxyJeyaj/qljbfgk9T7n09q8Juq7qVkk1p3/wAl1OmyWsbvc891LWNRvQftoVIouRGEwi+5Hc1hzyIZCw/dqfStDxJLe2cslld8pE+W2HcM+7VgOJZLZpljcwpJsMmOAx7V9VQhFQXLa3kcfLJvUnkuXwVEmfTnOfpTdRfy7yWMBmYYAI9dozVfy3aIOc7CcA+9aM9u66rcsiliOM46fKK3vYWkdw8N3Fx9vYQKGxC+4P0K4OR9aqm4jljyhbacfKTyK1U0gxeHLq9EmyV7hIYxvwfUnGa1tF+FWp6nFa3EFlq9ys6bpIoLB/lOTxuIAx/jUOokHNDd6HICBrhwiAtk4VeuTWvD4avrzSDLawO6Wsj+Zjr27V6vp3wovrB47mXRBYmLlHvL6KIjryQWJ/Str+x1traVbrU9EsvNdi6xTPOeQckbFA/Ws3LFS/h0n8zGeJgvtI8W8P2jaXm4vbNnWUYjdiVx1ziuoi1d1dJLJYlwpXLx72wc8Zrvn0DSb6IxTXV9eiEfMltp4iC4BPVye3P0q/a+BrCPBTw8bgAStu1C8cg+WPnyi4GfmHHepqRpxjzYipGHrJP8FdmPNVqz/dxb+T/WxwMfxI1SxcW+1QrcKyTFM9e2c16L4SuPE9/Gs8VleNCxwXmDRxnryHkIGfoDW9p2iXNuZV0yy07TvLMW0adYRxl1cbm/esCQVU806fSjdNIuoXcc7qzBC2bmV1Jb7x4UMMjHauB4fA1/4UXUf91WWvm/8jtjRxkF77UF/ef6f8EvNJbWzbtY1S0iYcvHbM1zIevTooPHXJpZfFlkjltG07zJIuFur4C4k3c4KqfkX8AcVQXQFedZY4N0itkS3B3tnnkIPlXr0xXReHvCl5q195Wl2k99eSNlhGm9snqSei/U4r1svyJwfP7NQ/8AJpfe7pfKxjVrR25nL8F/Xqclq2n6r4tnWTV55YIiP3y+aZJJj7seg9hXXeD/AAdcXLrYeHrMExrukwQiRL3eRzwo9yfzrtZPCGkeGZdvi7UUurpBltM0mQSOD/deb7qe+Mms7XPE02oWX2C1it9J0dW3LYWY2ox/vSMfmkb3avpqFCnRXuL59Tjm5T3LV5q9n4d0+bTPDM63l1coY9R1ZQVV07wW+eRHx8znl8dhxXJXl2Yk2RhQzDAGf6VFPeAtsthvb27UkNoEJkmILnkmt0+xDj3FgxbRncdztya2oWFr4K1a5Pno2pXMVlAyOAjhPnkDDr3XFYDiW9uorewTzp7iRYoYx1d2IVV/EkCtnxjNHZXNnoVnJ50WgxGGZ/KVC1yTmbJB+cBsgN6CuTEzvUhSXV3fotfzsvvOnDx5YTqPorL1en5XZkBQYD7is21xHcMpIw3vWmrny/u44rHu5WhmLLj5uvFdTfU50jo9C1y78J61a6torItzbE5SRd0cyMMPFIv8SMuQRV/xp4bsBpn/AAlHgVGbw7O4W7sy26XRJ2/5Yy+sRP3JOhHBwRXLx3HnR4Yjn0q54f8AEmpeEdV+3aLKiuyGKeGVBJDdRH70UqHh0PcH8KbV9UOLtozl9Tj+1plG2Sr91/6Gtvwz8Y/E3hPS10LULLTfFPhZ33XHhzXYvPtXz1aBj80L+6kD2rrH8E6N8QQbr4YldO1naXuPCd3OASe7WMrcSL/0zb5h0BNcHdWJtp5bXUIJbe4gYrNBPGUeNu4ZTyDXl43L6OJWq1O2hialB+69DpZvBvwU+J0ijw/rmsfCbXJ/+YbrKfbNPL+iS9QM+4qvqn7GPxL09PtvhYaJ4w08KTHeaLqi/vF/3W4z7bq5K/s4p4fKdUlT+64zj6Gq2i6zrvgm/N74I13VtCmXnybe5ZI3wRhT2x3wRzXzVbL8XR/vL7/+CepDEYSs/fjZ91p+G35HPeIfBfiXwtKR4x0XW9JMf3vtdjIkaj/eAK/rWKl1azln8ySeJRkASbt/tx0r33Qv2wvijoEUcHiu30rxZZI4iaW6ttsky8ksXTj7oxyOtaL/ABz+CfxBiM3xG+Gi6TObZbie6gsVk2Bm2rh4Sj5OM1575r2at6f5GqwlB6wqf+BL9dj5oaaCWJZ9ScRoGAVCOF9AB3NbkmqQJpyrtj8lhmFHPyuv+HU/rX0ZY/A39nz4iwrH4N8XXenXMnzRW41wI4PHAiul554+9WV4w/YgvLf/AErw54tSaAqAg1PSH2hRjAE1uXTHvisa1GnO2uxccHXSvFJ+jufMl7qMN69wIJGitkgAZ+uAO/X8hXn2sybSog3LEwPJP3u1fQeu/ss/EKOCaPRl8L6wWYFl0/XYxK/T/lnIFP4VwmsfAX4h6Rf2w13wR4gjtS6iRltfPjA4yS0ZNejg4Rh1OSrQrRfvRZwPi2xe/wDFrw2wMjyx24Ue/kx1p6fo8OnaLdqf9JuZ5BGvltt346gH0z374q1rEJsvE+pNNE9pKziGN7iNo9iABSQGA5xxVY38Ty+Vb4kgiXYiq4+c8ZJPoa6Kkak7RWiVjnnOzM+7055LWGKGOOG4yDwfp3/n71Uu9MhiceYweRhlivA+lXndrVdsvmE3P3Fxggevt04qtPGrviFSETjnnJ7mtopow5n3Ppiw8E387C3We0DuzKim7Uk7QSSPTAqtf+Fjp72YutX0qMagT9lEk5Al65GfTpXFWuvadJqUKWE0k1ugYSSudgZzn5h6e9aF7400KewFhqlrNdpC7fZhBIN8YOcAHsM/jXyM6mYKotbrsoq/Xu/Q9iEcNytNa+vodbc/DnULJ2msrK1uLtM7o0uRuQDOSyH2qvqVjrNhot3JBZslwiYSKPkszZA4HfrxTfCy/wDCUJMlvFdWDocyz3MxkaVecYfqD2PYCupudYg0+S20/T9W0eC9tS0m0oZPMbn5Hk7Y9fTmvKq5niI1PZySclvo/wBG9DrjhaTjzRdl/XoeL2nhXxHCJhqOkarK922YBLwqsc53CjxHoP8AZNrbtrFpFZ3NxGWgkgcEFRnh07Z4r0m8+JN/bX01trtirKclVs3x5vXkNzkHjjrXk/xB8WSeINWklvoDEwGwIuAUAzx6fWvYwVfF4iqueCit7p3/AFOWoqNOPuybfmY51mO3kt3VVYpF5bg8f5NdRpMon0ya6D2yRRoSYS+15AT0T1A615bcPcPMYUXG9vlzyeenNdNYzqrwWaygzxLtVT90k5yM9q9PE4ZOKsKjVaep6p8PtbVbzbI11biYkQ+V9x25G3nufWu8u11Bo7iV7FvKtm2yebgsvXnA7e9eeeGNdmspU0eQQLFb/vFklGNhGfmDY6g8D1r0qHxY1zEuobHlayG1yq5WSPJ5YY9fWvksdKrSrXjHR+f3feezRlCULNmUrziNZ108PA3AkReM+lVry58sB3jZDjhVXBrsItbs7+KRNTs5LS1uxuUxIVAPY5HDetZGr2EEDKtjdQX7N1ibJZR6sP61lSxnNK042/rvsW4O14u5x17qTT2sqqrq4PCN2xVObVLqCzR+ZrZyN4Rs4Oe47GukfRRcC8unltp47RCW2glU/AdqpRaSsxjls54IxJhmkiiOGXvkdjXV9aor5EpTuPsryVIt9qHRx8yrggr7n/Gpv7exPGDLL9oK7/NR2DBu3Ochq2bbRNIW+84auIbgKdwSQP8AKO5U9PpUOtQ6bbxR6hr0UCW8/FpNGhjJB4GcfxE815c8dSc0km7+Wv8AwTqSqKO5Zh+LHi21sBYW/iTWIbczeYLc3rDD4x356e9V7H4ha1YXdyY9ZvGlvZkmuk8ze08iMCjSA9SCAa5LWL7SNA0h2iuFmuWJEc05zJu7ED0Hb1rm9A8dxXFzDHfJBI6ygTSeVhmTPUf7VehQpupBzhHReRzVMVKDUXLU+i/FP7SPjPxt4V1fw54j1mC9s9Vj8u7D6egkXkH5WHQ5Fcn4O+JeveB9btNR8PtZvqlnC8Nu81uJGRW6ke/oahuLLw/ZW8sukzG5vhzFFK+Ch/2h3Hr+Vc1dajpVnNbz6taGOW5+80U23bz95k6qKyoVozVoxdu1v0KqVKkXeUj3iz/ap8cv4QufD3iKDRfEUFz5nnS6urNM6OcmNscFR2H4V8reJPCN5cZaOVLi9urgkQRcDB5Jz0GOBXoMUvhuxmMyzLllLnzbg7JDgY56ist7ubXsi3igIjUlY7H7sSjnJb/PNddDFTjLmitPNHJiV7WNpSueV33hrVFZrq5ZkhtCsbxxHJReOgHU+tb5Se/tH03xBAE010BtJ4l2bl4+VsdWPHWq/iTxLNpkEb6Zse3bIl2fNtbjj1571wt58Qr+fUoTc5MdueYTwDwOuOte/ShXrxTstPvPKlyQdrnsNjfJ4c8Pxy6mt6ZIIxHbQsow44w7kdBg4rqvA+o6H4kt0kvLi8s5pBhCRmLcMZVu4PoO9fP9l4rl0uydDNI0dy2J7WY7gM4IIz2FdT4R8bTaMyDTrdZkyGlB+6ORzn1965a+DxKTnGXvX+X3DjWp8yUloema/BHqWnXiaddSwyqDHFI67EZuOA3qf0qn4U+36vpKm+s54Jrf5JWn/dg4xzk9eCOaydb8bWPiSeSTXrdby3HzQRRyeWI8Y6KP4sDHPpVe1n1dbVbvRdRjudPMe5rO7bzPLTjgE/ePriooYitBXno332+//NIJ06ctjrRAGtXuEhZoIiFeQKSqk4wCfxpl1YmOxS7/AHLQOccPkr/vCn+HdIuryy0u81RPsNxPuY2aO2Hj45MfQHb0z9an1LTZtLtry60yxu5haqHhivCBwQCDtHUeuelCzqEZ8rev/Btv+pDwDtdEOn+HH1EK+beJZEaRQ8gUsijJYD0AzVRIrKSEXdleNc2wJAeKLgkcY596891Px/e6nqFh54SL7ISEjjQpuzgnPpmvTfAWs+GrnT598F5EYcPNDcZaJGO0DgdQT29KuvjMZSXtJp27LXr1f3WIp0qMnyp/NmJcTwzRNJAHLD7qBeW/+tWZbwDU22rIqO38LnAPt7V6nrGsaHG9us97FdTFQIWEQghjXA52jnHoT1rj9I8a6ZfX2pLaQ2Ex09Q6NboXeVjjGCB6jPSssJndSpCTVJ6f526pF1cFBNe+irL8Or6C0R7w28Msg3RQSTBZHXjkD37VxWqWctvMR9mnQx/K2UPXjg+9eq/Ydf8AEcWfDnhzW59QmAD3iafLKNuB9zI4PpUWi/BX4j6ab+ZvDutYuIx5M2oPHbrC+eXO9utehgcXj6icpU230Vn/AME5q1LDJpKVl3ujiNZ0+5hihvLK2nAS3jWysgDlZCByw7jv9TUvhnTNQubZ59YnCY/1izcuOnRe3+z7110vw+1vR7IQ6r4p8GaTcsP3lxfa9HJIhOM7VTJWo/Cvhvw34a1A3PiD4paHdowy9vpWlXN40jdmLbcEiuj+zs0nSaVPXppq/vIWKwamnzq3qYGt3sUeiQnV7RrW1DYtrVWw8o4zIfr3ry/x/o4ttSgg0cytb3sHmgjOAo7fSvedatfhzq98sslz8Q9cVf4LTS4rRD0yAXOQDVTUbjwPFexTW3w0vLxoYvKjPiHxOEjVf9yMf1roy/h7HUpKco8u97vT9SMRmlCWkXf+vkfKiWvlxb5mCkn5Qx5PvWx4Z0tNZ1a2s1kC/aJApkVS+3PfABr6XtPHGiaQA1h4S+EGjFful7KS/kH4s2DVlfjtrN1epYaN4hjspmPyw6F4etbJOmcBypPT3r3ZYGNnzVor5nnyx0r6QZlt4R1Kz02LT/Deg6rc2kMDKUisZSJpGGN5baMj1FVofhn4s0vw2rxaMdNuJiYy17cw2oiQDGVDtkHHfrWL4i+OGoX8jx3OqeL9TdSQyza48akjr8seKxtR/tjUL3TrXRtHgudT1G3+0NBcQPcSwqTxuaQ9+ua8F5LldBWrYhyb1elr21d79DvhmGNqfw6SXqSXPwjuZrW7s9Q8ReELD7Zt3BtUNy6YOT8sanJNatj8EdBj8NyabfeJb67V5/tDzadobqOB0DSkce9P1vwn4r8PaDY3+pXLWMk13Hayw2kaxrGX6HKj9K67xT8PLbR/AOoeZrAu5mCeffM8lyQ5PCKi5wCKP7byihyKnGU+aVlrpdWXRenqVHL8xqX5mo2V/wCrnAzfDfwLo9tHFNHr+oojlt91qtvZISfZcntUKXngKwkkki8P6G8gbJae5ub9s9PZa9P8N/DHTF+H4GiaRdX2szWThLy507yV81we8nRR2NX9H8JaPpXh/TLO7gsNJlsZYp7pd63TzzR9zjsT71pTzzE1pOOHwT0lbVdO+vTsN5S0k6uItdX3/DQ5Wy8Q3sVtYafoegtaR6juazittDgs/NAzuYM2WAHdq0rjSPEFzpmsz6ncsh0uN1SM3jTtJIo3FOCBgA9a29T1HT7nVo9Qlk1W/u4QyxlHFvGFOdygcnac9Paooda8i4lm0rSrG1luHLyOzPMWY9Tg8fpXRB8R1ktY0lbW1u+33abbmMsFlUJNybm/n2/zMPTfAsd/b6JdX185S+lc3kdpZB3hiCsVwTn5m4HNS6Z8PYbQxtrgm3RTZf7ReoEdAz8BF9VK5966R7/VdRBF1fSIG/gjAjGPotJY6QLi6WK3juL24c4WKFDIxP0UE11LIqtVuWJxU5X6J2W7fTXrb5IqGJo0lajQivVXZnN9ksnn8mU3UtxJvkEFsFGfKEf329h+tWTdGbcy20cckjs7PI7SMWbqeeOePyrvB8L9TtIFn8Qrp3hq3IyH1e6WFyPaIZc/TFRC18I6U2Z5dX8SSj+C2QafbE/77ZkI+i104bh7K6LvGkm+71f4jq4/Fy0c7emn5HFbZbxwlzLLIzdI89foorqdK+Huom2FzfwRaTZEZE+oSC3BHsp+Y/lV6fxrMlu9t4e0/S/D9s5yVsId0zf70z5Y/hiuevdRaeUzXs8txKesk0hdj+JJNezGMYRUYqyRwy953erOjWLw3o/LLc6/OvQKTa22fc/fYVW1PxpqF3aG0hki02wHSz09PIjx745b6k1ydzreCVgG4+tUJp57kHcx5PReBVKQi/c6uluNkOM+iiqjzT3g+ZiF9BTEhReZCKe9wiLhOBVCJoitsvGAajmvhICqnis67us52t1r0X4L+AfDviA3mv8AxP1q00vwxpGTJb+eFuNQcDPlovXb0BI5JIA71y4zG08LSdSey7at+SXdm+Hws8RUUI9fu9WVLHT5vA3haPxPfPok13rMbQaZpl0vmzeS4Ia6G0/u2U425571w9rMx6nJ7k96drN3Y32sX0+h2I03T5rh2tbTzDIYY8/KpY8k4qFDs6Cs8JSkr1Jv3pfgui67euruXiJxdoQ+GP49303NOOf5Dk59qztQ+cEipfMJXkVBO2U/CuxvQ5SC2YqRiRTk9CcVoLMHGDjPpXPzvsc4OBRDftH+FRGbQ2ka9xkMHQkFSGVlOCpHQgjofeunT4nRa3axWHxT05/EVtCuyDVYJBDqdovbEvSVR/dk/OuM+3CZOuKrTkN949fSqdpCTcdjtbj4YT65Zzah8LNTt/GVlCpeeyjT7Pqdov8A00tm5YD+8mR7VwW9Q7xzbo5IztkjkUqyH0IPIP1psNzPYXkV1YTy29zbtuhngkMckZ9VYYIrtX+Klt4lgjtvi1ocPiXYNqaxaMLTVIR6+aBtlx6OOfWs3frqaKSfkcLLGgz5EmwnrsbGaoXFr5wdbqGOdHADHG0nHTkelejD4VWniiB7r4TeIrXxDsG59IvVFlqUI9PLb5ZPqh5rg9Qhu9Iu5LTU7eezuojh4LmMo4/A1z1cPRq/FFMuNScNmYV3oem3M9nJcSXUbWRXYroJFKqxbbz6knmmaGviHw1dWg8I+JdZ02P7TLPdTWeoSRAITlVCZx+laU1yrDDrj6VTaNHbdExVuxBxXnVMqj9iTX4o3ji2t0aujftGfEzTdI1O41u8tddSGaNYI/EGmR3HyljnDYDdAO9ddpv7YL6fZafN4i8EWsH21WJl0HWZ7JsKQNwQkr+FebXbzSptumFzGP4JRuFZ11DZ3sinUIGCogjVUAKqAewrmnl0oO/Kn6HXDMZ2spv5nvMn7SvgfUmtm1TWfGWki8iEsa6jYW+pRAFiPmO3PVTVW5uPh74ymZodV+GmqyMoZPtmmGwlfpgblwK+fdW8OWWrTI0Uojht4lhhi8za20c8/Uk1n+JNCXy9Nt7d0K2lmFZwu8Fi7HGfoRWUYJSSaaZrLFza95Jnvd18GdC1CJZ18IWM7Y4k0XxCSO2MDJrkbz4LaHFMVfS/HMB/uLLDIB+JGa8n03TrnTdKv5op5YJcoImt5WjxgjJ4I9RWwfG3iuwggih1/V418oHBuCe3qea2Wuxl7Wk/iiMutIDeZsgnhiO4x7kOQOcZ4/T3rP0u2u45S721wNucYjPvx9KlNxcyqc3M+ecfvW5p0MlyNoa5nJY9PMbiq/syEU05t/I8f6/OWvKjvYdflTRRYR2lxm44lf7u1eflHHA/xrlNcm1DSb27h06OURsAIpkXIKnkjpzzxVWK4mR2Ms8rKDgZc1ZulkulQK78H1POa86GR4ajJtSbudLzOvUVmloZVhealLORdfacDJJPU9envUlyiy2tzGbWR53JKyk5I9v/AK9X7e1xK0TEuhO3dkjBqW7sDEUhERjLcJMrEh/QH0pzw9KM9NDSGIm1scdaWd19rSZ4X3R5ABHf/Ct7Q9N2XnmTxO8g5UejetMuWZl8uMMNp+Zj1+ldD4Zt5JN6pC0hcbAcZ2E0sRGKg5XNIV5OSVjT1KO/trG3S02mKQ5lUKM7uwz6V1fg6SW1FxLrmpJarLGV8nP+s4P3uOceneuUN4n2qayk3G3j/d7345Hv2FR6kfsulzTAtdQQ4IIbaxXOOGxx6Yr53FYT2kPZvS/W2p6dLENS5t7Hol58Q7TSIo7LTnnlNv8ANLNK+E28/Iidgf0qpqPxH0u1t4pdIK2kt4waf9zuG3POCen+HNeNztFrVxI8TS2jSqfKDsJAOvyk4yc0t9czWGjCyvQkk8bE7Qc7P07D+dcv9gYdSi23fr5+vR6nQ8xq2a0sesat8Rd17Eunvb2+nwAbQAGEuTzuOOlaGq6Rdy6c8tmsVpbzp53mF8q6HuuOQteGaLewO/lXzusb8gqMn8B+lega/rk+nwWuraQ0y2lvGttErA4VQMbDxg571hXyn2E4QpaPzW/b5/eXTxrqRk5mNr3im5soTbRrbLZrwzWnIcZ/iY8kd6rWnxSl1GVLTV3+06fHhVSZOg/vcdwOlcZqF9M73Mp+QOGYqDwpPauZN5iQGMgH0B6V9BSymlUhaUde/n/mcn1qaldM92ubjRLyS3uNBPnyzwvFZ/aYtscJXrx3PoTXGWNnHZarJFqb/Z5exccEnoT6Dvmrfh1dX1/ToLa00vUr9rS3227Wlk8u1s5B+Vau2nwj+J/iC7WS28B+J7hywzNNYPErD3ZwABWOCy3ERcoRu1978v67l4mvCyctD0a40O1sfD1gllfrf63qIURzNKRHEvsTxt7ZNeO+IfEAsb25hvQyzwSFHIbcSQcdT1Femw/s+/FnUNQkk1HR7GwtJYzGYrzU4YFRew+9njrVCf8AZE8R3M/meIPGnw+0vaAMSayZmQemEU115Tw7jacm6sW763s/u7WXb5nJi81wjSSml80eeaL4ku1fz4JGEfRsjcPxHf69q6r/AITRF09IHRYDj5hGxRX6cHHVa7jw5+zd4V8M3lrda/8AFnS3+zMSYtL0aW4DZ6jMhVSDV+6+HvwO02X/AE/xb471Jk/5Z21rbQA+wJLECvRrcP1Zzu4pL1SONZrRivdk38meKeIdZt7ua3gltVhgktiY2UkMZP7xx/KuEG+DUD50myWJ/mduq+9fTbN8CNPmVrPwZ4y194z8ov8AXtin/gMaD+dXI/G3gyK4Mnhj4F+G5JCeJdQe5uz+O5gK78PlEqcbc6/H/IwqZpB/Zf4f5ny+ssLyTb5Q+5eGznJ4rodBs9R1aSCDSNN1S9yQGW2tZJN549B0r6Vj+Lfi62QJ4d8B+AdAT+Ew+HLdmH4vk0yb4s/F65XZH4qGkQ/887G3htVH/fCiur+x1Je9J/cczzNdF+J4/pnwL+J2sXxfS/Afi2dc/Iw010HsckAV3nhT9mr4o6Z5cviHS7bQbaI5A1PVILYqCQT8rNnnoa0rzxV4ovht8VfEjVZA33k/tN/5BgKyzp/hq8E0t1f6hqrQoZJmWTziq92PXA/Gpq5LhXC1SVl5tL/MiOZ11L3I6+jf+R2V/wCBJLSaSfV/HngTSp5CNyvrAuMAEEKFQHAGOMVqQ6l4I07w5JY678S49RvZyPOudM0Ga5O0Ywql9o7da8Zl8Q+BrT5rS0vJ/dpEQfyzS2PxA0ya8jttI0rTozISEedi/IHTOMV5f+r2RJJTXNbzb29LHR/aOZyd46fL/O50N5pPwdjvjcSXPxN1+YtuPlRW1gjHj1LHtWtp+t+CbOOaLwz8M9auzchVkfVfEcjmQDpkRxj+deT6p8Ttad3FnFZ2oXPEdsMiq2geK9d1ie6Op3135UNu7okbGMMwAwOPrXo82XRSjGF7f11bMVSxc9ZSt/Xkj6Et/HXiGyhRfDngbwFoaRrhHmsPtLqOP4pW9h2rF1b4keO7eORn8XaBoadWXS9Jt4W/NEz+tfPqR+JNb1UWmnHU79pWHlhHdgQcdT0HWuy0v4W6/otpqOra7thhhtWiIMu9mZwAB36c1jUzzBYaSppRjJ7K6TfyRccsqz1lJtel/wAzpLz4oy3EAPiD4keKL/8AvJFdyIp6dAGAqteXejq0n2+w1bUZUtPtgF9qGd8XB3DOTzmrmg/s6aMbe2n8Sa9JsukDBFKxIFwD1bqO3Ara8U+FdCj8HXUHgiK/1XVDFHZxuYWkYRcZx8vI4HNeRLjSdXERo4eLld2b5XZfNnbHh+ChzS/NfkjldG1+xvyq6B4a02F88iSRpGAxndgYzgVseE7/AF7xRLfLDbixs7WzmmE9raBQrKuVG4g5Bruvh9ZaP4d8PWcFv4aMGqmNftMuqr5Y8zjc3POPYCuw1/Tj4h8OyabF4l03w/FcJtn+waZJLuQgZUE7QAe+OtcVXO89r13TpUnGN7cze3nZXfodlPIcJGPPJr0/4LPBpPDXjDxP4StrjTRq13qGooGjlVikUeGwc4wORish/hN4k0XQYx42uLOyudY1CK2spLu7DLD3ZmboBX0dpD6L4c0HT9Nv9a1LUk02AQRta262gdV6ZyTWP4g1jwjqqpHc+FodVWJt0Z1W+edVPqEGBW1LC53iKklVfutt+dr6bteWljd0MvowVpa2/rY811L4HabNY2cC6vPeCwR3eXTYPtL3jMQdiBeOPUmujtPhdHFZ3Gs2vh7xLHrgt2EENwiqvmbNqnHQccmukh8d3um2Is9ASx0WzUYW3sYBEi/hxXO6hrWo6hJ/pOoXcuT91Rx+lbUOFcRKK9viJO3bTfdbdev4Gc8fg4/BTv6m14O+HltpeiacdSl8M+H7uOIG6a4iNzceZ3bABGfbNW7vRtAtfGb+Ix4vu7q8Nt9mMNrpAVGjxjBLNXJwxys3zLM3vI+KvJatty0yx/7oya9Gjwpl8JyqSvJyunfs90Yzzis4qMYpJW/A2Na1TTNSaBjaXd69rIJIXupMqjDodg+X86Y3jPWIImjs7s2cbHJWGGOPP5D3rGMcLyiJGubiVjhUQkkn2A5rprT4beIRbLd3mkjR7NhkXWrzLZoR6jzCCfwBr1qGV4KgkoUkrbaI5amOxFRtym9Tn5by91OQvfz3F0x6tNKzU4W8SrmV0A9BXRJp+g2Df8TrW59QZesOi2uVP/baXav4gGrkHjrTdG48L+FNHhlH3bzVt2ozfUBtsYP/AAE16N7bHJyp7mRoHhPUvEkuzw7pGoak3c29uzgfVug/OulPw7j0rjxhr+gaCV+9axzfbbr/AL9Q5wf94isjWPHXiHxJF5Ot61fy2va1STyIB9IowqY/CsZI441wgAHoBgUrtlWS2OubUvBuijbpmk6r4kuF6y6rOLSAn1EUeWI+rCkm+KOvfZ2ttHmtPDtowwYNEtVtMj3k5kP/AH1XHTXiQnDdqzbjWFJIjBPuKVl1C7Wxsvdr5zzTSPLMxy0kjF3Y+pY8mmSaxEoOSM1y815JIxBO0eg6063ieQ5PHu1Pm7CNuTVncERYGe5qpIZZ3+di1NWIRkFuTT3lwMk49hRqybpE0UAA+Y/kKdK+0cEDFUWvNhO0/nVaXUCcliBV7E7lmW5xk5BqjNcsf4hj2qOSYMCXP4VXa5DHBHA7VMpspRPSfg38HNU+L2sOBI+n6HaN/pmolM8/88488M/r2UcmuY+Itp4e0bxVc2Hga6vdS0+xYxG+u9ubiQEhmj29E7A9+tdTd/tFeJf+EPfwxpFvoujaU9ubfGnWjRukZ+8FYseW7t1OTXlglAx0x2rxcHTx1TFTrYiVo7Rin+Mn1flsj1MVPBQw8KVBc0t5Sa/BLt+LL8MmcVOZio4Oaz45uucVJ5+ele2nY8pl/wA/1Y4xUcs+V6mqjTjdUEk+QcUcwiK9k3AkHjNZ63hV+TgipbqXOec+wrMuDk5FZsRrQ3R3fuwTn+H39quG4UQh3YIwbaYyPn/KuZE5HKnpWm+uXF7HF9qfzHhTajOOcehPekmx6F1pAwzgf4VTnJbPlnn0NQrdxyJ8zGJ/QjIqCaf0bOOvtVXJuAmkgkSSJmjkjOUdGIZT6gjkV11p8Xr+5t0sfHdna+LNOQbVXUOLiIf9M5x8wP1zXDPPkEHpVOQ988UtB8zR6QfD3hbxaf8Aihte/sq+b7uka+RGSf7sc4+VvxxXJ+IvDus+FLgQ+JNNuLMn7shXdG/urjgiublORhipB/Wui8P/ABK1zw1CLWC6F7px4ewvl8+Fh6bW6fhSuCd9zHafIyh69DVeZ8n5gOnJ9a7KXUvBPizJure48J37/wDLS2Pm2rH3U8qKx9Y8AavYR/aNOMGtWJ5W5sX35HuvUUgszmZipzk4+tVWyvKMR/umlnkaN2SVWRwcFWGCPwqq8gqHFPcOZokkuJMASYkUHowphuIm5eBmPTPmVWklweCahMmD1NZPD030LVeaW5PGVG0ocDPDN3PvUuAoHmEqc8MtQwWc8uFjikZc/wB2tEaHczOFAWOMDgyuBQ4SeyPNcordlJmMOQw3K3QjpVq3IOwFpEZvToo55q3F4eKMPPvbNUByQCzZ/Srcej2CzeZdX7Yz92KLH6ms6mHqS0SCNenHW5lzWs1vHuPMbNtDr0PXg1p6dcQywmOdpVI6up478kVrI/h+GExSNcNGx3MrSYyfyp8ereGbIk2+mQzsO8gZ/wCZxWM8ulONpySBY/kleEWznNUtxa3JdmiWOVN/mZGGHc/U1mL4kuDNGbAygwsDCsSliMewHJrvR8TIbNV+w6LY+X0VhZpj8MipR8ZPEKjbpNoIOw8pNn/oIFRTyymlac7/AC/4J0PMKjekLfM4KLQvGfiaQxaR4f167WVy37rT5cMT3LbcV6Fd/BjxvquiGCTTEspgI1SO7vYLZMLnO4M3XvWfdeOfHOrgrJNOEbs7Mw/8ebFVFTxRcNme8EWfRVH8hVPJ6E2m+bTskvzuV/alaOi5V6tv8rHRaD+zl4gtZhPquu+DNPkU52y6t5xB9SI0aumj+A2i21s41b4gaNFLMD5z2ek3Nyx+hcIK42z0HVboAXeq3TA9QrkD9Ksy+ELSJd2oXre5lnH9a6P7Fwz9502/WX+Vjl/teunbnS9F/mbifCH4P6DIs2s+NfFGovGwYpbW1rZAkHP8TuR+VXNW8W/BaCzayOja3q0Jl8wi7158M3qRFEo/I1wtxB4Ysjie6tGYf7e7+VM+2+HrRfMjhjkXGQyWpPH1IqZ4TB02pSjBW7u/5m8MViZqylPXsrfkdMnxE+Gljx4f+GHh6Zh0e6hubxv/ACJLj/x2trSvjXeWWP8AhE/AHhbTG/hkt/DdrGw/4EUY/rXBWPj7TGaRNOtFkMKM7fdTAHWrp+JKQWdvdTW8FtbXEvlq8jlmAHVto5IFXLFYenG/OrL+WP8AkiXRxEnrF/OX+bPQL740/FTUoytveT2MZHCpctGo/wCAqyj9K5TUdZ+IutMf7R8S3G09VNzI3/s1cL4r+L2q6feT2+miweFW/dXCREiRT0YZNcZdfFPxHeK6yXrrk9V+XA+goWaUpwTUpNP5GlPLal/hivxPXl8F61ftnVNdlOepZmP/AKEcVYHgzQ7GMnWfEsikdQLtRj8ATXjOmXmq65CjPeyXE0l4tuLcyEuQRkvzxjtVHW5ZbXUbqBJS0UUrIhU8EA4znHNcyzSlObgqd2u7Z1PLaqSbqW9Ej26e9+HGlR/v7ye+cf8ATVnP8h/Os7UPiJ4SsoJL3T/D/nQxKo81gvOeBgEmvCpLe4vcRWqyyu54VVLEDI9vxrt18F3t/C+h26Bbq4lWGFX+Ubl245I6HmolmjhpaMdG9ui66lrK4O3NKT+f+Rvz/G6Jv+QbpEMQHqwGPyFd54X1XXtat9QNyX02S30pryER2olXzMblSQsflBUE5FUvAX7NGk6YyyfEPWGnuDylhp464wSN5HzHrnA4x1rste8XaVbQ6roOi+RYw2ELJFGv3roBMbpHI5IwMD3r43G8Z169R0cBJytvJKySuttNfut5nqU8gw9KHPWivJXuzwLXviR4nlZR/as6rJ08tAmOnoM1qfCaW98W6rrVrrlxJfbtLlZPtZaURHb95R6jg5qfwt8PtL8ShL3XNXltTJIUW1t7bzJCBjLMegBz2Br0y28M2fhfRbiPwR4W1dLi5Ty5NRlspnYIccbtuCD7AV14/NqlW+GgpSk9L2dlr3dvwuPCYKMbTSSR8uXMdxBdtHKW8xG2kHk54/P8K9A+GtjqEOma5czJPDZzxRQszKQG+YE9ueOfxr6M+GvgbSb7SbMajB4R0G8s/vXGsQMZy2QdwUJz2rtdf+GXhvxRZLaa18S7JIUcPs03TQmGGP4myaVXGYqtL2XsLRvq35Pokn+Z3U8tk48ykvw/Vny5cfBLX9XNpP4bgS6tr6ITMxcRpbkn7hY46e1bGkfBe38KvHfeMNSEk1ufM+zWoX5iANoy3J59BX0R4Z+GXwz8EozP4rutW3fwXoLxjp/yzUqPzzW7H4+8H+G+fDUOmSyr91oPDloh/wC+3VmpLCZpVfLCpaPlGzfzd/yKWDw1NXqySfrc+ffhJ4W03XtOaRdD1XUtZGoeaPIsWkURDGFPy4wcnPpiu68XfCfXbjw/ejT/AAxpumMbdgsM1zEJ2BAysUS5bceetdxqX7QutOvl2aQbOyyRRY/IJiuevPjR4jusq2pLZr/ctoY4x/46K1jwzUqYpYmpve+snZfJWJeLwFOnyKTfokvzuVvhZ8Ob+28HWEHia41TwottvE0I8PPcTzfNnfvJCgEevpW7rmhfDi400WGva/4q1OGNw5jIjt8kY7IjEfnXB6n4xudTYm+vr68Y/wB+ViPy6VkiSaY/6NZvz0LnAr06fCuDVd12vebvdW3fna5zf2zywUIQv01/y2PSLLxJ4A8OpFHoOiT3BhGIpLm1E7Lj0MrkD/vmr83xn1AReXpNmtrCo+UOIlAH+6q4rzCLTdRmOZXEI9E61dg0aNMNdys3rlia9SllGEpu/Ld+epzzzfFTjyp8q8kkbWp/EfV75iZb4RZ/ht4kU/mB/WsoXl5qbESC9nB5LTSlV/nUgNpb8QqnHc81e0aDUPEd2LTwzp2oavdE4ENhavcH/wAdBx+NejGFOHwxSOCc6k3eUmypHo8uMv8AZ4x/uliPzpr6ZGuTNIz+33QPyr0dfgZ4utoFuPGc2heC7UjO7XdUjhkA/wCuK7nP0xVW40z4X+HVxrXibxH4xu16waDaLYWxP/XeYFiPolWpLoZuHc87+z2sIzsjUDux/wAa3tB8C+IvFgz4X0HVdSjHWa3tW8pfcyEBQPxrei+LWm6GNnw88D+GtGdT8l/qEbatdj33zZQH6IKxPEfxE8V+MQE8Ta/qt/F0EElwVhX2WNcKB7AU7tk+6uprSfC+DQ+fHXivw7obD71pbTnUroe3lwZUH/eYUw6j8PdG403SNf8AE86/8tdVu1sYCfXyodzkexcVxPlogOSB7Zpvmxr0xQl3FzdkdvN8VdahhMXhiPTPC1uRjZoditu+PeY7pT/31XK3E02oXLXGpXE93cPy01xK0rn6sxJ/WqX21EHJXFQT6qgXgDinoth3bNTEanJ25pj3cKDk/pXP3GtDPBA+lUZNQknbg4HrSbA6SbWVj+7ge9UJdckY7UyfQ1iNLub5iSB1JNKJ933Qx/DrU8zHY0XupJG+dlOe3WlPzEf0FVEDnGQAKspIqYxkYppBclRCMlUAPqasK+1fnI/OqbXeAc8fjUDXRZjt/GrWhDZozXgUAce1U5Lvrubn27VnzXmwHaQT6mqUt5k9ce9DdhLUvzXgJwTiq7XI53Ek1SNwCeTkmux+Gvw2vviPrIgtSbbT4CGvbwrkRL6L6uew/E8VzYnE06FJ1KjtFG9ChOtUVOCu2Wfhx8OdY+Jmqta6MEgtYObq+nU+Vb56A45LHso578CtP4p/DC3+F32S3vPENjqeo3Y3raW1u6tHF/fck8ZPQd6+gPEPiHQvgh4AP9n28cVtZrstLUN891OfU9ST1ZvT8K+NNc8Saj4r1m71bW5zNe3shkkY9B6ADsAOAK+ZynMsdmWKlWXuUI6JWV5P1/O3ku7PoczwODwGHjSfvVnq3d2S9Pyv6k7ONuQRn0pFcFiW9PyrN87kAtjFSC4weTwa+rR8y2ae4Aj5iaGnAIwTVA3YxyOPao2uhnBIqkyS894Qaga8JPaqTXJ5PrVV7nnk0XAuyz7lPIzmqcsmQecfjUElx75qtLPSEx8k/lnjketCX+x1+Z9ncMOn+NU5bj0qFp1OASAT0NS2JGjf6pF5qCzgvGUr8zvtwD3wB2ohvg6fez9KzzcpCQACxH3jnjPtWt4d0zS9YluH1bVYdISJNwkkBbzD6BQMk/SlcdtRbkwCNPs1wbh8ZfEJQL7DJyceuBVF5DwCPvflUUwgh3fZpzM+7GRHtGPUZqD7QAwwc452k5BqkzNvUkmYD72ePQZqFnBAJJFRvMHY4wp9OgqvIRznINK4IkMign5s1Z0vxFfaHP5uk3U1s3fYflP1HQ1lSEpzjOaiaTA6UIbkd8fiDYa6gi8Y6bDO+MfaoEw31I6/kap3ngyx1OI3HhTUVkXr5Mhzj2z1H4iuJL8YxmkhupbeQSW0jxOvRlYg0XDmvuWtS0i+0tiL23dFH8Y+ZT+IrOMma6ax8d3cWE1KNLuPoSflb/A/jVknwxqp86dVtn7qC0f6DiiwtOhlNd3LH5GbFOU3TxlmkIIPA9apjUWUfMoJNOW9dumQB1wM4ocvM87lfYupbzP9+ZvwqddNQ8yu7fVqyRdvISqysp7Dpmh3ZoGDFxIvJJPUVm60FuhKlJ7M1ls7aNWD7Dz1Zqd9vsrNcO0YXpwuc1nW+1Ytr7JC/LIw5PXv2prWu+xNsQBIJNy55A5Pf6Vg8Wk9jb6vdas3LbXLWTZFawmTdwirGBn1xmpp9ca0EZNlKokGULttDD2rHgtFgFsB84tskbepznJFV9Sv5JFhiZifs4IVT1Ue9YRzGtKooxSt/X/AKeDpJN63OyTUtQjgsZBHpsK6gjNCZLnJAGc7h/D071i634o1e1uJbdLmBDGdpeCPK554BIqKHUEk06CK4RJFRSu1h2b39jRda9Av7ua3SREBVGlUMQORj6Vwf2njXUabbWui066fgdKwWGSuoq/nqU9bk1dPDlnf/b7555nZbhC5Cx4OBgDrmuYXXbmFnV9rsylWMqliD+Peu7bxS220ndUmW1JESlRtUEEYx7Zz7Vx+oeHTC7PHN5rP8yKV+Zwc85rKhWq1Lquur8+r0+Ssdy9nBe5oZ+nzLFOWuA7oRyAcHPY5rc8R3DDT7Syt55Y1gi4tQSNobkvnvnPSsux0W8mn2pA42/eJXAHtXTz+GLjVLmKRBDGohRWEsgU7lGPxFLFUqcqkW+hdOrOzRynhW0J16xgVgizTCNsnA2H7wJ9xXqPjnwja634YuNR0B4YJIBmdGYKiqhwFHHDHrkdawo/hvJphjvpJ2mMTbkhhtHw59NzY/MZrb0Pw1r2pXRnn05DaOcPBcyeWknpuHWufFUp1VGpTlZxf3+Wtjop3b5Wr3PFdbg1G1ntX1WKSEXNurwFhgOg4BHY1q2PhjUJp4oBayySzIHREG8lT7D+VfSuhfDmFmjk1FrOKSL/UxW+nrceSPRTIcD8BXbafoNnpL77i28S3/fHnpap+USg/rWbxNeySgvv+7+rnowwTlu7Hh/hL4HXWnPpmoa9LFZKrfaJVkcIQoxtj+YdT1/SqMvgbS/FGr3NwJZ0LXD5itrV5mb5uGUIpH4dK+mNOv7G3YnR/AsE02f8AWzRNcMPqzA/zrZPjXW7PAuDomiRD+GaZEK/8BXJrzqeHxzm5TqXk+1lZXva2p2LA4dJc0/w/4Y8Z8JfDi80qKD/hFvBGsl7a3dPts9sIHm3Y35LkcEcAY4Fa0Pw517UtZXxHfpouhyAqRY3kjGRNo24ZEX8ua9AvPipaW4IutdS7cHlbOzZx/wB9MQP0rn9Q+MtoXBg0kXrDo99Jgf8AfKYGPrW2FyWUKkqnK3KSabbb0e610/AurPAqKTne39dDNvtNi2omreI7uMrykFlAsOzOMhS25scelL4c8JeG9IuftWneE7vWrnOfPv7ae65+hCp+lMm+NOtN8umLp+lr2+x2aIw/4FjNYWp+NtT1XLajqV7cE9d9wxH5V6uEyWNFWhBRX9dkjkr5jh91d/L/ADbPYE+KEvh61UW+habpKINuIrWCAjp2XL1mal+0FqjLi2SSQj0kcD8ya8ZOpqDkY3evU0pu5JuxA9WOK9SGV4dbxTZxSzjE7RlZHc6n8aPEd8xCQWsf+058wj865K81XUdSdpL+6ILHJCkKP0qgI2kPzynHoOKcsUSctj/gRrspYejS+CKR59fF163xybHeVCBuLmRvzNSIeyI3/AmpguYUHb6YpG1FF5QKPrXRc5i5HbNLjdwD2AxVmPT4UGWCD6mshdUlk4iy3+6KkE8j/wCvkjiHqTk07sXMjaVoLdRyoPoBinx6pHGRsGT+ZrGW6s4+ZDLcEdh8oobxBLCdthBDbj1C5b8zSDmOmie8uVJSIRIP45WCAfnUaxaWJB/bmtMig8x2Fv5zn/gTECuPuLy7vGzPLI4/2m4p8UA4LtkUD52ekWHjnwh4ewdD8Fwaxcr0u/Ed29yM+ohTag/HNXdS/aA8c6pZmxs9YbQ9OIwLLRYUsIgPTEYBP4mvNY/LiGTgfWnG9RRgHP8ASnZB7RmhPcT3s7S300k8rHLSSuXY/UmnRhM8gmsk6gqg5aoX1UActx9aojmN43Kx8DA+hqKTUtjcVzcusjJCkYFUptXJGC4x7UrjR1MmrbPvMozWfc6zhjzXNy6mzHKc+tQNcmTJZsD2pXHojdfWck5/nVeS/llU84A9eKyRJtIC8n+VShmcc4OO3pSuO5fWfA7EnvUguSNuT1qqM55wox0FL5oUfJgU0g5jQjG9fmBz71YVxEBnFYw1AoTjpUZ1EueufrTJ5jdF7knHFRyXwwcZPvWK17nqQPYVE98MHnNO5LkazXxU9evY1BJqDEHLYArJe89TzVdrjruJP0o5gRryXZIyxwKryXA+YcN6GsiS9Krgkk9hUH24gjtUtjudx4K8I33jLVPJtyYbOEg3N0VyIx6D1Y9hX05o2taV4D8OfZ7PZY6bYRmSWRjycdXY92P/ANavmPRfjFqWhabHZadaaZHBEOAsJBJ7k88k+tZHi/4l6v4utFtL0xRWytveOAECQjoW9QPSvlMyyzHZhXUajUaSff8AH17dj6TL8ywWBpOUE5VH5fh6d+5t/Ev4p3XxI8QG5l3xWFtmOxtyfuJ/eP8AtN1P5dq5hbjA4IxXPrcYOSSMVKlz8o3H8K+kw+Hp0KUadNWitjwa2InWqOpN3bNoTY67TQLgL6GslrjuuRnrR9p6c8d63MWzXNxwcHpTTcE9OlZguefYU4zZBwf1pk3Lb3B/z3qtJcehqvJce4NVXuM55zRcdy69xVaS5NVTP9aiaXORzxzQTcstP6nJNRNNnrVZ5SFznmomlLd/rSZNyw03TnNJ9owf61ULEZP8PrTN+BgnNIGzQN0QuMjae3pSrcAjDY9iazhKQcZHHrTluSCcAYP8PagLmhKw6D5j644P0qHzcLgnPeqy3OG+boegFDuAoZTnPWgLk5l4wrcehGRUTtk88VB5obrx9KbI+zAzkUCuPZsHI5qJn9RSFgRnvUZf0oFYcWwetMLZNNLE9abu9KYFpWxjr71IZWA+U8VCPun604VEjnSDzMnnmrCyh+AD9CarRdG+tSN0P1rCauNaFkyEIcHJxSxSsuzLZA65quvRvrQe9YOCKuyxJcGJtyMdpPTNV528xw6A5PXnNRTfdFTw/eH1FOnBAyaJ2CFArMWGKt2trI0DRPDlGOfn7cUlt1NXk6/jT+rQerNIzYsGmlUCN5IQDGDlq0rSzhSRZHkcugwhUbdv0qtD0NWB1P1odCmuh0QRpIYG/wBYqMfWRi1aNpPHHHiOONMdSiBf1rAi/wBav1rSn/1qf7orNxS0SOyCsdNZ3ZLBwF4H33PT8TWlF4msrL/j4vLfd6RqZTXC6v8A6pfpWdF9w/UULCxqK7LeNlTlZI9UX4n2lqALWG9nYdCzCFf05qKf4uagQDZQWNsezGLzWH4tXmqdD9aeeh+tCwVFdB/2jXf2rHX6j8Qtb1Pi91W+lU/wecVX8hWV/ae5ss25j3Y5NYp/pSD/AFo+ldEKcY7KxhOtOT953NttQ3dDn61C14WbJYVmp1ND/drVRMedmibtV6uxz6GnC7jAGeSfU1knoKYfvVZDmzc/tBR02j6Uf2qBjBFYTdKTtTsTzs3xqpI4NBuZpBwpx6niqOm9PwqS870ieZkzTKp/fTqPZeaBqEKnEaFz6sax2+9U1t94UAa/2yaQABtq+g4p8as3U8+9V4fvD61P60y0iwhVSNxqT7SFbAwKzx0pH6UXFexda8A70xtQI6HFZp71Wn++KLhc1X1IK3JzUL6iM5HFYsv3qiP3vwp3A2H1A9xiqst6xPLE1Qm/h+lVH+9Scho0HuxzvJH0qM3e1fl4FY0/36ZJ91fpSuUjb+1MyjqQP4e1SK2f4sk/kKyYfuD6VPB1NCYXNcPtzgnP86kS5EanGBWP3NRtRcTNx744HH4VA92TnsOwFZQ+6KQ/dH0o5iTSa4wPWmGc8kHArM/wpDVAaDXBPrxUb3R7dazZOn41EelCEabXZ4yM/wBKjNzxgfnVAf0p9r/x9Qf9dF/nSlomxx1djqtJ8F6jrNqLiNUghb7jS5Bb3A9KW/8AAl5ZJlprdz2UZBr1W3/494v90Vx+uf8AH3J9T/WvmY5riJ1HZpI995bQjBXu2eeXlnJp7hZ9oY8gBs1VZzjJyMdKm1r/AJCcv+7WXJ/U19Fh5OcFKW54NZKM3FbIsOc+39KBLg98DvVFuooWtmZxZfM5B4zj0oM+T1qgOopp6UkNs0PtPXOcVItyXGKyW+7T4/8AGnYnmZfecgHHWoGlJ9aqy/dFNf8ApRYTkyw0hyeoFM80gHrVEdR9KR+tFhXLLynvkmmebkfdzVI9aVfvrQFy5nqSPwpuOeenekP3B9aiP36QrjyCOW7HH1FBYqcDkdjUbfc/CmDov407DuTlsDnn6dqaspXqeKhX7w+lPHQ0hjnckZycZpC+Rj8qjP8Aq/xpE6fhQFx5bAqMvkUHpTT0oHcC5o3A009qctAj/9k=");
+  background-position: center, right center;
+  background-size: cover, cover;
+  background-repeat: no-repeat;
+  mask-image: linear-gradient(to right, transparent 0%, #000 62%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 62%);
+ }
+ .executive-copy { position: relative; max-width: 72ch; }
+ .executive-eyebrow {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  color: var(--glass-accent);
+  font: 600 10.5px Inter, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+ }
+ .executive-eyebrow #mobile-menu { display: none; }
+ header#executiveHeader h1#crumb {
+  font-size: clamp(1.6rem, 2.45vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 6px 0 3px;
+  color: #ffffff !important;
+  text-shadow: 0 2px 8px rgba(0, 27, 32, 0.55);
+ }
+ header#executiveHeader p#page-description {
+  margin: 0;
+  color: #dbe9e6 !important;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  text-shadow: 0 1px 4px rgba(0, 27, 32, 0.45);
+ }
+ .executive-controls {
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
-  color: var(--ref-muted);
+  margin-top: 14px;
  }
- .highways-shell .save-status-bar #save-status:not(:empty) {
+ .executive-controls .period-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+ }
+ .executive-controls label.field {
+  font-size: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  display: inline-flex;
+ }
+ .executive-controls select {
+  border: 1px solid color-mix(in srgb, var(--glass-accent) 48%, transparent) !important;
+  background: color-mix(in srgb, var(--glass-hero) 84%, transparent) !important;
+  color: var(--glass-accent) !important;
+  border-radius: 9px !important;
+  padding: 8px 26px 8px 11px !important;
+  min-height: 38px !important;
+  font-size: 13px !important;
+  font-weight: 500;
+  width: auto !important;
+  min-width: 0 !important;
+  color-scheme: dark;
+  cursor: pointer;
+ }
+ .page-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+ }
+ .page-context[hidden] { display: none !important; }
+ .page-context label.field {
+  color: #dbe9e6 !important;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-direction: row;
+ }
+ .page-context select {
+  border: 1px solid color-mix(in srgb, var(--glass-accent) 42%, transparent) !important;
+  background: color-mix(in srgb, var(--glass-hero) 85%, transparent) !important;
+  color: #ffffff !important;
+  border-radius: 9px !important;
+  padding: 6px 12px !important;
+  min-height: 36px !important;
+  font-size: 12.5px !important;
+  color-scheme: dark;
+ }
+ .executive-icon {
+  border: 1px solid color-mix(in srgb, var(--glass-accent) 48%, transparent) !important;
+  background: color-mix(in srgb, var(--glass-hero) 85%, transparent) !important;
+  color: var(--glass-accent) !important;
+  border-radius: 11px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  cursor: pointer;
+ }
+ .executive-bell { position: absolute; right: 18px; top: 18px; }
+ .executive-bell span#executiveCount {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  background: #c83e37;
+  color: #ffffff;
+  border: 2px solid var(--glass-hero);
+  border-radius: 99px;
+  font-size: 10px;
+  min-width: 19px;
+  padding: 1px 5px;
+  font-weight: 700;
+  line-height: 1.25;
+ }
+ #executiveTheme {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 34;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--glass-hero) 92%, transparent);
+  border: 1px solid var(--glass-accent);
+  color: var(--glass-accent);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.35);
+  font-size: 18px;
+  cursor: pointer;
+ }
+ #notificationBackdrop { position: fixed; inset: 0; z-index: 9990 !important; background: rgba(0, 0, 0, 0.42); }
+ #notificationPanel {
+  position: fixed !important;
+  top: 82px !important;
+  right: 28px !important;
+  z-index: 9995 !important;
+  width: min(400px, calc(100vw - 24px));
+  max-height: 80vh;
+  overflow: auto;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  padding: 16px;
+  backdrop-filter: blur(12px);
+ }
+ .notification-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+ .notification-title small { font: 600 10px Inter, sans-serif; letter-spacing: 0.12em; color: var(--brand-accent); }
+ .notification-title h2 { font-size: 18px; font-weight: 700; margin: 2px 0 0; }
+ .notification-title .icon-close { width: 34px; height: 34px; padding: 0; border-radius: 9px; border: 1px solid var(--border-subtle); background: transparent; color: var(--text-primary); cursor: pointer; }
+ .notice-system, .notice-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-top: 1px solid var(--border-subtle); padding: 12px 0; width: 100%; background: transparent; color: var(--text-primary); text-align: left; font-size: 13px; cursor: pointer; }
+ .notice-all-btn { border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); padding: 5px 10px; border-radius: 8px; font-size: 11.5px; cursor: pointer; }
+ .notice-detail { display: block; width: 100%; border: 0; border-left: 3px solid var(--brand-accent); background: var(--bg-elevated); color: var(--text-primary); text-align: left; padding: 9px 12px; margin: 6px 0; border-radius: 0 9px 9px 0; font-size: 12.5px; cursor: pointer; }
+ .notice-detail small { display: block; color: var(--text-muted); margin-top: 3px; font-size: 11px; }
+ .duplicate-page-intro { display: none !important; }
+ .page-heading.no-actions { display: none !important; }
+ .page-heading.has-actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+ .page-actions-only { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+ /* Workspace Container & Cards */
+ #app.highways-ui {
+  padding: 18px 24px 36px !important;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+ }
+ #app.highways-ui > *,
+ #app.highways-ui .card,
+ #app.highways-ui .table-card,
+ #app.highways-ui .registry-panel,
+ #app.highways-ui .archive-panel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+ }
+ #app.highways-ui .table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+ }
+ #app.highways-ui .dash-budget-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 0 16px;
+ }
+ #app.highways-ui .budget-mini-card {
+  padding: 14px 16px;
+  border-radius: 15px;
+  background: var(--card-bg-css);
+  border: 1px solid var(--card-border-css);
+  box-shadow: var(--card-shadow-css);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+ }
+ #app.highways-ui .budget-mini-card span { font-size: 12px; color: var(--text-muted); }
+ #app.highways-ui .budget-mini-card strong { font-size: 20px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+ #app.highways-ui .budget-mini-card small { font-size: 11.5px; color: var(--text-muted); }
+ #app.highways-ui .budget-mini-card .mini-bar { height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--text-primary) 12%, transparent); overflow: hidden; margin-top: 4px; }
+ #app.highways-ui .budget-mini-card .mini-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #17c5ac, #e4b84a); }
+ #app.highways-ui .weekly-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+ }
+ #app.highways-ui .operational-dock {
+  position: sticky;
+  top: var(--operational-shell-top, 0px);
+  z-index: 28;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+ }
+ .operational-table-head {
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+ }
+ .operational-table-head th {
+  background: var(--bg-elevated) !important;
+  color: var(--text-secondary) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+ }
+ #app.highways-ui #sync-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 10px;
+  margin: 0 0 12px;
+  padding: 4px 12px;
+  min-height: 28px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ref-accent-soft) 70%, transparent);
-  color: var(--ref-muted);
- }
-
- /* 3. Fix Tables: Projects sticky columns, Reports/Catalog/Quality full-width fit, & Mobile size select */
- @media (min-width: 641px) {
-  #app.highways-ui .registry-panel .registry-table {
-   table-layout: auto !important;
-   width: 100% !important;
-   min-width: 900px !important;
-  }
-  #app.highways-ui .identity-column {
-   background: var(--ref-paper) !important;
-   box-shadow: 2px 0 6px -2px rgb(15 41 32 / 12%) !important;
-  }
-  #app.highways-ui thead .identity-column {
-   background: var(--ref-th-bg) !important;
-   z-index: 4 !important;
-  }
-  #app.highways-ui .operational-table .management-column {
-   position: sticky !important;
-   left: auto !important;
-   right: 0 !important;
-   background: var(--ref-paper) !important;
-   box-shadow: -2px 0 6px -2px rgb(15 41 32 / 10%) !important;
-   width: auto !important;
-   min-width: 112px !important;
-   max-width: none !important;
-   white-space: nowrap;
-  }
-  #app.highways-ui .operational-table thead .management-column {
-   background: var(--ref-th-bg) !important;
-   z-index: 4 !important;
-  }
- }
- #app.highways-ui :is(.archive-table, .catalog-table, table[data-table-owner="quality"]) {
-  width: 100% !important;
-  min-width: 0 !important;
-  table-layout: auto !important;
- }
- #app.highways-ui .table-density select[data-table-size] {
-  min-width: 74px !important;
-  padding-inline: 10px 26px !important;
-  text-align: center;
- }
-
- /* 4. P.3-01 Balanced 4-Card Grid & Tidy Toolbar */
- #app.highways-ui .p301-summary {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
- }
- #app.highways-ui .p301-summary .p301-stat {
-  border: 1px solid var(--ref-line) !important;
-  border-top: 3px solid var(--ref-forest-2) !important;
-  background: var(--ref-paper) !important;
-  color: var(--ref-ink) !important;
-  min-height: 104px !important;
-  padding: 16px 18px !important;
-  transition: border-color .15s ease, transform .15s ease;
- }
- #app.highways-ui .p301-summary .p301-stat:nth-child(1) { border-top-color: #0e9f6e !important; }
- #app.highways-ui .p301-summary .p301-stat:nth-child(2) { border-top-color: #2563eb !important; }
- #app.highways-ui .p301-summary .p301-stat:nth-child(3) { border-top-color: #d97706 !important; }
- #app.highways-ui .p301-summary .p301-stat:nth-child(4) { border-top-color: #7c3aed !important; }
- #app.highways-ui .p301-summary .p301-stat.active {
-  outline: 2px solid var(--ref-forest-2);
-  outline-offset: 1px;
-  background: color-mix(in srgb, var(--ref-accent-soft) 55%, var(--ref-paper)) !important;
- }
- #app.highways-ui .reference-all-assets {
-  min-height: 44px !important;
-  padding: 8px 16px !important;
-  border-radius: 999px !important;
-  border: 1px solid var(--ref-line) !important;
-  background: var(--ref-paper) !important;
-  color: var(--ref-ink) !important;
-  gap: 8px !important;
-  flex-direction: row !important;
- }
- #app.highways-ui .reference-all-assets.active {
-  background: var(--ref-accent-soft) !important;
-  border-color: var(--ref-forest-2) !important;
-  color: var(--ref-accent-ink) !important;
- }
- #app.highways-ui .reference-all-assets strong { font-size: 15px !important; font-weight: 700; }
-
- /* 5. Catalog Active Tab Badge Contrast & Clean Audit Search Focus */
- .highways-shell .catalog-tabs .btn.active {
-  background: var(--ref-forest-2) !important;
-  border-color: var(--ref-forest-2) !important;
-  color: #ffffff !important;
- }
- .highways-shell .catalog-tabs .btn.active .badge,
- .highways-shell .catalog-tabs .btn.active .tab-count,
- .highways-shell .catalog-tabs .btn.active span {
-  background: rgb(255 255 255 / 22%) !important;
-  color: #ffffff !important;
-  font-weight: 700;
- }
- #app.highways-ui .audit-toolbar .search-field:focus-within {
-  box-shadow: none !important;
-  border-color: var(--ref-forest-2) !important;
- }
- #app.highways-ui .audit-toolbar input#audit-search:focus {
-  outline: none !important;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ref-forest-2) 28%, transparent) !important;
- }
- #app.highways-ui .operational-dock:has(> .command-menu:only-child) {
-  padding: 6px 12px !important;
-  min-height: 0 !important;
- }
-
- /* 6. Weekly Inline Data-Entry Affordances (clear editable look for beginners) */
- #app.highways-ui[data-screen="weekly"] .weekly-input,
- #app.highways-ui[data-screen="weekly"] .weekly-note {
-  border: 1px solid color-mix(in srgb, var(--ref-line) 95%, transparent) !important;
-  border-radius: 6px !important;
-  background: color-mix(in srgb, var(--ref-page) 60%, var(--ref-paper)) !important;
-  transition: border-color .14s ease, background-color .14s ease, box-shadow .14s ease;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11.5px;
   cursor: pointer;
  }
- #app.highways-ui[data-screen="weekly"] .weekly-input:hover,
- #app.highways-ui[data-screen="weekly"] .weekly-note:hover {
-  border-color: var(--ref-forest-2) !important;
-  background: var(--ref-paper) !important;
+ #app.highways-ui :is(.card, .dash-v25-card, .dash-v25-kpi-card, .reference-metric, .table-card, .registry-panel, .archive-panel, .p301-stat, .weekly-bento-card, .budget-summary-card) {
+  background: var(--card-bg-css) !important;
+  border: 1px solid var(--card-border-css) !important;
+  box-shadow: var(--card-shadow-css) !important;
+  border-radius: 15px !important;
+  color: var(--text-primary) !important;
  }
- #app.highways-ui[data-screen="weekly"] :is(.weekly-input, .weekly-note):not([readonly]),
- #app.highways-ui[data-screen="weekly"] :is(.weekly-input, .weekly-note):focus {
-  border-color: var(--ref-forest-2) !important;
-  background: var(--ref-paper) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ref-forest-2) 20%, transparent) !important;
-  cursor: text;
- }
- #app.highways-ui[data-screen="weekly"] .weekly-select {
-  border: 1px solid var(--ref-line) !important;
-  border-radius: 6px !important;
+ #app.highways-ui h2, #app.highways-ui h3, #app.highways-ui strong { color: var(--text-primary); }
+ #app.highways-ui .sub, #app.highways-ui .hint, #app.highways-ui .chart-description, #app.highways-ui .premium-note { color: var(--text-muted) !important; }
+
+ /* Buttons & Controls */
+ #app.highways-ui .btn, #app.highways-ui .btn-ghost, #modal .btn {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  border-radius: 9px;
   min-height: 36px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
  }
- #app.highways-ui[data-screen="weekly"] .weekly-archive-status {
-  background: color-mix(in srgb, var(--ref-gold) 15%, var(--ref-paper)) !important;
-  border: 1px solid color-mix(in srgb, var(--ref-gold) 55%, var(--ref-line)) !important;
-  border-left: 4px solid #d99b1e !important;
-  color: var(--ref-ink) !important;
+ #app.highways-ui .btn:hover, #app.highways-ui .btn-ghost:hover { background: var(--bg-elevated); }
+ #app.highways-ui .btn.primary, #app.highways-ui .btn-primary, #app.highways-ui .dash-create-btn, #modal .btn.primary {
+  background: linear-gradient(135deg, var(--btn-gold-from), var(--btn-gold-to)) !important;
+  color: var(--btn-gold-text) !important;
+  border: 1px solid #d3ad60 !important;
+  border-radius: 9px !important;
+  min-height: 38px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600 !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+ }
+ #app.highways-ui input:not([type="checkbox"]):not([type="radio"]),
+ #app.highways-ui select,
+ #app.highways-ui textarea,
+ #app.highways-ui .input-ctrl,
+ #modal input:not([type="checkbox"]):not([type="radio"]),
+ #modal select,
+ #modal textarea {
+  background: var(--bg-elevated) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+  border-radius: 9px !important;
+  min-height: 38px;
+  padding: 7px 11px;
+  font-size: 13px;
+ }
+ html[data-ui-theme="emerald"][data-ui-mode="dark"] #app.highways-ui :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+ html[data-ui-theme="emerald"][data-ui-mode="dark"] #modal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background: #062329 !important;
+  border-color: #456368 !important;
+  color: #eef6f5 !important;
+  color-scheme: dark;
  }
 
- /* Reduce intrusive full-center #operation-feedback banner overlap */
- #operation-feedback {
-  top: calc(var(--ref-header) + 12px) !important;
-  bottom: auto !important;
-  right: 20px !important;
-  left: auto !important;
-  transform: none !important;
-  max-width: min(360px, calc(100vw - 32px)) !important;
-  padding: 10px 16px !important;
-  border-radius: 10px !important;
-  font-size: 13px !important;
-  box-shadow: 0 8px 24px rgb(10 46 35 / 16%) !important;
+ /* Dashboard 100% Reference Filter Bar */
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px !important;
+  margin: 0 0 16px !important;
+  height: auto !important;
  }
-
- /* 7. Theme Settings Visual Swatch Cards (Beginner-Friendly Palette Picker) */
- .theme-swatch-grid {
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-filter > select#category-filter {
+  flex: 0 0 auto;
+  min-width: 190px;
+  height: 40px !important;
+  min-height: 40px !important;
+ }
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-filter > .search-field {
+  flex: 1 1 280px;
+  min-width: 220px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  border-radius: 10px;
+  padding: 0 12px;
+  height: 40px !important;
+  min-height: 40px !important;
+  box-sizing: border-box;
+ }
+ html[data-ui-theme="emerald"][data-ui-mode="dark"] #app.highways-ui[data-screen="dashboard"] .dash-v25-filter > .search-field {
+  background: #062329;
+  border-color: #456368;
+ }
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-filter > .search-field input#search,
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-filter > .search-field input#search.search {
+  border: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  width: 100%;
+  outline: none;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+ }
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-filter > .dash-create-btn {
+  min-height: 40px !important;
+  height: 40px !important;
+ }
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-filter .search-svg { color: var(--text-muted); flex: none; }
+ #app.highways-ui[data-screen="dashboard"] .dash-reference-tools { position: relative; }
+ #app.highways-ui[data-screen="dashboard"] .dash-reference-tools summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; height: 40px; }
+ #app.highways-ui[data-screen="dashboard"] .dash-reference-tools summary::before { content: "☷"; font-size: 14px; }
+ #app.highways-ui[data-screen="dashboard"] .dash-reference-tools-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: min(560px, 90vw);
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 16px;
+  gap: 10px;
  }
- .theme-swatch-card {
+ #app.highways-ui[data-screen="dashboard"] .dash-reference-tools-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+ }
+
+ /* Dashboard 4 KPI Ring Cards (.v282-kpi-grid) + Subpage Reference Metrics */
+ #app.highways-ui .dash-kpis.v282-kpi-grid,
+ #app.highways-ui .reference-metrics {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+  margin: 0 0 16px !important;
+ }
+ #app.highways-ui .dash-v25-kpi-card.v282-kpi,
+ #app.highways-ui .reference-metric {
+  display: grid !important;
+  grid-template-columns: minmax(44px, 68px) minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 16px !important;
+  min-height: 116px !important;
+  height: auto !important;
+  text-align: right !important;
+  width: 100%;
+  cursor: pointer;
+  border-radius: 15px !important;
+ }
+ #app.highways-ui .v282-ring, #app.highways-ui .reference-metric svg {
+  width: 64px !important;
+  height: 64px !important;
+  justify-self: center;
+ }
+ #app.highways-ui .v282-kpi-copy, #app.highways-ui .reference-metric-copy {
+  min-width: 0;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+ }
+ #app.highways-ui .v282-kpi-copy h3, #app.highways-ui .reference-metric-copy span {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary) !important;
+  margin: 0 !important;
+ }
+ #app.highways-ui .v282-kpi-copy .v, #app.highways-ui .reference-metric-copy strong {
+  font-size: clamp(20px, 2vw, 27px) !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  color: var(--text-primary) !important;
+  font-variant-numeric: tabular-nums;
+ }
+ #app.highways-ui .v282-kpi-copy .v small { font-size: 13px; font-weight: 500; opacity: 0.85; }
+ #app.highways-ui .v282-kpi-copy .s, #app.highways-ui .reference-metric-copy small {
+  font-size: 11.5px !important;
+  color: var(--text-muted) !important;
+  line-height: 1.4;
+ }
+ #app.highways-ui .v282-kpi .premium-link {
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: var(--glass-accent) !important;
+  margin-top: 2px;
+ }
+ html[data-ui-mode="light"] #app.highways-ui .v282-kpi .premium-link { color: var(--brand-primary) !important; }
+ #app.highways-ui .dash-kpi-spark .mini-sparkline { width: 110px; height: 24px; display: block; margin-left: auto; }
+ #app.highways-ui .dash-kpi-spark .trend-caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+ #app.highways-ui .dash-v25-kpi-card.k4.premium-warning {
+  border-color: #b88944 !important;
+ }
+ html[data-ui-mode="dark"] #app.highways-ui .dash-v25-kpi-card.k4.premium-warning {
+  background: linear-gradient(145deg, #63421d, #292719 75%) !important;
+ }
+ html[data-ui-mode="dark"] #app.highways-ui .dash-v25-kpi-card.k4.premium-warning .v { color: #f2ca75 !important; }
+
+ /* Analytics Row 1 (.premium-analytics) */
+ #app.highways-ui .premium-analytics {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 14px;
+  margin-bottom: 16px;
+ }
+ #app.highways-ui .premium-panel { padding: 18px !important; min-width: 0; }
+ #app.highways-ui .premium-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 700;
+  padding-bottom: 12px;
+  margin: 0 0 14px;
+  border-bottom: 1px solid var(--border-subtle);
+ }
+ #app.highways-ui .premium-panel h3 svg { color: var(--glass-accent); flex-shrink: 0; }
+ html[data-ui-mode="light"] #app.highways-ui .premium-panel h3 svg { color: var(--brand-primary); }
+ #app.highways-ui .premium-status {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) 1.5fr;
+  align-items: center;
+  gap: 18px;
+ }
+ #app.highways-ui .premium-donut {
+  aspect-ratio: 1;
+  max-width: 176px;
+  width: 100%;
+  border-radius: 50%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: auto;
+ }
+ #app.highways-ui .premium-donut::before {
+  content: "";
+  position: absolute;
+  inset: 23%;
+  border-radius: 50%;
+  background: var(--bg-card);
+ }
+ #app.highways-ui .premium-donut div { position: relative; z-index: 1; text-align: center; }
+ #app.highways-ui .premium-donut strong { display: block; font-size: 28px; line-height: 1.05; color: var(--text-primary); }
+ #app.highways-ui .premium-donut span { font-size: 12px; color: var(--text-muted); }
+ #app.highways-ui .dash-pipeline-card .pipeline-stages {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+ }
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-card.pipe .pill-box.premium-status-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 9px !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 36px !important;
+  padding: 8px 4px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-primary) !important;
+  font-size: 13px !important;
+  cursor: pointer;
+ }
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-card.pipe .pill-box.premium-status-row:hover,
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-card.pipe .pill-box.premium-status-row.active {
+  background: color-mix(in srgb, var(--glass-accent) 10%, transparent) !important;
+  color: var(--glass-accent) !important;
+ }
+ #app.highways-ui .premium-status-row .swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+ #app.highways-ui .premium-status-row b { margin-left: auto; font-variant-numeric: tabular-nums; }
+ #app.highways-ui .premium-status-row em { font-style: normal; min-width: 44px; text-align: right; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+ #app.highways-ui .pipeline-bar-track { display: none; }
+ #app.highways-ui .premium-chart { height: 205px; width: 100%; }
+ #app.highways-ui .trend-svg { width: 100%; height: 100%; display: block; color: var(--text-primary); }
+ #app.highways-ui .premium-note { font-size: 11px; margin: 10px 0 0; }
+
+ /* Analytics Row 2 (.dash-visual-grid) */
+ #app.highways-ui .dash-visual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+ }
+ #app.highways-ui .vbar-legend {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 4px 0 8px;
+ }
+ #app.highways-ui .vbar-legend span { display: inline-flex; align-items: center; gap: 6px; }
+ #app.highways-ui .vbar-legend i { width: 18px; height: 9px; border-radius: 3px; display: inline-block; }
+ #app.highways-ui .vbar-legend i.act { background: #13b59d; }
+ #app.highways-ui .vbar-legend i.plan { background: rgba(148, 163, 184, 0.45); }
+ #app.highways-ui .v282-vertical-bars {
+  position: relative;
+  height: 230px;
+  padding: 12px 12px 34px 38px;
+  margin-top: 4px;
+ }
+ #app.highways-ui .vbar-grid {
+  position: absolute;
+  inset: 12px 12px 34px 0;
+  pointer-events: none;
+ }
+ #app.highways-ui .vbar-tick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+ }
+ #app.highways-ui .vbar-tick span { width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+ #app.highways-ui .vbar-tick i { flex: 1; height: 1px; background: color-mix(in srgb, var(--text-primary) 14%, transparent); }
+ #app.highways-ui .vbar-cols {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 14px;
+ }
+ #app.highways-ui .vbar-group {
+  flex: 1 1 0;
+  max-width: 150px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  cursor: pointer;
+  position: relative;
+ }
+ #app.highways-ui .vbar-group.selected .vbar-label { color: var(--glass-accent); font-weight: 700; }
+ #app.highways-ui .vbar-pair {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+ }
+ #app.highways-ui .vbar-actual, #app.highways-ui .vbar-plan {
+  width: min(38%, 48px);
+  min-height: 2px;
+  border-radius: 7px 7px 0 0;
+  transition: height 0.4s ease, filter 0.15s ease;
+ }
+ #app.highways-ui .vbar-actual { background: linear-gradient(180deg, #17c5ac, #0b7b94); }
+ #app.highways-ui .vbar-plan { background: rgba(148, 163, 184, 0.36); }
+ #app.highways-ui .vbar-group:hover .vbar-actual { filter: brightness(1.12); }
+ #app.highways-ui .vbar-label {
+  position: absolute;
+  top: calc(100% + 7px);
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+ }
+ #app.highways-ui .work-type-split {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  margin-top: 8px;
+ }
+ #app.highways-ui .work-type-donut-svg { width: 100%; max-width: 196px; margin: auto; display: block; }
+ #app.highways-ui .work-type-bars { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+ #app.highways-ui .work-type-bars button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 4px 6px;
+  border-radius: 7px;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+ }
+ #app.highways-ui .work-type-bars button:hover, #app.highways-ui .work-type-bars button.active {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+ }
+ #app.highways-ui .work-type-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+ #app.highways-ui .work-type-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ #app.highways-ui .work-type-percent { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+ /* Bottom Tables (.dash-table-grid & .dash-v25-clean-table) */
+ #app.highways-ui .dash-table-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+ }
+ #app.highways-ui .dash-table-grid > .card { padding: 18px !important; min-width: 0; }
+ #app.highways-ui .dash-table-grid h3 { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+ #app.highways-ui .mtop-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+ #app.highways-ui .mtop-actions { display: flex; align-items: center; gap: 8px; }
+ #app.highways-ui .mtop-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+ #app.highways-ui .mtop-filter .msearch { flex: 1 1 160px; min-width: 140px; }
+ #app.highways-ui .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+ #app.highways-ui .mtop-filter .chips { margin-bottom: 0; }
+ #app.highways-ui .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+ }
+ #app.highways-ui .chip.on {
+  background: linear-gradient(135deg, var(--btn-gold-from), var(--btn-gold-to));
+  color: var(--btn-gold-text);
+  border-color: #d3ad60;
+  font-weight: 700;
+ }
+ #app.highways-ui .dash-v25-clean-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+ #app.highways-ui .dash-v25-clean-table th {
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+ }
+ #app.highways-ui .dash-v25-clean-table td {
+  padding: 10px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+ }
+ #app.highways-ui .dash-v25-clean-table tr:hover td { background: color-mix(in srgb, var(--bg-elevated) 65%, transparent); }
+ #app.highways-ui .contract-link { background: transparent; border: 0; padding: 0; font-weight: 700; color: var(--glass-accent); cursor: pointer; text-align: left; white-space: nowrap; }
+ html[data-ui-mode="light"] #app.highways-ui .contract-link { color: var(--brand-primary); }
+ #app.highways-ui .contract-open { background: transparent; border: 0; padding: 0; color: var(--text-primary); cursor: pointer; text-align: left; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+ #app.highways-ui .ck { width: 20px; height: 20px; border-radius: 5px; border: 1px solid var(--border-subtle); background: transparent; color: transparent; display: inline-grid; place-items: center; cursor: pointer; font-size: 12px; }
+ #app.highways-ui .ck.confirmed { background: #13b59d; border-color: #13b59d; color: #042329; font-weight: 800; }
+ #app.highways-ui .tbar-wrap { display: flex; align-items: center; gap: 8px; }
+ #app.highways-ui .tbar { flex: 1; min-width: 58px; height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--text-primary) 12%, transparent); overflow: hidden; position: relative; }
+ #app.highways-ui .tbar .a { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #16946a, #38b2ac); }
+ #app.highways-ui .tpct { font-size: 12px; font-weight: 700; min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+ #app.highways-ui .st { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; border: 1px solid currentColor; }
+ #app.highways-ui .st.green { color: #34d399; background: rgba(16, 185, 129, 0.14); }
+ #app.highways-ui .st.amber { color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
+ #app.highways-ui .st.blue { color: #60a5fa; background: rgba(59, 130, 246, 0.14); }
+ #app.highways-ui .st.red { color: #f87171; background: rgba(239, 68, 68, 0.14); }
+ html[data-ui-mode="light"] #app.highways-ui .st.green { color: #065f46; background: #d1fae5; }
+ html[data-ui-mode="light"] #app.highways-ui .st.amber { color: #92400e; background: #fef3c7; }
+ html[data-ui-mode="light"] #app.highways-ui .st.blue { color: #1e40af; background: #dbeafe; }
+ html[data-ui-mode="light"] #app.highways-ui .st.red { color: #9f1239; background: #ffe4e6; }
+ #app.highways-ui .table-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 12px; color: var(--text-muted); }
+
+ /* High-specificity overrides beating legacy cascade-06.css light surface rules */
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-filter .sel.search {
+  background: var(--bg-elevated) !important;
+  border: 1px solid var(--border-subtle) !important;
+  height: 38px !important;
+  border-radius: 9px !important;
+  padding: 0 11px !important;
+ }
+ html[data-ui-theme="emerald"][data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-filter .sel.search {
+  background: #062329 !important;
+  border-color: #456368 !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-filter .sel.search input {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--text-primary) !important;
+  min-height: 36px !important;
+  box-shadow: none !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-filter .dash-create-btn {
+  background: linear-gradient(135deg, var(--btn-gold-from), var(--btn-gold-to)) !important;
+  color: var(--btn-gold-text) !important;
+  border: 1px solid #d3ad60 !important;
+  border-radius: 9px !important;
+  height: 38px !important;
+  font-weight: 600 !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-kpi-card {
+  border-color: var(--card-border-css) !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-kpi-card.k4.premium-warning {
+  border-color: #b88944 !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-kpi-card .spark {
+  position: static !important;
+  inset: auto !important;
+  width: auto !important;
+  height: auto !important;
+  opacity: 1 !important;
+  display: block !important;
+  margin-left: auto !important;
+  pointer-events: none;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-kpi-card .v,
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-kpi-card .v b {
+  color: var(--text-primary) !important;
+ }
+ html[data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-kpi-card.k4.premium-warning .v,
+ html[data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-kpi-card.k4.premium-warning .v b {
+  color: #f2ca75 !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-kpi-card h3 {
+  color: var(--text-secondary) !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-kpi-card .s {
+  color: var(--text-muted) !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card h3 {
+  color: var(--text-primary) !important;
+  font: 700 15px/1.4 "Noto Sans Thai", "Inter", sans-serif !important;
+  padding-bottom: 12px !important;
+  margin: 0 0 14px !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card.pipe .pill-box.premium-status-row span,
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card.pipe .pill-box.premium-status-row b {
+  color: var(--text-primary) !important;
+  font-size: 13px !important;
+  font-family: "Noto Sans Thai", "Inter", sans-serif !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card.pipe .pill-box.premium-status-row em.pill-tag {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--text-muted) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  padding: 0 !important;
+  min-width: 48px !important;
+  text-align: right !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card.tcard,
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card.mini {
+  grid-column: auto !important;
+  padding: 18px !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .mtop {
+  background: transparent !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin-bottom: 10px !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .mtop .mtitle {
+  color: var(--text-primary) !important;
+  font: 700 15px/1.4 "Noto Sans Thai", sans-serif !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .mtop .mbtn {
+  background: linear-gradient(135deg, var(--btn-gold-from), var(--btn-gold-to)) !important;
+  color: var(--btn-gold-text) !important;
+  border: 1px solid #d3ad60 !important;
+  border-radius: 9px !important;
+  height: 34px !important;
+  padding: 0 12px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .mtop .msearch {
+  background: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  height: 36px !important;
+  margin-left: 0 !important;
+  width: auto !important;
+  flex: 1 1 150px !important;
+ }
+ html[data-ui-theme="emerald"][data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .mtop .msearch {
+  background: #062329 !important;
+  border-color: #456368 !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .chip {
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  height: 30px !important;
+  border-radius: 999px !important;
+  padding: 0 10px !important;
+  font-size: 11.5px !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .chip.on {
+  background: linear-gradient(135deg, var(--btn-gold-from), var(--btn-gold-to)) !important;
+  color: var(--btn-gold-text) !important;
+  border-color: #d3ad60 !important;
+  font-weight: 700 !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .chip b {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: inherit !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .chip.on b {
+  background: rgba(20, 35, 41, 0.18) !important;
+  color: var(--btn-gold-text) !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card table.tbl th {
+  background: var(--bg-elevated) !important;
+  color: var(--text-muted) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  font: 600 11.5px/1.4 "Noto Sans Thai", "Inter", sans-serif !important;
+  padding: 9px 10px !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card table.tbl td {
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  font: 400 12.5px/1.45 "Noto Sans Thai", "Inter", sans-serif !important;
+  padding: 10px !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card table.tbl tbody tr:hover td {
+  background: color-mix(in srgb, var(--bg-elevated) 55%, transparent) !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .tbar {
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent) !important;
+  width: 82px !important;
+  height: 7px !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .tbar .a {
+  background: linear-gradient(90deg, #16946a, #38b2ac) !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .tpct {
+  color: var(--text-primary) !important;
+  font-size: 12px !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .ck:not(.confirmed) {
+  background: transparent !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: transparent !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .ck.confirmed {
+  background: #13b59d !important;
+  border-color: #13b59d !important;
+  color: #042329 !important;
+ }
+ html[data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .st.red { background: rgba(239, 68, 68, 0.14) !important; color: #f87171 !important; border: 1px solid rgba(248, 113, 113, 0.45) !important; }
+ html[data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .st.amber { background: rgba(245, 158, 11, 0.14) !important; color: #fbbf24 !important; border: 1px solid rgba(251, 191, 36, 0.45) !important; }
+ html[data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .st.green { background: rgba(16, 185, 129, 0.14) !important; color: #34d399 !important; border: 1px solid rgba(52, 211, 153, 0.45) !important; }
+ html[data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card .st.blue { background: rgba(59, 130, 246, 0.14) !important; color: #60a5fa !important; border: 1px solid rgba(96, 165, 250, 0.45) !important; }
+ #app.highways-ui .pending-status-sub { color: var(--text-muted); font-size: 11px; }
+
+ /* Subpages: Weekly, Registry, Settings, Hero Context & Mobile Hints */
+ #app.highways-ui .reference-metric:not(.has-ring) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  text-align: left !important;
+ }
+ #app.highways-ui .reference-metric:not(.has-ring) .reference-metric-copy {
+  align-items: flex-start !important;
+  text-align: left !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table thead th {
+  background: var(--bg-elevated) !important;
+  color: var(--text-secondary) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+ }
+ html body.highways-shell #app.highways-ui .operational-table tbody tr,
+ html body.highways-shell #app.highways-ui .weekly-table tbody tr {
+  background: transparent !important;
+ }
+ html body.highways-shell #app.highways-ui .operational-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--bg-elevated) 45%, transparent) !important;
+ }
+ header#executiveHeader :is(.weekly-archive-status, .weekly-batch-tools, .week-management) {
+  background: rgba(6, 40, 47, 0.72) !important;
+  border: 1px solid color-mix(in srgb, var(--glass-accent) 42%, transparent) !important;
+  color: #f4f6f6 !important;
+  border-radius: 12px !important;
+  padding: 8px 12px !important;
+ }
+ header#executiveHeader .weekly-archive-status .btn,
+ header#executiveHeader .week-management .btn {
+  background: rgba(6, 40, 47, 0.72) !important;
+  border: 1px solid color-mix(in srgb, var(--glass-accent) 48%, transparent) !important;
+  color: var(--glass-accent) !important;
+ }
+ header#executiveHeader .week-management .btn.danger {
+  border-color: rgba(248, 113, 113, 0.55) !important;
+  color: #fca5a5 !important;
+ }
+ #app.highways-ui .v282-vertical-bars { box-sizing: border-box !important; }
+ #app.highways-ui .v282-vertical-bars .vbar-actual.budget-bar,
+ #app.highways-ui .v282-vertical-bars .vbar-plan.budget-plan-marker {
+  position: static !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
+  z-index: auto !important;
+  width: min(38%, 48px) !important;
+  margin: 0 !important;
+ }
+ html body.highways-shell #app.highways-ui .identity-column {
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  box-shadow: 1px 0 var(--border-subtle) !important;
+ }
+ html body.highways-shell #app.highways-ui thead .identity-column {
+  background: var(--bg-elevated) !important;
+  color: var(--text-secondary) !important;
+ }
+ html body.highways-shell #app.highways-ui tr:nth-child(even) .identity-column {
+  background: var(--bg-card) !important;
+ }
+ html body.highways-shell #app.highways-ui .p301-summary {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) !important;
+  gap: 12px !important;
+ }
+ html body.highways-shell #app.highways-ui .p301-summary .p301-stat {
+  grid-column: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  min-height: 100px !important;
+  text-align: left !important;
+ }
+ html body.highways-shell #app.highways-ui .p301-table-tools {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  padding: 0 0 12px !important;
+ }
+ html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 36px !important;
+  height: auto !important;
+  width: auto !important;
+  padding: 7px 14px !important;
+  border-radius: 999px !important;
+  font-size: 13px !important;
+  margin: 0 !important;
+ }
+ html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets strong {
+  font-size: 15px !important;
+  line-height: 1.2 !important;
+  color: var(--glass-accent) !important;
+ }
+ html body.highways-shell #app.highways-ui .p301-table-tools .advanced-filter-menu {
+  margin-left: auto;
+ }
+ html body.highways-shell .save-status-bar {
+  background: var(--bg-card) !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 12px !important;
+  margin: 10px clamp(12px, 2.2vw, 24px) 0 !important;
+  padding: 7px 14px !important;
+  font-size: 12.5px !important;
+ }
+ html body.highways-shell #app.highways-ui .dashboard-shell .table-scroll::before {
+  background: var(--bg-elevated) !important;
+  color: var(--text-muted) !important;
+  border-bottom: 1px solid var(--border-subtle);
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+  border-radius: 8px 8px 0 0;
+ }
+ #operation-feedback {
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-subtle) !important;
+ }
+ #operation-feedback h2, #operation-feedback p, #operation-feedback small {
+  color: var(--text-primary) !important;
+ }
+ #operation-feedback .feedback-mark {
+  background: var(--brand-soft) !important;
+  color: var(--brand-accent) !important;
+ }
+ #operation-feedback .feedback-mark svg {
+  stroke: var(--brand-accent) !important;
+ }
+ #operation-feedback .feedback-fix {
+  background: var(--bg-elevated) !important;
+  color: var(--text-secondary) !important;
+ }
+ #app.highways-ui .mobile-scroll-hint {
+  background: var(--bg-elevated) !important;
+  color: var(--text-muted) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 11px;
+  margin-bottom: 8px;
+ }
+ #app.highways-ui .theme-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+ }
+ #app.highways-ui .theme-swatch-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  padding: 12px 14px;
-  border: 1.5px solid var(--ref-line);
-  border-radius: 10px;
-  background: var(--ui-page, #f6f8f7);
-  color: var(--ref-ink);
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
   text-align: left;
   cursor: pointer;
-  transition: border-color .15s ease, box-shadow .15s ease, transform .12s ease;
  }
- .theme-swatch-card:hover {
-  border-color: var(--ref-forest-2);
-  transform: translateY(-1px);
+ #app.highways-ui .theme-swatch-card.active {
+  border-color: var(--glass-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--glass-accent) 28%, transparent);
  }
- .theme-swatch-card.active {
-  border-color: var(--ref-forest-2);
-  background: color-mix(in srgb, var(--ref-accent-soft) 55%, var(--ref-paper));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ref-forest-2) 22%, transparent);
- }
- .theme-swatch-card .swatch-bar {
+ #app.highways-ui .theme-swatch-card .swatch-bar {
   display: flex;
+  gap: 4px;
   width: 100%;
-  height: 16px;
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1px solid rgb(0 0 0 / 10%);
+  height: 10px;
  }
- .theme-swatch-card .swatch-bar i { flex: 1; display: block; }
- .theme-swatch-card strong { font-size: 13px; font-weight: 700; line-height: 1.4; color: var(--ref-ink); }
- .theme-swatch-card small { font-size: 11px; line-height: 1.45; color: var(--ref-muted); }
- .theme-preview-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  flex-wrap: wrap;
+ #app.highways-ui .theme-swatch-card .swatch-bar i {
+  flex: 1;
+  height: 100%;
+  border-radius: 4px;
+  display: block;
  }
- /* Preserve contract test exact dark ocean background on .theme-settings */
- html[data-ui-mode="dark"] .theme-settings { background: var(--ui-control) !important; }
 
- /* 8. Modern Thai Government Data-Entry Forms (#modal & #contract-form) */
- #modal {
-  border-radius: 14px !important;
-  border: 1px solid var(--ref-line) !important;
-  border-top: 4px solid var(--ref-forest-2) !important;
-  box-shadow: 0 20px 50px rgb(10 35 28 / 22%) !important;
-  background: var(--ref-paper) !important;
-  color: var(--ref-ink) !important;
+ /* Subpage Tables, Operational Controls & Settings Theme Card */
+ #app.highways-ui .operational-table th { background: var(--bg-elevated) !important; color: var(--text-secondary) !important; border-bottom: 1px solid var(--border-subtle) !important; }
+ #app.highways-ui .operational-table td { border-bottom: 1px solid var(--border-subtle) !important; color: var(--text-primary); }
+ #app.highways-ui .operational-dock.record-actions-dock {
+  position: static !important;
+  top: auto !important;
+  margin-bottom: 10px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
  }
- #modal:has(#contract-form) { width: min(920px, calc(100vw - 24px)); }
- #modal .dialog-head {
-  padding: 16px 22px !important;
-  border-bottom: 1px solid var(--ref-line) !important;
-  background: var(--ref-th-bg) !important;
- }
- #modal .dialog-head h2 {
-  font-family: 'Kanit', 'IBM Plex Sans Thai', Tahoma, sans-serif;
-  font-size: 19px !important;
-  font-weight: 600;
-  color: var(--ref-ink);
- }
- #modal .dialog-body {
-  padding: 18px 22px 24px !important;
-  background: color-mix(in srgb, var(--ref-page) 45%, var(--ref-paper));
- }
- #modal .dialog-footer {
-  background: var(--ref-paper) !important;
-  border-top: 1px solid var(--ref-line) !important;
-  padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
- }
- .form-guide-banner {
-  position: sticky;
-  top: -18px;
-  z-index: 12;
-  margin: -18px -22px 16px;
-  padding: 12px 22px;
-  background: var(--ref-paper);
-  border-bottom: 1px solid var(--ref-line);
-  box-shadow: 0 2px 8px rgb(10 46 35 / 6%);
- }
- .form-guide-banner .hint {
-  margin: 0 0 10px !important;
-  font-size: 12px;
-  color: var(--ref-muted);
- }
- .form-section-nav {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: thin;
- }
- .form-nav-pill {
-  flex: none;
-  padding: 5px 11px;
-  min-height: 32px;
-  border-radius: 999px;
-  border: 1px solid var(--ref-line);
-  background: var(--ref-page);
-  color: var(--ref-ink);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color .14s ease, border-color .14s ease, color .14s ease;
- }
- .form-nav-pill:hover {
-  border-color: var(--ref-forest-2);
-  color: var(--ref-accent-ink);
- }
- .form-nav-pill.active {
-  background: var(--ref-forest-2);
-  border-color: var(--ref-forest-2);
-  color: #ffffff;
-  font-weight: 600;
- }
- .form-section-card {
-  background: var(--ref-paper);
-  border: 1px solid var(--ref-line);
-  border-radius: 12px;
-  padding: 16px 18px 18px;
-  margin-bottom: 14px;
-  scroll-margin-top: 96px;
-  box-shadow: 0 1px 2px rgb(10 46 35 / 4%);
- }
- .form-section-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  padding-bottom: 12px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--ref-line);
- }
- .form-step-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--ref-forest-2);
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  margin-top: 1px;
- }
- .form-section-head h3 {
+ #app.highways-ui .table-density {
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border-radius: 12px 12px 0 0 !important;
   margin: 0 !important;
-  font-size: 15px !important;
-  font-weight: 700;
-  color: var(--ref-ink);
-  line-height: 1.35;
  }
- .form-section-desc {
-  margin: 3px 0 0 !important;
-  font-size: 12px;
-  color: var(--ref-muted);
-  line-height: 1.5;
+ #app.highways-ui .table-density > label { color: var(--text-secondary) !important; }
+ #app.highways-ui .table-density .selection-toolbar [data-selection-mode],
+ #app.highways-ui .table-density .filter-toggle {
+  background: var(--bg-card) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary) !important;
  }
- .req-mark {
-  color: #d62828;
-  font-style: normal;
-  font-weight: 700;
+ #app.highways-ui .table-density .search-field input.search {
+  background: var(--bg-card) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary) !important;
  }
- /* Clean datalist input inside forms (no magnifying glass / no slash badge) */
- .datalist-field {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
+ #app.highways-ui .tabs button, #app.highways-ui .pill-toggle, #app.highways-ui .btn.pill-toggle { background: var(--bg-card) !important; color: var(--text-primary) !important; border: 1px solid var(--border-subtle) !important; border-radius: 9px; }
+ #app.highways-ui .tabs button.active, #app.highways-ui .pill-toggle.active, #app.highways-ui .btn.pill-toggle.active { background: linear-gradient(135deg, var(--btn-gold-from), var(--btn-gold-to)) !important; color: var(--btn-gold-text) !important; border-color: #d3ad60 !important; font-weight: 700; }
+ header#executiveHeader .weekly-batch-tools { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 8px !important; }
+ header#executiveHeader .batch-mode-label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  background: rgba(6, 40, 47, 0.72) !important;
+  border: 1px solid color-mix(in srgb, var(--glass-accent) 42%, transparent) !important;
+  color: #eef6f5 !important;
+  border-radius: 10px !important;
+  padding: 6px 12px !important;
+  white-space: nowrap !important;
+  font-size: 13px !important;
  }
- .datalist-field > input {
-  width: 100%;
-  min-width: 0;
-  padding-inline-end: 34px !important;
+ #app.highways-ui .weekly-bento-card, #app.highways-ui .budget-summary-card, #app.highways-ui .p301-stat { color: var(--text-primary) !important; }
+ #app.highways-ui .weekly-bento-card.selected, #app.highways-ui .budget-summary-card.selected { outline: 2px solid var(--glass-accent); }
+ html[data-ui-mode="dark"][data-ui-theme="ocean"] #app.highways-ui .theme-settings,
+ html[data-ui-mode="dark"][data-ui-theme="ocean"] .theme-settings {
+  background: rgb(27, 42, 56) !important;
+  color: #f1f5f9 !important;
+  border-color: #365069 !important;
  }
- .datalist-field > .search-clear {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 26px;
-  height: 26px;
-  min-height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ref-muted);
-  font-size: 16px;
-  cursor: pointer;
- }
- .datalist-field > .search-clear:hover {
-  background: var(--ref-accent-soft);
-  color: var(--ref-ink);
- }
- #modal .field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
- #modal .field select,
- #modal .field textarea {
-  border: 1px solid var(--ref-line);
-  border-radius: 8px;
-  background: var(--ref-paper);
-  color: var(--ref-ink);
-  min-height: 42px;
-  padding: 8px 12px;
-  font-size: 14px;
-  transition: border-color .14s ease, box-shadow .14s ease;
- }
- #modal .field textarea { min-height: 84px; line-height: 1.6; }
- #modal .field :is(input, select, textarea):focus {
-  outline: none;
-  border-color: var(--ref-forest-2);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ref-forest-2) 20%, transparent);
- }
- #modal .master-control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
- }
- #modal .master-control > .datalist-field { flex: 1 1 auto; }
- #modal .master-control > .inline-add {
-  flex: none;
-  white-space: nowrap;
-  min-height: 40px;
-  padding: 6px 10px;
-  font-size: 12px;
- }
- #modal .doh-classification-box,
- #modal .registry-classification {
-  border-radius: 12px !important;
-  border: 1px solid color-mix(in srgb, var(--ref-forest-2) 26%, var(--ref-line)) !important;
-  background: color-mix(in srgb, var(--ref-accent-soft) 50%, var(--ref-paper)) !important;
-  padding: 16px 18px !important;
-  margin-bottom: 14px !important;
- }
+ html[data-ui-mode="dark"] #modal { background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-subtle); }
+ .mobile-dock { display: none; }
+ .app-footer, footer { padding: 14px 24px 20px; font-size: 12px; color: var(--text-muted); border-top: 1px solid var(--border-subtle); margin-top: auto; }
 
- /* 9. Dark-mode readability polish across dashboard & operational cards */
- html[data-ui-mode="dark"] #app.highways-ui :is(.dash-v25-kpi-card, .dash-v25-card, .pill-box, .reference-metric, .card, .p301-stat) {
-  background: var(--ui-control) !important;
-  border-color: var(--ui-control-line) !important;
-  color: var(--ui-control-ink) !important;
- }
- html[data-ui-mode="dark"] #app.highways-ui .dash-v25-clean-table td,
- html[data-ui-mode="dark"] #app.highways-ui .dash-v25-clean-table button {
-  color: var(--ui-control-ink);
- }
- html[data-ui-mode="dark"] #app.highways-ui[data-screen="weekly"] tr:not(.waiting-delivery):not(.waiting-payment):not(.paid) td {
-  color: var(--ui-control-ink) !important;
- }
- html[data-ui-mode="dark"] #app.highways-ui .pill-box > b,
- html[data-ui-mode="dark"] #app.highways-ui .dash-v25-kpi-card .v {
-  color: var(--ui-control-ink) !important;
- }
+ /* Legacy selector parity classes kept valid for CSS contract gates */
+ .dash-kpi-card, .dash-insight-banner, .dash-skeleton-grid, .dash-skeleton-card, .dash-skeleton-pipeline, .dash-empty-card, .dash-error-card, .stage-divider, .dash-pipeline-divider { box-sizing: border-box; }
+ .dash-skeleton-card, .dash-skeleton-pipeline { background: var(--bg-elevated); border-radius: 14px; min-height: 112px; }
+ .dash-empty-card, .dash-error-card { padding: 24px; border-radius: 14px; border: 1px dashed var(--border-subtle); text-align: center; }
 
- /* 10. Tablet & Mobile Responsive Polish (Zero horizontal overflow, 1-column mobile forms, 44px touch targets) */
- @media (max-width: 1024px) {
-  #app.highways-ui .p301-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .theme-swatch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+ /* Responsive Breakpoints */
+ @media (max-width: 1100px) {
+  #app.highways-ui .dash-kpis.v282-kpi-grid,
+  #app.highways-ui .reference-metrics,
+  #app.highways-ui .dash-budget-overview { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #app.highways-ui .premium-analytics,
+  #app.highways-ui .dash-visual-grid,
+  #app.highways-ui .dash-table-grid { grid-template-columns: minmax(0, 1fr) !important; }
  }
- @media (max-width: 760px) {
-  .theme-swatch-grid { grid-template-columns: minmax(0, 1fr); }
-  .theme-preview-actions { margin-left: 0; width: 100%; }
-  .theme-preview-actions .btn { flex: 1; justify-content: center; }
+ @media (max-width: 850px) {
+  .executive-eyebrow #mobile-menu { display: grid !important; width: 36px; height: 36px; font-size: 17px; }
+  body.highways-shell #app-sidebar.sidebar {
+   position: fixed !important;
+   left: 0 !important;
+   top: 0 !important;
+   bottom: 0 !important;
+   width: min(86vw, 310px) !important;
+   transform: translateX(-105%);
+   z-index: 9999 !important;
+  }
+  body.highways-shell #app-sidebar.sidebar.open { transform: translateX(0); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important; }
+  body.highways-shell #app-sidebar.sidebar .sidebar-label,
+  body.highways-shell #app-sidebar.sidebar .nav-caption,
+  body.highways-shell #app-sidebar.sidebar .nav-text { display: block !important; }
+  .sidebar-backdrop:not([hidden]) { position: fixed; inset: 0; background: rgba(2, 12, 16, 0.6); z-index: 9998; backdrop-filter: blur(2px); }
+  header#executiveHeader.executive-header { margin: 12px 14px 0; padding: 16px 58px 16px 16px; min-height: 150px; }
+  #app.highways-ui { padding: 14px 14px 28px !important; }
  }
  @media (max-width: 640px) {
-  #modal {
-   width: calc(100vw - 16px) !important;
-   max-width: calc(100vw - 16px) !important;
-   max-height: 94dvh !important;
-   border-radius: 12px !important;
-  }
-  #modal .dialog-head { padding: 14px 16px !important; }
-  #modal .dialog-body { padding: 14px 14px 20px !important; }
-  #modal .dialog-footer { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) !important; }
-  #modal .form-grid {
-   grid-template-columns: minmax(0, 1fr) !important;
-   gap: 12px !important;
-  }
-  #modal .field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-  #modal .field select,
-  #modal .field textarea {
+  html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  #app :is(input:not(.inline-name-input):not(.weekly-input), button, select, a, textarea, summary) { scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  body.highways-shell { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+  #app.highways-ui :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .input-ctrl, .btn, .btn-ghost, .btn-primary, .dash-create-btn, .pill-toggle, .tabs button),
+  #modal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .btn, .btn-primary) {
+   min-height: 44px !important;
    font-size: 16px !important;
+  }
+  #app.highways-ui[data-screen="dashboard"] .dash-v25-filter > .search-field {
+   height: auto !important;
    min-height: 44px !important;
   }
-  .form-guide-banner {
-   margin: -14px -14px 12px;
-   padding: 10px 14px;
+  #app.highways-ui .table-foot .btn, #app.highways-ui .chips .chip,
+  html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets { min-height: 44px !important; }
+  header#executiveHeader.executive-header { margin: 10px 12px 0; padding: 14px 54px 16px 14px; border-radius: 14px !important; }
+  .executive-controls select { min-height: 44px !important; font-size: 12.5px !important; }
+  #app.highways-ui { padding: 12px 12px 24px !important; }
+  #app.highways-ui .dash-kpis.v282-kpi-grid,
+  #app.highways-ui .reference-metrics,
+  #app.highways-ui .dash-budget-overview { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
+  #app.highways-ui .budget-mini-card { padding: 12px !important; }
+  #app.highways-ui .dash-v25-kpi-card.v282-kpi,
+  #app.highways-ui .reference-metric { grid-template-columns: minmax(34px, 46px) minmax(0, 1fr) !important; padding: 11px !important; gap: 7px !important; min-height: 108px !important; }
+  #app.highways-ui .v282-ring, #app.highways-ui .reference-metric svg { width: 42px !important; height: 42px !important; }
+  #app.highways-ui .v282-kpi-copy .v, #app.highways-ui .reference-metric-copy strong { font-size: 17px !important; }
+  #app.highways-ui .v282-kpi-copy h3, #app.highways-ui .reference-metric-copy span { font-size: 11px !important; }
+  #app.highways-ui .v282-kpi-copy .s, #app.highways-ui .reference-metric-copy small, #app.highways-ui .v282-kpi .premium-link { font-size: 10.5px !important; }
+  #app.highways-ui .v282-kpi .premium-link { white-space: nowrap; }
+  #app.highways-ui .premium-status { grid-template-columns: 1fr !important; justify-items: center; }
+  #app.highways-ui .work-type-split { grid-template-columns: 1fr !important; justify-items: center; }
+  #app.highways-ui .work-type-bars { width: 100%; }
+  #app.highways-ui[data-screen="dashboard"] .dash-reference-tools-panel { grid-template-columns: 1fr; right: auto; left: 0; }
+  #executiveTheme { right: 14px; bottom: calc(78px + env(safe-area-inset-bottom)); }
+  nav#mobile-bottom-nav.mobile-dock {
+   position: fixed !important;
+   display: grid !important;
+   grid-template-columns: repeat(5, minmax(0, 1fr));
+   bottom: 0;
+   left: 0;
+   right: 0;
+   z-index: 50;
+   padding: 6px 5px calc(7px + env(safe-area-inset-bottom));
+   background: #071f25f5 !important;
+   border-top: 1px solid #9c824f !important;
+   backdrop-filter: blur(20px);
+   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.35);
+   color: #a7c3c8 !important;
   }
-  #modal .form-section-nav .form-nav-pill { min-height: 44px !important; padding: 8px 14px !important; }
-  .form-section-card { padding: 14px; }
-  .highways-shell .save-status-bar { padding: 4px 12px 0 !important; }
-  #app.highways-ui .p301-table-tools { gap: 8px !important; }
-  #app.highways-ui .reference-all-assets { width: auto !important; }
-  #app.highways-ui .table-density select[data-table-size] { min-width: 78px !important; font-size: 16px !important; }
-  .settings-card-heading #theme-reset { align-self: flex-start; width: auto; }
- }
-
- /* 11. Final Micro-Polish: Form Nav Pills, Sidebar Quality Badge Order, Catalog Badge Contrast, Archive Open CTA, Search Icon Padding */
- #modal .form-section-nav .form-nav-pill {
-  width: auto !important;
-  flex: 0 0 auto !important;
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
- }
- .highways-shell .sidebar .sidebar-quality::after { order: 1; }
- .highways-shell .sidebar .sidebar-quality .quality-badge { order: 2; }
- .highways-shell .catalog-tabs button.active {
-  background: var(--ref-forest-2) !important;
-  border-color: var(--ref-forest-2) !important;
-  color: #ffffff !important;
- }
- .highways-shell .catalog-tabs button.active :is(span, b, small, .badge) {
-  background: rgb(255 255 255 / 24%) !important;
-  color: #ffffff !important;
-  border-color: transparent !important;
- }
- #app.highways-ui .dash-v25-filter .search-field > input {
-  padding-inline-start: 36px !important;
- }
- @media (min-width: 701px) {
-  #app.highways-ui .archive-table .management-column {
-   display: table-cell !important;
-   position: static !important;
-   box-shadow: none !important;
-   background: transparent !important;
-   text-align: right !important;
+  nav#mobile-bottom-nav.mobile-dock button {
+   min-height: 52px;
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+   justify-content: center;
+   gap: 3px;
+   font-size: 10px;
+   border: 0;
+   background: transparent;
+   color: inherit;
+   border-radius: 10px;
+   position: relative;
   }
-  #app.highways-ui .archive-table thead .management-column {
-   background: var(--ref-th-bg) !important;
+  nav#mobile-bottom-nav.mobile-dock button[aria-current="page"],
+  nav#mobile-bottom-nav.mobile-dock button.active {
+   color: #f2d18a !important;
+   background: rgba(214, 183, 107, 0.12) !important;
+  }
+  nav#mobile-bottom-nav.mobile-dock button[aria-current="page"]::before,
+  nav#mobile-bottom-nav.mobile-dock button.active::before {
+   content: "";
+   position: absolute;
+   top: 0;
+   width: 22px;
+   height: 2px;
+   background: #f2d18a;
+   border-radius: 2px;
   }
  }
 }
 
-
+@media print {
+ #app-sidebar, header#executiveHeader, #executiveTheme, #notificationPanel, #notificationBackdrop, #mobile-bottom-nav, .save-status-bar, footer {
+  display: none !important;
+ }
+ body.highways-shell { background: #fff !important; color: #000 !important; padding: 0 !important; }
+ .highways-shell main, #app.highways-ui { margin: 0 !important; padding: 0 !important; }
+}

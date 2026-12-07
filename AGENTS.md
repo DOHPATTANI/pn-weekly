@@ -25,14 +25,15 @@
 1. `Rules.md`
 2. `AGENTS.md` ฉบับนี้
 3. เอกสารไอเดีย, Requirement เฉพาะกิจ หรือไฟล์ต้นแบบ UI / Layout ที่ผู้ใช้แนบมาในงานนั้น (เช่น `plannet_doh.html` หรือ `หน้าภาพรวมโครงการ.html`)
-4. `docs/DEVELOPMENT-WORKFLOW.md`
-5. `docs/AGENT-EFFICIENCY.md`
-6. `MANUAL.md` และ `DESIGN.md`
-7. `docs/DASHBOARD-DOCUMENT-v27.1.md` เมื่องานเกี่ยวกับ dashboard (อนุญาตให้อัปเดตเอกสารนี้และ contract test ให้สอดคล้องกับดีไซน์ใน `plannet_doh.html` หรือไอเดียใหม่ที่ผู้ใช้สั่งได้)
-8. `docs/ARCHITECTURE-DECISIONS-v26.md` และ `docs/decision-log.md`
-9. `docs/AUDIT-REMEDIATION.md` เมื่องานเกี่ยวกับ audit remediation
-10. `src/manifest.json` เมื่องานแก้ source ที่ generate เป็น runtime assets
-11. test, implementation และ configuration ที่เกี่ยวข้องจริง
+4. `docs/AI-ENTRY-MAP.md` (**แผนที่ทางเข้าด่วน URL → ไฟล์หน้า → โมดูลกลาง → Test** เพื่อลด Token และเปิดแก้เฉพาะจุดทันที)
+5. `docs/DEVELOPMENT-WORKFLOW.md`
+6. `docs/AGENT-EFFICIENCY.md`
+7. `MANUAL.md` และ `DESIGN.md`
+8. `docs/DASHBOARD-DOCUMENT-v27.1.md` เมื่องานเกี่ยวกับ dashboard (อนุญาตให้อัปเดตเอกสารนี้และ contract test ให้สอดคล้องกับดีไซน์ใน `plannet_doh.html` หรือไอเดียใหม่ที่ผู้ใช้สั่งได้)
+9. `docs/ARCHITECTURE-DECISIONS-v26.md` และ `docs/decision-log.md`
+10. `docs/AUDIT-REMEDIATION.md` เมื่องานเกี่ยวกับ audit remediation
+11. `src/manifest.json` เมื่องานแก้ source ที่ generate เป็น runtime assets
+12. test, implementation และ configuration ที่เกี่ยวข้องจริง
 
 หากอ่านจาก handoff ZIP:
 - Repository ปัจจุบันอยู่ที่ root หรือ `01-GitHub`

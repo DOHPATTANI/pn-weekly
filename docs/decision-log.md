@@ -1,5 +1,32 @@
 # Decision log
 
+## 2026-12-07 — Clean Path URL Router, Page Modularization, PWA Mobile App Shell & Live-Data Executive UI Alignment (v27.4)
+
+**Context**
+- Needed clean Path URL routing (`/dashboard`, `/weekly`, `/projects`, `/p301`, `/asset-history`, `/reports`, `/catalog`, `/audit`, `/settings`, `/quality` and `/pn-weekly/*` subpath on GitHub Pages) without 404 on direct load or refresh, modular per-page files compiled into single `app.js`, AI entry navigation map to reduce token usage, installable PWA + mobile bottom navigation dock, and executive visual alignment (`plannet_doh_(2).html` SVG KPI rings, 4-card live budget overview strip, conic status donut, emerald-gold hero gradient) backed 100% by live database selectors.
+
+**Decision**
+- Add `src/router.js` (`PN_PAGES`, `ROUTE_SLUGS`, `detectBasePath`, `appBaseHref`, `viewToPath`, `pathToView`, `syncBrowserRoute`) + `404.html` GitHub Pages subpath fallback + early `sessionStorage['pn-spa-redirect']` restoration in `index.html`, and update HTTP servers in `tools.mjs` (`qa`, `build`, `serve`) and `tests/audit-regressions.mjs` for clean SPA/PWA serving.
+- Modularize all 10 page templates into `src/pages/{dashboard,weekly,projects,p301,asset-history,reports,catalog,audit,settings,quality}.js` via `src/manifest.json` while keeping `app.js` as a single vanilla JS output bundle.
+- Add `docs/AI-ENTRY-MAP.md` and link it from `AGENTS.md` and `docs/AGENT-EFFICIENCY.md` as the rapid lookup index (`URL → page module → shared core → CSS → targeted test`).
+- Add Installable PWA manifest/assets (`manifest.webmanifest`, `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png`), `#mobile-bottom-nav` (`.mobile-dock` at `<= 640px` with `safe-area-inset-bottom`, `48px` touch targets), and Service Worker `pn-weekly-shell-v27-4-0` navigation fallback (`src/registry-dialogs.js`).
+- Add pure live-data selectors in `src/dashboard-selectors.js` (`selectScopeBudgetSummary`, `selectP301ReferenceMetrics`, `selectAssetHistoryReferenceMetrics`, `selectReportsReferenceMetrics`, `selectCatalogReferenceMetrics`, `selectManagementReferenceMetrics`), render helpers in `src/reference-layout.js` (`kpiRingSVG`, `renderScopeBudgetStrip`), live weekly SVG progress trend panel `renderDashboardTrendPanel` in `src/operations.js`, and `@media screen` tokenized styles in `src/reference-shell.css` Section 12 (dark Emerald default matching `plannet_doh_(2).html` with Emerald/Ocean/Slate + Light/Dark toggle `#executiveTheme`, unified `.executive-header` highway hero, notification drawer `#notificationPanel` with z-index 9995 above header, `.v282-kpi` right-aligned SVG rings, `.k4` warning highlight, vertical budget bars `.v282-vertical-bars`, dark/light themed `.table-density` / `.save-status-bar` / `.batch-mode-label` / `.record-actions-dock`, scroll-guarded sticky table mirror, and responsive 2x2 `.dash-budget-overview`) without modifying official print formats (`.main-report`, `.p301-accessible`) or Supabase schema.
+
+**Files**
+- `src/router.js`, `src/pages/*.js`, `src/manifest.json`, `src/dashboard-selectors.js`, `src/reference-layout.js`, `src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css`, `index.html`, `404.html`, `manifest.webmanifest`, `icons/*`, `tools.mjs`, `tests/audit-regressions.mjs`, `tests/dashboard-contract.mjs`, `docs/AI-ENTRY-MAP.md`, `docs/AGENT-EFFICIENCY.md`, `AGENTS.md`, `docs/decision-log.md`.
+
+**Validation**
+- `node tools.mjs verify-source` & `node tools.mjs verify-schema`: passed.
+- `npm test`: 171 passed, 0 failed.
+- `node --test tests/dashboard-contract.mjs tests/agent-workflow.mjs`: 16 passed, 0 failed (7 + 9).
+- `node tests/ui-layout-contract.mjs`, `node tests/p301-export-dto.mjs`, `node tests/sidebar-interactions.mjs`: all passed.
+- `npm run qa:audit` (1500/375 across all 9 surfaces + light mode & notification center drawer interactions): passed, `errors: []`.
+- `npm run qa` (1500/900/640/375 across 18 surface checks each including 44px mobile touch targets, offline SW reload & replay, conflict resolution, previews): passed, `errors: []`.
+- `npm run build`: generated single `dist/app.js` plus `dist/404.html`, `dist/manifest.webmanifest`, `dist/icons/*`, `dist/styles.css`, `dist/index.html`, `dist/THSarabun.ttf`.
+
+**Rollback**
+- Revert commit and regenerate runtime bundles via `node tools.mjs source && npm run build`; no database rollback required.
+
 ## 2026-11-01 — Remove recurring test-runtime blockers and classify access limits
 
 - User authorized fixing development/access blockers and controlling the connected computer for this project. Read-only device commands established Windows terminal access; no account permission, OS guard, database grant or firewall was changed.
