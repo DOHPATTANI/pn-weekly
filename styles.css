@@ -6003,6 +6003,21 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   border-color: #365069 !important;
  }
  html[data-ui-mode="dark"] #modal { background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-subtle); }
+ #app.highways-ui .settings-footer,
+ #modal .dialog-head,
+ #modal .dialog-footer,
+ #modal .dialog-actions {
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+ }
+ #app.highways-ui .settings-footer {
+  position: static !important;
+  bottom: auto !important;
+  margin-top: 16px;
+  padding: 14px 0 0 !important;
+ }
+ #app.highways-ui .sync-info { color: var(--text-secondary) !important; }
  .mobile-dock { display: none; }
  .app-footer, footer { padding: 14px 24px 20px; font-size: 12px; color: var(--text-muted); border-top: 1px solid var(--border-subtle); margin-top: auto; }
 
