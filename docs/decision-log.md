@@ -361,3 +361,39 @@ regression checks its accessible role/name and focus at desktop/mobile widths.
 Evidence: 171 unit tests, source verification, build and browser audit at 1500/375px
 passed locally. Final CI/deployment and live-network measurement remain release
 gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
+
+## 2026-12-07 — Thai Government UX/UI Polish, Theme System & Beginner-Friendly Form Redesign (v27.3.6)
+
+**Context**
+- User requested a full UX/UI audit and redesign across all screens and data-entry forms of PLANNET DOH (`pn-weekly`) to make the system simpler, clearer for first-time government officers, genuinely responsive (Desktop/Tablet/Mobile), and properly themed with government-appropriate color palettes.
+- Baseline visual inspection across 10 screens (`dashboard`, `weekly`, `projects`, `p301`, `reports`, `catalog`, `assetHistory`, `quality`, `audit`, `settings`) and data-entry modals (`#contract-form`, `newReport`) uncovered concrete defects:
+  1. Theme overrides in `src/reference-shell.css` hardcoded emerald hex colors, preventing `ocean` and `slate` themes from updating header/sidebar/buttons/hero surfaces.
+  2. `#contract-form` on 390px mobile stayed cramped in a 2-column grid, had search magnifying-glass/`/` badges injected onto form `input[list]` fields by `bindClearSearches`, and lacked section navigation or required-field (`*`) markers.
+  3. Registry table sticky columns (`ID Code` / `เลขสัญญา`) overlapped `รหัสงาน / ชื่องาน` because `pinIdentityColumns()` ran before `mountRegistryColumns()` hid default columns.
+  4. Duplicate scope selects (`#funding-select`, `#year`) re-appeared in `.dash-v25-filter` after live dashboard search (`refreshListResults`), and duplicate `Search ` / `⌕ ` characters appeared in search placeholders.
+  5. Sidebar `ตรวจข้อมูล` was misaligned (`justify-content: center`), badge order rendered before label text, and `assetHistory` highlighted both `p301` and `assetHistory` simultaneously.
+  6. P.3-01 summary grid left an empty 5th column slot after moving `สัญญาทั้งหมด`, mobile table row-size select truncated `10` to `1`, and Catalog active tab counts had low contrast.
+
+**Decision**
+- **Unified Government Color Palette System (`src/reference-shell.css`, `src/operations.js`):** Bound all shell tokens (`--ref-forest`, `--ref-forest-2`, `--ref-gold`, `--ref-accent-soft`, `--ref-th-bg`, etc.) to `html[data-ui-theme]` (`emerald` มรกต–ทอง กรมทางหลวง, `ocean` น้ำเงินกรมท่า ราชการ, `slate` เทาหิน เรียบสุขุม) and `html[data-ui-mode="dark"]` while preserving exact `rgb(27, 42, 56)` dark ocean card contract. Added visual color-swatch cards synced two-way with `#ui-theme` in Settings.
+- **Beginner-Friendly Contract Form Redesign (`src/registry-dialogs.js`, `src/operations.js`, `src/reference-shell.css`):** Grouped `#contract-form` into 8 numbered `.form-section-card` panels with sticky quick-jump section pills, red `*` required indicators, Thai government placeholders, clean `.datalist-field` wrapping without search icons, and responsive 1-column mobile layout (`<=640px`, 16px inputs, 44px touch targets).
+- **Cross-Screen Layout & Clarity Fixes (`src/operations.js`, `src/reference-shell.css`):** Recalculated `sizeOperationalColumns()` and `pinIdentityColumns()` after `mountRegistryColumns()`, deduplicated dashboard scope controls in `refreshListResults()`, localized Dashboard table headers into Thai (`เลขสัญญา`, `ชื่องาน`, `ความคืบหน้า`, `สถานะ`), balanced P.3-01 to 4 full columns + pill `สัญญาทั้งหมด`, restored `archive-table` open-report visibility on desktop, fixed sidebar `ตรวจข้อมูล` alignment/badge order and `assetHistory` active state, widened `select[data-table-size]` to prevent mobile digit clipping, and relocated `#operation-feedback` to top-right to avoid obscuring inline editing.
+
+**Impact**
+- Operational screen presentation, CSS tokens, and form UX only (`src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css` + regenerated `app.js` / `styles.css`).
+- Zero changes to database schema, Supabase RPCs, authentication, business calculation rules, or official A4 print/PDF/Excel report renderers (`.main-report`, `.p301-accessible`).
+
+**Actual Validation (Local, 2026-12-07)**
+- `node tools.mjs source` & `node tools.mjs verify-source`: Passed
+- `npm test`: 171/171 Passed
+- `node --test tests/dashboard-contract.mjs tests/agent-workflow.mjs`: 14/14 Passed
+- `node tests/ui-layout-contract.mjs`: Passed
+- `node tests/p301-export-dto.mjs`: Passed
+- `node tests/sidebar-interactions.mjs`: Passed
+- `npm run qa:audit` (9 screens at 1500px & 375px): Passed (0 errors, 0 horizontal overflow)
+- `npm run verify-schema` & `npm run build`: Passed
+- Visual inspection completed on updated Desktop (1500px/1440px), Tablet (768px), Mobile (375px/390px), `#contract-form` modal, and `ocean` theme screenshots.
+
+**Rollback**
+- Revert changes in `src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css` and regenerate runtime bundles via `node tools.mjs source`. No data migration or workspace rollback required.
+

@@ -346,3 +346,687 @@
  @media(max-width:640px){#app.highways-ui :is(input,select,textarea){min-width:44px;min-height:44px}#app.highways-ui .row-select-target{flex-shrink:0;min-width:44px;min-height:44px}#app.highways-ui .row-select-target input{flex-shrink:0}}
  @media(max-width:560px){#app.highways-ui:not([data-screen="dashboard"]) .advanced-filter-grid{grid-template-columns:minmax(0,1fr)}}
 }
+
+/* ==================== v27.3.6 THAI GOVERNMENT UX/UI POLISH & THEME SYSTEM ==================== */
+@media screen {
+ /* 1. Theme-aware Design Tokens (Emerald / Ocean / Slate + Dark Mode) */
+ :root, html[data-ui-theme="emerald"] {
+  --ref-forest: #0a3326;
+  --ref-forest-2: #145d47;
+  --ref-forest-hover: #0e4a38;
+  --ref-gold: #e4b84a;
+  --ref-paper: #ffffff;
+  --ref-page: #f3f6f4;
+  --ref-line: #d6e2dc;
+  --ref-ink: #0f2920;
+  --ref-muted: #506a61;
+  --ref-route: #135c47;
+  --ref-accent-soft: #e6f3ec;
+  --ref-accent-ink: #0f523c;
+  --ref-th-bg: #f1f7f4;
+  --ref-th-ink: #144936;
+  --ref-header-ctrl-bg: #134a39;
+  --ref-header-ctrl-line: #2a725c;
+  --ref-header-sub: #c6e1d5;
+ }
+ html[data-ui-theme="ocean"] {
+  --ref-forest: #0f2d4d;
+  --ref-forest-2: #1c5d99;
+  --ref-forest-hover: #154b7d;
+  --ref-gold: #e3b952;
+  --ref-paper: #ffffff;
+  --ref-page: #f2f6fb;
+  --ref-line: #cedce9;
+  --ref-ink: #122940;
+  --ref-muted: #4f6980;
+  --ref-route: #1c5d99;
+  --ref-accent-soft: #e6f0fa;
+  --ref-accent-ink: #144c82;
+  --ref-th-bg: #eef4fa;
+  --ref-th-ink: #133c64;
+  --ref-header-ctrl-bg: #17406b;
+  --ref-header-ctrl-line: #326596;
+  --ref-header-sub: #c7dcf0;
+ }
+ html[data-ui-theme="slate"] {
+  --ref-forest: #242e35;
+  --ref-forest-2: #445663;
+  --ref-forest-hover: #35444f;
+  --ref-gold: #d9b45a;
+  --ref-paper: #ffffff;
+  --ref-page: #f3f5f6;
+  --ref-line: #d3dce0;
+  --ref-ink: #1d272d;
+  --ref-muted: #5b6a72;
+  --ref-route: #445663;
+  --ref-accent-soft: #eaeeef;
+  --ref-accent-ink: #2c3b45;
+  --ref-th-bg: #f0f3f4;
+  --ref-th-ink: #2b3942;
+  --ref-header-ctrl-bg: #323f48;
+  --ref-header-ctrl-line: #536470;
+  --ref-header-sub: #cfd8dd;
+ }
+ html[data-ui-mode="dark"] {
+  --ref-paper: var(--ui-control);
+  --ref-page: var(--ui-page);
+  --ref-line: var(--ui-control-line);
+  --ref-ink: var(--ui-control-ink);
+  --ref-muted: #a6bab3;
+  --ref-th-bg: color-mix(in srgb, var(--ui-control) 84%, #000);
+  --ref-th-ink: var(--ui-control-ink);
+  --ref-accent-soft: color-mix(in srgb, var(--ref-forest-2) 28%, var(--ui-control));
+  --ref-accent-ink: var(--ui-control-ink);
+ }
+
+ /* Wire institutional shell, buttons, hero, tables to active theme tokens */
+ .institutional-header { background: var(--ref-forest) !important; border-bottom: 2px solid var(--ref-gold) !important; }
+ .institutional-header .logo { background: var(--ref-header-ctrl-bg) !important; border-color: var(--ref-gold) !important; }
+ .institutional-header .brand small { color: var(--ref-header-sub) !important; }
+ #institutional-scope .field { border-color: var(--ref-header-ctrl-line) !important; color: var(--ref-header-sub) !important; background: color-mix(in srgb, var(--ref-header-ctrl-bg) 55%, transparent); }
+ #institutional-scope select, #institutional-scope option { background: var(--ref-forest) !important; color: #fff !important; }
+ .institutional-help, .institutional-header #mobile-menu { background: var(--ref-header-ctrl-bg) !important; border-color: var(--ref-header-ctrl-line) !important; color: #f1f8f5 !important; }
+ .institutional-help:hover, .institutional-header #mobile-menu:hover { filter: brightness(1.1); }
+
+ html[data-ui-mode="light"] .highways-shell .sidebar { background: var(--ref-paper) !important; color: var(--ref-ink) !important; border-right-color: var(--ref-line) !important; }
+ html[data-ui-mode="light"] .highways-shell .sidebar nav button { color: color-mix(in srgb, var(--ref-ink) 80%, transparent); }
+ html[data-ui-mode="light"] .highways-shell .sidebar nav button:hover { background: color-mix(in srgb, var(--ref-accent-soft) 72%, #fff) !important; color: var(--ref-accent-ink) !important; }
+ html[data-ui-mode="light"] .highways-shell .sidebar nav button.active { background: var(--ref-accent-soft) !important; color: var(--ref-accent-ink) !important; border-left-color: var(--ref-forest-2) !important; box-shadow: none !important; font-weight: 600; }
+ html[data-ui-mode="dark"] .highways-shell .sidebar { background: var(--ui-control) !important; border-right-color: var(--ui-control-line) !important; color: var(--ui-control-ink) !important; }
+ html[data-ui-mode="dark"] .highways-shell .sidebar nav button { color: var(--ui-control-ink) !important; opacity: 0.86; }
+ html[data-ui-mode="dark"] .highways-shell .sidebar nav button.active { background: var(--ref-accent-soft) !important; color: #fff !important; border-left-color: var(--ref-gold) !important; opacity: 1; }
+ .highways-shell .sidebar .badge { background: var(--ref-accent-soft); color: var(--ref-accent-ink); }
+ html[data-ui-mode="dark"] .highways-shell .topbar { background: var(--ui-control) !important; border-color: var(--ui-control-line) !important; color: var(--ui-control-ink) !important; }
+
+ .highways-shell :is(.topbar, #app, #modal) .btn.primary,
+ #app.highways-ui .dash-create-btn {
+  background: var(--ref-forest-2) !important;
+  border-color: var(--ref-forest-2) !important;
+  color: #ffffff !important;
+  transition: background-color .15s ease, transform .12s ease, box-shadow .15s ease;
+ }
+ .highways-shell :is(.topbar, #app, #modal) .btn.primary:hover:not(:disabled),
+ #app.highways-ui .dash-create-btn:hover:not(:disabled) {
+  background: var(--ref-forest-hover) !important;
+  border-color: var(--ref-forest-hover) !important;
+ }
+ #app.highways-ui .dash-v25-hero-card {
+  background: linear-gradient(115deg, var(--ref-forest) 0%, var(--ref-forest-2) 100%) !important;
+  border-color: color-mix(in srgb, var(--ref-gold) 48%, transparent) !important;
+ }
+ #app.highways-ui .dash-v25-hero-card .hbadge { background: var(--ref-gold) !important; color: #0c261d !important; font-weight: 700; }
+ #app.highways-ui :is(.operational-table, .dash-v25-clean-table) th {
+  background: var(--ref-th-bg) !important;
+  color: var(--ref-th-ink) !important;
+  border-bottom: 1px solid var(--ref-line) !important;
+ }
+ #app.highways-ui .reference-metric { background: var(--ref-paper) !important; border-color: var(--ref-line) !important; border-top-color: var(--ref-forest-2); }
+ #app.highways-ui .reference-metric > strong { color: var(--ref-ink) !important; }
+ #app.highways-ui .reference-metric.green { border-top-color: #0e9f6e; }
+ #app.highways-ui .reference-metric.blue { border-top-color: #2563eb; }
+ #app.highways-ui .reference-metric.amber { border-top-color: #d97706; }
+ #app.highways-ui .reference-metric.violet { border-top-color: #7c3aed; }
+ #app.highways-ui .reference-metric.red { border-top-color: #dc2626; }
+
+ /* 2. Fix Sidebar Utility Row Alignment ("ตรวจข้อมูล" aligned cleanly with all nav buttons) */
+ .highways-shell .sidebar .sidebar-utility-row {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+ }
+ .highways-shell .sidebar:not(.is-collapsed) .sidebar-utility-row > button {
+  justify-content: flex-start !important;
+  padding: 10px 11px !important;
+  width: 100% !important;
+ }
+ .highways-shell .sidebar .sidebar-quality .quality-badge {
+  position: static !important;
+  margin-left: auto !important;
+  border: 0 !important;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  background: var(--ref-gold);
+  color: #102a21;
+  font-size: 11px;
+  font-weight: 700;
+ }
+ html.sidebar-is-collapsed .highways-shell .sidebar .sidebar-utility-row > button {
+  justify-content: center !important;
+  padding: 12px !important;
+ }
+ html.sidebar-is-collapsed .highways-shell .sidebar .sidebar-quality .quality-badge {
+  position: absolute !important;
+  top: 4px;
+  right: 6px;
+  margin-left: 0 !important;
+ }
+
+ /* Compact, unobtrusive save-status bar */
+ .highways-shell .save-status-bar {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 4px 24px 0 !important;
+  min-height: 0 !important;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--ref-muted);
+ }
+ .highways-shell .save-status-bar #save-status:not(:empty) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ref-accent-soft) 70%, transparent);
+  color: var(--ref-muted);
+ }
+
+ /* 3. Fix Tables: Projects sticky columns, Reports/Catalog/Quality full-width fit, & Mobile size select */
+ @media (min-width: 641px) {
+  #app.highways-ui .registry-panel .registry-table {
+   table-layout: auto !important;
+   width: 100% !important;
+   min-width: 900px !important;
+  }
+  #app.highways-ui .identity-column {
+   background: var(--ref-paper) !important;
+   box-shadow: 2px 0 6px -2px rgb(15 41 32 / 12%) !important;
+  }
+  #app.highways-ui thead .identity-column {
+   background: var(--ref-th-bg) !important;
+   z-index: 4 !important;
+  }
+  #app.highways-ui .operational-table .management-column {
+   position: sticky !important;
+   left: auto !important;
+   right: 0 !important;
+   background: var(--ref-paper) !important;
+   box-shadow: -2px 0 6px -2px rgb(15 41 32 / 10%) !important;
+   width: auto !important;
+   min-width: 112px !important;
+   max-width: none !important;
+   white-space: nowrap;
+  }
+  #app.highways-ui .operational-table thead .management-column {
+   background: var(--ref-th-bg) !important;
+   z-index: 4 !important;
+  }
+ }
+ #app.highways-ui :is(.archive-table, .catalog-table, table[data-table-owner="quality"]) {
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: auto !important;
+ }
+ #app.highways-ui .table-density select[data-table-size] {
+  min-width: 74px !important;
+  padding-inline: 10px 26px !important;
+  text-align: center;
+ }
+
+ /* 4. P.3-01 Balanced 4-Card Grid & Tidy Toolbar */
+ #app.highways-ui .p301-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+ }
+ #app.highways-ui .p301-summary .p301-stat {
+  border: 1px solid var(--ref-line) !important;
+  border-top: 3px solid var(--ref-forest-2) !important;
+  background: var(--ref-paper) !important;
+  color: var(--ref-ink) !important;
+  min-height: 104px !important;
+  padding: 16px 18px !important;
+  transition: border-color .15s ease, transform .15s ease;
+ }
+ #app.highways-ui .p301-summary .p301-stat:nth-child(1) { border-top-color: #0e9f6e !important; }
+ #app.highways-ui .p301-summary .p301-stat:nth-child(2) { border-top-color: #2563eb !important; }
+ #app.highways-ui .p301-summary .p301-stat:nth-child(3) { border-top-color: #d97706 !important; }
+ #app.highways-ui .p301-summary .p301-stat:nth-child(4) { border-top-color: #7c3aed !important; }
+ #app.highways-ui .p301-summary .p301-stat.active {
+  outline: 2px solid var(--ref-forest-2);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--ref-accent-soft) 55%, var(--ref-paper)) !important;
+ }
+ #app.highways-ui .reference-all-assets {
+  min-height: 44px !important;
+  padding: 8px 16px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--ref-line) !important;
+  background: var(--ref-paper) !important;
+  color: var(--ref-ink) !important;
+  gap: 8px !important;
+  flex-direction: row !important;
+ }
+ #app.highways-ui .reference-all-assets.active {
+  background: var(--ref-accent-soft) !important;
+  border-color: var(--ref-forest-2) !important;
+  color: var(--ref-accent-ink) !important;
+ }
+ #app.highways-ui .reference-all-assets strong { font-size: 15px !important; font-weight: 700; }
+
+ /* 5. Catalog Active Tab Badge Contrast & Clean Audit Search Focus */
+ .highways-shell .catalog-tabs .btn.active {
+  background: var(--ref-forest-2) !important;
+  border-color: var(--ref-forest-2) !important;
+  color: #ffffff !important;
+ }
+ .highways-shell .catalog-tabs .btn.active .badge,
+ .highways-shell .catalog-tabs .btn.active .tab-count,
+ .highways-shell .catalog-tabs .btn.active span {
+  background: rgb(255 255 255 / 22%) !important;
+  color: #ffffff !important;
+  font-weight: 700;
+ }
+ #app.highways-ui .audit-toolbar .search-field:focus-within {
+  box-shadow: none !important;
+  border-color: var(--ref-forest-2) !important;
+ }
+ #app.highways-ui .audit-toolbar input#audit-search:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ref-forest-2) 28%, transparent) !important;
+ }
+ #app.highways-ui .operational-dock:has(> .command-menu:only-child) {
+  padding: 6px 12px !important;
+  min-height: 0 !important;
+ }
+
+ /* 6. Weekly Inline Data-Entry Affordances (clear editable look for beginners) */
+ #app.highways-ui[data-screen="weekly"] .weekly-input,
+ #app.highways-ui[data-screen="weekly"] .weekly-note {
+  border: 1px solid color-mix(in srgb, var(--ref-line) 95%, transparent) !important;
+  border-radius: 6px !important;
+  background: color-mix(in srgb, var(--ref-page) 60%, var(--ref-paper)) !important;
+  transition: border-color .14s ease, background-color .14s ease, box-shadow .14s ease;
+  cursor: pointer;
+ }
+ #app.highways-ui[data-screen="weekly"] .weekly-input:hover,
+ #app.highways-ui[data-screen="weekly"] .weekly-note:hover {
+  border-color: var(--ref-forest-2) !important;
+  background: var(--ref-paper) !important;
+ }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-input, .weekly-note):not([readonly]),
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-input, .weekly-note):focus {
+  border-color: var(--ref-forest-2) !important;
+  background: var(--ref-paper) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ref-forest-2) 20%, transparent) !important;
+  cursor: text;
+ }
+ #app.highways-ui[data-screen="weekly"] .weekly-select {
+  border: 1px solid var(--ref-line) !important;
+  border-radius: 6px !important;
+  min-height: 36px;
+ }
+ #app.highways-ui[data-screen="weekly"] .weekly-archive-status {
+  background: color-mix(in srgb, var(--ref-gold) 15%, var(--ref-paper)) !important;
+  border: 1px solid color-mix(in srgb, var(--ref-gold) 55%, var(--ref-line)) !important;
+  border-left: 4px solid #d99b1e !important;
+  color: var(--ref-ink) !important;
+ }
+
+ /* Reduce intrusive full-center #operation-feedback banner overlap */
+ #operation-feedback {
+  top: calc(var(--ref-header) + 12px) !important;
+  bottom: auto !important;
+  right: 20px !important;
+  left: auto !important;
+  transform: none !important;
+  max-width: min(360px, calc(100vw - 32px)) !important;
+  padding: 10px 16px !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+  box-shadow: 0 8px 24px rgb(10 46 35 / 16%) !important;
+ }
+
+ /* 7. Theme Settings Visual Swatch Cards (Beginner-Friendly Palette Picker) */
+ .theme-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+ }
+ .theme-swatch-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--ref-line);
+  border-radius: 10px;
+  background: var(--ui-page, #f6f8f7);
+  color: var(--ref-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+ }
+ .theme-swatch-card:hover {
+  border-color: var(--ref-forest-2);
+  transform: translateY(-1px);
+ }
+ .theme-swatch-card.active {
+  border-color: var(--ref-forest-2);
+  background: color-mix(in srgb, var(--ref-accent-soft) 55%, var(--ref-paper));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ref-forest-2) 22%, transparent);
+ }
+ .theme-swatch-card .swatch-bar {
+  display: flex;
+  width: 100%;
+  height: 16px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgb(0 0 0 / 10%);
+ }
+ .theme-swatch-card .swatch-bar i { flex: 1; display: block; }
+ .theme-swatch-card strong { font-size: 13px; font-weight: 700; line-height: 1.4; color: var(--ref-ink); }
+ .theme-swatch-card small { font-size: 11px; line-height: 1.45; color: var(--ref-muted); }
+ .theme-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-wrap: wrap;
+ }
+ /* Preserve contract test exact dark ocean background on .theme-settings */
+ html[data-ui-mode="dark"] .theme-settings { background: var(--ui-control) !important; }
+
+ /* 8. Modern Thai Government Data-Entry Forms (#modal & #contract-form) */
+ #modal {
+  border-radius: 14px !important;
+  border: 1px solid var(--ref-line) !important;
+  border-top: 4px solid var(--ref-forest-2) !important;
+  box-shadow: 0 20px 50px rgb(10 35 28 / 22%) !important;
+  background: var(--ref-paper) !important;
+  color: var(--ref-ink) !important;
+ }
+ #modal:has(#contract-form) { width: min(920px, calc(100vw - 24px)); }
+ #modal .dialog-head {
+  padding: 16px 22px !important;
+  border-bottom: 1px solid var(--ref-line) !important;
+  background: var(--ref-th-bg) !important;
+ }
+ #modal .dialog-head h2 {
+  font-family: 'Kanit', 'IBM Plex Sans Thai', Tahoma, sans-serif;
+  font-size: 19px !important;
+  font-weight: 600;
+  color: var(--ref-ink);
+ }
+ #modal .dialog-body {
+  padding: 18px 22px 24px !important;
+  background: color-mix(in srgb, var(--ref-page) 45%, var(--ref-paper));
+ }
+ #modal .dialog-footer {
+  background: var(--ref-paper) !important;
+  border-top: 1px solid var(--ref-line) !important;
+  padding: 12px 22px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+ }
+ .form-guide-banner {
+  position: sticky;
+  top: -18px;
+  z-index: 12;
+  margin: -18px -22px 16px;
+  padding: 12px 22px;
+  background: var(--ref-paper);
+  border-bottom: 1px solid var(--ref-line);
+  box-shadow: 0 2px 8px rgb(10 46 35 / 6%);
+ }
+ .form-guide-banner .hint {
+  margin: 0 0 10px !important;
+  font-size: 12px;
+  color: var(--ref-muted);
+ }
+ .form-section-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+ }
+ .form-nav-pill {
+  flex: none;
+  padding: 5px 11px;
+  min-height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--ref-line);
+  background: var(--ref-page);
+  color: var(--ref-ink);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+ }
+ .form-nav-pill:hover {
+  border-color: var(--ref-forest-2);
+  color: var(--ref-accent-ink);
+ }
+ .form-nav-pill.active {
+  background: var(--ref-forest-2);
+  border-color: var(--ref-forest-2);
+  color: #ffffff;
+  font-weight: 600;
+ }
+ .form-section-card {
+  background: var(--ref-paper);
+  border: 1px solid var(--ref-line);
+  border-radius: 12px;
+  padding: 16px 18px 18px;
+  margin-bottom: 14px;
+  scroll-margin-top: 96px;
+  box-shadow: 0 1px 2px rgb(10 46 35 / 4%);
+ }
+ .form-section-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--ref-line);
+ }
+ .form-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ref-forest-2);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 1px;
+ }
+ .form-section-head h3 {
+  margin: 0 !important;
+  font-size: 15px !important;
+  font-weight: 700;
+  color: var(--ref-ink);
+  line-height: 1.35;
+ }
+ .form-section-desc {
+  margin: 3px 0 0 !important;
+  font-size: 12px;
+  color: var(--ref-muted);
+  line-height: 1.5;
+ }
+ .req-mark {
+  color: #d62828;
+  font-style: normal;
+  font-weight: 700;
+ }
+ /* Clean datalist input inside forms (no magnifying glass / no slash badge) */
+ .datalist-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+ }
+ .datalist-field > input {
+  width: 100%;
+  min-width: 0;
+  padding-inline-end: 34px !important;
+ }
+ .datalist-field > .search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ref-muted);
+  font-size: 16px;
+  cursor: pointer;
+ }
+ .datalist-field > .search-clear:hover {
+  background: var(--ref-accent-soft);
+  color: var(--ref-ink);
+ }
+ #modal .field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+ #modal .field select,
+ #modal .field textarea {
+  border: 1px solid var(--ref-line);
+  border-radius: 8px;
+  background: var(--ref-paper);
+  color: var(--ref-ink);
+  min-height: 42px;
+  padding: 8px 12px;
+  font-size: 14px;
+  transition: border-color .14s ease, box-shadow .14s ease;
+ }
+ #modal .field textarea { min-height: 84px; line-height: 1.6; }
+ #modal .field :is(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--ref-forest-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ref-forest-2) 20%, transparent);
+ }
+ #modal .master-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+ }
+ #modal .master-control > .datalist-field { flex: 1 1 auto; }
+ #modal .master-control > .inline-add {
+  flex: none;
+  white-space: nowrap;
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 12px;
+ }
+ #modal .doh-classification-box,
+ #modal .registry-classification {
+  border-radius: 12px !important;
+  border: 1px solid color-mix(in srgb, var(--ref-forest-2) 26%, var(--ref-line)) !important;
+  background: color-mix(in srgb, var(--ref-accent-soft) 50%, var(--ref-paper)) !important;
+  padding: 16px 18px !important;
+  margin-bottom: 14px !important;
+ }
+
+ /* 9. Dark-mode readability polish across dashboard & operational cards */
+ html[data-ui-mode="dark"] #app.highways-ui :is(.dash-v25-kpi-card, .dash-v25-card, .pill-box, .reference-metric, .card, .p301-stat) {
+  background: var(--ui-control) !important;
+  border-color: var(--ui-control-line) !important;
+  color: var(--ui-control-ink) !important;
+ }
+ html[data-ui-mode="dark"] #app.highways-ui .dash-v25-clean-table td,
+ html[data-ui-mode="dark"] #app.highways-ui .dash-v25-clean-table button {
+  color: var(--ui-control-ink);
+ }
+ html[data-ui-mode="dark"] #app.highways-ui[data-screen="weekly"] tr:not(.waiting-delivery):not(.waiting-payment):not(.paid) td {
+  color: var(--ui-control-ink) !important;
+ }
+ html[data-ui-mode="dark"] #app.highways-ui .pill-box > b,
+ html[data-ui-mode="dark"] #app.highways-ui .dash-v25-kpi-card .v {
+  color: var(--ui-control-ink) !important;
+ }
+
+ /* 10. Tablet & Mobile Responsive Polish (Zero horizontal overflow, 1-column mobile forms, 44px touch targets) */
+ @media (max-width: 1024px) {
+  #app.highways-ui .p301-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .theme-swatch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+ }
+ @media (max-width: 760px) {
+  .theme-swatch-grid { grid-template-columns: minmax(0, 1fr); }
+  .theme-preview-actions { margin-left: 0; width: 100%; }
+  .theme-preview-actions .btn { flex: 1; justify-content: center; }
+ }
+ @media (max-width: 640px) {
+  #modal {
+   width: calc(100vw - 16px) !important;
+   max-width: calc(100vw - 16px) !important;
+   max-height: 94dvh !important;
+   border-radius: 12px !important;
+  }
+  #modal .dialog-head { padding: 14px 16px !important; }
+  #modal .dialog-body { padding: 14px 14px 20px !important; }
+  #modal .dialog-footer { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) !important; }
+  #modal .form-grid {
+   grid-template-columns: minmax(0, 1fr) !important;
+   gap: 12px !important;
+  }
+  #modal .field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  #modal .field select,
+  #modal .field textarea {
+   font-size: 16px !important;
+   min-height: 44px !important;
+  }
+  .form-guide-banner {
+   margin: -14px -14px 12px;
+   padding: 10px 14px;
+  }
+  #modal .form-section-nav .form-nav-pill { min-height: 44px !important; padding: 8px 14px !important; }
+  .form-section-card { padding: 14px; }
+  .highways-shell .save-status-bar { padding: 4px 12px 0 !important; }
+  #app.highways-ui .p301-table-tools { gap: 8px !important; }
+  #app.highways-ui .reference-all-assets { width: auto !important; }
+  #app.highways-ui .table-density select[data-table-size] { min-width: 78px !important; font-size: 16px !important; }
+  .settings-card-heading #theme-reset { align-self: flex-start; width: auto; }
+ }
+
+ /* 11. Final Micro-Polish: Form Nav Pills, Sidebar Quality Badge Order, Catalog Badge Contrast, Archive Open CTA, Search Icon Padding */
+ #modal .form-section-nav .form-nav-pill {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+ }
+ .highways-shell .sidebar .sidebar-quality::after { order: 1; }
+ .highways-shell .sidebar .sidebar-quality .quality-badge { order: 2; }
+ .highways-shell .catalog-tabs button.active {
+  background: var(--ref-forest-2) !important;
+  border-color: var(--ref-forest-2) !important;
+  color: #ffffff !important;
+ }
+ .highways-shell .catalog-tabs button.active :is(span, b, small, .badge) {
+  background: rgb(255 255 255 / 24%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+ }
+ #app.highways-ui .dash-v25-filter .search-field > input {
+  padding-inline-start: 36px !important;
+ }
+ @media (min-width: 701px) {
+  #app.highways-ui .archive-table .management-column {
+   display: table-cell !important;
+   position: static !important;
+   box-shadow: none !important;
+   background: transparent !important;
+   text-align: right !important;
+  }
+  #app.highways-ui .archive-table thead .management-column {
+   background: var(--ref-th-bg) !important;
+  }
+ }
+}
+
+
