@@ -688,10 +688,15 @@ test('mergeRegistrySources merges CSV + Shapefile preserving leading zeros, disc
   { name: 'road_name', len: 80 },
   { name: 'name', len: 60 },
   { name: 'km_start', len: 10 },
-  { name: 'km_end', len: 10 }
+  { name: 'km_end', len: 10 },
+  { name: 'district_c', len: 10 },
+  { name: 'district_n', len: 60 },
+  { name: 'depot_code', len: 10 },
+  { name: 'depot_name', len: 60 },
+  { name: 'editor_nam', len: 30 }
  ];
  const dbfRows = [
-  { road_code: '0042', code: '0201', road_name: 'คลองแงะ - สุไหงโก-ลก', name: 'นาจวก - ดอนยาง', km_start: '69759', km_end: '90000' },
+  { road_code: '0042', code: '0201', road_name: 'คลองแงะ - สุไหงโก-ลก', name: 'นาจวก - ดอนยาง', km_start: '69759', km_end: '90000', district_c: '0313', district_n: 'แขวงแนวทดสอบ', depot_code: '031303', depot_name: 'หมวดแนวทดสอบ', editor_nam: 'PRIVATE_STAFF_SENTINEL' },
   { road_code: '4157', code: '0101', road_name: 'ละหาร - ปะนาเระ', name: 'ละหาร - บางเก่า', km_start: '0', km_end: '2185' },
   { road_code: '4157', code: '0101', road_name: 'ละหาร - ปะนาเระ', name: 'ละหาร - บางเก่า', km_start: '5385', km_end: '10500' }
  ];
@@ -717,6 +722,19 @@ test('mergeRegistrySources merges CSV + Shapefile preserving leading zeros, disc
  assert.equal(merged.routes[1].official_name, 'ละหาร - ปะนาเระ');
 
  assert.equal(merged.sections.length, 3);
+ assert.equal(merged.sections[0].district_code, '313');
+ assert.equal(merged.sections[0].district_name, 'ขท.ปัตตานี');
+ assert.equal(merged.sections[0].subdistrict_code, '31303');
+ assert.equal(merged.sections[0].depot_name, 'หมวดทางหลวงโคกโพธิ์');
+ assert.equal(merged.sections[0].source_record_id, '313/0042/0201/69759-90000');
+ const dbfOnly = Import.mergeRegistrySources(null, shpParsed);
+ assert.equal(dbfOnly.sections[0].district_code, '0313');
+ assert.equal(dbfOnly.sections[0].subdistrict_code, '031303');
+ assert.equal(dbfOnly.sections[1].district_code, null);
+ assert.equal(dbfOnly.sections[1].subdistrict_code, null);
+ assert.equal(dbfOnly.sections[1].source_record_id, null);
+ assert.ok(JSON.stringify(shpParsed.records[0].raw).includes('PRIVATE_STAFF_SENTINEL'));
+ assert.doesNotMatch(JSON.stringify(merged), /PRIVATE_STAFF_SENTINEL|editor_nam/);
  assert.equal(merged.sections[1].route_code, '4157');
  assert.equal(merged.sections[1].km_start_m, 0);
  assert.equal(merged.sections[1].km_end_m, 2185);
