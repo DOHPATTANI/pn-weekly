@@ -8819,7 +8819,7 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
   row.classList.toggle('is-selected',on);
   row.setAttribute('aria-selected',String(on));
  });
- const sub=$('#app .hw-map-pane .hw-pane-head .sub');
+ const sub=$('#app .hw-map-pane .hw-pane-head .sub:not([data-hw-construction-scope])');
  if(sub&&sec){
   sub.textContent=`ทล. ${sec.routeCode} ตอน ${sec.sectionCode} · ${sec.sectionName} (${sec.kmStartLabel} – ${sec.kmEndLabel})`;
  }
