@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Verify the installed schema without applying migrations
+        type: boolean
+        default: false
 permissions:
   contents: read
   pages: write
@@ -27,6 +32,7 @@ jobs:
       - run: npm ci --prefer-offline
       - run: node tools.mjs verify-source
       - run: npm run verify-schema
+      - run: node --test tests/verify-roadnet-release.mjs
       - run: node tests/p301-export-dto.mjs
       - run: npm test
       - run: node --test tests/dashboard-contract.mjs
@@ -53,7 +59,7 @@ jobs:
           retention-days: 1
 
   supabase:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.verify_only))
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -103,9 +109,37 @@ jobs:
           node tools.mjs verify-db
           echo "### ✅ ซิงก์ฐานข้อมูล Supabase สำเร็จ ($SUPABASE_PROJECT_REF)" >> $GITHUB_STEP_SUMMARY
 
-  deploy:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+  verify-release:
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.checks.result == 'success' &&
+          ((github.event_name == 'workflow_dispatch' && inputs.verify_only && needs.supabase.result == 'skipped') ||
+           ((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.verify_only)) &&
+            needs.supabase.result == 'success')) }}
     needs: [checks, supabase]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Reject outdated schema verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          test "$latest" = "$GITHUB_SHA" || { echo "Outdated release"; exit 1; }
+      - name: Verify the preinstalled core schema
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_only
+        run: node tools.mjs verify-db
+      - name: Verify Roadnet release contract without reading rows
+        run: node tools/verify-roadnet-release.mjs
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: verify-release
     runs-on: ubuntu-latest
     environment:
       name: github-pages
