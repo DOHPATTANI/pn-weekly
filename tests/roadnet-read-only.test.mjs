@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -57,4 +56,25 @@ test('direct handler entry and alternative import tab route are disabled in read
  assert.match(src, /PN_ROADNET_READ_ONLY && hs.tab === 'import'/);
  assert.match(src, /highways: 'highways'/);
  assert.match(src, /data-jump-highways/);
+});
+
+
+test('read-only registry renders all safe tabs but not import or mutation controls', async t => {
+ const workdir = await mkdtemp(join(tmpdir(), 'pn-roadnet-render-'));
+ t.after(() => rm(workdir, { recursive: true, force: true }));
+ const path = join(workdir, 'render.mjs');
+ await writeFile(path, src.replace(marker, 'const PN_ROADNET_READ_ONLY = true;') +
+  '\nexport const renderRoadnetForTest = PN_PAGES.highways;');
+ const {renderRoadnetForTest} = await import(pathToFileURL(path));
+ const header = (title, desc, actions) => title + desc + actions;
+ const state = {};
+ const highwayState = { registryData: { routes: [], sections: [], audit: [] } };
+ const noWrites = /data-hw-(?:go-import|tab="import"|edit-|toggle-active|export=|action="add-)/;
+ for (const tab of ['search', 'routes', 'sections', 'pavement', 'row', 'import']) {
+  const html = renderRoadnetForTest({ state, highwayState: {...highwayState, tab}, header });
+  assert.match(html, /ดูข้อมูลเท่านั้น/);
+  assert.doesNotMatch(html, noWrites);
+  assert.doesNotMatch(html, /data-hw-action="stage-import"/);
+ }
+ assert.match(src, /function ensureHighwayRegistrySeed\(forceSynthetic=false\)\{\n if\(PN_ROADNET_READ_ONLY\)/);
 });
