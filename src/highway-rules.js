@@ -941,3 +941,26 @@ export function measureHighwayPreviewMetres(raw) {
  }
  return total;
 }
+
+function highwayLineStylePreviewEnabled() {
+ return typeof location !== 'undefined' && new URLSearchParams(location.search).get('line-preview') === '1';
+}
+
+function highwayStylePreviewForRegistry(hs) {
+ const ids = (hs.registryData?.routes ?? []).map(route => String(route.id ?? ''));
+ const edits = hs.previewLineStyles ?? new Map();
+ const overrides = new Map([...edits].map(([id, style]) => [id, style.color]));
+ return new Map([...assignHighwayPreviewColors(ids, overrides)].map(([id, color]) => [
+  id, edits.get(id) ?? {color, width: 4, borderColor: '#20262a', borderWidth: 0}
+ ]));
+}
+
+function parseHighwayLineStyle(color, width, borderColor, borderWidth) {
+ const validHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+ if (!validHex(color) || !validHex(borderColor) || width == null || borderWidth == null || width === '' || borderWidth === '') return null;
+ width = Number(width);
+ borderWidth = Number(borderWidth);
+ if (!Number.isInteger(width) || width < 1 || width > 14 ||
+     !Number.isInteger(borderWidth) || borderWidth < 0 || borderWidth > 5) return null;
+ return {color: color.toLowerCase(), width, borderColor: borderColor.toLowerCase(), borderWidth};
+}
