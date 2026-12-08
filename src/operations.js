@@ -1748,6 +1748,21 @@ function bindHighways(){
    constructionOverlays: layer.overlays.map(work => ({...work, fundingLabel})),
    onSelectSection:onSelect
   });
+  const outline = $('[data-hw-construction-outline]');
+  const color = $('[data-hw-construction-color]');
+  const label = $('[data-hw-construction-color-label]');
+  if (outline && color && label) {
+   outline.value = highwayState.constructionOutlinePreset || '#111111';
+   color.value = highwayState.constructionOutlineCustom ?? '#111111';
+   const paint = () => {
+    highwayState.constructionOutlinePreset = outline.value;
+    highwayState.constructionOutlineCustom = color.value;
+    label.hidden = outline.value !== 'custom';
+    updateHighwayMap(highwayMapHandle, {constructionOutlineColor: label.hidden ? outline.value : color.value});
+   };
+   outline.onchange = color.onchange = paint;
+   if (outline.value !== '#111111') paint();
+  }
  }
 }
 async function p301DefaultsDialog(){await ensureScope();await document.fonts.load('16px "TH SarabunPSK"');const records=registryRecords(state,year,funding).map(r=>p301Record(state,r)).filter(r=>r.recognitionType!=='expense').sort((a,b)=>String(b.signedAt||b.acquisitionDate).localeCompare(String(a.signedAt||a.acquisitionDate)));p301LayoutDialog(records.slice(0,1),true);}
