@@ -511,6 +511,8 @@ PN_PAGES.highways = ctx => {
    </section>
   `;
 
+  const previewStyle = highwayLineStylePreviewEnabled() && selectedSection?.hasGeometry
+   ? highwayStylePreviewForRegistry(hs).get(String(selectedSection.routeId)) : null;
   const mapPane = `
    <section class="card hw-map-pane" aria-label="แผนที่แนวเส้นทางหลวง">
     <div class="hw-pane-head">
@@ -523,6 +525,19 @@ PN_PAGES.highways = ctx => {
       <button type="button" class="btn hw-btn-sm" data-hw-action="focus-map" ${selectedSection ? '' : 'disabled'}>ซูมแนวเส้น</button>
      </div>
     </div>
+    ${previewStyle ? `<details class="card">
+     <summary>ปรับรูปแบบเส้นของสาย ทล. ${hwEsc(selectedSection.routeCode)}</summary>
+     <p class="sub">มีผลบนแผนที่หน้านี้เท่านั้น ไม่บันทึกข้อมูลหลัก ความหนาด้านล่างเป็นพิกเซล</p>
+     <form data-hw-line-style-preview="${hwEsc(selectedSection.routeId)}">
+      <div class="row-actions">
+       <label>สีเส้น <input name="color" type="color" value="${previewStyle.color}"></label>
+       <label>ความหนา (px) <input name="width" type="number" min="1" max="14" value="${previewStyle.width}" required></label>
+       <label>สีขอบ <input name="borderColor" type="color" value="${previewStyle.borderColor}"></label>
+       <label>ความหนาขอบ (px) <input name="borderWidth" type="number" min="0" max="5" value="${previewStyle.borderWidth}" required></label>
+       <button type="submit" class="btn hw-btn-sm">แสดงรูปแบบเส้น</button>
+      </div>
+      <output aria-live="polite"></output>
+     </form></details>` : ''}
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
