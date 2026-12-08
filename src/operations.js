@@ -1728,6 +1728,14 @@ function bindHighways(){
    mapCfg=vm.config;features=vm.mapFeatures;selectedId=highwayState.selectedSectionId;layerMode='sections';
    onSelect=id=>{highwayState.selectedSectionId=id;render();};
   }
+  const scopeNotice = $('[data-hw-construction-scope]');
+  const showConstruction = layerMode === 'sections' && Boolean(scopeNotice) && !highwayState.isSyntheticFallback;
+  const layer = showConstruction ? selectConstructionMapOverlays({
+   records: state.contractRegistry || [], year, funding, registry: highwayState.registryData, projectKm: kmMetres
+  }) : {overlays: [], unresolved: []};
+  const fundingLabel = showConstruction ? fundingName(state, funding) : '';
+  if (scopeNotice && showConstruction) scopeNotice.textContent =
+   `พื้นที่ก่อสร้าง · ปี ${year} · ${fundingLabel}: ${layer.overlays.length} ช่วงตรงตามแนวอ้างอิง · ${layer.unresolved.length} ช่วงยังไม่วาด`;
   destroyHighwayMap(highwayMapHandle);
   highwayMapHandle=mountHighwayMap(mapEl,{
    apiKey:mapCfg.features?.longdoMap===false?'':mapCfg.longdoApiKey,
@@ -1737,6 +1745,7 @@ function bindHighways(){
    features,
    selectedSectionId:selectedId,
    fallbackContainer:$('#hw-longdo-fallback'),
+   constructionOverlays: layer.overlays.map(work => ({...work, fundingLabel})),
    onSelectSection:onSelect
   });
  }
