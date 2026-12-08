@@ -30,8 +30,8 @@ const segmentLinkFields=typeof HIGHWAY_SEGMENT_LINK_FIELDS!=='undefined'?HIGHWAY
 function hwSegmentRegistryLists(){const reg=typeof highwayState==='object'?highwayState:null;const data=reg?.registryData||reg||{};return{routes:Array.isArray(data.routes)?data.routes:[],sections:Array.isArray(data.sections)?data.sections:[]};}
 function hwSegmentWarningText(code){if(code==='km_outside_section')return '⚠ ช่วง กม. ที่กรอกอยู่นอกขอบเขตตอนควบคุมในทะเบียน (คำเตือนเท่านั้น ไม่บล็อกหรือทับค่า)';if(code==='km_reversed_or_invalid')return '⚠ รูปแบบ กม. ไม่สมบูรณ์หรือ กม.สิ้นสุดน้อยกว่า กม.เริ่มต้น (คำเตือนเท่านั้น)';return '';}
 function hwSegmentLinkSummary(seg){if(!seg?.highwaySectionId)return{linked:false,sectionId:'',routeId:'',badgeText:'',detailText:'',warnings:[],section:null,route:null};const {routes,sections}=hwSegmentRegistryLists();const sec=sections.find(x=>String(x.id)===String(seg.highwaySectionId))||null;const rt=sec?(routes.find(x=>String(x.id)===String(sec.routeId??sec.route_id??seg.highwayRouteId??''))||null):(routes.find(x=>String(x.id)===String(seg.highwayRouteId??''))||null);const base=typeof formatSegmentLinkSummary==='function'?formatSegmentLinkSummary(seg,sec,rt):{linked:true,sectionId:seg.highwaySectionId,routeId:seg.highwayRouteId||'',badgeText:'เชื่อมทะเบียน: '+(seg.highwaySectionLabel||seg.highwaySectionId),detailText:'',warnings:[]};return{...base,section:sec,route:rt};}
-function segmentRowHTML(seg,index,editing=false){const linkMeta=hwSegmentLinkSummary(seg||{});return `<tr data-segment-index="${index}"><th scope="row" data-segment-number>สาย / ช่วงที่ ${index+1}</th>${segmentFields.slice(0,6).map(([k])=>k==='sectionName'?`<td><span data-segment-value="sectionName">${esc(seg[k]||'ยังไม่ระบุ')}</span><span class="hw-link-pill" data-segment-link-pill ${linkMeta.linked?'':'hidden'} title="${esc(linkMeta.detailText||linkMeta.badgeText||'')}">${esc(linkMeta.badgeText||'')}</span></td>`:`<td data-segment-value="${k}">${esc(seg[k]||'ยังไม่ระบุ')}</td>`).join('')}<td><div class="row-actions"><button type="button" class="pencil-action" data-edit-segment aria-expanded="${editing?'true':'false'}" aria-controls="segment-editor-${index}" title="แก้ไขช่วงทาง" aria-label="แก้ไขช่วงทาง">${miniIcon('edit')}</button><button type="button" class="pencil-action danger-text" data-remove-segment title="ลบช่วงทาง" aria-label="ลบช่วงทาง">${miniIcon('delete')}</button></div></td></tr><tr id="segment-editor-${index}" data-segment-editor-for="${index}" ${editing?'':'hidden'}><td colspan="8"><div class="segment-fields"><div class="hw-seg-hidden-links" hidden>${segmentLinkFields.map(k=>`<input type="hidden" name="seg_${index}_${k}" value="${esc(seg?.[k]||'')}">`).join('')}</div><label class="field">ค้นหา / เลือกสายทาง<input data-road-picker list="road-record-options" autocomplete="off" placeholder="หมายเลขทางหลวง ตอนควบคุม หรือชื่อตอน"></label><div class="form-grid">${segmentFields.map(([k,l])=>field(l,'seg_'+index+'_'+k,seg[k]||'','text',['routeNumber','controlSection','sectionName'].includes(k)?'list="road-list-'+k+'"':'')).join('')}</div><section class="hw-seg-suggest-box" data-hw-suggest-box="${index}" aria-label="แนะนำตอนควบคุมจากทะเบียน HDMS"></section><button type="button" class="btn" data-finish-segment>เสร็จสิ้นการกรอกช่วงทาง</button><div class="segment-remove-confirm" hidden><p>นำช่วงทางนี้ออกจากรายการแก้ไขหรือไม่? จะบันทึกเมื่อกดบันทึกสัญญา</p><button type="button" class="btn danger" data-confirm-remove-segment>ยืนยันลบช่วงทาง</button><button type="button" class="btn" data-cancel-remove-segment>เก็บช่วงทางไว้</button></div></div></td></tr>`;}
-function segmentsEditorHTML(r){return `<datalist id="road-record-options">${(state.settings.roadSections||[]).map(x=>`<option value="${esc([x.routeNumber,x.controlSection,x.sectionName].join(' · '))}">`).join('')}</datalist><div class="registry-section route-editor">${['routeNumber','controlSection','sectionName'].map(k=>`<datalist id="road-list-${k}">${[...new Set((state.settings.roadSections||[]).map(r=>r[k]).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('')}<div class="table-scroll"><table class="segment-edit-table"><caption>ช่วงทางของสัญญา — กดแก้ไขที่สายที่ต้องการ</caption><thead><tr><th>สาย / ช่วง</th>${segmentFields.slice(0,6).map(([,label])=>`<th scope="col">${label}</th>`).join('')}<th>จัดการ</th></tr></thead><tbody id="segment-rows">${(r.segments||[]).map((seg,i)=>segmentRowHTML(seg,i)).join('')}</tbody></table></div><p class="hint" data-segments-empty ${(r.segments||[]).length?'hidden':''}>ยังไม่มีช่วงทาง เพิ่มสาย / ช่วงทางได้โดยไม่ต้องสร้างสัญญาใหม่</p><button type="button" class="btn" id="add-registry-segment">+ เพิ่มสาย / ช่วงทาง</button><p class="hint">กรอกหลายสายภายใต้ ID Code เดียวกัน แล้วกดบันทึกสัญญาเพื่อบันทึกทั้งหมด</p><p class="hint" role="status" id="segment-status"></p></div>`;}
+function segmentRowHTML(seg,index,editing=false){const linkMeta=hwSegmentLinkSummary(seg||{});return `<tr data-segment-index="${index}"><th scope="row" data-segment-number>สาย / ช่วงที่ ${index+1}</th>${segmentFields.slice(0,6).map(([k])=>k==='sectionName'?`<td><span data-segment-value="sectionName">${esc(seg[k]||'ยังไม่ระบุ')}</span><span class="hw-link-pill" data-segment-link-pill ${linkMeta.linked?'':'hidden'} title="${esc(linkMeta.detailText||linkMeta.badgeText||'')}">${esc(linkMeta.badgeText||'')}</span></td>`:`<td data-segment-value="${k}">${esc(seg[k]||'ยังไม่ระบุ')}</td>`).join('')}<td><div class="row-actions"><button type="button" class="pencil-action" data-edit-segment aria-expanded="${editing?'true':'false'}" aria-controls="segment-editor-${index}" title="แก้ไขช่วงทาง" aria-label="แก้ไขช่วงทาง">${miniIcon('edit')}</button><button type="button" class="pencil-action danger-text" data-remove-segment title="ลบช่วงทาง" aria-label="ลบช่วงทาง">${miniIcon('delete')}</button></div></td></tr><tr id="segment-editor-${index}" data-segment-editor-for="${index}" ${editing?'':'hidden'}><td colspan="8"><div class="segment-fields"><div class="hw-seg-hidden-links" hidden>${segmentLinkFields.map(k=>`<input type="hidden" name="seg_${index}_${k}" value="${esc(seg?.[k]||'')}">`).join('')}</div><div class="form-grid"><label class="field">สายทางจากทะเบียน<select data-reg-route><option value="">เลือกสายทาง</option></select></label><label class="field">ตอนควบคุมจากทะเบียน<select data-reg-section disabled><option value="">เลือกตอนควบคุม</option></select></label></div><div class="form-grid">${segmentFields.map(([k,l])=>field(l,'seg_'+index+'_'+k,seg[k]||'','text')).join('')}</div><section class="hw-seg-suggest-box" data-hw-suggest-box="${index}" aria-label="แนะนำตอนควบคุมจากทะเบียน HDMS"></section><button type="button" class="btn" data-finish-segment>เสร็จสิ้นการกรอกช่วงทาง</button><div class="segment-remove-confirm" hidden><p>นำช่วงทางนี้ออกจากรายการแก้ไขหรือไม่? จะบันทึกเมื่อกดบันทึกสัญญา</p><button type="button" class="btn danger" data-confirm-remove-segment>ยืนยันลบช่วงทาง</button><button type="button" class="btn" data-cancel-remove-segment>เก็บช่วงทางไว้</button></div></div></td></tr>`;}
+function segmentsEditorHTML(r){return `<div class="registry-section route-editor"><div class="table-scroll"><table class="segment-edit-table"><caption>ช่วงทางของสัญญา — กดแก้ไขที่สายที่ต้องการ</caption><thead><tr><th>สาย / ช่วง</th>${segmentFields.slice(0,6).map(([,label])=>`<th scope="col">${label}</th>`).join('')}<th>จัดการ</th></tr></thead><tbody id="segment-rows">${(r.segments||[]).map((seg,i)=>segmentRowHTML(seg,i)).join('')}</tbody></table></div><p class="hint" data-segments-empty ${(r.segments||[]).length?'hidden':''}>ยังไม่มีช่วงทาง เพิ่มสาย / ช่วงทางได้โดยไม่ต้องสร้างสัญญาใหม่</p><button type="button" class="btn" id="add-registry-segment">+ เพิ่มสาย / ช่วงทาง</button><p class="hint">กรอกหลายสายภายใต้ ID Code เดียวกัน แล้วกดบันทึกสัญญาเพื่อบันทึกทั้งหมด</p><p class="hint" role="status" id="segment-status"></p></div>`;}
 function bindSegmentEditor(){
  const container=$('#segment-rows');
  if(!container)return;
@@ -105,7 +105,21 @@ function bindSegmentEditor(){
   }
   box.innerHTML=`<div class="hw-seg-suggest-head"><h4>แนะนำตอนควบคุมจากทะเบียน HDMS</h4><span class="hw-seg-readonly-tag">อ่านอย่างเดียว · ไม่ทับข้อความที่กรอก${typeof highwayState==='object'&&highwayState?.isSyntheticFallback?' · ข้อมูลตัวอย่าง/ออฟไลน์':''}</span></div>${bodyHtml}`;
  };
- const refreshAllSuggestBoxes=()=>{for(const row of rows())updateSuggestBox(editorFor(row));};
+ const active=x=>(x.isActive??x.is_active)!==false;
+ const sectionsOf=(sections,route)=>sections.filter(x=>active(x)&&String(x.routeId??x.route_id)===route);
+ const refreshPickers=(editor,selected)=>{
+  const route=editor.querySelector('[data-reg-route]'),section=editor.querySelector('[data-reg-section]');
+  const cur=readEditorSeg(editor,editor.dataset.segmentEditorFor),oldRoute=selected??(route.value||cur.highwayRouteId||'');
+  const list=highwayState.isSyntheticFallback?{routes:[],sections:[]}:hwSegmentRegistryLists();
+  const routes=list.routes.filter(active);
+  route.replaceChildren(new Option('เลือกสายทาง',''),...routes.map(x=>new Option('ทล.'+(x.routeCode??x.route_code)+' · '+(x.officialName??x.official_name??''),String(x.id))));
+  route.value=routes.some(x=>String(x.id)===oldRoute)?oldRoute:'';
+  const choices=route.value?sectionsOf(list.sections,route.value):[];
+  section.replaceChildren(new Option('เลือกตอนควบคุม',''),...choices.map(x=>new Option((x.sectionCode??x.section_code)+' · '+(x.sectionName??x.section_name??''),String(x.id))));
+  section.value=choices.some(x=>String(x.id)===cur.highwaySectionId)?cur.highwaySectionId:'';
+  section.disabled=!route.value;
+ };
+ const refreshAllSuggestBoxes=()=>{for(const row of rows()){const editor=editorFor(row);refreshPickers(editor);updateSuggestBox(editor);}};
  const renumber=()=>{
   rows().forEach((row,i)=>{
    row.querySelector('[data-segment-number]').textContent='สาย / ช่วงที่ '+(i+1);
@@ -121,15 +135,33 @@ function bindSegmentEditor(){
  container.addEventListener('input',e=>{
   const editor=e.target.closest('[data-segment-editor-for]');
   if(editor){
-   if(e.target.hasAttribute('data-road-picker')){
-    const road=state.settings.roadSections.find(x=>[x.routeNumber,x.controlSection,x.sectionName].join(' · ')===e.target.value);
-    if(road)for(const k of ['routeNumber','controlSection','sectionName'])editor.querySelector('[name$=_'+k+']').value=road[k];
+   if(e.target.matches('[data-reg-route],[data-reg-section]'))return;
+   if(e.target.name?.endsWith('_routeNumber')||e.target.name?.endsWith('_controlSection')){
+    const index=editor.dataset.segmentEditorFor;
+    writeEditorLinks(editor,container.querySelector('[data-segment-index="'+index+'"]'),index,null);
+    refreshPickers(editor,'');
    }
    refresh(container.querySelector('[data-segment-index="'+editor.dataset.segmentEditorFor+'"]'));
    updateSuggestBox(editor);
   }
  });
  container.addEventListener('change',e=>{
+  if(e.target.matches('[data-reg-route],[data-reg-section]')){
+   const editor=e.target.closest('[data-segment-editor-for]'),index=editor.dataset.segmentEditorFor;
+   if(e.target.hasAttribute('data-reg-route')){refreshPickers(editor,e.target.value);return;}
+   const routeId=editor.querySelector('[data-reg-route]').value,{routes,sections}=hwSegmentRegistryLists();
+   if(highwayState.isSyntheticFallback||!routeId)return;
+   const route=routes.find(x=>active(x)&&String(x.id)===routeId);
+   const section=sectionsOf(sections,routeId).find(x=>String(x.id)===e.target.value);
+   if(!route||!section)return;
+   const row=container.querySelector('[data-segment-index="'+index+'"]'),fields={routeNumber:route.routeCode??route.route_code,controlSection:section.sectionCode??section.section_code,sectionName:section.sectionName??section.section_name};
+   for(const [k,v]of Object.entries(fields))editor.querySelector('[name="seg_'+index+'_'+k+'"]').value=v??'';
+   writeEditorLinks(editor,row,index,computeReversibleSectionLink(readEditorSeg(editor,index),section,route));
+   refresh(row);
+   updateSuggestBox(editor,String(section.id));
+   $('#segment-status').textContent='เลือกตอนจากทะเบียนแล้ว กดบันทึกสัญญาเพื่อยืนยัน';
+   return;
+  }
   if(e.target.hasAttribute('data-hw-candidate-radio')){
    const editor=e.target.closest('[data-segment-editor-for]');
    if(!editor)return;
@@ -196,6 +228,7 @@ function bindSegmentEditor(){
   bindClearSearches(container);
   renumber();
   const newEditor=container.querySelector('[data-segment-editor-for="'+index+'"]');
+  refreshPickers(newEditor);
   updateSuggestBox(newEditor);
   $('#segment-status').textContent='เพิ่มช่องกรอกช่วงทางแล้ว ยังไม่ได้บันทึก';
   newEditor?.querySelector('input:not([type="hidden"])')?.focus();
