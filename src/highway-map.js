@@ -159,7 +159,8 @@ export function mountHighwayMap(container, options = {}) {
   features = [],
   selectedSectionId = null,
   onSelectSection = null,
-  fallbackContainer = null
+  fallbackContainer = null,
+  routeLineStyles = null
  } = options;
 
  const handle = {
@@ -172,6 +173,7 @@ export function mountHighwayMap(container, options = {}) {
   currentMode: null,
   layerMode,
   overlays: [],
+  routeLineStyles,
   features: Array.isArray(features) ? features : [],
   selectedSectionId,
   onSelectSection,
@@ -261,9 +263,10 @@ export function mountHighwayMap(container, options = {}) {
  return handle;
 }
 
-export function updateHighwayMap(handle, { layerMode, features, selectedSectionId, onSelectSection } = {}) {
+export function updateHighwayMap(handle, { layerMode, features, selectedSectionId, onSelectSection, routeLineStyles } = {}) {
  if (!handle || handle.destroyed) return;
  if (layerMode) handle.layerMode = layerMode;
+ if (routeLineStyles !== undefined) handle.routeLineStyles = routeLineStyles;
  if (Array.isArray(features)) handle.features = features;
  if (selectedSectionId !== undefined) handle.selectedSectionId = selectedSectionId;
  if (typeof onSelectSection === 'function') handle.onSelectSection = onSelectSection;
@@ -317,8 +320,15 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
  for (const item of withGeom) {
   const isSelected = item.id === handle.selectedSectionId;
   const stroke = resolveFeatureStroke(handle, { ...item, selected: isSelected });
+  const preview = activeMode === 'sections' ? handle.routeLineStyles?.get(String(item.routeId)) : null;
   const lines = geojsonToLongdoLines(featureGeometryOf(item));
   for (const pts of lines) {
+   if (preview?.borderWidth) {
+    const outline = new longdo.Polyline(pts, {lineWidth: preview.width + 2 * preview.borderWidth, lineColor: preview.borderColor, lineStyle: longdo.LineStyle?.Solid});
+    outline._sectionId = item.id;
+    handle.map.Overlays.add(outline);
+    handle.overlays.push(outline);
+   }
    if (isSelected && activeMode !== 'sections') {
     const halo = new longdo.Polyline(pts, {
      lineWidth: stroke.width + 5,
@@ -332,8 +342,8 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
    const poly = new longdo.Polyline(pts, {
     title: stroke.title,
     detail: stroke.detail,
-    lineWidth: stroke.width,
-    lineColor: stroke.color,
+    lineWidth: preview?.width ?? stroke.width,
+    lineColor: preview?.color ?? stroke.color,
     lineStyle: longdo.LineStyle?.Solid
    });
    poly._sectionId = item.id;
