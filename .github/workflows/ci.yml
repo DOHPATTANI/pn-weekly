@@ -90,6 +90,7 @@ jobs:
         run: |
           latest=$(gh api repos/${{ github.repository }}/commits/main --jq .sha)
           test "$latest" = "${{ github.sha }}" || { echo "Outdated database release"; exit 1; }
+          test "$SUPABASE_PROJECT_REF" = "iiuearxdsbilcpsfzhyp" || { echo "Unexpected Supabase project for PN Weekly"; exit 1; }
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
             echo "### ตรวจฐานที่อัปเดตผ่าน Supabase connector" >> $GITHUB_STEP_SUMMARY
             node tools.mjs verify-db
