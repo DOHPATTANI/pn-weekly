@@ -1709,6 +1709,23 @@ function bindHighways(){
   document.addEventListener('keydown',onEsc);
  }
 
+ const styleForm = $('form[data-hw-line-style-preview]');
+ if (styleForm) styleForm.onsubmit = event => {
+  event.preventDefault();
+  const routeId = styleForm.dataset.hwLineStylePreview;
+  const form = new FormData(styleForm);
+  const style = parseHighwayLineStyle(form.get('color'), form.get('width'), form.get('borderColor'), form.get('borderWidth'));
+  const output = styleForm.querySelector('output');
+  const styles = highwayStylePreviewForRegistry(highwayState);
+  if (!style || !styles.has(routeId)) { output.textContent = 'ข้อมูลรูปแบบเส้นไม่ถูกต้อง'; return; }
+  if ([...styles].some(([id, other]) => id !== routeId && other.color === style.color)) {
+   output.textContent = 'สีนี้ใช้กับสายทางอื่นแล้ว'; return;
+  }
+  (highwayState.previewLineStyles ??= new Map()).set(routeId, style);
+  updateHighwayMap(highwayMapHandle, {routeLineStyles: highwayStylePreviewForRegistry(highwayState)});
+  output.textContent = 'เปลี่ยนรูปแบบเฉพาะในแผนที่หน้านี้แล้ว';
+ };
+
  const mapEl=$('#hw-longdo-map');
  if(mapTabs.has(highwayState.tab)&&mapEl){
   let mapCfg,features,selectedId,layerMode,onSelect;
@@ -1737,6 +1754,7 @@ function bindHighways(){
    features,
    selectedSectionId:selectedId,
    fallbackContainer:$('#hw-longdo-fallback'),
+   routeLineStyles: highwayLineStylePreviewEnabled() ? highwayStylePreviewForRegistry(highwayState) : null,
    onSelectSection:onSelect
   });
  }
