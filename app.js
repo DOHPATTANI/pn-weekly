@@ -9198,7 +9198,7 @@ function bindHighways(){
   render();
  });
  $$('[data-hw-export]').forEach(btn=>btn.onclick=()=>exportHighwaySegments(btn.dataset.hwExport));
- $('[data-hw-go-import]').forEach(btn=>btn.onclick=()=>{
+ $$('[data-hw-go-import]').forEach(btn=>btn.onclick=()=>{
   if(PN_ROADNET_READ_ONLY)return;
   highwayState.importState.kind=btn.dataset.hwGoImport||'pavement_xml';
   highwayState.importState.defaultSectionId='';
