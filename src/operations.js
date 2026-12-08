@@ -640,7 +640,7 @@ async function loadHighwayPhase2Cloud(){
  const [pavRes,rowRes,batchRes]=await Promise.allSettled([
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'pavement'}):Promise.resolve(null),
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'row'}):Promise.resolve(null),
-  typeof cloud.loadHighwayImportBatchCloud==='function'?cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
+  !PN_ROADNET_READ_ONLY&&typeof cloud.loadHighwayImportBatchCloud==='function'?cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
  ]);
  if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments))highwayState.pavementSegments=pavRes.value.segments;
  if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=rowRes.value.segments;
@@ -726,6 +726,7 @@ function hwRowViewModel(){
  });
 }
 function openHighwayRouteDialog(routeId=''){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  ensureHighwayRegistrySeed();
  const routes=highwayState.registryData.routes||[];
  const existing=routeId?routes.find(r=>r.id===routeId):null;
@@ -772,6 +773,7 @@ function openHighwayRouteDialog(routeId=''){
  });
 }
 function openHighwaySectionDialog(sectionId=''){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  ensureHighwayRegistrySeed();
  const routes=highwayState.registryData.routes||[];
  const sections=highwayState.registryData.sections||[];
@@ -831,6 +833,7 @@ function openHighwaySectionDialog(sectionId=''){
  $('#modal').style.width='920px';
 }
 function toggleHighwayActiveRecord(entityKind,targetId,nextActive){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  ensureHighwayRegistrySeed();
  const isRoute=entityKind==='route';
  const list=isRoute?(highwayState.registryData.routes||[]):(highwayState.registryData.sections||[]);
@@ -1128,6 +1131,7 @@ function hwLocalDiscardBatch(batchId){
  return {batch};
 }
 async function stageCurrentHighwayImport(){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  if(!imp.summary?.canStage)throw Error('กรุณาเลือกไฟล์ที่ผ่านการตรวจโครงสร้างก่อนพักข้อมูล');
  const payload={
@@ -1162,6 +1166,7 @@ async function stageCurrentHighwayImport(){
  }
 }
 async function commitRegistryBundleImport(){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  const merged=imp.bundleMerged;
  if(!merged)throw Error('กรุณาเลือกไฟล์ Roadnet CSV และ/หรือ Shapefile .zip ก่อนนำเข้า');
@@ -1275,6 +1280,7 @@ async function commitRegistryBundleImport(){
  }
 }
 async function commitHighwayImportBatch(batchId){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  imp.busy=true;imp.error='';render();
  try{
@@ -1298,6 +1304,7 @@ async function commitHighwayImportBatch(batchId){
  }
 }
 async function discardHighwayImportBatch(batchId){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  imp.busy=true;imp.error='';render();
  try{
@@ -1315,6 +1322,7 @@ async function discardHighwayImportBatch(batchId){
  }
 }
 async function openHighwayImportBatch(batchId){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  imp.busy=true;imp.error='';render();
  try{
@@ -1345,6 +1353,7 @@ async function openHighwayImportBatch(batchId){
  }
 }
 function exportHighwaySegments(target){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  let rows=[];
  let baseName='highway-segments';
  if(target.startsWith('pavement-')){
@@ -1381,7 +1390,7 @@ function bindHighways(){
  if(!highwayState.loaded&&!highwayState.loading&&cloudMode&&navigator.onLine)void loadHighwayRegistry();
 
  $$('[data-hw-tab]').forEach(btn=>btn.onclick=()=>{
-  if(btn.disabled)return;
+  if(btn.disabled||(PN_ROADNET_READ_ONLY&&btn.dataset.hwTab==='import'))return;
   highwayState.tab=btn.dataset.hwTab;
   render();
  });
@@ -1400,7 +1409,8 @@ function bindHighways(){
   render();
  });
  $$('[data-hw-export]').forEach(btn=>btn.onclick=()=>exportHighwaySegments(btn.dataset.hwExport));
- $$('[data-hw-go-import]').forEach(btn=>btn.onclick=()=>{
+ $('[data-hw-go-import]').forEach(btn=>btn.onclick=()=>{
+  if(PN_ROADNET_READ_ONLY)return;
   highwayState.importState.kind=btn.dataset.hwGoImport||'pavement_xml';
   highwayState.importState.defaultSectionId='';
   highwayState.tab='import';
