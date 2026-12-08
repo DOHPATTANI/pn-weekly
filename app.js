@@ -6078,6 +6078,27 @@ function resolveFeatureStroke(handle, item) {
  };
 }
 
+
+function constructionLineMidpoint(lines) {
+ // Display midpoint along the drawn length; never treat gaps between parts as road.
+ const edges = [];
+ let total = 0;
+ for (const line of lines) for (let i = 1; i < line.length; i++) {
+  const a = line[i - 1], b = line[i];
+  const length = Math.hypot((b.lon - a.lon) * Math.cos((a.lat + b.lat) * Math.PI / 360), b.lat - a.lat);
+  if (length > 0) { edges.push({a, b, length}); total += length; }
+ }
+ let remaining = total / 2;
+ for (const {a, b, length} of edges) {
+  if (remaining <= length) {
+   const fraction = remaining / length;
+   return {lon: a.lon + (b.lon - a.lon) * fraction, lat: a.lat + (b.lat - a.lat) * fraction};
+  }
+  remaining -= length;
+ }
+ return null;
+}
+
 export function mountHighwayMap(container, options = {}) {
  if (!container) return null;
  const {
@@ -6103,6 +6124,7 @@ export function mountHighwayMap(container, options = {}) {
   layerMode,
   overlays: [],
   constructionOverlays,
+  constructionOutlineColor: '#111111',
   constructionPopup: null,
   features: Array.isArray(features) ? features : [],
   selectedSectionId,
@@ -6205,9 +6227,10 @@ export function mountHighwayMap(container, options = {}) {
  return handle;
 }
 
-export function updateHighwayMap(handle, { layerMode, features, selectedSectionId, onSelectSection } = {}) {
+export function updateHighwayMap(handle, { layerMode, features, selectedSectionId, onSelectSection, constructionOutlineColor } = {}) {
  if (!handle || handle.destroyed) return;
  if (layerMode) handle.layerMode = layerMode;
+ if (typeof constructionOutlineColor === 'string' && /^#[0-9a-f]{6}$/i.test(constructionOutlineColor)) handle.constructionOutlineColor = constructionOutlineColor;
  if (Array.isArray(features)) handle.features = features;
  if (selectedSectionId !== undefined) handle.selectedSectionId = selectedSectionId;
  if (typeof onSelectSection === 'function') handle.onSelectSection = onSelectSection;
@@ -6333,12 +6356,22 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
    }
    const label = document.createElement('span');
    label.textContent = `พื้นที่ก่อสร้าง · ${work.contract}`;
-   for (const pts of geojsonToLongdoLines(work.referenceGeom)) {
-    const workLine = new longdo.Polyline(pts, {lineWidth: 7, lineColor: constructionColor, lineStyle: longdo.LineStyle?.Dashed ?? longdo.LineStyle?.Solid});
-    workLine._constructionCard = { position: pts[Math.floor(pts.length / 2)], title: label.innerHTML, detail: card.outerHTML };
-    handle.map.Overlays.add(workLine);
-    handle.overlays.push(workLine);
+   const lineParts = geojsonToLongdoLines(work.referenceGeom);
+   const position = constructionLineMidpoint(lineParts);
+   if (!position) continue;
+   const summary = { position, title: label.innerHTML, detail: card.outerHTML };
+   const add = overlay => {
+    overlay._constructionCard = summary;
+    handle.map.Overlays.add(overlay);
+    handle.overlays.push(overlay);
+   };
+   for (const pts of lineParts) {
+    add(new longdo.Polyline(pts, {lineWidth: 11, lineColor: handle.constructionOutlineColor, lineStyle: longdo.LineStyle?.Solid}));
+    add(new longdo.Polyline(pts, {lineWidth: 7, lineColor: constructionColor, lineStyle: longdo.LineStyle?.Solid}));
    }
+   add(new longdo.Marker(position, {
+    icon: {html: highwayPinHtml('🚧', constructionColor, handle.constructionOutlineColor, 28), offset: {x: 0, y: 0}}
+   }));
   }
  }
 
@@ -6927,7 +6960,7 @@ PN_PAGES.highways = ctx => {
      <div>
       <h2>แผนที่แนวเส้นทางหลวง</h2>
       ${typeof location !== 'undefined' && new URLSearchParams(location.search).get('construction-preview') === '1'
-       ? '<p class="sub" data-hw-construction-scope aria-live="polite">พื้นที่ก่อสร้างตามปีและแหล่งงบที่เลือก</p>' : ''}
+       ? '<p class="sub" data-hw-construction-scope aria-live="polite">พื้นที่ก่อสร้างตามปีและแหล่งงบที่เลือก</p><label>ขอบเส้นก่อสร้าง <select data-hw-construction-outline><option value="#111111">ดำ</option><option value="#ffffff">ขาว</option><option value="custom">เลือกสีเอง</option></select></label><label data-hw-construction-color-label hidden>สีขอบที่เลือก <input type="color" value="#111111" data-hw-construction-color></label>' : ''}
       <p class="sub">${selectedSection ? `ทล. ${hwEsc(selectedSection.routeCode)} ตอน ${hwEsc(selectedSection.sectionCode)} · ${hwEsc(selectedSection.sectionName)} (${hwEsc(selectedSection.kmStartLabel)} – ${hwEsc(selectedSection.kmEndLabel)})` : 'เลือกตอนควบคุมจากตารางเพื่อซูมแนวเส้น'}</p>
      </div>
      <div class="actions">
@@ -9615,6 +9648,21 @@ function bindHighways(){
    constructionOverlays: layer.overlays.map(work => ({...work, fundingLabel})),
    onSelectSection:onSelect
   });
+  const outline = $('[data-hw-construction-outline]');
+  const color = $('[data-hw-construction-color]');
+  const label = $('[data-hw-construction-color-label]');
+  if (outline && color && label) {
+   outline.value = highwayState.constructionOutlinePreset || '#111111';
+   color.value = highwayState.constructionOutlineCustom ?? '#111111';
+   const paint = () => {
+    highwayState.constructionOutlinePreset = outline.value;
+    highwayState.constructionOutlineCustom = color.value;
+    label.hidden = outline.value !== 'custom';
+    updateHighwayMap(highwayMapHandle, {constructionOutlineColor: label.hidden ? outline.value : color.value});
+   };
+   outline.onchange = color.onchange = paint;
+   if (outline.value !== '#111111') paint();
+  }
  }
 }
 async function p301DefaultsDialog(){await ensureScope();await document.fonts.load('16px "TH SarabunPSK"');const records=registryRecords(state,year,funding).map(r=>p301Record(state,r)).filter(r=>r.recognitionType!=='expense').sort((a,b)=>String(b.signedAt||b.acquisitionDate).localeCompare(String(a.signedAt||a.acquisitionDate)));p301LayoutDialog(records.slice(0,1),true);}
