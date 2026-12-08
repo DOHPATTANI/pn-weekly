@@ -96,3 +96,44 @@ fi
 grep -q 'unexpected Roadnet direct SELECT' <<< "$result"
 psql -d privacy_drift -Atc "select to_regnamespace('pn_roadnet_private') is null and has_function_privilege('anon','public.pn2_highway_stage_import(jsonb)','EXECUTE')" | grep -qx t
 echo "PostgreSQL 17 synthetic checks passed (shared reads, private denial, role drift, atomic rollback)"
+
+# Continue from the successfully installed exact Phase 2 boundary.
+psql -c "create role roadnet_fixture_phase1_shadow; grant roadnet_fixture_phase1_shadow to authenticated;
+  grant execute on function public.pn2_highway_upsert_route(jsonb) to roadnet_fixture_phase1_shadow"
+if result="$(psql < tools/roadnet-privacy/phase1-freeze.candidate.sql 2>&1)"; then
+  echo "Phase 1 freeze accepted an inherited write privilege" >&2; exit 1
+fi
+grep -q 'PN Roadnet read-only release contract mismatch' <<< "$result"
+psql -Atc "select to_regprocedure('public.pn2_roadnet_readonly_release_compatibility()') is null
+  and has_function_privilege('anon','public.pn2_highway_toggle_active(text,text,boolean)','EXECUTE')" | grep -qx t
+psql -c "revoke execute on function public.pn2_highway_upsert_route(jsonb) from roadnet_fixture_phase1_shadow"
+psql < tools/roadnet-privacy/phase1-freeze.candidate.sql
+for role in anon authenticated; do
+  psql -Atc "set role $role; select public.pn2_roadnet_readonly_release_compatibility() =
+    '{\"contract_version\":1,\"registry_writes_blocked\":true,\"phase2_writes_blocked\":true,\"shared_read_summaries_safe\":true,\"read_only_ready\":true}'::jsonb" | grep -qx t
+done
+psql -Atc "select has_function_privilege(current_user,'public.pn2_highway_upsert_route(jsonb)','EXECUTE')
+  and has_function_privilege(current_user,'public.pn2_highway_upsert_control_section(jsonb)','EXECUTE')
+  and has_function_privilege(current_user,'public.pn2_highway_toggle_active(text,text,boolean)','EXECUTE')
+  and exists(select from public.doh_highway_routes where id='route')
+  and exists(select from public.doh_highway_control_sections where id='section')" | grep -qx t
+psql <<'SQL'
+grant update(official_name) on public.doh_highway_routes to roadnet_fixture_phase1_shadow;
+do $test$
+begin
+  if (public.pn2_roadnet_readonly_release_compatibility() ->> 'registry_writes_blocked') is distinct from 'false' then
+    raise exception 'phase 1 status accepted direct column-write drift';
+  end if;
+end
+$test$;
+revoke update(official_name) on public.doh_highway_routes from roadnet_fixture_phase1_shadow;
+alter function public.pn2_highway_list_segments(text,text,integer) reset statement_timeout;
+do $test$
+begin
+  if (public.pn2_roadnet_readonly_release_compatibility() ->> 'shared_read_summaries_safe') is distinct from 'false' then
+    raise exception 'phase 1 status accepted changed Phase 2 wrapper settings';
+  end if;
+end
+$test$;
+SQL
+echo "PostgreSQL 17 Phase 1 follow-up checks passed (owner preserved, shared status, inherited writer drift, atomic rollback)"
