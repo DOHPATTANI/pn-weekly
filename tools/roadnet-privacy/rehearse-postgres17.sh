@@ -46,7 +46,7 @@ begin
     and exists (select from jsonb_array_elements(registry->'audit') x where x->>'entity_id' = 'section' and x->>'action' = 'update')
     and detail #> '{rows,0,normalized}' = '{"km_start_m":100,"km_end_m":150,"side":"both"}'::jsonb
     and batches #>> '{batches,0,row_count}' = '1'
-    and segments #>> '{segments,0,row_width_left_m}' = '8') is not true then
+    and (segments #>> '{segments,0,row_width_left_m}')::numeric = 8) is not true then
     raise exception 'shared output contract changed: route %, section %, audit update %, normalized %, count %, width %',
       registry #>> '{routes,0,route_code}', registry #>> '{sections,0,section_code}',
       exists (select from jsonb_array_elements(registry->'audit') x where x->>'entity_id' = 'section' and x->>'action' = 'update'),
