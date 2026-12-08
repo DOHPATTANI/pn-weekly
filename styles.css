@@ -4348,10 +4348,10 @@ body:has(> main > #app) {
 /* Official print outputs (.main-report, .p301-accessible, .report-preview, .p301-paper) stay completely unaffected. */
 
 :root {
- --bg-app: #f2f5f3;
+ --bg-app: #f1f5f4;
  --bg-card: #ffffff;
- --bg-elevated: #edf3f0;
- --bg-sidebar: #0d2b24;
+ --bg-elevated: #edf3f1;
+ --bg-sidebar: #082e32;
  --bg-sidebar-end: #031c22;
  --bg-sidebar-hover: rgba(255, 255, 255, 0.08);
  --bg-sidebar-active: linear-gradient(90deg, #98701e80, #d5ad4d15);
@@ -4360,22 +4360,22 @@ body:has(> main > #app) {
  --text-muted: #64748b;
  --text-sidebar: #d1fae5;
  --text-sidebar-muted: #93c5ba;
- --border-subtle: #d4dfda;
- --brand-primary: #146451;
- --brand-primary-hover: #0d4a3b;
+ --border-subtle: #d7e3de;
+ --brand-primary: #047857;
+ --brand-primary-hover: #065f46;
  --brand-accent: #a77a29;
  --brand-soft: #ecfdf5;
  --brand-soft-text: #065f46;
- --focus-ring: rgba(20, 100, 81, 0.35);
+ --focus-ring: rgba(4, 120, 87, 0.32);
  --glass-accent: #e7c681;
  --glass-hero: #092f32;
  --glass-hero-end: #174c43;
  --btn-gold-from: #f2d18a;
  --btn-gold-to: #b98832;
  --btn-gold-text: #142329;
- --card-bg-css: color-mix(in srgb, var(--bg-card) 94%, transparent);
- --card-border-css: color-mix(in srgb, var(--border-subtle) 85%, var(--brand-primary));
- --card-shadow-css: 0 5px 18px rgba(16, 45, 36, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+ --card-bg-css: #ffffff;
+ --card-border-css: #d7e3de;
+ --card-shadow-css: 0 4px 16px rgba(15, 23, 42, 0.05);
  --ref-page: var(--bg-app);
  --ref-card: var(--bg-card);
  --ref-forest: var(--glass-hero);
@@ -5290,6 +5290,10 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  #app.highways-ui .dash-v25-kpi-card.k4.premium-warning {
   border-color: #b88944 !important;
  }
+ html[data-ui-mode="light"] #app.highways-ui .dash-v25-kpi-card.k4.premium-warning {
+  background: #ffffff !important;
+  border-color: #f3c4c8 !important;
+ }
  html[data-ui-mode="dark"] #app.highways-ui .dash-v25-kpi-card.k4.premium-warning {
   background: linear-gradient(145deg, #63421d, #292719 75%) !important;
  }
@@ -5951,8 +5955,32 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  }
 
  /* Subpage Tables, Operational Controls & Settings Theme Card */
- #app.highways-ui .operational-table th { background: var(--bg-elevated) !important; color: var(--text-secondary) !important; border-bottom: 1px solid var(--border-subtle) !important; }
- #app.highways-ui .operational-table td { border-bottom: 1px solid var(--border-subtle) !important; color: var(--text-primary); }
+ html body.highways-shell #app.highways-ui .operational-table th,
+ html body.highways-shell #app.highways-ui table.operational-table thead th,
+ html body.highways-shell #app.highways-ui .table-scroll > table:not(.main-report):not(.p301-accessible) thead th,
+ html body.highways-shell #app.highways-ui .weekly-table thead th,
+ html body.highways-shell #modal table thead th {
+  background: var(--bg-elevated) !important;
+  color: var(--text-secondary) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+ }
+ html body.highways-shell #app.highways-ui .operational-table td,
+ html body.highways-shell #app.highways-ui .table-scroll > table:not(.main-report):not(.p301-accessible) tbody td,
+ html body.highways-shell #modal table tbody td {
+  background: transparent !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .catalog-tabs {
+  background: transparent !important;
+ }
+ header#executiveHeader .page-context { gap: 6px 8px; margin-top: 8px; }
+ header#executiveHeader .weekly-archive-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 10px !important; font-size: 12px !important; }
+ header#executiveHeader .weekly-archive-status br { display: none; }
+ header#executiveHeader :is(.weekly-batch-tools, .week-management) { display: inline-flex !important; align-items: center !important; gap: 6px !important; padding: 4px 10px !important; font-size: 12px !important; }
+ header#executiveHeader :is(.weekly-archive-status .btn, .week-management .btn) { min-height: 28px !important; padding: 3px 9px !important; font-size: 11.5px !important; }
+ #app.highways-ui .registry-panel-shell .table-density { flex-wrap: wrap; gap: 8px; }
+ #app.highways-ui .registry-panel-shell .table-density .search-field { order: -1; flex: 1 1 250px; min-width: 190px; }
  #app.highways-ui .operational-dock.record-actions-dock {
   position: static !important;
   top: auto !important;
@@ -5960,14 +5988,16 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   box-shadow: none !important;
   backdrop-filter: none !important;
  }
- #app.highways-ui .table-density {
+ #app.highways-ui .table-density,
+ #modal .table-density {
   border: 1px solid var(--border-subtle) !important;
   background: var(--bg-elevated) !important;
   color: var(--text-primary) !important;
   border-radius: 12px 12px 0 0 !important;
   margin: 0 !important;
  }
- #app.highways-ui .table-density > label { color: var(--text-secondary) !important; }
+ #app.highways-ui .table-density > label,
+ #modal .table-density > label { color: var(--text-secondary) !important; }
  #app.highways-ui .table-density .selection-toolbar [data-selection-mode],
  #app.highways-ui .table-density .filter-toggle {
   background: var(--bg-card) !important;
@@ -5979,8 +6009,20 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   border-color: var(--border-subtle) !important;
   color: var(--text-primary) !important;
  }
- #app.highways-ui .tabs button, #app.highways-ui .pill-toggle, #app.highways-ui .btn.pill-toggle { background: var(--bg-card) !important; color: var(--text-primary) !important; border: 1px solid var(--border-subtle) !important; border-radius: 9px; }
+ #app.highways-ui .tabs button, #app.highways-ui .pill-toggle, #app.highways-ui .btn.pill-toggle { background: var(--bg-card) !important; color: var(--text-primary) !important; border: 1px solid var(--border-subtle) !important; border-radius: 9px; min-height: 36px; padding: 6px 13px; cursor: pointer; }
  #app.highways-ui .tabs button.active, #app.highways-ui .pill-toggle.active, #app.highways-ui .btn.pill-toggle.active { background: linear-gradient(135deg, var(--btn-gold-from), var(--btn-gold-to)) !important; color: var(--btn-gold-text) !important; border-color: #d3ad60 !important; font-weight: 700; }
+ html[data-ui-mode="light"] #app.highways-ui .tabs button.active,
+ html[data-ui-mode="light"] #app.highways-ui .pill-toggle.active,
+ html[data-ui-mode="light"] #app.highways-ui .btn.pill-toggle.active,
+ html[data-ui-mode="light"] #app.highways-ui .dash-v25-card .chip.on,
+ html[data-ui-mode="light"] #app.highways-ui .p301-stat.active,
+ html[data-ui-mode="light"] #app.highways-ui .ah-preset.active {
+  background: var(--brand-primary) !important;
+  color: #ffffff !important;
+  border-color: var(--brand-primary) !important;
+  font-weight: 600 !important;
+ }
+ html[data-ui-mode="light"] #app.highways-ui .dash-v25-card .chip.on b { color: #ffffff !important; background: rgba(255, 255, 255, 0.22) !important; }
  header#executiveHeader .weekly-batch-tools { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 8px !important; }
  header#executiveHeader .batch-mode-label {
   display: inline-flex !important;
@@ -5995,7 +6037,14 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   font-size: 13px !important;
  }
  #app.highways-ui .weekly-bento-card, #app.highways-ui .budget-summary-card, #app.highways-ui .p301-stat { color: var(--text-primary) !important; }
- #app.highways-ui .weekly-bento-card.selected, #app.highways-ui .budget-summary-card.selected { outline: 2px solid var(--glass-accent); }
+ #app.highways-ui .weekly-bento-card.selected, #app.highways-ui .budget-summary-card.selected, #app.highways-ui .reference-metric.active {
+  outline: 2px solid var(--brand-primary);
+ }
+ html[data-ui-mode="dark"] #app.highways-ui .weekly-bento-card.selected,
+ html[data-ui-mode="dark"] #app.highways-ui .budget-summary-card.selected,
+ html[data-ui-mode="dark"] #app.highways-ui .reference-metric.active {
+  outline: 2px solid var(--glass-accent);
+ }
  html[data-ui-mode="dark"][data-ui-theme="ocean"] #app.highways-ui .theme-settings,
  html[data-ui-mode="dark"][data-ui-theme="ocean"] .theme-settings {
   background: rgb(27, 42, 56) !important;
@@ -6003,6 +6052,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   border-color: #365069 !important;
  }
  html[data-ui-mode="dark"] #modal { background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-subtle); }
+ html[data-ui-mode="light"] #modal { background: #ffffff; color: #0f172a; border: 1px solid var(--border-subtle); }
  #app.highways-ui .settings-footer,
  #modal .dialog-head,
  #modal .dialog-footer,
@@ -6021,6 +6071,314 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  .mobile-dock { display: none; }
  .app-footer, footer { padding: 14px 24px 20px; font-size: 12px; color: var(--text-muted); border-top: 1px solid var(--border-subtle); margin-top: auto; }
 
+ /* v27.4 Top KPI Accent & Reference Metrics */
+ #app.highways-ui .dash-v25-kpi-card.v282-kpi,
+ #app.highways-ui .reference-metric.v282-kpi {
+  position: relative !important;
+  overflow: hidden !important;
+ }
+ #app.highways-ui .v282-top-accent {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3.5px;
+  background: var(--kpi-accent, var(--glass-accent));
+  border-radius: 15px 15px 0 0;
+  pointer-events: none;
+ }
+ #app.highways-ui .v282-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  overflow: hidden;
+  margin-top: 4px;
+ }
+ #app.highways-ui .v282-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+ }
+
+ /* Reference Action Strips & Sticky Weekly Dock */
+ #app.highways-ui:not([data-screen="weekly"]) .operational-dock.ref-top-action-strip {
+  position: static !important;
+  top: auto !important;
+  margin: 0 0 12px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  justify-content: flex-end !important;
+ }
+ #app.highways-ui[data-screen="weekly"] .operational-dock {
+  position: sticky !important;
+  top: var(--operational-shell-top, 0px) !important;
+  z-index: 28 !important;
+  justify-content: flex-end;
+ }
+ #app.highways-ui[data-screen="weekly"] .ref-budget-ribbon,
+ #app.highways-ui[data-screen="projects"] .ref-budget-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 9px 14px;
+  margin: 0 0 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--glass-hero) 10%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--brand-primary) 28%, var(--border-subtle));
+  color: var(--text-secondary);
+  font-size: 12.5px;
+ }
+ html[data-ui-mode="dark"] #app.highways-ui .ref-budget-ribbon {
+  background: linear-gradient(90deg, rgba(11, 47, 50, 0.72), rgba(20, 32, 42, 0.9));
+  border-color: #2f5458;
+  color: #cbd5e1;
+ }
+ #app.highways-ui .ref-budget-ribbon strong { color: var(--brand-primary); font-weight: 700; }
+ html[data-ui-mode="dark"] #app.highways-ui .ref-budget-ribbon strong { color: var(--glass-accent); }
+
+ /* Weekly 6-card Filter Strip & Projects 4-card Budget Strip */
+ #app.highways-ui .weekly-bento-grid {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-bottom: 14px !important;
+ }
+ #app.highways-ui .weekly-bento-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  padding: 10px 12px !important;
+  min-height: 70px !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-align: left !important;
+  cursor: pointer;
+ }
+ #app.highways-ui .weekly-bento-card span { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+ #app.highways-ui .weekly-bento-card strong { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+ #app.highways-ui .weekly-bento-card small { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+ #app.highways-ui .registry-ribbon-host { margin-bottom: 14px; }
+ #app.highways-ui .budget-summary-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+ }
+ #app.highways-ui .budget-summary-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 2px !important;
+  padding: 10px 14px !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  text-align: left !important;
+  cursor: pointer;
+ }
+ #app.highways-ui .budget-summary-card > span:first-child { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+ #app.highways-ui .budget-summary-card strong { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+ #app.highways-ui .budget-summary-card .sub { font-size: 11px !important; }
+ #app.highways-ui .registry-panel-shell,
+ #app.highways-ui .weekly-table-panel,
+ #app.highways-ui .p301-register,
+ #app.highways-ui .archive-panel,
+ #app.highways-ui .audit-panel,
+ #app.highways-ui .quality-panel,
+ #app.highways-ui .basic-data {
+  padding: 16px 18px !important;
+  margin-bottom: 14px;
+ }
+ #app.highways-ui .registry-panel-shell .registry-panel {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+ }
+ #app.highways-ui .registry-control-tools,
+ #app.highways-ui .audit-toolbar,
+ #app.highways-ui .archive-toolbar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+  margin-bottom: 12px !important;
+ }
+ #app.highways-ui .registry-control-tools .search-field,
+ #app.highways-ui .audit-toolbar .search-field,
+ #app.highways-ui .archive-toolbar .search-field,
+ #app.highways-ui .p301-table-tools .search-field { flex: 1 1 240px; min-width: 200px; }
+ #app.highways-ui .registry-control-tools #registry-control-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+ #app.highways-ui .audit-filter-tabs,
+ #app.highways-ui .quality-filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+ #app.highways-ui .quality-mode-bar {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 12px 16px; margin-bottom: 14px;
+ }
+ #app.highways-ui .quality-kpis {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px;
+ }
+ #app.highways-ui .quality-kpi-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+ #app.highways-ui .quality-kpi-card span { font-size: 12px; color: var(--text-muted); }
+ #app.highways-ui .quality-kpi-card strong { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+ #app.highways-ui .quality-split-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+
+ /* Catalog Flat Reference Tabs */
+ #app.highways-ui[data-screen="catalog"] .catalog-tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 0 0 12px !important;
+  margin: 0 0 14px !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+ }
+ #app.highways-ui[data-screen="catalog"] .catalog-tabs button {
+  background: var(--bg-elevated) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 999px !important;
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+ }
+ #app.highways-ui[data-screen="catalog"] .catalog-tabs button.active {
+  background: linear-gradient(135deg, var(--btn-gold-from), var(--btn-gold-to)) !important;
+  color: var(--btn-gold-text) !important;
+  border-color: #d3ad60 !important;
+  font-weight: 700;
+ }
+ html[data-ui-mode="light"] #app.highways-ui[data-screen="catalog"] .catalog-tabs button.active {
+  background: var(--brand-primary) !important;
+  color: #ffffff !important;
+  border-color: var(--brand-primary) !important;
+ }
+ #app.highways-ui[data-screen="catalog"] #depreciation-reference { margin-left: auto; }
+ #app.highways-ui[data-screen="catalog"] .catalog-tabs .catalog-tab-ref {
+  background: transparent !important;
+  border-style: dashed !important;
+  color: var(--brand-primary) !important;
+ }
+ html[data-ui-mode="dark"] #app.highways-ui[data-screen="catalog"] .catalog-tabs .catalog-tab-ref { color: var(--glass-accent) !important; }
+
+ /* Settings Stack */
+ #app.highways-ui .settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 980px;
+ }
+ #app.highways-ui .settings-section,
+ #app.highways-ui .backup-settings { padding: 18px 20px !important; }
+ #app.highways-ui .settings-card-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
+
+ /* Compact Save Status Pill */
+ html body.highways-shell .save-status-bar {
+  margin: 6px clamp(12px, 2.2vw, 24px) -6px !important;
+  padding: 5px 12px !important;
+  font-size: 11.5px !important;
+  border-radius: 10px !important;
+  background: color-mix(in srgb, var(--bg-card) 85%, transparent) !important;
+  border: 1px solid var(--border-subtle) !important;
+ }
+
+ /* Asset History Straight-Line Highway Engineering Diagrams (ah-*) */
+ #app.highways-ui .ah-filter-card { padding: 14px 16px !important; margin-bottom: 14px; }
+ #app.highways-ui .ah-filters-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 12px;
+ }
+ #app.highways-ui .ah-filters-4 .field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: 0; }
+ #app.highways-ui .ah-filters-4 select { width: 100%; }
+ #app.highways-ui .ah-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+ }
+ #app.highways-ui .ah-kpi { padding: 13px 16px !important; display: flex; flex-direction: column; gap: 4px; }
+ #app.highways-ui .ah-kpi-label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+ #app.highways-ui .ah-kpi-val { font-size: clamp(18px, 1.8vw, 22px); font-weight: 700; color: var(--text-primary); line-height: 1.25; }
+ #app.highways-ui .ah-kpi-val small { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+ #app.highways-ui .ah-kpi-brand { color: var(--brand-primary) !important; }
+ html[data-ui-mode="dark"] #app.highways-ui .ah-kpi-brand { color: var(--glass-accent) !important; }
+ #app.highways-ui .ah-kpi-sub { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ #app.highways-ui .ah-diagram-card { padding: 16px 18px !important; margin-bottom: 14px; }
+ #app.highways-ui .ah-diagram-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 14px; margin-bottom: 10px; }
+ #app.highways-ui .ah-diagram-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+ #app.highways-ui .ah-diagram-head h2 small { font-weight: 500; font-size: 13px; color: var(--text-muted); }
+ #app.highways-ui .ah-zoom-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+ #app.highways-ui .ah-zoom-slider-group {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 10px;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+ }
+ #app.highways-ui #ah-zoom-slider { width: 96px !important; min-height: 0 !important; accent-color: var(--brand-primary); background: transparent !important; border: 0 !important; padding: 0 !important; }
+ #app.highways-ui .ah-zoom-step, #app.highways-ui .ah-pan-btn, #app.highways-ui .ah-preset {
+  border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-primary);
+  border-radius: 8px; min-height: 30px; padding: 3px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+ }
+ #app.highways-ui .ah-zoom-step, #app.highways-ui .ah-pan-btn { width: 30px; padding: 0; display: grid; place-items: center; }
+ #app.highways-ui .ah-preset.active { background: linear-gradient(135deg, var(--btn-gold-from), var(--btn-gold-to)) !important; color: var(--btn-gold-text) !important; border-color: #d3ad60 !important; }
+ #app.highways-ui .ah-zoom-presets, #app.highways-ui .ah-pan-group { display: inline-flex; gap: 4px; }
+ #app.highways-ui .ah-zoom-label { font-size: 12px; font-weight: 700; min-width: 34px; text-align: right; color: var(--text-secondary); }
+ #app.highways-ui .ah-legend-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  font-size: 11.5px; color: var(--text-secondary);
+  padding: 8px 12px; margin-bottom: 10px; border-radius: 10px;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+ }
+ #app.highways-ui .ah-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+ #app.highways-ui .ah-legend-item i { display: inline-block; width: 12px; height: 9px; border-radius: 2px; }
+ #app.highways-ui .ah-legend-item i.med-paint { background: repeating-linear-gradient(45deg, #262f3b, #262f3b 3px, #facc15 3px, #facc15 5px); }
+ #app.highways-ui .ah-legend-sep { opacity: 0.35; }
+ #app.highways-ui .ah-road-viewport {
+  overflow-x: auto; overflow-y: hidden;
+  border-radius: 12px; border: 1px solid var(--border-subtle);
+  padding: 6px; cursor: grab; user-select: none;
+ }
+ #app.highways-ui .ah-road-viewport.is-panning { cursor: grabbing; }
+ #app.highways-ui .ah-contract-overlay { cursor: pointer; transition: filter 0.14s ease; }
+ #app.highways-ui .ah-contract-overlay:hover rect, #app.highways-ui .ah-contract-overlay:focus-visible rect { filter: brightness(1.18); stroke-width: 2.2; }
+ #app.highways-ui .ah-disclosure-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
+ #app.highways-ui .ah-disclosure-btn { font-size: 12.5px; font-weight: 600; color: var(--brand-primary); background: transparent; border: 0; padding: 4px 2px; cursor: pointer; }
+ html[data-ui-mode="dark"] #app.highways-ui .ah-disclosure-btn { color: var(--glass-accent); }
+ #app.highways-ui .ah-subtable-wrap { margin-top: 10px; border: 1px solid var(--border-subtle); border-radius: 10px; }
+ #app.highways-ui .ah-km-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin-top: 10px; }
+ #app.highways-ui .ah-km-item { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); font-size: 12px; }
+ #app.highways-ui .ah-ledger-card { padding: 16px 18px !important; }
+ #app.highways-ui .ah-row-meta { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; line-height: 1.5; }
+ #app.highways-ui .ah-side-pill {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  background: var(--brand-soft); color: var(--brand-soft-text); border: 1px solid color-mix(in srgb, var(--brand-primary) 26%, transparent);
+ }
+
+ /* Surface Ledger Modal Editor */
+ #modal .ah-ledger-modal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+ #modal .ah-ledger-modal-head .hint { margin: 0; flex: 1 1 320px; }
+ #modal .ah-ledger-modal-scroll { max-height: 58vh; overflow: auto; border: 1px solid var(--border-subtle); border-radius: 12px; margin-bottom: 12px; }
+ #modal .ah-ledger-edit-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+ #modal .ah-ledger-edit-table th { position: sticky; top: 0; z-index: 2; background: var(--bg-elevated); color: var(--text-secondary); padding: 8px 5px; text-align: left; border-bottom: 1px solid var(--border-subtle); white-space: nowrap; font-size: 11.5px; }
+ #modal .ah-ledger-edit-table td { padding: 6px 5px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+ #modal .ah-ledger-edit-table input, #modal .ah-ledger-edit-table select { min-height: 29px; font-size: 11px; padding: 3px 5px; border-radius: 6px; max-width: 118px; }
+ #modal .ah-ledger-edit-table select[data-ledger-field$="medianType"] { max-width: 152px; }
+ #modal .ah-km-pair { display: flex; align-items: center; gap: 3px; min-width: 120px; }
+ #modal .ah-km-pair input { width: 54px; text-align: center; font-variant-numeric: tabular-nums; }
+ #modal .ah-lane-box { display: flex; flex-direction: column; gap: 4px; min-width: 108px; }
+ #modal .ah-lane-box > input[type="number"] { width: 52px; }
+ #modal .ah-lane-selects { display: flex; flex-wrap: wrap; gap: 3px; }
+ #modal .ah-lane-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 10.5px; color: var(--text-muted); }
+ #modal .ah-lane-chip select { padding: 1px 4px; min-height: 24px; font-size: 10.5px; max-width: 66px; }
+ #modal .ah-ledger-edit-table td.num small { display: block; margin-top: 2px; font-size: 10.5px; color: var(--text-muted); }
+ #modal .ah-ledger-modal-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+
  /* Legacy selector parity classes kept valid for CSS contract gates */
  .dash-kpi-card, .dash-insight-banner, .dash-skeleton-grid, .dash-skeleton-card, .dash-skeleton-pipeline, .dash-empty-card, .dash-error-card, .stage-divider, .dash-pipeline-divider { box-sizing: border-box; }
  .dash-skeleton-card, .dash-skeleton-pipeline { background: var(--bg-elevated); border-radius: 14px; min-height: 112px; }
@@ -6030,10 +6388,16 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  @media (max-width: 1100px) {
   #app.highways-ui .dash-kpis.v282-kpi-grid,
   #app.highways-ui .reference-metrics,
-  #app.highways-ui .dash-budget-overview { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #app.highways-ui .dash-budget-overview,
+  #app.highways-ui .ah-filters-4,
+  #app.highways-ui .ah-kpi-grid,
+  #app.highways-ui .budget-summary-grid,
+  #app.highways-ui .quality-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #app.highways-ui .weekly-bento-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   #app.highways-ui .premium-analytics,
   #app.highways-ui .dash-visual-grid,
-  #app.highways-ui .dash-table-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  #app.highways-ui .dash-table-grid,
+  #app.highways-ui .quality-split-grid { grid-template-columns: minmax(0, 1fr) !important; }
  }
  @media (max-width: 850px) {
   .executive-eyebrow #mobile-menu { display: grid !important; width: 36px; height: 36px; font-size: 17px; }
@@ -6058,10 +6422,38 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   html { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
   #app :is(input:not(.inline-name-input):not(.weekly-input), button, select, a, textarea, summary) { scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom)); }
   body.highways-shell { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
-  #app.highways-ui :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .input-ctrl, .btn, .btn-ghost, .btn-primary, .dash-create-btn, .pill-toggle, .tabs button),
+  #app.highways-ui :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .input-ctrl, .btn, .btn-ghost, .btn-primary, .dash-create-btn, .pill-toggle, .tabs button, .ah-preset, .ah-disclosure-btn, .text-link),
   #modal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .btn, .btn-primary) {
    min-height: 44px !important;
    font-size: 16px !important;
+  }
+  #app.highways-ui :is(.ah-zoom-step, .ah-pan-btn) {
+   min-width: 44px !important;
+   min-height: 44px !important;
+   width: 44px !important;
+   height: 44px !important;
+   font-size: 16px !important;
+  }
+  #app.highways-ui #ah-zoom-slider {
+   width: 110px !important;
+   min-height: 44px !important;
+   height: 44px !important;
+   font-size: 16px !important;
+  }
+  #app.highways-ui :is(.ah-preset, .ah-disclosure-btn) {
+   min-width: 44px !important;
+   min-height: 44px !important;
+   padding: 6px 12px !important;
+  }
+  #app.highways-ui[data-screen="assetHistory"] .operational-dock.ref-top-action-strip {
+   display: grid !important;
+   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+   gap: 8px !important;
+  }
+  #app.highways-ui[data-screen="assetHistory"] .operational-dock.ref-top-action-strip > :is(.btn, button, label, details),
+  #app.highways-ui[data-screen="assetHistory"] .operational-dock.ref-top-action-strip > details > summary {
+   width: 100% !important;
+   justify-content: center !important;
   }
   #app.highways-ui[data-screen="dashboard"] .dash-v25-filter > .search-field {
    height: auto !important;
@@ -6074,7 +6466,14 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui { padding: 12px 12px 24px !important; }
   #app.highways-ui .dash-kpis.v282-kpi-grid,
   #app.highways-ui .reference-metrics,
-  #app.highways-ui .dash-budget-overview { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
+  #app.highways-ui .dash-budget-overview,
+  #app.highways-ui .ah-kpi-grid,
+  #app.highways-ui .budget-summary-grid,
+  #app.highways-ui .weekly-bento-grid,
+  #app.highways-ui .quality-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
+  #app.highways-ui .ah-filters-4,
+  #app.highways-ui .quality-split-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 9px !important; }
+  #app.highways-ui .ah-diagram-card { overflow: hidden !important; min-width: 0 !important; }
   #app.highways-ui .budget-mini-card { padding: 12px !important; }
   #app.highways-ui .dash-v25-kpi-card.v282-kpi,
   #app.highways-ui .reference-metric { grid-template-columns: minmax(34px, 46px) minmax(0, 1fr) !important; padding: 11px !important; gap: 7px !important; min-height: 108px !important; }

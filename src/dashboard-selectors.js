@@ -14,12 +14,13 @@ export const DASHBOARD_VIEW_CONFIG=Object.freeze({pageSize:8,recentPageSize:2,pe
  */
 export function selectWeeklyReferenceMetrics(rows=[]){
  const count=rows.length,average=key=>count?rows.reduce((sum,x)=>sum+(Number(x.e?.[key])||0),0)/count:0;
+ const avgWeekly=average('weekly'),avgActual=average('actual'),avgPlan=average('plan');
  const confirmed=rows.filter(x=>x.e?.confirmed).length,paid=rows.filter(x=>x.e?.payment==='เบิกจ่ายแล้ว').length;
  return [
-  {tone:'green',label:'ผลงานเฉลี่ยสัปดาห์นี้',value:(average('weekly')>=0?'+':'')+average('weekly').toFixed(2)+'%',detail:'จากผลงานรายสัปดาห์ของสัญญาในรอบนี้'},
-  {tone:'blue',label:'ผลงานสะสมจริง',value:average('actual').toFixed(2)+'%',detail:'เป้าหมายแผนสะสม '+average('plan').toFixed(2)+'%'},
-  {tone:'amber',label:'ตรวจยืนยันความถูกต้อง',value:confirmed+' / '+count,detail:'เหลืออีก '+(count-confirmed)+' งานรอตรวจยืนยัน'},
-  {tone:'violet',label:'การเบิกจ่ายงวดงาน',value:paid+' สัญญา',detail:'เบิกจ่ายแล้วตามรายงานรอบนี้'}
+  {tone:'green',label:'ผลงานเฉลี่ยสัปดาห์นี้',value:(avgWeekly>=0?'+':'')+avgWeekly.toFixed(2)+'%',detail:'จากผลงานรายสัปดาห์ของสัญญาในรอบนี้',ratio:Math.min(100,Math.max(0,avgWeekly*5)),progress:Math.min(100,Math.max(0,avgWeekly*5))},
+  {tone:avgActual>=avgPlan?'blue':'amber',label:'ผลงานสะสมจริง',value:avgActual.toFixed(2)+'%',detail:'เป้าหมายแผนสะสม '+avgPlan.toFixed(2)+'%',ratio:Math.min(100,Math.max(0,avgActual)),progress:Math.min(100,Math.max(0,avgActual))},
+  {tone:'amber',label:'ตรวจยืนยันความถูกต้อง',value:confirmed+' / '+count,detail:'เหลืออีก '+(count-confirmed)+' งานรอตรวจยืนยัน',ratio:count?confirmed/count*100:0,progress:count?confirmed/count*100:0},
+  {tone:'violet',label:'การเบิกจ่ายงวดงาน',value:paid+' สัญญา',detail:'เบิกจ่ายแล้วตามรายงานรอบนี้',ratio:count?paid/count*100:0,progress:count?paid/count*100:0}
  ];
 }
 /** Project registry summary cards using canonical finance/progress/expiry owners.
@@ -29,11 +30,13 @@ export function selectWeeklyReferenceMetrics(rows=[]){
 export function selectRegistryReferenceMetrics(state,records=[]){
  const finance=financialSummary(records),finished=records.filter(r=>registryCurrent(state,r).physicalComplete||registryCurrent(state,r).currentPayment==='เบิกจ่ายแล้ว').length;
  const extended=records.filter(r=>(r.extensions||[]).some(x=>x.approved!==false&&Number(x.days)>0)).length;
+ const expiredCount=records.filter(r=>registryExpired(state,r)).length;
+ const disburseRatio=finance.contractValue>0?Math.min(100,finance.actualCost/finance.contractValue*100):0;
  return [
-  {tone:'forest',label:'วงเงินสัญญารวมทั้งหมด',value:(finance.contractValue/1000000).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+' ลบ.',detail:records.length+' สัญญาในขอบเขตที่เลือก'},
-  {tone:'green',label:'สัญญาที่แล้วเสร็จ / ส่งมอบ',value:finished+' สัญญา',detail:'คิดเป็น '+(records.length?finished/records.length*100:0).toFixed(1)+'% ของสัญญาทั้งหมด'},
-  {tone:'amber',label:'สัญญาที่ได้รับอนุมัติขยายเวลา',value:extended+' สัญญา',detail:'ตามบันทึกการขยายอายุสัญญา'},
-  {tone:'red',label:'สัญญาที่เลยกำหนดสิ้นสุด',value:records.filter(r=>registryExpired(state,r)).length+' สัญญา',detail:'ยังไม่แล้วเสร็จและยังไม่เบิกจ่ายครบ'}
+  {tone:'blue',label:'วงเงินสัญญารวมทั้งหมด',value:(finance.contractValue/1000000).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+' ลบ.',detail:records.length+' สัญญาในขอบเขตที่เลือก',ratio:disburseRatio},
+  {tone:'green',label:'สัญญาที่แล้วเสร็จ / ส่งมอบ',value:finished+' สัญญา',detail:'คิดเป็น '+(records.length?finished/records.length*100:0).toFixed(0)+'% ของสัญญาทั้งหมด',ratio:records.length?finished/records.length*100:0},
+  {tone:'amber',label:'สัญญาที่ได้รับอนุมัติขยายเวลา',value:extended+' สัญญา',detail:'ตามบันทึกการขยายอายุสัญญา',ratio:records.length?extended/records.length*100:0},
+  {tone:'red',label:'สัญญาที่เลยกำหนดสิ้นสุด',value:expiredCount+' สัญญา',detail:'ยังไม่แล้วเสร็จและยังไม่เบิกจ่ายครบ',ratio:records.length?expiredCount/records.length*100:0}
  ];
 }
 /** Map real highway segments to non-overlapping year lanes on a shared distance axis.
@@ -163,16 +166,16 @@ export function selectScopeBudgetSummary(state,records=[],rows=[]){
  * @returns {Array<object>} 4 executive KPI cards with live values and ratios.
  */
 export function selectP301ReferenceMetrics(items=[]){
- const total=items.length,withCost=items.filter(x=>Number.isFinite(x.data?.totalCost)&&x.data.totalCost>0);
- const totalAssetCost=withCost.reduce((sum,x)=>sum+Number(x.data.totalCost||0),0);
- const readyOrDone=items.filter(x=>['ready','done'].includes(p301WorkflowStatus(x.data))).length;
+ const total=items.length;
+ const readyCount=items.filter(x=>p301WorkflowStatus(x.data)==='ready').length;
  const doneCount=items.filter(x=>p301WorkflowStatus(x.data)==='done').length;
  const pendingCount=items.filter(x=>p301WorkflowStatus(x.data)==='pending').length;
+ const exemptCount=items.filter(x=>p301WorkflowStatus(x.data)==='exempt').length;
  return [
-  {tone:'forest',label:'มูลค่าทรัพย์สินทั้งหมด',value:formatMillionsTH(totalAssetCost),detail:withCost.length+' / '+total+' สัญญามียอดเบิกจ่ายแล้ว',ratio:total?withCost.length/total*100:0},
-  {tone:'green',label:'พร้อมจัดทำ / จัดทำแล้ว',value:readyOrDone+' สัญญา',detail:'จัดทำยืนยันแล้ว '+doneCount+' สัญญา',ratio:total?readyOrDone/total*100:0},
-  {tone:'amber',label:'รอคิดค่าเสื่อมราคา',value:pendingCount+' สัญญา',detail:'รอตรวจรับงานหรือรอยอดเบิกจ่ายจริง',ratio:total?pendingCount/total*100:0},
-  {tone:'blue',label:'อัตราความพร้อม พ.3-01',value:(total?readyOrDone/total*100:0).toFixed(1)+'%',detail:'จากสัญญาในกลุ่มงบและปีที่เลือก',ratio:total?readyOrDone/total*100:0}
+  {filterKey:'ready',tone:'blue',label:'พร้อมจัดทำ',value:String(readyCount),detail:'สัญญาพร้อมพิมพ์ พ.3-01',ratio:total?readyCount/total*100:0},
+  {filterKey:'done',tone:'green',label:'จัดทำแล้ว',value:String(doneCount),detail:'ยืนยันทะเบียนทรัพย์สินแล้ว',ratio:total?doneCount/total*100:0},
+  {filterKey:'pending',tone:'amber',label:'รอคิดค่าเสื่อม',value:String(pendingCount),detail:'รอวันตรวจรับหรือยอดเบิกจ่าย',ratio:total?pendingCount/total*100:0},
+  {filterKey:'exempt',tone:'slate',label:'รับรู้เป็นค่าใช้จ่าย',value:String(exemptCount),detail:'งานบำรุง/ซ่อมที่ไม่คิดค่าเสื่อม',ratio:total?exemptCount/total*100:0}
  ];
 }
 /** Project Highway Asset History KPI cards from live filtered asset rows. No writes.

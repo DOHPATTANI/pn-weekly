@@ -1,5 +1,32 @@
 # Decision log
 
+## 2026-12-08 — 100% 10-Page Light/Dark UX/UI Parity & Engineering Highway Asset History (v27.4.1)
+
+**Context**
+- User instructed exact visual and UX/UI alignment across all 10 application pages (`dashboard`, `weekly`, `projects`, `p301`, `assetHistory`, `reports`, `catalog`, `audit`, `quality`, `settings`) in both Light Mode and Dark Mode against the approved reference (`plannet_doh_(2).html`), while keeping 100% live Supabase/IndexedDB data, clean Path URLs, PWA offline/outbox behavior, and all interactive functionality.
+- In particular, `ประวัติทรัพย์สิน` (`assetHistory`) needed full interactive Department of Highways Straight-Line engineering diagrams, per-lane surface ledger management (`L1..Ln`/`R1..Rn`, 6 DOH medians, frontage roads, U-turns), `RoadNet CSV` import, zoom/pan/side filtering, and clickable SVG contract pills backed by live persisted state (`settings.surfaceLedgers`).
+
+**Decision**
+- **Pure DOH Highway Surface Ledger Helpers (`src/data-rules.js`, `src/registry-import.js`, `tests/dashboard-contract.mjs`):** Added immutable pure functions (`DOH_MEDIAN_TYPES`, `DOH_SURFACE_TYPES`, `DOH_ROAD_TYPES`, `parseKmText`, `fmtKmPlus`, `normalizeSurfaceToken`, `ensureLaneSurfaces`, `summarizeLaneSurfaces`, `highwayLedgerKey`, `inferSegmentDirectionSide`, `resolveAssetSurfaceSegments`, `parseRoadNetCSV`) plus `settings.surfaceLedgers` initialization in `normalizeState` and audit label `surfaceLedgers: 'บัญชีลักษณะผิวทาง'`.
+- **Interactive Asset History Engineering Screen & Modal (`src/pages/asset-history.js`, `src/operations.js`, `src/registry-dialogs.js`):** Rebuilt `assetHistory` with 4-column filters (`funding`, `year`, `highway`, `side`), 4 engineering KPIs, Straight-Line SVG canvas (KM stones, 100m ruler ticks, per-lane `AC.`/`Conc.`/`DST.`, 6 DOH medians, taper transitions, frontage slip-ramps with non-blocking pointer-events, U-turn loops, clickable contract pills `.ah-contract-pill`, admin strip, 1x–5x zoom & drag-pan), live `openSurfaceLedgerModal()` editor persisting to `state.settings.surfaceLedgers[ledgerKey]` via `mutate()`, `handleRoadNetCSVFile()` importer, and synchronous same-scope navigation render for mobile QA reliability.
+- **10-Page Light/Dark Token & Subpage Polish (`src/pages/*.js`, `src/dashboard-selectors.js`, `src/reference-layout.js`, `src/reference-shell.css`):** Aligned Light/Dark CSS variables (keeping deep emerald sidebar & gold primary CTAs while matching crisp `#ffffff` cards + `#047857` active tabs in Light Mode and dark `#131c24` cards + gold active tabs in Dark Mode), added `.v282-top-accent` KPI stripes, `.ref-budget-ribbon`, flat `.catalog-tabs`, single-row `.settings-stack`, and compact dark-themed table headers across all subpages and modals without altering `.main-report`, `.p301-accessible`, or `supabase/schema.sql`.
+
+**Files**
+- `src/data-rules.js`, `src/registry-import.js`, `src/dashboard-selectors.js`, `src/reference-layout.js`, `src/pages/*.js`, `src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css`, `app.js`, `styles.css`, `tests/dashboard-contract.mjs`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Validation (Local, 2026-12-08)**
+- `node tools.mjs source && npm run build && node tools.mjs verify-source && node tools.mjs verify-schema`: passed.
+- `node tests/p301-export-dto.mjs`, `node tests/ui-layout-contract.mjs`, `node tests/sidebar-interactions.mjs`: all passed.
+- `node --test tests/dashboard-contract.mjs tests/agent-workflow.mjs`: 17/17 passed.
+- `npm test`: 171/171 runtime tests + all unit suites passed.
+- `npm run qa:audit` (`1500px`, `375px`): passed (`errors: []`).
+- `npm run qa` (`1500px`, `900px`, `640px`, `375px`): passed (`errors: []`).
+
+**Rollback**
+- Revert this commit and regenerate runtime bundles via `node tools.mjs source && npm run build`. No SQL migration was added (`settings.surfaceLedgers` stores inside existing `pn2_workspaces.document->'settings'`).
+
+---
+
 ## 2026-12-07 — Clean Path URL Router, Page Modularization, PWA Mobile App Shell & Live-Data Executive UI Alignment (v27.4)
 
 **Context**
