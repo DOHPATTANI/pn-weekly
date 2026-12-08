@@ -1,6 +1,7 @@
 {
   "app.js": [
     "src/runtime-controls.js",
+    "src/theme-system.js",
     "src/sidebar.js",
     "src/data-rules.js",
     "src/executive-reports.js",
@@ -37,6 +38,7 @@
     "src/tailwind.generated.css",
     "src/cascade-06.css",
     "src/highways-ui.css",
+    "src/theme-tokens.css",
     "src/reference-shell.css"
   ]
 }
