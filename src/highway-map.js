@@ -159,7 +159,8 @@ export function mountHighwayMap(container, options = {}) {
   features = [],
   selectedSectionId = null,
   onSelectSection = null,
-  fallbackContainer = null
+  fallbackContainer = null,
+  constructionOverlays = []
  } = options;
 
  const handle = {
@@ -172,6 +173,8 @@ export function mountHighwayMap(container, options = {}) {
   currentMode: null,
   layerMode,
   overlays: [],
+  constructionOverlays,
+  constructionPopup: null,
   features: Array.isArray(features) ? features : [],
   selectedSectionId,
   onSelectSection,
@@ -222,6 +225,18 @@ export function mountHighwayMap(container, options = {}) {
      map.zoom?.(Number(handle.zoom) || 10, true);
     } catch {}
     map.Event?.bind?.('overlayClick', ov => {
+     if (ov?._constructionCard) {
+      if (!longdo.Popup) return;
+      const { position, title, detail } = ov._constructionCard;
+      if (handle.constructionPopup) {
+       map.Overlays.remove(handle.constructionPopup);
+       handle.overlays = handle.overlays.filter(item => item !== handle.constructionPopup);
+      }
+      handle.constructionPopup = new longdo.Popup(position, { title, detail });
+      map.Overlays.add(handle.constructionPopup);
+      handle.overlays.push(handle.constructionPopup);
+      return;
+     }
      const id = ov?._sectionId;
      if (id && typeof handle.onSelectSection === 'function') {
       handle.onSelectSection(id);
@@ -309,6 +324,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
   }
  } catch {}
  handle.overlays = [];
+ handle.constructionPopup = null;
 
  const activeMode = handle.layerMode || 'sections';
  const pinBgDefault = resolveMapTokenColor(handle.container, '--primary', '#0f766e');
@@ -367,6 +383,32 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
     endMarker._sectionId = item.id;
     handle.map.Overlays.add(endMarker);
     handle.overlays.push(endMarker);
+   }
+  }
+ }
+
+ if (activeMode === 'sections' && handle.constructionOverlays.length) {
+  const visibleSectionIds = new Set(withGeom.map(feature => String(feature.id)));
+  const constructionColor = resolveMapTokenColor(handle.container, '--warn', '#b45309');
+  for (const work of handle.constructionOverlays) {
+   if (!visibleSectionIds.has(work.referenceSectionId)) continue;
+   const card = document.createElement('div');
+   for (const line of [
+    work.title,
+    `ทล. ${work.routeCode} ตอน ${work.sectionCode} · กม. ${work.kmStartLabel} ถึง ${work.kmEndLabel}`,
+    `ปีงบประมาณ ${work.year} · ${work.fundingLabel}`
+   ]) if (line) {
+    const row = document.createElement('p');
+    row.textContent = line;
+    card.append(row);
+   }
+   const label = document.createElement('span');
+   label.textContent = `พื้นที่ก่อสร้าง · ${work.contract}`;
+   for (const pts of geojsonToLongdoLines(work.referenceGeom)) {
+    const workLine = new longdo.Polyline(pts, {lineWidth: 7, lineColor: constructionColor, lineStyle: longdo.LineStyle?.Dashed ?? longdo.LineStyle?.Solid});
+    workLine._constructionCard = { position: pts[Math.floor(pts.length / 2)], title: label.innerHTML, detail: card.outerHTML };
+    handle.map.Overlays.add(workLine);
+    handle.overlays.push(workLine);
    }
   }
  }
