@@ -5955,6 +5955,13 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  }
 
  /* Subpage Tables, Operational Controls & Settings Theme Card */
+ html body.highways-shell #app.highways-ui :is(.register-summary, .registry-bento-summary, .weekly-summary) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 0 14px !important;
+ }
  html body.highways-shell #app.highways-ui .operational-table th,
  html body.highways-shell #app.highways-ui table.operational-table thead th,
  html body.highways-shell #app.highways-ui .table-scroll > table:not(.main-report):not(.p301-accessible) thead th,
@@ -5963,6 +5970,33 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   background: var(--bg-elevated) !important;
   color: var(--text-secondary) !important;
   border-bottom: 1px solid var(--border-subtle) !important;
+ }
+ html body.highways-shell #modal table {
+  background: transparent !important;
+  color: var(--text-primary) !important;
+ }
+ html body.highways-shell #modal table tbody tr {
+  background: transparent !important;
+ }
+ html body.highways-shell #modal table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--bg-elevated) 38%, transparent) !important;
+ }
+ html body.highways-shell #modal table tbody :is(tr.source-group, tr.source-group th, th) {
+  background: var(--bg-elevated) !important;
+  color: var(--glass-accent) !important;
+  border-color: var(--border-subtle) !important;
+ }
+ html[data-ui-mode="light"] body.highways-shell #modal table tbody :is(tr.source-group, tr.source-group th, th) {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+ }
+ html body.highways-shell #modal .depreciation-reference-table details summary {
+  color: var(--text-secondary) !important;
+  cursor: pointer;
+ }
+ html body.highways-shell #app.highways-ui [data-registry-row]:hover,
+ html body.highways-shell #app.highways-ui [data-registry-row]:hover td {
+  background: color-mix(in srgb, var(--bg-elevated) 45%, transparent) !important;
  }
  html body.highways-shell #app.highways-ui .operational-table td,
  html body.highways-shell #app.highways-ui .table-scroll > table:not(.main-report):not(.p301-accessible) tbody td,
@@ -6260,12 +6294,17 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   border-color: var(--brand-primary) !important;
  }
  #app.highways-ui[data-screen="catalog"] #depreciation-reference { margin-left: auto; }
- #app.highways-ui[data-screen="catalog"] .catalog-tabs .catalog-tab-ref {
-  background: transparent !important;
-  border-style: dashed !important;
+ #app.highways-ui[data-screen="catalog"] .catalog-tabs :is(.catalog-tab-ref, #depreciation-reference, #work-catalog-reference) {
+  background: rgba(4, 120, 87, 0.06) !important;
+  border: 1px dashed var(--brand-primary) !important;
   color: var(--brand-primary) !important;
+  border-radius: 999px !important;
  }
- html[data-ui-mode="dark"] #app.highways-ui[data-screen="catalog"] .catalog-tabs .catalog-tab-ref { color: var(--glass-accent) !important; }
+ html[data-ui-mode="dark"] #app.highways-ui[data-screen="catalog"] .catalog-tabs :is(.catalog-tab-ref, #depreciation-reference, #work-catalog-reference) {
+  background: rgba(214, 183, 107, 0.1) !important;
+  border-color: color-mix(in srgb, var(--glass-accent) 48%, transparent) !important;
+  color: var(--glass-accent) !important;
+ }
 
  /* Settings Stack */
  #app.highways-ui .settings-stack {
@@ -6463,7 +6502,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets { min-height: 44px !important; }
   header#executiveHeader.executive-header { margin: 10px 12px 0; padding: 14px 54px 16px 14px; border-radius: 14px !important; }
   .executive-controls select { min-height: 44px !important; font-size: 12.5px !important; }
-  #app.highways-ui { padding: 12px 12px 24px !important; }
+  #app.highways-ui { padding: 12px 12px calc(108px + env(safe-area-inset-bottom)) !important; }
   #app.highways-ui .dash-kpis.v282-kpi-grid,
   #app.highways-ui .reference-metrics,
   #app.highways-ui .dash-budget-overview,
@@ -6486,7 +6525,13 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui .work-type-split { grid-template-columns: 1fr !important; justify-items: center; }
   #app.highways-ui .work-type-bars { width: 100%; }
   #app.highways-ui[data-screen="dashboard"] .dash-reference-tools-panel { grid-template-columns: 1fr; right: auto; left: 0; }
-  #executiveTheme { right: 14px; bottom: calc(78px + env(safe-area-inset-bottom)); }
+  #executiveTheme {
+   right: 14px !important;
+   bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+   width: 42px !important;
+   height: 42px !important;
+   z-index: 55 !important;
+  }
   nav#mobile-bottom-nav.mobile-dock {
    position: fixed !important;
    display: grid !important;
@@ -6495,7 +6540,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
    left: 0;
    right: 0;
    z-index: 50;
-   padding: 6px 5px calc(7px + env(safe-area-inset-bottom));
+   padding: 5px 4px calc(6px + env(safe-area-inset-bottom));
    background: #071f25f5 !important;
    border-top: 1px solid #9c824f !important;
    backdrop-filter: blur(20px);
@@ -6503,13 +6548,17 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
    color: #a7c3c8 !important;
   }
   nav#mobile-bottom-nav.mobile-dock button {
-   min-height: 52px;
+   min-height: 48px;
+   width: 100%;
+   padding: 4px 2px;
    display: flex;
    flex-direction: column;
    align-items: center;
    justify-content: center;
-   gap: 3px;
-   font-size: 10px;
+   gap: 2px;
+   font-size: 9.5px;
+   line-height: 1.15;
+   white-space: nowrap;
    border: 0;
    background: transparent;
    color: inherit;
