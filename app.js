@@ -6342,20 +6342,34 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
  if (activeMode === 'sections' && handle.constructionOverlays.length) {
   const visibleSectionIds = new Set(withGeom.map(feature => String(feature.id)));
   const constructionColor = resolveMapTokenColor(handle.container, '--warn', '#b45309');
+  const groups = new Map();
   for (const work of handle.constructionOverlays) {
    if (!visibleSectionIds.has(work.referenceSectionId)) continue;
+   const key = JSON.stringify([work.referenceSectionId, ...[work.kmStartLabel,work.kmEndLabel].sort()]);
+   if (!groups.has(key)) groups.set(key, []);
+   groups.get(key).push(work);
+  }
+  for (const works of groups.values()) {
+   const work = works[0];
    const card = document.createElement('div');
-   for (const line of [
-    work.title,
-    `ทล. ${work.routeCode} ตอน ${work.sectionCode} · กม. ${work.kmStartLabel} ถึง ${work.kmEndLabel}`,
-    `ปีงบประมาณ ${work.year} · ${work.fundingLabel}`
-   ]) if (line) {
-    const row = document.createElement('p');
-    row.textContent = line;
-    card.append(row);
+   for (const item of works) {
+    const summary = document.createElement('section');
+    const contract = document.createElement('strong');
+    contract.textContent = item.contract;
+    summary.append(contract);
+    for (const line of [
+     item.title,
+     `ทล. ${item.routeCode} ตอน ${item.sectionCode} · กม. ${item.kmStartLabel} ถึง ${item.kmEndLabel}`,
+     `ปีงบประมาณ ${item.year} · ${item.fundingLabel}`
+    ]) if (line) {
+     const row = document.createElement('p');
+     row.textContent = line;
+     summary.append(row);
+    }
+    card.append(summary);
    }
    const label = document.createElement('span');
-   label.textContent = `พื้นที่ก่อสร้าง · ${work.contract}`;
+   label.textContent = works.length === 1 ? `พื้นที่ก่อสร้าง · ${work.contract}` : `พื้นที่ก่อสร้าง · ${works.length} สัญญา`;
    const lineParts = geojsonToLongdoLines(work.referenceGeom);
    const position = constructionLineMidpoint(lineParts);
    if (!position) continue;
