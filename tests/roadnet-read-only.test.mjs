@@ -78,3 +78,16 @@ test('read-only registry renders all safe tabs but not import or mutation contro
  }
  assert.match(src, /function ensureHighwayRegistrySeed\(forceSynthetic=false\)\{\n if\(PN_ROADNET_READ_ONLY\)/);
 });
+
+test('Roadnet binds without read-only import controls and preserves both normal buttons', () => {
+ function verify(src,assert){
+  const start=src.indexOf('function bindHighways(){'), end=src.indexOf('\nasync function p301DefaultsDialog(',start);
+  assert.ok(start>=0&&end>start);
+  const bind=new Function('view','highwayState','highwayMapHandle','destroyHighwayMap','ensureHighwayRegistrySeed','$','$$','PN_ROADNET_READ_ONLY','render',src.slice(start,end)+'\nbindHighways();');
+  const run=(readOnly,buttons)=>{const s={loaded:true,tab:'search',auditDrawer:{open:false},importState:{}};bind('highways',s,null,()=>{},()=>{},()=>null,sel=>sel==='[data-hw-go-import]'?buttons:[],readOnly,()=>{});return s;};
+  assert.equal(run(true,[]).tab,'search');
+  const first={dataset:{hwGoImport:'registry_bundle'}},second={dataset:{hwGoImport:'pavement_xml'}};
+  const state=run(false,[first,second]);first.onclick();assert.equal(state.tab,'import');assert.equal(state.importState.kind,'registry_bundle');second.onclick();assert.equal(state.importState.kind,'pavement_xml');
+ }
+ verify(src, assert);
+});
