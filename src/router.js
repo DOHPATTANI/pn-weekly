@@ -7,6 +7,7 @@ export const ROUTE_SLUGS = Object.freeze({
  projects: 'projects',
  p301: 'p301',
  assetHistory: 'asset-history',
+ highways: 'highways',
  reports: 'reports',
  catalog: 'catalog',
  audit: 'audit',

@@ -25,6 +25,11 @@
     "src/pages/audit.js",
     "src/pages/settings.js",
     "src/pages/quality.js",
+    "src/highway-rules.js",
+    "src/highway-import.js",
+    "src/highway-selectors.js",
+    "src/highway-map.js",
+    "src/pages/highways.js",
     "src/operations.js",
     "src/registry-dialogs.js"
   ],

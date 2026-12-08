@@ -1,0 +1,439 @@
+// Longdo Map v3 adapter for Phase 1 Highway Registry (/highways).
+// Follows longdo-map-js conventions: lazy-loaded SDK, explicit HTML marker sizing
+// without root position/margin, overlayClick binding, theme reaction, and offline/no-geometry fallback.
+
+const LONGDO_FALLBACK_TEXT = 'ไม่พบแนวเส้น GeoJSON หรือแผนที่ออฟไลน์ — แสดงตารางข้อมูลต่อเนื่อง';
+let longdoLoadPromise = null;
+let longdoLoadedKey = '';
+
+function unwrapLineGeometry(raw) {
+ if (!raw || typeof raw !== 'object') return null;
+ if (raw.type === 'Feature' && raw.geometry) return unwrapLineGeometry(raw.geometry);
+ if (raw.type === 'LineString' && Array.isArray(raw.coordinates)) {
+  return [raw.coordinates];
+ }
+ if (raw.type === 'MultiLineString' && Array.isArray(raw.coordinates)) {
+  return raw.coordinates;
+ }
+ return null;
+}
+
+function geojsonToLongdoLines(geom) {
+ const rings = unwrapLineGeometry(geom);
+ if (!rings) return [];
+ return rings
+  .map(line => (Array.isArray(line) ? line : [])
+   .filter(pt => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1])))
+   .map(pt => ({ lon: Number(pt[0]), lat: Number(pt[1]) })))
+  .filter(line => line.length >= 2);
+}
+
+function highwayPinHtml(label, bgColor, borderColor, size = 28) {
+ const safeLabel = typeof esc === 'function' ? esc(label) : String(label || '').replace(/[<>&"]/g, '');
+ return (
+  `<div style="width:${size}px;height:${size}px">` +
+   `<div style="position:relative;width:${size}px;height:${size}px;cursor:pointer;display:flex;align-items:center;justify-content:center;` +
+   `border-radius:999px;background:${bgColor};color:#ffffff;border:2px solid ${borderColor};` +
+   `font-size:11px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.38)">${safeLabel}</div>` +
+  `</div>`
+ );
+}
+
+function renderMapFallbackBox(target, reason, detail = '') {
+ if (!target) return;
+ const escapeText = typeof esc === 'function' ? esc : v => String(v ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+ target.hidden = false;
+ target.innerHTML = `<div class="hw-fallback-box" role="status" aria-live="polite">`
+  + `<div class="hw-fallback-icon" aria-hidden="true">🗺</div>`
+  + `<strong>${escapeText(reason || LONGDO_FALLBACK_TEXT)}</strong>`
+  + (detail ? `<p class="sub">${escapeText(detail)}</p>` : '')
+  + `</div>`;
+}
+
+function hideMapFallbackBox(target) {
+ if (!target) return;
+ target.hidden = true;
+ target.innerHTML = '';
+}
+
+export function loadLongdoMapSdk(apiKey, { timeoutMs = 6000 } = {}) {
+ if (typeof window === 'undefined' || typeof document === 'undefined') {
+  return Promise.reject(Error('ไม่สามารถโหลดแผนที่ได้ในสภาพแวดล้อมที่ไม่ใช่เบราว์เซอร์'));
+ }
+ if (window.longdo?.Map) return Promise.resolve(window.longdo);
+ const key = String(apiKey || '').trim();
+ if (!key) return Promise.reject(Error('ยังไม่ได้กำหนด Longdo Map API Key'));
+ if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  return Promise.reject(Error('อุปกรณ์อยู่ในโหมดออฟไลน์'));
+ }
+ if (longdoLoadPromise && longdoLoadedKey === key) return longdoLoadPromise;
+ longdoLoadedKey = key;
+ longdoLoadPromise = new Promise((resolve, reject) => {
+  const existing = document.querySelector('script[data-longdo-map-sdk="true"]');
+  let settled = false;
+  const finish = (ok, val) => {
+   if (settled) return;
+   settled = true;
+   clearTimeout(timer);
+   if (ok) resolve(val);
+   else {
+    longdoLoadPromise = null;
+    reject(val);
+   }
+  };
+  const timer = setTimeout(() => finish(false, Error('โหลด Longdo Map เกินเวลาที่กำหนด')), timeoutMs);
+  if (existing) {
+   if (window.longdo?.Map) {
+    finish(true, window.longdo);
+    return;
+   }
+   existing.addEventListener('load', () => {
+    if (window.longdo?.Map) finish(true, window.longdo);
+    else finish(false, Error('Longdo Map SDK ไม่พร้อมใช้งาน'));
+   }, { once: true });
+   existing.addEventListener('error', () => finish(false, Error('ไม่สามารถโหลดสคริปต์ Longdo Map')), { once: true });
+   return;
+  }
+  const script = document.createElement('script');
+  script.src = `https://api.longdo.com/map3/?key=${encodeURIComponent(key)}`;
+  script.async = true;
+  script.dataset.longdoMapSdk = 'true';
+  script.onload = () => {
+   if (window.longdo?.Map) finish(true, window.longdo);
+   else finish(false, Error('Longdo Map SDK โหลดไม่สมบูรณ์'));
+  };
+  script.onerror = () => finish(false, Error('ไม่สามารถเชื่อมต่อ Longdo Map API'));
+  document.head.appendChild(script);
+ });
+ return longdoLoadPromise;
+}
+
+function resolveMapTokenColor(el, tokenVar, fallback) {
+ if (!tokenVar || typeof getComputedStyle !== 'function' || typeof document === 'undefined') return fallback;
+ try {
+  const target = el && el.isConnected ? el : document.documentElement;
+  const val = getComputedStyle(target).getPropertyValue(tokenVar).trim();
+  if (val) return val;
+ } catch {}
+ return fallback;
+}
+
+function featureGeometryOf(item) {
+ return item?.referenceGeom || item?.reference_geom || item?.geometry || item?.geom || null;
+}
+
+function resolveFeatureStroke(handle, item) {
+ const mode = handle.layerMode || 'sections';
+ const accentHex = resolveMapTokenColor(handle.container, '--hero-accent', '#e5c27b');
+ if (mode === 'pavement') {
+  const color = resolveMapTokenColor(handle.container, item.surfaceTokenVar || '--hw-surf-other-fg', item.surfaceFallbackHex || '#0f766e');
+  const title = `ทล. ${item.routeCode || ''} ตอน ${item.sectionCode || ''} · ${item.surfaceType || 'ผิวทาง'}`.trim();
+  const detail = `${item.kmStartLabel || ''} – ${item.kmEndLabel || ''} · ปี ${item.surveyYear || '–'} · ${item.sideLabel || ''}${item.widthM != null ? ` (${item.widthM} ม.)` : ''}`;
+  return { color, accentHex, width: item.selected ? 5 : 4, title, detail };
+ }
+ if (mode === 'row') {
+  const fallback = item.side === 'left' ? '#1d4ed8' : item.side === 'right' ? '#b45309' : '#0f766e';
+  const color = resolveMapTokenColor(handle.container, item.colorTokenVar || '--hw-row-both-fg', fallback);
+  const w = Math.min(8, Math.max(4, Math.round((Number(item.maxRowWidthM) || 20) / 6)));
+  const title = `ทล. ${item.routeCode || ''} ตอน ${item.sectionCode || ''} · เขตทาง (${item.sideLabel || item.side || ''})`.trim();
+  const detail = `${item.kmStartLabel || ''} – ${item.kmEndLabel || ''} · ซ้าย ${item.rowWidthLeftM ?? '–'} ม. / ขวา ${item.rowWidthRightM ?? '–'} ม.${item.legalReference ? ' · ' + item.legalReference : ''}`;
+  return { color, accentHex, width: item.selected ? Math.max(6, w) : w, title, detail };
+ }
+ const baseColor = resolveMapTokenColor(handle.container, '--primary', '#0f766e');
+ return {
+  color: item.selected ? accentHex : baseColor,
+  accentHex,
+  width: item.selected ? 6 : 4,
+  title: `ทล. ${item.routeCode || ''} ตอน ${item.sectionCode || ''}`.trim(),
+  detail: `${item.sectionName || ''} (${item.kmStartLabel || ''} – ${item.kmEndLabel || ''})`
+ };
+}
+
+export function mountHighwayMap(container, options = {}) {
+ if (!container) return null;
+ const {
+  apiKey = '',
+  center = { lon: 101.2508, lat: 6.8691 },
+  zoom = 10,
+  layerMode = 'sections',
+  features = [],
+  selectedSectionId = null,
+  onSelectSection = null,
+  fallbackContainer = null
+ } = options;
+
+ const handle = {
+  container,
+  fallbackContainer,
+  map: null,
+  ready: false,
+  destroyed: false,
+  offline: false,
+  currentMode: null,
+  layerMode,
+  overlays: [],
+  features: Array.isArray(features) ? features : [],
+  selectedSectionId,
+  onSelectSection,
+  center,
+  zoom
+ };
+
+ const effectiveMode = typeof resolveUiMode === 'function' ? resolveUiMode() : 'light';
+ handle.currentMode = effectiveMode;
+
+ const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+ if (isOffline || !String(apiKey || '').trim()) {
+  handle.offline = true;
+  renderMapFallbackBox(
+   fallbackContainer || container,
+   LONGDO_FALLBACK_TEXT,
+   isOffline ? 'ขณะนี้อยู่ในโหมดออฟไลน์ · ข้อมูลตารางและฟังก์ชันทะเบียนสายทางใช้งานได้ตามปกติ' : 'ยังไม่ได้ตั้งค่า Longdo Map API Key'
+  );
+  return handle;
+ }
+
+ if (fallbackContainer) {
+  renderMapFallbackBox(fallbackContainer, 'กำลังโหลดแผนที่ Longdo Map…', 'ตารางข้อมูลด้านข้างพร้อมใช้งานทันที');
+ }
+
+ loadLongdoMapSdk(apiKey)
+  .then(longdo => {
+   if (handle.destroyed || !container.isConnected) return;
+   const mode = typeof resolveUiMode === 'function' ? resolveUiMode() : 'light';
+   handle.currentMode = mode;
+   const baseLayer = mode === 'dark'
+    ? (longdo.Layers?.NIGHT || longdo.Layers?.DARK || longdo.Layers?.NORMAL)
+    : (longdo.Layers?.LIGHT || longdo.Layers?.NORMAL);
+   const uiPreset = longdo.UiComponent?.MobileWithFullLayerSelector || longdo.UiComponent?.Mobile || longdo.UiComponent?.Full;
+   container.innerHTML = '';
+   const map = new longdo.Map({
+    placeholder: container,
+    layer: baseLayer ? [baseLayer] : undefined,
+    ui: uiPreset
+   });
+   handle.map = map;
+   map.Event?.bind?.('ready', () => {
+    if (handle.destroyed) return;
+    handle.ready = true;
+    try {
+     map.zoomRange?.({ min: 5, max: 20 });
+     map.location?.({ lon: Number(handle.center?.lon) || 101.2508, lat: Number(handle.center?.lat) || 6.8691 }, true);
+     map.zoom?.(Number(handle.zoom) || 10, true);
+    } catch {}
+    map.Event?.bind?.('overlayClick', ov => {
+     const id = ov?._sectionId;
+     if (id && typeof handle.onSelectSection === 'function') {
+      handle.onSelectSection(id);
+     }
+    });
+    updateHighwayMap(handle, {
+     layerMode: handle.layerMode,
+     features: handle.features,
+     selectedSectionId: handle.selectedSectionId,
+     onSelectSection: handle.onSelectSection
+    });
+    if (handle.selectedSectionId) {
+     const chosen = handle.features.find(f => f.id === handle.selectedSectionId);
+     if (chosen) zoomToHighwaySection(handle, chosen);
+    }
+   });
+   if (typeof MutationObserver === 'function') {
+    handle.themeObserver = new MutationObserver(() => {
+     if (!handle.destroyed) updateHighwayMap(handle);
+    });
+    handle.themeObserver.observe(document.documentElement, {
+     attributes: true,
+     attributeFilter: ['data-ui-effective-mode', 'data-ui-theme']
+    });
+   }
+  })
+  .catch(() => {
+   if (handle.destroyed) return;
+   handle.offline = true;
+   renderMapFallbackBox(
+    fallbackContainer || container,
+    LONGDO_FALLBACK_TEXT,
+    'ไม่สามารถโหลด Longdo Map API ได้ในขณะนี้ · ใช้งานตารางและตัวกรองได้ต่อเนื่อง'
+   );
+  });
+
+ return handle;
+}
+
+export function updateHighwayMap(handle, { layerMode, features, selectedSectionId, onSelectSection } = {}) {
+ if (!handle || handle.destroyed) return;
+ if (layerMode) handle.layerMode = layerMode;
+ if (Array.isArray(features)) handle.features = features;
+ if (selectedSectionId !== undefined) handle.selectedSectionId = selectedSectionId;
+ if (typeof onSelectSection === 'function') handle.onSelectSection = onSelectSection;
+
+ const list = handle.features || [];
+ const withGeom = list.filter(f => {
+  const geom = featureGeometryOf(f);
+  return Boolean(geom && geojsonToLongdoLines(geom).length);
+ });
+ const selected = list.find(f => f.id === handle.selectedSectionId) || null;
+ const selectedHasGeom = Boolean(selected && geojsonToLongdoLines(featureGeometryOf(selected)).length);
+
+ const fallbackTarget = handle.fallbackContainer || (!handle.map ? handle.container : null);
+ if (handle.offline || !handle.map) {
+  renderMapFallbackBox(
+   fallbackTarget,
+   LONGDO_FALLBACK_TEXT,
+   selected && !selectedHasGeom
+    ? `รายการ ${selected.routeCode || ''} / ${selected.sectionCode || ''} ยังไม่มีข้อมูลแนวเส้น GeoJSON`
+    : `พบ ${list.length} รายการ (มีแนวเส้น ${withGeom.length} รายการ)`
+  );
+  return;
+ }
+
+ if (!handle.ready || typeof window === 'undefined' || !window.longdo) return;
+ const longdo = window.longdo;
+
+ // Sync Longdo base layer with current effective theme mode
+ const mode = typeof resolveUiMode === 'function' ? resolveUiMode() : 'light';
+ if (mode !== handle.currentMode) {
+  handle.currentMode = mode;
+  const nextLayer = mode === 'dark'
+   ? (longdo.Layers?.NIGHT || longdo.Layers?.DARK || longdo.Layers?.NORMAL)
+   : (longdo.Layers?.LIGHT || longdo.Layers?.NORMAL);
+  if (nextLayer) {
+   try { handle.map.Layers?.setBase?.(nextLayer); } catch {}
+  }
+ }
+
+ try {
+  for (const ov of handle.overlays) {
+   handle.map.Overlays?.remove?.(ov);
+  }
+ } catch {}
+ handle.overlays = [];
+
+ const activeMode = handle.layerMode || 'sections';
+ const pinBgDefault = resolveMapTokenColor(handle.container, '--primary', '#0f766e');
+ const pinBgSelected = resolveMapTokenColor(handle.container, '--accent', '#b45309');
+
+ for (const item of withGeom) {
+  const isSelected = item.id === handle.selectedSectionId;
+  const stroke = resolveFeatureStroke(handle, { ...item, selected: isSelected });
+  const lines = geojsonToLongdoLines(featureGeometryOf(item));
+  for (const pts of lines) {
+   if (isSelected && activeMode !== 'sections') {
+    const halo = new longdo.Polyline(pts, {
+     lineWidth: stroke.width + 5,
+     lineColor: stroke.accentHex,
+     lineStyle: longdo.LineStyle?.Solid
+    });
+    halo._sectionId = item.id;
+    handle.map.Overlays.add(halo);
+    handle.overlays.push(halo);
+   }
+   const poly = new longdo.Polyline(pts, {
+    title: stroke.title,
+    detail: stroke.detail,
+    lineWidth: stroke.width,
+    lineColor: stroke.color,
+    lineStyle: longdo.LineStyle?.Solid
+   });
+   poly._sectionId = item.id;
+   handle.map.Overlays.add(poly);
+   handle.overlays.push(poly);
+  }
+
+  // Add start/end markers for selected item (or all items when compact <= 15)
+  if (isSelected || withGeom.length <= 15) {
+   const firstPt = lines[0]?.[0];
+   const lastLine = lines[lines.length - 1];
+   const lastPt = lastLine?.[lastLine.length - 1];
+   const pinBg = isSelected ? pinBgSelected : (activeMode === 'sections' ? pinBgDefault : stroke.color);
+   const pinBorder = isSelected ? '#fef3c7' : '#ffffff';
+   if (firstPt) {
+    const startMarker = new longdo.Marker(firstPt, {
+     icon: { html: highwayPinHtml('เริ่ม', pinBg, pinBorder, isSelected ? 30 : 24), offset: { x: 0, y: 0 } },
+     title: `เริ่มต้น ${stroke.title}`,
+     detail: item.kmStartLabel || ''
+    });
+    startMarker._sectionId = item.id;
+    handle.map.Overlays.add(startMarker);
+    handle.overlays.push(startMarker);
+   }
+   if (lastPt && (lastPt.lon !== firstPt?.lon || lastPt.lat !== firstPt?.lat)) {
+    const endMarker = new longdo.Marker(lastPt, {
+     icon: { html: highwayPinHtml('จบ', isSelected ? pinBgDefault : '#334155', pinBorder, isSelected ? 30 : 24), offset: { x: 0, y: 0 } },
+     title: `สิ้นสุด ${stroke.title}`,
+     detail: item.kmEndLabel || ''
+    });
+    endMarker._sectionId = item.id;
+    handle.map.Overlays.add(endMarker);
+    handle.overlays.push(endMarker);
+   }
+  }
+ }
+
+ if (!withGeom.length) {
+  renderMapFallbackBox(handle.fallbackContainer, LONGDO_FALLBACK_TEXT, 'รายการที่กรองในขณะนี้ยังไม่มีข้อมูลแนวเส้น GeoJSON');
+ } else if (selected && !selectedHasGeom) {
+  renderMapFallbackBox(
+   handle.fallbackContainer,
+   LONGDO_FALLBACK_TEXT,
+   `รายการ ${selected.routeCode || ''} ตอน ${selected.sectionCode || ''} (${selected.sectionName || ''}) ยังไม่มีแนวเส้น GeoJSON`
+  );
+ } else {
+  hideMapFallbackBox(handle.fallbackContainer);
+ }
+}
+
+export function zoomToHighwaySection(handle, section) {
+ if (!handle || handle.destroyed || !section) return false;
+ const geom = featureGeometryOf(section);
+ const boundsFn = typeof extractGeoJsonBounds === 'function'
+  ? extractGeoJsonBounds
+  : globalThis.__PN_HIGHWAY_RULES__?.extractGeoJsonBounds;
+ const bounds = typeof boundsFn === 'function' ? boundsFn(geom) : null;
+ if (!bounds) {
+  renderMapFallbackBox(
+   handle.fallbackContainer || (!handle.map ? handle.container : null),
+   LONGDO_FALLBACK_TEXT,
+   `รายการ ${section.routeCode || ''} ตอน ${section.sectionCode || ''} ยังไม่มีแนวเส้น GeoJSON`
+  );
+  return false;
+ }
+ if (!handle.map || !handle.ready) return false;
+ hideMapFallbackBox(handle.fallbackContainer);
+ try {
+  if (Math.abs(bounds.maxLon - bounds.minLon) < 0.0002 && Math.abs(bounds.maxLat - bounds.minLat) < 0.0002) {
+   handle.map.location?.({ lon: bounds.minLon, lat: bounds.minLat }, true);
+   handle.map.zoom?.(14, true);
+  } else {
+   handle.map.bound?.({
+    minLon: bounds.minLon,
+    minLat: bounds.minLat,
+    maxLon: bounds.maxLon,
+    maxLat: bounds.maxLat
+   });
+  }
+  return true;
+ } catch {
+  return false;
+ }
+}
+
+export function destroyHighwayMap(handle) {
+ if (!handle) return;
+ handle.destroyed = true;
+ try {
+  handle.themeObserver?.disconnect?.();
+  handle.themeObserver = null;
+  if (handle.map?.Overlays) {
+   for (const ov of handle.overlays || []) handle.map.Overlays.remove?.(ov);
+  }
+  handle.map?.Renderer?.remove?.();
+ } catch {}
+ handle.overlays = [];
+ handle.map = null;
+ handle.ready = false;
+ if (handle.container) handle.container.innerHTML = '';
+ if (handle.fallbackContainer) hideMapFallbackBox(handle.fallbackContainer);
+}
+

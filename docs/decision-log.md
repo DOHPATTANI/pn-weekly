@@ -1,5 +1,59 @@
 # Decision log
 
+## 2026-12-08 — Phase 3 Read-First HDMS Integration: Non-Destructive Control Section Linking & Asset History Context
+
+**Context**
+- Needed Phase 3 Read-First HDMS integration across contract segments (`#contract-form` Sec 7), contract dossier (`registryDetailHTML`), and highway asset history (`assetHistory`) so users can verify and reversibly link contract segments to `doh_highway_control_sections` without ever overwriting original text fields (`routeNumber`, `controlSection`, `sectionName`, `kmStart`, `kmEnd`), modifying official P.3-01 / Executive reports, altering Straight-Line SVG / `settings.surfaceLedgers`, or touching public pages.
+
+**Decision**
+- **Pure Linking Rules & View Selectors (`src/highway-rules.js`, `src/highway-selectors.js`, `tests/highway-rules.test.mjs`):** Added `HIGHWAY_SEGMENT_LINK_FIELDS`, `suggestControlSectionsForSegment` (leading-zero normalization `43` ↔ `0043` / `0302` ↔ `302`, explicit `ambiguous` multi-candidate prompting, non-blocking `km_outside_section` / `km_reversed_or_invalid` warnings), `computeReversibleSectionLink`, `unlinkReversibleSection`, `formatSegmentLinkSummary`, and `selectAssetHighwayContext`.
+- **Non-Destructive Segment Form & Dossier Badge (`src/local-storage.js`, `src/registry-dialogs.js`):** Preserved optional `highwaySectionId`, `highwayRouteId`, `highwaySectionLabel`, `highwayLinkedAt` in `segmentsFromForm(form)` and hidden inputs `seg_<i>_highway*`; rendered subtle `.hw-link-pill` in `registryDetailHTML` route rows; added read-only `"แนะนำตอนควบคุมจากทะเบียน HDMS"` panel inside `#contract-form` Sec 7 with lazy `loadHighwayRegistry({ silent: true })` fallback, exact/ambiguous radio choices, non-blocking KM warnings, `"ยืนยันเชื่อมตอนควบคุม"` (writes link fields only), separate explicit `"คัดลอกรหัส/ชื่อตอนจากทะเบียน"`, and reversible `"ยกเลิกการเชื่อม"`.
+- **Asset History Context Chip & Theme Tokens (`src/pages/asset-history.js`, `src/operations.js`, `src/reference-shell.css`):** Added read-only `.ah-hdms-context-strip` with jump button (`[data-jump-highways]`) to `/highways` when selected asset matches a control section, silent `loadHighwayRegistry({ silent: true, force })` support, and tokenized Light/Dark × Emerald/Ocean/Slate CSS with mobile `<= 640px` zero-overflow and 44px+ touch targets.
+
+**Files**
+- `src/highway-rules.js`, `src/highway-selectors.js`, `tests/highway-rules.test.mjs`, `src/local-storage.js`, `src/registry-dialogs.js`, `src/pages/asset-history.js`, `src/operations.js`, `src/reference-shell.css`, `app.js`, `styles.css`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Rollback**
+- Revert Phase 3 commits and rebuild bundles via `node tools.mjs source`; optional `highway*` segment properties are additive and ignored by legacy code/reports.
+
+---
+
+## 2026-12-08 — Phase 2 Highway Registry UI (/highways): บัญชีผิวทาง, เขตทาง, ตรวจนำเข้า & ส่งออก CSV/GeoJSON
+
+**Context**
+- Needed to enable the 3 Phase 2 tabs in `/highways` (`บัญชีผิวทาง`, `เขตทาง`, `ตรวจนำเข้า`) backed by `src/highway-import.js` (CSV/GML parser, configurable mapping, SHA-256, CSV/GeoJSON builders) and Phase 2 Postgres RPCs (`pn2_highway_stage_import`, `pn2_highway_list_import_batch`, `pn2_highway_commit_import`, `pn2_highway_discard_import`, `pn2_highway_list_segments`), while preserving offline/no-Supabase synthetic fallback without writing mock data to live DB and keeping 6 theme modes (Light/Dark × Emerald/Ocean/Slate) and zero horizontal overflow.
+
+**Decision**
+- **Pure Phase 2 View Models & Synthetic Fallback (`src/highway-selectors.js`):** Added `classifySurfaceTone`, `createPhase2SyntheticSegments`, `selectPavementViewModel`, and `selectRowViewModel` (supporting filtering by section/survey_year/surface_type/side and ROW side/width range, plus semantic token variable mapping `--hw-surf-*-fg` / `--hw-row-*-fg`).
+- **Semantic Map Layers (`src/highway-map.js`):** Extended `mountHighwayMap` and `updateHighwayMap` with `layerMode` (`'sections' | 'pavement' | 'row'`), runtime `getComputedStyle` token color resolution synced on `data-ui-effective-mode` / `data-ui-theme` changes, halo selection strokes, and `zoomToHighwaySection` support for segment `geometry`.
+- **Phase 2 Tabs, Import Wizard & Exports (`src/pages/highways.js`, `src/operations.js`, `src/manifest.json`, `src/reference-shell.css`):** Registered `src/highway-import.js` before `src/pages/highways.js`, enabled `บัญชีผิวทาง` / `เขตทาง` split table+map views with CSV/GeoJSON export, built the `ตรวจนำเข้า` wizard (file picker -> SHA-256 -> CSV/GML parse -> mapping config & unmapped/error preview -> Stage/Commit/Discard RPCs or local fallback), and added tokenized responsive CSS with `min-width: 0` / `overflow-x: clip` guards for mobile viewports.
+
+**Files**
+- `src/manifest.json`, `src/highway-selectors.js`, `src/highway-map.js`, `src/pages/highways.js`, `src/operations.js`, `src/reference-shell.css`, `app.js`, `styles.css`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Rollback**
+- Revert Phase 2 UI commits and regenerate bundles via `node tools.mjs source`.
+
+---
+
+## 2026-12-08 — Phase 1 Highway Registry (/highways): Routes, Control Sections, Longdo Map & Additive Postgres RPCs
+
+**Context**
+- Needed a dedicated `/highways` (`ทะเบียนทางหลวง`) workspace for Phase 1 supporting route & control-section management, leading-zero-preserving code search (`43` ↔ `0043`, `0302`), strict integer-metre KM intervals `[km_start_m, km_end_m)`, Thailand-bounded GeoJSON LineString/MultiLineString validation, Longdo Map v3 visualization with graceful offline/no-geometry fallback, and soft deactivation with audit history—without altering `pn2_*` workspace tables, P.3-01, or official reports.
+
+**Decision**
+- **Additive Database Layer (`supabase/migrations/20261208112158_highway_registry.sql`, `src/cloud-client.js`):** Added `doh_highway_routes`, `doh_highway_control_sections`, `doh_highway_audit_log` with shared-access read RLS and `SECURITY DEFINER` RPCs (`pn2_highway_list_registry`, `pn2_highway_upsert_route`, `pn2_highway_upsert_control_section`, `pn2_highway_toggle_active`) isolated from `pn2_workspaces.document` (30 MB cap).
+- **Pure Rules & View Model Selectors (`src/highway-rules.js`, `src/highway-selectors.js`, `src/data-rules.js`):** Implemented `DEFAULT_HIGHWAY_CONFIG` + `validateHighwayConfig`, leading-zero code matchers, `parseKmMetresStrict`, `kmIntervalsOverlap`, `validateGeoJsonLineGeometry` (rejecting swapped `[lat, lon]`), `createPhase1SyntheticFixtures`, and `selectHighwayWorkspaceViewModel`; appended `'ทางอื่นๆ'` to `DOH_ROAD_TYPES`.
+- **Longdo Map Adapter & `/highways` UI (`src/highway-map.js`, `src/pages/highways.js`, `src/operations.js`, `src/router.js`, `index.html`, `src/sidebar.js`, `src/manifest.json`, `src/reference-shell.css`):** Added lazy-loaded Longdo Map v3 (`LIGHT`/`NIGHT` theme-synced via `resolveUiMode()`), `overlayClick` row selection, explicit-sized HTML pins (`offset: {x:0,y:0}`), desktop `1fr|1fr` split / mobile table-map toggle, Add/Edit/Soft-Deactivate dialogs, Audit History drawer, disabled `เฟส 2` tab badges, and synthetic/local offline fallback.
+
+**Files**
+- `supabase/migrations/20261208112158_highway_registry.sql`, `supabase/schema.sql`, `src/cloud-client.js`, `src/highway-rules.js`, `src/highway-selectors.js`, `src/highway-map.js`, `src/pages/highways.js`, `src/data-rules.js`, `src/operations.js`, `src/router.js`, `src/sidebar.js`, `src/manifest.json`, `src/reference-shell.css`, `index.html`, `tests/highway-rules.test.mjs`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Rollback**
+- Disable `features.highwayRegistry` or revert Phase 1 commits and rebuild bundles via `node tools.mjs source`; additive `doh_highway_*` tables/RPCs do not modify existing `pn2_*` tables.
+
+---
+
 ## 2026-12-08 — 100% 10-Page Light/Dark UX/UI Parity & Engineering Highway Asset History (v27.4.1)
 
 **Context**
