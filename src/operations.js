@@ -1379,7 +1379,7 @@ function exportHighwaySegments(target){
  }
  if(!rows.length)return toast('ไม่มีข้อมูลสำหรับส่งออก',true);
  if(target.endsWith('-csv')){
-  const csv=buildSegmentsCsv(rows);
+  const csv=buildSegmentsCsv(rows,{pavement:target==='pavement-csv'});
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){

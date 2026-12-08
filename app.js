@@ -4480,6 +4480,13 @@ export const SEGMENT_EXPORT_COLUMNS = Object.freeze([
  'legal_reference', 'name'
 ]);
 
+const _hwiPavementCsvColumns = Object.freeze([
+ ...SEGMENT_EXPORT_COLUMNS,
+ 'section_name', 'distance_km', 'two_lane_distance_km', 'lanes_total', 'lanes_left', 'lanes_right',
+ 'median_type', 'median_width_m', 'eq', 'mission', 'road_type', 'road_form',
+ 'tambon_name', 'amphoe_name', 'province_name', 'source_status', 'note'
+]);
+
 function _hwiRowToExportRecord(r) {
  const kmStartM = _hwiPick(r, 'km_start_m', 'kmStartM');
  const kmEndM = _hwiPick(r, 'km_end_m', 'kmEndM');
@@ -4511,14 +4518,17 @@ function _hwiRowToExportRecord(r) {
 }
 
 /** Build UTF-8 BOM CSV of segments with 0+000 KM format and formula-injection neutralization.
- * @param {Array<object>} rows Normalized or DB segment rows.
+ * @param {Array<object>} rows Normalized or DB segment rows, or an inventory pavement view.
+ * @param {{pavement?: boolean}} options Use the richer pavement inventory export profile.
  * @returns {string} CSV text starting with UTF-8 BOM.
  */
-export function buildSegmentsCsv(rows) {
- const lines = [SEGMENT_EXPORT_COLUMNS.join(',')];
+export function buildSegmentsCsv(rows, { pavement = false } = {}) {
+ const columns = pavement ? _hwiPavementCsvColumns : SEGMENT_EXPORT_COLUMNS;
+ const lines = [columns.join(',')];
  for (const r of rows || []) {
   const rec = _hwiRowToExportRecord(r);
-  lines.push(SEGMENT_EXPORT_COLUMNS.map(c => _hwiCsvCell(rec[c])).join(','));
+  const metadata = pavement ? r?.pavementCsv : null;
+  lines.push(columns.map(c => _hwiCsvCell(metadata && Object.hasOwn(metadata, c) ? metadata[c] : rec[c])).join(','));
  }
  return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
@@ -5378,6 +5388,30 @@ export function selectPavementViewModel({
     medianWidthM,
     sourceStatus,
     note,
+    // Preserve recorded values for CSV; UI fallbacks are not inventory facts.
+    pavementCsv: {
+      direction: seg.direction ?? null,
+      side: seg.side ?? null,
+      lane: seg.lane ?? null,
+      surface_type: seg.surface_type ?? seg.surfaceType ?? null,
+      section_name: seg.section_name ?? seg.sectionName ?? null,
+      distance_km: seg.distance_km ?? seg.distanceKm ?? null,
+      two_lane_distance_km: seg.two_lane_distance_km ?? seg.twoLaneDistanceKm ?? null,
+      lanes_total: seg.lanes_total ?? seg.lanesTotal ?? null,
+      lanes_left: seg.lanes_left ?? seg.lanesLeft ?? null,
+      lanes_right: seg.lanes_right ?? seg.lanesRight ?? null,
+      median_type: seg.median_type ?? seg.medianType ?? null,
+      median_width_m: seg.median_width_m ?? seg.medianWidthM ?? null,
+      eq: seg.eq ?? null,
+      mission: seg.mission ?? null,
+      road_type: seg.road_type ?? seg.roadType ?? null,
+      road_form: seg.road_form ?? seg.roadForm ?? null,
+      tambon_name: seg.tambon_name ?? seg.tambonName ?? null,
+      amphoe_name: seg.amphoe_name ?? seg.amphoeName ?? null,
+      province_name: seg.province_name ?? seg.provinceName ?? null,
+      source_status: seg.source_status ?? seg.sourceStatus ?? null,
+      note: seg.note ?? null,
+    },
     surfaceType: surfaceType || 'ไม่ระบุ',
     surface_type: surfaceType || null,
     surfaceTone: surfaceInfo.tone,
@@ -9159,7 +9193,7 @@ function exportHighwaySegments(target){
  }
  if(!rows.length)return toast('ไม่มีข้อมูลสำหรับส่งออก',true);
  if(target.endsWith('-csv')){
-  const csv=buildSegmentsCsv(rows);
+  const csv=buildSegmentsCsv(rows,{pavement:target==='pavement-csv'});
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import * as Import from '../src/highway-import.js';
 import * as Rules from '../src/highway-rules.js';
+import { selectPavementViewModel } from '../src/highway-selectors.js';
 
 const makeContext = () => {
  const fixtures = Rules.createPhase1SyntheticFixtures();
@@ -734,3 +735,34 @@ test('mergeRegistrySources merges CSV + Shapefile preserving leading zeros, disc
  assert.equal(segBatch[1].normalized.section_id, 'SEC-2');
 });
 
+
+test('pavement CSV retains recorded inventory metadata without changing legacy CSV or GeoJSON', () => {
+ const keys = ['section_name', 'distance_km', 'two_lane_distance_km', 'lanes_total', 'lanes_left',
+  'lanes_right', 'median_type', 'median_width_m', 'eq', 'mission', 'road_type', 'road_form',
+  'tambon_name', 'amphoe_name', 'province_name', 'source_status', 'note'];
+ const raw = {
+  id: 'sample', section_id: 'section', route_code: '0042', section_code: '0201', km_start_m: 69759, km_end_m: 77300,
+  section_name: 'ชื่อตอน', distanceKm: 7.541, two_lane_distance_km: 7.541, lanes_total: 2, lanes_left: 0,
+  lanesRight: 2, median_type: '', median_width_m: 0, eq: '001', mission: 'ภารกิจ', road_type: 'ทางหลัก',
+  road_form: 'ลักษณะทาง', tambon_name: 'ตำบล', amphoeName: 'อำเภอ', province_name: 'จังหวัด',
+  source_status: 'ตรวจแล้ว', note: '=test, "quoted"',
+ };
+ const rows = selectPavementViewModel({ pavementSegments: [raw] }).filteredSegments;
+ const csv = Import.buildSegmentsCsv(rows, { pavement: true });
+ assert.ok(csv.startsWith('\uFEFF'));
+ const [headers, values] = Import.tokenizeCsv(csv.replace(/^\uFEFF/, ''), ',').rows;
+ assert.deepEqual(headers.slice(-keys.length), keys);
+ const row = Object.fromEntries(headers.map((name, index) => [name, values[index]]));
+ assert.deepEqual([row.km_start, row.km_end, row.side, row.lane, row.surface_type, row.direction],
+  ['69+759', '77+300', '', '', '', '']);
+ assert.deepEqual(keys.map(key => row[key]), [
+  'ชื่อตอน', '7.541', '7.541', '2', '0', '2', '', '0', '001', 'ภารกิจ', 'ทางหลัก', 'ลักษณะทาง',
+  'ตำบล', 'อำเภอ', 'จังหวัด', 'ตรวจแล้ว', '\'=test, "quoted"',
+ ]);
+ assert.ok(!row.lane_surfaces);
+ assert.deepEqual(Import.tokenizeCsv(Import.buildSegmentsCsv(rows).replace(/^\uFEFF/, ''), ',').rows[0],
+  Import.SEGMENT_EXPORT_COLUMNS);
+ const props = Import.buildSegmentsGeoJson(rows).features[0].properties;
+ assert.equal(props.side, 'both'); // unchanged presentation default; not written to pavement CSV
+ assert.ok(!Object.hasOwn(props, 'lanes_left'));
+});
