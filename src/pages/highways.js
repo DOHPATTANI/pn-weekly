@@ -349,7 +349,7 @@ PN_PAGES.highways = ctx => {
  const totalDbSections = vm.summaryCounts?.totalSectionCount ?? sections.length;
  const isLiveDbEmpty = !isSynthetic && !hs.loading && totalDbRoutes === 0 && totalDbSections === 0;
  const validTabs = ['search', 'routes', 'sections', 'pavement', 'row', 'import'];
- const activeTab = validTabs.includes(hs.tab) ? hs.tab : 'search';
+ const activeTab = validTabs.includes(hs.tab) && !(PN_ROADNET_READ_ONLY && hs.tab === 'import') ? hs.tab : 'search';
  const f = hs.filters || {};
  const activeProvince = f.province ?? cfg.defaultProvince ?? 'ปัตตานี';
  const imp = hs.importState || {};
@@ -375,7 +375,7 @@ PN_PAGES.highways = ctx => {
   ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · แสดงข้อมูลสำรองต่อเนื่อง</div>` : ''}
  `;
 
- const emptyReadyCardHTML = isLiveDbEmpty && activeTab !== 'import'
+ const emptyReadyCardHTML = !PN_ROADNET_READ_ONLY && isLiveDbEmpty && activeTab !== 'import'
   ? `
    <section class="card hw-empty-ready-card" aria-label="ฐานข้อมูลพร้อมนำเข้า">
     <div class="hw-empty-ready-copy">
@@ -384,8 +384,8 @@ PN_PAGES.highways = ctx => {
      <p class="sub">รองรับ Roadnet CSV, Shapefile (.zip), บัญชีผิวทาง และเขตทาง หรือสร้างสายทางหลวง/ตอนควบคุมใหม่โดยตรง</p>
     </div>
     <div class="hw-empty-ready-actions">
-     <button type="button" class="btn primary" data-hw-go-import="registry_bundle">ตรวจนำเข้า</button>
-     <button type="button" class="btn" data-hw-action="add-route">+ เพิ่มสายทางหลวง</button>
+     ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="registry_bundle">ตรวจนำเข้า</button>`}
+     ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-action="add-route">+ เพิ่มสายทางหลวง</button>`}
     </div>
    </section>
   `
@@ -399,7 +399,7 @@ PN_PAGES.highways = ctx => {
    <button type="button" role="tab" aria-selected="${activeTab === 'sections'}" class="${activeTab === 'sections' ? 'active' : ''}" data-hw-tab="sections">ตอนควบคุม <span class="hw-tab-count">${sections.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'pavement'}" class="${activeTab === 'pavement' ? 'active' : ''}" data-hw-tab="pavement">บัญชีผิวทาง <span class="hw-tab-count">${pavSegments.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'row'}" class="${activeTab === 'row' ? 'active' : ''}" data-hw-tab="row">เขตทาง <span class="hw-tab-count">${rowSegs.length}</span></button>
-   <button type="button" role="tab" aria-selected="${activeTab === 'import'}" class="${activeTab === 'import' ? 'active' : ''}" data-hw-tab="import">ตรวจนำเข้า ${imp.summary?.total ? `<span class="hw-tab-count">${imp.summary.total}</span>` : stagedCount ? `<span class="hw-tab-count">${stagedCount}</span>` : ''}</button>
+   ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" role="tab" aria-selected="${activeTab === 'import'}" class="${activeTab === 'import' ? 'active' : ''}" data-hw-tab="import">ตรวจนำเข้า ${imp.summary?.total ? `<span class="hw-tab-count">${imp.summary.total}</span>` : stagedCount ? `<span class="hw-tab-count">${stagedCount}</span>` : ''}</button>`}
   </div>
  `;
 
@@ -547,7 +547,7 @@ PN_PAGES.highways = ctx => {
      </select>
     </label>
     <div class="actions">
-     <button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>
+     ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
     </div>
    </div>
    <div class="table-scroll">
@@ -573,8 +573,8 @@ PN_PAGES.highways = ctx => {
        <td><span class="pill ${rt.isActive ? '' : 'danger'}">${rt.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>
        <td>
         <div class="row-actions">
-         <button type="button" class="btn hw-btn-sm" data-hw-edit-route="${hwEsc(rt.id)}">แก้ไข</button>
-         <button type="button" class="btn hw-btn-sm ${rt.isActive ? 'danger' : ''}" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive ? 'false' : 'true'}">${rt.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>
+         ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm" data-hw-edit-route="${hwEsc(rt.id)}">แก้ไข</button>`}
+         ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm ${rt.isActive ? 'danger' : ''}" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive ? 'false' : 'true'}">${rt.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
          <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="route:${hwEsc(rt.id)}">ดูประวัติ</button>
         </div>
        </td>
@@ -618,7 +618,7 @@ PN_PAGES.highways = ctx => {
       </select>
      </label>
      <div class="actions">
-      <button type="button" class="btn primary" data-hw-action="add-section">＋ เพิ่มตอนควบคุม</button>
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-section">＋ เพิ่มตอนควบคุม</button>`}
      </div>
     </div>
     <div class="table-scroll">
@@ -647,8 +647,8 @@ PN_PAGES.highways = ctx => {
         <td>
          <div class="row-actions">
           <button type="button" class="btn hw-btn-sm" data-hw-show-section-map="${hwEsc(sec.id)}">แสดงแนว</button>
-          <button type="button" class="btn hw-btn-sm" data-hw-edit-section="${hwEsc(sec.id)}">แก้ไข</button>
-          <button type="button" class="btn hw-btn-sm ${sec.isActive ? 'danger' : ''}" data-hw-toggle-active="section:${hwEsc(sec.id)}:${sec.isActive ? 'false' : 'true'}">${sec.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>
+          ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm" data-hw-edit-section="${hwEsc(sec.id)}">แก้ไข</button>`}
+          ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm ${sec.isActive ? 'danger' : ''}" data-hw-toggle-active="section:${hwEsc(sec.id)}:${sec.isActive ? 'false' : 'true'}">${sec.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
           <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
          </div>
         </td>
@@ -710,9 +710,9 @@ PN_PAGES.highways = ctx => {
      <button type="button" class="btn" data-hw-action="reset-pavement">ล้างตัวกรอง</button>
      <button type="button" class="btn" data-hw-action="focus-pavement-map" ${pavGeomCount ? '' : 'disabled'}>ซูมบนแผนที่</button>
      <div class="hw-export-group">
-      <button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV</button>
-      <button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>
-      <button type="button" class="btn primary" data-hw-go-import="pavement_xml">＋ นำเข้าผิวทาง</button>
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV</button>`}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="pavement_xml">＋ นำเข้าผิวทาง</button>`}
      </div>
     </div>
    </section>
@@ -841,9 +841,9 @@ PN_PAGES.highways = ctx => {
      <button type="button" class="btn" data-hw-action="reset-row">ล้างตัวกรอง</button>
      <button type="button" class="btn" data-hw-action="focus-row-map" ${rowGeomCount ? '' : 'disabled'}>ซูมบนแผนที่</button>
      <div class="hw-export-group">
-      <button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button>
-      <button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>
-      <button type="button" class="btn primary" data-hw-go-import="row_csv">＋ นำเข้าเขตทาง (CSV)</button>
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button>`}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="row_csv">＋ นำเข้าเขตทาง (CSV)</button>`}
      </div>
     </div>
    </section>
@@ -1442,8 +1442,9 @@ PN_PAGES.highways = ctx => {
  return header(
   'ทะเบียนทางหลวง',
   'ค้นหาสายทาง ตอนควบคุม บัญชีผิวทาง เขตทาง และแผนที่แนวเส้นทางหลวง',
-  '<button type="button" class="btn primary" data-hw-action="add-route" data-ref-visible="true">＋ เพิ่มสายทาง</button><button type="button" class="btn" data-hw-action="add-section" data-ref-visible="true">＋ เพิ่มตอนควบคุม</button><button type="button" class="btn" data-hw-action="refresh">รีเฟรชข้อมูล</button>'
+  (PN_ROADNET_READ_ONLY ? '' : '<button type="button" class="btn primary" data-hw-action="add-route" data-ref-visible="true">＋ เพิ่มสายทาง</button><button type="button" class="btn" data-hw-action="add-section" data-ref-visible="true">＋ เพิ่มตอนควบคุม</button>') + '<button type="button" class="btn" data-hw-action="refresh">รีเฟรชข้อมูล</button>'
  )
+  + (PN_ROADNET_READ_ONLY ? `<p class="sub" role="status">${PN_ROADNET_READ_ONLY_NOTICE}</p>` : '')
   + sourceNoticeHTML
   + kpiHTML
   + tabsHTML

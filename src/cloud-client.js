@@ -1,4 +1,9 @@
 // ==================== 6. SUPABASE RPC ====================
+const PN_ROADNET_READ_ONLY = false;
+const PN_ROADNET_READ_ONLY_NOTICE = 'ทะเบียนทางหลวงเปิดให้ดูข้อมูลเท่านั้นในขณะนี้';
+function pnRoadnetWrite(request, name, body){
+ return PN_ROADNET_READ_ONLY ? Promise.reject(new Error(PN_ROADNET_READ_ONLY_NOTICE)) : request(name,body);
+}
 export async function readOutbox(){try{const db=await getDB();return await new Promise((resolve,reject)=>{const q=db.transaction('data').objectStore('data').get('outbox');q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error);});}catch{return [];}}
 export async function writeOfflineBundle(state,outbox,expectedOutbox){const db=await getDB();return new Promise((resolve,reject)=>{const tx=db.transaction('data','readwrite'),store=tx.objectStore('data');let conflict=false;const save=()=>{const {importHistory,...hot}=state;store.put(outbox,'outbox');if(Array.isArray(importHistory)){hot.importHistoryCached=true;if(importHistory!==cachedHistoryReference)store.put(importHistory,'importHistory');}store.put(hot,'workspace');store.put(state.revision||0,'revision');};if(expectedOutbox){const q=store.get('outbox');q.onsuccess=()=>{if(JSON.stringify((q.result||[]).map(j=>j.id))!==JSON.stringify(expectedOutbox.map(j=>j.id))){conflict=true;tx.abort();}else save();};}else save();tx.oncomplete=()=>{if(Array.isArray(state.importHistory))cachedHistoryReference=state.importHistory;resolve({durable:true});};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(Error(conflict?'งานรอส่งเปลี่ยนจากอีกแท็บ กรุณาโหลดหน้าใหม่ก่อนบันทึก':tx.error?.message||'บันทึกงานออฟไลน์ไม่สำเร็จ'));});}
 export function deltaBase(s,delta){const base={settings:{}};for(const [key,d]of Object.entries(delta.collections||{})){const ids=new Set([...(d.remove||[]),...(d.upsert||[]).map(x=>x.id)]);base[key]=(s[key]||[]).filter(x=>ids.has(x.id)).map(clone);}for(const key of Object.keys(delta.values||{}))base[key]=key==='settings'?Object.fromEntries(Object.keys(delta.values.settings).map(k=>[k,s.settings?.[k]])):(s[key]===undefined?undefined:clone(s[key]));return base;}
@@ -62,13 +67,13 @@ const importCloud=(payload,revision,source)=>request('pn2_import_workspace',{pay
 const importChangesCloud=(changes,revision,source)=>request('pn2_import_changes',{changes,expected_revision:revision,source});
 const activityCloud=event=>request('pn2_record_activity',{event});
 const loadHighwayRegistryCloud=({province=null,query=null,includeInactive=false}={})=>request('pn2_highway_list_registry',{requested_province:province||null,requested_query:query||null,requested_include_inactive:Boolean(includeInactive)});
-const upsertHighwayRouteCloud=payload=>request('pn2_highway_upsert_route',{payload});
-const upsertHighwaySectionCloud=payload=>request('pn2_highway_upsert_control_section',{payload});
-const toggleHighwayActiveCloud=(entityKind,targetId,nextActive)=>request('pn2_highway_toggle_active',{entity_kind:entityKind,target_id:targetId,next_active:Boolean(nextActive)});
-const stageHighwayImportCloud=payload=>request('pn2_highway_stage_import',{payload});
+const upsertHighwayRouteCloud=payload=>pnRoadnetWrite(request,'pn2_highway_upsert_route',{payload});
+const upsertHighwaySectionCloud=payload=>pnRoadnetWrite(request,'pn2_highway_upsert_control_section',{payload});
+const toggleHighwayActiveCloud=(entityKind,targetId,nextActive)=>pnRoadnetWrite(request,'pn2_highway_toggle_active',{entity_kind:entityKind,target_id:targetId,next_active:Boolean(nextActive)});
+const stageHighwayImportCloud=payload=>pnRoadnetWrite(request,'pn2_highway_stage_import',{payload});
 const loadHighwayImportBatchCloud=(batchId=null)=>request('pn2_highway_list_import_batch',{requested_batch_id:batchId||null});
-const commitHighwayImportCloud=batchId=>request('pn2_highway_commit_import',{requested_batch_id:batchId});
-const discardHighwayImportCloud=batchId=>request('pn2_highway_discard_import',{requested_batch_id:batchId});
+const commitHighwayImportCloud=batchId=>pnRoadnetWrite(request,'pn2_highway_commit_import',{requested_batch_id:batchId});
+const discardHighwayImportCloud=batchId=>pnRoadnetWrite(request,'pn2_highway_discard_import',{requested_batch_id:batchId});
 const loadHighwaySegmentsCloud=({sectionId=null,kind='pavement',surveyYear=null}={})=>request('pn2_highway_list_segments',{requested_section_id:sectionId||null,requested_kind:kind||'pavement',requested_survey_year:surveyYear??null});
 return {loadP301ExportCloud,loadAssetHistoryCloud,loadHighwayRegistryCloud,upsertHighwayRouteCloud,upsertHighwaySectionCloud,toggleHighwayActiveCloud,stageHighwayImportCloud,loadHighwayImportBatchCloud,commitHighwayImportCloud,discardHighwayImportCloud,loadHighwaySegmentsCloud,config,setConfig,loadCloud,loadDetailCloud,loadFullCloud,loadActiveCloud,loadHistoryCloud,loadHistoryPageCloud,loadHistoryChangeCloud,loadBrandingCloud,patchCloud,saveCloud,saveEntryCloud,amendCloud,importCloud,importChangesCloud,activityCloud,disconnect};})();
 
