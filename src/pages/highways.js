@@ -141,24 +141,44 @@ function hwIssueLabel(code) {
   geometry_unsupported_type: 'รองรับเฉพาะ LineString / MultiLineString',
   route_code_blank: 'ว่าง: หมายเลขทางหลวง',
   section_code_blank: 'ว่าง: รหัสตอนควบคุม',
+  section_name_blank: 'ว่าง: ชื่อตอนควบคุม',
   km_start_blank: 'ว่าง: กม. เริ่มต้น',
   km_start_invalid: 'รูปแบบ กม. เริ่มต้นไม่ถูกต้อง (ใช้ 0+000)',
   km_end_blank: 'ว่าง: กม. สิ้นสุด',
   km_end_invalid: 'รูปแบบ กม. สิ้นสุดไม่ถูกต้อง (ใช้ 0+000)',
   km_range_invalid: 'กม. สิ้นสุดต้องมากกว่า กม. เริ่มต้น',
-  section_unmatched: 'ไม่พบตอนควบคุมในทะเบียนทางหลวง',
+  section_unmatched: 'ไม่พบตอนควบคุมในทะเบียนทางหลวง (เลือก "ตอนควบคุมเป้าหมาย" หากไฟล์ไม่มีคอลัมน์สายทาง/ตอน)',
   section_inactive: 'ตอนควบคุมถูกปิดใช้งานอยู่',
   section_ambiguous: 'พบตอนควบคุมตรงกันมากกว่า 1 รายการ',
   km_outside_section_bounds: 'ช่วง กม. อยู่นอกขอบเขตตอนควบคุม',
   side_invalid: 'ค่าฝั่งทางไม่ถูกต้อง (ใช้ left / right / both)',
   survey_year_invalid: 'ปีสำรวจไม่ถูกต้อง (ต้องอยู่ระหว่าง 1900–2700)',
   width_invalid: 'ความกว้างผิวทางต้องเป็นตัวเลข >= 0',
+  median_width_invalid: 'ความกว้างเกาะกลางต้องเป็นตัวเลข >= 0',
+  distance_km_invalid: 'ระยะทาง (กม.) ต้องเป็นตัวเลข >= 0',
+  two_lane_distance_km_invalid: 'ระยะทางต่อ 2 ช่องจราจร (กม.) ต้องเป็นตัวเลข >= 0',
+  lanes_total_invalid: 'จำนวนช่องจราจรรวมต้องเป็นตัวเลข >= 0',
+  lanes_left_invalid: 'จำนวนช่องจราจรซ้ายต้องเป็นตัวเลข >= 0',
+  lanes_right_invalid: 'จำนวนช่องจราจรขวาต้องเป็นตัวเลข >= 0',
   row_width_invalid: 'ความกว้างเขตทางต้องเป็นตัวเลข >= 0',
   row_width_left_invalid: 'ความกว้างเขตทางซ้ายต้องเป็นตัวเลข >= 0',
   row_width_right_invalid: 'ความกว้างเขตทางขวาต้องเป็นตัวเลข >= 0',
   duplicate_row: `ซ้ำกับแถวที่ ${detail} ในไฟล์เดียวกัน`,
   intra_batch_overlap: 'ช่วง กม. ทับซ้อนกับแถวอื่นในชุดเดียวกัน',
-  existing_overlap: 'ช่วง กม. ทับซ้อนกับข้อมูลเดิมที่ใช้งานอยู่'
+  existing_overlap: 'ช่วง กม. ทับซ้อนกับข้อมูลเดิมที่ใช้งานอยู่',
+  zip_invalid_format: 'ไฟล์ .zip ไม่ถูกต้องหรือเสียหาย',
+  zip_invalid_input: 'ไม่สามารถอ่านข้อมูลไบนารีของไฟล์ .zip ได้',
+  zip_inflate_failed: `ไม่สามารถแตกไฟล์บีบอัดใน .zip (${detail})`,
+  zip_unsupported_compression: `ไม่รองรับรูปแบบการบีบอัดใน .zip (${detail})`,
+  missing_shp_file: 'ไม่พบไฟล์ .shp ภายในไฟล์ .zip',
+  missing_dbf_file: 'ไม่พบไฟล์ .dbf ภายในไฟล์ .zip',
+  missing_prj_file: 'ไม่พบไฟล์ .prj ใน .zip (ถือว่าใช้ระบบพิกัด WGS84)',
+  dbf_shp_count_mismatch: `จำนวนแถวใน .dbf และ .shp ไม่ตรงกัน (${detail})`,
+  missing_shapefile_geometry: `ไม่พบแนวเส้น Shapefile สำหรับตอน ${detail}`,
+  shapefile_only_section: `พบตอนใน Shapefile ที่ไม่มีใน Roadnet CSV (${detail})`,
+  route_official_name_fallback: `ใช้ชื่อสายทางอ้างอิงเริ่มต้นสำหรับ ทล.${detail}`,
+  duplicate_csv_section: `พบตอนซ้ำใน CSV (${detail})`,
+  duplicate_shp_section: `พบตอนซ้ำใน Shapefile (${detail})`
  };
  const text = dict[head] || raw;
  return detail && !dict[head]?.includes(detail) ? `${text} (${raw})` : `${text} [${raw}]`;
@@ -226,10 +246,12 @@ PN_PAGES.highways = ctx => {
      filters: hs.filters,
      selectedSectionId: hs.selectedSectionId,
      selectedRouteId: hs.selectedRouteId,
-     config: state?.settings?.highwayConfig
+     config: state?.settings?.highwayConfig,
+     isSyntheticFallback: hs.isSyntheticFallback
     })
   : {
      config: { defaultProvince: 'ปัตตานี', pageSize: 25, features: {} },
+     isSyntheticFallback: Boolean(hs.isSyntheticFallback),
      summaryMetrics: [],
      routeOptions: [],
      provinceOptions: ['ปัตตานี'],
@@ -322,7 +344,10 @@ PN_PAGES.highways = ctx => {
  hs.rowPage = rowPage;
  const pagedRows = rowSegs.slice((rowPage - 1) * pageSize, rowPage * pageSize);
 
- const isSynthetic = hs.isSyntheticFallback || sections.some(s => s.sourceSystem === 'synthetic_phase1_sample') || routes.some(r => r.sourceSystem === 'synthetic_phase1_sample');
+ const isSynthetic = Boolean(vm.isSyntheticFallback || hs.isSyntheticFallback || sections.some(s => s.sourceSystem === 'synthetic_phase1_sample') || routes.some(r => r.sourceSystem === 'synthetic_phase1_sample'));
+ const totalDbRoutes = vm.summaryCounts?.totalRouteCount ?? routes.length;
+ const totalDbSections = vm.summaryCounts?.totalSectionCount ?? sections.length;
+ const isLiveDbEmpty = !isSynthetic && !hs.loading && totalDbRoutes === 0 && totalDbSections === 0;
  const validTabs = ['search', 'routes', 'sections', 'pavement', 'row', 'import'];
  const activeTab = validTabs.includes(hs.tab) ? hs.tab : 'search';
  const f = hs.filters || {};
@@ -349,6 +374,22 @@ PN_PAGES.highways = ctx => {
   </div>
   ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · แสดงข้อมูลสำรองต่อเนื่อง</div>` : ''}
  `;
+
+ const emptyReadyCardHTML = isLiveDbEmpty && activeTab !== 'import'
+  ? `
+   <section class="card hw-empty-ready-card" aria-label="ฐานข้อมูลพร้อมนำเข้า">
+    <div class="hw-empty-ready-copy">
+     <span class="pill">พร้อมใช้งานฐานข้อมูลจริง</span>
+     <h2>เชื่อมต่อฐานข้อมูลจริงแล้ว · ยังไม่มีข้อมูลในระบบ — นำเข้าทะเบียนทางหลวง (CSV / Shapefile .zip) หรือเพิ่มสายทางแรกได้ทันที</h2>
+     <p class="sub">รองรับ Roadnet CSV, Shapefile (.zip), บัญชีผิวทาง และเขตทาง หรือสร้างสายทางหลวง/ตอนควบคุมใหม่โดยตรง</p>
+    </div>
+    <div class="hw-empty-ready-actions">
+     <button type="button" class="btn primary" data-hw-go-import="registry_bundle">ตรวจนำเข้า</button>
+     <button type="button" class="btn" data-hw-action="add-route">+ เพิ่มสายทางหลวง</button>
+    </div>
+   </section>
+  `
+  : '';
 
  const stagedCount = (imp.batches || []).filter(b => b.status === 'staged').length + (imp.activeBatch?.status === 'staged' ? 1 : 0);
  const tabsHTML = `
@@ -707,12 +748,13 @@ PN_PAGES.highways = ctx => {
       <tbody>
        ${pagedPavements.map(seg => {
         const isSel = selSeg?.id === seg.id;
+        const laneInfo = seg.lanesTotal != null ? `${seg.lanesTotal} ช่อง${seg.lanesLeft != null || seg.lanesRight != null ? ` (${seg.lanesLeft ?? '–'}/${seg.lanesRight ?? '–'})` : ''}` : (seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง');
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-pavement="${hwEsc(seg.id)}" tabindex="0" aria-selected="${isSel}">
          <td><strong>ทล. ${hwEsc(seg.routeCode)}</strong> · ${hwEsc(seg.sectionCode)}<div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td class="tabular-nums"><strong>${seg.surveyYear ? hwEsc(seg.surveyYear) : '–'}</strong></td>
-         <td>${hwEsc(seg.sideLabel)}<div class="sub">ช่อง: ${hwEsc(seg.lane || 'all')}</div></td>
+         <td>${hwEsc(seg.sideLabel)}<div class="sub">${hwEsc(seg.roadType || '–')} · ${hwEsc(laneInfo)}${seg.roadForm ? ` · ${hwEsc(seg.roadForm)}` : ''}</div></td>
          <td><span class="hw-surface-pill is-${hwEsc(seg.surfaceTone)}">${hwEsc(seg.surfaceType)}</span></td>
-         <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม.${seg.widthM != null ? ` · กว้าง ${hwEsc(seg.widthM)} ม.` : ''}</div></td>
+         <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม. · กว้าง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : '–'}</div></td>
          <td>
           <div class="hw-cell-stack">
            <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
@@ -842,7 +884,7 @@ PN_PAGES.highways = ctx => {
          <td><span class="hw-row-side-pill is-${hwEsc(seg.side)}">${hwEsc(seg.sideLabel)}</span></td>
          <td class="num tabular-nums"><strong>${seg.rowWidthLeftM ?? '–'} / ${seg.rowWidthRightM ?? '–'}</strong><div class="sub">${seg.totalRowWidthM != null ? `รวม ~${hwEsc(seg.totalRowWidthM)} ม.` : '–'}</div></td>
          <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม.</div></td>
-         <td>${hwEsc(seg.legalReference || '–')}</td>
+         <td>${hwEsc(seg.legalReference || '–')}${seg.sourceStatus ? `<div class="sub">สถานะ: ${hwEsc(seg.sourceStatus)}</div>` : ''}</td>
          <td>
           <div class="hw-cell-stack">
            <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
@@ -908,6 +950,8 @@ PN_PAGES.highways = ctx => {
    ? impMod.validateImportMapping(mappingInput)
    : { valid: true, errors: [], mapping: baseMapping };
 
+  const kind = imp.kind || 'pavement_xml';
+  const isBundle = kind === 'registry_bundle';
   const parsed = imp.parsed || null;
   const normalizedRows = imp.normalizedRows || [];
   const summary = imp.summary || null;
@@ -915,6 +959,10 @@ PN_PAGES.highways = ctx => {
   const activeBatchRows = imp.activeBatchRows || [];
   const batches = imp.batches || [];
   const previewFilter = imp.previewFilter || 'all';
+  const bundleMerged = imp.bundleMerged || null;
+  const sectionOptions = (pavVm.sectionOptions && pavVm.sectionOptions.length) ? pavVm.sectionOptions : (rowVm.sectionOptions || []);
+  const yearChoices = [...new Set([2569, 2568, 2567, 2566, 2565, Number(imp.surveyYear) || 2569])].sort((a, b) => b - a);
+  const fmtKm = globalThis.__PN_HIGHWAY_RULES__?.formatKmPlusFromMetres || (m => (m == null ? '–' : String(m)));
 
   const displayRows = activeBatch && activeBatchRows.length
    ? activeBatchRows.map(r => ({
@@ -942,14 +990,18 @@ PN_PAGES.highways = ctx => {
   const fileWarnings = summary?.fileWarnings || parsed?.warnings || [];
   const resolvedCols = parsed?.columns || {};
   const unmappedCols = fileWarnings.filter(w => String(w).startsWith('unmapped_column:'));
-  const hasParsedOrBatch = Boolean(parsed || activeBatch);
+  const hasParsedOrBatch = isBundle
+   ? Boolean(imp.bundleCsvParsed || imp.bundleZipParsed || bundleMerged)
+   : Boolean(parsed || activeBatch);
 
   const step1Html = `
    <section class="card hw-import-card" aria-label="ขั้นตอนที่ 1 เลือกไฟล์และตั้งค่า Mapping">
     <div class="hw-pane-head">
      <div>
-      <h2>1. เลือกไฟล์นำเข้า (CSV / GML / XML) และตรวจ Mapping</h2>
-      <p class="sub">คำนวณ SHA-256 และตรวจสอบคอลัมน์บังคับแบบเข้มงวด ไม่เดาคอลัมน์อัตโนมัติเมื่อไม่ตรง</p>
+      <h2>1. เลือกไฟล์นำเข้า (${isBundle ? 'Roadnet CSV / Shapefile .zip' : 'CSV / GML / XML'})</h2>
+      <p class="sub">${isBundle
+       ? 'นำเข้าทะเบียนสายทางและตอนควบคุมพร้อมแนวเส้น GeoJSON (WGS84) และรองรับตอนไม่ต่อเนื่อง เช่น ทล.4157 ตอน 0101'
+       : 'คำนวณ SHA-256 และตรวจสอบคอลัมน์บังคับแบบเข้มงวด · เลือกตอนควบคุมเป้าหมายได้เมื่อไฟล์ตอนเดียวไม่มีคอลัมน์สายทาง/ตอน'}</p>
      </div>
      <div class="actions">
       <button type="button" class="btn hw-btn-sm" data-hw-action="refresh-batches">รีเฟรชชุดนำเข้า</button>
@@ -957,179 +1009,342 @@ PN_PAGES.highways = ctx => {
      </div>
     </div>
 
-    <div class="hw-import-controls">
+    <div class="hw-import-controls ${isBundle ? 'is-bundle' : 'is-segment'}">
      <label class="field">ประเภทชุดข้อมูลนำเข้า
       <select id="hw-imp-kind">
-       <option value="pavement_xml" ${(imp.kind || 'pavement_xml') === 'pavement_xml' ? 'selected' : ''}>บัญชีผิวทาง (XML/GML หรือ CSV)</option>
-       <option value="row_csv" ${imp.kind === 'row_csv' ? 'selected' : ''}>เขตทาง (ROW CSV)</option>
+       <option value="registry_bundle" ${kind === 'registry_bundle' ? 'selected' : ''}>ทะเบียนสายทางและตอนควบคุม — Roadnet CSV / Shapefile .zip</option>
+       <option value="pavement_xml" ${kind === 'pavement_xml' ? 'selected' : ''}>บัญชีผิวทาง (XML/GML หรือ CSV)</option>
+       <option value="row_csv" ${kind === 'row_csv' ? 'selected' : ''}>เขตทาง (ROW CSV)</option>
       </select>
      </label>
-     <label class="field">ปีสำรวจเริ่มต้น (พ.ศ.)
-      <input type="number" id="hw-imp-year" min="1900" max="2700" value="${hwEsc(imp.surveyYear ?? 2568)}">
-     </label>
-     <label class="field">ฝั่งทางเริ่มต้น (เมื่อไฟล์ไม่ระบุ)
-      <select id="hw-imp-default-side">
-       <option value="both" ${(imp.defaultSide || 'both') === 'both' ? 'selected' : ''}>ทั้งสองฝั่ง (both)</option>
-       <option value="left" ${imp.defaultSide === 'left' ? 'selected' : ''}>ซ้ายทาง (left)</option>
-       <option value="right" ${imp.defaultSide === 'right' ? 'selected' : ''}>ขวาทาง (right)</option>
-      </select>
-     </label>
-     <label class="field">เวอร์ชันชุดข้อมูลอ้างอิง (ไม่บังคับ)
-      <input type="text" id="hw-imp-dataset-ver" placeholder="เช่น 2568-Q1" value="${hwEsc(imp.sourceDatasetVersion || '')}">
-     </label>
+     ${isBundle ? `
+      <label class="field">เวอร์ชันชุดข้อมูลอ้างอิง (ไม่บังคับ)
+       <input type="text" id="hw-imp-dataset-ver" placeholder="เช่น Roadnet-2569" value="${hwEsc(imp.sourceDatasetVersion || '')}">
+      </label>
+     ` : `
+      <label class="field">ตอนควบคุมเป้าหมาย (สำหรับไฟล์ตอนเดียวที่ไม่มีคอลัมน์สายทาง/ตอน)
+       <select id="hw-imp-default-section">
+        <option value="">ใช้คอลัมน์สายทาง/ตอนในไฟล์ (ไม่กำหนดตอนเป้าหมาย)</option>
+        ${sectionOptions.map(o => `<option value="${hwEsc(o.id)}" ${String(imp.defaultSectionId || '') === String(o.id) ? 'selected' : ''}>${hwEsc(o.label)}</option>`).join('')}
+       </select>
+      </label>
+      <label class="field">ปีสำรวจ (พ.ศ.)
+       <select id="hw-imp-year">
+        ${yearChoices.map(y => `<option value="${hwEsc(y)}" ${Number(imp.surveyYear ?? 2569) === Number(y) ? 'selected' : ''}>พ.ศ. ${hwEsc(y)}</option>`).join('')}
+       </select>
+      </label>
+      <label class="field">ฝั่งทางเริ่มต้น (เมื่อไฟล์ไม่ระบุ)
+       <select id="hw-imp-default-side">
+        <option value="both" ${(imp.defaultSide || 'both') === 'both' ? 'selected' : ''}>ทั้งสองฝั่ง (both)</option>
+        <option value="left" ${imp.defaultSide === 'left' ? 'selected' : ''}>ซ้ายทาง (left)</option>
+        <option value="right" ${imp.defaultSide === 'right' ? 'selected' : ''}>ขวาทาง (right)</option>
+       </select>
+      </label>
+      <label class="field">เวอร์ชันชุดข้อมูลอ้างอิง (ไม่บังคับ)
+       <input type="text" id="hw-imp-dataset-ver" placeholder="เช่น 2569-Q1" value="${hwEsc(imp.sourceDatasetVersion || '')}">
+      </label>
+     `}
     </div>
 
-    <div class="hw-file-drop">
-     <label class="hw-file-label" for="hw-import-file">
-      <strong>เลือกไฟล์นำเข้า (.csv, .xml, .gml)</strong>
-      <span class="sub">รองรับ UTF-8 BOM ภาษาไทย · ตัวคั่น , ; Tab · GML/XML สูงสุด ${hwEsc(mapValidation.mapping?.maxFeatures || 25000)} รายการ</span>
-     </label>
-     <input type="file" id="hw-import-file" accept=".csv,.xml,.gml,text/csv,application/xml,text/xml">
-     ${imp.fileName ? `<div class="hw-file-meta"><span>ไฟล์: <strong>${hwEsc(imp.fileName)}</strong></span><span class="tabular-nums">SHA-256: <code title="${hwEsc(imp.fileSha256 || '')}">${hwEsc((imp.fileSha256 || '').slice(0, 16))}…</code></span></div>` : ''}
-    </div>
+    ${isBundle ? `
+     <div class="hw-bundle-pickers">
+      <div class="hw-file-drop">
+       <label class="hw-file-label" for="hw-imp-bundle-csv">
+        <strong>1ก. ไฟล์ทะเบียนตอนควบคุม Roadnet CSV (.csv)</strong>
+        <span class="sub">เช่น roadnet_section_(4).csv · คงเลขศูนย์นำหน้า (0042, 0043)</span>
+       </label>
+       <input type="file" id="hw-imp-bundle-csv" accept=".csv,text/csv">
+       ${imp.bundleCsvFileName ? `<div class="hw-file-meta"><span>ไฟล์ CSV: <strong>${hwEsc(imp.bundleCsvFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleCsvParsed?.records?.length ?? 0)} ตอนควบคุม</span></div>` : ''}
+      </div>
+      <div class="hw-file-drop">
+       <label class="hw-file-label" for="hw-imp-bundle-zip">
+        <strong>1ข. ไฟล์แนวเส้น Shapefile ZIP (.zip)</strong>
+        <span class="sub">ต้องมี .shp + .dbf + .prj (WGS84 / EPSG:4326) · รองรับ .cpg</span>
+       </label>
+       <input type="file" id="hw-imp-bundle-zip" accept=".zip,application/zip,application/x-zip-compressed">
+       ${imp.bundleZipFileName ? `<div class="hw-file-meta"><span>ไฟล์ ZIP: <strong>${hwEsc(imp.bundleZipFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleZipParsed?.records?.length ?? 0)} ฟีเจอร์ · CRS: ${hwEsc(imp.bundleZipParsed?.crs || 'ไม่ระบุ')} · ${hwEsc(imp.bundleZipParsed?.encoding || 'utf-8')}</span></div>` : ''}
+      </div>
+     </div>
+    ` : `
+     <div class="hw-file-drop">
+      <label class="hw-file-label" for="hw-import-file">
+       <strong>เลือกไฟล์นำเข้า (.csv, .xml, .gml)</strong>
+       <span class="sub">รองรับ UTF-8 BOM ภาษาไทย · ตัวคั่น , ; Tab · GML/XML สูงสุด ${hwEsc(mapValidation.mapping?.maxFeatures || 25000)} รายการ</span>
+      </label>
+      <input type="file" id="hw-import-file" accept=".csv,.xml,.gml,text/csv,application/xml,text/xml">
+      ${imp.fileName ? `<div class="hw-file-meta"><span>ไฟล์: <strong>${hwEsc(imp.fileName)}</strong></span><span class="tabular-nums">SHA-256: <code title="${hwEsc(imp.fileSha256 || '')}">${hwEsc((imp.fileSha256 || '').slice(0, 16))}…</code></span></div>` : ''}
+     </div>
+    `}
 
     ${imp.error ? `<div class="notice" role="alert">${hwEsc(imp.error)}</div>` : ''}
 
-    <details class="hw-mapping-details" ${fileErrors.length || unmappedCols.length ? 'open' : ''}>
-     <summary>ตั้งค่าการจับคู่คอลัมน์ (Mapping Config · ${Object.keys(mapValidation.mapping?.fields || {}).length} ฟิลด์ · ${mapValidation.valid ? 'ถูกต้อง' : 'พบข้อผิดพลาด'})</summary>
-     <div class="hw-mapping-toolbar">
-      <span class="sub">ระบุชื่อคอลัมน์/แท็กต้นทางแบบเจาะจงหากชื่อไม่ตรงกับ Alias เริ่มต้น (เว้นว่างเพื่อใช้ Alias อัตโนมัติ)</span>
-      <div class="actions">
-       <button type="button" class="btn hw-btn-sm primary" data-hw-action="apply-mapping">ใช้ Mapping และตรวจไฟล์ใหม่</button>
-       <button type="button" class="btn hw-btn-sm" data-hw-action="reset-mapping">คืนค่าเริ่มต้น</button>
+    ${isBundle ? '' : `
+     <details class="hw-mapping-details" ${fileErrors.length || unmappedCols.length ? 'open' : ''}>
+      <summary>ตั้งค่าการจับคู่คอลัมน์ (Mapping Config · ${Object.keys(mapValidation.mapping?.fields || {}).length} ฟิลด์ · ${mapValidation.valid ? 'ถูกต้อง' : 'พบข้อผิดพลาด'})</summary>
+      <div class="hw-mapping-toolbar">
+       <span class="sub">ระบุชื่อคอลัมน์/แท็กต้นทางแบบเจาะจงหากชื่อไม่ตรงกับ Alias เริ่มต้น (เว้นว่างเพื่อใช้ Alias อัตโนมัติ)</span>
+       <div class="actions">
+        <button type="button" class="btn hw-btn-sm primary" data-hw-action="apply-mapping">ใช้ Mapping และตรวจไฟล์ใหม่</button>
+        <button type="button" class="btn hw-btn-sm" data-hw-action="reset-mapping">คืนค่าเริ่มต้น</button>
+       </div>
       </div>
-     </div>
-     <div class="table-scroll">
-      <table class="tbl operational-table hw-mapping-table" data-table-owner="highways-mapping">
-       <thead>
-        <tr>
-         <th>ฟิลด์มาตรฐาน</th>
-         <th>สถานะ</th>
-         <th>ชื่อคอลัมน์กำหนดเอง (Source)</th>
-         <th>ผลจับคู่จากไฟล์ล่าสุด</th>
-         <th>Alias ที่รองรับ</th>
-        </tr>
-       </thead>
-       <tbody>
-        ${Object.entries(mapValidation.mapping?.fields || {}).map(([key, def]) => {
-         const matchedCol = resolvedCols[key] || '';
-         const isMissingReq = fileErrors.some(e => e === `missing_required_field:${key}`);
-         const isAmbig = fileErrors.some(e => e.startsWith(`ambiguous_mapping:${key}:`));
-         return `<tr>
-          <td><code>${hwEsc(key)}</code></td>
-          <td><span class="pill ${def.required ? 'warn' : ''}">${def.required ? 'บังคับ' : 'ทางเลือก'}</span></td>
-          <td><input type="text" class="hw-map-input" data-hw-map-source="${hwEsc(key)}" placeholder="อัตโนมัติ" value="${hwEsc(overrides[key] || '')}"></td>
-          <td>${isAmbig ? '<span class="pill danger">กำกวม</span>' : isMissingReq ? '<span class="pill danger">ไม่พบคอลัมน์</span>' : matchedCol ? `<span class="pill">จับคู่: ${hwEsc(matchedCol)}</span>` : '<span class="sub">–</span>'}</td>
-          <td class="sub">${hwEsc((def.aliases || []).slice(0, 6).join(', '))}${(def.aliases || []).length > 6 ? '…' : ''}</td>
-         </tr>`;
-        }).join('')}
-       </tbody>
-      </table>
-     </div>
-    </details>
+      <div class="table-scroll">
+       <table class="tbl operational-table hw-mapping-table" data-table-owner="highways-mapping">
+        <thead>
+         <tr>
+          <th>ฟิลด์มาตรฐาน</th>
+          <th>สถานะ</th>
+          <th>ชื่อคอลัมน์กำหนดเอง (Source)</th>
+          <th>ผลจับคู่จากไฟล์ล่าสุด</th>
+          <th>Alias ที่รองรับ</th>
+         </tr>
+        </thead>
+        <tbody>
+         ${Object.entries(mapValidation.mapping?.fields || {}).map(([key, def]) => {
+          const matchedCol = resolvedCols[key] || '';
+          const isMissingReq = fileErrors.some(e => e === `missing_required_field:${key}`);
+          const isAmbig = fileErrors.some(e => e.startsWith(`ambiguous_mapping:${key}:`));
+          return `<tr>
+           <td><code>${hwEsc(key)}</code></td>
+           <td><span class="pill ${def.required ? 'warn' : ''}">${def.required ? 'บังคับ' : 'ทางเลือก'}</span></td>
+           <td><input type="text" class="hw-map-input" data-hw-map-source="${hwEsc(key)}" placeholder="อัตโนมัติ" value="${hwEsc(overrides[key] || '')}"></td>
+           <td>${isAmbig ? '<span class="pill danger">กำกวม</span>' : isMissingReq ? '<span class="pill danger">ไม่พบคอลัมน์</span>' : matchedCol ? `<span class="pill">จับคู่: ${hwEsc(matchedCol)}</span>` : '<span class="sub">–</span>'}</td>
+           <td class="sub">${hwEsc((def.aliases || []).slice(0, 6).join(', '))}${(def.aliases || []).length > 6 ? '…' : ''}</td>
+          </tr>`;
+         }).join('')}
+        </tbody>
+       </table>
+      </div>
+     </details>
+    `}
    </section>
   `;
 
-  const step2Html = hasParsedOrBatch ? `
-   <section class="card hw-import-card" aria-label="ขั้นตอนที่ 2 ผลตรวจสอบและข้อผิดพลาด">
-    <div class="hw-pane-head">
-     <div>
-      <h2>2. ผลการตรวจสอบข้อมูลก่อนนำเข้า (${activeBatch ? `ชุด #${hwEsc(activeBatch.id)}` : 'พรีวิวในเบราว์เซอร์'})</h2>
-      <p class="sub">${parsed ? `รูปแบบ ${hwEsc(parsed.format.toUpperCase())}${parsed.delimiter ? ` (delimiter "${hwEsc(parsed.delimiter === '\t' ? 'TAB' : parsed.delimiter)}")` : ''}` : ''}${activeBatch ? ` · สถานะ: ${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}` : ''}</p>
+  let step2Html = '';
+  if (isBundle && bundleMerged) {
+   const mRoutes = bundleMerged.routes || [];
+   const mSections = bundleMerged.sections || [];
+   const mErrors = bundleMerged.errors || [];
+   const mWarnings = bundleMerged.warnings || [];
+   const withGeomCount = mSections.filter(s => s.hasGeometry).length;
+   const totalBundleKm = mSections.reduce((sum, s) => sum + ((s.km_end_m - s.km_start_m) / 1000), 0);
+   const secCodeCounts = new Map();
+   for (const s of mSections) {
+    const k = `${s.route_code}|${s.section_code}`;
+    secCodeCounts.set(k, (secCodeCounts.get(k) || 0) + 1);
+   }
+   step2Html = `
+    <section class="card hw-import-card" aria-label="ขั้นตอนที่ 2 พรีวิวสายทางและตอนควบคุม">
+     <div class="hw-pane-head">
+      <div>
+       <h2>2. พรีวิวทะเบียนสายทางและตอนควบคุมก่อนนำเข้า (${mRoutes.length} สายทาง · ${mSections.length} ตอน)</h2>
+       <p class="sub">ผสานข้อมูลจาก Roadnet CSV และ Shapefile ด้วย (route_code, section_code, km_start_m, km_end_m) เพื่อคงตอนไม่ต่อเนื่องครบทุกช่วง</p>
+      </div>
      </div>
-     <div class="actions">
-      <button type="button" class="btn hw-btn-sm" data-hw-export="import-csv" ${validExportRows.length ? '' : 'disabled'}>ส่งออก CSV (ที่ผ่าน)</button>
-      <button type="button" class="btn hw-btn-sm" data-hw-export="import-geojson" ${validExportRows.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>
-     </div>
-    </div>
 
-    ${summary ? `
      <div class="hw-import-summary-strip">
-      <span class="pill">ทั้งหมด ${summary.total} แถว</span>
-      <span class="pill">ผ่านเกณฑ์ ${summary.valid} แถว</span>
-      <span class="pill ${summary.invalid ? 'danger' : ''}">พบข้อผิดพลาด ${summary.invalid} แถว</span>
-      <span class="pill">มีแนวเส้น GeoJSON ${summary.withGeometry} แถว</span>
-      <span class="pill tabular-nums">ระยะทางที่ผ่าน ${(summary.totalLengthM / 1000).toFixed(3)} กม.</span>
+      <span class="pill">สายทาง ${mRoutes.length} สายทาง</span>
+      <span class="pill">ตอนควบคุม ${mSections.length} ตอน</span>
+      <span class="pill">มีแนวเส้น GeoJSON ${withGeomCount} ตอน</span>
+      <span class="pill tabular-nums">ระยะทางรวม ${totalBundleKm.toFixed(3)} กม.</span>
+      <span class="pill ${mErrors.length ? 'danger' : ''}">ข้อผิดพลาด ${mErrors.length}</span>
+      <span class="pill ${mWarnings.length ? 'warn' : ''}">คำเตือน ${mWarnings.length}</span>
      </div>
-    ` : ''}
 
-    ${fileErrors.length ? `
-     <div class="hw-alert-box is-error" role="alert">
-      <strong>พบข้อผิดพลาดระดับไฟล์ / Mapping (ต้องแก้ไขก่อน Stage)</strong>
-      <ul>${fileErrors.map(e => `<li>${hwEsc(hwIssueLabel(e))}</li>`).join('')}</ul>
+     ${imp.bundleCommitResult ? `
+      <div class="hw-alert-box is-success" role="status">
+       <strong>นำเข้าทะเบียนทางหลวงสำเร็จ</strong> — บันทึก ${hwEsc(imp.bundleCommitResult.routesCount)} สายทาง · ${hwEsc(imp.bundleCommitResult.sectionsCount)} ตอนควบคุม (มีแนวเส้น ${hwEsc(imp.bundleCommitResult.withGeomCount)} ตอน)
+      </div>
+     ` : ''}
+
+     ${mErrors.length ? `
+      <div class="hw-alert-box is-error" role="alert">
+       <strong>พบข้อผิดพลาด (ต้องแก้ไขก่อนนำเข้า)</strong>
+       <ul>${mErrors.slice(0, 20).map(e => `<li>${hwEsc(hwIssueLabel(e))}</li>`).join('')}</ul>
+      </div>
+     ` : ''}
+
+     ${mWarnings.length ? `
+      <div class="hw-alert-box is-warn" role="status">
+       <strong>คำเตือน (${mWarnings.length})</strong>
+       <ul>${mWarnings.slice(0, 15).map(w => `<li>${hwEsc(hwIssueLabel(w))}</li>`).join('')}</ul>
+      </div>
+     ` : ''}
+
+     <h3 class="hw-subtable-title">สายทางหลวงที่จะบันทึก (${mRoutes.length})</h3>
+     <div class="table-scroll">
+      <table class="tbl operational-table hw-table" data-table-owner="highways-bundle-routes">
+       <thead>
+        <tr>
+         <th>เจ้าของโครงข่าย</th>
+         <th>รหัสสายทาง</th>
+         <th>ชื่อสายทางทางการ</th>
+         <th>ประเภท</th>
+         <th>แหล่งที่มา</th>
+        </tr>
+       </thead>
+       <tbody>
+        ${mRoutes.slice(0, 60).map(r => `<tr>
+         <td><span class="pill">${hwEsc(r.network_owner_code || 'DOH')}</span></td>
+         <td><strong>${hwEsc(r.route_code)}</strong></td>
+         <td>${hwEsc(r.official_name)}</td>
+         <td>${hwEsc(r.highway_class || 'ทางหลวงแผ่นดิน')}</td>
+         <td class="sub">${hwEsc(r.source_system || 'doh_roadnet')}</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="empty">ไม่พบสายทาง</td></tr>'}
+       </tbody>
+      </table>
      </div>
-    ` : ''}
+     ${mRoutes.length > 60 ? `<p class="sub">แสดง 60 สายทางแรกจากทั้งหมด ${mRoutes.length} สายทาง</p>` : ''}
 
-    ${fileWarnings.length ? `
-     <div class="hw-alert-box is-warn" role="status">
-      <strong>คำเตือนระดับไฟล์ / คอลัมน์ที่ไม่ได้จับคู่ (${fileWarnings.length})</strong>
-      <ul>${fileWarnings.map(w => `<li>${hwEsc(hwIssueLabel(w))}</li>`).join('')}</ul>
+     <h3 class="hw-subtable-title">ตอนควบคุมและแนวเส้นที่จะบันทึก (${mSections.length})</h3>
+     <div class="table-scroll">
+      <table class="tbl operational-table hw-table" data-table-owner="highways-bundle-sections">
+       <thead>
+        <tr>
+         <th>สายทาง</th>
+         <th>รหัสตอน</th>
+         <th>ชื่อตอนควบคุม</th>
+         <th>ช่วง กม. (ระยะทาง)</th>
+         <th>สังกัด / จังหวัด</th>
+         <th>แนวเส้น GeoJSON</th>
+        </tr>
+       </thead>
+       <tbody>
+        ${mSections.slice(0, 100).map(s => {
+         const isDiscontinuous = (secCodeCounts.get(`${s.route_code}|${s.section_code}`) || 0) > 1;
+         return `<tr>
+          <td><strong>ทล. ${hwEsc(s.route_code)}</strong></td>
+          <td><strong>${hwEsc(s.section_code)}</strong>${isDiscontinuous ? '<div class="sub"><span class="pill warn">ตอนไม่ต่อเนื่อง</span></div>' : ''}</td>
+          <td>${hwEsc(s.section_name)}<div class="sub">${hwEsc([s.origin_name, s.destination_name].filter(Boolean).join(' – ') || '–')}</div></td>
+          <td class="tabular-nums"><strong>${hwEsc(fmtKm(s.km_start_m))} – ${hwEsc(fmtKm(s.km_end_m))}</strong><div class="sub">${hwEsc(Number(s.length_km ?? ((s.km_end_m - s.km_start_m) / 1000)).toFixed(3))} กม.</div></td>
+          <td>${hwEsc(s.province_name || 'ปัตตานี')}<div class="sub">${hwEsc([s.district_code, s.subdistrict_code].filter(Boolean).join(' / ') || '–')}</div></td>
+          <td>${s.hasGeometry && s.referenceGeom ? `<span class="pill">${hwEsc(s.referenceGeom.type)}</span>` : '<span class="pill warn">ไม่มีแนวเส้น</span>'}</td>
+         </tr>`;
+        }).join('') || '<tr><td colspan="6" class="empty">ไม่พบตอนควบคุม</td></tr>'}
+       </tbody>
+      </table>
      </div>
-    ` : ''}
+     ${mSections.length > 100 ? `<p class="sub">แสดง 100 ตอนแรกจากทั้งหมด ${mSections.length} ตอน</p>` : ''}
 
-    <div class="hw-preview-filters" role="group" aria-label="กรองแถวพรีวิว">
-     <button type="button" class="btn hw-btn-sm ${previewFilter === 'all' ? 'primary' : ''}" data-hw-imp-filter="all">ทั้งหมด (${displayRows.length})</button>
-     <button type="button" class="btn hw-btn-sm ${previewFilter === 'errors' ? 'primary' : ''}" data-hw-imp-filter="errors">มีข้อผิดพลาด (${displayRows.filter(r => (r.errors || []).length).length})</button>
-     <button type="button" class="btn hw-btn-sm ${previewFilter === 'warnings' ? 'primary' : ''}" data-hw-imp-filter="warnings">มีคำเตือน (${displayRows.filter(r => (r.warnings || []).length).length})</button>
-     <button type="button" class="btn hw-btn-sm ${previewFilter === 'valid' ? 'primary' : ''}" data-hw-imp-filter="valid">พร้อมนำเข้า (${displayRows.filter(r => r.normalized && !(r.errors || []).length).length})</button>
-    </div>
-
-    <div class="table-scroll">
-     <table class="tbl operational-table hw-table" data-table-owner="highways-import-preview">
-      <thead>
-       <tr>
-        <th class="num">แถว</th>
-        <th>สายทาง / ตอน</th>
-        <th>ช่วง กม.</th>
-        <th>รายละเอียด</th>
-        <th>แนวเส้น GeoJSON</th>
-        <th>ผลตรวจสอบ (Errors / Warnings)</th>
-       </tr>
-      </thead>
-      <tbody>
-       ${filteredPreviewRows.slice(0, 100).map(r => {
-        const n = r.normalized;
-        const errs = r.errors || [];
-        const warns = r.warnings || [];
-        const rawRoute = n?.route_code ?? r.raw?.route_code ?? r.raw?.['หมายเลขทางหลวง'] ?? '–';
-        const rawSec = n?.section_code ?? r.raw?.section_code ?? r.raw?.['ตอนควบคุม'] ?? '–';
-        const kmStr = n ? `${(globalThis.__PN_HIGHWAY_RULES__?.formatKmPlusFromMetres?.(n.km_start_m) ?? n.km_start_m)} – ${(globalThis.__PN_HIGHWAY_RULES__?.formatKmPlusFromMetres?.(n.km_end_m) ?? n.km_end_m)}` : `${r.raw?.km_start ?? '–'} – ${r.raw?.km_end ?? '–'}`;
-        const detailText = n
-         ? (imp.kind === 'row_csv'
-            ? `ฝั่ง ${hwSideLabel(n.side)} · ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม.`
-            : `ปี ${n.survey_year ?? '–'} · ${n.surface_type || '–'} · ${hwSideLabel(n.side)}${n.width_m != null ? ` (${n.width_m} ม.)` : ''}`)
-         : '–';
-        return `<tr class="${errs.length ? 'hw-row-error' : ''}">
-         <td class="num tabular-nums">${hwEsc(r.sourceIndex)}</td>
-         <td><strong>${hwEsc(rawRoute)}</strong> / ${hwEsc(rawSec)}${n?.section_id ? `<div class="sub">เชื่อม ${hwEsc(n.section_id)}</div>` : ''}</td>
-         <td class="tabular-nums">${hwEsc(kmStr)}</td>
-         <td>${hwEsc(detailText)}</td>
-         <td>${n?.geometry ? `<span class="pill">${hwEsc(n.geometry.type)}</span>` : '<span class="sub">ไม่มี</span>'}</td>
-         <td>
-          ${errs.length ? `<div class="hw-issue-list">${errs.map(e => `<span class="pill danger">${hwEsc(hwIssueLabel(e))}</span>`).join('')}</div>` : '<span class="pill">ผ่านเกณฑ์</span>'}
-          ${warns.length ? `<div class="hw-issue-list">${warns.map(w => `<span class="pill warn">${hwEsc(hwIssueLabel(w))}</span>`).join('')}</div>` : ''}
-         </td>
-        </tr>`;
-       }).join('') || '<tr><td colspan="6" class="empty">ไม่มีแถวตามตัวกรองที่เลือก</td></tr>'}
-      </tbody>
-     </table>
-    </div>
-    ${filteredPreviewRows.length > 100 ? `<p class="sub">แสดง 100 แถวแรกจากทั้งหมด ${filteredPreviewRows.length} แถว</p>` : ''}
-
-    <div class="hw-stage-bar">
-     <div class="hw-stage-status">
-      ${activeBatch
-       ? `<span class="pill ${hwBatchStatusMeta(activeBatch.status).cls}">${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}</span> <span class="sub">นำเข้าสำเร็จ ${activeBatch.committed_count ?? 0} · ข้าม ${activeBatch.skipped_count ?? 0} · ข้อผิดพลาด ${activeBatch.error_count ?? 0}</span>`
-       : `<span class="sub">${summary?.canStage ? 'พร้อมส่งเข้าพื้นที่พักข้อมูล (Stage) เพื่อตรวจสอบซ้ำและยืนยันนำเข้า' : 'ไม่สามารถ Stage ได้จนกว่าจะแก้ไขข้อผิดพลาดระดับไฟล์'}</span>`}
+     <div class="hw-stage-bar">
+      <div class="hw-stage-status">
+       <span class="sub">${mErrors.length ? 'กรุณาแก้ไขข้อผิดพลาดก่อนยืนยันนำเข้า' : (isSynthetic ? 'โหมด Local Fallback — บันทึกเข้าทะเบียนจำลองในเบราว์เซอร์' : 'พร้อมบันทึกเข้าสู่ฐานข้อมูลทะเบียนทางหลวงจริง (upsertHighwayRouteCloud + upsertHighwaySectionCloud)')}</span>
+      </div>
+      <div class="actions">
+       <button type="button" class="btn primary" data-hw-action="commit-bundle" ${(mErrors.length || (!mRoutes.length && !mSections.length) || imp.busy) ? 'disabled' : ''}>ยืนยันนำเข้าทะเบียนสายทางและตอนควบคุม (${mRoutes.length} สายทาง / ${mSections.length} ตอน)</button>
+      </div>
      </div>
-     <div class="actions">
-      <button type="button" class="btn primary" data-hw-action="stage-import" ${(!summary?.canStage || imp.busy || activeBatch?.status === 'staged') ? 'disabled' : ''}>1. พักข้อมูล (Stage)</button>
-      <button type="button" class="btn primary" data-hw-action="commit-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>2. ยืนยันนำเข้า (Commit)</button>
-      <button type="button" class="btn danger" data-hw-action="discard-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>ยกเลิกชุดนำเข้า (Discard)</button>
+    </section>
+   `;
+  } else if (!isBundle && hasParsedOrBatch) {
+   step2Html = `
+    <section class="card hw-import-card" aria-label="ขั้นตอนที่ 2 ผลตรวจสอบและข้อผิดพลาด">
+     <div class="hw-pane-head">
+      <div>
+       <h2>2. ผลการตรวจสอบข้อมูลก่อนนำเข้า (${activeBatch ? `ชุด #${hwEsc(activeBatch.id)}` : 'พรีวิวในเบราว์เซอร์'})</h2>
+       <p class="sub">${parsed ? `รูปแบบ ${hwEsc(parsed.format.toUpperCase())}${parsed.delimiter ? ` (delimiter "${hwEsc(parsed.delimiter === '\t' ? 'TAB' : parsed.delimiter)}")` : ''}` : ''}${activeBatch ? ` · สถานะ: ${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}` : ''}</p>
+      </div>
+      <div class="actions">
+       <button type="button" class="btn hw-btn-sm" data-hw-export="import-csv" ${validExportRows.length ? '' : 'disabled'}>ส่งออก CSV (ที่ผ่าน)</button>
+       <button type="button" class="btn hw-btn-sm" data-hw-export="import-geojson" ${validExportRows.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>
+      </div>
      </div>
-    </div>
-   </section>
-  ` : '';
+
+     ${summary ? `
+      <div class="hw-import-summary-strip">
+       <span class="pill">ทั้งหมด ${summary.total} แถว</span>
+       <span class="pill">ผ่านเกณฑ์ ${summary.valid} แถว</span>
+       <span class="pill ${summary.invalid ? 'danger' : ''}">พบข้อผิดพลาด ${summary.invalid} แถว</span>
+       <span class="pill">มีแนวเส้น GeoJSON ${summary.withGeometry} แถว</span>
+       <span class="pill tabular-nums">ระยะทางที่ผ่าน ${(summary.totalLengthM / 1000).toFixed(3)} กม.</span>
+      </div>
+     ` : ''}
+
+     ${fileErrors.length ? `
+      <div class="hw-alert-box is-error" role="alert">
+       <strong>พบข้อผิดพลาดระดับไฟล์ / Mapping (ต้องแก้ไขก่อน Stage)</strong>
+       <ul>${fileErrors.map(e => `<li>${hwEsc(hwIssueLabel(e))}</li>`).join('')}</ul>
+      </div>
+     ` : ''}
+
+     ${fileWarnings.length ? `
+      <div class="hw-alert-box is-warn" role="status">
+       <strong>คำเตือนระดับไฟล์ / คอลัมน์ที่ไม่ได้จับคู่ (${fileWarnings.length})</strong>
+       <ul>${fileWarnings.map(w => `<li>${hwEsc(hwIssueLabel(w))}</li>`).join('')}</ul>
+      </div>
+     ` : ''}
+
+     <div class="hw-preview-filters" role="group" aria-label="กรองแถวพรีวิว">
+      <button type="button" class="btn hw-btn-sm ${previewFilter === 'all' ? 'primary' : ''}" data-hw-imp-filter="all">ทั้งหมด (${displayRows.length})</button>
+      <button type="button" class="btn hw-btn-sm ${previewFilter === 'errors' ? 'primary' : ''}" data-hw-imp-filter="errors">มีข้อผิดพลาด (${displayRows.filter(r => (r.errors || []).length).length})</button>
+      <button type="button" class="btn hw-btn-sm ${previewFilter === 'warnings' ? 'primary' : ''}" data-hw-imp-filter="warnings">มีคำเตือน (${displayRows.filter(r => (r.warnings || []).length).length})</button>
+      <button type="button" class="btn hw-btn-sm ${previewFilter === 'valid' ? 'primary' : ''}" data-hw-imp-filter="valid">พร้อมนำเข้า (${displayRows.filter(r => r.normalized && !(r.errors || []).length).length})</button>
+     </div>
+
+     <div class="table-scroll">
+      <table class="tbl operational-table hw-table" data-table-owner="highways-import-preview">
+       <thead>
+        <tr>
+         <th class="num">แถว</th>
+         <th>สายทาง / ตอน</th>
+         <th>ช่วง กม.</th>
+         <th>รายละเอียด</th>
+         <th>ประเภททาง / ช่องจราจร / สถานะต้นทาง</th>
+         <th>แนวเส้น GeoJSON</th>
+         <th>ผลตรวจสอบ (Errors / Warnings)</th>
+        </tr>
+       </thead>
+       <tbody>
+        ${filteredPreviewRows.slice(0, 100).map(r => {
+         const n = r.normalized;
+         const errs = r.errors || [];
+         const warns = r.warnings || [];
+         const rawRoute = n?.route_code ?? r.raw?.route_code ?? r.raw?.['หมายเลขทางหลวง'] ?? '–';
+         const rawSec = n?.section_code ?? r.raw?.section_code ?? r.raw?.['ตอนควบคุม'] ?? '–';
+         const kmStr = n ? `${fmtKm(n.km_start_m)} – ${fmtKm(n.km_end_m)}` : `${r.raw?.km_start ?? r.raw?.['เริ่ม'] ?? r.raw?.['กม. เริ่มต้น'] ?? '–'} – ${r.raw?.km_end ?? r.raw?.['สิ้นสุด'] ?? r.raw?.['กม. สิ้นสุด'] ?? '–'}`;
+         const detailText = n
+          ? (kind === 'row_csv'
+             ? `ฝั่ง ${hwSideLabel(n.side)} · ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม. (รวม ${n.row_width_m ?? '–'} ม.)`
+             : `ปี ${n.survey_year ?? '–'} · ${n.surface_type || '–'} · ${hwSideLabel(n.side)} · กว้าง ${n.width_m != null ? `${n.width_m} ม.` : '–'}`)
+          : '–';
+         const extraColHtml = n
+          ? (kind === 'row_csv'
+             ? `<div>${n.source_status ? `<span class="pill">${hwEsc(n.source_status)}</span>` : '<span class="sub">–</span>'}</div><div class="sub">${hwEsc(n.legal_reference || n.note || '–')}</div>`
+             : `<div>${hwEsc(n.road_type || n.lane || '–')}${n.road_form ? ` · ${hwEsc(n.road_form)}` : ''}</div><div class="sub">ช่อง: ${n.lanes_total != null ? `${hwEsc(n.lanes_total)} (${hwEsc(n.lanes_left ?? '–')}/${hwEsc(n.lanes_right ?? '–')})` : '–'}${n.source_status ? ` · ${hwEsc(n.source_status)}` : ''}</div>`)
+          : '<span class="sub">–</span>';
+         return `<tr class="${errs.length ? 'hw-row-error' : ''}">
+          <td class="num tabular-nums">${hwEsc(r.sourceIndex)}</td>
+          <td><strong>${hwEsc(rawRoute)}</strong> / ${hwEsc(rawSec)}${n?.section_id ? `<div class="sub">เชื่อม ${hwEsc(n.section_id)}</div>` : ''}</td>
+          <td class="tabular-nums">${hwEsc(kmStr)}</td>
+          <td>${hwEsc(detailText)}</td>
+          <td>${extraColHtml}</td>
+          <td>${n?.geometry ? `<span class="pill">${hwEsc(n.geometry.type)}</span>` : '<span class="sub">ไม่มี</span>'}</td>
+          <td>
+           ${errs.length ? `<div class="hw-issue-list">${errs.map(e => `<span class="pill danger">${hwEsc(hwIssueLabel(e))}</span>`).join('')}</div>` : '<span class="pill">ผ่านเกณฑ์</span>'}
+           ${warns.length ? `<div class="hw-issue-list">${warns.map(w => `<span class="pill warn">${hwEsc(hwIssueLabel(w))}</span>`).join('')}</div>` : ''}
+          </td>
+         </tr>`;
+        }).join('') || '<tr><td colspan="7" class="empty">ไม่มีแถวตามตัวกรองที่เลือก</td></tr>'}
+       </tbody>
+      </table>
+     </div>
+     ${filteredPreviewRows.length > 100 ? `<p class="sub">แสดง 100 แถวแรกจากทั้งหมด ${filteredPreviewRows.length} แถว</p>` : ''}
+
+     <div class="hw-stage-bar">
+      <div class="hw-stage-status">
+       ${activeBatch
+        ? `<span class="pill ${hwBatchStatusMeta(activeBatch.status).cls}">${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}</span> <span class="sub">นำเข้าสำเร็จ ${activeBatch.committed_count ?? 0} · ข้าม ${activeBatch.skipped_count ?? 0} · ข้อผิดพลาด ${activeBatch.error_count ?? 0}</span>`
+        : `<span class="sub">${summary?.canStage ? 'พร้อมส่งเข้าพื้นที่พักข้อมูล (Stage) เพื่อตรวจสอบซ้ำและยืนยันนำเข้า' : 'ไม่สามารถ Stage ได้จนกว่าจะแก้ไขข้อผิดพลาดระดับไฟล์'}</span>`}
+      </div>
+      <div class="actions">
+       <button type="button" class="btn primary" data-hw-action="stage-import" ${(!summary?.canStage || imp.busy || activeBatch?.status === 'staged') ? 'disabled' : ''}>1. พักข้อมูล (Stage)</button>
+       <button type="button" class="btn primary" data-hw-action="commit-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>2. ยืนยันนำเข้า (Commit)</button>
+       <button type="button" class="btn danger" data-hw-action="discard-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>ยกเลิกชุดนำเข้า (Discard)</button>
+      </div>
+     </div>
+    </section>
+   `;
+  }
 
   const step3Html = `
    <section class="card hw-import-card" aria-label="ประวัติชุดนำเข้าข้อมูลทางหลวง">
@@ -1232,6 +1447,7 @@ PN_PAGES.highways = ctx => {
   + sourceNoticeHTML
   + kpiHTML
   + tabsHTML
+  + emptyReadyCardHTML
   + bodyHTML
   + renderAuditDrawer();
 };

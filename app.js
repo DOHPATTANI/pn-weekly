@@ -3018,6 +3018,11 @@ const _hwiCodeKey = v => {
 };
 const _hwiCodeEq = (a, b) => !!_hwiNorm(a) && _hwiCodeKey(a) === _hwiCodeKey(b);
 
+const _hwiNullDash = v => {
+ const t = _hwiNorm(v);
+ return !t || t === '-' ? null : t;
+};
+
 function _hwiParseKm(value) {
  if (value === null || value === undefined || typeof value === 'boolean') return null;
  if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -3048,8 +3053,8 @@ function _hwiFmtKm(metres) {
 }
 
 function _hwiNormalizeSide(rawSide, rawDirection, defaultSide = 'both') {
- const sRaw = _hwiFold(rawSide);
- const dRaw = _hwiFold(rawDirection);
+ const sRaw = _hwiNorm(rawSide) === '-' ? '' : _hwiFold(rawSide);
+ const dRaw = _hwiNorm(rawDirection) === '-' ? '' : _hwiFold(rawDirection);
  const mapToken = tok => {
   if (!tok) return null;
   if (['left', 'l', 'lt', 'ซ้าย', 'ซ้ายทาง', 'ฝั่งซ้าย', 'ด้านซ้าย'].includes(tok)) return 'left';
@@ -3079,19 +3084,35 @@ export const DEFAULT_IMPORT_MAPPING = Object.freeze({
  featureElements: Object.freeze(['featureMember', 'member']),
  fields: Object.freeze({
   route_code: Object.freeze({ required: true, aliases: Object.freeze(['route_code', 'routecode', 'route', 'route_no', 'highway_no', 'hw_no', 'road_no', 'หมายเลขทางหลวง', 'ทางหลวง', 'สายทาง', 'รหัสสายทาง', 'สายทางหลวง']) }),
-  section_code: Object.freeze({ required: true, aliases: Object.freeze(['section_code', 'sectioncode', 'control_section', 'cs_code', 'section', 'ตอนควบคุม', 'รหัสตอนควบคุม', 'รหัสตอน', 'ตอน']) }),
-  km_start: Object.freeze({ required: true, aliases: Object.freeze(['km_start', 'kmstart', 'km_start_m', 'start_km', 'from_km', 'กม.เริ่มต้น', 'กมเริ่มต้น', 'กม.เริ่ม', 'เริ่ม']) }),
-  km_end: Object.freeze({ required: true, aliases: Object.freeze(['km_end', 'kmend', 'km_end_m', 'end_km', 'to_km', 'กม.สิ้นสุด', 'กมสิ้นสุด', 'กม.สิ้น', 'สิ้นสุด']) }),
+  section_code: Object.freeze({ required: true, aliases: Object.freeze(['section_code', 'sectioncode', 'control_section', 'cs_code', 'cs_no', 'section', 'ตอนควบคุม', 'รหัสตอนควบคุม', 'รหัสตอน', 'ตอน']) }),
+  km_start: Object.freeze({ required: true, aliases: Object.freeze(['km_start', 'kmstart', 'km_start_m', 'start_km', 'from_km', 'กม.เริ่มต้น', 'กม. เริ่มต้น', 'กมเริ่มต้น', 'กม.เริ่ม', 'เริ่ม']) }),
+  km_end: Object.freeze({ required: true, aliases: Object.freeze(['km_end', 'kmend', 'km_end_m', 'end_km', 'to_km', 'กม.สิ้นสุด', 'กม. สิ้นสุด', 'กมสิ้นสุด', 'กม.สิ้น', 'สิ้นสุด']) }),
   survey_year: Object.freeze({ required: false, aliases: Object.freeze(['survey_year', 'surveyyear', 'year', 'ปีสำรวจ', 'ปีที่สำรวจ', 'ปีงบประมาณ', 'ปี']) }),
   side: Object.freeze({ required: false, aliases: Object.freeze(['side', 'ฝั่ง', 'ด้าน', 'ฝั่งทาง']) }),
   direction: Object.freeze({ required: false, aliases: Object.freeze(['direction', 'dir', 'ทิศทาง']) }),
   lane: Object.freeze({ required: false, aliases: Object.freeze(['lane', 'lane_no', 'ช่องจราจร']) }),
+  road_type: Object.freeze({ required: false, aliases: Object.freeze(['road_type', 'roadtype', 'ประเภททาง']) }),
+  road_form: Object.freeze({ required: false, aliases: Object.freeze(['road_form', 'roadform', 'ลักษณะทาง']) }),
+  lanes_total: Object.freeze({ required: false, aliases: Object.freeze(['lanes_total', 'lane_count', 'จำนวนช่องจราจร', 'ช่อง']) }),
+  lanes_left: Object.freeze({ required: false, aliases: Object.freeze(['lanes_left', 'left_lanes', 'ช่องซ้าย']) }),
+  lanes_right: Object.freeze({ required: false, aliases: Object.freeze(['lanes_right', 'right_lanes', 'ช่องขวา']) }),
+  median_type: Object.freeze({ required: false, aliases: Object.freeze(['median_type', 'ประเภทฉนวนกั้นกลาง', 'ประเภทเกาะกลาง']) }),
+  median_width_m: Object.freeze({ required: false, aliases: Object.freeze(['median_width_m', 'ความกว้างฉนวนกั้นกลาง', 'ความกว้างเกาะกลาง']) }),
+  eq: Object.freeze({ required: false, aliases: Object.freeze(['eq']) }),
+  mission: Object.freeze({ required: false, aliases: Object.freeze(['mission', 'ภารกิจ']) }),
+  distance_km: Object.freeze({ required: false, aliases: Object.freeze(['distance_km', 'ระยะทาง (กม.)', 'ระยะทาง(กม.)', 'ระยะทาง กม.']) }),
+  two_lane_distance_km: Object.freeze({ required: false, aliases: Object.freeze(['two_lane_distance_km', 'ระยะทางต่อ 2 ช่องจราจร (กม.)', 'ระยะทางต่อ2ช่องจราจร(กม.)']) }),
   surface_type: Object.freeze({ required: false, aliases: Object.freeze(['surface_type', 'surface', 'pavement_type', 'ประเภทผิวทาง', 'ผิวทาง', 'ชนิดผิวทาง', 'ผิว']) }),
   width_m: Object.freeze({ required: false, aliases: Object.freeze(['width_m', 'width', 'ความกว้าง']) }),
-  row_width_m: Object.freeze({ required: false, aliases: Object.freeze(['row_width_m', 'row_width', 'row', 'เขตทาง', 'ความกว้างเขตทาง']) }),
-  row_width_left_m: Object.freeze({ required: false, aliases: Object.freeze(['row_width_left_m', 'row_width_left', 'left_row_width', 'width_left_m', 'เขตทางซ้าย', 'ความกว้างเขตทางซ้าย']) }),
-  row_width_right_m: Object.freeze({ required: false, aliases: Object.freeze(['row_width_right_m', 'row_width_right', 'right_row_width', 'width_right_m', 'เขตทางขวา', 'ความกว้างเขตทางขวา']) }),
-  legal_reference: Object.freeze({ required: false, aliases: Object.freeze(['legal_reference', 'legal_ref', 'decree', 'law_ref', 'อ้างอิงกฎหมาย', 'เอกสารสิทธิ์', 'พรฎ', 'ประกาศ']) }),
+  row_width_m: Object.freeze({ required: false, aliases: Object.freeze(['row_width_m', 'row_width', 'row', 'เขตทาง', 'ความกว้างเขตทาง', 'ความกว้างเขตทางทั้งหมด']) }),
+  row_width_left_m: Object.freeze({ required: false, aliases: Object.freeze(['row_width_left_m', 'row_width_left', 'left_row_width', 'width_left_m', 'เขตทางซ้าย', 'ความกว้างเขตทางซ้าย', 'ความกว้างของเขตทางซ้าย']) }),
+  row_width_right_m: Object.freeze({ required: false, aliases: Object.freeze(['row_width_right_m', 'row_width_right', 'right_row_width', 'width_right_m', 'เขตทางขวา', 'ความกว้างเขตทางขวา', 'ความกว้างของเขตทางขวา']) }),
+  legal_reference: Object.freeze({ required: false, aliases: Object.freeze(['legal_reference', 'legal_ref', 'decree', 'law_ref', 'อ้างอิงกฎหมาย', 'เอกสารสิทธิ์', 'หลักฐานอ้างอิง', 'พรฎ', 'ประกาศ']) }),
+  source_status: Object.freeze({ required: false, aliases: Object.freeze(['source_status', 'status', 'สถานะ']) }),
+  note: Object.freeze({ required: false, aliases: Object.freeze(['note', 'remark', 'remarks', 'หมายเหตุ']) }),
+  tambon_name: Object.freeze({ required: false, aliases: Object.freeze(['tambon_name', 'tambon', 'ตำบล']) }),
+  amphoe_name: Object.freeze({ required: false, aliases: Object.freeze(['amphoe_name', 'amphoe', 'อำเภอ']) }),
+  province_name: Object.freeze({ required: false, aliases: Object.freeze(['province_name', 'province', 'จังหวัด']) }),
   name: Object.freeze({ required: false, aliases: Object.freeze(['name', 'section_name', 'ชื่อตอน', 'ชื่อสายทาง']) }),
   geometry: Object.freeze({ required: false, aliases: Object.freeze(['geometry', 'geojson', 'geom', 'wkt_geojson']) }),
   start_lat: Object.freeze({ required: false, aliases: Object.freeze(['start_lat', 'lat_start', 'ละติจูดเริ่มต้น']) }),
@@ -3145,16 +3166,26 @@ export function validateImportMapping(raw) {
  };
 }
 
+function _hwiHasExplicitSectionContext(opts) {
+ if (!opts || typeof opts !== 'object') return false;
+ if (_hwiNorm(opts.defaultSectionId)) return true;
+ if (_hwiNorm(opts.defaultRouteCode) && _hwiNorm(opts.defaultSectionCode)) return true;
+ return false;
+}
+
 /** Resolve canonical fields -> source column names against available headers.
  * Never silently guesses when required fields are unmapped or ambiguous.
  * @param {string[]} headers Source column/tag names.
  * @param {object} [mapping] Optional import mapping override.
+ * @param {object} [options] Optional context defaults ({ defaultSectionId?, defaultRouteCode?, defaultSectionCode? }).
  * @returns {{ columns: Object<string,string>, errors: string[], warnings: string[] }} Resolved mapping.
  */
-export function resolveImportColumns(headers, mapping) {
+export function resolveImportColumns(headers, mapping, options) {
  const validation = validateImportMapping(mapping);
  const m = validation.mapping;
- const folded = (headers || []).map(h => ({ raw: h, f: _hwiFold(h) }));
+ const hasDefaultSection = _hwiHasExplicitSectionContext(options) || _hwiHasExplicitSectionContext(mapping);
+ const hasDefaultRoute = Boolean(_hwiNorm(options?.defaultRouteCode ?? mapping?.defaultRouteCode) || _hwiNorm(options?.defaultSectionId ?? mapping?.defaultSectionId));
+ const folded = (headers || []).map(h => ({ raw: h, f: _hwiFold(h) })).filter(h => h.raw !== '');
  const columns = {};
  const errors = [...validation.errors];
  const warnings = [];
@@ -3167,9 +3198,13 @@ export function resolveImportColumns(headers, mapping) {
    hits = folded.filter(h => set.has(h.f));
   }
   const unique = [...new Set(hits.map(h => h.raw))];
+  const isRequired = def.required && !(
+   (key === 'route_code' && hasDefaultRoute) ||
+   (key === 'section_code' && hasDefaultSection)
+  );
   if (unique.length > 1) errors.push(`ambiguous_mapping:${key}:${unique.join('|')}`);
   else if (unique.length === 1) columns[key] = unique[0];
-  else if (def.required) errors.push(`missing_required_field:${key}`);
+  else if (isRequired) errors.push(`missing_required_field:${key}`);
   else if (def.source) warnings.push(`missing_mapped_field:${key}`);
  }
  const used = new Set(Object.values(columns));
@@ -3227,13 +3262,15 @@ export function tokenizeCsv(text, delimiter) {
 /** Parse ROW or segment CSV text with BOM strip, UTF-8 Thai support, RFC4180 quotes, and delimiter autodetect.
  * @param {string} text CSV text.
  * @param {object} [mapping] Optional mapping configuration.
+ * @param {object} [options] Optional context defaults ({ defaultSectionId?, defaultRouteCode?, defaultSectionCode?, delimiter? }).
  * @returns {{ format: 'csv', delimiter: string, headers: string[], columns: object, records: object[], errors: string[], warnings: string[] }}
  */
-export function parseRowCsv(text, mapping) {
+export function parseRowCsv(text, mapping, options) {
  const validation = validateImportMapping(mapping);
  const m = validation.mapping;
- const explicitDelimiter = mapping && typeof mapping.delimiter === 'string' && [',', ';', '\t'].includes(mapping.delimiter)
-  ? mapping.delimiter
+ const rawDel = options?.delimiter ?? mapping?.delimiter;
+ const explicitDelimiter = typeof rawDel === 'string' && [',', ';', '\t'].includes(rawDel)
+  ? rawDel
   : undefined;
  const { delimiter, rows, unterminatedQuote } = tokenizeCsv(text, explicitDelimiter);
  const errors = [...validation.errors];
@@ -3243,7 +3280,8 @@ export function parseRowCsv(text, mapping) {
   return { format: 'csv', delimiter, headers: [], columns: {}, records: [], errors: [...errors, 'empty_file'], warnings };
  }
  const headers = rows[0].map(h => _hwiNorm(h));
- const res = resolveImportColumns(headers, m);
+ while (headers.length && headers[headers.length - 1] === '') headers.pop();
+ const res = resolveImportColumns(headers, mapping, options);
  for (const e of res.errors) if (!errors.includes(e)) errors.push(e);
  warnings.push(...res.warnings);
  const data = rows.slice(1);
@@ -3457,19 +3495,59 @@ export function validateImportGeometry(geom) {
  };
 }
 
+function _hwiValidateGeomWithBounds(geom, bounds) {
+ if (geom === null || geom === undefined || geom === '') return { geometry: null, errors: [], warnings: [] };
+ let g = geom;
+ if (typeof g === 'string') {
+  try { g = JSON.parse(g); } catch { return { geometry: null, errors: ['geometry_invalid_json'], warnings: [] }; }
+ }
+ if (g && g.type === 'Feature') {
+  if (g.geometry === null) return { geometry: null, errors: [], warnings: [] };
+  g = g.geometry;
+ }
+ if (!g || (g.type !== 'LineString' && g.type !== 'MultiLineString') || !Array.isArray(g.coordinates)) {
+  return { geometry: null, errors: ['geometry_unsupported_type'], warnings: [] };
+ }
+ const lines = g.type === 'LineString' ? [g.coordinates] : g.coordinates;
+ if (!lines.length) return { geometry: null, errors: ['geometry_too_few_points'], warnings: [] };
+ const inB = (lon, lat) => lon >= bounds.minLon && lon <= bounds.maxLon && lat >= bounds.minLat && lat <= bounds.maxLat;
+ const errors = [];
+ for (const line of lines) {
+  if (!Array.isArray(line) || line.length < 2) { errors.push('geometry_too_few_points'); break; }
+  for (const pt of line) {
+   const [lon, lat] = Array.isArray(pt) ? pt.map(Number) : [NaN, NaN];
+   if (!Number.isFinite(lon) || !Number.isFinite(lat)) { errors.push('geometry_non_numeric'); break; }
+   if (!inB(lon, lat)) {
+    if (Math.abs(lon) > 180 || Math.abs(lat) > 90) {
+     errors.push(inB(lat, lon) ? 'coordinates_swapped_suspected' : 'geometry_projected_or_out_of_range');
+    } else {
+     errors.push(inB(lat, lon) ? 'coordinates_swapped_suspected' : 'geometry_outside_thailand');
+    }
+    break;
+   }
+  }
+  if (errors.length) break;
+ }
+ if (errors.length) return { geometry: null, errors, warnings: [] };
+ const clone = lines.map(l => l.map(pt => [Number(pt[0]), Number(pt[1])]));
+ return {
+  geometry: g.type === 'LineString'
+   ? { type: 'LineString', coordinates: clone[0] }
+   : { type: 'MultiLineString', coordinates: clone },
+  errors: [],
+  warnings: []
+ };
+}
+
 /** Normalize one parsed record against the control section registry without mutating inputs.
  * @param {object} record Record from parseRowCsv or parsePavementGml.
- * @param {object} [context] Registry context: { sections, routes?, surveyYear?, defaultSide? }.
+ * @param {object} [context] Registry context: { sections, routes?, surveyYear?, defaultSurveyYear?, defaultSide?, defaultSectionId?, defaultRouteCode?, defaultSectionCode? }.
  * @returns {{ normalized: object|null, errors: string[], warnings: string[] }} Normalization outcome.
  */
 export function normalizeImportRow(record, context = {}) {
  const f = (record && record.fields) || {};
  const errors = [...((record && record.geometryErrors) || [])];
  const warnings = [...((record && record.geometryWarnings) || [])];
- const routeCode = _hwiNorm(f.route_code);
- const sectionCode = _hwiNorm(f.section_code);
- if (!routeCode) errors.push('route_code_blank');
- if (!sectionCode) errors.push('section_code_blank');
 
  const kmStartRaw = _hwiNorm(f.km_start);
  const kmEndRaw = _hwiNorm(f.km_end);
@@ -3479,28 +3557,69 @@ export function normalizeImportRow(record, context = {}) {
  if (!kmEndRaw) errors.push('km_end_blank'); else if (kmEnd === null) errors.push('km_end_invalid');
  if (kmStart !== null && kmEnd !== null && kmEnd <= kmStart) errors.push('km_range_invalid');
 
+ const routes = Array.isArray(context.routes) ? context.routes : [];
+ const routeById = new Map(routes.filter(Boolean).map(r => [r.id, r.route_code ?? r.routeCode ?? '']));
+ const sections = Array.isArray(context.sections) ? context.sections : [];
+
+ const rawRouteCode = _hwiNorm(f.route_code);
+ const rawSectionCode = _hwiNorm(f.section_code);
+ const defaultSectionId = _hwiNorm(context.defaultSectionId);
+ const defaultRouteCode = _hwiNorm(context.defaultRouteCode);
+ const defaultSectionCode = _hwiNorm(context.defaultSectionCode);
+
+ let routeCode = rawRouteCode || defaultRouteCode;
+ let sectionCode = rawSectionCode || defaultSectionCode;
  let sectionId = null;
  let matchedSection = null;
- if (routeCode && sectionCode) {
-  const routes = Array.isArray(context.routes) ? context.routes : [];
-  const routeById = new Map(routes.filter(Boolean).map(r => [r.id, r.route_code ?? r.routeCode ?? '']));
-  const sections = Array.isArray(context.sections) ? context.sections : [];
-  const allHits = sections.filter(s => {
-   if (!s) return false;
-   const sRoute = s.route_code ?? s.routeCode ?? routeById.get(s.route_id ?? s.routeId) ?? '';
-   const sSection = s.section_code ?? s.sectionCode ?? '';
-   return _hwiCodeEq(sRoute, routeCode) && _hwiCodeEq(sSection, sectionCode);
-  });
-  const activeHits = allHits.filter(s => (s.is_active ?? s.isActive ?? true) !== false);
-  if (activeHits.length === 1) {
-   matchedSection = activeHits[0];
-   sectionId = matchedSection.id ?? null;
-  } else if (activeHits.length > 1) {
-   errors.push('section_ambiguous');
-  } else if (allHits.length > 0) {
-   errors.push('section_inactive');
+
+ if (!rawRouteCode && !rawSectionCode && defaultSectionId) {
+  const targetSec = sections.find(s => s && _hwiNorm(s.id ?? s.sectionId) === defaultSectionId);
+  if (targetSec) {
+   routeCode = _hwiNorm(targetSec.route_code ?? targetSec.routeCode ?? routeById.get(targetSec.route_id ?? targetSec.routeId)) || routeCode;
+   sectionCode = _hwiNorm(targetSec.section_code ?? targetSec.sectionCode) || sectionCode;
+   if ((targetSec.is_active ?? targetSec.isActive ?? true) === false) {
+    errors.push('section_inactive');
+   } else {
+    matchedSection = targetSec;
+    sectionId = targetSec.id ?? targetSec.sectionId ?? null;
+   }
   } else {
    errors.push('section_unmatched');
+  }
+ } else {
+  if (!routeCode) errors.push('route_code_blank');
+  if (!sectionCode) errors.push('section_code_blank');
+  if (routeCode && sectionCode) {
+   const allHits = sections.filter(s => {
+    if (!s) return false;
+    const sRoute = s.route_code ?? s.routeCode ?? routeById.get(s.route_id ?? s.routeId) ?? '';
+    const sSection = s.section_code ?? s.sectionCode ?? '';
+    return _hwiCodeEq(sRoute, routeCode) && _hwiCodeEq(sSection, sectionCode);
+   });
+   const activeHits = allHits.filter(s => (s.is_active ?? s.isActive ?? true) !== false);
+   if (activeHits.length === 1) {
+    matchedSection = activeHits[0];
+    sectionId = matchedSection.id ?? matchedSection.sectionId ?? null;
+   } else if (activeHits.length > 1) {
+    // Disambiguate discontinuous segments (e.g. 4157 0101 [0,2185) vs [5385,10500)) only if KM range fits exactly one active piece.
+    const kmHits = (kmStart !== null && kmEnd !== null && kmEnd > kmStart)
+     ? activeHits.filter(s => {
+        const secStart = _hwiParseKm(s.km_start_m ?? s.kmStartM);
+        const secEnd = _hwiParseKm(s.km_end_m ?? s.kmEndM);
+        return secStart !== null && secEnd !== null && kmStart >= secStart && kmEnd <= secEnd;
+       })
+     : [];
+    if (kmHits.length === 1) {
+     matchedSection = kmHits[0];
+     sectionId = matchedSection.id ?? matchedSection.sectionId ?? null;
+    } else {
+     errors.push('section_ambiguous');
+    }
+   } else if (allHits.length > 0) {
+    errors.push('section_inactive');
+   } else {
+    errors.push('section_unmatched');
+   }
   }
  }
 
@@ -3517,11 +3636,11 @@ export function normalizeImportRow(record, context = {}) {
   const v = validateImportGeometry(record.geometry);
   errors.push(...v.errors);
   geometry = v.geometry;
- } else if (_hwiNorm(f.geometry)) {
+ } else if (_hwiNullDash(f.geometry)) {
   const v = validateImportGeometry(f.geometry);
   errors.push(...v.errors);
   geometry = v.geometry;
- } else if ([f.start_lat, f.start_lon, f.end_lat, f.end_lon].every(x => _hwiNorm(x) !== '')) {
+ } else if ([f.start_lat, f.start_lon, f.end_lat, f.end_lon].every(x => _hwiNullDash(x) !== null)) {
   const v = validateImportGeometry({
    type: 'LineString',
    coordinates: [[Number(f.start_lon), Number(f.start_lat)], [Number(f.end_lon), Number(f.end_lat)]]
@@ -3533,8 +3652,8 @@ export function normalizeImportRow(record, context = {}) {
  }
 
  const nonNegNum = v => {
-  const t = _hwiNorm(v);
-  if (!t) return null;
+  const t = _hwiNullDash(v);
+  if (t === null) return null;
   const n = Number(t);
   return Number.isFinite(n) && n >= 0 ? n : NaN;
  };
@@ -3542,23 +3661,37 @@ export function normalizeImportRow(record, context = {}) {
  const rowWidth = nonNegNum(f.row_width_m);
  const rowWidthLeft = nonNegNum(f.row_width_left_m);
  const rowWidthRight = nonNegNum(f.row_width_right_m);
+ const medianWidth = nonNegNum(f.median_width_m);
+ const distanceKm = nonNegNum(f.distance_km);
+ const twoLaneDistanceKm = nonNegNum(f.two_lane_distance_km);
+ const lanesTotal = nonNegNum(f.lanes_total);
+ const lanesLeft = nonNegNum(f.lanes_left);
+ const lanesRight = nonNegNum(f.lanes_right);
  if (Number.isNaN(width)) errors.push('width_invalid');
  if (Number.isNaN(rowWidth)) errors.push('row_width_invalid');
  if (Number.isNaN(rowWidthLeft)) errors.push('row_width_left_invalid');
  if (Number.isNaN(rowWidthRight)) errors.push('row_width_right_invalid');
+ if (Number.isNaN(medianWidth)) errors.push('median_width_invalid');
+ if (Number.isNaN(distanceKm)) errors.push('distance_km_invalid');
+ if (Number.isNaN(twoLaneDistanceKm)) errors.push('two_lane_distance_km_invalid');
+ if (Number.isNaN(lanesTotal)) errors.push('lanes_total_invalid');
+ if (Number.isNaN(lanesLeft)) errors.push('lanes_left_invalid');
+ if (Number.isNaN(lanesRight)) errors.push('lanes_right_invalid');
 
  const sideRes = _hwiNormalizeSide(f.side, f.direction, context.defaultSide || 'both');
  if (sideRes.invalid) errors.push('side_invalid');
 
  let surveyYear = null;
- const rawYear = _hwiNorm(f.survey_year);
- if (rawYear) {
+ const rawYear = _hwiNullDash(f.survey_year);
+ const ctxYear = context.defaultSurveyYear ?? context.surveyYear;
+ if (rawYear !== null) {
   const y = Number(rawYear);
   if (!Number.isInteger(y) || y < 1900 || y > 2700) errors.push('survey_year_invalid');
   else surveyYear = y;
- } else if (context.surveyYear !== undefined && context.surveyYear !== null && context.surveyYear !== '') {
-  const y = Number(context.surveyYear);
-  if (Number.isInteger(y) && y >= 1900 && y <= 2700) surveyYear = y;
+ } else if (ctxYear !== undefined && ctxYear !== null && String(ctxYear).trim() !== '') {
+  const y = Number(ctxYear);
+  if (!Number.isInteger(y) || y < 1900 || y > 2700) errors.push('survey_year_invalid');
+  else surveyYear = y;
  }
 
  const resolvedRowLeft = rowWidthLeft !== null
@@ -3567,6 +3700,11 @@ export function normalizeImportRow(record, context = {}) {
  const resolvedRowRight = rowWidthRight !== null
   ? rowWidthRight
   : (rowWidthLeft === null && rowWidth !== null && sideRes.value === 'right' ? rowWidth : null);
+
+ const roadType = _hwiNullDash(f.road_type);
+ const roadForm = _hwiNullDash(f.road_form);
+ const explicitLane = _hwiNullDash(f.lane);
+ const derivedLane = explicitLane || roadType || null;
 
  if (errors.length) return { normalized: null, errors, warnings };
  return {
@@ -3580,15 +3718,31 @@ export function normalizeImportRow(record, context = {}) {
    km_end_m: kmEnd,
    length_m: kmEnd - kmStart,
    side: sideRes.value,
-   direction: _hwiNorm(f.direction) || null,
-   lane: _hwiNorm(f.lane) || null,
-   surface_type: _hwiNorm(f.surface_type) || null,
+   direction: _hwiNullDash(f.direction),
+   lane: derivedLane,
+   road_type: roadType,
+   road_form: roadForm,
+   lanes_total: lanesTotal,
+   lanes_left: lanesLeft,
+   lanes_right: lanesRight,
+   median_type: _hwiNullDash(f.median_type),
+   median_width_m: medianWidth,
+   eq: _hwiNullDash(f.eq),
+   mission: _hwiNullDash(f.mission),
+   distance_km: distanceKm,
+   two_lane_distance_km: twoLaneDistanceKm,
+   tambon_name: _hwiNullDash(f.tambon_name),
+   amphoe_name: _hwiNullDash(f.amphoe_name),
+   province_name: _hwiNullDash(f.province_name),
+   surface_type: _hwiNullDash(f.surface_type),
    width_m: width,
    row_width_m: rowWidth,
    row_width_left_m: resolvedRowLeft,
    row_width_right_m: resolvedRowRight,
-   legal_reference: _hwiNorm(f.legal_reference) || null,
-   name: _hwiNorm(f.name) || null,
+   legal_reference: _hwiNullDash(f.legal_reference),
+   source_status: _hwiNullDash(f.source_status),
+   note: _hwiNullDash(f.note),
+   name: _hwiNullDash(f.name),
    geometry
   },
   errors,
@@ -3598,7 +3752,7 @@ export function normalizeImportRow(record, context = {}) {
 
 /** Normalize all parsed records and detect intra-batch duplicates (same section, year, side, direction, lane, KM range).
  * @param {object} parsed Output of parseRowCsv or parsePavementGml.
- * @param {object} [context] Registry context: { sections, routes?, surveyYear?, defaultSide? }.
+ * @param {object} [context] Registry context: { sections, routes?, surveyYear?, defaultSurveyYear?, defaultSide?, defaultSectionId?, defaultRouteCode?, defaultSectionCode? }.
  * @returns {Array<{ sourceIndex: number, raw: object, normalized: object|null, errors: string[], warnings: string[] }>}
  */
 export function normalizeImportBatch(parsed, context = {}) {
@@ -3667,6 +3821,638 @@ export async function sha256Hex(text) {
  if (!subtle) throw new Error('crypto_subtle_unavailable');
  const buf = await subtle.digest('SHA-256', new TextEncoder().encode(String(text ?? '')));
  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+const _hwiSplitSectionEndpoints = desc => {
+ const text = _hwiNullDash(desc);
+ if (!text) return { origin_name: null, destination_name: null };
+ const m = text.match(/^(.+?)\s+[-–]\s+(.+)$/);
+ if (m) return { origin_name: _hwiNorm(m[1]) || null, destination_name: _hwiNorm(m[2]) || null };
+ return { origin_name: null, destination_name: null };
+};
+
+const _hwiRegistryCsvAliases = Object.freeze({
+ district_code: Object.freeze(['district code', 'district_code', 'districtcode']),
+ district_name: Object.freeze(['district name', 'district_name', 'districtname', 'แขวงทางหลวง']),
+ route_code: Object.freeze(['road no.', 'road no', 'road_no', 'road_code', 'route_code', 'หมายเลขทางหลวง']),
+ section_code: Object.freeze(['cs no.', 'cs no', 'cs_no', 'cs_code', 'section_code', 'ตอนควบคุม']),
+ depot_code: Object.freeze(['depot code', 'depot_code', 'depotcode']),
+ depot_name: Object.freeze(['depot name', 'depot_name', 'depotname', 'หมวดทางหลวง']),
+ section_name: Object.freeze(['description', 'section_name', 'name', 'ชื่อตอน']),
+ km_start: Object.freeze(['start', 'km_start', 'km_start_m', 'กม.เริ่มต้น']),
+ km_end: Object.freeze(['end', 'km_end', 'km_end_m', 'กม.สิ้นสุด']),
+ length_km: Object.freeze(['length', 'length_km', 'ระยะทาง']),
+ proclaim_date: Object.freeze(['proclaim date', 'proclaim_date', 'proclaim_d']),
+ remark: Object.freeze(['remark', 'note', 'หมายเหตุ'])
+});
+
+/** Parse DOH Roadnet Section Registry CSV (e.g. roadnet_section_(4).csv).
+ * Preserves leading zeros ('0042', '0043', '0409') and discontinuous sections (e.g. 4157 0101).
+ * @param {string} text Raw CSV text.
+ * @returns {{ format: 'registry_csv', delimiter: string, headers: string[], columns: object, records: Array<object>, errors: string[], warnings: string[] }}
+ */
+export function parseRegistryCsv(text) {
+ const { delimiter, rows, unterminatedQuote } = tokenizeCsv(text);
+ const errors = [];
+ const warnings = [];
+ if (unterminatedQuote) errors.push('unterminated_quote');
+ if (!rows.length) {
+  return { format: 'registry_csv', delimiter, headers: [], columns: {}, records: [], errors: [...errors, 'empty_file'], warnings };
+ }
+ const headers = rows[0].map(h => _hwiNorm(h));
+ while (headers.length && headers[headers.length - 1] === '') headers.pop();
+
+ const foldedHeaders = headers.map(h => ({ raw: h, f: _hwiFold(h) })).filter(h => h.raw !== '');
+ const columns = {};
+ for (const [key, aliases] of Object.entries(_hwiRegistryCsvAliases)) {
+  const set = new Set(aliases.map(_hwiFold));
+  const hits = [...new Set(foldedHeaders.filter(h => set.has(h.f)).map(h => h.raw))];
+  if (hits.length > 1) errors.push(`ambiguous_mapping:${key}:${hits.join('|')}`);
+  else if (hits.length === 1) columns[key] = hits[0];
+ }
+ for (const req of ['route_code', 'section_code', 'section_name', 'km_start', 'km_end']) {
+  if (!columns[req]) errors.push(`missing_required_field:${req}`);
+ }
+ const usedCols = new Set(Object.values(columns));
+ for (const h of headers) {
+  if (h !== '' && !usedCols.has(h)) warnings.push(`unmapped_column:${h}`);
+ }
+
+ const dataRows = rows.slice(1);
+ if (dataRows.length > HIGHWAY_IMPORT_MAX_FEATURES) {
+  errors.push(`too_many_features:${dataRows.length}>${HIGHWAY_IMPORT_MAX_FEATURES}`);
+ }
+ const records = dataRows.slice(0, HIGHWAY_IMPORT_MAX_FEATURES).map((cells, idx) => {
+  const raw = {};
+  headers.forEach((h, i) => { raw[h] = _hwiNorm(cells[i] ?? ''); });
+  const get = key => (columns[key] ? raw[columns[key]] ?? '' : '');
+  const rowErrors = [];
+  const rowWarnings = [];
+
+  const routeCode = _hwiNorm(get('route_code'));
+  const sectionCode = _hwiNorm(get('section_code'));
+  const sectionName = _hwiNullDash(get('section_name')) || '';
+  if (!routeCode) rowErrors.push('route_code_blank');
+  if (!sectionCode) rowErrors.push('section_code_blank');
+  if (!sectionName) rowErrors.push('section_name_blank');
+
+  const kmStartRaw = _hwiNorm(get('km_start'));
+  const kmEndRaw = _hwiNorm(get('km_end'));
+  const kmStartM = _hwiParseKm(kmStartRaw);
+  const kmEndM = _hwiParseKm(kmEndRaw);
+  if (!kmStartRaw) rowErrors.push('km_start_blank'); else if (kmStartM === null) rowErrors.push('km_start_invalid');
+  if (!kmEndRaw) rowErrors.push('km_end_blank'); else if (kmEndM === null) rowErrors.push('km_end_invalid');
+  if (kmStartM !== null && kmEndM !== null && kmEndM <= kmStartM) rowErrors.push('km_range_invalid');
+
+  const rawLen = _hwiNullDash(get('length_km'));
+  const parsedLen = rawLen !== null ? Number(rawLen) : (kmStartM !== null && kmEndM !== null && kmEndM > kmStartM ? +((kmEndM - kmStartM) / 1000).toFixed(3) : null);
+  const lengthKm = parsedLen !== null && Number.isFinite(parsedLen) && parsedLen >= 0 ? parsedLen : null;
+  if (rawLen !== null && lengthKm === null) rowWarnings.push('length_km_invalid');
+
+  const rawDate = _hwiNullDash(get('proclaim_date'));
+  const proclaimDate = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
+  const endpoints = _hwiSplitSectionEndpoints(sectionName);
+
+  return {
+   sourceIndex: idx + 1,
+   route_code: routeCode,
+   section_code: sectionCode,
+   section_name: sectionName,
+   origin_name: endpoints.origin_name,
+   destination_name: endpoints.destination_name,
+   km_start_m: kmStartM,
+   km_end_m: kmEndM,
+   length_km: lengthKm,
+   district_code: _hwiNullDash(get('district_code')),
+   district_name: _hwiNullDash(get('district_name')),
+   depot_code: _hwiNullDash(get('depot_code')),
+   depot_name: _hwiNullDash(get('depot_name')),
+   proclaim_date: proclaimDate,
+   remark: _hwiNullDash(get('remark')),
+   raw,
+   errors: rowErrors,
+   warnings: rowWarnings
+  };
+ });
+
+ return { format: 'registry_csv', delimiter, headers, columns, records, errors, warnings };
+}
+
+function _hwiToBytes(input) {
+ if (input instanceof Uint8Array) return input;
+ if (input instanceof ArrayBuffer) return new Uint8Array(input);
+ if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+ return null;
+}
+
+function _hwiDecodeCp874(bytes) {
+ const specials = {
+  0x80: 0x20AC, 0x85: 0x2026, 0x91: 0x2018, 0x92: 0x2019,
+  0x93: 0x201C, 0x94: 0x201D, 0x95: 0x2022, 0x96: 0x2013, 0x97: 0x2014
+ };
+ let out = '';
+ for (let i = 0; i < bytes.length; i++) {
+  const b = bytes[i];
+  if (b < 0x80) out += String.fromCharCode(b);
+  else if ((b >= 0xA1 && b <= 0xDA) || (b >= 0xDF && b <= 0xFB)) out += String.fromCharCode(b + 0x0D60);
+  else if (specials[b]) out += String.fromCharCode(specials[b]);
+  else out += '\uFFFD';
+ }
+ return out;
+}
+
+function _hwiDecodeDbfText(bytes, encodingHint) {
+ const hint = String(encodingHint || '').trim().toLowerCase();
+ if (hint && /874|tis[-_]?620/.test(hint)) {
+  return _hwiDecodeCp874(bytes);
+ }
+ if (hint && /utf[-_]?8/.test(hint)) {
+  return new TextDecoder('utf-8').decode(bytes);
+ }
+ try {
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+ } catch {
+  return _hwiDecodeCp874(bytes);
+ }
+}
+
+async function _hwiInflateRaw(compressedBytes) {
+ if (typeof globalThis.DecompressionStream === 'function') {
+  const ds = new globalThis.DecompressionStream('deflate-raw');
+  const writer = ds.writable.getWriter();
+  const writePromise = writer.write(compressedBytes).then(() => writer.close());
+  const reader = ds.readable.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+   const { done, value } = await reader.read();
+   if (done) break;
+   if (value && value.length) {
+    chunks.push(value);
+    total += value.length;
+   }
+  }
+  await writePromise;
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { out.set(c, off); off += c.length; }
+  return out;
+ }
+ if (typeof process !== 'undefined' && process.versions && process.versions.node) {
+  const zlib = await import('node:zlib');
+  return new Uint8Array(zlib.inflateRawSync(compressedBytes));
+ }
+ throw new Error('deflate_unsupported');
+}
+
+async function _hwiUnzipEntries(bytes) {
+ if (!bytes || bytes.length < 22) return { entries: null, errors: ['zip_invalid_format'] };
+ const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+ const minOff = Math.max(0, bytes.length - 65557);
+ let eocdOff = -1;
+ for (let i = bytes.length - 22; i >= minOff; i--) {
+  if (view.getUint32(i, true) === 0x06054b50) {
+   const commentLen = view.getUint16(i + 20, true);
+   if (i + 22 + commentLen <= bytes.length) { eocdOff = i; break; }
+  }
+ }
+ if (eocdOff < 0) return { entries: null, errors: ['zip_invalid_format'] };
+
+ const entryCount = view.getUint16(eocdOff + 10, true);
+ const cdSize = view.getUint32(eocdOff + 12, true);
+ const cdOffset = view.getUint32(eocdOff + 16, true);
+ if (cdOffset + cdSize > bytes.length) return { entries: null, errors: ['zip_invalid_format'] };
+
+ const utf8Dec = new TextDecoder('utf-8');
+ const entries = new Map();
+ const errors = [];
+ let pos = cdOffset;
+ for (let idx = 0; idx < entryCount && pos + 46 <= bytes.length; idx++) {
+  if (view.getUint32(pos, true) !== 0x02014b50) {
+   errors.push('zip_invalid_central_directory');
+   break;
+  }
+  const flags = view.getUint16(pos + 8, true);
+  const method = view.getUint16(pos + 10, true);
+  const compSize = view.getUint32(pos + 20, true);
+  const nameLen = view.getUint16(pos + 28, true);
+  const extraLen = view.getUint16(pos + 30, true);
+  const commentLen = view.getUint16(pos + 32, true);
+  const lfhOffset = view.getUint32(pos + 42, true);
+
+  const nameBytes = bytes.subarray(pos + 46, pos + 46 + nameLen);
+  const name = ((flags & 0x0800) ? utf8Dec.decode(nameBytes) : _hwiDecodeDbfText(nameBytes, '')).replace(/\\/g, '/');
+  pos += 46 + nameLen + extraLen + commentLen;
+
+  if (!name || name.endsWith('/') || name.startsWith('__MACOSX/')) continue;
+  if (lfhOffset + 30 > bytes.length || view.getUint32(lfhOffset, true) !== 0x04034b50) {
+   errors.push(`zip_invalid_entry:${name}`);
+   continue;
+  }
+  const lfhNameLen = view.getUint16(lfhOffset + 26, true);
+  const lfhExtraLen = view.getUint16(lfhOffset + 28, true);
+  const dataStart = lfhOffset + 30 + lfhNameLen + lfhExtraLen;
+  const dataEnd = dataStart + compSize;
+  if (dataEnd > bytes.length) {
+   errors.push(`zip_truncated_entry:${name}`);
+   continue;
+  }
+  const slice = bytes.subarray(dataStart, dataEnd);
+  if (method === 0) {
+   entries.set(name, slice.slice());
+  } else if (method === 8) {
+   try {
+    entries.set(name, await _hwiInflateRaw(slice));
+   } catch {
+    errors.push(`zip_inflate_failed:${name}`);
+   }
+  } else {
+   errors.push(`zip_unsupported_compression:${method}:${name}`);
+  }
+ }
+ return { entries, errors };
+}
+
+function _hwiParsePrjWkt(prjText) {
+ const raw = _hwiNorm(prjText);
+ if (!raw) return { crs: '', supported: true, missing: true };
+ const isProjected = /^\s*PROJCS\s*\[/i.test(raw) || /PROJECTION\s*\[/i.test(raw) || /\bUTM\b/i.test(raw) || /UNIT\s*\[\s*"(?:Meter|Metre|m)"/i.test(raw);
+ const epsgMatch = raw.match(/AUTHORITY\s*\[\s*"EPSG"\s*,\s*"?(\d{4,5})"?\s*\]/i);
+ const zoneMatch = raw.match(/UTM[_ ]Zone[_ ](\d+[NS]?)/i);
+ if (isProjected) {
+  const code = epsgMatch ? `EPSG:${epsgMatch[1]}` : (zoneMatch ? `UTM_${zoneMatch[1]}` : 'PROJCS');
+  return { crs: code, supported: false, missing: false };
+ }
+ if (/GCS_WGS_1984|WGS[_ ]1984|D_WGS_1984|CRS:?84/i.test(raw) || (epsgMatch && epsgMatch[1] === '4326')) {
+  return { crs: epsgMatch ? `EPSG:${epsgMatch[1]}` : 'GCS_WGS_1984', supported: true, missing: false };
+ }
+ const geogcsMatch = raw.match(/^\s*GEOGCS\s*\[\s*"([^"]+)"/i);
+ return { crs: epsgMatch ? `EPSG:${epsgMatch[1]}` : (geogcsMatch ? geogcsMatch[1] : raw.slice(0, 48)), supported: false, missing: false };
+}
+
+function _hwiParseDbf(dbfBytes, cpgText) {
+ if (!dbfBytes || dbfBytes.length < 33) return { fields: [], records: [], encoding: 'utf-8', errors: ['dbf_invalid_format'] };
+ const view = new DataView(dbfBytes.buffer, dbfBytes.byteOffset, dbfBytes.byteLength);
+ const numRecords = view.getUint32(4, true);
+ const headerLength = view.getUint16(8, true);
+ const recordLength = view.getUint16(10, true);
+ const ldid = dbfBytes[29];
+ if (headerLength < 33 || headerLength > dbfBytes.length || recordLength < 1) {
+  return { fields: [], records: [], encoding: 'utf-8', errors: ['dbf_invalid_header'] };
+ }
+ let encodingHint = _hwiNorm(cpgText);
+ if (!encodingHint && ldid === 0x7A) encodingHint = 'cp874';
+
+ const fields = [];
+ for (let pos = 32; pos + 32 <= headerLength && dbfBytes[pos] !== 0x0D; pos += 32) {
+  let nameEnd = pos;
+  while (nameEnd < pos + 11 && dbfBytes[nameEnd] !== 0) nameEnd++;
+  const name = new TextDecoder('ascii').decode(dbfBytes.subarray(pos, nameEnd)).trim();
+  const type = String.fromCharCode(dbfBytes[pos + 11]);
+  const length = dbfBytes[pos + 16];
+  fields.push({ name, type, length });
+ }
+
+ const records = [];
+ for (let i = 0; i < numRecords; i++) {
+  const off = headerLength + i * recordLength;
+  if (off + recordLength > dbfBytes.length) break;
+  const deleted = dbfBytes[off] === 0x2A;
+  let p = off + 1;
+  const row = {};
+  for (const f of fields) {
+   const slice = dbfBytes.subarray(p, Math.min(p + f.length, off + recordLength));
+   let zeroAt = slice.indexOf(0);
+   const trimmedBytes = zeroAt >= 0 ? slice.subarray(0, zeroAt) : slice;
+   let val = _hwiDecodeDbfText(trimmedBytes, encodingHint).trim();
+   if (f.type === 'D' && /^\d{8}$/.test(val)) {
+    val = `${val.slice(0, 4)}-${val.slice(4, 6)}-${val.slice(6, 8)}`;
+   }
+   row[f.name] = val;
+   p += f.length;
+  }
+  records.push({ deleted, row });
+ }
+ const resolvedEnc = encodingHint && /874|tis[-_]?620/i.test(encodingHint) ? 'cp874' : 'utf-8';
+ return { fields: fields.map(f => f.name), records, encoding: resolvedEnc, errors: [] };
+}
+
+function _hwiParseShp(shpBytes) {
+ if (!shpBytes || shpBytes.length < 100) return { shapeType: 0, records: [], errors: ['shp_invalid_format'] };
+ const view = new DataView(shpBytes.buffer, shpBytes.byteOffset, shpBytes.byteLength);
+ if (view.getInt32(0, false) !== 9994) return { shapeType: 0, records: [], errors: ['shp_invalid_file_code'] };
+ const fileShapeType = view.getInt32(32, true);
+ const records = [];
+ const errors = [];
+ let pos = 100;
+ while (pos + 8 <= shpBytes.length) {
+  const recNum = view.getInt32(pos, false);
+  const contentWords = view.getInt32(pos + 4, false);
+  const contentLen = contentWords * 2;
+  const bodyOff = pos + 8;
+  if (contentLen < 4 || bodyOff + contentLen > shpBytes.length) {
+   errors.push(`shp_truncated_record:${recNum}`);
+   break;
+  }
+  const stype = view.getInt32(bodyOff, true);
+  if (stype === 0) {
+   records.push({ recordNumber: recNum, geometry: null, errors: [], warnings: ['geometry_missing'] });
+  } else if (stype === 3 || stype === 13 || stype === 23) {
+   if (contentLen < 44) {
+    records.push({ recordNumber: recNum, geometry: null, errors: ['shp_invalid_polyline'], warnings: [] });
+   } else {
+    const numParts = view.getInt32(bodyOff + 36, true);
+    const numPoints = view.getInt32(bodyOff + 40, true);
+    const partsOff = bodyOff + 44;
+    const ptsOff = partsOff + numParts * 4;
+    if (numParts < 1 || numPoints < 2 || ptsOff + numPoints * 16 > bodyOff + contentLen) {
+     records.push({ recordNumber: recNum, geometry: null, errors: ['shp_invalid_polyline_parts'], warnings: [] });
+    } else {
+     const parts = [];
+     for (let p = 0; p < numParts; p++) parts.push(view.getInt32(partsOff + p * 4, true));
+     const lines = [];
+     for (let p = 0; p < numParts; p++) {
+      const startIdx = parts[p];
+      const endIdx = p + 1 < numParts ? parts[p + 1] : numPoints;
+      const line = [];
+      for (let j = startIdx; j < endIdx && j < numPoints; j++) {
+       const ptOff = ptsOff + j * 16;
+       const lon = view.getFloat64(ptOff, true);
+       const lat = view.getFloat64(ptOff + 8, true);
+       line.push([lon, lat]);
+      }
+      if (line.length) lines.push(line);
+     }
+     const rawGeom = lines.length === 1
+      ? { type: 'LineString', coordinates: lines[0] }
+      : { type: 'MultiLineString', coordinates: lines };
+     const checked = _hwiValidateGeomWithBounds(rawGeom, { minLon: 96, maxLon: 107, minLat: 4, maxLat: 22 });
+     records.push({ recordNumber: recNum, geometry: checked.geometry, errors: checked.errors, warnings: checked.warnings });
+    }
+   }
+  } else {
+   records.push({ recordNumber: recNum, geometry: null, errors: [`unsupported_shape_type:${stype}`], warnings: [] });
+  }
+  pos = bodyOff + contentLen;
+ }
+ return { shapeType: fileShapeType, records, errors };
+}
+
+/** Parse a zipped ESRI Shapefile (.shp Type 3/13/23 PolyLine, .dbf UTF-8/CP874, .cpg, .prj WGS84) in pure zero-dep JS.
+ * Supports compression 0 (store) and 8 (deflate) via DecompressionStream('deflate-raw') or node:zlib fallback.
+ * @param {ArrayBuffer|Uint8Array} arrayBuffer Binary ZIP buffer.
+ * @returns {Promise<{ format: 'shapefile_zip', crs: string, encoding: string, headers: string[], records: Array<object>, errors: string[], warnings: string[] }>}
+ */
+export async function parseShapefileZip(arrayBuffer) {
+ const bytes = _hwiToBytes(arrayBuffer);
+ if (!bytes) {
+  return { format: 'shapefile_zip', crs: '', encoding: 'utf-8', headers: [], records: [], errors: ['zip_invalid_input'], warnings: [] };
+ }
+ const unzipped = await _hwiUnzipEntries(bytes);
+ const errors = [...(unzipped.errors || [])];
+ const warnings = [];
+ if (!unzipped.entries) {
+  return { format: 'shapefile_zip', crs: '', encoding: 'utf-8', headers: [], records: [], errors, warnings };
+ }
+
+ const findByExt = ext => {
+  const re = new RegExp(`\\.${ext}$`, 'i');
+  for (const [name, buf] of unzipped.entries.entries()) {
+   if (re.test(name)) return { name, buf };
+  }
+  return null;
+ };
+ const shpEntry = findByExt('shp');
+ const dbfEntry = findByExt('dbf');
+ const prjEntry = findByExt('prj');
+ const cpgEntry = findByExt('cpg');
+
+ if (!shpEntry) errors.push('missing_shp_file');
+ if (!dbfEntry) errors.push('missing_dbf_file');
+
+ let crs = '';
+ if (prjEntry) {
+  const prjInfo = _hwiParsePrjWkt(new TextDecoder('utf-8').decode(prjEntry.buf));
+  crs = prjInfo.crs;
+  if (!prjInfo.supported) errors.push(`unsupported_crs:${prjInfo.crs}`);
+ } else {
+  warnings.push('missing_prj_file');
+ }
+
+ const cpgText = cpgEntry ? new TextDecoder('utf-8').decode(cpgEntry.buf) : '';
+ const dbf = dbfEntry ? _hwiParseDbf(dbfEntry.buf, cpgText) : { fields: [], records: [], encoding: 'utf-8', errors: [] };
+ const shp = shpEntry ? _hwiParseShp(shpEntry.buf) : { shapeType: 0, records: [], errors: [] };
+ errors.push(...dbf.errors, ...shp.errors);
+
+ if (dbf.records.length && shp.records.length && dbf.records.length !== shp.records.length) {
+  errors.push(`dbf_shp_count_mismatch:${dbf.records.length}!=${shp.records.length}`);
+ }
+
+ const count = Math.min(dbf.records.length, shp.records.length, HIGHWAY_IMPORT_MAX_FEATURES);
+ if (Math.max(dbf.records.length, shp.records.length) > HIGHWAY_IMPORT_MAX_FEATURES) {
+  errors.push(`too_many_features:${Math.max(dbf.records.length, shp.records.length)}>${HIGHWAY_IMPORT_MAX_FEATURES}`);
+ }
+
+ const records = [];
+ for (let i = 0; i < count; i++) {
+  const dRec = dbf.records[i];
+  const sRec = shp.records[i];
+  if (dRec.deleted) continue;
+  const r = dRec.row;
+  const routeCode = _hwiNorm(r.road_code ?? r.ROAD_CODE ?? r.route_code ?? r.ROUTE_CODE ?? '');
+  const sectionCode = _hwiNorm(r.code ?? r.CODE ?? r.section_code ?? r.SECTION_CODE ?? r.cs_code ?? '');
+  const roadName = _hwiNullDash(r.road_name ?? r.ROAD_NAME);
+  const sectionName = _hwiNullDash(r.name ?? r.NAME ?? r.section_name ?? r.SECTION_NAME) || '';
+  const kmStartM = _hwiParseKm(r.km_start ?? r.KM_START);
+  const kmEndM = _hwiParseKm(r.km_end ?? r.KM_END);
+  const recErrors = [...sRec.errors];
+  const recWarnings = [...sRec.warnings];
+  if (!routeCode) recErrors.push('route_code_blank');
+  if (!sectionCode) recErrors.push('section_code_blank');
+  if (kmStartM === null) recErrors.push('km_start_invalid');
+  if (kmEndM === null) recErrors.push('km_end_invalid');
+  if (kmStartM !== null && kmEndM !== null && kmEndM <= kmStartM) recErrors.push('km_range_invalid');
+
+  const rawDate = _hwiNullDash(r.proclaim_d ?? r.PROCLAIM_D ?? r.proclaim_date);
+  const proclaimDate = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
+  const endpoints = _hwiSplitSectionEndpoints(sectionName);
+
+  records.push({
+   sourceIndex: i + 1,
+   route_code: routeCode,
+   section_code: sectionCode,
+   road_name: roadName,
+   road_id: _hwiNullDash(r.road_id ?? r.ROAD_ID),
+   section_name: sectionName,
+   origin_name: endpoints.origin_name,
+   destination_name: endpoints.destination_name,
+   km_start_m: kmStartM,
+   km_end_m: kmEndM,
+   district_code: _hwiNullDash(r.district_c ?? r.DISTRICT_C ?? r.district_code),
+   district_name: _hwiNullDash(r.district_n ?? r.DISTRICT_N ?? r.district_name),
+   depot_code: _hwiNullDash(r.depot_code ?? r.DEPOT_CODE),
+   depot_name: _hwiNullDash(r.depot_name ?? r.DEPOT_NAME),
+   proclaim_date: proclaimDate,
+   remark: _hwiNullDash(r.remark ?? r.REMARK),
+   source_record_id: _hwiNullDash(r.gid ?? r.section_gi ?? r.section_id),
+   geometry: sRec.geometry,
+   geometryErrors: [...sRec.errors],
+   geometryWarnings: [...sRec.warnings],
+   errors: recErrors,
+   warnings: recWarnings,
+   raw: r
+  });
+ }
+
+ return {
+  format: 'shapefile_zip',
+  crs,
+  encoding: dbf.encoding,
+  headers: dbf.fields,
+  records,
+  errors,
+  warnings
+ };
+}
+
+/** Merge Roadnet Registry CSV records and Shapefile ZIP records by (route_code, section_code, km_start_m, km_end_m).
+ * Keeps discontinuous segments separate (e.g. 4157 0101 [0,2185) and [5385,10500)) and extracts official road_name & referenceGeom.
+ * @param {Array<object>|object|null} csvRecords Array of records or output object from parseRegistryCsv.
+ * @param {Array<object>|object|null} shpRecords Array of records or output object from parseShapefileZip.
+ * @returns {{ routes: Array<object>, sections: Array<object>, warnings: string[], errors: string[] }}
+ */
+export function mergeRegistrySources(csvRecords, shpRecords) {
+ const csvObj = csvRecords && !Array.isArray(csvRecords) && Array.isArray(csvRecords.records) ? csvRecords : null;
+ const shpObj = shpRecords && !Array.isArray(shpRecords) && Array.isArray(shpRecords.records) ? shpRecords : null;
+ const csvList = csvObj ? csvObj.records : (Array.isArray(csvRecords) ? csvRecords : []);
+ const shpList = shpObj ? shpObj.records : (Array.isArray(shpRecords) ? shpRecords : []);
+
+ const errors = [...((csvObj && csvObj.errors) || []), ...((shpObj && shpObj.errors) || [])];
+ const warnings = [...((csvObj && csvObj.warnings) || []), ...((shpObj && shpObj.warnings) || [])];
+
+ const makeKey = r => {
+  const rc = _hwiCodeKey(r?.route_code);
+  const sc = _hwiCodeKey(r?.section_code);
+  const ks = Number.isInteger(r?.km_start_m) ? r.km_start_m : 'na';
+  const ke = Number.isInteger(r?.km_end_m) ? r.km_end_m : 'na';
+  return `${rc}|${sc}|${ks}|${ke}`;
+ };
+
+ const csvByKey = new Map();
+ for (const r of csvList) {
+  if (!r) continue;
+  for (const e of r.errors || []) errors.push(`csv_row_${r.sourceIndex ?? '?'}:${e}`);
+  const k = makeKey(r);
+  if (csvByKey.has(k)) warnings.push(`duplicate_csv_section:${r.route_code}/${r.section_code}@${r.km_start_m}-${r.km_end_m}`);
+  else csvByKey.set(k, r);
+ }
+
+ const shpByKey = new Map();
+ for (const r of shpList) {
+  if (!r) continue;
+  for (const e of r.errors || []) errors.push(`shp_row_${r.sourceIndex ?? '?'}:${e}`);
+  const k = makeKey(r);
+  if (shpByKey.has(k)) warnings.push(`duplicate_shp_section:${r.route_code}/${r.section_code}@${r.km_start_m}-${r.km_end_m}`);
+  else shpByKey.set(k, r);
+ }
+
+ const allKeys = [...new Set([...csvByKey.keys(), ...shpByKey.keys()])];
+ const routeMap = new Map();
+ const sections = [];
+
+ for (const k of allKeys) {
+  const c = csvByKey.get(k) || null;
+  const s = shpByKey.get(k) || null;
+  if (c && shpList.length && !s) {
+   warnings.push(`missing_shapefile_geometry:${c.route_code}/${c.section_code}@${c.km_start_m}-${c.km_end_m}`);
+  } else if (s && csvList.length && !c) {
+   warnings.push(`shapefile_only_section:${s.route_code}/${s.section_code}@${s.km_start_m}-${s.km_end_m}`);
+  }
+
+  const routeCode = _hwiNorm(c?.route_code || s?.route_code);
+  const sectionCode = _hwiNorm(c?.section_code || s?.section_code);
+  const sectionName = _hwiNorm(c?.section_name || s?.section_name);
+  const kmStartM = c?.km_start_m ?? s?.km_start_m ?? null;
+  const kmEndM = c?.km_end_m ?? s?.km_end_m ?? null;
+  if (!routeCode || !sectionCode || !sectionName || kmStartM === null || kmEndM === null || kmEndM <= kmStartM) {
+   continue;
+  }
+
+  const routeKey = _hwiCodeKey(routeCode);
+  const roadName = _hwiNullDash(s?.road_name);
+  if (!routeMap.has(routeKey)) {
+   const stripped = _hwiCodeKey(routeCode);
+   const aliases = [...new Set([`ทล.${routeCode}`, ...(stripped && stripped !== routeCode ? [stripped, `ทล.${stripped}`] : [])])];
+   routeMap.set(routeKey, {
+    network_owner_code: 'DOH',
+    route_code: routeCode,
+    official_name: roadName || `ทางหลวงแผ่นดินหมายเลข ${routeCode}`,
+    highway_class: 'ทางหลวงแผ่นดิน',
+    aliases,
+    is_active: true,
+    source_system: 'doh_roadnet',
+    source_record_id: s?.road_id || null
+   });
+  } else if (roadName) {
+   const existingRoute = routeMap.get(routeKey);
+   if (existingRoute.official_name.startsWith('ทางหลวงแผ่นดินหมายเลข ')) {
+    existingRoute.official_name = roadName;
+   }
+   if (!existingRoute.source_record_id && s?.road_id) {
+    existingRoute.source_record_id = s.road_id;
+   }
+  }
+
+  const endpoints = _hwiSplitSectionEndpoints(sectionName);
+  const originName = c?.origin_name || s?.origin_name || endpoints.origin_name;
+  const destinationName = c?.destination_name || s?.destination_name || endpoints.destination_name;
+  const districtLabel = c?.district_name || s?.district_name || c?.district_code || s?.district_code || null;
+  const depotLabel = c?.depot_name || s?.depot_name || c?.depot_code || s?.depot_code || null;
+  const referenceGeom = s?.geometry ? JSON.parse(JSON.stringify(s.geometry)) : null;
+
+  sections.push({
+   route_code: routeCode,
+   section_code: sectionCode,
+   section_name: sectionName,
+   origin_name: originName,
+   destination_name: destinationName,
+   km_start_m: kmStartM,
+   km_end_m: kmEndM,
+   length_km: c?.length_km ?? +((kmEndM - kmStartM) / 1000).toFixed(3),
+   district_code: districtLabel,
+   subdistrict_code: depotLabel,
+   province_name: 'ปัตตานี',
+   km_direction_status: 'unconfirmed',
+   valid_from: c?.proclaim_date || s?.proclaim_date || null,
+   is_active: true,
+   source_system: 'doh_roadnet',
+   source_record_id: s?.source_record_id || `${c?.district_code || '313'}/${routeCode}/${sectionCode}/${kmStartM}-${kmEndM}`,
+   referenceGeom,
+   hasGeometry: Boolean(referenceGeom)
+  });
+ }
+
+ const routes = [...routeMap.values()].sort((a, b) =>
+  a.route_code.localeCompare(b.route_code, 'en', { numeric: true })
+ );
+ sections.sort((a, b) =>
+  a.route_code.localeCompare(b.route_code, 'en', { numeric: true }) ||
+  a.section_code.localeCompare(b.section_code, 'en', { numeric: true }) ||
+  a.km_start_m - b.km_start_m
+ );
+
+ for (const rt of routes) {
+  if (rt.official_name === `ทางหลวงแผ่นดินหมายเลข ${rt.route_code}` && shpList.length) {
+   warnings.push(`route_official_name_fallback:${rt.route_code}`);
+  }
+ }
+
+ return {
+  routes,
+  sections,
+  warnings: [...new Set(warnings)],
+  errors: [...new Set(errors)]
+ };
 }
 
 const _hwiCsvCell = v => {
@@ -3762,6 +4548,9 @@ globalThis.__PN_HIGHWAY_IMPORT__ = Object.freeze({
  resolveImportColumns,
  tokenizeCsv,
  parseRowCsv,
+ parseRegistryCsv,
+ parseShapefileZip,
+ mergeRegistrySources,
  classifyGmlSrs,
  parsePavementGml,
  validateImportGeometry,
@@ -3851,7 +4640,8 @@ export function selectHighwayWorkspaceViewModel({
  filters = {},
  selectedSectionId = null,
  selectedRouteId = null,
- config = undefined
+ config = undefined,
+ isSyntheticFallback = undefined
 } = {}) {
  const rules = _resolveHwRules();
  const resolvedConfig = rules.validateHighwayConfig(config);
@@ -4197,8 +4987,13 @@ export function selectHighwayWorkspaceViewModel({
   }))
   .sort((a, b) => String(b.changedAt).localeCompare(String(a.changedAt)));
 
+ const resolvedIsSynthetic = typeof isSyntheticFallback === 'boolean'
+  ? isSyntheticFallback
+  : (normalizedRoutes.some(r => r.isReadOnlySample) || normalizedSections.some(s => s.isReadOnlySample));
+
  return {
   config: resolvedConfig,
+  isSyntheticFallback: resolvedIsSynthetic,
   summaryMetrics,
   summaryCounts,
   routeOptions,
@@ -4457,12 +5252,20 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
   const routeCode = route?.routeCode || rules.normalizeHighwayCodeInput(s.routeCode ?? s.route_code);
   const sectionCode = rules.normalizeHighwayCodeInput(s.sectionCode ?? s.section_code);
   const sectionName = rules.normalizeHighwayCodeInput(s.sectionName ?? s.section_name);
+  const kmStartM = rules.parseKmMetresStrict(s.kmStartM ?? s.km_start_m);
+  const kmEndM = rules.parseKmMetresStrict(s.kmEndM ?? s.km_end_m);
+  const kmRangeLabel = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM
+   ? `${rules.formatKmPlusFromMetres(kmStartM)}–${rules.formatKmPlusFromMetres(kmEndM)}`
+   : '';
   const joined = {
    id: String(s.id),
    routeId,
    routeCode,
    sectionCode,
    sectionName,
+   kmStartM,
+   kmEndM,
+   kmRangeLabel,
    isActive: (s.isActive ?? s.is_active ?? true) !== false
   };
   sectionById.set(joined.id, joined);
@@ -4471,12 +5274,17 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
    routeCode,
    sectionCode,
    sectionName,
-   label: `ทล.${routeCode || '–'} ตอน ${sectionCode || '–'} · ${sectionName || '–'}`
+   kmStartM,
+   kmEndM,
+   kmRangeLabel,
+   isActive: joined.isActive,
+   label: `ทล.${routeCode || '–'} ตอน ${sectionCode || '–'} · ${sectionName || '–'}${kmRangeLabel ? ` (${kmRangeLabel})` : ''}`
   });
  }
  sectionOptions.sort((a, b) =>
   a.routeCode.localeCompare(b.routeCode, 'th', { numeric: true }) ||
-  a.sectionCode.localeCompare(b.sectionCode, 'th', { numeric: true })
+  a.sectionCode.localeCompare(b.sectionCode, 'th', { numeric: true }) ||
+  (a.kmStartM ?? 0) - (b.kmStartM ?? 0)
  );
  return { sectionById, sectionOptions };
 }
@@ -4486,6 +5294,12 @@ function _hwSelSideLabel(side) {
  if (s === 'left') return 'ซ้ายทาง';
  if (s === 'right') return 'ขวาทาง';
  return 'ทั้งสองฝั่ง';
+}
+
+function _hwSelNumOrNull(val) {
+ if (val === null || val === undefined || val === '' || val === '-') return null;
+ const n = Number(val);
+ return Number.isFinite(n) ? n : null;
 }
 
 /** Build read-only Phase 2 Pavement Segments (บัญชีผิวทาง) view model.
@@ -4518,10 +5332,18 @@ export function selectPavementViewModel({
    const surveyYear = seg.surveyYear ?? seg.survey_year ?? null;
    const side = rules.normalizeHighwayCodeInput(seg.side).toLowerCase() || 'both';
    const lane = rules.normalizeHighwayCodeInput(seg.lane) || 'all';
+   const roadType = rules.normalizeHighwayCodeInput(seg.roadType ?? seg.road_type) || (lane !== 'all' ? lane : '');
+   const roadForm = rules.normalizeHighwayCodeInput(seg.roadForm ?? seg.road_form);
+   const lanesTotal = _hwSelNumOrNull(seg.lanesTotal ?? seg.lanes_total);
+   const lanesLeft = _hwSelNumOrNull(seg.lanesLeft ?? seg.lanes_left);
+   const lanesRight = _hwSelNumOrNull(seg.lanesRight ?? seg.lanes_right);
+   const medianType = rules.normalizeHighwayCodeInput(seg.medianType ?? seg.median_type);
+   const medianWidthM = _hwSelNumOrNull(seg.medianWidthM ?? seg.median_width_m);
+   const sourceStatus = rules.normalizeHighwayCodeInput(seg.sourceStatus ?? seg.source_status);
+   const note = rules.normalizeHighwayCodeInput(seg.note);
    const surfaceType = rules.normalizeHighwayCodeInput(seg.surfaceType ?? seg.surface_type);
    const surfaceInfo = classifySurfaceTone(surfaceType);
-   const widthRaw = seg.widthM ?? seg.width_m;
-   const widthM = widthRaw !== null && widthRaw !== undefined && widthRaw !== '' && Number.isFinite(Number(widthRaw)) ? Number(widthRaw) : null;
+   const widthM = _hwSelNumOrNull(seg.widthM ?? seg.width_m);
    const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
    const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
    const hasGeometry = Boolean(geomCheck.valid && geomCheck.hasGeometry && geomCheck.geom);
@@ -4542,6 +5364,15 @@ export function selectPavementViewModel({
     side,
     sideLabel: _hwSelSideLabel(side),
     lane,
+    roadType,
+    roadForm,
+    lanesTotal,
+    lanesLeft,
+    lanesRight,
+    medianType,
+    medianWidthM,
+    sourceStatus,
+    note,
     surfaceType: surfaceType || 'ไม่ระบุ',
     surface_type: surfaceType || null,
     surfaceTone: surfaceInfo.tone,
@@ -4696,17 +5527,18 @@ export function selectRowViewModel({
    const kmEndM = rules.parseKmMetresStrict(seg.kmEndM ?? seg.km_end_m);
    const lengthM = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM ? kmEndM - kmStartM : (Number(seg.length_m ?? seg.lengthM) || 0);
    const side = rules.normalizeHighwayCodeInput(seg.side).toLowerCase() || 'both';
-   const leftRaw = seg.rowWidthLeftM ?? seg.row_width_left_m;
-   const rightRaw = seg.rowWidthRightM ?? seg.row_width_right_m;
-   const rowWidthLeftM = leftRaw !== null && leftRaw !== undefined && leftRaw !== '' && Number.isFinite(Number(leftRaw)) ? Number(leftRaw) : null;
-   const rowWidthRightM = rightRaw !== null && rightRaw !== undefined && rightRaw !== '' && Number.isFinite(Number(rightRaw)) ? Number(rightRaw) : null;
+   const rowWidthLeftM = _hwSelNumOrNull(seg.rowWidthLeftM ?? seg.row_width_left_m);
+   const rowWidthRightM = _hwSelNumOrNull(seg.rowWidthRightM ?? seg.row_width_right_m);
+   const rowWidthM = _hwSelNumOrNull(seg.rowWidthM ?? seg.row_width_m);
    const widthCandidates = [rowWidthLeftM, rowWidthRightM].filter(v => v !== null);
-   const maxRowWidthM = widthCandidates.length ? Math.max(...widthCandidates) : null;
-   const minRowWidthM = widthCandidates.length ? Math.min(...widthCandidates) : null;
+   const maxRowWidthM = widthCandidates.length ? Math.max(...widthCandidates) : rowWidthM;
+   const minRowWidthM = widthCandidates.length ? Math.min(...widthCandidates) : rowWidthM;
    const totalRowWidthM = (rowWidthLeftM !== null && rowWidthRightM !== null)
     ? +(rowWidthLeftM + rowWidthRightM).toFixed(2)
-    : maxRowWidthM;
+    : (rowWidthM ?? maxRowWidthM);
    const legalReference = rules.normalizeHighwayCodeInput(seg.legalReference ?? seg.legal_reference);
+   const sourceStatus = rules.normalizeHighwayCodeInput(seg.sourceStatus ?? seg.source_status);
+   const note = rules.normalizeHighwayCodeInput(seg.note);
    const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
    const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
    const hasGeometry = Boolean(geomCheck.valid && geomCheck.hasGeometry && geomCheck.geom);
@@ -4726,6 +5558,8 @@ export function selectRowViewModel({
     side,
     sideLabel: _hwSelSideLabel(side),
     colorTokenVar,
+    rowWidthM,
+    row_width_m: rowWidthM,
     rowWidthLeftM,
     row_width_left_m: rowWidthLeftM,
     rowWidthRightM,
@@ -4735,6 +5569,8 @@ export function selectRowViewModel({
     totalRowWidthM,
     legalReference,
     legal_reference: legalReference || null,
+    sourceStatus,
+    note,
     kmStartM,
     km_start_m: kmStartM,
     kmEndM,
@@ -5625,24 +6461,44 @@ function hwIssueLabel(code) {
   geometry_unsupported_type: 'รองรับเฉพาะ LineString / MultiLineString',
   route_code_blank: 'ว่าง: หมายเลขทางหลวง',
   section_code_blank: 'ว่าง: รหัสตอนควบคุม',
+  section_name_blank: 'ว่าง: ชื่อตอนควบคุม',
   km_start_blank: 'ว่าง: กม. เริ่มต้น',
   km_start_invalid: 'รูปแบบ กม. เริ่มต้นไม่ถูกต้อง (ใช้ 0+000)',
   km_end_blank: 'ว่าง: กม. สิ้นสุด',
   km_end_invalid: 'รูปแบบ กม. สิ้นสุดไม่ถูกต้อง (ใช้ 0+000)',
   km_range_invalid: 'กม. สิ้นสุดต้องมากกว่า กม. เริ่มต้น',
-  section_unmatched: 'ไม่พบตอนควบคุมในทะเบียนทางหลวง',
+  section_unmatched: 'ไม่พบตอนควบคุมในทะเบียนทางหลวง (เลือก "ตอนควบคุมเป้าหมาย" หากไฟล์ไม่มีคอลัมน์สายทาง/ตอน)',
   section_inactive: 'ตอนควบคุมถูกปิดใช้งานอยู่',
   section_ambiguous: 'พบตอนควบคุมตรงกันมากกว่า 1 รายการ',
   km_outside_section_bounds: 'ช่วง กม. อยู่นอกขอบเขตตอนควบคุม',
   side_invalid: 'ค่าฝั่งทางไม่ถูกต้อง (ใช้ left / right / both)',
   survey_year_invalid: 'ปีสำรวจไม่ถูกต้อง (ต้องอยู่ระหว่าง 1900–2700)',
   width_invalid: 'ความกว้างผิวทางต้องเป็นตัวเลข >= 0',
+  median_width_invalid: 'ความกว้างเกาะกลางต้องเป็นตัวเลข >= 0',
+  distance_km_invalid: 'ระยะทาง (กม.) ต้องเป็นตัวเลข >= 0',
+  two_lane_distance_km_invalid: 'ระยะทางต่อ 2 ช่องจราจร (กม.) ต้องเป็นตัวเลข >= 0',
+  lanes_total_invalid: 'จำนวนช่องจราจรรวมต้องเป็นตัวเลข >= 0',
+  lanes_left_invalid: 'จำนวนช่องจราจรซ้ายต้องเป็นตัวเลข >= 0',
+  lanes_right_invalid: 'จำนวนช่องจราจรขวาต้องเป็นตัวเลข >= 0',
   row_width_invalid: 'ความกว้างเขตทางต้องเป็นตัวเลข >= 0',
   row_width_left_invalid: 'ความกว้างเขตทางซ้ายต้องเป็นตัวเลข >= 0',
   row_width_right_invalid: 'ความกว้างเขตทางขวาต้องเป็นตัวเลข >= 0',
   duplicate_row: `ซ้ำกับแถวที่ ${detail} ในไฟล์เดียวกัน`,
   intra_batch_overlap: 'ช่วง กม. ทับซ้อนกับแถวอื่นในชุดเดียวกัน',
-  existing_overlap: 'ช่วง กม. ทับซ้อนกับข้อมูลเดิมที่ใช้งานอยู่'
+  existing_overlap: 'ช่วง กม. ทับซ้อนกับข้อมูลเดิมที่ใช้งานอยู่',
+  zip_invalid_format: 'ไฟล์ .zip ไม่ถูกต้องหรือเสียหาย',
+  zip_invalid_input: 'ไม่สามารถอ่านข้อมูลไบนารีของไฟล์ .zip ได้',
+  zip_inflate_failed: `ไม่สามารถแตกไฟล์บีบอัดใน .zip (${detail})`,
+  zip_unsupported_compression: `ไม่รองรับรูปแบบการบีบอัดใน .zip (${detail})`,
+  missing_shp_file: 'ไม่พบไฟล์ .shp ภายในไฟล์ .zip',
+  missing_dbf_file: 'ไม่พบไฟล์ .dbf ภายในไฟล์ .zip',
+  missing_prj_file: 'ไม่พบไฟล์ .prj ใน .zip (ถือว่าใช้ระบบพิกัด WGS84)',
+  dbf_shp_count_mismatch: `จำนวนแถวใน .dbf และ .shp ไม่ตรงกัน (${detail})`,
+  missing_shapefile_geometry: `ไม่พบแนวเส้น Shapefile สำหรับตอน ${detail}`,
+  shapefile_only_section: `พบตอนใน Shapefile ที่ไม่มีใน Roadnet CSV (${detail})`,
+  route_official_name_fallback: `ใช้ชื่อสายทางอ้างอิงเริ่มต้นสำหรับ ทล.${detail}`,
+  duplicate_csv_section: `พบตอนซ้ำใน CSV (${detail})`,
+  duplicate_shp_section: `พบตอนซ้ำใน Shapefile (${detail})`
  };
  const text = dict[head] || raw;
  return detail && !dict[head]?.includes(detail) ? `${text} (${raw})` : `${text} [${raw}]`;
@@ -5710,10 +6566,12 @@ PN_PAGES.highways = ctx => {
      filters: hs.filters,
      selectedSectionId: hs.selectedSectionId,
      selectedRouteId: hs.selectedRouteId,
-     config: state?.settings?.highwayConfig
+     config: state?.settings?.highwayConfig,
+     isSyntheticFallback: hs.isSyntheticFallback
     })
   : {
      config: { defaultProvince: 'ปัตตานี', pageSize: 25, features: {} },
+     isSyntheticFallback: Boolean(hs.isSyntheticFallback),
      summaryMetrics: [],
      routeOptions: [],
      provinceOptions: ['ปัตตานี'],
@@ -5806,7 +6664,10 @@ PN_PAGES.highways = ctx => {
  hs.rowPage = rowPage;
  const pagedRows = rowSegs.slice((rowPage - 1) * pageSize, rowPage * pageSize);
 
- const isSynthetic = hs.isSyntheticFallback || sections.some(s => s.sourceSystem === 'synthetic_phase1_sample') || routes.some(r => r.sourceSystem === 'synthetic_phase1_sample');
+ const isSynthetic = Boolean(vm.isSyntheticFallback || hs.isSyntheticFallback || sections.some(s => s.sourceSystem === 'synthetic_phase1_sample') || routes.some(r => r.sourceSystem === 'synthetic_phase1_sample'));
+ const totalDbRoutes = vm.summaryCounts?.totalRouteCount ?? routes.length;
+ const totalDbSections = vm.summaryCounts?.totalSectionCount ?? sections.length;
+ const isLiveDbEmpty = !isSynthetic && !hs.loading && totalDbRoutes === 0 && totalDbSections === 0;
  const validTabs = ['search', 'routes', 'sections', 'pavement', 'row', 'import'];
  const activeTab = validTabs.includes(hs.tab) ? hs.tab : 'search';
  const f = hs.filters || {};
@@ -5833,6 +6694,22 @@ PN_PAGES.highways = ctx => {
   </div>
   ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · แสดงข้อมูลสำรองต่อเนื่อง</div>` : ''}
  `;
+
+ const emptyReadyCardHTML = isLiveDbEmpty && activeTab !== 'import'
+  ? `
+   <section class="card hw-empty-ready-card" aria-label="ฐานข้อมูลพร้อมนำเข้า">
+    <div class="hw-empty-ready-copy">
+     <span class="pill">พร้อมใช้งานฐานข้อมูลจริง</span>
+     <h2>เชื่อมต่อฐานข้อมูลจริงแล้ว · ยังไม่มีข้อมูลในระบบ — นำเข้าทะเบียนทางหลวง (CSV / Shapefile .zip) หรือเพิ่มสายทางแรกได้ทันที</h2>
+     <p class="sub">รองรับ Roadnet CSV, Shapefile (.zip), บัญชีผิวทาง และเขตทาง หรือสร้างสายทางหลวง/ตอนควบคุมใหม่โดยตรง</p>
+    </div>
+    <div class="hw-empty-ready-actions">
+     <button type="button" class="btn primary" data-hw-go-import="registry_bundle">ตรวจนำเข้า</button>
+     <button type="button" class="btn" data-hw-action="add-route">+ เพิ่มสายทางหลวง</button>
+    </div>
+   </section>
+  `
+  : '';
 
  const stagedCount = (imp.batches || []).filter(b => b.status === 'staged').length + (imp.activeBatch?.status === 'staged' ? 1 : 0);
  const tabsHTML = `
@@ -6191,12 +7068,13 @@ PN_PAGES.highways = ctx => {
       <tbody>
        ${pagedPavements.map(seg => {
         const isSel = selSeg?.id === seg.id;
+        const laneInfo = seg.lanesTotal != null ? `${seg.lanesTotal} ช่อง${seg.lanesLeft != null || seg.lanesRight != null ? ` (${seg.lanesLeft ?? '–'}/${seg.lanesRight ?? '–'})` : ''}` : (seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง');
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-pavement="${hwEsc(seg.id)}" tabindex="0" aria-selected="${isSel}">
          <td><strong>ทล. ${hwEsc(seg.routeCode)}</strong> · ${hwEsc(seg.sectionCode)}<div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td class="tabular-nums"><strong>${seg.surveyYear ? hwEsc(seg.surveyYear) : '–'}</strong></td>
-         <td>${hwEsc(seg.sideLabel)}<div class="sub">ช่อง: ${hwEsc(seg.lane || 'all')}</div></td>
+         <td>${hwEsc(seg.sideLabel)}<div class="sub">${hwEsc(seg.roadType || '–')} · ${hwEsc(laneInfo)}${seg.roadForm ? ` · ${hwEsc(seg.roadForm)}` : ''}</div></td>
          <td><span class="hw-surface-pill is-${hwEsc(seg.surfaceTone)}">${hwEsc(seg.surfaceType)}</span></td>
-         <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม.${seg.widthM != null ? ` · กว้าง ${hwEsc(seg.widthM)} ม.` : ''}</div></td>
+         <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม. · กว้าง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : '–'}</div></td>
          <td>
           <div class="hw-cell-stack">
            <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
@@ -6326,7 +7204,7 @@ PN_PAGES.highways = ctx => {
          <td><span class="hw-row-side-pill is-${hwEsc(seg.side)}">${hwEsc(seg.sideLabel)}</span></td>
          <td class="num tabular-nums"><strong>${seg.rowWidthLeftM ?? '–'} / ${seg.rowWidthRightM ?? '–'}</strong><div class="sub">${seg.totalRowWidthM != null ? `รวม ~${hwEsc(seg.totalRowWidthM)} ม.` : '–'}</div></td>
          <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม.</div></td>
-         <td>${hwEsc(seg.legalReference || '–')}</td>
+         <td>${hwEsc(seg.legalReference || '–')}${seg.sourceStatus ? `<div class="sub">สถานะ: ${hwEsc(seg.sourceStatus)}</div>` : ''}</td>
          <td>
           <div class="hw-cell-stack">
            <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
@@ -6392,6 +7270,8 @@ PN_PAGES.highways = ctx => {
    ? impMod.validateImportMapping(mappingInput)
    : { valid: true, errors: [], mapping: baseMapping };
 
+  const kind = imp.kind || 'pavement_xml';
+  const isBundle = kind === 'registry_bundle';
   const parsed = imp.parsed || null;
   const normalizedRows = imp.normalizedRows || [];
   const summary = imp.summary || null;
@@ -6399,6 +7279,10 @@ PN_PAGES.highways = ctx => {
   const activeBatchRows = imp.activeBatchRows || [];
   const batches = imp.batches || [];
   const previewFilter = imp.previewFilter || 'all';
+  const bundleMerged = imp.bundleMerged || null;
+  const sectionOptions = (pavVm.sectionOptions && pavVm.sectionOptions.length) ? pavVm.sectionOptions : (rowVm.sectionOptions || []);
+  const yearChoices = [...new Set([2569, 2568, 2567, 2566, 2565, Number(imp.surveyYear) || 2569])].sort((a, b) => b - a);
+  const fmtKm = globalThis.__PN_HIGHWAY_RULES__?.formatKmPlusFromMetres || (m => (m == null ? '–' : String(m)));
 
   const displayRows = activeBatch && activeBatchRows.length
    ? activeBatchRows.map(r => ({
@@ -6426,14 +7310,18 @@ PN_PAGES.highways = ctx => {
   const fileWarnings = summary?.fileWarnings || parsed?.warnings || [];
   const resolvedCols = parsed?.columns || {};
   const unmappedCols = fileWarnings.filter(w => String(w).startsWith('unmapped_column:'));
-  const hasParsedOrBatch = Boolean(parsed || activeBatch);
+  const hasParsedOrBatch = isBundle
+   ? Boolean(imp.bundleCsvParsed || imp.bundleZipParsed || bundleMerged)
+   : Boolean(parsed || activeBatch);
 
   const step1Html = `
    <section class="card hw-import-card" aria-label="ขั้นตอนที่ 1 เลือกไฟล์และตั้งค่า Mapping">
     <div class="hw-pane-head">
      <div>
-      <h2>1. เลือกไฟล์นำเข้า (CSV / GML / XML) และตรวจ Mapping</h2>
-      <p class="sub">คำนวณ SHA-256 และตรวจสอบคอลัมน์บังคับแบบเข้มงวด ไม่เดาคอลัมน์อัตโนมัติเมื่อไม่ตรง</p>
+      <h2>1. เลือกไฟล์นำเข้า (${isBundle ? 'Roadnet CSV / Shapefile .zip' : 'CSV / GML / XML'})</h2>
+      <p class="sub">${isBundle
+       ? 'นำเข้าทะเบียนสายทางและตอนควบคุมพร้อมแนวเส้น GeoJSON (WGS84) และรองรับตอนไม่ต่อเนื่อง เช่น ทล.4157 ตอน 0101'
+       : 'คำนวณ SHA-256 และตรวจสอบคอลัมน์บังคับแบบเข้มงวด · เลือกตอนควบคุมเป้าหมายได้เมื่อไฟล์ตอนเดียวไม่มีคอลัมน์สายทาง/ตอน'}</p>
      </div>
      <div class="actions">
       <button type="button" class="btn hw-btn-sm" data-hw-action="refresh-batches">รีเฟรชชุดนำเข้า</button>
@@ -6441,179 +7329,342 @@ PN_PAGES.highways = ctx => {
      </div>
     </div>
 
-    <div class="hw-import-controls">
+    <div class="hw-import-controls ${isBundle ? 'is-bundle' : 'is-segment'}">
      <label class="field">ประเภทชุดข้อมูลนำเข้า
       <select id="hw-imp-kind">
-       <option value="pavement_xml" ${(imp.kind || 'pavement_xml') === 'pavement_xml' ? 'selected' : ''}>บัญชีผิวทาง (XML/GML หรือ CSV)</option>
-       <option value="row_csv" ${imp.kind === 'row_csv' ? 'selected' : ''}>เขตทาง (ROW CSV)</option>
+       <option value="registry_bundle" ${kind === 'registry_bundle' ? 'selected' : ''}>ทะเบียนสายทางและตอนควบคุม — Roadnet CSV / Shapefile .zip</option>
+       <option value="pavement_xml" ${kind === 'pavement_xml' ? 'selected' : ''}>บัญชีผิวทาง (XML/GML หรือ CSV)</option>
+       <option value="row_csv" ${kind === 'row_csv' ? 'selected' : ''}>เขตทาง (ROW CSV)</option>
       </select>
      </label>
-     <label class="field">ปีสำรวจเริ่มต้น (พ.ศ.)
-      <input type="number" id="hw-imp-year" min="1900" max="2700" value="${hwEsc(imp.surveyYear ?? 2568)}">
-     </label>
-     <label class="field">ฝั่งทางเริ่มต้น (เมื่อไฟล์ไม่ระบุ)
-      <select id="hw-imp-default-side">
-       <option value="both" ${(imp.defaultSide || 'both') === 'both' ? 'selected' : ''}>ทั้งสองฝั่ง (both)</option>
-       <option value="left" ${imp.defaultSide === 'left' ? 'selected' : ''}>ซ้ายทาง (left)</option>
-       <option value="right" ${imp.defaultSide === 'right' ? 'selected' : ''}>ขวาทาง (right)</option>
-      </select>
-     </label>
-     <label class="field">เวอร์ชันชุดข้อมูลอ้างอิง (ไม่บังคับ)
-      <input type="text" id="hw-imp-dataset-ver" placeholder="เช่น 2568-Q1" value="${hwEsc(imp.sourceDatasetVersion || '')}">
-     </label>
+     ${isBundle ? `
+      <label class="field">เวอร์ชันชุดข้อมูลอ้างอิง (ไม่บังคับ)
+       <input type="text" id="hw-imp-dataset-ver" placeholder="เช่น Roadnet-2569" value="${hwEsc(imp.sourceDatasetVersion || '')}">
+      </label>
+     ` : `
+      <label class="field">ตอนควบคุมเป้าหมาย (สำหรับไฟล์ตอนเดียวที่ไม่มีคอลัมน์สายทาง/ตอน)
+       <select id="hw-imp-default-section">
+        <option value="">ใช้คอลัมน์สายทาง/ตอนในไฟล์ (ไม่กำหนดตอนเป้าหมาย)</option>
+        ${sectionOptions.map(o => `<option value="${hwEsc(o.id)}" ${String(imp.defaultSectionId || '') === String(o.id) ? 'selected' : ''}>${hwEsc(o.label)}</option>`).join('')}
+       </select>
+      </label>
+      <label class="field">ปีสำรวจ (พ.ศ.)
+       <select id="hw-imp-year">
+        ${yearChoices.map(y => `<option value="${hwEsc(y)}" ${Number(imp.surveyYear ?? 2569) === Number(y) ? 'selected' : ''}>พ.ศ. ${hwEsc(y)}</option>`).join('')}
+       </select>
+      </label>
+      <label class="field">ฝั่งทางเริ่มต้น (เมื่อไฟล์ไม่ระบุ)
+       <select id="hw-imp-default-side">
+        <option value="both" ${(imp.defaultSide || 'both') === 'both' ? 'selected' : ''}>ทั้งสองฝั่ง (both)</option>
+        <option value="left" ${imp.defaultSide === 'left' ? 'selected' : ''}>ซ้ายทาง (left)</option>
+        <option value="right" ${imp.defaultSide === 'right' ? 'selected' : ''}>ขวาทาง (right)</option>
+       </select>
+      </label>
+      <label class="field">เวอร์ชันชุดข้อมูลอ้างอิง (ไม่บังคับ)
+       <input type="text" id="hw-imp-dataset-ver" placeholder="เช่น 2569-Q1" value="${hwEsc(imp.sourceDatasetVersion || '')}">
+      </label>
+     `}
     </div>
 
-    <div class="hw-file-drop">
-     <label class="hw-file-label" for="hw-import-file">
-      <strong>เลือกไฟล์นำเข้า (.csv, .xml, .gml)</strong>
-      <span class="sub">รองรับ UTF-8 BOM ภาษาไทย · ตัวคั่น , ; Tab · GML/XML สูงสุด ${hwEsc(mapValidation.mapping?.maxFeatures || 25000)} รายการ</span>
-     </label>
-     <input type="file" id="hw-import-file" accept=".csv,.xml,.gml,text/csv,application/xml,text/xml">
-     ${imp.fileName ? `<div class="hw-file-meta"><span>ไฟล์: <strong>${hwEsc(imp.fileName)}</strong></span><span class="tabular-nums">SHA-256: <code title="${hwEsc(imp.fileSha256 || '')}">${hwEsc((imp.fileSha256 || '').slice(0, 16))}…</code></span></div>` : ''}
-    </div>
+    ${isBundle ? `
+     <div class="hw-bundle-pickers">
+      <div class="hw-file-drop">
+       <label class="hw-file-label" for="hw-imp-bundle-csv">
+        <strong>1ก. ไฟล์ทะเบียนตอนควบคุม Roadnet CSV (.csv)</strong>
+        <span class="sub">เช่น roadnet_section_(4).csv · คงเลขศูนย์นำหน้า (0042, 0043)</span>
+       </label>
+       <input type="file" id="hw-imp-bundle-csv" accept=".csv,text/csv">
+       ${imp.bundleCsvFileName ? `<div class="hw-file-meta"><span>ไฟล์ CSV: <strong>${hwEsc(imp.bundleCsvFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleCsvParsed?.records?.length ?? 0)} ตอนควบคุม</span></div>` : ''}
+      </div>
+      <div class="hw-file-drop">
+       <label class="hw-file-label" for="hw-imp-bundle-zip">
+        <strong>1ข. ไฟล์แนวเส้น Shapefile ZIP (.zip)</strong>
+        <span class="sub">ต้องมี .shp + .dbf + .prj (WGS84 / EPSG:4326) · รองรับ .cpg</span>
+       </label>
+       <input type="file" id="hw-imp-bundle-zip" accept=".zip,application/zip,application/x-zip-compressed">
+       ${imp.bundleZipFileName ? `<div class="hw-file-meta"><span>ไฟล์ ZIP: <strong>${hwEsc(imp.bundleZipFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleZipParsed?.records?.length ?? 0)} ฟีเจอร์ · CRS: ${hwEsc(imp.bundleZipParsed?.crs || 'ไม่ระบุ')} · ${hwEsc(imp.bundleZipParsed?.encoding || 'utf-8')}</span></div>` : ''}
+      </div>
+     </div>
+    ` : `
+     <div class="hw-file-drop">
+      <label class="hw-file-label" for="hw-import-file">
+       <strong>เลือกไฟล์นำเข้า (.csv, .xml, .gml)</strong>
+       <span class="sub">รองรับ UTF-8 BOM ภาษาไทย · ตัวคั่น , ; Tab · GML/XML สูงสุด ${hwEsc(mapValidation.mapping?.maxFeatures || 25000)} รายการ</span>
+      </label>
+      <input type="file" id="hw-import-file" accept=".csv,.xml,.gml,text/csv,application/xml,text/xml">
+      ${imp.fileName ? `<div class="hw-file-meta"><span>ไฟล์: <strong>${hwEsc(imp.fileName)}</strong></span><span class="tabular-nums">SHA-256: <code title="${hwEsc(imp.fileSha256 || '')}">${hwEsc((imp.fileSha256 || '').slice(0, 16))}…</code></span></div>` : ''}
+     </div>
+    `}
 
     ${imp.error ? `<div class="notice" role="alert">${hwEsc(imp.error)}</div>` : ''}
 
-    <details class="hw-mapping-details" ${fileErrors.length || unmappedCols.length ? 'open' : ''}>
-     <summary>ตั้งค่าการจับคู่คอลัมน์ (Mapping Config · ${Object.keys(mapValidation.mapping?.fields || {}).length} ฟิลด์ · ${mapValidation.valid ? 'ถูกต้อง' : 'พบข้อผิดพลาด'})</summary>
-     <div class="hw-mapping-toolbar">
-      <span class="sub">ระบุชื่อคอลัมน์/แท็กต้นทางแบบเจาะจงหากชื่อไม่ตรงกับ Alias เริ่มต้น (เว้นว่างเพื่อใช้ Alias อัตโนมัติ)</span>
-      <div class="actions">
-       <button type="button" class="btn hw-btn-sm primary" data-hw-action="apply-mapping">ใช้ Mapping และตรวจไฟล์ใหม่</button>
-       <button type="button" class="btn hw-btn-sm" data-hw-action="reset-mapping">คืนค่าเริ่มต้น</button>
+    ${isBundle ? '' : `
+     <details class="hw-mapping-details" ${fileErrors.length || unmappedCols.length ? 'open' : ''}>
+      <summary>ตั้งค่าการจับคู่คอลัมน์ (Mapping Config · ${Object.keys(mapValidation.mapping?.fields || {}).length} ฟิลด์ · ${mapValidation.valid ? 'ถูกต้อง' : 'พบข้อผิดพลาด'})</summary>
+      <div class="hw-mapping-toolbar">
+       <span class="sub">ระบุชื่อคอลัมน์/แท็กต้นทางแบบเจาะจงหากชื่อไม่ตรงกับ Alias เริ่มต้น (เว้นว่างเพื่อใช้ Alias อัตโนมัติ)</span>
+       <div class="actions">
+        <button type="button" class="btn hw-btn-sm primary" data-hw-action="apply-mapping">ใช้ Mapping และตรวจไฟล์ใหม่</button>
+        <button type="button" class="btn hw-btn-sm" data-hw-action="reset-mapping">คืนค่าเริ่มต้น</button>
+       </div>
       </div>
-     </div>
-     <div class="table-scroll">
-      <table class="tbl operational-table hw-mapping-table" data-table-owner="highways-mapping">
-       <thead>
-        <tr>
-         <th>ฟิลด์มาตรฐาน</th>
-         <th>สถานะ</th>
-         <th>ชื่อคอลัมน์กำหนดเอง (Source)</th>
-         <th>ผลจับคู่จากไฟล์ล่าสุด</th>
-         <th>Alias ที่รองรับ</th>
-        </tr>
-       </thead>
-       <tbody>
-        ${Object.entries(mapValidation.mapping?.fields || {}).map(([key, def]) => {
-         const matchedCol = resolvedCols[key] || '';
-         const isMissingReq = fileErrors.some(e => e === `missing_required_field:${key}`);
-         const isAmbig = fileErrors.some(e => e.startsWith(`ambiguous_mapping:${key}:`));
-         return `<tr>
-          <td><code>${hwEsc(key)}</code></td>
-          <td><span class="pill ${def.required ? 'warn' : ''}">${def.required ? 'บังคับ' : 'ทางเลือก'}</span></td>
-          <td><input type="text" class="hw-map-input" data-hw-map-source="${hwEsc(key)}" placeholder="อัตโนมัติ" value="${hwEsc(overrides[key] || '')}"></td>
-          <td>${isAmbig ? '<span class="pill danger">กำกวม</span>' : isMissingReq ? '<span class="pill danger">ไม่พบคอลัมน์</span>' : matchedCol ? `<span class="pill">จับคู่: ${hwEsc(matchedCol)}</span>` : '<span class="sub">–</span>'}</td>
-          <td class="sub">${hwEsc((def.aliases || []).slice(0, 6).join(', '))}${(def.aliases || []).length > 6 ? '…' : ''}</td>
-         </tr>`;
-        }).join('')}
-       </tbody>
-      </table>
-     </div>
-    </details>
+      <div class="table-scroll">
+       <table class="tbl operational-table hw-mapping-table" data-table-owner="highways-mapping">
+        <thead>
+         <tr>
+          <th>ฟิลด์มาตรฐาน</th>
+          <th>สถานะ</th>
+          <th>ชื่อคอลัมน์กำหนดเอง (Source)</th>
+          <th>ผลจับคู่จากไฟล์ล่าสุด</th>
+          <th>Alias ที่รองรับ</th>
+         </tr>
+        </thead>
+        <tbody>
+         ${Object.entries(mapValidation.mapping?.fields || {}).map(([key, def]) => {
+          const matchedCol = resolvedCols[key] || '';
+          const isMissingReq = fileErrors.some(e => e === `missing_required_field:${key}`);
+          const isAmbig = fileErrors.some(e => e.startsWith(`ambiguous_mapping:${key}:`));
+          return `<tr>
+           <td><code>${hwEsc(key)}</code></td>
+           <td><span class="pill ${def.required ? 'warn' : ''}">${def.required ? 'บังคับ' : 'ทางเลือก'}</span></td>
+           <td><input type="text" class="hw-map-input" data-hw-map-source="${hwEsc(key)}" placeholder="อัตโนมัติ" value="${hwEsc(overrides[key] || '')}"></td>
+           <td>${isAmbig ? '<span class="pill danger">กำกวม</span>' : isMissingReq ? '<span class="pill danger">ไม่พบคอลัมน์</span>' : matchedCol ? `<span class="pill">จับคู่: ${hwEsc(matchedCol)}</span>` : '<span class="sub">–</span>'}</td>
+           <td class="sub">${hwEsc((def.aliases || []).slice(0, 6).join(', '))}${(def.aliases || []).length > 6 ? '…' : ''}</td>
+          </tr>`;
+         }).join('')}
+        </tbody>
+       </table>
+      </div>
+     </details>
+    `}
    </section>
   `;
 
-  const step2Html = hasParsedOrBatch ? `
-   <section class="card hw-import-card" aria-label="ขั้นตอนที่ 2 ผลตรวจสอบและข้อผิดพลาด">
-    <div class="hw-pane-head">
-     <div>
-      <h2>2. ผลการตรวจสอบข้อมูลก่อนนำเข้า (${activeBatch ? `ชุด #${hwEsc(activeBatch.id)}` : 'พรีวิวในเบราว์เซอร์'})</h2>
-      <p class="sub">${parsed ? `รูปแบบ ${hwEsc(parsed.format.toUpperCase())}${parsed.delimiter ? ` (delimiter "${hwEsc(parsed.delimiter === '\t' ? 'TAB' : parsed.delimiter)}")` : ''}` : ''}${activeBatch ? ` · สถานะ: ${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}` : ''}</p>
+  let step2Html = '';
+  if (isBundle && bundleMerged) {
+   const mRoutes = bundleMerged.routes || [];
+   const mSections = bundleMerged.sections || [];
+   const mErrors = bundleMerged.errors || [];
+   const mWarnings = bundleMerged.warnings || [];
+   const withGeomCount = mSections.filter(s => s.hasGeometry).length;
+   const totalBundleKm = mSections.reduce((sum, s) => sum + ((s.km_end_m - s.km_start_m) / 1000), 0);
+   const secCodeCounts = new Map();
+   for (const s of mSections) {
+    const k = `${s.route_code}|${s.section_code}`;
+    secCodeCounts.set(k, (secCodeCounts.get(k) || 0) + 1);
+   }
+   step2Html = `
+    <section class="card hw-import-card" aria-label="ขั้นตอนที่ 2 พรีวิวสายทางและตอนควบคุม">
+     <div class="hw-pane-head">
+      <div>
+       <h2>2. พรีวิวทะเบียนสายทางและตอนควบคุมก่อนนำเข้า (${mRoutes.length} สายทาง · ${mSections.length} ตอน)</h2>
+       <p class="sub">ผสานข้อมูลจาก Roadnet CSV และ Shapefile ด้วย (route_code, section_code, km_start_m, km_end_m) เพื่อคงตอนไม่ต่อเนื่องครบทุกช่วง</p>
+      </div>
      </div>
-     <div class="actions">
-      <button type="button" class="btn hw-btn-sm" data-hw-export="import-csv" ${validExportRows.length ? '' : 'disabled'}>ส่งออก CSV (ที่ผ่าน)</button>
-      <button type="button" class="btn hw-btn-sm" data-hw-export="import-geojson" ${validExportRows.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>
-     </div>
-    </div>
 
-    ${summary ? `
      <div class="hw-import-summary-strip">
-      <span class="pill">ทั้งหมด ${summary.total} แถว</span>
-      <span class="pill">ผ่านเกณฑ์ ${summary.valid} แถว</span>
-      <span class="pill ${summary.invalid ? 'danger' : ''}">พบข้อผิดพลาด ${summary.invalid} แถว</span>
-      <span class="pill">มีแนวเส้น GeoJSON ${summary.withGeometry} แถว</span>
-      <span class="pill tabular-nums">ระยะทางที่ผ่าน ${(summary.totalLengthM / 1000).toFixed(3)} กม.</span>
+      <span class="pill">สายทาง ${mRoutes.length} สายทาง</span>
+      <span class="pill">ตอนควบคุม ${mSections.length} ตอน</span>
+      <span class="pill">มีแนวเส้น GeoJSON ${withGeomCount} ตอน</span>
+      <span class="pill tabular-nums">ระยะทางรวม ${totalBundleKm.toFixed(3)} กม.</span>
+      <span class="pill ${mErrors.length ? 'danger' : ''}">ข้อผิดพลาด ${mErrors.length}</span>
+      <span class="pill ${mWarnings.length ? 'warn' : ''}">คำเตือน ${mWarnings.length}</span>
      </div>
-    ` : ''}
 
-    ${fileErrors.length ? `
-     <div class="hw-alert-box is-error" role="alert">
-      <strong>พบข้อผิดพลาดระดับไฟล์ / Mapping (ต้องแก้ไขก่อน Stage)</strong>
-      <ul>${fileErrors.map(e => `<li>${hwEsc(hwIssueLabel(e))}</li>`).join('')}</ul>
+     ${imp.bundleCommitResult ? `
+      <div class="hw-alert-box is-success" role="status">
+       <strong>นำเข้าทะเบียนทางหลวงสำเร็จ</strong> — บันทึก ${hwEsc(imp.bundleCommitResult.routesCount)} สายทาง · ${hwEsc(imp.bundleCommitResult.sectionsCount)} ตอนควบคุม (มีแนวเส้น ${hwEsc(imp.bundleCommitResult.withGeomCount)} ตอน)
+      </div>
+     ` : ''}
+
+     ${mErrors.length ? `
+      <div class="hw-alert-box is-error" role="alert">
+       <strong>พบข้อผิดพลาด (ต้องแก้ไขก่อนนำเข้า)</strong>
+       <ul>${mErrors.slice(0, 20).map(e => `<li>${hwEsc(hwIssueLabel(e))}</li>`).join('')}</ul>
+      </div>
+     ` : ''}
+
+     ${mWarnings.length ? `
+      <div class="hw-alert-box is-warn" role="status">
+       <strong>คำเตือน (${mWarnings.length})</strong>
+       <ul>${mWarnings.slice(0, 15).map(w => `<li>${hwEsc(hwIssueLabel(w))}</li>`).join('')}</ul>
+      </div>
+     ` : ''}
+
+     <h3 class="hw-subtable-title">สายทางหลวงที่จะบันทึก (${mRoutes.length})</h3>
+     <div class="table-scroll">
+      <table class="tbl operational-table hw-table" data-table-owner="highways-bundle-routes">
+       <thead>
+        <tr>
+         <th>เจ้าของโครงข่าย</th>
+         <th>รหัสสายทาง</th>
+         <th>ชื่อสายทางทางการ</th>
+         <th>ประเภท</th>
+         <th>แหล่งที่มา</th>
+        </tr>
+       </thead>
+       <tbody>
+        ${mRoutes.slice(0, 60).map(r => `<tr>
+         <td><span class="pill">${hwEsc(r.network_owner_code || 'DOH')}</span></td>
+         <td><strong>${hwEsc(r.route_code)}</strong></td>
+         <td>${hwEsc(r.official_name)}</td>
+         <td>${hwEsc(r.highway_class || 'ทางหลวงแผ่นดิน')}</td>
+         <td class="sub">${hwEsc(r.source_system || 'doh_roadnet')}</td>
+        </tr>`).join('') || '<tr><td colspan="5" class="empty">ไม่พบสายทาง</td></tr>'}
+       </tbody>
+      </table>
      </div>
-    ` : ''}
+     ${mRoutes.length > 60 ? `<p class="sub">แสดง 60 สายทางแรกจากทั้งหมด ${mRoutes.length} สายทาง</p>` : ''}
 
-    ${fileWarnings.length ? `
-     <div class="hw-alert-box is-warn" role="status">
-      <strong>คำเตือนระดับไฟล์ / คอลัมน์ที่ไม่ได้จับคู่ (${fileWarnings.length})</strong>
-      <ul>${fileWarnings.map(w => `<li>${hwEsc(hwIssueLabel(w))}</li>`).join('')}</ul>
+     <h3 class="hw-subtable-title">ตอนควบคุมและแนวเส้นที่จะบันทึก (${mSections.length})</h3>
+     <div class="table-scroll">
+      <table class="tbl operational-table hw-table" data-table-owner="highways-bundle-sections">
+       <thead>
+        <tr>
+         <th>สายทาง</th>
+         <th>รหัสตอน</th>
+         <th>ชื่อตอนควบคุม</th>
+         <th>ช่วง กม. (ระยะทาง)</th>
+         <th>สังกัด / จังหวัด</th>
+         <th>แนวเส้น GeoJSON</th>
+        </tr>
+       </thead>
+       <tbody>
+        ${mSections.slice(0, 100).map(s => {
+         const isDiscontinuous = (secCodeCounts.get(`${s.route_code}|${s.section_code}`) || 0) > 1;
+         return `<tr>
+          <td><strong>ทล. ${hwEsc(s.route_code)}</strong></td>
+          <td><strong>${hwEsc(s.section_code)}</strong>${isDiscontinuous ? '<div class="sub"><span class="pill warn">ตอนไม่ต่อเนื่อง</span></div>' : ''}</td>
+          <td>${hwEsc(s.section_name)}<div class="sub">${hwEsc([s.origin_name, s.destination_name].filter(Boolean).join(' – ') || '–')}</div></td>
+          <td class="tabular-nums"><strong>${hwEsc(fmtKm(s.km_start_m))} – ${hwEsc(fmtKm(s.km_end_m))}</strong><div class="sub">${hwEsc(Number(s.length_km ?? ((s.km_end_m - s.km_start_m) / 1000)).toFixed(3))} กม.</div></td>
+          <td>${hwEsc(s.province_name || 'ปัตตานี')}<div class="sub">${hwEsc([s.district_code, s.subdistrict_code].filter(Boolean).join(' / ') || '–')}</div></td>
+          <td>${s.hasGeometry && s.referenceGeom ? `<span class="pill">${hwEsc(s.referenceGeom.type)}</span>` : '<span class="pill warn">ไม่มีแนวเส้น</span>'}</td>
+         </tr>`;
+        }).join('') || '<tr><td colspan="6" class="empty">ไม่พบตอนควบคุม</td></tr>'}
+       </tbody>
+      </table>
      </div>
-    ` : ''}
+     ${mSections.length > 100 ? `<p class="sub">แสดง 100 ตอนแรกจากทั้งหมด ${mSections.length} ตอน</p>` : ''}
 
-    <div class="hw-preview-filters" role="group" aria-label="กรองแถวพรีวิว">
-     <button type="button" class="btn hw-btn-sm ${previewFilter === 'all' ? 'primary' : ''}" data-hw-imp-filter="all">ทั้งหมด (${displayRows.length})</button>
-     <button type="button" class="btn hw-btn-sm ${previewFilter === 'errors' ? 'primary' : ''}" data-hw-imp-filter="errors">มีข้อผิดพลาด (${displayRows.filter(r => (r.errors || []).length).length})</button>
-     <button type="button" class="btn hw-btn-sm ${previewFilter === 'warnings' ? 'primary' : ''}" data-hw-imp-filter="warnings">มีคำเตือน (${displayRows.filter(r => (r.warnings || []).length).length})</button>
-     <button type="button" class="btn hw-btn-sm ${previewFilter === 'valid' ? 'primary' : ''}" data-hw-imp-filter="valid">พร้อมนำเข้า (${displayRows.filter(r => r.normalized && !(r.errors || []).length).length})</button>
-    </div>
-
-    <div class="table-scroll">
-     <table class="tbl operational-table hw-table" data-table-owner="highways-import-preview">
-      <thead>
-       <tr>
-        <th class="num">แถว</th>
-        <th>สายทาง / ตอน</th>
-        <th>ช่วง กม.</th>
-        <th>รายละเอียด</th>
-        <th>แนวเส้น GeoJSON</th>
-        <th>ผลตรวจสอบ (Errors / Warnings)</th>
-       </tr>
-      </thead>
-      <tbody>
-       ${filteredPreviewRows.slice(0, 100).map(r => {
-        const n = r.normalized;
-        const errs = r.errors || [];
-        const warns = r.warnings || [];
-        const rawRoute = n?.route_code ?? r.raw?.route_code ?? r.raw?.['หมายเลขทางหลวง'] ?? '–';
-        const rawSec = n?.section_code ?? r.raw?.section_code ?? r.raw?.['ตอนควบคุม'] ?? '–';
-        const kmStr = n ? `${(globalThis.__PN_HIGHWAY_RULES__?.formatKmPlusFromMetres?.(n.km_start_m) ?? n.km_start_m)} – ${(globalThis.__PN_HIGHWAY_RULES__?.formatKmPlusFromMetres?.(n.km_end_m) ?? n.km_end_m)}` : `${r.raw?.km_start ?? '–'} – ${r.raw?.km_end ?? '–'}`;
-        const detailText = n
-         ? (imp.kind === 'row_csv'
-            ? `ฝั่ง ${hwSideLabel(n.side)} · ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม.`
-            : `ปี ${n.survey_year ?? '–'} · ${n.surface_type || '–'} · ${hwSideLabel(n.side)}${n.width_m != null ? ` (${n.width_m} ม.)` : ''}`)
-         : '–';
-        return `<tr class="${errs.length ? 'hw-row-error' : ''}">
-         <td class="num tabular-nums">${hwEsc(r.sourceIndex)}</td>
-         <td><strong>${hwEsc(rawRoute)}</strong> / ${hwEsc(rawSec)}${n?.section_id ? `<div class="sub">เชื่อม ${hwEsc(n.section_id)}</div>` : ''}</td>
-         <td class="tabular-nums">${hwEsc(kmStr)}</td>
-         <td>${hwEsc(detailText)}</td>
-         <td>${n?.geometry ? `<span class="pill">${hwEsc(n.geometry.type)}</span>` : '<span class="sub">ไม่มี</span>'}</td>
-         <td>
-          ${errs.length ? `<div class="hw-issue-list">${errs.map(e => `<span class="pill danger">${hwEsc(hwIssueLabel(e))}</span>`).join('')}</div>` : '<span class="pill">ผ่านเกณฑ์</span>'}
-          ${warns.length ? `<div class="hw-issue-list">${warns.map(w => `<span class="pill warn">${hwEsc(hwIssueLabel(w))}</span>`).join('')}</div>` : ''}
-         </td>
-        </tr>`;
-       }).join('') || '<tr><td colspan="6" class="empty">ไม่มีแถวตามตัวกรองที่เลือก</td></tr>'}
-      </tbody>
-     </table>
-    </div>
-    ${filteredPreviewRows.length > 100 ? `<p class="sub">แสดง 100 แถวแรกจากทั้งหมด ${filteredPreviewRows.length} แถว</p>` : ''}
-
-    <div class="hw-stage-bar">
-     <div class="hw-stage-status">
-      ${activeBatch
-       ? `<span class="pill ${hwBatchStatusMeta(activeBatch.status).cls}">${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}</span> <span class="sub">นำเข้าสำเร็จ ${activeBatch.committed_count ?? 0} · ข้าม ${activeBatch.skipped_count ?? 0} · ข้อผิดพลาด ${activeBatch.error_count ?? 0}</span>`
-       : `<span class="sub">${summary?.canStage ? 'พร้อมส่งเข้าพื้นที่พักข้อมูล (Stage) เพื่อตรวจสอบซ้ำและยืนยันนำเข้า' : 'ไม่สามารถ Stage ได้จนกว่าจะแก้ไขข้อผิดพลาดระดับไฟล์'}</span>`}
+     <div class="hw-stage-bar">
+      <div class="hw-stage-status">
+       <span class="sub">${mErrors.length ? 'กรุณาแก้ไขข้อผิดพลาดก่อนยืนยันนำเข้า' : (isSynthetic ? 'โหมด Local Fallback — บันทึกเข้าทะเบียนจำลองในเบราว์เซอร์' : 'พร้อมบันทึกเข้าสู่ฐานข้อมูลทะเบียนทางหลวงจริง (upsertHighwayRouteCloud + upsertHighwaySectionCloud)')}</span>
+      </div>
+      <div class="actions">
+       <button type="button" class="btn primary" data-hw-action="commit-bundle" ${(mErrors.length || (!mRoutes.length && !mSections.length) || imp.busy) ? 'disabled' : ''}>ยืนยันนำเข้าทะเบียนสายทางและตอนควบคุม (${mRoutes.length} สายทาง / ${mSections.length} ตอน)</button>
+      </div>
      </div>
-     <div class="actions">
-      <button type="button" class="btn primary" data-hw-action="stage-import" ${(!summary?.canStage || imp.busy || activeBatch?.status === 'staged') ? 'disabled' : ''}>1. พักข้อมูล (Stage)</button>
-      <button type="button" class="btn primary" data-hw-action="commit-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>2. ยืนยันนำเข้า (Commit)</button>
-      <button type="button" class="btn danger" data-hw-action="discard-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>ยกเลิกชุดนำเข้า (Discard)</button>
+    </section>
+   `;
+  } else if (!isBundle && hasParsedOrBatch) {
+   step2Html = `
+    <section class="card hw-import-card" aria-label="ขั้นตอนที่ 2 ผลตรวจสอบและข้อผิดพลาด">
+     <div class="hw-pane-head">
+      <div>
+       <h2>2. ผลการตรวจสอบข้อมูลก่อนนำเข้า (${activeBatch ? `ชุด #${hwEsc(activeBatch.id)}` : 'พรีวิวในเบราว์เซอร์'})</h2>
+       <p class="sub">${parsed ? `รูปแบบ ${hwEsc(parsed.format.toUpperCase())}${parsed.delimiter ? ` (delimiter "${hwEsc(parsed.delimiter === '\t' ? 'TAB' : parsed.delimiter)}")` : ''}` : ''}${activeBatch ? ` · สถานะ: ${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}` : ''}</p>
+      </div>
+      <div class="actions">
+       <button type="button" class="btn hw-btn-sm" data-hw-export="import-csv" ${validExportRows.length ? '' : 'disabled'}>ส่งออก CSV (ที่ผ่าน)</button>
+       <button type="button" class="btn hw-btn-sm" data-hw-export="import-geojson" ${validExportRows.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>
+      </div>
      </div>
-    </div>
-   </section>
-  ` : '';
+
+     ${summary ? `
+      <div class="hw-import-summary-strip">
+       <span class="pill">ทั้งหมด ${summary.total} แถว</span>
+       <span class="pill">ผ่านเกณฑ์ ${summary.valid} แถว</span>
+       <span class="pill ${summary.invalid ? 'danger' : ''}">พบข้อผิดพลาด ${summary.invalid} แถว</span>
+       <span class="pill">มีแนวเส้น GeoJSON ${summary.withGeometry} แถว</span>
+       <span class="pill tabular-nums">ระยะทางที่ผ่าน ${(summary.totalLengthM / 1000).toFixed(3)} กม.</span>
+      </div>
+     ` : ''}
+
+     ${fileErrors.length ? `
+      <div class="hw-alert-box is-error" role="alert">
+       <strong>พบข้อผิดพลาดระดับไฟล์ / Mapping (ต้องแก้ไขก่อน Stage)</strong>
+       <ul>${fileErrors.map(e => `<li>${hwEsc(hwIssueLabel(e))}</li>`).join('')}</ul>
+      </div>
+     ` : ''}
+
+     ${fileWarnings.length ? `
+      <div class="hw-alert-box is-warn" role="status">
+       <strong>คำเตือนระดับไฟล์ / คอลัมน์ที่ไม่ได้จับคู่ (${fileWarnings.length})</strong>
+       <ul>${fileWarnings.map(w => `<li>${hwEsc(hwIssueLabel(w))}</li>`).join('')}</ul>
+      </div>
+     ` : ''}
+
+     <div class="hw-preview-filters" role="group" aria-label="กรองแถวพรีวิว">
+      <button type="button" class="btn hw-btn-sm ${previewFilter === 'all' ? 'primary' : ''}" data-hw-imp-filter="all">ทั้งหมด (${displayRows.length})</button>
+      <button type="button" class="btn hw-btn-sm ${previewFilter === 'errors' ? 'primary' : ''}" data-hw-imp-filter="errors">มีข้อผิดพลาด (${displayRows.filter(r => (r.errors || []).length).length})</button>
+      <button type="button" class="btn hw-btn-sm ${previewFilter === 'warnings' ? 'primary' : ''}" data-hw-imp-filter="warnings">มีคำเตือน (${displayRows.filter(r => (r.warnings || []).length).length})</button>
+      <button type="button" class="btn hw-btn-sm ${previewFilter === 'valid' ? 'primary' : ''}" data-hw-imp-filter="valid">พร้อมนำเข้า (${displayRows.filter(r => r.normalized && !(r.errors || []).length).length})</button>
+     </div>
+
+     <div class="table-scroll">
+      <table class="tbl operational-table hw-table" data-table-owner="highways-import-preview">
+       <thead>
+        <tr>
+         <th class="num">แถว</th>
+         <th>สายทาง / ตอน</th>
+         <th>ช่วง กม.</th>
+         <th>รายละเอียด</th>
+         <th>ประเภททาง / ช่องจราจร / สถานะต้นทาง</th>
+         <th>แนวเส้น GeoJSON</th>
+         <th>ผลตรวจสอบ (Errors / Warnings)</th>
+        </tr>
+       </thead>
+       <tbody>
+        ${filteredPreviewRows.slice(0, 100).map(r => {
+         const n = r.normalized;
+         const errs = r.errors || [];
+         const warns = r.warnings || [];
+         const rawRoute = n?.route_code ?? r.raw?.route_code ?? r.raw?.['หมายเลขทางหลวง'] ?? '–';
+         const rawSec = n?.section_code ?? r.raw?.section_code ?? r.raw?.['ตอนควบคุม'] ?? '–';
+         const kmStr = n ? `${fmtKm(n.km_start_m)} – ${fmtKm(n.km_end_m)}` : `${r.raw?.km_start ?? r.raw?.['เริ่ม'] ?? r.raw?.['กม. เริ่มต้น'] ?? '–'} – ${r.raw?.km_end ?? r.raw?.['สิ้นสุด'] ?? r.raw?.['กม. สิ้นสุด'] ?? '–'}`;
+         const detailText = n
+          ? (kind === 'row_csv'
+             ? `ฝั่ง ${hwSideLabel(n.side)} · ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม. (รวม ${n.row_width_m ?? '–'} ม.)`
+             : `ปี ${n.survey_year ?? '–'} · ${n.surface_type || '–'} · ${hwSideLabel(n.side)} · กว้าง ${n.width_m != null ? `${n.width_m} ม.` : '–'}`)
+          : '–';
+         const extraColHtml = n
+          ? (kind === 'row_csv'
+             ? `<div>${n.source_status ? `<span class="pill">${hwEsc(n.source_status)}</span>` : '<span class="sub">–</span>'}</div><div class="sub">${hwEsc(n.legal_reference || n.note || '–')}</div>`
+             : `<div>${hwEsc(n.road_type || n.lane || '–')}${n.road_form ? ` · ${hwEsc(n.road_form)}` : ''}</div><div class="sub">ช่อง: ${n.lanes_total != null ? `${hwEsc(n.lanes_total)} (${hwEsc(n.lanes_left ?? '–')}/${hwEsc(n.lanes_right ?? '–')})` : '–'}${n.source_status ? ` · ${hwEsc(n.source_status)}` : ''}</div>`)
+          : '<span class="sub">–</span>';
+         return `<tr class="${errs.length ? 'hw-row-error' : ''}">
+          <td class="num tabular-nums">${hwEsc(r.sourceIndex)}</td>
+          <td><strong>${hwEsc(rawRoute)}</strong> / ${hwEsc(rawSec)}${n?.section_id ? `<div class="sub">เชื่อม ${hwEsc(n.section_id)}</div>` : ''}</td>
+          <td class="tabular-nums">${hwEsc(kmStr)}</td>
+          <td>${hwEsc(detailText)}</td>
+          <td>${extraColHtml}</td>
+          <td>${n?.geometry ? `<span class="pill">${hwEsc(n.geometry.type)}</span>` : '<span class="sub">ไม่มี</span>'}</td>
+          <td>
+           ${errs.length ? `<div class="hw-issue-list">${errs.map(e => `<span class="pill danger">${hwEsc(hwIssueLabel(e))}</span>`).join('')}</div>` : '<span class="pill">ผ่านเกณฑ์</span>'}
+           ${warns.length ? `<div class="hw-issue-list">${warns.map(w => `<span class="pill warn">${hwEsc(hwIssueLabel(w))}</span>`).join('')}</div>` : ''}
+          </td>
+         </tr>`;
+        }).join('') || '<tr><td colspan="7" class="empty">ไม่มีแถวตามตัวกรองที่เลือก</td></tr>'}
+       </tbody>
+      </table>
+     </div>
+     ${filteredPreviewRows.length > 100 ? `<p class="sub">แสดง 100 แถวแรกจากทั้งหมด ${filteredPreviewRows.length} แถว</p>` : ''}
+
+     <div class="hw-stage-bar">
+      <div class="hw-stage-status">
+       ${activeBatch
+        ? `<span class="pill ${hwBatchStatusMeta(activeBatch.status).cls}">${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}</span> <span class="sub">นำเข้าสำเร็จ ${activeBatch.committed_count ?? 0} · ข้าม ${activeBatch.skipped_count ?? 0} · ข้อผิดพลาด ${activeBatch.error_count ?? 0}</span>`
+        : `<span class="sub">${summary?.canStage ? 'พร้อมส่งเข้าพื้นที่พักข้อมูล (Stage) เพื่อตรวจสอบซ้ำและยืนยันนำเข้า' : 'ไม่สามารถ Stage ได้จนกว่าจะแก้ไขข้อผิดพลาดระดับไฟล์'}</span>`}
+      </div>
+      <div class="actions">
+       <button type="button" class="btn primary" data-hw-action="stage-import" ${(!summary?.canStage || imp.busy || activeBatch?.status === 'staged') ? 'disabled' : ''}>1. พักข้อมูล (Stage)</button>
+       <button type="button" class="btn primary" data-hw-action="commit-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>2. ยืนยันนำเข้า (Commit)</button>
+       <button type="button" class="btn danger" data-hw-action="discard-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>ยกเลิกชุดนำเข้า (Discard)</button>
+      </div>
+     </div>
+    </section>
+   `;
+  }
 
   const step3Html = `
    <section class="card hw-import-card" aria-label="ประวัติชุดนำเข้าข้อมูลทางหลวง">
@@ -6716,6 +7767,7 @@ PN_PAGES.highways = ctx => {
   + sourceNoticeHTML
   + kpiHTML
   + tabsHTML
+  + emptyReadyCardHTML
   + bodyHTML
   + renderAuditDrawer();
 };
@@ -7294,8 +8346,9 @@ const highwayState={
  rowPage:1,
  importState:{
   kind:'pavement_xml',
-  surveyYear:2568,
+  surveyYear:2569,
   defaultSide:'both',
+  defaultSectionId:'',
   sourceDatasetVersion:'',
   fileName:'',
   fileSha256:'',
@@ -7308,14 +8361,37 @@ const highwayState={
   activeBatch:null,
   activeBatchRows:[],
   batches:[],
+  bundleCsvFileName:'',
+  bundleCsvText:'',
+  bundleCsvParsed:null,
+  bundleZipFileName:'',
+  bundleZipBuffer:null,
+  bundleZipParsed:null,
+  bundleMerged:null,
+  bundleCommitResult:null,
   busy:false,
   error:''
  },
  auditDrawer:{open:false,entityKind:'all',entityId:'',title:''}
 };
 let highwayMapHandle=null,highwayLoadToken=0,highwayLoadPromise=null;
-function ensureHighwayRegistrySeed(){
+function ensureHighwayRegistrySeed(forceSynthetic=false){
+ if(forceSynthetic){
+  highwayState.registryData=createPhase1SyntheticFixtures();
+  highwayState.isSyntheticFallback=true;
+  const p2=createPhase2SyntheticSegments();
+  highwayState.pavementSegments=p2.pavement;
+  highwayState.rowSegments=p2.row;
+  return;
+ }
  if(!highwayState.registryData){
+  if(cloudMode&&navigator.onLine&&!highwayState.loaded){
+   highwayState.registryData={routes:[],sections:[],audit:[]};
+   highwayState.isSyntheticFallback=false;
+   highwayState.pavementSegments=[];
+   highwayState.rowSegments=[];
+   return;
+  }
   highwayState.registryData=createPhase1SyntheticFixtures();
   highwayState.isSyntheticFallback=true;
  }
@@ -7332,6 +8408,9 @@ function ensureHighwayRegistrySeed(){
 }
 async function loadHighwayPhase2Cloud(){
  if(!(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback))return;
+ const stripSynthetic=arr=>Array.isArray(arr)?arr.filter(s=>(s?.source_system??s?.sourceSystem)!=='synthetic_phase2_sample'&&!s?.isReadOnlySample):[];
+ highwayState.pavementSegments=stripSynthetic(highwayState.pavementSegments);
+ highwayState.rowSegments=stripSynthetic(highwayState.rowSegments);
  const [pavRes,rowRes,batchRes]=await Promise.allSettled([
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'pavement'}):Promise.resolve(null),
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'row'}):Promise.resolve(null),
@@ -7355,22 +8434,26 @@ async function loadHighwayRegistry(optionsOrForce=false){
    if(cloudMode&&navigator.onLine&&typeof cloud.loadHighwayRegistryCloud==='function'){
     const data=await cloud.loadHighwayRegistryCloud({province:null,query:null,includeInactive:true});
     if(token!==highwayLoadToken)return;
-    if(data&&Array.isArray(data.routes)&&Array.isArray(data.sections)&&(data.routes.length||data.sections.length)){
-     highwayState.registryData=data;
+    if(data&&Array.isArray(data.routes)&&Array.isArray(data.sections)){
+     highwayState.registryData={...data,audit:Array.isArray(data.audit)?data.audit:[]};
      highwayState.isSyntheticFallback=false;
+     highwayState.pavementSegments=[];
+     highwayState.rowSegments=[];
      await loadHighwayPhase2Cloud();
      if(token!==highwayLoadToken)return;
     }else{
-     ensureHighwayRegistrySeed();
+     ensureHighwayRegistrySeed(true);
     }
    }else{
-    ensureHighwayRegistrySeed();
+    ensureHighwayRegistrySeed(true);
    }
    highwayState.loaded=true;
   }catch(e){
    if(token!==highwayLoadToken)return;
    highwayState.error=e.message||'โหลดทะเบียนทางหลวงไม่สำเร็จ';
-   ensureHighwayRegistrySeed();
+   if(!highwayState.loaded||highwayState.isSyntheticFallback||!highwayState.registryData){
+    ensureHighwayRegistrySeed(true);
+   }
    highwayState.loaded=true;
   }finally{
    if(token===highwayLoadToken){
@@ -7392,7 +8475,8 @@ function hwViewModel(){
   filters:highwayState.filters,
   selectedSectionId:highwayState.selectedSectionId,
   selectedRouteId:highwayState.selectedRouteId,
-  config:state?.settings?.highwayConfig
+  config:state?.settings?.highwayConfig,
+  isSyntheticFallback:highwayState.isSyntheticFallback
  });
 }
 function hwPavementViewModel(){
@@ -7665,21 +8749,48 @@ async function hwComputeSha256(text){
  for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,0x01000193);h2=Math.imul(h2^c,0x85ebca6b);}
  return ((h1>>>0).toString(16).padStart(8,'0')+(h2>>>0).toString(16).padStart(8,'0')).repeat(4);
 }
+function hwRecomputeRegistryBundle(){
+ const imp=highwayState.importState;
+ if(!imp.bundleCsvParsed&&!imp.bundleZipParsed){
+  imp.bundleMerged=null;
+  imp.bundleCommitResult=null;
+  return;
+ }
+ imp.bundleMerged=mergeRegistrySources(imp.bundleCsvParsed,imp.bundleZipParsed);
+ imp.bundleCommitResult=null;
+ imp.error='';
+}
 function hwReparseCurrentImport(){
  const imp=highwayState.importState;
+ if(imp.kind==='registry_bundle'){
+  hwRecomputeRegistryBundle();
+  return;
+ }
  if(!imp.rawText){
   imp.parsed=null;imp.normalizedRows=[];imp.summary=null;
   return;
  }
  ensureHighwayRegistrySeed();
  const mapping=hwBuildImportMappingArg();
+ const sections=highwayState.registryData.sections||[];
+ const routes=highwayState.registryData.routes||[];
+ const defaultSecId=String(imp.defaultSectionId||'').trim();
+ const defaultSec=defaultSecId?sections.find(s=>String(s.id)===defaultSecId):null;
+ const defaultRoute=defaultSec?routes.find(r=>String(r.id)===String(defaultSec.routeId??defaultSec.route_id)):null;
+ const defaultRouteCode=defaultSec?String(defaultRoute?.routeCode??defaultRoute?.route_code??defaultSec.routeCode??defaultSec.route_code??''):'';
+ const defaultSectionCode=defaultSec?String(defaultSec.sectionCode??defaultSec.section_code??''):'';
+ const parseOpts=defaultSecId?{defaultSectionId:defaultSecId,defaultRouteCode,defaultSectionCode}:undefined;
  const isXml=/^\s*</.test(imp.rawText)||/\.(xml|gml)$/i.test(imp.fileName||'');
- const parsed=isXml?parsePavementGml(imp.rawText,mapping):parseRowCsv(imp.rawText,mapping);
+ const parsed=isXml?parsePavementGml(imp.rawText,mapping):parseRowCsv(imp.rawText,mapping,parseOpts);
  const normalizedRows=normalizeImportBatch(parsed,{
-  sections:highwayState.registryData.sections||[],
-  routes:highwayState.registryData.routes||[],
-  surveyYear:imp.surveyYear||2568,
-  defaultSide:imp.defaultSide||'both'
+  sections,
+  routes,
+  surveyYear:imp.surveyYear||2569,
+  defaultSurveyYear:imp.surveyYear||2569,
+  defaultSide:imp.defaultSide||'both',
+  defaultSectionId:defaultSecId,
+  defaultRouteCode,
+  defaultSectionCode
  });
  const summary=summarizeImportBatch(normalizedRows,parsed);
  imp.parsed=parsed;
@@ -7799,6 +8910,7 @@ async function stageCurrentHighwayImport(){
   file_sha256:imp.fileSha256,
   source_dataset_version:imp.sourceDatasetVersion||null,
   survey_year:imp.surveyYear?Number(imp.surveyYear):null,
+  default_section_id:imp.defaultSectionId||null,
   rows:(imp.normalizedRows||[]).map(r=>({
    row_no:r.sourceIndex,
    raw:r.raw||{},
@@ -7817,6 +8929,119 @@ async function stageCurrentHighwayImport(){
   toast(`พักข้อมูลชุดนำเข้าเรียบร้อย (${imp.activeBatch?.row_count??0} แถว)`);
  }catch(e){
   imp.error=e.message||'พักข้อมูลชุดนำเข้าไม่สำเร็จ';
+  toast(imp.error,true);
+ }finally{
+  imp.busy=false;
+  render();
+ }
+}
+async function commitRegistryBundleImport(){
+ const imp=highwayState.importState;
+ const merged=imp.bundleMerged;
+ if(!merged)throw Error('กรุณาเลือกไฟล์ Roadnet CSV และ/หรือ Shapefile .zip ก่อนนำเข้า');
+ if(merged.errors?.length)throw Error('กรุณาแก้ไขข้อผิดพลาดระดับไฟล์ก่อนนำเข้าทะเบียนทางหลวง');
+ if(!merged.routes?.length&&!merged.sections?.length)throw Error('ไม่พบข้อมูลสายทางหรือตอนควบคุมสำหรับนำเข้า');
+ ensureHighwayRegistrySeed();
+ imp.busy=true;imp.error='';render();
+ try{
+  const useCloud=cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.upsertHighwayRouteCloud==='function'&&typeof cloud.upsertHighwaySectionCloud==='function';
+  const existingRoutes=[...(highwayState.registryData?.routes||[])];
+  const existingSections=[...(highwayState.registryData?.sections||[])];
+  const routeIdByKey=new Map();
+  let routeSavedCount=0,sectionSavedCount=0;
+  for(const rt of merged.routes){
+   const owner=String(rt.network_owner_code||'DOH').toUpperCase();
+   const rCode=String(rt.route_code||'');
+   const existing=existingRoutes.find(x=>isSameNetworkRoute(x,{networkOwnerCode:owner,routeCode:rCode}));
+   const payload={
+    ...(existing?.id?{id:existing.id}:{}),
+    network_owner_code:owner,
+    route_code:rCode,
+    official_name:rt.official_name,
+    highway_class:rt.highway_class||'ทางหลวงแผ่นดิน',
+    aliases:Array.isArray(rt.aliases)?rt.aliases:[],
+    is_active:rt.is_active!==false,
+    source_system:rt.source_system||'doh_roadnet',
+    source_dataset_version:imp.sourceDatasetVersion||null,
+    source_record_id:rt.source_record_id||null
+   };
+   if(useCloud){
+    const res=await cloud.upsertHighwayRouteCloud(payload);
+    const saved=res?.route||null;
+    const savedId=saved?.id||existing?.id;
+    if(!savedId)throw Error(`ไม่สามารถบันทึกรหัสสายทาง ${rCode}`);
+    routeIdByKey.set(`${owner}|${rCode}`,savedId);
+   }else{
+    const now=new Date().toISOString();
+    const nextId=existing?.id||'HWY-R-LOCAL-'+uid();
+    const saved={...(existing||{}),...payload,id:nextId,updatedAt:now,createdAt:existing?.createdAt||existing?.created_at||now};
+    if(existing){
+     const idx=existingRoutes.findIndex(x=>x.id===existing.id);
+     if(idx>=0)existingRoutes[idx]=saved;
+    }else{
+     existingRoutes.unshift(saved);
+    }
+    routeIdByKey.set(`${owner}|${rCode}`,nextId);
+   }
+   routeSavedCount++;
+  }
+  for(const sec of merged.sections){
+   const owner='DOH';
+   const rCode=String(sec.route_code||'');
+   const routeId=routeIdByKey.get(`${owner}|${rCode}`);
+   if(!routeId)throw Error(`ไม่พบรหัสสายทางอ้างอิงสำหรับ ทล.${rCode} ตอน ${sec.section_code}`);
+   // Match discontinuous sections by (route_id, section_code, km_start_m, km_end_m) so pieces like 4157 0101 stay distinct.
+   const existing=existingSections.find(s=>
+    String(s.routeId??s.route_id)===String(routeId)&&
+    String(s.sectionCode??s.section_code)===String(sec.section_code)&&
+    Number(s.kmStartM??s.km_start_m)===Number(sec.km_start_m)&&
+    Number(s.kmEndM??s.km_end_m)===Number(sec.km_end_m)
+   );
+   const payload={
+    ...(existing?.id?{id:existing.id}:{}),
+    route_id:routeId,
+    section_code:sec.section_code,
+    section_name:sec.section_name,
+    origin_name:sec.origin_name||null,
+    destination_name:sec.destination_name||null,
+    km_start_m:sec.km_start_m,
+    km_end_m:sec.km_end_m,
+    district_code:sec.district_code||null,
+    subdistrict_code:sec.subdistrict_code||null,
+    province_name:sec.province_name||DEFAULT_HIGHWAY_CONFIG.defaultProvince,
+    reference_geom:sec.referenceGeom||null,
+    km_direction_status:sec.km_direction_status||'unconfirmed',
+    valid_from:sec.valid_from||null,
+    is_active:sec.is_active!==false,
+    source_system:sec.source_system||'doh_roadnet',
+    source_dataset_version:imp.sourceDatasetVersion||null,
+    source_record_id:sec.source_record_id||null
+   };
+   if(useCloud){
+    await cloud.upsertHighwaySectionCloud(payload);
+   }else{
+    const now=new Date().toISOString();
+    const nextId=existing?.id||'HWY-S-LOCAL-'+uid();
+    const saved={...(existing||{}),...payload,id:nextId,geometryRevision:existing?(Number(existing.geometryRevision??existing.geometry_revision)||1)+1:1,updatedAt:now,createdAt:existing?.createdAt||existing?.created_at||now};
+    if(existing){
+     const idx=existingSections.findIndex(x=>x.id===existing.id);
+     if(idx>=0)existingSections[idx]=saved;
+    }else{
+     existingSections.unshift(saved);
+    }
+   }
+   sectionSavedCount++;
+  }
+  if(useCloud){
+   await loadHighwayRegistry(true);
+  }else{
+   highwayState.registryData={...(highwayState.registryData||{}),routes:existingRoutes,sections:existingSections};
+  }
+  const withGeomCount=merged.sections.filter(s=>s.hasGeometry).length;
+  imp.bundleCommitResult={routesCount:routeSavedCount,sectionsCount:sectionSavedCount,withGeomCount};
+  toast(`นำเข้าทะเบียนทางหลวงสำเร็จ ${routeSavedCount} สายทาง · ${sectionSavedCount} ตอนควบคุม`);
+ }catch(e){
+  imp.error=e.message||'นำเข้าทะเบียนสายทางและตอนควบคุมไม่สำเร็จ';
   toast(imp.error,true);
  }finally{
   imp.busy=false;
@@ -7951,6 +9176,7 @@ function bindHighways(){
  $$('[data-hw-export]').forEach(btn=>btn.onclick=()=>exportHighwaySegments(btn.dataset.hwExport));
  $$('[data-hw-go-import]').forEach(btn=>btn.onclick=()=>{
   highwayState.importState.kind=btn.dataset.hwGoImport||'pavement_xml';
+  highwayState.importState.defaultSectionId='';
   highwayState.tab='import';
   render();
  });
@@ -8006,7 +9232,7 @@ function bindHighways(){
    hwReparseCurrentImport();
    render();
   }else if(act==='clear-import'){
-   Object.assign(highwayState.importState,{fileName:'',fileSha256:'',rawText:'',parsed:null,normalizedRows:[],summary:null,activeBatch:null,activeBatchRows:[],error:''});
+   Object.assign(highwayState.importState,{fileName:'',fileSha256:'',rawText:'',parsed:null,normalizedRows:[],summary:null,activeBatch:null,activeBatchRows:[],defaultSectionId:'',bundleCsvFileName:'',bundleCsvText:'',bundleCsvParsed:null,bundleZipFileName:'',bundleZipBuffer:null,bundleZipParsed:null,bundleMerged:null,bundleCommitResult:null,error:''});
    render();
   }else if(act==='refresh-batches'){
    void withButtonLock(btn,()=>loadHighwayPhase2Cloud().then(()=>render()),e=>toast(e.message,true));
@@ -8018,6 +9244,8 @@ function bindHighways(){
   }else if(act==='discard-import'){
    const id=highwayState.importState.activeBatch?.id;
    if(id)void withButtonLock(btn,()=>discardHighwayImportBatch(id));
+  }else if(act==='commit-bundle'){
+   void withButtonLock(btn,()=>commitRegistryBundleImport());
   }
  });
 
@@ -8078,9 +9306,11 @@ function bindHighways(){
  syncSearchInputs('#hw-row-width-max',highwayState.rowFilters,'widthMax','rowPage',true);
 
  const impKindEl=$('#hw-imp-kind');
- if(impKindEl)impKindEl.onchange=()=>{highwayState.importState.kind=impKindEl.value;if(highwayState.importState.rawText){hwReparseCurrentImport();render();}};
+ if(impKindEl)impKindEl.onchange=()=>{highwayState.importState.kind=impKindEl.value;highwayState.importState.error='';if(highwayState.importState.rawText||highwayState.importState.kind==='registry_bundle')hwReparseCurrentImport();render();};
+ const impDefaultSecEl=$('#hw-imp-default-section');
+ if(impDefaultSecEl)impDefaultSecEl.onchange=()=>{highwayState.importState.defaultSectionId=impDefaultSecEl.value||'';if(highwayState.importState.rawText)hwReparseCurrentImport();render();};
  const impYearEl=$('#hw-imp-year');
- if(impYearEl)impYearEl.onchange=()=>{highwayState.importState.surveyYear=Number(impYearEl.value)||2568;if(highwayState.importState.rawText){hwReparseCurrentImport();render();}};
+ if(impYearEl)impYearEl.onchange=()=>{highwayState.importState.surveyYear=Number(impYearEl.value)||2569;if(highwayState.importState.rawText)hwReparseCurrentImport();render();};
  const impSideEl=$('#hw-imp-default-side');
  if(impSideEl)impSideEl.onchange=()=>{highwayState.importState.defaultSide=impSideEl.value||'both';if(highwayState.importState.rawText){hwReparseCurrentImport();render();}};
  const impVerEl=$('#hw-imp-dataset-ver');
@@ -8100,11 +9330,45 @@ function bindHighways(){
    imp.fileSha256=sha;
    imp.rawText=text;
    if(/\.(xml|gml)$/i.test(file.name)||/^\s*</.test(text))imp.kind='pavement_xml';
-   else if(/\.csv$/i.test(file.name)&&!imp.kind)imp.kind='row_csv';
+   else if(/\.csv$/i.test(file.name)&&(!imp.kind||imp.kind==='registry_bundle'))imp.kind='row_csv';
    hwReparseCurrentImport();
    render();
   }catch(err){
    highwayState.importState.error=err.message||'ไม่สามารถอ่านไฟล์ได้';
+   render();
+  }
+ };
+ const impBundleCsvEl=$('#hw-imp-bundle-csv');
+ if(impBundleCsvEl)impBundleCsvEl.onchange=async e=>{
+  const file=e.target.files?.[0];
+  if(!file)return;
+  try{
+   const text=await file.text();
+   const imp=highwayState.importState;
+   imp.bundleCsvFileName=file.name;
+   imp.bundleCsvText=text;
+   imp.bundleCsvParsed=parseRegistryCsv(text);
+   hwRecomputeRegistryBundle();
+   render();
+  }catch(err){
+   highwayState.importState.error=err.message||'ไม่สามารถอ่านไฟล์ Roadnet CSV ได้';
+   render();
+  }
+ };
+ const impBundleZipEl=$('#hw-imp-bundle-zip');
+ if(impBundleZipEl)impBundleZipEl.onchange=async e=>{
+  const file=e.target.files?.[0];
+  if(!file)return;
+  try{
+   const buf=await file.arrayBuffer();
+   const imp=highwayState.importState;
+   imp.bundleZipFileName=file.name;
+   imp.bundleZipBuffer=buf;
+   imp.bundleZipParsed=await parseShapefileZip(buf);
+   hwRecomputeRegistryBundle();
+   render();
+  }catch(err){
+   highwayState.importState.error=err.message||'ไม่สามารถอ่านไฟล์ Shapefile .zip ได้';
    render();
   }
  };

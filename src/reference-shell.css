@@ -2090,11 +2090,66 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  #app.highways-ui[data-screen="highways"] .hw-swatch.is-row-both { background: var(--hw-row-both-fg); }
  #app.highways-ui[data-screen="highways"] .hw-swatch.is-row-left { background: var(--hw-row-left-fg); }
  #app.highways-ui[data-screen="highways"] .hw-swatch.is-row-right { background: var(--hw-row-right-fg); }
+ #app.highways-ui[data-screen="highways"] .hw-empty-ready-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 18px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  border: 1px solid color-mix(in srgb, var(--primary) 34%, var(--border));
+  background: color-mix(in srgb, var(--primary) 8%, var(--bg-surface));
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-empty-ready-copy {
+  flex: 1 1 320px;
+  min-width: 0;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-empty-ready-copy h2 {
+  margin: 8px 0 4px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text-primary);
+ }
+ #app.highways-ui[data-screen="highways"] .hw-empty-ready-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+ }
  #app.highways-ui[data-screen="highways"] .hw-import-controls {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 10px 12px;
   margin-bottom: 14px;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-import-controls.is-bundle {
+  grid-template-columns: minmax(260px, 1.5fr) minmax(180px, 1fr);
+ }
+ #app.highways-ui[data-screen="highways"] .hw-bundle-pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-bundle-pickers .hw-file-drop {
+  margin-bottom: 0;
+  min-width: 0;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-bundle-pickers input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-subtable-title {
+  margin: 14px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
  }
  #app.highways-ui[data-screen="highways"] .hw-file-drop {
   display: flex;
@@ -2173,6 +2228,11 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   background: var(--status-warning-bg);
   color: var(--status-warning-fg);
   border: 1px solid color-mix(in srgb, var(--status-warning-fg) 30%, transparent);
+ }
+ #app.highways-ui[data-screen="highways"] .hw-alert-box.is-success {
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
+  border: 1px solid color-mix(in srgb, var(--status-success-fg) 30%, transparent);
  }
  #app.highways-ui[data-screen="highways"] .hw-issue-list {
   display: flex;
@@ -2598,7 +2658,8 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
    grid-template-columns: repeat(2, minmax(0, 1fr));
    gap: 8px;
   }
-  #app.highways-ui[data-screen="highways"] .hw-split-layout {
+  #app.highways-ui[data-screen="highways"] .hw-split-layout,
+  #app.highways-ui[data-screen="highways"] .hw-bundle-pickers {
    grid-template-columns: minmax(0, 1fr);
   }
   #app.highways-ui[data-screen="highways"] .hw-split-layout.is-mobile-table .hw-map-pane { display: none; }
@@ -2679,7 +2740,12 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui .ah-filters-4,
   #app.highways-ui[data-screen="highways"] .hw-filter-grid,
   #app.highways-ui[data-screen="highways"] .hw-import-controls,
+  #app.highways-ui[data-screen="highways"] .hw-import-controls.is-bundle,
+  #app.highways-ui[data-screen="highways"] .hw-bundle-pickers,
   #app.highways-ui .quality-split-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 9px !important; }
+  #app.highways-ui[data-screen="highways"] .hw-empty-ready-card { padding: 14px !important; }
+  #app.highways-ui[data-screen="highways"] .hw-empty-ready-actions { width: 100%; }
+  #app.highways-ui[data-screen="highways"] .hw-empty-ready-actions .btn { flex: 1 1 auto; justify-content: center; }
   #app.highways-ui[data-screen="highways"] .hw-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
   #app.highways-ui[data-screen="highways"] .hw-export-group { margin-left: 0; width: 100%; }
   #app.highways-ui[data-screen="highways"] .hw-map-stage,

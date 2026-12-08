@@ -1,5 +1,22 @@
 # Decision log
 
+## 2026-12-08 — Real-Format Highway Import UI & Live DB Empty-Ready State (/highways)
+
+**Context**
+- Needed `/highways` to reflect live Supabase state faithfully even when `doh_highway_routes` and `doh_highway_control_sections` contain 0 rows (without falling back to or mixing synthetic sample rows), and to support real Department of Highways agency files (`roadnet_section_(4).csv`, `roadnet_shape*.zip`, real Thai pavement CSV, and real Thai ROW CSV) directly in the `ตรวจนำเข้า` tab.
+
+**Decision**
+- **Live DB Empty-Ready Behavior (`src/operations.js`, `src/highway-selectors.js`, `src/pages/highways.js`):** Updated `loadHighwayRegistry` and `loadHighwayPhase2Cloud` so valid HTTP 200 `{ routes, sections }` responses from Supabase keep `highwayState.isSyntheticFallback = false` and real DB arrays (including `[]`), restricting `createPhase1SyntheticFixtures()` / `createPhase2SyntheticSegments()` strictly to offline/no-cloud/error fallbacks. Added `isSyntheticFallback` to `selectHighwayWorkspaceViewModel` and rendered a tokenized `.hw-empty-ready-card` with shortcuts to `ตรวจนำเข้า` and `+ เพิ่มสายทางหลวง` when live DB has 0 routes and 0 sections.
+- **3-Kind Real-Format Import UI (`src/pages/highways.js`, `src/operations.js`, `src/reference-shell.css`):** Added `'registry_bundle'` (`ทะเบียนสายทางและตอนควบคุม — Roadnet CSV / Shapefile .zip`) wired to `parseRegistryCsv`, `parseShapefileZip`, and `mergeRegistrySources`, previewing merged routes/sections/GeoJSON geometries (explicitly flagging discontinuous sections such as `4157` `0101`) and committing idempotently via `upsertHighwayRouteCloud` and `upsertHighwaySectionCloud` matched on `(route_id, section_code, km_start_m, km_end_m)`. For `'pavement_xml'` and `'row_csv'`, added explicit `ตอนควบคุมเป้าหมาย` (`defaultSectionId`, blank by default, never guessed from filename) and `ปีสำรวจ` (`surveyYear`) selectors passed into `parseRowCsv`, `normalizeImportBatch`, and `stageHighwayImportCloud`, plus clean `width_m` `null` (`–`) and extra metadata column rendering (`ประเภททาง`, `ช่องจราจร`, `สถานะต้นทาง`).
+
+**Files**
+- `src/operations.js`, `src/pages/highways.js`, `src/highway-selectors.js`, `src/reference-shell.css`, `app.js`, `styles.css`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Rollback**
+- Revert commit and rebuild bundles via `node tools.mjs source`; additive UI/import state changes do not alter database schema or existing `pn2_*` contracts.
+
+---
+
 ## 2026-12-08 — Phase 3 Read-First HDMS Integration: Non-Destructive Control Section Linking & Asset History Context
 
 **Context**

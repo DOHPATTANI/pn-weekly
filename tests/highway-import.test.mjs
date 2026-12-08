@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { deflateRawSync } from 'node:zlib';
 import * as Import from '../src/highway-import.js';
 import * as Rules from '../src/highway-rules.js';
 
@@ -347,3 +348,389 @@ test('buildSegmentsCsv and buildSegmentsGeoJson format 0+000 KM, include UTF-8 B
  fc.features[0].geometry.coordinates[0][0] = 99.9;
  assert.deepEqual(rows, snap);
 });
+
+// --- Self-contained helpers to build minimal valid Shapefile (.shp/.dbf/.prj/.cpg) + ZIP buffers ---
+function encodeCp874Test(str) {
+ const out = [];
+ for (const ch of str) {
+  const code = ch.charCodeAt(0);
+  if (code < 0x80) out.push(code);
+  else if (code >= 0x0E01 && code <= 0x0E5B) out.push(code - 0x0D60);
+  else out.push(0x3F);
+ }
+ return Uint8Array.from(out);
+}
+
+function buildMinimalDbf(fields, rows, encoding = 'utf8') {
+ const enc = s => (encoding === 'cp874' ? encodeCp874Test(s) : Buffer.from(s, 'utf8'));
+ const headerLen = 32 + fields.length * 32 + 1;
+ const recLen = 1 + fields.reduce((s, f) => s + f.len, 0);
+ const buf = Buffer.alloc(headerLen + rows.length * recLen, 0x20);
+ buf[0] = 0x03;
+ buf[1] = 126; buf[2] = 12; buf[3] = 8;
+ buf.writeUInt32LE(rows.length, 4);
+ buf.writeUInt16LE(headerLen, 8);
+ buf.writeUInt16LE(recLen, 10);
+ buf[29] = encoding === 'cp874' ? 0x7A : 0x00;
+ fields.forEach((f, idx) => {
+  const off = 32 + idx * 32;
+  Buffer.from(f.name, 'ascii').copy(buf, off, 0, Math.min(11, f.name.length));
+  buf[off + 11] = (f.type || 'C').charCodeAt(0);
+  buf[off + 16] = f.len;
+ });
+ buf[32 + fields.length * 32] = 0x0D;
+ rows.forEach((row, rIdx) => {
+  const recOff = headerLen + rIdx * recLen;
+  buf[recOff] = 0x20;
+  let colOff = recOff + 1;
+  for (const f of fields) {
+   const b = enc(String(row[f.name] ?? ''));
+   Buffer.from(b).copy(buf, colOff, 0, Math.min(f.len, b.length));
+   colOff += f.len;
+  }
+ });
+ return buf;
+}
+
+function buildMinimalShp(features, shapeType = 3) {
+ const chunks = [];
+ let totalWords = 50;
+ features.forEach((feat, idx) => {
+  const parts = feat.parts;
+  const allPts = parts.flat();
+  const isZorM = shapeType === 13 || shapeType === 23;
+  const extraBytes = isZorM ? (16 + allPts.length * 8) * (shapeType === 13 ? 2 : 1) : 0;
+  const contentBytes = 4 + 32 + 4 + 4 + parts.length * 4 + allPts.length * 16 + extraBytes;
+  const recBuf = Buffer.alloc(8 + contentBytes);
+  recBuf.writeInt32BE(idx + 1, 0);
+  recBuf.writeInt32BE(contentBytes / 2, 4);
+  recBuf.writeInt32LE(shapeType, 8);
+  const xs = allPts.map(p => p[0]);
+  const ys = allPts.map(p => p[1]);
+  recBuf.writeDoubleLE(Math.min(...xs), 12);
+  recBuf.writeDoubleLE(Math.min(...ys), 20);
+  recBuf.writeDoubleLE(Math.max(...xs), 28);
+  recBuf.writeDoubleLE(Math.max(...ys), 36);
+  recBuf.writeInt32LE(parts.length, 44);
+  recBuf.writeInt32LE(allPts.length, 48);
+  let ptIdx = 0;
+  parts.forEach((part, pIdx) => {
+   recBuf.writeInt32LE(ptIdx, 52 + pIdx * 4);
+   ptIdx += part.length;
+  });
+  let ptsPos = 52 + parts.length * 4;
+  for (const [lon, lat] of allPts) {
+   recBuf.writeDoubleLE(lon, ptsPos);
+   recBuf.writeDoubleLE(lat, ptsPos + 8);
+   ptsPos += 16;
+  }
+  chunks.push(recBuf);
+  totalWords += 4 + contentBytes / 2;
+ });
+ const hdr = Buffer.alloc(100);
+ hdr.writeInt32BE(9994, 0);
+ hdr.writeInt32BE(totalWords, 24);
+ hdr.writeInt32LE(1000, 28);
+ hdr.writeInt32LE(shapeType, 32);
+ return Buffer.concat([hdr, ...chunks]);
+}
+
+function buildMinimalZip(entries, method = 0) {
+ const localParts = [];
+ const cdParts = [];
+ let offset = 0;
+ for (const [name, rawData] of Object.entries(entries)) {
+  const nameBuf = Buffer.from(name, 'utf8');
+  const rawBuf = Buffer.isBuffer(rawData) ? rawData : Buffer.from(rawData, 'utf8');
+  const compBuf = method === 8 ? deflateRawSync(rawBuf) : rawBuf;
+
+  const lfh = Buffer.alloc(30);
+  lfh.writeUInt32LE(0x04034b50, 0);
+  lfh.writeUInt16LE(20, 4);
+  lfh.writeUInt16LE(0x0800, 6);
+  lfh.writeUInt16LE(method, 8);
+  lfh.writeUInt32LE(compBuf.length, 18);
+  lfh.writeUInt32LE(rawBuf.length, 22);
+  lfh.writeUInt16LE(nameBuf.length, 26);
+  localParts.push(lfh, nameBuf, compBuf);
+
+  const cd = Buffer.alloc(46);
+  cd.writeUInt32LE(0x02014b50, 0);
+  cd.writeUInt16LE(20, 4);
+  cd.writeUInt16LE(20, 6);
+  cd.writeUInt16LE(0x0800, 8);
+  cd.writeUInt16LE(method, 10);
+  cd.writeUInt32LE(compBuf.length, 20);
+  cd.writeUInt32LE(rawBuf.length, 24);
+  cd.writeUInt16LE(nameBuf.length, 28);
+  cd.writeUInt32LE(offset, 42);
+  cdParts.push(cd, nameBuf);
+
+  offset += lfh.length + nameBuf.length + compBuf.length;
+ }
+ const cdBuf = Buffer.concat(cdParts);
+ const eocd = Buffer.alloc(22);
+ eocd.writeUInt32LE(0x06054b50, 0);
+ const count = Object.keys(entries).length;
+ eocd.writeUInt16LE(count, 8);
+ eocd.writeUInt16LE(count, 10);
+ eocd.writeUInt32LE(cdBuf.length, 12);
+ eocd.writeUInt32LE(offset, 16);
+ return Buffer.concat([...localParts, cdBuf, eocd]);
+}
+
+test('parseRowCsv and normalizeImportBatch support real DOH pavement & ROW CSV headers, trailing commas, "-" nulls, derived lanes, and explicit context defaults', () => {
+ const sections = [{
+  id: 'SEC-0042-0201',
+  route_code: '0042',
+  section_code: '0201',
+  km_start_m: 69759,
+  km_end_m: 90000,
+  is_active: true
+ }];
+ const routes = [{ id: 'RT-0042', route_code: '0042' }];
+
+ // Real DOH pavement CSV schema (no route/section columns; '-' placeholders; main + frontage lanes at same KM)
+ const pavCsv = '\uFEFF' + [
+  'เริ่ม,สิ้นสุด,ระยะทาง (กม.),ระยะทางต่อ 2 ช่องจราจร (กม.),ช่อง,ช่องซ้าย,ช่องขวา,ประเภทฉนวนกั้นกลาง,ความกว้างฉนวนกั้นกลาง,Eq,ภารกิจ,ประเภททาง,ลักษณะทาง,ผิว,ตำบล,อำเภอ,จังหวัด,หมายเหตุ,',
+  '69+759,77+300,7.541,7.541,2,1,1,ไม่มีเกาะกลาง,-,"ไม่มี",ทางบำรุง,ทางหลัก,ทางหลัก,"AC.",โคกโพธิ์,โคกโพธิ์,ปัตตานี,-,',
+  '69+759,77+300,7.541,7.541,2,1,1,ไม่มีเกาะกลาง,-,"ไม่มี",ทางบำรุง,ทางขนาน,ทางขนาน,"AC.",โคกโพธิ์,โคกโพธิ์,ปัตตานี,-,'
+ ].join('\r\n');
+
+ // Without explicit defaultSectionId/defaultRouteCode -> missing_required_field errors (never guessed from filename!)
+ const pavNoDefault = Import.parseRowCsv(pavCsv);
+ assert(pavNoDefault.errors.includes('missing_required_field:route_code'));
+ assert(pavNoDefault.errors.includes('missing_required_field:section_code'));
+ assert(!pavNoDefault.headers.includes(''));
+
+ // With explicit defaultSectionId + defaultSurveyYear
+ const pavParsed = Import.parseRowCsv(pavCsv, { defaultSectionId: 'SEC-0042-0201' });
+ assert.deepEqual(pavParsed.errors, []);
+ assert.deepEqual(pavParsed.warnings, []);
+ const pavNorm = Import.normalizeImportBatch(pavParsed, {
+  routes,
+  sections,
+  defaultSectionId: 'SEC-0042-0201',
+  defaultSurveyYear: 2569
+ });
+ assert.equal(pavNorm.length, 2);
+ assert.deepEqual(pavNorm[0].errors, []);
+ assert.deepEqual(pavNorm[1].errors, []);
+ assert.equal(pavNorm[0].normalized.section_id, 'SEC-0042-0201');
+ assert.equal(pavNorm[0].normalized.route_code, '0042');
+ assert.equal(pavNorm[0].normalized.section_code, '0201');
+ assert.equal(pavNorm[0].normalized.survey_year, 2569);
+ assert.strictEqual(pavNorm[0].normalized.width_m, null);
+ assert.strictEqual(pavNorm[0].normalized.median_width_m, null);
+ assert.strictEqual(pavNorm[0].normalized.note, null);
+ assert.equal(pavNorm[0].normalized.lane, 'ทางหลัก');
+ assert.equal(pavNorm[1].normalized.lane, 'ทางขนาน');
+ assert.equal(pavNorm[0].normalized.km_start_m, 69759);
+ assert.equal(pavNorm[0].normalized.km_end_m, 77300);
+
+ // Real DOH ROW CSV schema
+ const rowCsv = '\uFEFF' + [
+  '"กม. เริ่มต้น","กม. สิ้นสุด","ความกว้างเขตทางทั้งหมด","ความกว้างของเขตทางซ้าย","ความกว้างของเขตทางขวา","หลักฐานอ้างอิง","สถานะ","หมายเหตุ"',
+  '69+759,69+811,40.00,20.00,20.00,, เดิม,  ',
+  '69+811,75+011,60.00,30.00,30.00,- , เดิม, - '
+ ].join('\n');
+ const rowParsed = Import.parseRowCsv(rowCsv, { defaultRouteCode: '0042', defaultSectionCode: '0201' });
+ assert.deepEqual(rowParsed.errors, []);
+ assert.deepEqual(rowParsed.warnings, []);
+ const rowNorm = Import.normalizeImportBatch(rowParsed, {
+  routes,
+  sections,
+  defaultRouteCode: '0042',
+  defaultSectionCode: '0201'
+ });
+ assert.equal(rowNorm.length, 2);
+ assert.deepEqual(rowNorm[0].errors, []);
+ assert.deepEqual(rowNorm[1].errors, []);
+ assert.equal(rowNorm[0].normalized.row_width_m, 40);
+ assert.equal(rowNorm[0].normalized.row_width_left_m, 20);
+ assert.equal(rowNorm[0].normalized.row_width_right_m, 20);
+ assert.strictEqual(rowNorm[0].normalized.legal_reference, null);
+ assert.equal(rowNorm[0].normalized.source_status, 'เดิม');
+ assert.strictEqual(rowNorm[1].normalized.legal_reference, null);
+ assert.strictEqual(rowNorm[1].normalized.note, null);
+});
+
+test('parseRegistryCsv preserves leading zeros, handles trailing commas, and keeps discontinuous sections separate', () => {
+ const regCsv = '\uFEFF' + [
+  'District Code,District Name,Road No.,CS No.,Depot Code,Depot Name,Description,Start,End,Length,Proclaim Date,Remark',
+  '313,"ขท.ปัตตานี",0042,0201,31303,"หมวดทางหลวงโคกโพธิ์","นาจวก - ดอนยาง",69+759,90+000,20.241,2019-06-18,"",',
+  '313,"ขท.ปัตตานี",0409,0100,31303,"หมวดทางหลวงโคกโพธิ์","นาเกตุ - ป่าพ้อ",0+000,18+013,18.013,2013-11-29,"-",',
+  '313,"ขท.ปัตตานี",4157,0101,31305,"หมวดทางหลวงสายบุรี","ละหาร - บางเก่า",0+000,2+185,2.185,2019-06-18,"",',
+  '313,"ขท.ปัตตานี",4157,0101,31305,"หมวดทางหลวงสายบุรี","ละหาร - บางเก่า",5+385,10+500,5.115,2019-06-18,"",'
+ ].join('\r\n');
+ const parsed = Import.parseRegistryCsv(regCsv);
+ assert.deepEqual(parsed.errors, []);
+ assert.deepEqual(parsed.warnings, []);
+ assert.equal(parsed.records.length, 4);
+ assert.equal(parsed.records[0].route_code, '0042');
+ assert.equal(parsed.records[0].section_code, '0201');
+ assert.equal(parsed.records[0].km_start_m, 69759);
+ assert.equal(parsed.records[0].km_end_m, 90000);
+ assert.equal(parsed.records[0].origin_name, 'นาจวก');
+ assert.equal(parsed.records[0].destination_name, 'ดอนยาง');
+ assert.equal(parsed.records[1].route_code, '0409');
+ assert.strictEqual(parsed.records[1].remark, null);
+ assert.equal(parsed.records[2].km_start_m, 0);
+ assert.equal(parsed.records[2].km_end_m, 2185);
+ assert.equal(parsed.records[3].km_start_m, 5385);
+ assert.equal(parsed.records[3].km_end_m, 10500);
+});
+
+test('parseShapefileZip reads store & deflate ZIPs, UTF-8 & CP874 DBF, Type 3/13/23 PolyLine, WGS84/UTM PRJ, and validates bounds', async () => {
+ const wgs84Prj = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+ const utmPrj = 'PROJCS["WGS_1984_UTM_Zone_47N",GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],UNIT["Meter",1.0]]';
+
+ const dbfFields = [
+  { name: 'road_code', len: 10 },
+  { name: 'code', len: 10 },
+  { name: 'road_name', len: 120 },
+  { name: 'name', len: 100 },
+  { name: 'km_start', len: 10 },
+  { name: 'km_end', len: 10 },
+  { name: 'district_n', len: 60 },
+  { name: 'depot_name', len: 80 },
+  { name: 'proclaim_d', len: 12 }
+ ];
+ const dbfRows = [
+  {
+   road_code: '0042', code: '0201',
+   road_name: 'คลองแงะ - จุดผ่านแดนถาวรสุไหงโก-ลก',
+   name: 'นาจวก - ดอนยาง', km_start: '69759', km_end: '90000',
+   district_n: 'ขท.ปัตตานี', depot_name: 'หมวดทางหลวงโคกโพธิ์', proclaim_d: '2019-06-18'
+  },
+  {
+   road_code: '4157', code: '0101',
+   road_name: 'ละหาร - ปะนาเระ',
+   name: 'ละหาร - บางเก่า', km_start: '0', km_end: '2185',
+   district_n: 'ขท.ปัตตานี', depot_name: 'หมวดทางหลวงสายบุรี', proclaim_d: '2019-06-18'
+  },
+  {
+   road_code: '4157', code: '0101',
+   road_name: 'ละหาร - ปะนาเระ',
+   name: 'ละหาร - บางเก่า', km_start: '5385', km_end: '10500',
+   district_n: 'ขท.ปัตตานี', depot_name: 'หมวดทางหลวงสายบุรี', proclaim_d: '2019-06-18'
+  }
+ ];
+
+ const shpBuf = buildMinimalShp([
+  { parts: [[[101.11, 6.72], [101.18, 6.78]]] },
+  { parts: [[[101.55, 6.82], [101.56, 6.83]], [[101.57, 6.83], [101.58, 6.84]]] },
+  { parts: [[[101.60, 6.84], [101.62, 6.85]]] }
+ ], 3);
+
+ // Deflate ZIP with UTF-8 DBF + WGS84 PRJ
+ const zipDeflate = buildMinimalZip({
+  'road.shp': shpBuf,
+  'road.dbf': buildMinimalDbf(dbfFields, dbfRows, 'utf8'),
+  'road.prj': wgs84Prj,
+  'road.cpg': 'UTF-8'
+ }, 8);
+
+ const parsedDeflate = await Import.parseShapefileZip(zipDeflate);
+ assert.deepEqual(parsedDeflate.errors, []);
+ assert.equal(parsedDeflate.crs, 'GCS_WGS_1984');
+ assert.equal(parsedDeflate.encoding, 'utf-8');
+ assert.equal(parsedDeflate.records.length, 3);
+ assert.equal(parsedDeflate.records[0].route_code, '0042');
+ assert.equal(parsedDeflate.records[0].road_name, 'คลองแงะ - จุดผ่านแดนถาวรสุไหงโก-ลก');
+ assert.equal(parsedDeflate.records[0].geometry.type, 'LineString');
+ assert.equal(parsedDeflate.records[1].geometry.type, 'MultiLineString');
+
+ // Store ZIP with CP874 DBF + PolyLineZ (Type 13) + no .cpg fallback
+ const zipCp874 = buildMinimalZip({
+  'cp874.shp': buildMinimalShp([{ parts: [[[101.11, 6.72], [101.18, 6.78]]] }], 13),
+  'cp874.dbf': buildMinimalDbf(dbfFields, [dbfRows[0]], 'cp874'),
+  'cp874.prj': wgs84Prj
+ }, 0);
+ const parsedCp874 = await Import.parseShapefileZip(zipCp874);
+ assert.deepEqual(parsedCp874.errors, []);
+ assert.equal(parsedCp874.records[0].section_name, 'นาจวก - ดอนยาง');
+ assert.equal(parsedCp874.records[0].geometry.type, 'LineString');
+
+ // UTM .prj rejection
+ const zipUtm = buildMinimalZip({
+  'utm.shp': buildMinimalShp([{ parts: [[[101.11, 6.72], [101.18, 6.78]]] }], 3),
+  'utm.dbf': buildMinimalDbf(dbfFields, [dbfRows[0]], 'utf8'),
+  'utm.prj': utmPrj
+ }, 0);
+ const parsedUtm = await Import.parseShapefileZip(zipUtm);
+ assert(parsedUtm.errors.some(e => e.startsWith('unsupported_crs:')));
+
+ // Swapped coordinates [lat, lon] inside .shp flagged as geometryErrors
+ const zipSwapped = buildMinimalZip({
+  'swap.shp': buildMinimalShp([{ parts: [[[6.72, 101.11], [6.78, 101.18]]] }], 3),
+  'swap.dbf': buildMinimalDbf(dbfFields, [dbfRows[0]], 'utf8'),
+  'swap.prj': wgs84Prj
+ }, 0);
+ const parsedSwapped = await Import.parseShapefileZip(zipSwapped);
+ assert.equal(parsedSwapped.records[0].geometry, null);
+ assert(parsedSwapped.records[0].geometryErrors.includes('coordinates_swapped_suspected'));
+});
+
+test('mergeRegistrySources merges CSV + Shapefile preserving leading zeros, discontinuous sections, official road_name, and referenceGeom', async () => {
+ const regCsv = '\uFEFF' + [
+  'District Code,District Name,Road No.,CS No.,Depot Code,Depot Name,Description,Start,End,Length,Proclaim Date,Remark',
+  '313,"ขท.ปัตตานี",0042,0201,31303,"หมวดทางหลวงโคกโพธิ์","นาจวก - ดอนยาง",69+759,90+000,20.241,2019-06-18,"",',
+  '313,"ขท.ปัตตานี",4157,0101,31305,"หมวดทางหลวงสายบุรี","ละหาร - บางเก่า",0+000,2+185,2.185,2019-06-18,"",',
+  '313,"ขท.ปัตตานี",4157,0101,31305,"หมวดทางหลวงสายบุรี","ละหาร - บางเก่า",5+385,10+500,5.115,2019-06-18,"",'
+ ].join('\n');
+ const csvParsed = Import.parseRegistryCsv(regCsv);
+
+ const wgs84Prj = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+ const dbfFields = [
+  { name: 'road_code', len: 10 },
+  { name: 'code', len: 10 },
+  { name: 'road_name', len: 80 },
+  { name: 'name', len: 60 },
+  { name: 'km_start', len: 10 },
+  { name: 'km_end', len: 10 }
+ ];
+ const dbfRows = [
+  { road_code: '0042', code: '0201', road_name: 'คลองแงะ - สุไหงโก-ลก', name: 'นาจวก - ดอนยาง', km_start: '69759', km_end: '90000' },
+  { road_code: '4157', code: '0101', road_name: 'ละหาร - ปะนาเระ', name: 'ละหาร - บางเก่า', km_start: '0', km_end: '2185' },
+  { road_code: '4157', code: '0101', road_name: 'ละหาร - ปะนาเระ', name: 'ละหาร - บางเก่า', km_start: '5385', km_end: '10500' }
+ ];
+ const zipBuf = buildMinimalZip({
+  'net.shp': buildMinimalShp([
+   { parts: [[[101.11, 6.72], [101.18, 6.78]]] },
+   { parts: [[[101.55, 6.82], [101.56, 6.83]]] },
+   { parts: [[[101.60, 6.84], [101.62, 6.85]]] }
+  ], 3),
+  'net.dbf': buildMinimalDbf(dbfFields, dbfRows, 'utf8'),
+  'net.prj': wgs84Prj,
+  'net.cpg': 'UTF-8'
+ }, 8);
+ const shpParsed = await Import.parseShapefileZip(zipBuf);
+
+ const merged = Import.mergeRegistrySources(csvParsed, shpParsed);
+ assert.deepEqual(merged.errors, []);
+ assert.deepEqual(merged.warnings, []);
+ assert.equal(merged.routes.length, 2);
+ assert.equal(merged.routes[0].route_code, '0042');
+ assert.equal(merged.routes[0].official_name, 'คลองแงะ - สุไหงโก-ลก');
+ assert.equal(merged.routes[1].route_code, '4157');
+ assert.equal(merged.routes[1].official_name, 'ละหาร - ปะนาเระ');
+
+ assert.equal(merged.sections.length, 3);
+ assert.equal(merged.sections[1].route_code, '4157');
+ assert.equal(merged.sections[1].km_start_m, 0);
+ assert.equal(merged.sections[1].km_end_m, 2185);
+ assert.equal(merged.sections[2].km_start_m, 5385);
+ assert.equal(merged.sections[2].km_end_m, 10500);
+ assert.ok(merged.sections[0].referenceGeom);
+ assert.ok(merged.sections[1].referenceGeom);
+ assert.ok(merged.sections[2].referenceGeom);
+
+ // Discontinuous section matching in normalizeImportBatch resolves by KM interval
+ const ctxSections = merged.sections.map((s, idx) => ({ ...s, id: `SEC-${idx}` }));
+ const segCsv = 'route_code,section_code,km_start,km_end,surface_type\n4157,0101,0+500,1+500,AC.\n4157,0101,6+000,7+000,AC.\n';
+ const segBatch = Import.normalizeImportBatch(Import.parseRowCsv(segCsv), { routes: merged.routes, sections: ctxSections, defaultSurveyYear: 2569 });
+ assert.equal(segBatch[0].normalized.section_id, 'SEC-1');
+ assert.equal(segBatch[1].normalized.section_id, 'SEC-2');
+});
+

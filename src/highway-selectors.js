@@ -76,7 +76,8 @@ export function selectHighwayWorkspaceViewModel({
  filters = {},
  selectedSectionId = null,
  selectedRouteId = null,
- config = undefined
+ config = undefined,
+ isSyntheticFallback = undefined
 } = {}) {
  const rules = _resolveHwRules();
  const resolvedConfig = rules.validateHighwayConfig(config);
@@ -422,8 +423,13 @@ export function selectHighwayWorkspaceViewModel({
   }))
   .sort((a, b) => String(b.changedAt).localeCompare(String(a.changedAt)));
 
+ const resolvedIsSynthetic = typeof isSyntheticFallback === 'boolean'
+  ? isSyntheticFallback
+  : (normalizedRoutes.some(r => r.isReadOnlySample) || normalizedSections.some(s => s.isReadOnlySample));
+
  return {
   config: resolvedConfig,
+  isSyntheticFallback: resolvedIsSynthetic,
   summaryMetrics,
   summaryCounts,
   routeOptions,
@@ -682,12 +688,20 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
   const routeCode = route?.routeCode || rules.normalizeHighwayCodeInput(s.routeCode ?? s.route_code);
   const sectionCode = rules.normalizeHighwayCodeInput(s.sectionCode ?? s.section_code);
   const sectionName = rules.normalizeHighwayCodeInput(s.sectionName ?? s.section_name);
+  const kmStartM = rules.parseKmMetresStrict(s.kmStartM ?? s.km_start_m);
+  const kmEndM = rules.parseKmMetresStrict(s.kmEndM ?? s.km_end_m);
+  const kmRangeLabel = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM
+   ? `${rules.formatKmPlusFromMetres(kmStartM)}–${rules.formatKmPlusFromMetres(kmEndM)}`
+   : '';
   const joined = {
    id: String(s.id),
    routeId,
    routeCode,
    sectionCode,
    sectionName,
+   kmStartM,
+   kmEndM,
+   kmRangeLabel,
    isActive: (s.isActive ?? s.is_active ?? true) !== false
   };
   sectionById.set(joined.id, joined);
@@ -696,12 +710,17 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
    routeCode,
    sectionCode,
    sectionName,
-   label: `ทล.${routeCode || '–'} ตอน ${sectionCode || '–'} · ${sectionName || '–'}`
+   kmStartM,
+   kmEndM,
+   kmRangeLabel,
+   isActive: joined.isActive,
+   label: `ทล.${routeCode || '–'} ตอน ${sectionCode || '–'} · ${sectionName || '–'}${kmRangeLabel ? ` (${kmRangeLabel})` : ''}`
   });
  }
  sectionOptions.sort((a, b) =>
   a.routeCode.localeCompare(b.routeCode, 'th', { numeric: true }) ||
-  a.sectionCode.localeCompare(b.sectionCode, 'th', { numeric: true })
+  a.sectionCode.localeCompare(b.sectionCode, 'th', { numeric: true }) ||
+  (a.kmStartM ?? 0) - (b.kmStartM ?? 0)
  );
  return { sectionById, sectionOptions };
 }
@@ -711,6 +730,12 @@ function _hwSelSideLabel(side) {
  if (s === 'left') return 'ซ้ายทาง';
  if (s === 'right') return 'ขวาทาง';
  return 'ทั้งสองฝั่ง';
+}
+
+function _hwSelNumOrNull(val) {
+ if (val === null || val === undefined || val === '' || val === '-') return null;
+ const n = Number(val);
+ return Number.isFinite(n) ? n : null;
 }
 
 /** Build read-only Phase 2 Pavement Segments (บัญชีผิวทาง) view model.
@@ -743,10 +768,18 @@ export function selectPavementViewModel({
    const surveyYear = seg.surveyYear ?? seg.survey_year ?? null;
    const side = rules.normalizeHighwayCodeInput(seg.side).toLowerCase() || 'both';
    const lane = rules.normalizeHighwayCodeInput(seg.lane) || 'all';
+   const roadType = rules.normalizeHighwayCodeInput(seg.roadType ?? seg.road_type) || (lane !== 'all' ? lane : '');
+   const roadForm = rules.normalizeHighwayCodeInput(seg.roadForm ?? seg.road_form);
+   const lanesTotal = _hwSelNumOrNull(seg.lanesTotal ?? seg.lanes_total);
+   const lanesLeft = _hwSelNumOrNull(seg.lanesLeft ?? seg.lanes_left);
+   const lanesRight = _hwSelNumOrNull(seg.lanesRight ?? seg.lanes_right);
+   const medianType = rules.normalizeHighwayCodeInput(seg.medianType ?? seg.median_type);
+   const medianWidthM = _hwSelNumOrNull(seg.medianWidthM ?? seg.median_width_m);
+   const sourceStatus = rules.normalizeHighwayCodeInput(seg.sourceStatus ?? seg.source_status);
+   const note = rules.normalizeHighwayCodeInput(seg.note);
    const surfaceType = rules.normalizeHighwayCodeInput(seg.surfaceType ?? seg.surface_type);
    const surfaceInfo = classifySurfaceTone(surfaceType);
-   const widthRaw = seg.widthM ?? seg.width_m;
-   const widthM = widthRaw !== null && widthRaw !== undefined && widthRaw !== '' && Number.isFinite(Number(widthRaw)) ? Number(widthRaw) : null;
+   const widthM = _hwSelNumOrNull(seg.widthM ?? seg.width_m);
    const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
    const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
    const hasGeometry = Boolean(geomCheck.valid && geomCheck.hasGeometry && geomCheck.geom);
@@ -767,6 +800,15 @@ export function selectPavementViewModel({
     side,
     sideLabel: _hwSelSideLabel(side),
     lane,
+    roadType,
+    roadForm,
+    lanesTotal,
+    lanesLeft,
+    lanesRight,
+    medianType,
+    medianWidthM,
+    sourceStatus,
+    note,
     surfaceType: surfaceType || 'ไม่ระบุ',
     surface_type: surfaceType || null,
     surfaceTone: surfaceInfo.tone,
@@ -921,17 +963,18 @@ export function selectRowViewModel({
    const kmEndM = rules.parseKmMetresStrict(seg.kmEndM ?? seg.km_end_m);
    const lengthM = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM ? kmEndM - kmStartM : (Number(seg.length_m ?? seg.lengthM) || 0);
    const side = rules.normalizeHighwayCodeInput(seg.side).toLowerCase() || 'both';
-   const leftRaw = seg.rowWidthLeftM ?? seg.row_width_left_m;
-   const rightRaw = seg.rowWidthRightM ?? seg.row_width_right_m;
-   const rowWidthLeftM = leftRaw !== null && leftRaw !== undefined && leftRaw !== '' && Number.isFinite(Number(leftRaw)) ? Number(leftRaw) : null;
-   const rowWidthRightM = rightRaw !== null && rightRaw !== undefined && rightRaw !== '' && Number.isFinite(Number(rightRaw)) ? Number(rightRaw) : null;
+   const rowWidthLeftM = _hwSelNumOrNull(seg.rowWidthLeftM ?? seg.row_width_left_m);
+   const rowWidthRightM = _hwSelNumOrNull(seg.rowWidthRightM ?? seg.row_width_right_m);
+   const rowWidthM = _hwSelNumOrNull(seg.rowWidthM ?? seg.row_width_m);
    const widthCandidates = [rowWidthLeftM, rowWidthRightM].filter(v => v !== null);
-   const maxRowWidthM = widthCandidates.length ? Math.max(...widthCandidates) : null;
-   const minRowWidthM = widthCandidates.length ? Math.min(...widthCandidates) : null;
+   const maxRowWidthM = widthCandidates.length ? Math.max(...widthCandidates) : rowWidthM;
+   const minRowWidthM = widthCandidates.length ? Math.min(...widthCandidates) : rowWidthM;
    const totalRowWidthM = (rowWidthLeftM !== null && rowWidthRightM !== null)
     ? +(rowWidthLeftM + rowWidthRightM).toFixed(2)
-    : maxRowWidthM;
+    : (rowWidthM ?? maxRowWidthM);
    const legalReference = rules.normalizeHighwayCodeInput(seg.legalReference ?? seg.legal_reference);
+   const sourceStatus = rules.normalizeHighwayCodeInput(seg.sourceStatus ?? seg.source_status);
+   const note = rules.normalizeHighwayCodeInput(seg.note);
    const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
    const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
    const hasGeometry = Boolean(geomCheck.valid && geomCheck.hasGeometry && geomCheck.geom);
@@ -951,6 +994,8 @@ export function selectRowViewModel({
     side,
     sideLabel: _hwSelSideLabel(side),
     colorTokenVar,
+    rowWidthM,
+    row_width_m: rowWidthM,
     rowWidthLeftM,
     row_width_left_m: rowWidthLeftM,
     rowWidthRightM,
@@ -960,6 +1005,8 @@ export function selectRowViewModel({
     totalRowWidthM,
     legalReference,
     legal_reference: legalReference || null,
+    sourceStatus,
+    note,
     kmStartM,
     km_start_m: kmStartM,
     kmEndM,
