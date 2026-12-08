@@ -602,6 +602,15 @@ const highwayState={
 };
 let highwayMapHandle=null,highwayLoadToken=0,highwayLoadPromise=null;
 function ensureHighwayRegistrySeed(forceSynthetic=false){
+ if(PN_ROADNET_READ_ONLY){
+  if(!highwayState.registryData||highwayState.isSyntheticFallback){
+   highwayState.registryData={routes:[],sections:[],audit:[]};
+   highwayState.pavementSegments=[];
+   highwayState.rowSegments=[];
+   highwayState.isSyntheticFallback=false;
+  }
+  return;
+ }
  if(forceSynthetic){
   highwayState.registryData=createPhase1SyntheticFixtures();
   highwayState.isSyntheticFallback=true;
