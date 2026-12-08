@@ -43,14 +43,17 @@ begin
   segments := public.pn2_highway_list_segments('section','row');
   if (registry #>> '{routes,0,route_code}' = '0042'
     and registry #>> '{sections,0,section_code}' = '0201'
-    and registry #>> '{audit,0,action}' = 'update'
+    and exists (select from jsonb_array_elements(registry->'audit') x where x->>'entity_id' = 'section' and x->>'action' = 'update')
     and detail #> '{rows,0,normalized}' = '{"km_start_m":100,"km_end_m":150,"side":"both"}'::jsonb
     and batches #>> '{batches,0,row_count}' = '1'
     and segments #>> '{segments,0,row_width_left_m}' = '8') is not true then
-    raise exception 'shared output contract changed';
+    raise exception 'shared output contract changed: route %, section %, audit update %, normalized %, count %, width %',
+      registry #>> '{routes,0,route_code}', registry #>> '{sections,0,section_code}',
+      exists (select from jsonb_array_elements(registry->'audit') x where x->>'entity_id' = 'section' and x->>'action' = 'update'),
+      detail #> '{rows,0,normalized}', batches #>> '{batches,0,row_count}', segments #>> '{segments,0,row_width_left_m}';
   end if;
   if jsonb_build_array(registry,detail,batches,segments)::text like '%PRIVATE_SENTINEL_DO_NOT_DISPLAY%'
-     or (registry #> '{audit,0}') ?| array['before_doc','after_doc']
+     or exists (select from jsonb_array_elements(registry->'audit') x where x ?| array['before_doc','after_doc'])
      or (detail #> '{rows,0}') ? 'raw'
      or (batches #> '{batches,0}') ?| array['file_name','file_sha256']
      or (segments #> '{segments,0}') ?| array['legal_reference','source_batch_id'] then
