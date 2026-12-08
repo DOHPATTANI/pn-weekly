@@ -582,7 +582,13 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  }console.log(JSON.stringify({status:'passed',results}));}finally{await browser.close();await new Promise(r=>server.close(r));await db.close();}
 
 }else if(mode==='build'){
- await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css','app.js','THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}}await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});await fs.cp(path.join(root,'design-preview'),path.join(dist,'design-preview'),{recursive:true});console.log('Built dist: one JavaScript bundle, PWA manifest/icons, 404 fallback; no real contract data');
+ await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css','app.js','THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}}if(process.env.PN_ROADNET_READ_ONLY==='1'){
+  const bundle=path.join(dist,'app.js'), source=await fs.readFile(bundle,'utf8');
+  const marker='const PN_ROADNET_READ_ONLY = false;';
+  if(source.split(marker).length!==2)throw Error('Expected one Roadnet profile marker');
+  await fs.writeFile(bundle,source.replace(marker,'const PN_ROADNET_READ_ONLY = true;'));
+  console.log('Built Roadnet read-only UI profile (server permissions verified separately).');
+ }await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});await fs.cp(path.join(root,'design-preview'),path.join(dist,'design-preview'),{recursive:true});console.log('Built dist: one JavaScript bundle, PWA manifest/icons, 404 fallback; no real contract data');
 }else if(mode==='serve'){
  const{default:http}=await import('node:http');const port=Number(process.env.PORT||4173);const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'};
  const allowed=new Set(['/index.html','/404.html','/manifest.webmanifest','/app.js','/styles.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);
