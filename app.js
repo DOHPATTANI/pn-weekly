@@ -648,6 +648,11 @@ export function registryDetailHTML(s,r){
 }
 
 // ==================== 6. SUPABASE RPC ====================
+const PN_ROADNET_READ_ONLY = false;
+const PN_ROADNET_READ_ONLY_NOTICE = 'ทะเบียนทางหลวงเปิดให้ดูข้อมูลเท่านั้นในขณะนี้';
+function pnRoadnetWrite(request, name, body){
+ return PN_ROADNET_READ_ONLY ? Promise.reject(new Error(PN_ROADNET_READ_ONLY_NOTICE)) : request(name,body);
+}
 export async function readOutbox(){try{const db=await getDB();return await new Promise((resolve,reject)=>{const q=db.transaction('data').objectStore('data').get('outbox');q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error);});}catch{return [];}}
 export async function writeOfflineBundle(state,outbox,expectedOutbox){const db=await getDB();return new Promise((resolve,reject)=>{const tx=db.transaction('data','readwrite'),store=tx.objectStore('data');let conflict=false;const save=()=>{const {importHistory,...hot}=state;store.put(outbox,'outbox');if(Array.isArray(importHistory)){hot.importHistoryCached=true;if(importHistory!==cachedHistoryReference)store.put(importHistory,'importHistory');}store.put(hot,'workspace');store.put(state.revision||0,'revision');};if(expectedOutbox){const q=store.get('outbox');q.onsuccess=()=>{if(JSON.stringify((q.result||[]).map(j=>j.id))!==JSON.stringify(expectedOutbox.map(j=>j.id))){conflict=true;tx.abort();}else save();};}else save();tx.oncomplete=()=>{if(Array.isArray(state.importHistory))cachedHistoryReference=state.importHistory;resolve({durable:true});};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(Error(conflict?'งานรอส่งเปลี่ยนจากอีกแท็บ กรุณาโหลดหน้าใหม่ก่อนบันทึก':tx.error?.message||'บันทึกงานออฟไลน์ไม่สำเร็จ'));});}
 export function deltaBase(s,delta){const base={settings:{}};for(const [key,d]of Object.entries(delta.collections||{})){const ids=new Set([...(d.remove||[]),...(d.upsert||[]).map(x=>x.id)]);base[key]=(s[key]||[]).filter(x=>ids.has(x.id)).map(clone);}for(const key of Object.keys(delta.values||{}))base[key]=key==='settings'?Object.fromEntries(Object.keys(delta.values.settings).map(k=>[k,s.settings?.[k]])):(s[key]===undefined?undefined:clone(s[key]));return base;}
@@ -711,13 +716,13 @@ const importCloud=(payload,revision,source)=>request('pn2_import_workspace',{pay
 const importChangesCloud=(changes,revision,source)=>request('pn2_import_changes',{changes,expected_revision:revision,source});
 const activityCloud=event=>request('pn2_record_activity',{event});
 const loadHighwayRegistryCloud=({province=null,query=null,includeInactive=false}={})=>request('pn2_highway_list_registry',{requested_province:province||null,requested_query:query||null,requested_include_inactive:Boolean(includeInactive)});
-const upsertHighwayRouteCloud=payload=>request('pn2_highway_upsert_route',{payload});
-const upsertHighwaySectionCloud=payload=>request('pn2_highway_upsert_control_section',{payload});
-const toggleHighwayActiveCloud=(entityKind,targetId,nextActive)=>request('pn2_highway_toggle_active',{entity_kind:entityKind,target_id:targetId,next_active:Boolean(nextActive)});
-const stageHighwayImportCloud=payload=>request('pn2_highway_stage_import',{payload});
+const upsertHighwayRouteCloud=payload=>pnRoadnetWrite(request,'pn2_highway_upsert_route',{payload});
+const upsertHighwaySectionCloud=payload=>pnRoadnetWrite(request,'pn2_highway_upsert_control_section',{payload});
+const toggleHighwayActiveCloud=(entityKind,targetId,nextActive)=>pnRoadnetWrite(request,'pn2_highway_toggle_active',{entity_kind:entityKind,target_id:targetId,next_active:Boolean(nextActive)});
+const stageHighwayImportCloud=payload=>pnRoadnetWrite(request,'pn2_highway_stage_import',{payload});
 const loadHighwayImportBatchCloud=(batchId=null)=>request('pn2_highway_list_import_batch',{requested_batch_id:batchId||null});
-const commitHighwayImportCloud=batchId=>request('pn2_highway_commit_import',{requested_batch_id:batchId});
-const discardHighwayImportCloud=batchId=>request('pn2_highway_discard_import',{requested_batch_id:batchId});
+const commitHighwayImportCloud=batchId=>pnRoadnetWrite(request,'pn2_highway_commit_import',{requested_batch_id:batchId});
+const discardHighwayImportCloud=batchId=>pnRoadnetWrite(request,'pn2_highway_discard_import',{requested_batch_id:batchId});
 const loadHighwaySegmentsCloud=({sectionId=null,kind='pavement',surveyYear=null}={})=>request('pn2_highway_list_segments',{requested_section_id:sectionId||null,requested_kind:kind||'pavement',requested_survey_year:surveyYear??null});
 return {loadP301ExportCloud,loadAssetHistoryCloud,loadHighwayRegistryCloud,upsertHighwayRouteCloud,upsertHighwaySectionCloud,toggleHighwayActiveCloud,stageHighwayImportCloud,loadHighwayImportBatchCloud,commitHighwayImportCloud,discardHighwayImportCloud,loadHighwaySegmentsCloud,config,setConfig,loadCloud,loadDetailCloud,loadFullCloud,loadActiveCloud,loadHistoryCloud,loadHistoryPageCloud,loadHistoryChangeCloud,loadBrandingCloud,patchCloud,saveCloud,saveEntryCloud,amendCloud,importCloud,importChangesCloud,activityCloud,disconnect};})();
 
@@ -6669,7 +6674,7 @@ PN_PAGES.highways = ctx => {
  const totalDbSections = vm.summaryCounts?.totalSectionCount ?? sections.length;
  const isLiveDbEmpty = !isSynthetic && !hs.loading && totalDbRoutes === 0 && totalDbSections === 0;
  const validTabs = ['search', 'routes', 'sections', 'pavement', 'row', 'import'];
- const activeTab = validTabs.includes(hs.tab) ? hs.tab : 'search';
+ const activeTab = validTabs.includes(hs.tab) && !(PN_ROADNET_READ_ONLY && hs.tab === 'import') ? hs.tab : 'search';
  const f = hs.filters || {};
  const activeProvince = f.province ?? cfg.defaultProvince ?? 'ปัตตานี';
  const imp = hs.importState || {};
@@ -6695,7 +6700,7 @@ PN_PAGES.highways = ctx => {
   ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · แสดงข้อมูลสำรองต่อเนื่อง</div>` : ''}
  `;
 
- const emptyReadyCardHTML = isLiveDbEmpty && activeTab !== 'import'
+ const emptyReadyCardHTML = !PN_ROADNET_READ_ONLY && isLiveDbEmpty && activeTab !== 'import'
   ? `
    <section class="card hw-empty-ready-card" aria-label="ฐานข้อมูลพร้อมนำเข้า">
     <div class="hw-empty-ready-copy">
@@ -6704,8 +6709,8 @@ PN_PAGES.highways = ctx => {
      <p class="sub">รองรับ Roadnet CSV, Shapefile (.zip), บัญชีผิวทาง และเขตทาง หรือสร้างสายทางหลวง/ตอนควบคุมใหม่โดยตรง</p>
     </div>
     <div class="hw-empty-ready-actions">
-     <button type="button" class="btn primary" data-hw-go-import="registry_bundle">ตรวจนำเข้า</button>
-     <button type="button" class="btn" data-hw-action="add-route">+ เพิ่มสายทางหลวง</button>
+     ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="registry_bundle">ตรวจนำเข้า</button>`}
+     ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-action="add-route">+ เพิ่มสายทางหลวง</button>`}
     </div>
    </section>
   `
@@ -6719,7 +6724,7 @@ PN_PAGES.highways = ctx => {
    <button type="button" role="tab" aria-selected="${activeTab === 'sections'}" class="${activeTab === 'sections' ? 'active' : ''}" data-hw-tab="sections">ตอนควบคุม <span class="hw-tab-count">${sections.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'pavement'}" class="${activeTab === 'pavement' ? 'active' : ''}" data-hw-tab="pavement">บัญชีผิวทาง <span class="hw-tab-count">${pavSegments.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'row'}" class="${activeTab === 'row' ? 'active' : ''}" data-hw-tab="row">เขตทาง <span class="hw-tab-count">${rowSegs.length}</span></button>
-   <button type="button" role="tab" aria-selected="${activeTab === 'import'}" class="${activeTab === 'import' ? 'active' : ''}" data-hw-tab="import">ตรวจนำเข้า ${imp.summary?.total ? `<span class="hw-tab-count">${imp.summary.total}</span>` : stagedCount ? `<span class="hw-tab-count">${stagedCount}</span>` : ''}</button>
+   ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" role="tab" aria-selected="${activeTab === 'import'}" class="${activeTab === 'import' ? 'active' : ''}" data-hw-tab="import">ตรวจนำเข้า ${imp.summary?.total ? `<span class="hw-tab-count">${imp.summary.total}</span>` : stagedCount ? `<span class="hw-tab-count">${stagedCount}</span>` : ''}</button>`}
   </div>
  `;
 
@@ -6867,7 +6872,7 @@ PN_PAGES.highways = ctx => {
      </select>
     </label>
     <div class="actions">
-     <button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>
+     ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
     </div>
    </div>
    <div class="table-scroll">
@@ -6893,8 +6898,8 @@ PN_PAGES.highways = ctx => {
        <td><span class="pill ${rt.isActive ? '' : 'danger'}">${rt.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>
        <td>
         <div class="row-actions">
-         <button type="button" class="btn hw-btn-sm" data-hw-edit-route="${hwEsc(rt.id)}">แก้ไข</button>
-         <button type="button" class="btn hw-btn-sm ${rt.isActive ? 'danger' : ''}" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive ? 'false' : 'true'}">${rt.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>
+         ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm" data-hw-edit-route="${hwEsc(rt.id)}">แก้ไข</button>`}
+         ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm ${rt.isActive ? 'danger' : ''}" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive ? 'false' : 'true'}">${rt.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
          <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="route:${hwEsc(rt.id)}">ดูประวัติ</button>
         </div>
        </td>
@@ -6938,7 +6943,7 @@ PN_PAGES.highways = ctx => {
       </select>
      </label>
      <div class="actions">
-      <button type="button" class="btn primary" data-hw-action="add-section">＋ เพิ่มตอนควบคุม</button>
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-section">＋ เพิ่มตอนควบคุม</button>`}
      </div>
     </div>
     <div class="table-scroll">
@@ -6967,8 +6972,8 @@ PN_PAGES.highways = ctx => {
         <td>
          <div class="row-actions">
           <button type="button" class="btn hw-btn-sm" data-hw-show-section-map="${hwEsc(sec.id)}">แสดงแนว</button>
-          <button type="button" class="btn hw-btn-sm" data-hw-edit-section="${hwEsc(sec.id)}">แก้ไข</button>
-          <button type="button" class="btn hw-btn-sm ${sec.isActive ? 'danger' : ''}" data-hw-toggle-active="section:${hwEsc(sec.id)}:${sec.isActive ? 'false' : 'true'}">${sec.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>
+          ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm" data-hw-edit-section="${hwEsc(sec.id)}">แก้ไข</button>`}
+          ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm ${sec.isActive ? 'danger' : ''}" data-hw-toggle-active="section:${hwEsc(sec.id)}:${sec.isActive ? 'false' : 'true'}">${sec.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
           <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
          </div>
         </td>
@@ -7030,9 +7035,9 @@ PN_PAGES.highways = ctx => {
      <button type="button" class="btn" data-hw-action="reset-pavement">ล้างตัวกรอง</button>
      <button type="button" class="btn" data-hw-action="focus-pavement-map" ${pavGeomCount ? '' : 'disabled'}>ซูมบนแผนที่</button>
      <div class="hw-export-group">
-      <button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV</button>
-      <button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>
-      <button type="button" class="btn primary" data-hw-go-import="pavement_xml">＋ นำเข้าผิวทาง</button>
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV</button>`}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="pavement_xml">＋ นำเข้าผิวทาง</button>`}
      </div>
     </div>
    </section>
@@ -7161,9 +7166,9 @@ PN_PAGES.highways = ctx => {
      <button type="button" class="btn" data-hw-action="reset-row">ล้างตัวกรอง</button>
      <button type="button" class="btn" data-hw-action="focus-row-map" ${rowGeomCount ? '' : 'disabled'}>ซูมบนแผนที่</button>
      <div class="hw-export-group">
-      <button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button>
-      <button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>
-      <button type="button" class="btn primary" data-hw-go-import="row_csv">＋ นำเข้าเขตทาง (CSV)</button>
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button>`}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="row_csv">＋ นำเข้าเขตทาง (CSV)</button>`}
      </div>
     </div>
    </section>
@@ -7762,8 +7767,9 @@ PN_PAGES.highways = ctx => {
  return header(
   'ทะเบียนทางหลวง',
   'ค้นหาสายทาง ตอนควบคุม บัญชีผิวทาง เขตทาง และแผนที่แนวเส้นทางหลวง',
-  '<button type="button" class="btn primary" data-hw-action="add-route" data-ref-visible="true">＋ เพิ่มสายทาง</button><button type="button" class="btn" data-hw-action="add-section" data-ref-visible="true">＋ เพิ่มตอนควบคุม</button><button type="button" class="btn" data-hw-action="refresh">รีเฟรชข้อมูล</button>'
+  (PN_ROADNET_READ_ONLY ? '' : '<button type="button" class="btn primary" data-hw-action="add-route" data-ref-visible="true">＋ เพิ่มสายทาง</button><button type="button" class="btn" data-hw-action="add-section" data-ref-visible="true">＋ เพิ่มตอนควบคุม</button>') + '<button type="button" class="btn" data-hw-action="refresh">รีเฟรชข้อมูล</button>'
  )
+  + (PN_ROADNET_READ_ONLY ? `<p class="sub" role="status">${PN_ROADNET_READ_ONLY_NOTICE}</p>` : '')
   + sourceNoticeHTML
   + kpiHTML
   + tabsHTML
@@ -8414,7 +8420,7 @@ async function loadHighwayPhase2Cloud(){
  const [pavRes,rowRes,batchRes]=await Promise.allSettled([
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'pavement'}):Promise.resolve(null),
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'row'}):Promise.resolve(null),
-  typeof cloud.loadHighwayImportBatchCloud==='function'?cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
+  !PN_ROADNET_READ_ONLY&&typeof cloud.loadHighwayImportBatchCloud==='function'?cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
  ]);
  if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments))highwayState.pavementSegments=pavRes.value.segments;
  if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=rowRes.value.segments;
@@ -8500,6 +8506,7 @@ function hwRowViewModel(){
  });
 }
 function openHighwayRouteDialog(routeId=''){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  ensureHighwayRegistrySeed();
  const routes=highwayState.registryData.routes||[];
  const existing=routeId?routes.find(r=>r.id===routeId):null;
@@ -8546,6 +8553,7 @@ function openHighwayRouteDialog(routeId=''){
  });
 }
 function openHighwaySectionDialog(sectionId=''){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  ensureHighwayRegistrySeed();
  const routes=highwayState.registryData.routes||[];
  const sections=highwayState.registryData.sections||[];
@@ -8605,6 +8613,7 @@ function openHighwaySectionDialog(sectionId=''){
  $('#modal').style.width='920px';
 }
 function toggleHighwayActiveRecord(entityKind,targetId,nextActive){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  ensureHighwayRegistrySeed();
  const isRoute=entityKind==='route';
  const list=isRoute?(highwayState.registryData.routes||[]):(highwayState.registryData.sections||[]);
@@ -8902,6 +8911,7 @@ function hwLocalDiscardBatch(batchId){
  return {batch};
 }
 async function stageCurrentHighwayImport(){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  if(!imp.summary?.canStage)throw Error('กรุณาเลือกไฟล์ที่ผ่านการตรวจโครงสร้างก่อนพักข้อมูล');
  const payload={
@@ -8936,6 +8946,7 @@ async function stageCurrentHighwayImport(){
  }
 }
 async function commitRegistryBundleImport(){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  const merged=imp.bundleMerged;
  if(!merged)throw Error('กรุณาเลือกไฟล์ Roadnet CSV และ/หรือ Shapefile .zip ก่อนนำเข้า');
@@ -9049,6 +9060,7 @@ async function commitRegistryBundleImport(){
  }
 }
 async function commitHighwayImportBatch(batchId){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  imp.busy=true;imp.error='';render();
  try{
@@ -9072,6 +9084,7 @@ async function commitHighwayImportBatch(batchId){
  }
 }
 async function discardHighwayImportBatch(batchId){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  imp.busy=true;imp.error='';render();
  try{
@@ -9089,6 +9102,7 @@ async function discardHighwayImportBatch(batchId){
  }
 }
 async function openHighwayImportBatch(batchId){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  imp.busy=true;imp.error='';render();
  try{
@@ -9119,6 +9133,7 @@ async function openHighwayImportBatch(batchId){
  }
 }
 function exportHighwaySegments(target){
+ if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  let rows=[];
  let baseName='highway-segments';
  if(target.startsWith('pavement-')){
@@ -9155,7 +9170,7 @@ function bindHighways(){
  if(!highwayState.loaded&&!highwayState.loading&&cloudMode&&navigator.onLine)void loadHighwayRegistry();
 
  $$('[data-hw-tab]').forEach(btn=>btn.onclick=()=>{
-  if(btn.disabled)return;
+  if(btn.disabled||(PN_ROADNET_READ_ONLY&&btn.dataset.hwTab==='import'))return;
   highwayState.tab=btn.dataset.hwTab;
   render();
  });
@@ -9174,7 +9189,8 @@ function bindHighways(){
   render();
  });
  $$('[data-hw-export]').forEach(btn=>btn.onclick=()=>exportHighwaySegments(btn.dataset.hwExport));
- $$('[data-hw-go-import]').forEach(btn=>btn.onclick=()=>{
+ $('[data-hw-go-import]').forEach(btn=>btn.onclick=()=>{
+  if(PN_ROADNET_READ_ONLY)return;
   highwayState.importState.kind=btn.dataset.hwGoImport||'pavement_xml';
   highwayState.importState.defaultSectionId='';
   highwayState.tab='import';
