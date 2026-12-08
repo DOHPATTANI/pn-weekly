@@ -1479,6 +1479,13 @@ export const SEGMENT_EXPORT_COLUMNS = Object.freeze([
  'legal_reference', 'name'
 ]);
 
+const _hwiPavementCsvColumns = Object.freeze([
+ ...SEGMENT_EXPORT_COLUMNS,
+ 'section_name', 'distance_km', 'two_lane_distance_km', 'lanes_total', 'lanes_left', 'lanes_right',
+ 'median_type', 'median_width_m', 'eq', 'mission', 'road_type', 'road_form',
+ 'tambon_name', 'amphoe_name', 'province_name', 'source_status', 'note'
+]);
+
 function _hwiRowToExportRecord(r) {
  const kmStartM = _hwiPick(r, 'km_start_m', 'kmStartM');
  const kmEndM = _hwiPick(r, 'km_end_m', 'kmEndM');
@@ -1510,14 +1517,17 @@ function _hwiRowToExportRecord(r) {
 }
 
 /** Build UTF-8 BOM CSV of segments with 0+000 KM format and formula-injection neutralization.
- * @param {Array<object>} rows Normalized or DB segment rows.
+ * @param {Array<object>} rows Normalized or DB segment rows, or an inventory pavement view.
+ * @param {{pavement?: boolean}} options Use the richer pavement inventory export profile.
  * @returns {string} CSV text starting with UTF-8 BOM.
  */
-export function buildSegmentsCsv(rows) {
- const lines = [SEGMENT_EXPORT_COLUMNS.join(',')];
+export function buildSegmentsCsv(rows, { pavement = false } = {}) {
+ const columns = pavement ? _hwiPavementCsvColumns : SEGMENT_EXPORT_COLUMNS;
+ const lines = [columns.join(',')];
  for (const r of rows || []) {
   const rec = _hwiRowToExportRecord(r);
-  lines.push(SEGMENT_EXPORT_COLUMNS.map(c => _hwiCsvCell(rec[c])).join(','));
+  const metadata = pavement ? r?.pavementCsv : null;
+  lines.push(columns.map(c => _hwiCsvCell(metadata && Object.hasOwn(metadata, c) ? metadata[c] : rec[c])).join(','));
  }
  return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
