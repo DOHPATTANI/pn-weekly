@@ -2999,6 +2999,49 @@ globalThis.__PN_HIGHWAY_RULES__ = Object.freeze({
  unlinkReversibleSection
 });
 
+
+// Read-only construction layer: only draw ranges whose endpoints are proven by the registry.
+export function selectConstructionMapOverlays({records = [], year, funding, registry = {}, projectKm = null} = {}) {
+ const overlays = [], unresolved = [], seen = new Set();
+ if (!Number.isInteger(Number(year)) || Number(year) <= 0 || !funding || typeof projectKm !== 'function') return {overlays, unresolved};
+ const routes = Array.isArray(registry.routes) ? registry.routes : [];
+ const sections = Array.isArray(registry.sections) ? registry.sections : [];
+ const bySection = new Map(sections.map(section => [String(section?.id ?? ''), section]));
+ for (const record of records) {
+  if (!record?.id || !record.contract || record.deletedAt || Number(record.year) !== Number(year) ||
+      (record.funding || 'DOH') !== funding) continue;
+  for (const segment of record.segments || []) {
+   const report = reason => unresolved.push({id: record.id, contract: record.contract, reason});
+   const a = projectKm(segment?.kmStart), b = projectKm(segment?.kmEnd);
+   if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) { report('missing-range'); continue; }
+   // Related segments often travel against increasing km, so preserve the recorded labels but compare a normalized interval.
+   const start = Math.min(a,b), end = Math.max(a,b);
+   const declared = normalizeHighwayCodeInput(segment.highwaySectionId);
+   const match = suggestControlSectionsForSegment({routeNumber: segment.routeNumber, controlSection: segment.controlSection}, routes, sections);
+   const linkedCandidates = declared ? match.candidates.filter(c => c.sectionId === declared) : match.candidates;
+   if (linkedCandidates.length !== 1) { report(linkedCandidates.length ? 'ambiguous-section' : 'missing-section'); continue; }
+   const candidate = linkedCandidates[0];
+   if (segment.highwayRouteId && String(segment.highwayRouteId) !== candidate.routeId) { report('stale-link'); continue; }
+   if (candidate.kmStartM === null || candidate.kmEndM === null ||
+       start < candidate.kmStartM || end > candidate.kmEndM) { report('outside-section'); continue; }
+   // Official end stations are enough only for the full section. Partial sections need verified intermediate station coordinates.
+   if (start !== candidate.kmStartM || end !== candidate.kmEndM) { report('station-calibration-required'); continue; }
+   const section = bySection.get(candidate.sectionId);
+   if (!section || (section.sourceSystem ?? section.source_system) === 'synthetic_phase1_sample') { report('no-reference-geometry'); continue; }
+   const reference = validateGeoJsonLineGeometry(section.referenceGeom ?? section.reference_geom);
+   if (!reference.valid || !reference.hasGeometry) { report('no-reference-geometry'); continue; }
+   const key = JSON.stringify([record.id, candidate.sectionId, start, end]);
+   if (seen.has(key)) continue;
+   seen.add(key);
+   overlays.push({
+    id: key, projectId: record.id, referenceSectionId: candidate.sectionId, contract: String(record.contract), title: String(record.title || ''),
+    year: Number(year), funding, routeCode: candidate.routeCode, sectionCode: candidate.sectionCode,
+    kmStartLabel: formatKmPlusFromMetres(a), kmEndLabel: formatKmPlusFromMetres(b), referenceGeom: reference.geom
+   });
+  }
+ }
+ return {overlays, unresolved};
+}
 // Pure Phase 2 Highway segment import: configurable field mapping, RFC4180 CSV parser,
 // DOMParser-free minimal GML tokenizer, row normalization against a section registry,
 // batch summary, SHA-256 hashing, and CSV/GeoJSON exports.
@@ -6045,7 +6088,8 @@ export function mountHighwayMap(container, options = {}) {
   features = [],
   selectedSectionId = null,
   onSelectSection = null,
-  fallbackContainer = null
+  fallbackContainer = null,
+  constructionOverlays = []
  } = options;
 
  const handle = {
@@ -6058,6 +6102,8 @@ export function mountHighwayMap(container, options = {}) {
   currentMode: null,
   layerMode,
   overlays: [],
+  constructionOverlays,
+  constructionPopup: null,
   features: Array.isArray(features) ? features : [],
   selectedSectionId,
   onSelectSection,
@@ -6108,6 +6154,18 @@ export function mountHighwayMap(container, options = {}) {
      map.zoom?.(Number(handle.zoom) || 10, true);
     } catch {}
     map.Event?.bind?.('overlayClick', ov => {
+     if (ov?._constructionCard) {
+      if (!longdo.Popup) return;
+      const { position, title, detail } = ov._constructionCard;
+      if (handle.constructionPopup) {
+       map.Overlays.remove(handle.constructionPopup);
+       handle.overlays = handle.overlays.filter(item => item !== handle.constructionPopup);
+      }
+      handle.constructionPopup = new longdo.Popup(position, { title, detail });
+      map.Overlays.add(handle.constructionPopup);
+      handle.overlays.push(handle.constructionPopup);
+      return;
+     }
      const id = ov?._sectionId;
      if (id && typeof handle.onSelectSection === 'function') {
       handle.onSelectSection(id);
@@ -6195,6 +6253,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
   }
  } catch {}
  handle.overlays = [];
+ handle.constructionPopup = null;
 
  const activeMode = handle.layerMode || 'sections';
  const pinBgDefault = resolveMapTokenColor(handle.container, '--primary', '#0f766e');
@@ -6253,6 +6312,32 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
     endMarker._sectionId = item.id;
     handle.map.Overlays.add(endMarker);
     handle.overlays.push(endMarker);
+   }
+  }
+ }
+
+ if (activeMode === 'sections' && handle.constructionOverlays.length) {
+  const visibleSectionIds = new Set(withGeom.map(feature => String(feature.id)));
+  const constructionColor = resolveMapTokenColor(handle.container, '--warn', '#b45309');
+  for (const work of handle.constructionOverlays) {
+   if (!visibleSectionIds.has(work.referenceSectionId)) continue;
+   const card = document.createElement('div');
+   for (const line of [
+    work.title,
+    `ทล. ${work.routeCode} ตอน ${work.sectionCode} · กม. ${work.kmStartLabel} ถึง ${work.kmEndLabel}`,
+    `ปีงบประมาณ ${work.year} · ${work.fundingLabel}`
+   ]) if (line) {
+    const row = document.createElement('p');
+    row.textContent = line;
+    card.append(row);
+   }
+   const label = document.createElement('span');
+   label.textContent = `พื้นที่ก่อสร้าง · ${work.contract}`;
+   for (const pts of geojsonToLongdoLines(work.referenceGeom)) {
+    const workLine = new longdo.Polyline(pts, {lineWidth: 7, lineColor: constructionColor, lineStyle: longdo.LineStyle?.Dashed ?? longdo.LineStyle?.Solid});
+    workLine._constructionCard = { position: pts[Math.floor(pts.length / 2)], title: label.innerHTML, detail: card.outerHTML };
+    handle.map.Overlays.add(workLine);
+    handle.overlays.push(workLine);
    }
   }
  }
@@ -6841,6 +6926,8 @@ PN_PAGES.highways = ctx => {
     <div class="hw-pane-head">
      <div>
       <h2>แผนที่แนวเส้นทางหลวง</h2>
+      ${typeof location !== 'undefined' && new URLSearchParams(location.search).get('construction-preview') === '1'
+       ? '<p class="sub" data-hw-construction-scope aria-live="polite">พื้นที่ก่อสร้างตามปีและแหล่งงบที่เลือก</p>' : ''}
       <p class="sub">${selectedSection ? `ทล. ${hwEsc(selectedSection.routeCode)} ตอน ${hwEsc(selectedSection.sectionCode)} · ${hwEsc(selectedSection.sectionName)} (${hwEsc(selectedSection.kmStartLabel)} – ${hwEsc(selectedSection.kmEndLabel)})` : 'เลือกตอนควบคุมจากตารางเพื่อซูมแนวเส้น'}</p>
      </div>
      <div class="actions">
@@ -9508,6 +9595,14 @@ function bindHighways(){
    mapCfg=vm.config;features=vm.mapFeatures;selectedId=highwayState.selectedSectionId;layerMode='sections';
    onSelect=id=>{highwayState.selectedSectionId=id;render();};
   }
+  const scopeNotice = $('[data-hw-construction-scope]');
+  const showConstruction = layerMode === 'sections' && Boolean(scopeNotice) && !highwayState.isSyntheticFallback;
+  const layer = showConstruction ? selectConstructionMapOverlays({
+   records: state.contractRegistry || [], year, funding, registry: highwayState.registryData, projectKm: kmMetres
+  }) : {overlays: [], unresolved: []};
+  const fundingLabel = showConstruction ? fundingName(state, funding) : '';
+  if (scopeNotice && showConstruction) scopeNotice.textContent =
+   `พื้นที่ก่อสร้าง · ปี ${year} · ${fundingLabel}: ${layer.overlays.length} ช่วงตรงตามแนวอ้างอิง · ${layer.unresolved.length} ช่วงยังไม่วาด`;
   destroyHighwayMap(highwayMapHandle);
   highwayMapHandle=mountHighwayMap(mapEl,{
    apiKey:mapCfg.features?.longdoMap===false?'':mapCfg.longdoApiKey,
@@ -9517,6 +9612,7 @@ function bindHighways(){
    features,
    selectedSectionId:selectedId,
    fallbackContainer:$('#hw-longdo-fallback'),
+   constructionOverlays: layer.overlays.map(work => ({...work, fundingLabel})),
    onSelectSection:onSelect
   });
  }
