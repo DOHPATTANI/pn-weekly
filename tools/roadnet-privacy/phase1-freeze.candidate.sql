@@ -29,9 +29,9 @@ as $status$
     ('public.pn2_highway_list_registry(text,text,boolean)','e7df0e3bd7ca981e950ba67d7feb484d'),
     ('public.pn2_highway_list_import_batch(text)','eeff9d916aa178e085bc0d6b578059f4'),
     ('public.pn2_highway_list_segments(text,text,integer)','1872f0bd2bf5fa8d075d103f0a8dc351')),
-  private_helpers(sig) as (values
-    ('pn_roadnet_private.pn2_highway_list_registry(text,text,boolean)'),
-    ('pn_roadnet_private.pn2_highway_list_segments(text,text,integer)')),
+  private_helpers(fn, args) as (values
+    ('pn2_highway_list_registry','text, text, boolean'),
+    ('pn2_highway_list_segments','text, text, integer')),
   registry as (
     select
       (select bool_and(has_function_privilege(role_oid,to_regprocedure(sig),'EXECUTE') is false)
@@ -63,8 +63,10 @@ as $status$
         has_schema_privilege(role_oid,to_regnamespace('pn_roadnet_private'),'USAGE') is false)
         from shared)
       and (select bool_and(
-        has_function_privilege(role_oid,to_regprocedure(sig),'EXECUTE') is false)
-        from shared cross join private_helpers) as ready
+        has_function_privilege(role_oid,p.oid,'EXECUTE') is false)
+        from shared cross join private_helpers h
+        left join pg_proc p on p.pronamespace=to_regnamespace('pn_roadnet_private')
+          and p.proname=h.fn and oidvectortypes(p.proargtypes)=h.args) as ready
   )
   select jsonb_build_object('contract_version',1,
     'registry_writes_blocked',registry.ready,
