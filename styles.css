@@ -7589,3 +7589,82 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  body.highways-shell { background: #fff !important; color: #000 !important; padding: 0 !important; }
  .highways-shell main, #app.highways-ui { margin: 0 !important; padding: 0 !important; }
 }
+
+ /* Status cards: a common reading order, scoped to the three approved pages. */
+ #app.highways-ui:is([data-screen="dashboard"], [data-screen="highways"], [data-screen="assetHistory"])
+ :is(.dash-kpis > .dash-v25-kpi-card, .hw-kpi-grid > .v282-kpi, .ah-kpi-grid > .ah-kpi) {
+  min-width: 0;
+  min-height: 116px !important;
+  padding: clamp(12px, 1.2vw, 16px) !important;
+  border-radius: 15px !important;
+  gap: 5px !important;
+  text-align: start !important;
+ }
+ #app.highways-ui:is([data-screen="dashboard"], [data-screen="highways"]) :is(.dash-kpis, .hw-kpi-grid) .v282-kpi-copy {
+  align-items: flex-start;
+  text-align: start;
+  gap: 5px;
+ }
+ #app.highways-ui[data-screen="dashboard"] .dash-kpis > .dash-v25-kpi-card {
+  grid-template-columns: minmax(0, 1fr) clamp(44px, 4.2vw, 60px) !important;
+  align-items: start !important;
+  gap: 8px !important;
+ }
+ #app.highways-ui[data-screen="dashboard"] .dash-kpis .v282-kpi-copy { grid-area: 1 / 1; }
+ #app.highways-ui[data-screen="dashboard"] .dash-kpis .v282-ring {
+  grid-area: 1 / 2;
+  width: 100% !important;
+  height: auto !important;
+  max-width: 60px;
+  justify-self: end;
+ }
+ #app.highways-ui[data-screen="dashboard"] .dash-kpis .dash-kpi-spark .mini-sparkline {
+  max-width: 100%;
+  margin-inline-start: 0;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-kpi-grid > .v282-kpi {
+  display: grid;
+  align-content: start;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-kpi-grid .v282-top-accent { display: none; }
+ #app.highways-ui:is([data-screen="dashboard"], [data-screen="highways"], [data-screen="assetHistory"])
+ :is(.dash-kpis .v282-kpi-copy, .hw-kpi-grid .v282-kpi-copy, .ah-kpi-grid .ah-kpi) :is(h3, .ah-kpi-label) {
+  color: var(--text-secondary) !important;
+  font-size: 13px !important;
+  font-weight: 600;
+  line-height: 1.4;
+ }
+ #app.highways-ui:is([data-screen="dashboard"], [data-screen="highways"], [data-screen="assetHistory"])
+ :is(.dash-kpis .v282-kpi-copy, .hw-kpi-grid .v282-kpi-copy, .ah-kpi-grid .ah-kpi) :is(.v, .ah-kpi-val) {
+  font-size: clamp(19px, 1.8vw, 25px) !important;
+  font-weight: 700;
+  line-height: 1.25 !important;
+  font-variant-numeric: tabular-nums;
+ }
+ #app.highways-ui:is([data-screen="dashboard"], [data-screen="highways"], [data-screen="assetHistory"])
+ :is(.dash-kpis .v282-kpi-copy, .hw-kpi-grid .v282-kpi-copy, .ah-kpi-grid .ah-kpi) :is(.s, .ah-kpi-sub, .premium-link) {
+  font-size: 12px !important;
+  line-height: 1.4;
+ }
+ #app.highways-ui:is([data-screen="dashboard"], [data-screen="highways"], [data-screen="assetHistory"])
+ :is(.dash-kpis .v282-kpi-copy, .hw-kpi-grid .v282-kpi-copy, .ah-kpi-grid .ah-kpi)
+ :is(h3, .v, .s, .premium-link, .ah-kpi-label, .ah-kpi-val, .ah-kpi-sub) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+ }
+ @media (max-width: 640px) {
+  #app.highways-ui[data-screen="dashboard"] .dash-kpis > .dash-v25-kpi-card {
+   grid-template-columns: minmax(0, 1fr) !important;
+   grid-template-rows: 1fr auto;
+  }
+  #app.highways-ui[data-screen="dashboard"] .dash-kpis .v282-ring {
+   grid-area: 2 / 1;
+   max-width: 42px;
+  }
+ }
+ @media (max-width: 359px) {
+  #app.highways-ui:is([data-screen="dashboard"], [data-screen="highways"], [data-screen="assetHistory"])
+  :is(.dash-kpis.v282-kpi-grid, .hw-kpi-grid, .ah-kpi-grid) { grid-template-columns: minmax(0, 1fr) !important; }
+ }
