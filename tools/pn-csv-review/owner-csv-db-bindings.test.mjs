@@ -2,6 +2,7 @@ import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {createOwnerCsvIntake} from './owner-csv-intake.mjs';
 import {createPnCsvDbBindings} from './owner-csv-db-bindings.mjs';
+import {renderCsvReviewPanel} from './csv-review-panel.mjs';
 import {makeCsvReviewSession} from './csv-review-session.mjs';
 const {PGlite}=await import(process.env.PGLITE_ENTRY||'@electric-sql/pglite');
 const db=new PGlite();
@@ -43,6 +44,31 @@ try{
  assert.equal(pavement.canConfirm,true,JSON.stringify(pavement));
  assert.deepEqual(await session.confirm(pavement.id),{status:'saved',committed:1});
  assert.equal((await db.query('select width_m::float8 n from doh_highway_pavement_segments')).rows[0].n,11.25);
+ const rowCsv='กม. เริ่มต้น,กม. สิ้นสุด,ความกว้างเขตทางซ้าย,ความกว้างเขตทางขวา,สถานะ\n71+100,71+200,8,12,ตัวอย่าง';
+ const extended=await session.preview({kind:'row',sectionId:'s',fileName:'extended.csv',csv:rowCsv});
+ assert.deepEqual(extended.review.omittedColumns,[{header:'สถานะ',rowNumbers:[1],availability:'ยังไม่มีช่องกรอกในทะเบียน'}]);
+ assert.equal(extended.canConfirm,true);
+ const panel=renderCsvReviewPanel({rows:extended.review.rows,omittedColumns:extended.review.omittedColumns,allowConfirm:true});
+ assert.ok(panel.indexOf('สถานะ')<panel.indexOf('ยืนยันและบันทึก'));
+ assert.deepEqual(await session.confirm(extended.id),{status:'saved',committed:1});
+ const repeated=await session.preview({kind:'row',sectionId:'s',csv:rowCsv});
+ assert.equal(repeated.canConfirm,false);
+ assert.equal(repeated.review.rows[0].status,'unchanged');
+
+ const extendedPav='เริ่ม,สิ้นสุด,ผิว,ช่องซ้าย,ช่องขวา,<script>\n70+000,70+100,CONC,2,2,ไม่เก็บ\n71+100,71+200,AC,1,2,ไม่เก็บ';
+ const pavementNotice=await session.preview({kind:'pavement',sectionId:'s',surveyYear:2569,csv:extendedPav});
+ assert.equal(pavementNotice.review.omittedColumns.length,3);
+ assert.equal(pavementNotice.review.blankWidthCount,1);
+ const html=renderCsvReviewPanel({rows:pavementNotice.review.rows,omittedColumns:pavementNotice.review.omittedColumns,blankWidthCount:1,allowConfirm:true});
+ assert.match(html,/&lt;script&gt;/);
+ assert.doesNotMatch(html,/<script>/);
+ assert.deepEqual(await session.confirm(pavementNotice.id),{status:'saved',committed:2});
+ assert.equal((await db.query('select width_m::float8 n from doh_highway_pavement_segments where km_start_m=70000')).rows[0].n,11.25);
+ assert.equal((await db.query('select width_m from doh_highway_pavement_segments where km_start_m=71100')).rows[0].width_m,null);
+ const unsupportedPrecision=await session.preview({kind:'pavement',sectionId:'s',surveyYear:2570,
+  csv:'เริ่ม,สิ้นสุด,ผิว,ความกว้าง\n71+100,71+200,AC,11.259'});
+ assert.ok(unsupportedPrecision.review.rows.some(r=>r.status==='conflict'));
+ assert.equal(unsupportedPrecision.canConfirm,false);
  assert.deepEqual(await request('review',{kind:'registry',csv},false),{code:'not_authorized'});
  console.log('PASS original parser→owner HTTP→review→real isolated DB: all three CSV types, unchanged skip, stale popup reapproval, unauthorized blocked');
 }finally{await db.close();}
