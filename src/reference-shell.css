@@ -3074,6 +3074,8 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   text-align: right !important;
  }
  #app.highways-ui[data-screen="weekly"] .weekly-bento-card { align-items: flex-end !important; }
+ /* The new gradient supplies the accent; retire the old negative-margin stripe. */
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card::before { content: none; }
  #app.highways-ui[data-screen="weekly"] .weekly-bento-card .bento-top { justify-content: flex-end; }
  #app.highways-ui[data-screen="weekly"] .weekly-bento-card .bento-progress-track { margin-inline-start: auto; }
  #app.highways-ui[data-screen="weekly"] .weekly-dates-action > svg { flex: none; }

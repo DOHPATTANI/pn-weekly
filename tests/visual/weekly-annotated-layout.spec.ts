@@ -81,6 +81,7 @@ for (const mode of ['light', 'dark']) {
   expect(await dock.evaluate(node => node.previousElementSibling?.matches('[data-reference-metrics="weekly"]'))).toBe(true);
   const stages = page.locator('.weekly-bento-card');
   await expect(stages).toHaveCount(6);
+  expect(await stages.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth))).toBe(true);
   const rightInsets = await stages.evaluateAll(nodes => nodes.map(node =>
    Math.round(node.getBoundingClientRect().right - node.querySelector('.bento-number')!.getBoundingClientRect().right)));
   expect(rightInsets.every(inset => inset >= 0 && inset < 30), rightInsets.join(', ')).toBe(true);
