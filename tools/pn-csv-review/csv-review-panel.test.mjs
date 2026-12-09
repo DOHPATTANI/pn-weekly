@@ -24,3 +24,9 @@ test('escapes every uploaded/record value and preserves 0',()=>{
  const t=render({rows:[{status:'changed',label:'<img>',changes:[{label:'<script>',before:0,after:'<img src=x onerror=x>'}]},{status:'conflict',label:'"<',reason:'<iframe>'}]});
  assert.match(t,/<td>0<\/td>/);assert.match(t,/&lt;script&gt;/);assert.doesNotMatch(t,/<img|<script|<iframe/);
 });
+test('refreshed popup keeps confirmation available with latest old and new values',()=>{
+ const t=render({rows:cases,allowConfirm:true,showUpdatedPopup:true});
+ assert.match(t,/ล่าสุดเทียบกับ CSV/);
+ assert.match(t,/<td>7<\/td><td>8<\/td>/);
+ assert.doesNotMatch(t,/confirm-csv-review" disabled/);
+});

@@ -28,3 +28,33 @@ test('both diff formats retain explicit null, zero, and blockers',()=>{
  const p=mapCsvDiffForReview('row',{rows:[{status:'new',changes:[{field:'x',old:null,new:7}]}]});
  assert.equal(p[0].changes[0].after,7);
 });
+test('stale confirmation retains original CSV, reloads popup, and writes only after renewed confirmation',async()=>{
+ const calls=[],requests=[];
+ const s=makeCsvReviewSession({getReview:async x=>{
+  requests.push(x);
+  return {reviewToken:requests.length===1?'first':'updated',rows:[{status:'changed',changes:[{before:requests.length,after:3}]}]};
+ },commitReview:async x=>{calls.push(x.reviewToken);return x.reviewToken==='first'?{status:'stale'}:{status:'saved'};}});
+ const source={file:'same.csv',bytes:[1,2]};
+ const first=await s.preview(source);
+ source.bytes[0]=999;
+ const again=await s.confirm(first.id);
+ assert.equal(again.status,'needs_confirmation');
+ assert.equal(again.showUpdatedPopup,true);
+ assert.equal(again.canConfirm,true);
+ assert.deepEqual(again.review.rows[0].changes,[{before:2,after:3}]);
+ assert.deepEqual(requests,[{file:'same.csv',bytes:[1,2]},{file:'same.csv',bytes:[1,2]}]);
+ assert.deepEqual(calls,['first']);
+ await assert.rejects(()=>s.confirm(first.id));
+ assert.deepEqual(await s.confirm(again.id),{status:'saved'});
+ assert.deepEqual(calls,['first','updated']);
+});
+test('a newer file selected while stale response is pending is not replaced',async()=>{
+ let finish;
+ const s=makeCsvReviewSession({getReview:async x=>({reviewToken:x,rows:[{status:'new'}]}),commitReview:()=>new Promise(r=>finish=r)});
+ const a=await s.preview('a');
+ const pending=s.confirm(a.id);
+ const b=await s.preview('b');
+ finish({status:'stale'});
+ assert.equal(await pending,null);
+ assert.equal(b.review.reviewToken,'b');
+});

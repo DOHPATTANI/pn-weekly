@@ -23,20 +23,22 @@ export function mapCsvDiffForReview(target, result) {
 }
 export function makeCsvReviewSession({ getReview, commitReview }) {
  let current=null,seq=0;
+ async function loadReview(request, refresh=false){
+  current=null;
+  const ticket=++seq;
+  const frozenRequest=structuredClone(request);
+  const next=await getReview(structuredClone(frozenRequest));
+  if(ticket!==seq)return null;
+  if(!next||!Array.isArray(next.rows))throw Error('ไม่พบผลตรวจไฟล์');
+  const locked=structuredClone(next);
+  current={id:ticket,data:locked,request:frozenRequest,submitting:false};
+  return { id:ticket, review:structuredClone(locked), showUpdatedPopup:refresh,
+   canConfirm:typeof commitReview==='function'&&typeof locked.reviewToken==='string'&&locked.reviewToken.length>0&&
+    !locked.rows.some(r=>r.status==='conflict')&&locked.rows.some(r=>r.status==='new'||r.status==='changed') };
+ }
  return {
   clear(){seq++;current=null;},
-  async preview(request){
-   current=null;
-   const ticket=++seq;
-   const next=await getReview(request);
-   if(ticket!==seq)return null;
-   if(!next||!Array.isArray(next.rows))throw Error('ไม่พบผลตรวจไฟล์');
-   const locked=structuredClone(next);
-   current={id:ticket,data:locked,submitting:false};
-   return { id:ticket, review:structuredClone(locked), canConfirm:typeof commitReview==='function'&&
-    typeof locked.reviewToken==='string'&&locked.reviewToken.length>0&&!locked.rows.some(r=>r.status==='conflict')&&
-    locked.rows.some(r=>r.status==='new'||r.status==='changed') };
-  },
+  preview(request){return loadReview(request);},
   async confirm(id){
    const x=current;
    if(!x||x.id!==id||x.submitting||typeof commitReview!=='function'||!x.data.reviewToken||
@@ -44,9 +46,17 @@ export function makeCsvReviewSession({ getReview, commitReview }) {
     throw Error('กรุณาตรวจไฟล์ล่าสุดก่อนยืนยัน');
    x.submitting=true;
    try{
-    // Never send mutated client row data. A future authorized writer must honor
-    // the server-issued token, resolve exact staged plan and reject stale data.
-    return await commitReview({reviewToken:x.data.reviewToken});
+    // Stale is a structured result from the trusted writer, never an arbitrary error.
+    const reply=await commitReview({reviewToken:x.data.reviewToken});
+    if(reply?.status==='stale'){
+     // Keep the selected CSV, show fresh values, and let the owner decide.
+     // Never resubmit or reopen an obsolete popup after clear/new file.
+     if(current!==x)return null;
+     const preview=await loadReview(x.request,true);
+     if(!preview)return null;
+     return {status:'needs_confirmation',...preview};
+    }
+    return reply;
    }finally{
     if(current===x){current=null;seq++;}
    }
