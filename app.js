@@ -8147,6 +8147,197 @@ const thaiDateLocale=(()=>{if(typeof document==='undefined')return {};const modu
 })));
 ;return module.exports;})();
 async function initializeUI(){
+const escapeCsvReview = value => String(value).replace(/[&<>"']/g, ch => ({
+ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+})[ch]);
+const formatCsvReviewValue = value => value == null || value === '' ? 'ไม่ระบุ' :
+ Array.isArray(value) ? value.map(formatCsvReviewValue).join(', ') :
+ typeof value === 'object' ? JSON.stringify(value) : String(value);
+const formatCell = value => escapeCsvReview(formatCsvReviewValue(value));
+
+function renderCsvReviewPanel({ rows, allowConfirm = false, stale = false, showUpdatedPopup = false }) {
+ const groups = { new:[], changed:[], unchanged:[], conflict:[] };
+ for (const row of rows) {
+  if (!Object.hasOwn(groups,row.status)) throw Error('สถานะการตรวจไฟล์ไม่ถูกต้อง');
+  groups[row.status].push(row);
+ }
+ const ready = allowConfirm && !stale && !groups.conflict.length && !!(groups.new.length + groups.changed.length);
+ const statuses = ['เพิ่มใหม่','เปลี่ยน','เหมือนเดิม (ข้าม)','ขัดกัน'];
+ const diffRows = ['new','changed'].flatMap(status => groups[status].flatMap(row =>
+  (row.changes?.length ? row.changes : [{label:'ข้อมูลใหม่',before:null,after:row.summary}]).map(change =>
+   `<tr><td>${formatCell(row.label)}</td><td>${formatCell(change.label||change.field)}</td><td>${formatCell(change.before)}</td><td>${formatCell(change.after)}</td></tr>`
+  )
+ )).join('');
+ const errors = groups.conflict.map(r => `<li>${formatCell(r.label)}: ${formatCell(r.reason)}</li>`).join('');
+ return `<section class="card hw-import-card" aria-label="ตรวจข้อมูลก่อนนำเข้า CSV">
+  <h2>ตรวจข้อมูลก่อนนำเข้า CSV</h2>
+  <p role="status">ยังไม่ได้บันทึกข้อมูล • ${Object.values(groups).map((group, i) => `${statuses[i]} ${group.length}`).join(' · ')}</p>
+  ${stale ? '<p role="alert">กำลังตรวจข้อมูลล่าสุด ยังไม่ได้บันทึก</p>' : showUpdatedPopup ? '<p role="alert">ข้อมูลในทะเบียนเปลี่ยนตั้งแต่รอบก่อน ด้านล่างคือค่าล่าสุดเทียบกับ CSV หากต้องการใช้ค่าจาก CSV ให้กดยืนยันและบันทึก</p>' : ''}
+  ${errors ? `<div role="alert"><strong>พบช่วงที่ต้องตรวจ ไม่สามารถยืนยันชุดนี้</strong><ul>${errors}</ul></div>` : ''}
+  ${diffRows ? `<div class="hw-table-scroll"><table aria-label="รายการข้อมูลเดิมและข้อมูลจาก CSV"><thead><tr><th scope="col">รายการ</th><th scope="col">ช่องข้อมูล</th><th scope="col">ค่าเดิม</th><th scope="col">ค่าใหม่</th></tr></thead><tbody>${diffRows}</tbody></table></div>` : ''}
+  <button type="button" class="btn primary" data-hw-action="confirm-csv-review"${ready?'':' disabled'}>ยืนยันและบันทึก</button>
+ </section>`;
+}
+
+// Browser-side review state only. The writer still has to recheck authorization
+// and apply the exact reviewed changes transactionally in the database.
+function mapCsvDiffForReview(target, result) {
+ const phase1=target==='registry';
+ const stateMap={added:'new',new:'new',changed:'changed',unchanged:'unchanged',protected:'conflict',conflict:'conflict'};
+ const rows=Array.isArray(result?.rows) ? result.rows.map(record=>{
+  const id=record.identity??{};
+  const label=record.label??(phase1
+   ? ['ทล.',id.routeCode??id.route_code??id.route,'ตอน',id.sectionCode??id.section_code??id.section].filter(x=>x!=null).join(' ')
+   : `แถว ${record.row_no??'–'}`);
+  const status=stateMap[record.status];
+  if(!status)throw Error('สถานะผลตรวจไม่ถูกต้อง');
+  return {status,label,reason:record.reason??record.error,summary:record.summary,changes:(record.changes??[]).map(d=>({
+   field:d.field,label:d.label,before:Object.hasOwn(d,'oldValue')?d.oldValue:d.old,after:Object.hasOwn(d,'newValue')?d.newValue:d.new,
+  }))};
+ }) : [];
+ const seen=new Set(rows.filter(r=>r.status==='conflict').map(r=>String(r.reason)));
+ for(const error of result?.errors??[]) {
+  const reason=typeof error==='string'?error:error.message??error.reason??String(error.code??'ข้อมูลขัดกัน');
+  if(!seen.has(reason)){rows.push({status:'conflict',label:'ไฟล์ CSV',reason});seen.add(reason);}
+ }
+ return rows;
+}
+function makeCsvReviewSession({ getReview, commitReview }) {
+ let current=null,seq=0;
+ async function loadReview(request, refresh=false){
+  current=null;
+  const ticket=++seq;
+  const frozenRequest=structuredClone(request);
+  const next=await getReview(structuredClone(frozenRequest));
+  if(ticket!==seq)return null;
+  if(!next||!Array.isArray(next.rows))throw Error('ไม่พบผลตรวจไฟล์');
+  const locked=structuredClone(next);
+  current={id:ticket,data:locked,request:frozenRequest,submitting:false};
+  return { id:ticket, review:structuredClone(locked), showUpdatedPopup:refresh,
+   canConfirm:typeof commitReview==='function'&&typeof locked.reviewToken==='string'&&locked.reviewToken.length>0&&
+    !locked.rows.some(r=>r.status==='conflict')&&locked.rows.some(r=>r.status==='new'||r.status==='changed') };
+ }
+ return {
+  clear(){seq++;current=null;},
+  preview(request){return loadReview(request);},
+  async confirm(id){
+   const x=current;
+   if(!x||x.id!==id||x.submitting||typeof commitReview!=='function'||!x.data.reviewToken||
+    x.data.rows.some(r=>r.status==='conflict')||!x.data.rows.some(r=>r.status==='new'||r.status==='changed'))
+    throw Error('กรุณาตรวจไฟล์ล่าสุดก่อนยืนยัน');
+   x.submitting=true;
+   try{
+    // Stale is a structured result from the trusted writer, never an arbitrary error.
+    const reply=await commitReview({reviewToken:x.data.reviewToken});
+    if(reply?.status==='stale'){
+     // Keep the selected CSV, show fresh values, and let the owner decide.
+     // Never resubmit or reopen an obsolete popup after clear/new file.
+     if(current!==x)return null;
+     const preview=await loadReview(x.request,true);
+     if(!preview)return null;
+     return {status:'needs_confirmation',...preview};
+    }
+    return reply;
+   }finally{
+    if(current===x){current=null;seq++;}
+   }
+  }
+ };
+}
+
+const pnOwnerCsvSecret=(()=>{
+ if(!/\/highways\/?$/.test(location.pathname))return null;
+ const part=/^#pn-import=([A-Za-z0-9_-]{43})$/.exec(location.hash);
+ if(!part)return null;
+ history.replaceState(history.state,'',location.pathname+location.search);
+ return part[1];
+})();
+function pnOwnerCsvPanel(){
+ return pnOwnerCsvSecret?`<section class="card hw-import-card" aria-label="นำเข้าข้อมูลทะเบียน"><strong>นำเข้าทะเบียนจาก CSV</strong> <button type="button" class="btn primary" data-pn-owner-csv>นำเข้า CSV</button></section>`:'';
+}
+function openPnOwnerCsvDialog(){
+ if(!pnOwnerCsvSecret)return;
+ const sections=(highwayState.registryData?.sections??[]).filter(s=>s.is_active!==false&&s.isActive!==false);
+ const routes=highwayState.registryData?.routes??[];
+ const opts=sections.map(s=>{
+  const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
+  return `<option value="${esc(s.id)}">ทล.${esc(r?.routeCode??r?.route_code??'')} ตอน ${esc(s.sectionCode??s.section_code)} · ${esc(s.sectionName??s.section_name)}</option>`;
+ }).join('');
+ modal('นำเข้า CSV เข้าทะเบียนทางหลวง',`<form id="pn-owner-csv-form">
+  <div class="form-grid">
+   <label class="field">ชุดข้อมูล<select name="kind"><option value="registry">ทะเบียนสายทางและตอนควบคุม</option><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
+   <label class="field" data-owner-section hidden>ตอนควบคุม<select name="sectionId"><option value="">เลือกตอนควบคุม</option>${opts}</select></label>
+   <label class="field" data-owner-year hidden>ปีสำรวจ<input name="surveyYear" type="number" min="1900" max="2700" value="${esc(year)}"></label>
+   <label class="field">ไฟล์ CSV<input name="file" type="file" accept=".csv,text/csv" required></label>
+  </div>
+  <p role="alert" data-owner-csv-message></p>
+  <div data-owner-csv-review></div>
+  <div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-owner-csv-prepare>ตรวจข้อมูลก่อนนำเข้า</button></div>
+ </form>`);
+ const form=$('#pn-owner-csv-form');if(!form)return;
+ const note=form.querySelector('[data-owner-csv-message]'),panel=form.querySelector('[data-owner-csv-review]'),prepare=form.querySelector('[data-owner-csv-prepare]');
+ const api=async(action,payload)=>{
+  const address='https://iiuearxdsbilcpsfzhyp.supabase.co/functions/v1/pn-owner-csv-intake/roadnet/csv/'+action;
+  const r=await fetch(address,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+pnOwnerCsvSecret},body:JSON.stringify(payload),cache:'no-store',referrerPolicy:'no-referrer'});
+  if(r.status===403)throw Error('ลิงก์นี้ใช้ไม่ได้แล้ว กรุณาใช้ลิงก์ที่ยังไม่หมดอายุ');
+  if(!r.ok)throw Error('ยังบันทึกไม่ได้ กรุณากดตรวจข้อมูลใหม่ก่อนยืนยัน');
+  return r.json();
+ };
+ const session=makeCsvReviewSession({getReview:p=>api('review',p),commitReview:p=>api('confirm',p)});
+ const clear=()=>{session.clear();panel.replaceChildren();note.textContent='';};
+ const toggle=()=>{
+  form.querySelector('[data-owner-section]').hidden=form.elements.kind.value==='registry';
+  form.querySelector('[data-owner-year]').hidden=form.elements.kind.value!=='pavement';
+ };
+ form.addEventListener('submit',e=>e.preventDefault());
+ form.addEventListener('change',()=>{clear();toggle();});
+ const show=state=>{
+  if(!state||!form.isConnected)return;
+  if(state.showUpdatedPopup){
+   let dialog=form.querySelector('dialog[data-owner-refreshed]');
+   if(!dialog){
+    dialog=document.createElement('dialog');
+    dialog.dataset.ownerRefreshed='';
+    dialog.setAttribute('aria-label','ข้อมูลอัปเดตก่อนบันทึก');
+    form.append(dialog);
+   }
+   dialog.innerHTML=renderCsvReviewPanel({rows:state.review.rows,allowConfirm:state.canConfirm,showUpdatedPopup:true})+
+    '<button type="button" class="btn" data-owner-review-close>กลับไปตรวจ</button>';
+   if(!dialog.open)dialog.showModal();
+   dialog.querySelector('[data-owner-review-close]').onclick=()=>dialog.close();
+   dialog.querySelector('[data-hw-action="confirm-csv-review"]')?.addEventListener('click',()=>confirm(state.id,dialog));
+  }else{
+   panel.innerHTML=renderCsvReviewPanel({rows:state.review.rows,allowConfirm:state.canConfirm});
+   panel.querySelector('[data-hw-action="confirm-csv-review"]')?.addEventListener('click',()=>confirm(state.id,panel));
+  }
+ };
+ async function confirm(id,host){
+  const button=host.querySelector('[data-hw-action="confirm-csv-review"]');
+  await withButtonLock(button,async()=>{
+   const response=await session.confirm(id);
+   if(!response||!form.isConnected)return;
+   if(response.status==='needs_confirmation'){
+    if(host instanceof HTMLDialogElement)host.close();
+    show(response);return;
+   }
+   if(response.status!=='saved')throw Error('ยังไม่ได้บันทึก กรุณาตรวจใหม่อีกครั้ง');
+   if(host instanceof HTMLDialogElement)host.close();
+   panel.replaceChildren();note.textContent='บันทึกลงทะเบียนแล้ว '+response.committed+' รายการ';
+   await loadHighwayRegistry({force:true,silent:true});
+  },e=>{if(host instanceof HTMLDialogElement)host.close();note.textContent=e.message;});
+ }
+ prepare.onclick=()=>withButtonLock(prepare,async()=>{
+  clear();
+  const file=form.elements.file.files[0];if(!file)throw Error('กรุณาเลือกไฟล์ CSV');
+  if(file.size>400000)throw Error('ไฟล์ใหญ่เกินไป กรุณาแบ่งเป็นไฟล์ย่อย');
+  const kind=form.elements.kind.value,sectionId=form.elements.sectionId.value;
+  if(kind!=='registry'&&!sectionId)throw Error('กรุณาเลือกตอนควบคุม');
+  const csv=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+  show(await session.preview({kind,sectionId,surveyYear:form.elements.surveyYear.value,fileName:file.name,csv}));
+ },e=>{note.textContent=e.message;});
+ toggle();
+}
+
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];let archiveQuery='',archivePage=1;const filterDisclosures=new Map();const remembered=(()=>{try{return JSON.parse(localStorage.getItem('pn-weekly-filters')||'{}');}catch{return {};}})();let funding=remembered.funding||'DOH',catalogTab='contractors',catalogQuery='';let state,view=pathToView(),year=Number(remembered.year)||0,selected,filter='all',query='',category='',page=1,busy=false,cloudMode=false,connectionError='',filterUnconfirmed=false,registryFilter='',auditQuery='',auditFilter='all';const names={assetHistory:'ประวัติทรัพย์สิน',highways:'ทะเบียนทางหลวง',p301:'ทะเบียนคุมทรัพย์สิน',dashboard:'ภาพรวมโครงการ',weekly:'อัปเดตรายสัปดาห์',projects:'ทะเบียนสัญญา',reports:'คลังรายงาน',catalog:'ข้อมูลพื้นฐาน',audit:'ประวัติการเปลี่ยนแปลง',settings:'ตั้งค่าระบบ',quality:'ตรวจข้อมูล'};
 let storageWarning=false;async function cacheWorkspace(data,revision){const result=await writeStore(data,revision);storageWarning=result?.durable===false;return result;}
 try{const stored=await readStore({deferHistory:true});state=stored||clone(BOOTSTRAP);if(stored?.loadedScope){funding=stored.loadedScope.funding;year=stored.loadedScope.year;}if(cloud.config()&&navigator.onLine&&!(await readOutbox()).some(j=>j.kind!=='activity')){try{const remote=await loadWorkspace({funding:remembered.funding});if(remote){state=remote;funding=remote.loadedScope?.funding||funding;year=remote.loadedScope?.year||year;const cache=await cacheWorkspace(state);if(cache?.durable===false)storageWarning=true;}else state.revision=0;cloudMode=true;}catch(e){connectionError=e.message;cloudMode=false;}}}catch(e){$('#app').innerHTML='<div class="notice">เปิดข้อมูลไม่สำเร็จ กรุณาเปิดผ่าน HTTP server และตรวจสอบไฟล์ seed.json</div>';throw e;}
@@ -8716,7 +8907,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
  return highwayLoadPromise;
 }
 /** Render highways from the current registry state. @returns {string} HTML; does not save business records. */
-function highways(){ensureHighwayRegistrySeed();return PN_PAGES.highways(getPageContext());}
+function highways(){ensureHighwayRegistrySeed();return pnOwnerCsvPanel()+PN_PAGES.highways(getPageContext());}
 function hwViewModel(){
  ensureHighwayRegistrySeed();
  return selectHighwayWorkspaceViewModel({
@@ -9406,6 +9597,7 @@ function exportHighwaySegments(target){
  }
 }
 function bindHighways(){
+ const ownerButton=$('[data-pn-owner-csv]');if(ownerButton)ownerButton.onclick=openPnOwnerCsvDialog;
  const mapTabs=new Set(['search','pavement','row']);
  if(view!=='highways'||!mapTabs.has(highwayState.tab)){
   destroyHighwayMap(highwayMapHandle);
