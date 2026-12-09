@@ -89,7 +89,7 @@ const mockLongdo = `
  }};`;
 
 test('pin and preview only the chosen highway reference on responsive layouts', async ({page}, info) => {
- const width={'desktop-reference':1440,'tablet-768':768,'mobile-390':375}[info.project.name];
+ const width={'desktop-reference':1440,'tablet-768':768,'mobile-390':process.env.PN_HIGHWAY_ANNOTATION_VIEWPORT === '1' ? 492 : 375}[info.project.name];
  await page.setViewportSize({width,height:900});
  const errors=[], unapproved=[];
  page.on('pageerror', error=>errors.push(error.message));
@@ -114,6 +114,49 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await page.goto('/highways');
  const openMap=page.locator('[data-hw-mobile-pane="map"]');
  await expect(page.locator('#hw-reference-preview')).toBeAttached();
+ await expect(page.locator('#app .hw-status-strip, #app .operational-more, #app .hw-road-manager-entry')).toHaveCount(0);
+ await expect(page.locator('[data-hw-readonly-notice]')).toHaveCSS('clip-path','inset(50%)');
+ const tabs=page.getByRole('tablist',{name:'หมวดทะเบียนทางหลวง'});
+ const filters=page.locator('.hw-filter-bar[aria-label="ตัวกรองทะเบียนทางหลวง"] .hw-filter-actions');
+ const buttonInset=await filters.evaluate(el=>el.getBoundingClientRect().right-el.lastElementChild!.getBoundingClientRect().right);
+ expect(Math.abs(buttonInset)).toBeLessThan(2);
+ if(width<=640){
+  await expect(tabs).toHaveCSS('flex-wrap','nowrap');
+  await expect(tabs).toHaveCSS('overflow-x','auto');
+  expect(await tabs.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+ }
+
+ if(width===1440){
+  const table=page.locator('table[data-table-owner="highways-search"]');
+  await expect(table.locator('..')).toHaveCSS('overscroll-behavior-y','auto');
+  await expect(table.locator('..')).toHaveCSS('overscroll-behavior-x','contain');
+  await table.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await table.hover();
+  const before=await page.evaluate(()=>({y:scrollY,max:document.scrollingElement!.scrollHeight-innerHeight}));
+  const delta=before.y<before.max-150?150:-150;
+  await page.mouse.wheel(0,delta);
+  await expect.poll(async()=>Math.sign(await page.evaluate(()=>scrollY)-before.y)).toBe(Math.sign(delta));
+ }
+
+ if(width<=640){
+  const record=page.locator('table[data-table-owner="highways-search"].mobile-records [data-hw-select-section]').first();
+  for(const selector of ['[data-row-details]','[data-hw-map-section]','[data-hw-audit-entity]']){
+   const button=record.locator(selector);
+   await expect(button).toBeVisible();
+   await expect(button).toHaveCSS('font-size','13px');
+   expect((await button.boundingBox())?.height).toBe(44);
+   expect(await button.evaluate(el=>getComputedStyle(el,'::before').height)).toBe('34px');
+  }
+  const mapBtn=await record.locator('[data-hw-map-section]').boundingBox();
+  const historyBtn=await record.locator('[data-hw-audit-entity]').boundingBox();
+  if(width===492) expect(mapBtn?.y).toBe(historyBtn?.y);
+  await record.locator('[data-row-details]').click();
+  await expect(page.locator('#modal')).toBeVisible();
+  await page.locator('#modal [data-row-detail-close]').click();
+  await expect(page.locator('#modal')).toBeHidden();
+  await info.attach('compact-control-section-card',{body:await record.screenshot(),contentType:'image/png'});
+ }
+
  if(await openMap.isVisible())await openMap.click();
  const panel=page.locator('#hw-reference-preview'), stage=page.locator('.hw-map-stage'),pad=page.locator('[data-qa-map]');
  await expect(pad).toHaveAttribute('data-qa-basemap','normal');
@@ -124,6 +167,22 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await expect(pad).toHaveAttribute('data-qa-basemap','normal');
  await themeSwitch.click();
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');
+ const mapPane=page.getByRole('region',{name:'แผนที่แนวเส้นทางหลวง',exact:true});
+ const zoom=mapPane.getByRole('button',{name:'ซูมแนวเส้น',exact:true});
+ await expect(zoom.locator('svg')).toHaveCount(1);
+ const title=await mapPane.getByRole('heading').boundingBox(), zoomBox=await zoom.boundingBox();
+ expect(zoomBox!.x).toBeGreaterThan(title!.x);
+ expect(Math.abs(zoomBox!.y-title!.y)).toBeLessThan(8);
+ await expect(mapPane.locator('.hw-pane-head .pill, :scope > details')).toHaveCount(0);
+ await expect(panel).toBeHidden();
+ await zoom.click();
+ await expect(pad).toBeVisible();
+ const launch=page.getByRole('button',{name:'จัดการเส้นถนนและพื้นที่ก่อสร้าง',exact:true});
+ const manager=page.getByRole('dialog',{name:'จัดการเส้นถนนและพื้นที่ก่อสร้าง'});
+ await expect(mapPane.locator('[data-hw-open-road-manager] svg')).toHaveCount(1);
+ await launch.click();
+ await expect(manager).toBeVisible();
+ await expect(manager.locator('[data-hw-manager-tools] > details')).toHaveCount(4);
  await expect(panel).toBeVisible();
  const layer=page.locator('details').filter({has:page.locator('[data-hw-construction-enabled]')});
  await layer.locator('summary').click();
@@ -210,10 +269,6 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await action('calculate').click();await expect(edit.locator('[role=status]')).toContainText('แนวทดลอง 3 จุด');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  await info.attach('reference-editor-'+width,{body:await page.screenshot(),contentType:'image/png'});
- const launch=page.getByRole('button',{name:'จัดการเส้นถนนและพื้นที่ก่อสร้าง',exact:true});
- await launch.click();
- const manager=page.getByRole('dialog',{name:'จัดการเส้นถนนและพื้นที่ก่อสร้าง'});
- await expect(manager).toBeVisible();
  await expect(page.locator('#hw-longdo-map')).toHaveCount(1);
  await expect(manager.locator('#hw-longdo-map')).toHaveCount(1);
  await expect(manager.getByRole('combobox',{name:'ตอนควบคุม',exact:true})).toHaveValue('qa-sec');
@@ -229,13 +284,19 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await expect(manager).toHaveCount(0);
  await expect(launch).toBeFocused();
  await expect(page.locator('.hw-split-layout #hw-longdo-map')).toHaveCount(1);
+ await expect(panel).toBeHidden();
  await page.locator('[data-hw-tab="pavement"]').click();
  await expect(panel).toHaveCount(0);
+ await expect(launch).toHaveCount(0);
+ await expect(page.locator('[data-hw-tab="pavement"]')).toHaveAttribute('aria-selected','true');
+ if(width<=640)expect(await tabs.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+ await page.locator('[data-hw-tab="search"]').click();
+ if(await openMap.isVisible())await openMap.click();
  await launch.click();
  await expect(manager).toBeVisible();
  await expect(manager.getByRole('combobox',{name:'ตอนควบคุม',exact:true})).toHaveValue('qa-sec');
  await manager.getByRole('button',{name:'ปิด',exact:true}).click();
- await expect(page.locator('[data-hw-tab="pavement"]')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('[data-hw-tab="search"]')).toHaveAttribute('aria-selected','true');
  await expect(page.locator('#hw-longdo-map')).toHaveCount(1);
  expect(errors).toEqual([]);expect(unapproved).toEqual([]);
 });

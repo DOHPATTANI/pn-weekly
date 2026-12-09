@@ -1267,7 +1267,6 @@ function bindHighwayRoadManager(){
   if(dialog.open||!mapPane||!panel||!host)return;
   highwayState.roadManagerOpen=true;
   place(mapPane,host);
-  for(const tool of [...mapPane.querySelectorAll(':scope > details')])place(tool,panel);
   sync();
   dialog.showModal();
   resize();
@@ -1276,6 +1275,7 @@ function bindHighwayRoadManager(){
  let openExisting=null;
  dialog.addEventListener('close',()=>{
   highwayState.roadManagerOpen=false;
+  for(const tool of panel.querySelectorAll('#hw-reference-preview, #hw-reference-editor'))tool.open=false;
   for(const [node,placeholder] of moved.splice(0).reverse()) if(placeholder.isConnected)placeholder.replaceWith(node);
   resize();
   const prior=highwayState.roadManagerReturnTab;
@@ -1828,6 +1828,12 @@ function bindHighways(){
  ensureHighwayRegistrySeed();
  if(!highwayState.loaded&&!highwayState.loading&&cloudMode&&navigator.onLine)void loadHighwayRegistry();
 
+ const tabRail=$('.hw-tabs');
+ const currentTab=tabRail?.querySelector('[aria-selected="true"]');
+ if(currentTab && tabRail.scrollWidth>tabRail.clientWidth){
+  const offset=currentTab.getBoundingClientRect().left-tabRail.getBoundingClientRect().left;
+  tabRail.scrollLeft+=offset-(tabRail.clientWidth-currentTab.offsetWidth)/2;
+ }
  $$('[data-hw-tab]').forEach(btn=>btn.onclick=()=>{
   if(btn.disabled||(PN_ROADNET_READ_ONLY&&btn.dataset.hwTab==='import'))return;
   highwayState.tab=btn.dataset.hwTab;
