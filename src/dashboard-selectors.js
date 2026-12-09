@@ -17,10 +17,10 @@ export function selectWeeklyReferenceMetrics(rows=[]){
  const avgWeekly=average('weekly'),avgActual=average('actual'),avgPlan=average('plan');
  const confirmed=rows.filter(x=>x.e?.confirmed).length,paid=rows.filter(x=>x.e?.payment==='เบิกจ่ายแล้ว').length;
  return [
-  {tone:'green',label:'ผลงานเฉลี่ยสัปดาห์นี้',value:(avgWeekly>=0?'+':'')+avgWeekly.toFixed(2)+'%',detail:'จากผลงานรายสัปดาห์ของสัญญาในรอบนี้',ratio:Math.min(100,Math.max(0,avgWeekly*5)),progress:Math.min(100,Math.max(0,avgWeekly*5))},
-  {tone:avgActual>=avgPlan?'blue':'amber',label:'ผลงานสะสมจริง',value:avgActual.toFixed(2)+'%',detail:'เป้าหมายแผนสะสม '+avgPlan.toFixed(2)+'%',ratio:Math.min(100,Math.max(0,avgActual)),progress:Math.min(100,Math.max(0,avgActual))},
-  {tone:'amber',label:'ตรวจยืนยันความถูกต้อง',value:confirmed+' / '+count,detail:'เหลืออีก '+(count-confirmed)+' งานรอตรวจยืนยัน',ratio:count?confirmed/count*100:0,progress:count?confirmed/count*100:0},
-  {tone:'violet',label:'การเบิกจ่ายงวดงาน',value:paid+' สัญญา',detail:'เบิกจ่ายแล้วตามรายงานรอบนี้',ratio:count?paid/count*100:0,progress:count?paid/count*100:0}
+  {tone:'green',label:'ผลงานเฉลี่ยสัปดาห์นี้',value:(avgWeekly>=0?'+':'')+avgWeekly.toFixed(2)+'%',detail:'จากผลงานรายสัปดาห์ของสัญญาในรอบนี้'},
+  {tone:avgActual>=avgPlan?'blue':'amber',label:'ผลงานสะสมจริง',value:avgActual.toFixed(2)+'%',detail:'เป้าหมายแผนสะสม '+avgPlan.toFixed(2)+'%',progress:avgActual,target:avgPlan},
+  {tone:'amber',label:'ตรวจยืนยันความถูกต้อง',value:confirmed+' / '+count,detail:'เหลืออีก '+(count-confirmed)+' งานรอตรวจยืนยัน',progress:count?confirmed/count*100:0},
+  {tone:'violet',label:'การเบิกจ่ายงวดงาน',value:paid+' สัญญา',detail:'เบิกจ่ายแล้วตามรายงานรอบนี้',progress:count?paid/count*100:0}
  ];
 }
 /** Project registry summary cards using canonical finance/progress/expiry owners.

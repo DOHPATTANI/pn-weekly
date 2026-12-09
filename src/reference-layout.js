@@ -28,7 +28,7 @@ function renderReferenceMetrics(metrics,owner){
   const color=REFERENCE_TONE_COLORS[m.tone]||fallbackColor;
   const tag=m.filterKey?'button':'article';
   const attrs=m.filterKey?`type="button" data-p301-filter="${esc(m.filterKey)}" aria-pressed="${m.active?'true':'false'}"`:'';
-  const progressBar=Number.isFinite(Number(m.progress))?`<div class="v282-progress-track"><span class="v283-progress" style="width:${Math.min(100,Math.max(0,m.progress))}%;background:${color}"></span></div>`:'';
+  const progressBar=Number.isFinite(m.progress)?`<div class="v282-progress-track" aria-hidden="true"><span class="v283-progress" style="width:${Math.min(100,Math.max(0,m.progress))}%;background:${color}"></span>${Number.isFinite(m.target)?`<i class="weekly-metric-target" style="inset-inline-start:${Math.min(100,Math.max(0,m.target))}%"></i>`:''}</div>`:'';
   return `<${tag} ${attrs} class="card relative overflow-hidden reference-metric v282-kpi v283-enter ${esc(m.tone)} ${m.active?'active':''} ${Number.isFinite(Number(m.ratio))?'has-ring':''}"><span class="v282-top-accent tone-${esc(m.tone)}" aria-hidden="true"></span>${Number.isFinite(Number(m.ratio))?kpiRingSVG(m.ratio,color):''}<div class="reference-metric-copy v282-kpi-copy"><h3>${esc(m.label)}</h3><div class="v"><b>${esc(m.value)}</b></div>${progressBar}<div class="s">${esc(m.detail)}</div></div></${tag}>`;
  }).join('')}</section>`;
 }
@@ -65,14 +65,14 @@ function mountReferenceLayout({$,view,state,year,report,rowsFor,registryVisibleR
   const template=document.createElement('template');
   template.innerHTML=metricsHtml;
   const dock=app.querySelector('.operational-dock');
-  if(view==='weekly'&&context&&!context.hidden){
-   app.prepend(template.content);
+  if(view==='weekly'){
+   if(dock)dock.before(template.content);else app.prepend(template.content);
   }else if(dock){
    dock.after(template.content);
   }else{
    app.prepend(template.content);
   }
-  const status=app.querySelector('.weekly-archive-status,.notice.success');
+  const status=app.querySelector('.weekly-archive-status');
   if(view==='weekly'&&status){
    status.classList.add('reference-week-status');
    context.prepend(status);
@@ -108,7 +108,7 @@ function mountReferenceLayout({$,view,state,year,report,rowsFor,registryVisibleR
  }
  if(view==='weekly'){
   app.dataset.reportLocked=String(!!report().locked);
-  const batch=context?.querySelector('.weekly-batch-tools');
-  if(batch&&report().locked)batch.hidden=true;
+  const mode=app.querySelector('#weekly-batch-toggle');
+  if(mode)mode.disabled=!!report().locked;
  }
 }
