@@ -1,6 +1,6 @@
 # PN Weekly: one owner account across the existing website
 
-This stage adds an isolated ownership check and a Supabase SDK adapter. It does **not** install SQL, create an account, send email, change public grants, or mount the site login. Do not treat it as a completed authentication rollout.
+This stage adds an isolated ownership check, a same-site verification panel, an exact workspace/registry mutation router and a short-lived, server-only bridge to the existing ledger intake. It does **not** install SQL, create an account, send email, change public grants, or mount the site login. Do not treat it as a completed authentication rollout.
 
 ## Existing writers to preserve
 
@@ -12,6 +12,14 @@ This stage adds an isolated ownership check and a Supabase SDK adapter. It does 
 | Registry routes/control sections | scoped route/section save and deactivate, never replace with hard DELETE |
 | Pavement and right of way | per-section reviewed plan, one-use confirmation, and the existing archive where implemented |
 | Background activity | treat existing telemetry separately from operator actions |
+
+## Staged files
+
+- `access-v1.sql`: authorized, confirmed login and immutable owner UUID only.
+- `session-client.mjs` and `owner-panel.mjs`: existing URL, no auto-registration, one session for the full app.
+- `mutation-router-v1.sql` and `owner-transport.mjs`: exact original RPC signatures, fixed canonical scope, no legacy retry after denial.
+- `ledger-bridge.mjs` and `ledger-lease-v1.sql`: keep review/confirmation, verify live Auth session before a short lease, never send the internal bearer to the browser.
+- Isolated fixtures are runnable with `node --test tools/pn-single-owner/*.test.mjs`; the draft CI does not access a production project.
 
 ## Commissioning checklist
 
