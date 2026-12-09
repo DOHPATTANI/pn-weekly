@@ -108,7 +108,7 @@ function mountReferenceLayout({$,view,state,year,report,rowsFor,registryVisibleR
  }
  if(view==='weekly'){
   app.dataset.reportLocked=String(!!report().locked);
-  const batch=app.querySelector('.operational-dock .weekly-batch-tools');
-  if(batch&&report().locked)batch.hidden=true;
+  const mode=app.querySelector('#weekly-batch-toggle');
+  if(mode)mode.disabled=!!report().locked;
  }
 }

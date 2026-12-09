@@ -61,14 +61,34 @@ for (const mode of ['light', 'dark']) {
   await expect(metrics.locator('.reference-metric').first()).toContainText('+0.31%');
   await expect(metrics.locator('.reference-metric').first().locator('.v282-progress-track')).toHaveCount(0);
   await expect(metrics.locator('.weekly-metric-target')).toHaveCount(1);
+  expect(await metrics.locator('.reference-metric-copy').evaluateAll(nodes =>
+   nodes.every(node => getComputedStyle(node).textAlign === 'right'))).toBe(true);
   const dock = page.locator('#app .operational-dock');
   const batch = dock.locator(':scope > .weekly-batch-tools:first-child');
   await expect(batch.getByText('โหมดกรอกต่อเนื่อง', { exact: true })).toBeVisible();
-  await expect(dock.locator('#save-weekly-drafts')).toHaveCount(1);
+  await expect(dock.locator('#save-weekly-drafts')).toBeVisible();
+  await expect(dock.locator('#save-weekly-drafts')).toBeDisabled();
   await expect(page.locator('#executiveHeader .weekly-batch-tools')).toHaveCount(0);
   expect(await dock.evaluate(node => node.previousElementSibling?.matches('[data-reference-metrics="weekly"]'))).toBe(true);
   const stages = page.locator('.weekly-bento-card');
   await expect(stages).toHaveCount(6);
+  const rightInsets = await stages.evaluateAll(nodes => nodes.map(node =>
+   Math.round(node.getBoundingClientRect().right - node.querySelector('.bento-number')!.getBoundingClientRect().right)));
+  expect(rightInsets.every(inset => inset >= 0 && inset < 30), rightInsets.join(', ')).toBe(true);
+  if (widths[info.project.name] <= 640) {
+   const row = page.locator('.weekly-table.mobile-records tbody tr').filter({ has: page.locator('.weekly-dates-action') }).first();
+   const dates = row.getByRole('button', { name: 'บันทึกวันที่ส่งมอบ ตรวจรับ และเบิกจ่าย' });
+   await expect(dates.getByText('วันที่ส่งมอบ–เบิกจ่าย', { exact: true })).toBeVisible();
+   await expect(dates.locator('svg')).toHaveCount(1);
+   expect((await dates.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+   const progress = row.locator('.weekly-input').first();
+   const note = row.locator('.weekly-note');
+   expect((await progress.boundingBox())?.width).toBeLessThan((await note.boundingBox())?.width ?? 0);
+   await dates.click();
+   await expect(page.getByText(/วันที่ส่งมอบ ตรวจรับ และเบิกจ่าย · ทดสอบ/)).toBeVisible();
+   await page.locator('#modal').getByRole('button', { name: 'ปิด', exact: true }).click();
+   await expect(page.locator('#modal')).toBeHidden();
+  }
   const backgrounds = await stages.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
   expect(backgrounds.every(s => s.startsWith('linear-gradient('))).toBe(true);
   expect(new Set(backgrounds).size).toBe(6);
@@ -89,17 +109,27 @@ for (const mode of ['light', 'dark']) {
   await expect(running).toHaveClass(/selected/);
   await expect(metrics.locator('.reference-metric').first()).toContainText('+0.31%');
   await page.locator('#executiveTheme').click();
+  await batch.locator('#weekly-batch-toggle').check();
   await week.selectOption('qa-archived');
   await expect(week).toHaveValue('qa-archived');
   await expect(page.getByText(/เก็บรายงานเข้าคลังแล้ว/)).toHaveCount(0);
   await expect(dock.getByRole('button', { name: /สร้างสัปดาห์ถัดไป/ })).toBeVisible();
-  await expect(batch).toBeHidden();
+  await expect(batch).toBeVisible();
+  await expect(batch.locator('#weekly-batch-toggle')).toBeDisabled();
+  await expect(batch.locator('#weekly-batch-toggle')).not.toBeChecked();
+  await expect(batch.locator('#save-weekly-drafts')).toBeVisible();
+  await expect(batch.locator('#save-weekly-drafts')).toBeDisabled();
   await expect(page.locator('#app')).toHaveAttribute('data-report-locked','true');
   await assertNoOverflow();
   await page.evaluate(() => { window.scrollTo(0,0); });
   await info.attach(`weekly-archived-${mode}-${widths[info.project.name]}`, {
    body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png'
   });
+  await week.selectOption('qa-draft');
+  await batch.locator('#weekly-batch-toggle').check();
+  await page.locator('.weekly-table input[data-entry="note"]').first().fill('ร่างทดสอบบนเครื่อง');
+  await expect(batch.locator('#save-weekly-drafts')).toBeEnabled();
+  await expect(batch.locator('#draft-count')).toHaveText('1');
   expect(otherRpcs.filter(name => /save|update|delete|archive|apply/i.test(name))).toEqual([]);
  });
 }
