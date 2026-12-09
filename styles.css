@@ -7702,8 +7702,6 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   justify-content: flex-start !important;
   min-height: 118px !important;
   padding: 12px 14px !important;
-  background: linear-gradient(155deg, var(--bg-surface), color-mix(in srgb, var(--bg-elevated) 42%, var(--bg-surface))) !important;
-  border-color: var(--border) !important;
   cursor: default;
  }
  #app.highways-ui[data-screen="weekly"] .reference-metric .v282-top-accent { display: none; }
@@ -7736,22 +7734,35 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   background: var(--text-primary);
   transform: translateX(-50%);
  }
- #app.highways-ui[data-screen="weekly"] .weekly-bento-card {
-  --weekly-stage: var(--primary);
-  --weekly-stage-tint: 15%;
-  background: linear-gradient(142deg, color-mix(in srgb, var(--weekly-stage) var(--weekly-stage-tint), var(--bg-surface)), var(--bg-surface) 80%) !important;
-  border-color: color-mix(in srgb, var(--weekly-stage) 36%, var(--border)) !important;
+ /* Weekly-only executive palette: recognizable status colors with neutral, readable text. */
+ #app.highways-ui[data-screen="weekly"] {
+  --weekly-ink: light-dark(#315c83, #8fb9f5);
+  --weekly-emerald: light-dark(#09805d, #49d8a5);
+  --weekly-amber: light-dark(#a26409, #ffbd54);
+  --weekly-violet: light-dark(#754bb5, #c3a1ff);
+  --weekly-blue: light-dark(#1868b5, #6fbdff);
+  --weekly-rose: light-dark(#b83156, #ff839c);
+  --weekly-tint: 23%;
  }
- html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-bento-card { --weekly-stage-tint: 11%; }
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] { --weekly-tint: 25%; }
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .reference-metric, .weekly-bento-card) {
+  --weekly-accent: var(--weekly-ink);
+  background: linear-gradient(90deg, var(--weekly-accent) 4px, transparent 4px),
+   linear-gradient(145deg, color-mix(in srgb, var(--weekly-accent) var(--weekly-tint), var(--bg-surface)),
+   color-mix(in srgb, var(--weekly-accent) 6%, var(--bg-surface))) !important;
+  border-color: color-mix(in srgb, var(--weekly-accent) 54%, var(--border)) !important;
+ }
  #app.highways-ui[data-screen="weekly"] .weekly-bento-card:is(:hover, .selected) {
-  border-color: color-mix(in srgb, var(--weekly-stage) 63%, var(--border)) !important;
+  border-color: var(--weekly-accent) !important;
  }
- #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-ongoing { --weekly-stage: var(--status-warning-fg); }
- #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-deliver { --weekly-stage: light-dark(#7953a8, #c4a7ee); }
- #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-pay { --weekly-stage: var(--status-info-fg); }
- #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-paid { --weekly-stage: var(--status-success-fg); }
- #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-expired { --weekly-stage: var(--status-danger-fg); }
- #app.highways-ui[data-screen="weekly"] .weekly-bento-card :is(.bento-dot, .bento-progress-fill) { background: var(--weekly-stage); }
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .green, .weekly-bento-card.card-paid) { --weekly-accent: var(--weekly-emerald); }
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .amber, .weekly-bento-card.card-ongoing) { --weekly-accent: var(--weekly-amber); }
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .violet, .weekly-bento-card.card-deliver) { --weekly-accent: var(--weekly-violet); }
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .blue, .weekly-bento-card.card-pay) { --weekly-accent: var(--weekly-blue); }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-expired { --weekly-accent: var(--weekly-rose); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-bento-card .bento-dot, .weekly-bento-card .bento-progress-fill, .reference-metric .v283-progress) {
+  background: var(--weekly-accent) !important;
+ }
  #app.highways-ui[data-screen="weekly"] .weekly-bento-card :is(.bento-title, .bento-subtext) {
   white-space: normal;
   overflow-wrap: anywhere;

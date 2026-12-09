@@ -92,6 +92,10 @@ for (const mode of ['light', 'dark']) {
   const backgrounds = await stages.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
   expect(backgrounds.every(s => s.startsWith('linear-gradient('))).toBe(true);
   expect(new Set(backgrounds).size).toBe(6);
+  const metricBackgrounds = await metrics.locator('.reference-metric').evaluateAll(nodes =>
+   nodes.map(node => getComputedStyle(node).backgroundImage));
+  expect(metricBackgrounds.every(s => s.includes('linear-gradient(90deg'))).toBe(true);
+  expect(new Set(metricBackgrounds).size).toBeGreaterThanOrEqual(3);
   const running = stages.filter({ hasText: 'กำลังดำเนินการ' }).first();
   await running.click();
   await expect(running).toHaveClass(/selected/);
@@ -106,6 +110,8 @@ for (const mode of ['light', 'dark']) {
   const switchedBackgrounds = await stages.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
   expect(switchedBackgrounds).not.toEqual(backgrounds);
   expect(new Set(switchedBackgrounds).size).toBe(6);
+  expect(await metrics.locator('.reference-metric').evaluateAll(nodes =>
+   nodes.map(node => getComputedStyle(node).backgroundImage))).not.toEqual(metricBackgrounds);
   await expect(running).toHaveClass(/selected/);
   await expect(metrics.locator('.reference-metric').first()).toContainText('+0.31%');
   await page.locator('#executiveTheme').click();
