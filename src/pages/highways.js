@@ -678,7 +678,7 @@ PN_PAGES.highways = ctx => {
    ${browseMap("routes", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนสายทาง">
     <div class="hw-pane-head"><div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการรายการทะเบียนสายทาง">
      <button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic || !rawRoutes.length || !rawSections.length ? 'disabled' : ''}>ส่งออก CSV</button>
-     ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
+     ${(PN_ROADNET_READ_ONLY&&!ctx.canOwnerManageRegistry) ? '' : `<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
     </div></div>
     <div class="table-scroll">
     <table class="tbl operational-table hw-table" data-table-owner="highways-routes">
@@ -703,8 +703,8 @@ PN_PAGES.highways = ctx => {
        <td><span class="pill ${rt.isActive ? '' : 'danger'}">${rt.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>
        <td>
         <div class="row-actions">
-         ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm" data-hw-edit-route="${hwEsc(rt.id)}">แก้ไข</button>`}
-         ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm ${rt.isActive ? 'danger' : ''}" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive ? 'false' : 'true'}">${rt.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
+         ${(PN_ROADNET_READ_ONLY&&!ctx.canOwnerManageRegistry) ? '' : `<button type="button" class="btn hw-btn-sm" data-hw-edit-route="${hwEsc(rt.id)}">แก้ไข</button>`}
+         ${(PN_ROADNET_READ_ONLY&&!ctx.canOwnerManageRegistry) ? '' : `<button type="button" class="btn hw-btn-sm ${rt.isActive ? 'danger' : ''}" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive ? 'false' : 'true'}">${rt.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
          <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="route:${hwEsc(rt.id)}">ดูประวัติ</button>
         </div>
        </td>
@@ -748,7 +748,7 @@ PN_PAGES.highways = ctx => {
       </select>
      </label>
      <div class="actions">
-      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-section">＋ เพิ่มตอนควบคุม</button>`}
+      ${(PN_ROADNET_READ_ONLY&&!ctx.canOwnerManageRegistry) ? '' : `<button type="button" class="btn primary" data-hw-action="add-section">＋ เพิ่มตอนควบคุม</button>`}
      </div>
     </div>
     </section>
@@ -780,8 +780,8 @@ PN_PAGES.highways = ctx => {
         <td>
          <div class="row-actions">
           <button type="button" class="btn hw-btn-sm" data-hw-show-section-map="${hwEsc(sec.id)}">แสดงแนว</button>
-          ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm" data-hw-edit-section="${hwEsc(sec.id)}">แก้ไข</button>`}
-          ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn hw-btn-sm ${sec.isActive ? 'danger' : ''}" data-hw-toggle-active="section:${hwEsc(sec.id)}:${sec.isActive ? 'false' : 'true'}">${sec.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
+          ${(PN_ROADNET_READ_ONLY&&!ctx.canOwnerManageRegistry) ? '' : `<button type="button" class="btn hw-btn-sm" data-hw-edit-section="${hwEsc(sec.id)}">แก้ไข</button>`}
+          ${(PN_ROADNET_READ_ONLY&&!ctx.canOwnerManageRegistry) ? '' : `<button type="button" class="btn hw-btn-sm ${sec.isActive ? 'danger' : ''}" data-hw-toggle-active="section:${hwEsc(sec.id)}:${sec.isActive ? 'false' : 'true'}">${sec.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
           <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
          </div>
         </td>
@@ -1043,7 +1043,7 @@ PN_PAGES.highways = ctx => {
           <div class="hw-cell-stack">
            <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
            <div class="row-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-row="${hwEsc(seg.id)}">ดูบนแผนที่</button>
-            ${ctx.canOwnerEditHighwaySegments && !isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-row="${hwEsc(seg.id)}">แก้ไข</button>` : ''}
+            ${ctx.canOwnerEditHighwaySegments && !isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-row="${hwEsc(seg.id)}">แก้ไข</button>${PN_OWNER_DEVICE_ENABLED&&ctx.canOwnerManageRegistry?`<button type="button" class="btn hw-btn-sm danger" data-pn-owner-remove-row="${hwEsc(seg.id)}">ลบ</button>`:''}` : ''}
            </div>
           </div>
          </td>

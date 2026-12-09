@@ -51,7 +51,8 @@ test('direct handler entry and alternative import tab route are disabled in read
   'discardHighwayImportBatch', 'openHighwayImportBatch',
  ]) {
   const entry = src.slice(src.indexOf('function '+name+'(')).split('\n').slice(0, 2).join('\n');
-  assert.match(entry, /if\(PN_ROADNET_READ_ONLY\)return toast/);
+  const pairedRegistry=new Set(['openHighwayRouteDialog','openHighwaySectionDialog','toggleHighwayActiveRecord']);
+  assert.match(entry,pairedRegistry.has(name)?/if\(PN_ROADNET_READ_ONLY&&!pnDeviceToken\(\)\)return toast/:/if\(PN_ROADNET_READ_ONLY\)return toast/);
  }
  assert.match(src, /PN_ROADNET_READ_ONLY && hs.tab === 'import'/);
  assert.match(src, /highways: 'highways'/);
@@ -85,8 +86,8 @@ test('Roadnet binds without read-only import controls and preserves both normal 
  function verify(src,assert){
   const start=src.indexOf('function bindHighwayRoadManager(){'), end=src.indexOf('\nasync function p301DefaultsDialog(',start);
   assert.ok(start>=0&&end>start);
-  const bind=new Function('view','highwayState','highwayMapHandle','destroyHighwayMap','ensureHighwayRegistrySeed','$','$$','PN_ROADNET_READ_ONLY','render',src.slice(start,end)+'\nbindHighways();');
-  const run=(readOnly,buttons)=>{const s={loaded:true,tab:'search',auditDrawer:{open:false},importState:{}};bind('highways',s,null,()=>{},()=>{},()=>null,sel=>sel==='[data-hw-go-import]'?buttons:[],readOnly,()=>{});return s;};
+  const bind=new Function('view','highwayState','highwayMapHandle','destroyHighwayMap','ensureHighwayRegistrySeed','$','$$','PN_ROADNET_READ_ONLY','render','PN_OWNER_DEVICE_ENABLED',src.slice(start,end)+'\nbindHighways();');
+  const run=(readOnly,buttons)=>{const s={loaded:true,tab:'search',auditDrawer:{open:false},importState:{}};bind('highways',s,null,()=>{},()=>{},()=>null,sel=>sel==='[data-hw-go-import]'?buttons:[],readOnly,()=>{},false);return s;};
   assert.equal(run(true,[]).tab,'search');
   const first={dataset:{hwGoImport:'registry_bundle'}},second={dataset:{hwGoImport:'pavement_xml'}};
   const state=run(false,[first,second]);first.onclick();assert.equal(state.tab,'import');assert.equal(state.importState.kind,'registry_bundle');second.onclick();assert.equal(state.importState.kind,'pavement_xml');

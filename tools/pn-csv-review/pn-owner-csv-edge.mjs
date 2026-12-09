@@ -1,15 +1,20 @@
+import { createPnOwnerDeviceRoutes } from './pn-owner-device-edge.mjs';
 // Supabase service client is endpoint-only, not an open SQL proxy.
 import {createOwnerCsvIntake} from './owner-csv-intake.mjs';
 import {createPnCsvDbBindings} from './owner-csv-db-bindings.mjs';
 import {createPnOwnerAuthorizer,withPnIntakeCors} from './owner-access.mjs';
-export function createEdgeCsvHandler({projectRef,origin,rpc}){
+export function createEdgeCsvHandler({projectRef,origin,rpc,requirePaired=false}){
+ const deviceRoute=createPnOwnerDeviceRoutes({projectRef,origin,rpc});
  return async request=>{
+  const deviceResponse=await deviceRoute(request);
+  if(deviceResponse)return deviceResponse;
   const u=new URL(request.url);
   // Supabase can preserve the named function prefix before the subpath.
-  const path=u.pathname.replace(/^\/(?:functions\/v1\/)?pn-owner-csv-intake(?=\/)/,'');
+  const path=u.pathname.replace(/^\/(?:functions\/v1\/)?(?:pn-owner-csv-intake|pn-owner-device)(?=\/)/,'');
   if(!['/roadnet/csv/review','/roadnet/csv/confirm'].includes(path))return new Response(null,{status:404});
   let ownerDigest=null;
   const authorizeOwner=createPnOwnerAuthorizer({projectRef,lookupActiveInvite:async(digest)=>{
+   if(requirePaired&&await rpc('pn2_owner_device_can_use',{p_session:digest})!==true)return null;
    const result=await rpc('pn2_owner_csv_authorize',{p_digest:digest});
    if(result?.projectRef===projectRef)ownerDigest=digest;
    return result;
