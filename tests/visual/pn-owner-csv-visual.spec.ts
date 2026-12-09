@@ -52,7 +52,14 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
  const names=[/^ค้นหาและสรุป$/,/^ทะเบียนสายทาง(?: |$)/,/^ตอนควบคุม(?: |$)/,/^บัญชีผิวทาง(?: |$)/,/^เขตทาง(?: |$)/];
  for(const name of names){
   const tab=page.getByRole('tab',{name});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true');
-  await expect(page.locator('#app .operational-dock [data-pn-owner-csv]')).toHaveCount(1);
+  const contextual=name.source.includes('บัญชีผิวทาง')?'pavement':name.source.includes('เขตทาง')?'row':'';
+  await expect(page.locator('#app [data-pn-owner-csv]')).toHaveCount(1);
+  await expect(page.locator('#app .operational-dock [data-pn-owner-csv]')).toHaveCount(contextual?0:1);
+  if(contextual){
+   const pair=page.locator('#app .hw-export-group').filter({has:page.locator(`[data-hw-export="${contextual}-csv"]`)});
+   await expect(pair.getByRole('button',{name:'นำเข้า CSV',exact:true})).toBeVisible();
+   await expect(pair.getByRole('button',{name:'ส่งออก CSV',exact:true})).toBeVisible();
+  }
   await expect(page.locator('[data-hw-owner-csv-slot]')).toHaveCount(0);
   const liveResize=info.project.name==='desktop-reference';
   const columns:number[]=[];
@@ -63,7 +70,7 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
     const filter=document.querySelector('#app .hw-filter-bar');
     const summary=document.querySelector('#app .hw-kpi-grid');
     const tabs=document.querySelector('#app .hw-tabs');
-    const owner=document.querySelector('#app .operational-dock [data-pn-owner-csv]');
+    const owner=document.querySelector('#app [data-pn-owner-csv]');
     const toolbar=document.querySelector('#app :is(.hw-filter-grid,.hw-list-toolbar)');
     const controls=[...document.querySelectorAll('#app :is(.hw-filter-grid,.hw-filter-actions,.hw-list-toolbar) :is(input,select,button)')].filter(node=>node.getBoundingClientRect().height>0);
     const rect=toolbar?.getBoundingClientRect();
@@ -92,7 +99,11 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
  const ownerForm=page.locator('#pn-owner-csv-form');
  await expect(ownerForm.getByLabel('ชุดข้อมูล').locator('option')).toHaveCount(2);
  await expect(ownerForm.getByRole('option',{name:'ทะเบียนสายทางและตอนควบคุม'})).toHaveCount(0);
- await ownerForm.getByLabel('ชุดข้อมูล').selectOption('row');
+ await ownerForm.getByRole('button',{name:'ปิด',exact:true}).click();
+ await page.locator('[data-hw-tab="row"]').click();
+ await page.locator('.hw-export-group').getByRole('button',{name:'นำเข้า CSV',exact:true}).click();
+ await expect(ownerForm.getByLabel('ชุดข้อมูล')).toHaveValue('row');
+ await expect(ownerForm.getByLabel('ชุดข้อมูล')).toBeDisabled();
  await ownerForm.getByRole('combobox',{name:'ทางหลวง',exact:true}).selectOption(route.id);
  await ownerForm.getByLabel('ตอนควบคุม').selectOption(section.id);
  await page.locator('#pn-owner-csv-form input[type=file]').setInputFiles({
@@ -250,7 +261,7 @@ test('pavement import previews only the explicitly selected route and control se
  });
  await page.goto('/highways#pn-import='+secret);
  await page.locator('[data-hw-tab="pavement"]').click();
- await page.getByRole('button',{name:'นำเข้าบัญชีผิวทาง',exact:true}).click();
+ await page.locator('.hw-export-group').getByRole('button',{name:'นำเข้า CSV',exact:true}).click();
  const form=page.locator('#pn-owner-csv-form');
  const chooseRoute=form.getByRole('combobox',{name:'ทางหลวง',exact:true});
  const chooseSection=form.getByRole('combobox',{name:'ตอนควบคุม',exact:true});
