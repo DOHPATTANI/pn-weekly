@@ -3,14 +3,19 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {injectPreviewMarkup,preparePreview} from './prepare-preview.mjs';
+import {injectPreviewApplication,injectPreviewMarkup,preparePreview} from './prepare-preview.mjs';
 
 test('separate preview marks its shell and blocks remote writes; original shell is unchanged',async ()=>{
  const html='<html><head></head><body><main></main></body></html>';
  const generated=injectPreviewMarkup(html);
  assert.match(generated,/connect-src 'none'/);
- assert.match(generated,/<main><a id="pn-owner-preview-link"/);
+ assert.match(generated,/<main><section id="pn-owner-preview-link"/);
  assert.throws(()=>injectPreviewMarkup(generated),/Unexpected/);
+ const preview=injectPreviewApplication("function request(name,body){} async function pnOwnerCsvRequest(action,payload){}");
+ assert.match(preview,/previewOwner.route\(name,body\)/);
+ assert.match(preview,/return previewOwner.ledger\(action,payload\)/);
+ assert.match(preview,/cloud.saveEntryCloud/);
+ assert.throws(()=>injectPreviewApplication("unexpected source"),/Unexpected/);
  const dir=await mkdtemp(join(tmpdir(),'pn-preview-'));
  try {
   const buildPath=join(dir,'site');await mkdir(buildPath);
