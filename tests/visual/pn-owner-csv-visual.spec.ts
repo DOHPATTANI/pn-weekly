@@ -1,10 +1,12 @@
 import {readFile} from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+test.use({serviceWorkers:'block'});
 const state=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projects:[],contractors:[],years:[2569],reports:[],settings:{highwayConfig:{features:{longdoMap:false}}}}));
 const route={id:'fixture-route',route_code:'0042',official_name:'สายทดสอบ',is_active:true};
 const section={id:'fixture-section',route_id:route.id,section_code:'0201',section_name:'ตอนทดสอบ',km_start_m:69000,km_end_m:90000,is_active:true};
 test('owner CSV is absent publicly; private review and latest-value confirmation work without login',async({page},info)=>{
+ test.setTimeout(90000);
  const sizes:Record<string,number>={'desktop-reference':1440,'tablet-768':768,'mobile-390':375};
  const width=sizes[info.project.name]??375;await page.setViewportSize({width,height:900});
  const secret='T'.repeat(43);
@@ -38,11 +40,42 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
  await page.goto('/highways');
  await expect(page.getByRole('heading',{name:'ทะเบียนทางหลวง',exact:true})).toBeVisible();
  await expect(page.locator('[data-pn-owner-csv]')).toHaveCount(0);
+ await expect(page.locator('[data-hw-readonly-notice]')).toContainText('เปิดให้ดูข้อมูลเท่านั้น');
+ await expect(page.locator('#app .operational-dock [data-hw-action="add-route"]')).toHaveCount(0);
  await page.goto('about:blank');
  await page.goto('/highways#pn-import='+secret);
  const ownerBtn=page.locator('[data-pn-owner-csv]');
  await expect(ownerBtn).toBeVisible();
  expect(new URL(page.url()).hash).toBe('');
+ const initial=page.getByRole('tab',{name:'ค้นหาและสรุป',exact:true});
+ const widths:Record<string,number[]>={'desktop-reference':[1280,1440],'tablet-768':[640,768,840,1024],'mobile-390':[320,375,390,430]};
+ const names=[/^ค้นหาและสรุป$/,/^ทะเบียนสายทาง(?: |$)/,/^ตอนควบคุม(?: |$)/,/^บัญชีผิวทาง(?: |$)/,/^เขตทาง(?: |$)/];
+ for(const name of names){
+  const tab=page.getByRole('tab',{name});await tab.click();await expect(tab).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#app .operational-dock [data-pn-owner-csv]')).toHaveCount(1);
+  await expect(page.locator('[data-hw-owner-csv-slot]')).toHaveCount(0);
+  for(const w of widths[info.project.name]??[width]){
+   await page.setViewportSize({width:w,height:900});
+   const geometry=await page.evaluate(()=>{
+    const search=document.querySelector('#app :is(.hw-filter-grid,.hw-list-toolbar) .field > .search-field');
+    const filter=document.querySelector('#app .hw-filter-bar');
+    const summary=document.querySelector('#app .hw-kpi-grid');
+    const tabs=document.querySelector('#app .hw-tabs');
+    const owner=document.querySelector('#app .operational-dock [data-pn-owner-csv]');
+    return {searchHeight:search?.getBoundingClientRect().height??0,ownerHeight:owner?.getBoundingClientRect().height??0,filterBeforeSummary:!!(filter&&summary&&(filter.compareDocumentPosition(summary)&Node.DOCUMENT_POSITION_FOLLOWING)),tabsBeforeFilter:!!(tabs&&filter&&(tabs.compareDocumentPosition(filter)&Node.DOCUMENT_POSITION_FOLLOWING)),over:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+   });
+   expect(geometry.searchHeight,`search height ${w} ${name}`).toBeGreaterThan(0);
+   expect(geometry.searchHeight,`search height ${w} ${name}`).toBeLessThanOrEqual(60);
+   expect(geometry.filterBeforeSummary).toBeTruthy();
+   expect(geometry.tabsBeforeFilter).toBeTruthy();
+   expect(geometry.over).toBeLessThanOrEqual(1);
+   expect(geometry.ownerHeight,`owner action stays single-line ${w} ${name}`).toBeLessThanOrEqual(60);
+   if(w===840&&name.source.includes('เขตทาง'))await info.attach('highways-layout-annotated-840',{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+  }
+  if(name.source.includes('เขตทาง'))await info.attach('highways-layout-'+info.project.name,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+ }
+ await page.setViewportSize({width,height:900});
+ await initial.click();
  await ownerBtn.click();
  const ownerForm=page.locator('#pn-owner-csv-form');
  await expect(ownerForm.getByLabel('ชุดข้อมูล').locator('option')).toHaveCount(2);
