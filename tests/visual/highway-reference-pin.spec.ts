@@ -13,7 +13,7 @@ const workspace = applyWorkCodeCatalog(normalizeState({
 }));
 const route = {id:'qa-road',route_code:'0042',official_name:'สายทดสอบ',province_name:'ปัตตานี'};
 const section = {id:'qa-sec',route_id:route.id,section_code:'0201',section_name:'ตอนทดสอบ',
- km_start_m:10000,km_end_m:12000,reference_geom:{type:'LineString',coordinates:[
+ km_start_m:10000,km_end_m:12000,km_direction_status:'ascending',reference_geom:{type:'LineString',coordinates:[
   [101.25,6.8691],[101.251,6.8691],[101.251,6.8701]
  ]}};
 const mockLongdo = `
@@ -157,12 +157,13 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await styleForm.locator('xpath=..').locator('summary').click();
  await panel.locator('summary').click();
  await expect(stage).toHaveAttribute('data-hw-reference-open','');
- await expect(page.locator('[data-reference-run]')).toBeDisabled();
+ await expect(panel.locator('[role=status]')).toContainText('A/B จากปลายแนวทะเบียน');
+ await expect(page.locator('[data-reference-run]')).toBeEnabled();
  const tap=await pad.boundingBox();
  expect(tap).not.toBeNull();
  await pad.click({position:{x:Math.ceil(tap.width*.2),y:70}});
  await page.locator('[data-reference-pin="a"]').click();
- await expect(page.locator('[data-reference-run]')).toBeDisabled();
+ await expect(page.locator('[data-reference-run]')).toBeEnabled();
  await pad.click({position:{x:Math.floor(tap.width*.8),y:70}});
  await page.locator('[data-reference-pin="b"]').click();
  await page.locator('[data-reference-run]').click();
