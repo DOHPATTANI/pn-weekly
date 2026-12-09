@@ -144,19 +144,39 @@ function openPnPavementDetail(segmentId){
  const sectionLabel=cleanId(section?.section_code??section?.sectionCode??get('section_code','sectionCode'));
  const sectionName=String(section?.section_name??section?.sectionName??get('section_name','sectionName')??'').trim().replace(/^ตอน\s+/, '');
  const header=[routeLabel,sectionLabel,sectionName?'ตอน '+sectionName:''].filter(Boolean).join(' ');
- const location=[['',get('province_name','provinceName')],['อ.',get('amphoe_name','amphoeName')],['ต.',get('tambon_name','tambonName')]]
-  .filter(([,name])=>name&&name!=='-').map(([prefix,name])=>esc(prefix+name));
+ const location=[['ต.',get('tambon_name','tambonName')],['อ.',get('amphoe_name','amphoeName')],['จ.',get('province_name','provinceName')]]
+  .filter(([,name])=>name&&name!=='-').map(([prefix,name])=>esc(String(name).trim().startsWith(prefix)?String(name).trim():prefix+name));
+ const pin='<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 10-8 10s-8-5-8-10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';
  const counts=[pnPavementLaneCount(get('lanes_left','lanesLeft')),pnPavementLaneCount(get('lanes_right','lanesRight'))];
- const emptyLanes=pnPavementLaneKeys(...counts);
+ const byLane=new Map((Array.isArray(laneDetails)?laneDetails:[]).filter(l=>l&&/^[LR]([1-9]|1[0-6])$/.test(l.lane)).map(l=>[l.lane,l]));
+ const laneKeys=counts.every(n=>n!==null)?pnPavementLaneKeys(...counts):[...byLane.keys()].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+ const surface=s=>{
+  const value=typeof s==='string'?s.trim():'';
+  const key=value.toLowerCase().replace(/[.\s]/g,'');
+  if(key==='ac'||key==='แอสฟัลต์')return {text:'AC.',tone:'ac'};
+  if(key==='conc'||key==='concrete'||key==='คอนกรีต')return {text:'CONC.',tone:'conc'};
+  return {text:value||'ไม่ระบุ',tone:value?'other':'unknown'};
+ };
+ const sideCards=(side,label)=>{
+  const items=laneKeys.filter(k=>k.startsWith(side));
+  return items.length?`<div class="pn-pav-lane-side"><h4>${label}</h4><div class="pn-pav-lane-map">${items.map(key=>{
+   const lane=byLane.get(key), paint=surface(lane?.surface_type);
+   return `<div class="pn-pav-lane-card is-${paint.tone}" aria-label="ช่อง ${key}: ${esc(paint.text)}">
+    <b>${key}</b><span class="pn-pav-lane-surface">${esc(paint.text)}</span>
+    ${lane?.shoulder_type?`<small>ไหล่ ${esc(lane.shoulder_type)}</small>`:''}
+   </div>`;
+  }).join('')}</div></div>`:'';
+ };
  modal(header||'รายละเอียดบัญชีผิวทาง',`<article id="pn-pavement-detail">
-  ${header?'<p class="pn-pav-detail-route">รายละเอียดบัญชีผิวทาง</p>':''}
-  <section class="card pn-pav-form-section">
-   <h3>ช่วงทาง</h3>
-   <div class="pn-pav-detail-chain"><strong>${esc(fmt(get('km_start_m','kmStartM')))} – ${esc(fmt(get('km_end_m','kmEndM')))}</strong><span class="pill">ปีสำรวจ ${esc(textValue(get('survey_year','surveyYear')))}</span></div>
+  <section class="pn-pav-form-section pn-pav-detail-hero" aria-label="ช่วงกิโลเมตร">
+   <div class="pn-pav-detail-chain"><div><span class="sub">ช่วงกิโลเมตร</span><br><strong>${esc(fmt(get('km_start_m','kmStartM')))} – ${esc(fmt(get('km_end_m','kmEndM')))}</strong></div><span class="pill">ปีสำรวจ ${esc(textValue(get('survey_year','surveyYear')))}</span></div>
    <div class="form-grid pn-pav-totals">
     <div><span class="sub">ระยะทาง</span><br><strong>${esc(textValue(metric(length)))}</strong></div>
     <div><span class="sub">ระยะทางเทียบ 2 ช่องจราจร</span><br><strong>${esc(textValue(metric(get('two_lane_distance_km','twoLaneDistanceKm'))))}</strong></div>
    </div>
+  </section>
+  <section class="card pn-pav-form-section pn-pav-location" aria-label="พื้นที่">
+   ${pin}<div data-pav-location>${location.length?location.map(x=>`<b>${x}</b>`).join('<span aria-hidden="true"> · </span>'):'ไม่ระบุตำแหน่ง'}</div>
   </section>
   ${card('ผิวทางและกายภาพ',[
    ['ชนิดผิวทาง',get('surface_type','surfaceType')],['ความกว้างผิวทาง (ม.)',get('width_m','widthM')],
@@ -164,16 +184,19 @@ function openPnPavementDetail(segmentId){
    ['ประเภทฉนวนกั้นกลาง',get('median_type','medianType')],['ความกว้างฉนวนกั้นกลาง (ม.)',get('median_width_m','medianWidthM')],
    ['ประเภททาง',get('road_type','roadType')],['ลักษณะทาง',get('road_form','roadForm')],['ภารกิจทาง',row.mission],['ค่า EQ',row.eq]
   ])}
-  <section class="card pn-pav-form-section"><h3>ตำแหน่ง</h3>
-   <div class="pn-pav-detail-chain pn-pav-place">${location.length?location.map(x=>`<b>${x}</b>`).join('<span aria-hidden="true">›</span>'):'ไม่ระบุตำแหน่ง'}</div>
-  </section>
   <section class="card pn-pav-form-section"><h3>ผิวทางและไหล่ทางรายช่อง</h3>
-   ${Array.isArray(laneDetails)&&laneDetails.some(l=>l?.surface_type||l?.shoulder_type)?
-    `<dl class="form-grid pn-pav-detail-dl">${laneDetails.map(l=>`<div><dt>${esc(l.lane)}</dt><dd>ผิว ${esc(textValue(l.surface_type))} · ไหล่ ${esc(textValue(l.shoulder_type))}</dd></div>`).join('')}</dl>`:
-    `<div class="pn-pav-lane-badges">${emptyLanes.map(l=>`<span class="pill">${l}</span>`).join('')}</div><p class="hint">ยังไม่มีข้อมูลชนิดผิวและไหล่ทางรายช่องในรายการนี้</p>`}
+   ${laneKeys.length?`<div class="pn-pav-lane-sides">${sideCards('L','ซ้ายทาง')}${sideCards('R','ขวาทาง')}</div>`:''}
+   ${laneKeys.every(key=>!byLane.get(key)?.surface_type)?'<p class="hint">ยังไม่มีข้อมูลชนิดผิวรายช่อง ชนิดผิวรวมไม่ได้บอกว่าช่องไหนเป็นผิวชนิดใด</p>':''}
   </section>
   ${pnOwnerCsvSecret?'<div data-pav-private-detail></div>':''}
+  <div class="actions"><button type="button" class="btn" data-pav-detail-close>ปิดรายละเอียด</button></div>
  </article>`);
+ const detail=$('#pn-pavement-detail');
+ if(header){
+  const h=$('#dialog-title');
+  if(h){const label=document.createElement('small');label.className='pn-pav-kicker';label.textContent='รายละเอียดบัญชีผิวทาง';h.prepend(label);}
+ }
+ if(detail)detail.querySelector('[data-pav-detail-close]').onclick=()=>detail.closest('dialog')?.close();
  if(pnOwnerCsvSecret){
   const box=$('[data-pav-private-detail]');
   void pnOwnerCsvRequest('review',{kind:'manual',dataset:'pavement',action:'form-load',sectionId:String(get('section_id','sectionId')),segmentId:String(segmentId)})

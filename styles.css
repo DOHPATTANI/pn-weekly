@@ -4380,6 +4380,27 @@ body:has(> main > #app) {
 #pn-pavement-detail .pn-pav-totals > div { padding:6px 9px; min-width:0; border:1px solid var(--border); border-radius:9px; }
 #pn-pavement-detail .pn-pav-place { justify-content:flex-start; }
 #pn-pavement-detail .pn-pav-lane-badges { display:flex; gap:6px; flex-wrap:wrap; }
+
+/* Compact read-only sheet with a prominent chainage summary. */
+#modal:has(#pn-pavement-detail) .dialog-head h2 { font-size:clamp(1.05rem, 4vw, 1.25rem); overflow-wrap:anywhere; }
+#modal:has(#pn-pavement-detail) .pn-pav-kicker { display:block; margin:0 0 4px; font-size:.65rem; color:var(--text-muted); }
+#pn-pavement-detail .pn-pav-detail-hero { background:#104840; color:#fff; border-radius:13px; }
+#pn-pavement-detail .pn-pav-detail-hero .pn-pav-detail-chain { background:transparent; padding:0 0 6px; }
+#pn-pavement-detail .pn-pav-detail-hero .sub { color:#d1e4d8; }
+#pn-pavement-detail .pn-pav-detail-hero .pill { background:transparent; color:#f4deb0; border:1px solid #eedbb35e; }
+#pn-pavement-detail .pn-pav-detail-hero .pn-pav-totals > div { border-color:#ffffff45; }
+#pn-pavement-detail .pn-pav-location { display:flex; gap:8px; align-items:center; }
+#pn-pavement-detail .pn-pav-location svg { flex:none; color:var(--accent, #a37537); }
+#pn-pavement-detail .pn-pav-location [data-pav-location] { overflow-wrap:anywhere; }
+#pn-pavement-detail .pn-pav-lane-sides { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#pn-pavement-detail .pn-pav-lane-side { min-width:0; }
+#pn-pavement-detail .pn-pav-lane-side h4 { font-size:.7rem; margin:4px 0; color:var(--text-muted); }
+#pn-pavement-detail .pn-pav-lane-map { display:grid; gap:5px; grid-template-columns:repeat(auto-fit,minmax(min(58px,100%),1fr)); }
+#pn-pavement-detail .pn-pav-lane-card { display:grid; align-content:start; gap:2px; text-align:center; min-width:0; padding:4px; border:1px solid var(--border); background:var(--bg-elevated); border-radius:8px; overflow-wrap:anywhere; font-size:.66rem; }
+#pn-pavement-detail .pn-pav-lane-card .pn-pav-lane-surface { font-weight:800; }
+#pn-pavement-detail .pn-pav-lane-card.is-ac { background:#cfeee7; color:#064239; border-color:#91cabc; }
+#pn-pavement-detail .pn-pav-lane-card.is-conc { background:#f2e1c4; color:#593718; border-color:#dbc298; }
+#pn-pavement-detail .pn-pav-lane-card.is-unknown { border-style:dashed; }
 /* PLANNET DOH — Shared Semantic Theme Color Tokens (Single Source of Truth)
  * Supports 3 Themes (emerald, ocean, slate) × 2 Modes (light, dark) + system mode.
  * Strict WCAG 2.2 AA foreground/background/control contrast + separate Status colors.

@@ -7,7 +7,7 @@ const route={id:'rr',route_code:'0042',official_name:'ทางหลวงต�
 const section={id:'ss',route_id:'rr',section_code:'0201',section_name:'นาจวก–ดอนยาง',km_start_m:69000,km_end_m:90000,is_active:true};
 const row={id:'pav',section_id:'ss',route_code:'0042',section_code:'0201',section_name:'นาจวก–ดอนยาง',side:'both',lane:'all',km_start_m:89919,km_end_m:90000,survey_year:2569,
  surface_type:'AC.',lanes_left:2,lanes_right:2,width_m:7,median_type:'ไม่มี',median_width_m:0,tambon_name:'บางเขา',amphoe_name:'หนองจิก',province_name:'ปัตตานี',
- distance_km:.081,two_lane_distance_km:.162,lane_details:[{lane:'L1',surface_type:'AC.',shoulder_type:'ลาดยาง'}]};
+ distance_km:.081,two_lane_distance_km:.162,lane_details:[{lane:'L1',surface_type:'AC.',shoulder_type:'ลาดยาง'},{lane:'R1',surface_type:'Conc.'}]};
 test('pavement details are read-only and the owner can review native add/edit with exactly two calculated outputs', async ({page})=>{
  const preview:any[]=[],commits:any[]=[], errors:string[]=[];
  const key='T'.repeat(43);
@@ -40,11 +40,15 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await page.goto('/highways'); await tab.click();
  await expect(page.locator('[data-pn-owner-edit-pavement]')).toHaveCount(0);
  await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click({timeout:8000});
- await expect(page.getByRole('dialog').getByRole('heading',{name:'0042 0201 ตอน นาจวก–ดอนยาง',exact:true})).toBeVisible();
+ await expect(page.getByRole('dialog').getByRole('heading',{name:/0042 0201 ตอน นาจวก–ดอนยาง$/})).toBeVisible();
  const detail=page.locator('#pn-pavement-detail');
- await expect(detail.getByText('ต.บางเขา',{exact:true})).toBeVisible();
+ await expect(detail.locator('[data-pav-location]')).toHaveText('ต.บางเขา · อ.หนองจิก · จ.ปัตตานี');
+ await expect(detail.getByRole('region',{name:'พื้นที่'}).locator('svg[aria-hidden="true"]')).toBeVisible();
  await expect(detail.getByText('0.162 กม.',{exact:true})).toBeVisible();
  await expect(detail.getByText('ไหล่ ลาดยาง',{exact:false})).toBeVisible();
+ await expect(detail.locator('[aria-label="ช่อง L1: AC."]')).toHaveClass(/is-ac/);
+ await expect(detail.locator('[aria-label="ช่อง R1: CONC."]')).toHaveClass(/is-conc/);
+ await expect(detail.locator('[aria-label="ช่อง L2: ไม่ระบุ"]')).toHaveClass(/is-unknown/);
  await expect(detail.getByText('หมายเหตุเจ้าของ')).toHaveCount(0);
  await page.goto('about:blank');await page.goto('/highways#pn-import='+key);await tab.click();
  await page.getByRole('button',{name:'เพิ่มช่วงผิวทาง',exact:true}).click();
