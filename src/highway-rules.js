@@ -959,8 +959,35 @@ function visibleHighwayLineStyles(hs) {
  return hs.previewAutoLineColors !== false ? highwayStylePreviewForRegistry(hs) : hs.previewLineStyles ?? null;
 }
 
+function highwayRouteDisplayStyles(hs) {
+ const routes = hs.registryData?.routes ?? [];
+ const sameNumber = route => String(route.routeCode ?? route.route_code ?? route.id ?? '').trim().replace(/^0+(?=\d)/, '');
+ const colors = assignHighwayPreviewColors(routes.map(sameNumber));
+ return new Map(routes.map(route => [String(route.id), {color:colors.get(sameNumber(route)),width:4,borderWidth:0}]));
+}
+
+function highwaySectionDisplayColors(hs) {
+ return assignHighwayPreviewColors((hs.registryData?.sections || []).map(section => String(section.id ?? '')).filter(Boolean));
+}
+
+function highwayPavementAdmin(seg) {
+ const clean = (value, prefix) => {
+  const text = String(value ?? '').normalize('NFC').trim().replace(prefix, '').trim().replace(/\s+/g, ' ');
+  return /^(?:[-–—]+|ไม่ระบุ.*|(?:tambon|amphoe|province)\s*\d+|\d+)$/i.test(text) ? '' : text;
+ };
+ const tambon = clean(seg?.tambon || seg?.tambonName || seg?.tambon_name || seg?.subdistrictName || seg?.subdistrict_name, /^(?:ตำบล|ต\.)\s*/);
+ const amphoe = clean(seg?.amphoe || seg?.amphoeName || seg?.amphoe_name || seg?.districtName || seg?.district_name, /^(?:อำเภอ|อ\.)\s*/);
+ const province = clean(seg?.province || seg?.provinceName || seg?.province_name, /^(?:จังหวัด|จ\.)\s*/);
+ // Only merge names across sections if both parent names are known.
+ const scope = province && amphoe ? [province, amphoe] : [province, amphoe, String(seg?.sectionId ?? seg?.section_id ?? seg?.id ?? '')];
+ return { tambon, amphoe, key: tambon ? JSON.stringify([...scope, tambon]) : '' };
+}
+
 function highwayPavementDisplayColors(hs) {
- return assignHighwayPreviewColors((hs.pavementSegments || []).filter(seg => seg && seg.isActive !== false && seg.is_active !== false).map(seg => String(seg.id ?? '')));
+ const entries = (hs.pavementSegments || []).filter(seg => seg && seg.isActive !== false && seg.is_active !== false)
+  .map(seg => [String(seg.id ?? ''), highwayPavementAdmin(seg).key]);
+ const colors = assignHighwayPreviewColors(entries.map(([, key]) => key).filter(Boolean));
+ return new Map(entries.map(([id, key]) => [id, colors.get(key) ?? '#536572']));
 }
 
 function parseHighwayLineStyle(color, width, borderColor, borderWidth) {

@@ -19,8 +19,8 @@ const section = {id:'qa-sec',route_id:route.id,section_code:'0201',section_name:
 const otherRoute = {id:'qa-road-other',route_code:'0043',official_name:'อีกสายทดสอบ',province_name:'ปัตตานี'};
 const otherSection = {...section,id:'qa-sec-other',route_id:otherRoute.id,section_code:'0301',section_name:'อีกตอน'};
 const pavement = [
- {id:'pav-first', section_id:section.id, km_start_m:10000, km_end_m:11000, surface_type:'AC', survey_year:2569, geometry:section.reference_geom},
- {id:'pav-second', section_id:section.id, km_start_m:11000, km_end_m:12000, surface_type:'AC', survey_year:2569, geometry:section.reference_geom},
+ {id:'pav-first', subdistrict_name:'บางเขา', district_name:'หนองจิก', province_name:'ปัตตานี', section_id:section.id, km_start_m:10000, km_end_m:11000, surface_type:'AC', survey_year:2569, geometry:section.reference_geom},
+ {id:'pav-second', subdistrict_name:'บ่อทอง', district_name:'หนองจิก', province_name:'ปัตตานี', section_id:section.id, km_start_m:11000, km_end_m:12000, surface_type:'AC', survey_year:2569, geometry:section.reference_geom},
 ];
 const mockLongdo = `
  class Overlay {constructor(points, options){this.points=points;this.options=options;}location(){return this.points;}}
@@ -41,8 +41,18 @@ const mockLongdo = `
    });
    const callbacks={};
    this.Event={bind:(event,fn)=>{if(event==='ready')queueMicrotask(fn);else callbacks[event]=fn;},unbind:event=>delete callbacks[event]};
+   this.zoom=(value)=>{if(value!=null){this.z=value;callbacks.zoom?.();}return this.z??10;};
+   window.qaSetMapZoom=value=>this.zoom(value);
    this.Overlays={
     add:(overlay)=>{
+     if(overlay.options?.icon?.html?.includes('data-hw-line-label')){
+      const marker=document.createElement('span');
+      const left=overlay.points.lon>101.252?'75%':'30%';
+      marker.style.cssText='position:absolute;left:'+left+';top:40%';
+      marker.dataset.qaMidpoint=overlay.points.lon+','+overlay.points.lat;
+      marker.innerHTML=overlay.options.icon.html;
+      pad.append(marker);overlay.el=marker;return;
+     }
      if(overlay instanceof Popup){
       const popup=document.createElement('section');popup.dataset.qaConstructionPopup='';
       popup.style.cssText='position:absolute;background:white;padding:1rem;inset:10% 15% auto';
@@ -395,4 +405,59 @@ test('account maps reuse registry centreline without per-row geography and keep 
  expect(await stroke.evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke))).toContain(rgb);
  await expect(page.locator('[data-qa-row-stroke="row-right"]')).toHaveCount(1);
  expect(unexpected).toEqual([]);
+});
+
+test('registry map colors and midpoint labels follow the current tab and zoom', async ({page}, info) => {
+ const raw=await readFile('app.js','utf8');
+ const next={...section,id:'qa-sec-next',section_code:'0202',section_name:'ดอนยาง–บ้านดี',
+  km_start_m:12000,km_end_m:14000,reference_geom:{type:'LineString',coordinates:[[101.254,6.8691],[101.256,6.8691]]}};
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.route('**/*',request=>{
+  const url=new URL(request.request().url());
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return url.pathname.endsWith('/app.js')
+   ?request.fulfill({contentType:'text/javascript',body:raw.replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;')}):request.continue();
+  if(url.hostname==='api.longdo.com'&&url.pathname.startsWith('/map3/'))return request.fulfill({contentType:'text/javascript',body:mockLongdo});
+  const rpc=url.pathname.split('/').at(-1);
+  if(rpc==='pn2_load_screen')return request.fulfill({json:workspace});
+  if(rpc==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[section,next],audit:[]}});
+  if(rpc==='pn2_highway_list_segments')return request.fulfill({json:{segments:request.request().postDataJSON()?.requested_kind==='pavement'?[...pavement,{...pavement[0],id:'pav-same'},{...pavement[0],id:'pav-unknown',subdistrict_name:''}]:[]}});
+  return request.abort();
+ });
+ await page.goto('/highways');
+ const tab=page.locator('[data-hw-tab="routes"]');
+ await tab.click();
+ const openMap=page.locator('[data-hw-mobile-pane="map"]');
+ if(await openMap.isVisible())await openMap.click();
+ const labels=page.locator('[data-hw-line-label]');
+ await expect(labels).toHaveCount(2);
+ expect(await labels.allTextContents()).toEqual(['0042','0042']);
+ const a=page.locator('[data-qa-base-stroke="qa-sec"]'), b=page.locator('[data-qa-base-stroke="qa-sec-next"]');
+ await expect(a).toHaveCount(1);
+ await expect(b).toHaveCount(1);
+ expect(await a.getAttribute('stroke')).toBe(await b.getAttribute('stroke'));
+ expect((await labels.first().locator('xpath=..').getAttribute('data-qa-midpoint'))?.split(',').map(Number)[1]).toBeCloseTo(6.8691,4);
+ await page.locator('[data-hw-tab="sections"]').click();
+ if(await openMap.isVisible()&&!await labels.first().isVisible())await openMap.click();
+ await expect(labels).toHaveCount(2);
+ expect(await labels.allTextContents()).toEqual(['ตอนทดสอบ','ดอนยาง–บ้านดี']);
+ await expect(a).toHaveCount(1);
+ await expect(b).toHaveCount(1);
+ expect(await a.getAttribute('stroke')).not.toBe(await b.getAttribute('stroke'));
+ await page.locator('[data-hw-tab="pavement"]').click();
+ const showTable=page.locator('[data-hw-mobile-pane="table"]');
+ if(await showTable.isVisible())await showTable.click();
+ const chip=id=>page.locator('[data-hw-pavement-swatch="pav-'+id+'"]');
+ const stroke=async id=>(await chip(id).getAttribute('style'))?.split(':').at(-1);
+ await expect(chip('first')).toContainText('ต.บางเขา');
+ expect(await stroke('first')).toEqual(await stroke('same'));
+ expect(await stroke('second')).not.toEqual(await stroke('first'));
+ expect(await stroke('unknown')).toBe('#536572');
+ if(await openMap.isVisible())await openMap.click();
+ const selected=labels.filter({hasText:'ต.บางเขา'}).first();
+ await expect(selected.locator('small')).toHaveAttribute('hidden','');
+ await page.evaluate(()=>(window as any).qaSetMapZoom(15));
+ await expect(selected.locator('small')).not.toHaveAttribute('hidden','');
+ await expect(selected.locator('small')).toHaveText('อ.หนองจิก');
+ expect(errors).toEqual([]);
 });

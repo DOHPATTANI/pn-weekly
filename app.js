@@ -3186,8 +3186,35 @@ function visibleHighwayLineStyles(hs) {
  return hs.previewAutoLineColors !== false ? highwayStylePreviewForRegistry(hs) : hs.previewLineStyles ?? null;
 }
 
+function highwayRouteDisplayStyles(hs) {
+ const routes = hs.registryData?.routes ?? [];
+ const sameNumber = route => String(route.routeCode ?? route.route_code ?? route.id ?? '').trim().replace(/^0+(?=\d)/, '');
+ const colors = assignHighwayPreviewColors(routes.map(sameNumber));
+ return new Map(routes.map(route => [String(route.id), {color:colors.get(sameNumber(route)),width:4,borderWidth:0}]));
+}
+
+function highwaySectionDisplayColors(hs) {
+ return assignHighwayPreviewColors((hs.registryData?.sections || []).map(section => String(section.id ?? '')).filter(Boolean));
+}
+
+function highwayPavementAdmin(seg) {
+ const clean = (value, prefix) => {
+  const text = String(value ?? '').normalize('NFC').trim().replace(prefix, '').trim().replace(/\s+/g, ' ');
+  return /^(?:[-–—]+|ไม่ระบุ.*|(?:tambon|amphoe|province)\s*\d+|\d+)$/i.test(text) ? '' : text;
+ };
+ const tambon = clean(seg?.tambon || seg?.tambonName || seg?.tambon_name || seg?.subdistrictName || seg?.subdistrict_name, /^(?:ตำบล|ต\.)\s*/);
+ const amphoe = clean(seg?.amphoe || seg?.amphoeName || seg?.amphoe_name || seg?.districtName || seg?.district_name, /^(?:อำเภอ|อ\.)\s*/);
+ const province = clean(seg?.province || seg?.provinceName || seg?.province_name, /^(?:จังหวัด|จ\.)\s*/);
+ // Only merge names across sections if both parent names are known.
+ const scope = province && amphoe ? [province, amphoe] : [province, amphoe, String(seg?.sectionId ?? seg?.section_id ?? seg?.id ?? '')];
+ return { tambon, amphoe, key: tambon ? JSON.stringify([...scope, tambon]) : '' };
+}
+
 function highwayPavementDisplayColors(hs) {
- return assignHighwayPreviewColors((hs.pavementSegments || []).filter(seg => seg && seg.isActive !== false && seg.is_active !== false).map(seg => String(seg.id ?? '')));
+ const entries = (hs.pavementSegments || []).filter(seg => seg && seg.isActive !== false && seg.is_active !== false)
+  .map(seg => [String(seg.id ?? ''), highwayPavementAdmin(seg).key]);
+ const colors = assignHighwayPreviewColors(entries.map(([, key]) => key).filter(Boolean));
+ return new Map(entries.map(([id, key]) => [id, colors.get(key) ?? '#536572']));
 }
 
 function parseHighwayLineStyle(color, width, borderColor, borderWidth) {
@@ -5709,6 +5736,9 @@ export function selectPavementViewModel({
     medianWidthM,
     sourceStatus,
     note,
+    tambon: seg.tambon ?? seg.tambonName ?? seg.tambon_name ?? seg.subdistrictName ?? seg.subdistrict_name ?? '',
+    amphoe: seg.amphoe ?? seg.amphoeName ?? seg.amphoe_name ?? seg.districtName ?? seg.district_name ?? '',
+    province: seg.province ?? seg.provinceName ?? seg.province_name ?? '',
     surfaceType: surfaceType || 'ไม่ระบุ',
     surface_type: surfaceType || null,
     surfaceTone: surfaceInfo.tone,
@@ -6752,7 +6782,7 @@ function resolveFeatureStroke(handle, item) {
 }
 
 
-function constructionLineMidpoint(lines) {
+export function highwayLineMidpoint(lines) {
  // Display midpoint along the drawn length; never treat gaps between parts as road.
  const edges = [];
  let total = 0;
@@ -6772,6 +6802,81 @@ function constructionLineMidpoint(lines) {
  return null;
 }
 
+function highwayPaintMapLabels(handle) {
+ const bounds = handle.container.getBoundingClientRect();
+ if (!bounds.width || !bounds.height) return;
+ const zoom = Number(handle.map?.zoom?.()) || handle.zoom;
+ const labels = [...handle.container.querySelectorAll('[data-hw-line-label]')];
+ for (const node of labels) node.querySelector('small')?.toggleAttribute('hidden', zoom < 15);
+ const placed = [];
+ labels.sort((a,b) => Number(b.dataset.hwSelected) - Number(a.dataset.hwSelected));
+ const sizes = labels.map(node => [node, node.getBoundingClientRect()]);
+ for (const [node, box] of sizes) {
+  const inside = box.width && box.height && box.right > bounds.left && box.left < bounds.right &&
+   box.bottom > bounds.top && box.top < bounds.bottom;
+  const collision = placed.some(other => box.right + 3 > other.left && box.left - 3 < other.right &&
+   box.bottom + 3 > other.top && box.top - 3 < other.bottom);
+  node.style.visibility = inside && !collision ? '' : 'hidden';
+  if (inside && !collision) placed.push(box);
+ }
+}
+
+function highwayQueueMapLabels(handle) {
+ if (handle.destroyed || handle.labelFrame != null) return;
+ handle.labelFrame = requestAnimationFrame(() => {
+  handle.labelFrame = null;
+  if (!handle.destroyed) highwayPaintMapLabels(handle);
+ });
+}
+
+function highwayAddMapLabels(longdo, handle, candidates) {
+ if (!longdo.Marker) return;
+ const esc = text => String(text ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+ const mode = handle.layerMode;
+ const view = handle.registryMapView;
+ const entries = [];
+ const adminGroups = new Map();
+ for (const {item, lines, color, isSelected} of candidates) {
+  if (mode === 'pavement') {
+   const {tambon, amphoe, key} = highwayPavementAdmin(item);
+   const groupKey = JSON.stringify([key || item.id, item.sectionId, item.surveyYear, item.side, item.lane]);
+   const group = adminGroups.get(groupKey) || [];
+   group.push({item, lines, color, isSelected, first:tambon ? 'ต.'+tambon : 'ไม่ระบุตำบล', second:tambon && amphoe ? 'อ.'+amphoe : ''});
+   adminGroups.set(groupKey, group);
+  } else {
+   const width = item.rowWidthTotalM ?? item.totalRowWidthM;
+   const both = item.side === 'both' && item.rowWidthLeftM > 0 && item.rowWidthRightM > 0;
+   const first = mode === 'row'
+    ? (both && Number(width) > 0 ? 'เขตทาง '+width+' ม.' : 'เขตทาง'+(item.sideLabel ? ' · '+item.sideLabel : ''))
+    : view === 'sections' ? (item.sectionName || item.sectionCode) : item.routeCode;
+   entries.push({lines, color, isSelected, first});
+  }
+ }
+ for (const rows of adminGroups.values()) {
+  const merged = [];
+  for (const entry of rows.sort((a,b) => a.item.kmStartM - b.item.kmStartM || a.item.kmEndM - b.item.kmEndM)) {
+   const prev = merged.at(-1);
+   if (prev && prev.end === entry.item.kmStartM) {
+    prev.lines.push(...entry.lines);
+    prev.end = entry.item.kmEndM;
+    prev.isSelected ||= entry.isSelected;
+   } else merged.push({...entry, lines:[...entry.lines], end:entry.item.kmEndM});
+  }
+  entries.push(...merged);
+ }
+ for (const {lines, color, first, second, isSelected} of entries) {
+  const center = first && highwayLineMidpoint(lines);
+  if (!center) continue;
+  const bg = /^#[\da-f]{3,8}$/i.test(color) ? color : '#183b3a';
+  const hideSecond = (Number(handle.map.zoom?.()) || handle.zoom) < 15 ? ' hidden' : '';
+  const html = `<span data-hw-line-label data-hw-selected="${+isSelected}" aria-hidden="true" style="box-sizing:border-box;display:block;transform:translate(-50%,-50%);pointer-events:none;width:max-content;max-width:185px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;border:1px solid white;border-radius:7px;padding:2px 6px;color:#fff;background:${bg};box-shadow:0 1px 4px #0005;font:600 12px/1.25 system-ui,sans-serif">${esc(first)}${second ? `<small${hideSecond} style="font-size:10px"><br>${esc(second)}</small>` : ''}</span>`;
+  const marker = new longdo.Marker(center, {icon:{html, offset:{x:0,y:0}}, clickable:false, weight:isSelected ? 205 : 204});
+  handle.map.Overlays.add(marker);
+  handle.overlays.push(marker);
+ }
+ highwayQueueMapLabels(handle);
+}
+
 export function mountHighwayMap(container, options = {}) {
  if (!container) return null;
  const {
@@ -6787,7 +6892,9 @@ export function mountHighwayMap(container, options = {}) {
   fallbackContainer = null,
   constructionOverlays = [],
   routeLineStyles = null,
-  pavementSegmentColors = null
+  pavementSegmentColors = null,
+  sectionColors = null,
+  registryMapView = 'search'
  } = options;
 
  const handle = {
@@ -6806,6 +6913,8 @@ export function mountHighwayMap(container, options = {}) {
   constructionPopup: null,
   routeLineStyles,
   pavementSegmentColors,
+  sectionColors,
+  registryMapView,
   features: Array.isArray(features) ? features : [],
   selectedSectionId,
   onSelectSection,
@@ -6850,6 +6959,13 @@ export function mountHighwayMap(container, options = {}) {
      map.location?.({ lon: Number(handle.center?.lon) || 101.2508, lat: Number(handle.center?.lat) || 6.8691 }, true);
      map.zoom?.(Number(handle.zoom) || 10, true);
     } catch {}
+    const labelEvents = ['Zoom','Location','Drop','Resize','Rotate','Pitch'].map(name => longdo.EventName?.[name] ?? name.toLowerCase());
+    const updateLabels = () => highwayQueueMapLabels(handle);
+    for (const event of labelEvents) map.Event?.bind?.(event, updateLabels);
+    handle.clearLabelEvents = () => {
+     for (const event of labelEvents) map.Event?.unbind?.(event, updateLabels);
+     if (handle.labelFrame != null) cancelAnimationFrame(handle.labelFrame);
+    };
     map.Event?.bind?.(longdo.EventName?.OverlayClick ?? 'overlayClick', ov => {
      if (ov?._constructionCard) {
       if (!longdo.Popup) return;
@@ -6874,9 +6990,12 @@ export function mountHighwayMap(container, options = {}) {
      selectedSectionId: handle.selectedSectionId,
      onSelectSection: handle.onSelectSection
     });
-    if (handle.selectedSectionId) {
-     const chosen = handle.features.find(f => f.id === handle.selectedSectionId);
-     if (chosen) zoomToHighwaySection(handle, chosen);
+    const chosen = handle.features.find(f => f.id === handle.selectedSectionId);
+    if (chosen) zoomToHighwaySection(handle, chosen);
+    else if (['routes','sections'].includes(handle.registryMapView)) {
+     const coordinates = handle.features.flatMap(item => geojsonToLongdoLines(featureGeometryOf(item))
+      .map(line => line.map(({lon, lat}) => [lon, lat])));
+     if (coordinates.length) zoomToHighwaySection(handle, {hasGeometry:true, geometry:{type:'MultiLineString', coordinates}});
     }
    });
    if (typeof MutationObserver === 'function') {
@@ -6946,14 +7065,18 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
  handle.constructionPopup = null;
 
  const activeMode = handle.layerMode || 'sections';
+ const labelCandidates = [];
  const pinBgDefault = resolveMapTokenColor(handle.container, '--primary', '#0f766e');
  const pinBgSelected = resolveMapTokenColor(handle.container, '--accent', '#b45309');
 
  for (const item of withGeom) {
   const isSelected = item.id === handle.selectedSectionId;
   const stroke = resolveFeatureStroke(handle, { ...item, selected: isSelected });
-  const preview = activeMode === 'sections' ? handle.routeLineStyles?.get(String(item.routeId)) : null;
+  const sectionView = activeMode === 'sections' && handle.registryMapView === 'sections';
+  const preview = activeMode === 'sections' && !sectionView ? handle.routeLineStyles?.get(String(item.routeId)) : null;
+  const color = sectionView ? handle.sectionColors?.get(String(item.id)) ?? stroke.color : preview?.color ?? stroke.color;
   const lines = geojsonToLongdoLines(featureGeometryOf(item));
+  labelCandidates.push({item, lines, color, isSelected});
   for (const pts of lines) {
    if (preview?.borderWidth) {
     const outline = new longdo.Polyline(pts, {lineWidth: preview.width + 2 * preview.borderWidth, lineColor: preview.borderColor, lineStyle: longdo.LineStyle?.Solid});
@@ -6961,7 +7084,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
     handle.map.Overlays.add(outline);
     handle.overlays.push(outline);
    }
-   if (isSelected && activeMode !== 'sections') {
+   if (isSelected && (activeMode !== 'sections' || sectionView)) {
     const halo = new longdo.Polyline(pts, {
      lineWidth: stroke.width + 5,
      lineColor: stroke.accentHex,
@@ -6975,7 +7098,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
     title: stroke.title,
     detail: stroke.detail,
     lineWidth: preview?.width ?? stroke.width,
-    lineColor: preview?.color ?? stroke.color,
+    lineColor: color,
     lineStyle: longdo.LineStyle?.Solid
    });
    poly._sectionId = item.id;
@@ -7046,7 +7169,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
    const label = document.createElement('span');
    label.textContent = works.length === 1 ? `พื้นที่ก่อสร้าง · ${work.contract}` : `พื้นที่ก่อสร้าง · ${works.length} สัญญา`;
    const lineParts = geojsonToLongdoLines(work.referenceGeom);
-   const position = constructionLineMidpoint(lineParts);
+   const position = highwayLineMidpoint(lineParts);
    if (!position) continue;
    const summary = { position, title: label.innerHTML, detail: card.outerHTML };
    const add = overlay => {
@@ -7065,6 +7188,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
   }
  }
 
+ highwayAddMapLabels(longdo, handle, labelCandidates);
  if (!withGeom.length) {
   renderMapFallbackBox(handle.fallbackContainer, LONGDO_FALLBACK_TEXT, 'รายการที่กรองในขณะนี้ยังไม่มีข้อมูลแนวเส้น GeoJSON');
  } else if (selected && !selectedHasGeom) {
@@ -7119,6 +7243,7 @@ export function destroyHighwayMap(handle) {
  try {
   handle.clearReferencePreview?.();
   handle.clearReferenceEditor?.();
+  handle.clearLabelEvents?.();
   handle.themeObserver?.disconnect?.();
   handle.themeObserver = null;
   if (handle.map?.Overlays) {
@@ -7768,6 +7893,31 @@ PN_PAGES.highways = ctx => {
   return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-search-layout>${tablePane}${mapPane}</div>` + roadManager;
  };
 
+ const browseMap = (tab, table) => {
+  const name = tab === 'routes' ? 'ทะเบียนสายทาง' : 'ตอนควบคุม';
+  const mapCollapsed = Boolean(hs[tab + 'MapCollapsed']);
+  const mobilePane = !mapCollapsed && hs.mobilePane === 'map' ? 'map' : 'table';
+  const showHide = `<button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-browse-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>`;
+  return `<div class="hw-pane-head"><h2>แผนที่${name}</h2>${showHide}</div>
+   <div class="hw-mobile-view-toggle" role="group" aria-label="มุมมอง${name}">
+    <button type="button" class="btn ${mobilePane==='table'?'primary':''}" data-hw-mobile-pane="table" aria-pressed="${mobilePane==='table'}">ตาราง</button>
+    <button type="button" class="btn ${mobilePane==='map'?'primary':''}" data-hw-mobile-pane="map" aria-pressed="${mobilePane==='map'}">แผนที่</button>
+   </div>
+   <div class="hw-split-layout is-mobile-${mobilePane} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-browse-layout data-hw-search-layout>
+    ${table}
+    <section class="card hw-map-pane" id="hw-browse-map-pane" aria-label="แผนที่${name}">
+     <div class="hw-pane-head"><p class="sub"></p></div>
+     <div class="hw-map-stage">
+      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่${name}"></div>
+      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
+     </div>
+    </section>
+   </div>`;
+ };
+ const browseRouteColors = activeTab === 'routes' ? highwayRouteDisplayStyles(hs) : null;
+ const browseSectionColors = activeTab === 'sections' ? highwaySectionDisplayColors(hs) : null;
+ const browseSwatch = color => color ? `<span class="hw-route-swatch" style="--hw-route-color:${hwEsc(color)}" aria-hidden="true"></span>` : '';
+
  const renderRoutesTab = () => `
   <section class="card hw-filter-bar hw-filter-list" aria-label="ตัวกรองทะเบียนสายทาง">
    <div class="hw-list-toolbar">
@@ -7787,7 +7937,7 @@ PN_PAGES.highways = ctx => {
    </div>
    </section>
    ${kpiHTML}
-   <section class="card hw-list-card" aria-label="ทะเบียนสายทาง">
+   ${browseMap("routes", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนสายทาง">
     <div class="table-scroll">
     <table class="tbl operational-table hw-table" data-table-owner="highways-routes">
      <thead>
@@ -7804,7 +7954,7 @@ PN_PAGES.highways = ctx => {
      <tbody>
       ${pagedRoutes.map(rt => `<tr class="${rt.isActive ? '' : 'is-inactive'}">
        <td><span class="pill">${hwEsc(rt.networkOwnerCode)}</span></td>
-       <td><strong>${hwEsc(rt.routeCode)}</strong>${rt.sourceSystem === 'synthetic_phase1_sample' ? '<div class="sub"><span class="hw-sample-tag">ตัวอย่าง</span></div>' : ''}</td>
+       <td>${browseSwatch(browseRouteColors?.get(String(rt.id))?.color)}<strong>${hwEsc(rt.routeCode)}</strong>${rt.sourceSystem === 'synthetic_phase1_sample' ? '<div class="sub"><span class="hw-sample-tag">ตัวอย่าง</span></div>' : ''}</td>
        <td>${hwEsc(rt.officialName)}</td>
        <td>${hwEsc(rt.highwayClass || 'ทางหลวงแผ่นดิน')}</td>
        <td class="num tabular-nums">${rt.sectionCount}</td>
@@ -7827,7 +7977,7 @@ PN_PAGES.highways = ctx => {
      <button type="button" class="btn" data-hw-page="routes:${routesPage + 1}" ${routesPage >= routesPages ? 'disabled' : ''}>ถัดไป</button>
     </div>
    </div>
-  </section>
+  </section>`)}
  `;
 
  const renderSectionsTab = () => {
@@ -7861,7 +8011,7 @@ PN_PAGES.highways = ctx => {
     </div>
     </section>
     ${kpiHTML}
-    <section class="card hw-list-card" aria-label="ทะเบียนตอนควบคุม">
+    ${browseMap("sections", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนตอนควบคุม">
      <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-sections">
       <thead>
@@ -7879,7 +8029,7 @@ PN_PAGES.highways = ctx => {
       <tbody>
        ${pagedSections.map(sec => `<tr class="${sec.isActive ? '' : 'is-inactive'}">
         <td><strong>ทล. ${hwEsc(sec.routeCode)}</strong><div class="sub">${hwEsc(sec.networkOwnerCode)}</div></td>
-        <td><strong>${hwEsc(sec.sectionCode)}</strong></td>
+        <td>${sec.hasGeometry ? browseSwatch(browseSectionColors?.get(String(sec.id))) : ''}<strong>${hwEsc(sec.sectionCode)}</strong></td>
         <td>${hwEsc(sec.sectionName)}<div class="sub">${hwEsc([sec.originName, sec.destinationName].filter(Boolean).join(' – ') || '–')}</div></td>
         <td class="tabular-nums"><strong>${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'}</div></td>
         <td>${hwEsc(sec.provinceName || '–')}<div class="sub">${hwEsc([sec.bureauCode, sec.districtCode, sec.subdistrictCode].filter(Boolean).join(' / ') || '–')}</div></td>
@@ -7904,7 +8054,7 @@ PN_PAGES.highways = ctx => {
       <button type="button" class="btn" data-hw-page="sections:${sectionsPage + 1}" ${sectionsPage >= sectionsPages ? 'disabled' : ''}>ถัดไป</button>
      </div>
     </div>
-   </section>
+   </section>`)}
   `;
  };
 
@@ -7992,6 +8142,7 @@ PN_PAGES.highways = ctx => {
       <tbody>
        ${pagedPavements.map(seg => {
         const isSel = selSeg?.id === seg.id;
+        const admin=highwayPavementAdmin(seg);
         const displayColor=seg.hasGeometry ? segmentColors.get(String(seg.id)) : null;
         const colorAttr=displayColor ? ` data-hw-pavement-swatch="${hwEsc(seg.id)}" style="--hw-route-color:${hwEsc(displayColor)}"` : '';
         const laneInfo = seg.lanesTotal != null ? `${seg.lanesTotal} ช่อง${seg.lanesLeft != null || seg.lanesRight != null ? ` (${seg.lanesLeft ?? '–'}/${seg.lanesRight ?? '–'})` : ''}` : (seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง');
@@ -7999,7 +8150,7 @@ PN_PAGES.highways = ctx => {
          <td><strong>ทล. ${hwEsc(seg.routeCode)}</strong> · ${hwEsc(seg.sectionCode)}<div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td class="tabular-nums"><strong>${seg.surveyYear ? hwEsc(seg.surveyYear) : '–'}</strong></td>
          <td>${hwEsc(seg.sideLabel)}<div class="sub">${hwEsc(seg.roadType || '–')} · ${hwEsc(laneInfo)}${seg.roadForm ? ` · ${hwEsc(seg.roadForm)}` : ''}</div></td>
-         <td><span class="hw-surface-pill is-${hwEsc(seg.surfaceTone)}">${hwEsc(seg.surfaceType)}</span></td>
+         <td><span class="hw-surface-pill is-${hwEsc(seg.surfaceTone)}">${hwEsc(seg.surfaceType)}</span><div class="sub">${hwEsc(admin.tambon ? 'ต.' + admin.tambon : 'ไม่ระบุตำบล')}</div></td>
          <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม. · กว้าง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : '–'}</div></td>
          <td>
           <div class="hw-cell-stack">
@@ -9931,11 +10082,13 @@ function syncHighwayLineStylePanel(section){
 
 function setHighwayMapCollapsed(collapsed){
  const isPav=highwayState.tab==='pavement',isRow=highwayState.tab==='row';
- const layout=$(isPav?'[data-hw-pavement-layout]':isRow?'[data-hw-row-layout]':'[data-hw-search-layout]');
+ const isBrowse = highwayState.tab === 'routes' || highwayState.tab === 'sections';
+ const layout=$(isBrowse?'[data-hw-browse-layout]':isPav?'[data-hw-pavement-layout]':isRow?'[data-hw-row-layout]':'[data-hw-search-layout]');
  if(!layout)return;
- highwayState[isPav?'pavementMapCollapsed':isRow?'rowMapCollapsed':'searchMapCollapsed']=collapsed;
+ highwayState[isBrowse?highwayState.tab+'MapCollapsed':isPav?'pavementMapCollapsed':isRow?'rowMapCollapsed':'searchMapCollapsed']=collapsed;
+ if(isBrowse && collapsed && highwayState.mobilePane==='map'){highwayState.mobilePane='table';render();return;}
  layout.classList.toggle('is-map-collapsed',collapsed);
- const button=layout.querySelector('[data-hw-map-collapse]');
+ const button=isBrowse?$('[data-hw-map-collapse]'):layout.querySelector('[data-hw-map-collapse]');
  if(button){
   button.textContent=collapsed?'แสดงแผนที่':'ซ่อนแผนที่';
   button.setAttribute('aria-expanded',String(!collapsed));
@@ -10038,11 +10191,12 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  if(switchMobile)highwayState.mobilePane='map';
  const vm=hwViewModel();
  const sec=vm.filteredSections.find(s=>s.id===sectionId)||vm.selectedSection;
- if(highwayState.tab!=='search'){
+ if(!['search','routes','sections'].includes(highwayState.tab)){
   highwayState.tab='search';
   render();
   return;
  }
+ if(['routes','sections'].includes(highwayState.tab))highwayState.browseMapFocusSectionId=sectionId;
  if(switchMobile){
   const split=$('#app .hw-split-layout');
   split?.classList.toggle('is-mobile-map',true);
@@ -10550,7 +10704,7 @@ function exportHighwaySegments(target){
 function bindHighways(){
  const ownerButton=$('[data-pn-owner-csv]');if(ownerButton)ownerButton.onclick=openPnOwnerCsvDialog;
  const ownerManual=$('[data-pn-owner-manual]');if(ownerManual)ownerManual.onclick=()=>openPnOwnerManualDialog();
- const mapTabs=new Set(['search','pavement','row']);
+ const mapTabs=new Set(['search','routes','sections','pavement','row']);
  if(view!=='highways'||!mapTabs.has(highwayState.tab)){
   destroyHighwayMap(highwayMapHandle);
   highwayMapHandle=null;
@@ -10572,6 +10726,7 @@ function bindHighways(){
  $$('[data-hw-tab]').forEach(btn=>btn.onclick=()=>{
   if(btn.disabled||(PN_ROADNET_READ_ONLY&&btn.dataset.hwTab==='import'))return;
   highwayState.tab=btn.dataset.hwTab;
+  highwayState.browseMapFocusSectionId=null;
   render();
  });
  $$('[data-hw-page]').forEach(btn=>btn.onclick=()=>{
@@ -10588,6 +10743,7 @@ function bindHighways(){
  if(mapCollapse)mapCollapse.onclick=()=>setHighwayMapCollapsed(mapCollapse.getAttribute('aria-expanded')==='true');
  $$('[data-hw-mobile-pane]').forEach(btn=>btn.onclick=()=>{
   highwayState.mobilePane=btn.dataset.hwMobilePane==='map'?'map':'table';
+  if(highwayState.mobilePane==='map' && ['routes','sections'].includes(highwayState.tab))highwayState[highwayState.tab+'MapCollapsed']=false;
   render();
  });
  $$('[data-hw-export]').forEach(btn=>btn.onclick=()=>exportHighwaySegments(btn.dataset.hwExport));
@@ -10867,10 +11023,8 @@ function bindHighways(){
   focusHighwayPhase2FeatureOnMap('row',btn.dataset.hwMapRow,window.innerWidth<=900);
  });
  $$('[data-hw-show-section-map]').forEach(btn=>btn.onclick=()=>{
-  highwayState.selectedSectionId=btn.dataset.hwShowSectionMap;
-  if(window.innerWidth<=900)highwayState.mobilePane='map';
-  highwayState.tab='search';
-  render();
+  if(highwayState.sectionsMapCollapsed)setHighwayMapCollapsed(false);
+  focusHighwaySectionOnMap(btn.dataset.hwShowSectionMap,window.innerWidth<=900);
  });
  $$('[data-hw-edit-route]').forEach(btn=>btn.onclick=()=>openHighwayRouteDialog(btn.dataset.hwEditRoute));
  $$('[data-hw-edit-section]').forEach(btn=>btn.onclick=()=>openHighwaySectionDialog(btn.dataset.hwEditSection));
@@ -10942,7 +11096,8 @@ function bindHighways(){
    const vm=hwViewModel();
    if(!highwayState.selectedSectionId&&vm.filteredSections.length)highwayState.selectedSectionId=vm.filteredSections[0].id;
    syncHighwayLineStylePanel(vm.filteredSections.find(s => s.id === highwayState.selectedSectionId));
-   mapCfg=vm.config;features=vm.mapFeatures;selectedId=highwayState.selectedSectionId;layerMode='sections';
+   mapCfg=vm.config;features=vm.mapFeatures;layerMode='sections';
+   selectedId=highwayState.tab==='search'?highwayState.selectedSectionId:highwayState.browseMapFocusSectionId??null;
    onSelect=id=>focusHighwaySectionOnMap(id,false);
   }
   const scopeNotice = $('[data-hw-construction-scope]');
@@ -10972,7 +11127,9 @@ function bindHighways(){
    editorPanel:layerMode==='sections'&&cloudMode&&navigator.onLine&&highwayState.loaded&&!highwayState.isSyntheticFallback?$('#hw-reference-editor'):null,
    fallbackContainer:$('#hw-longdo-fallback'),
    constructionOverlays: buildConstructionLayer(),
-   routeLineStyles: visibleHighwayLineStyles(highwayState),
+   registryMapView: highwayState.tab,
+   sectionColors: highwayState.tab==='sections' ? highwaySectionDisplayColors(highwayState) : null,
+   routeLineStyles: highwayState.tab==='routes' ? highwayRouteDisplayStyles(highwayState) : visibleHighwayLineStyles(highwayState),
    pavementSegmentColors: layerMode==='pavement' ? highwayPavementDisplayColors(highwayState) : null,
    onSelectSection:onSelect
   });

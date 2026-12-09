@@ -1225,11 +1225,13 @@ function syncHighwayLineStylePanel(section){
 
 function setHighwayMapCollapsed(collapsed){
  const isPav=highwayState.tab==='pavement',isRow=highwayState.tab==='row';
- const layout=$(isPav?'[data-hw-pavement-layout]':isRow?'[data-hw-row-layout]':'[data-hw-search-layout]');
+ const isBrowse = highwayState.tab === 'routes' || highwayState.tab === 'sections';
+ const layout=$(isBrowse?'[data-hw-browse-layout]':isPav?'[data-hw-pavement-layout]':isRow?'[data-hw-row-layout]':'[data-hw-search-layout]');
  if(!layout)return;
- highwayState[isPav?'pavementMapCollapsed':isRow?'rowMapCollapsed':'searchMapCollapsed']=collapsed;
+ highwayState[isBrowse?highwayState.tab+'MapCollapsed':isPav?'pavementMapCollapsed':isRow?'rowMapCollapsed':'searchMapCollapsed']=collapsed;
+ if(isBrowse && collapsed && highwayState.mobilePane==='map'){highwayState.mobilePane='table';render();return;}
  layout.classList.toggle('is-map-collapsed',collapsed);
- const button=layout.querySelector('[data-hw-map-collapse]');
+ const button=isBrowse?$('[data-hw-map-collapse]'):layout.querySelector('[data-hw-map-collapse]');
  if(button){
   button.textContent=collapsed?'แสดงแผนที่':'ซ่อนแผนที่';
   button.setAttribute('aria-expanded',String(!collapsed));
@@ -1332,11 +1334,12 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  if(switchMobile)highwayState.mobilePane='map';
  const vm=hwViewModel();
  const sec=vm.filteredSections.find(s=>s.id===sectionId)||vm.selectedSection;
- if(highwayState.tab!=='search'){
+ if(!['search','routes','sections'].includes(highwayState.tab)){
   highwayState.tab='search';
   render();
   return;
  }
+ if(['routes','sections'].includes(highwayState.tab))highwayState.browseMapFocusSectionId=sectionId;
  if(switchMobile){
   const split=$('#app .hw-split-layout');
   split?.classList.toggle('is-mobile-map',true);
@@ -1844,7 +1847,7 @@ function exportHighwaySegments(target){
 function bindHighways(){
  const ownerButton=$('[data-pn-owner-csv]');if(ownerButton)ownerButton.onclick=openPnOwnerCsvDialog;
  const ownerManual=$('[data-pn-owner-manual]');if(ownerManual)ownerManual.onclick=()=>openPnOwnerManualDialog();
- const mapTabs=new Set(['search','pavement','row']);
+ const mapTabs=new Set(['search','routes','sections','pavement','row']);
  if(view!=='highways'||!mapTabs.has(highwayState.tab)){
   destroyHighwayMap(highwayMapHandle);
   highwayMapHandle=null;
@@ -1866,6 +1869,7 @@ function bindHighways(){
  $$('[data-hw-tab]').forEach(btn=>btn.onclick=()=>{
   if(btn.disabled||(PN_ROADNET_READ_ONLY&&btn.dataset.hwTab==='import'))return;
   highwayState.tab=btn.dataset.hwTab;
+  highwayState.browseMapFocusSectionId=null;
   render();
  });
  $$('[data-hw-page]').forEach(btn=>btn.onclick=()=>{
@@ -1882,6 +1886,7 @@ function bindHighways(){
  if(mapCollapse)mapCollapse.onclick=()=>setHighwayMapCollapsed(mapCollapse.getAttribute('aria-expanded')==='true');
  $$('[data-hw-mobile-pane]').forEach(btn=>btn.onclick=()=>{
   highwayState.mobilePane=btn.dataset.hwMobilePane==='map'?'map':'table';
+  if(highwayState.mobilePane==='map' && ['routes','sections'].includes(highwayState.tab))highwayState[highwayState.tab+'MapCollapsed']=false;
   render();
  });
  $$('[data-hw-export]').forEach(btn=>btn.onclick=()=>exportHighwaySegments(btn.dataset.hwExport));
@@ -2161,10 +2166,8 @@ function bindHighways(){
   focusHighwayPhase2FeatureOnMap('row',btn.dataset.hwMapRow,window.innerWidth<=900);
  });
  $$('[data-hw-show-section-map]').forEach(btn=>btn.onclick=()=>{
-  highwayState.selectedSectionId=btn.dataset.hwShowSectionMap;
-  if(window.innerWidth<=900)highwayState.mobilePane='map';
-  highwayState.tab='search';
-  render();
+  if(highwayState.sectionsMapCollapsed)setHighwayMapCollapsed(false);
+  focusHighwaySectionOnMap(btn.dataset.hwShowSectionMap,window.innerWidth<=900);
  });
  $$('[data-hw-edit-route]').forEach(btn=>btn.onclick=()=>openHighwayRouteDialog(btn.dataset.hwEditRoute));
  $$('[data-hw-edit-section]').forEach(btn=>btn.onclick=()=>openHighwaySectionDialog(btn.dataset.hwEditSection));
@@ -2236,7 +2239,8 @@ function bindHighways(){
    const vm=hwViewModel();
    if(!highwayState.selectedSectionId&&vm.filteredSections.length)highwayState.selectedSectionId=vm.filteredSections[0].id;
    syncHighwayLineStylePanel(vm.filteredSections.find(s => s.id === highwayState.selectedSectionId));
-   mapCfg=vm.config;features=vm.mapFeatures;selectedId=highwayState.selectedSectionId;layerMode='sections';
+   mapCfg=vm.config;features=vm.mapFeatures;layerMode='sections';
+   selectedId=highwayState.tab==='search'?highwayState.selectedSectionId:highwayState.browseMapFocusSectionId??null;
    onSelect=id=>focusHighwaySectionOnMap(id,false);
   }
   const scopeNotice = $('[data-hw-construction-scope]');
@@ -2266,7 +2270,9 @@ function bindHighways(){
    editorPanel:layerMode==='sections'&&cloudMode&&navigator.onLine&&highwayState.loaded&&!highwayState.isSyntheticFallback?$('#hw-reference-editor'):null,
    fallbackContainer:$('#hw-longdo-fallback'),
    constructionOverlays: buildConstructionLayer(),
-   routeLineStyles: visibleHighwayLineStyles(highwayState),
+   registryMapView: highwayState.tab,
+   sectionColors: highwayState.tab==='sections' ? highwaySectionDisplayColors(highwayState) : null,
+   routeLineStyles: highwayState.tab==='routes' ? highwayRouteDisplayStyles(highwayState) : visibleHighwayLineStyles(highwayState),
    pavementSegmentColors: layerMode==='pavement' ? highwayPavementDisplayColors(highwayState) : null,
    onSelectSection:onSelect
   });
