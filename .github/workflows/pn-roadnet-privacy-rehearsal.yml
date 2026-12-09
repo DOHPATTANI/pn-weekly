@@ -1,0 +1,20 @@
+name: PN Roadnet privacy rehearsal (isolated PG17)
+
+on:
+  pull_request:
+    paths:
+      - 'tools/roadnet-privacy/**'
+      - '.github/workflows/pn-roadnet-privacy-rehearsal.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash tools/roadnet-privacy/rehearse-postgres17.sh
