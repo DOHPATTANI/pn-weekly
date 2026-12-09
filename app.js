@@ -7168,8 +7168,6 @@ PN_PAGES.highways = ctx => {
    </section>
   `;
 
-  const previewStyle = selectedSection?.hasGeometry
-   ? highwayStylePreviewForRegistry(hs).get(String(selectedSection.routeId)) : null;
   const mapPane = `
    <section class="card hw-map-pane" aria-label="แผนที่แนวเส้นทางหลวง">
     <div class="hw-pane-head">
@@ -7192,20 +7190,20 @@ PN_PAGES.highways = ctx => {
      </div>
      <p class="sub" role="status"></p>
     </details>
-    ${previewStyle ? `<details class="card">
-     <summary>ปรับรูปแบบเส้นของสาย ทล. ${hwEsc(selectedSection.routeCode)}</summary>
+    <details class="card" data-hw-line-style-panel hidden>
+     <summary>ปรับรูปแบบเส้นทางหลวง</summary>
      <p class="sub">มีผลบนแผนที่หน้านี้เท่านั้น ไม่บันทึกข้อมูลหลัก ความหนาด้านล่างเป็นพิกเซล</p>
-     <form data-hw-line-style-preview="${hwEsc(selectedSection.routeId)}">
+     <form data-hw-line-style-preview="">
       <div class="actions">
-       <label>สีเส้น <input name="color" type="color" value="${previewStyle.color}"></label>
-       <label>ความหนา (px) <input name="width" type="number" min="1" max="14" value="${previewStyle.width}" required></label>
-       <label>สีขอบ <input name="borderColor" type="color" value="${previewStyle.borderColor}"></label>
-       <label>ความหนาขอบ (px) <input name="borderWidth" type="number" min="0" max="5" value="${previewStyle.borderWidth}" required></label>
+       <label>สีเส้น <input name="color" type="color" value="#000000"></label>
+       <label>ความหนา (px) <input name="width" type="number" min="1" max="14" value="4" required></label>
+       <label>สีขอบ <input name="borderColor" type="color" value="#20262a"></label>
+       <label>ความหนาขอบ (px) <input name="borderWidth" type="number" min="0" max="5" value="0" required></label>
        <button type="submit" class="btn hw-btn-sm">แสดงรูปแบบเส้น</button>
        <button type="button" class="btn hw-btn-sm" data-hw-line-colors aria-pressed="${!!hs.previewAutoLineColors}">แยกสีทุกสาย</button>
       </div>
       <output aria-live="polite"></output>
-     </form></details>` : ''}
+     </form></details>
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
@@ -9017,6 +9015,26 @@ function openHighwayAuditDrawer(entityKind,entityId){
  highwayState.auditDrawer={open:true,entityKind,entityId,title};
  render();
 }
+function syncHighwayLineStylePanel(section){
+ const panel = $('[data-hw-line-style-panel]');
+ const form = panel?.querySelector('form');
+ if (!form) return;
+ const routeId = section?.routeId == null ? '' : String(section.routeId);
+ const style = section?.hasGeometry && !highwayState.isSyntheticFallback
+  ? highwayStylePreviewForRegistry(highwayState).get(routeId) : null;
+ panel.hidden = !style;
+ if (!style) {
+  panel.open = false;
+  form.dataset.hwLineStylePreview = '';
+  return;
+ }
+ if (form.dataset.hwLineStylePreview === routeId) return;
+ panel.querySelector('summary').textContent = 'ปรับรูปแบบเส้นของสาย ทล. ' + section.routeCode;
+ form.dataset.hwLineStylePreview = routeId;
+ for (const key of ['color','width','borderColor','borderWidth']) form.elements.namedItem(key).value = style[key];
+ form.querySelector('output').textContent = '';
+}
+
 function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  highwayState.selectedSectionId=sectionId;
  if(switchMobile)highwayState.mobilePane='map';
@@ -9049,6 +9067,7 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  }
  const focusBtn=$('#app .hw-map-pane [data-hw-action="focus-map"]');
  if(focusBtn)focusBtn.disabled=!sec;
+ syncHighwayLineStylePanel(sec);
  if(highwayMapHandle){
   updateHighwayMap(highwayMapHandle,{layerMode:'sections',features:vm.mapFeatures,selectedSectionId:sectionId});
   if(sec){
@@ -9891,6 +9910,7 @@ function bindHighways(){
   }else{
    const vm=hwViewModel();
    if(!highwayState.selectedSectionId&&vm.filteredSections.length)highwayState.selectedSectionId=vm.filteredSections[0].id;
+   syncHighwayLineStylePanel(vm.filteredSections.find(s => s.id === highwayState.selectedSectionId));
    mapCfg=vm.config;features=vm.mapFeatures;selectedId=highwayState.selectedSectionId;layerMode='sections';
    onSelect=id=>{highwayState.selectedSectionId=id;render();};
   }

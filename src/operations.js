@@ -879,6 +879,26 @@ function openHighwayAuditDrawer(entityKind,entityId){
  highwayState.auditDrawer={open:true,entityKind,entityId,title};
  render();
 }
+function syncHighwayLineStylePanel(section){
+ const panel = $('[data-hw-line-style-panel]');
+ const form = panel?.querySelector('form');
+ if (!form) return;
+ const routeId = section?.routeId == null ? '' : String(section.routeId);
+ const style = section?.hasGeometry && !highwayState.isSyntheticFallback
+  ? highwayStylePreviewForRegistry(highwayState).get(routeId) : null;
+ panel.hidden = !style;
+ if (!style) {
+  panel.open = false;
+  form.dataset.hwLineStylePreview = '';
+  return;
+ }
+ if (form.dataset.hwLineStylePreview === routeId) return;
+ panel.querySelector('summary').textContent = 'ปรับรูปแบบเส้นของสาย ทล. ' + section.routeCode;
+ form.dataset.hwLineStylePreview = routeId;
+ for (const key of ['color','width','borderColor','borderWidth']) form.elements.namedItem(key).value = style[key];
+ form.querySelector('output').textContent = '';
+}
+
 function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  highwayState.selectedSectionId=sectionId;
  if(switchMobile)highwayState.mobilePane='map';
@@ -911,6 +931,7 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  }
  const focusBtn=$('#app .hw-map-pane [data-hw-action="focus-map"]');
  if(focusBtn)focusBtn.disabled=!sec;
+ syncHighwayLineStylePanel(sec);
  if(highwayMapHandle){
   updateHighwayMap(highwayMapHandle,{layerMode:'sections',features:vm.mapFeatures,selectedSectionId:sectionId});
   if(sec){
@@ -1753,6 +1774,7 @@ function bindHighways(){
   }else{
    const vm=hwViewModel();
    if(!highwayState.selectedSectionId&&vm.filteredSections.length)highwayState.selectedSectionId=vm.filteredSections[0].id;
+   syncHighwayLineStylePanel(vm.filteredSections.find(s => s.id === highwayState.selectedSectionId));
    mapCfg=vm.config;features=vm.mapFeatures;selectedId=highwayState.selectedSectionId;layerMode='sections';
    onSelect=id=>{highwayState.selectedSectionId=id;render();};
   }
