@@ -1410,8 +1410,8 @@ export function mergeRegistrySources(csvRecords, shpRecords) {
   const endpoints = _hwiSplitSectionEndpoints(sectionName);
   const originName = c?.origin_name || s?.origin_name || endpoints.origin_name;
   const destinationName = c?.destination_name || s?.destination_name || endpoints.destination_name;
-  const districtLabel = c?.district_name || s?.district_name || c?.district_code || s?.district_code || null;
-  const depotLabel = c?.depot_name || s?.depot_name || c?.depot_code || s?.depot_code || null;
+  const districtCode = c?.district_code || s?.district_code || null;
+  const depotCode = c?.depot_code || s?.depot_code || null;
   const referenceGeom = s?.geometry ? JSON.parse(JSON.stringify(s.geometry)) : null;
 
   sections.push({
@@ -1423,14 +1423,16 @@ export function mergeRegistrySources(csvRecords, shpRecords) {
    km_start_m: kmStartM,
    km_end_m: kmEndM,
    length_km: c?.length_km ?? +((kmEndM - kmStartM) / 1000).toFixed(3),
-   district_code: districtLabel,
-   subdistrict_code: depotLabel,
+   district_code: districtCode,
+   district_name: c?.district_name || s?.district_name || null,
+   subdistrict_code: depotCode,
+   depot_name: c?.depot_name || s?.depot_name || null,
    province_name: 'ปัตตานี',
    km_direction_status: 'unconfirmed',
    valid_from: c?.proclaim_date || s?.proclaim_date || null,
    is_active: true,
    source_system: 'doh_roadnet',
-   source_record_id: s?.source_record_id || `${c?.district_code || '313'}/${routeCode}/${sectionCode}/${kmStartM}-${kmEndM}`,
+   source_record_id: s?.source_record_id || (districtCode ? `${districtCode}/${routeCode}/${sectionCode}/${kmStartM}-${kmEndM}` : null),
    referenceGeom,
    hasGeometry: Boolean(referenceGeom)
   });

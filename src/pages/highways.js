@@ -1373,7 +1373,7 @@ PN_PAGES.highways = ctx => {
           <td><strong>${hwEsc(s.section_code)}</strong>${isDiscontinuous ? '<div class="sub"><span class="pill warn">ตอนไม่ต่อเนื่อง</span></div>' : ''}</td>
           <td>${hwEsc(s.section_name)}<div class="sub">${hwEsc([s.origin_name, s.destination_name].filter(Boolean).join(' – ') || '–')}</div></td>
           <td class="tabular-nums"><strong>${hwEsc(fmtKm(s.km_start_m))} – ${hwEsc(fmtKm(s.km_end_m))}</strong><div class="sub">${hwEsc(Number(s.length_km ?? ((s.km_end_m - s.km_start_m) / 1000)).toFixed(3))} กม.</div></td>
-          <td>${hwEsc(s.province_name || 'ปัตตานี')}<div class="sub">${hwEsc([s.district_code, s.subdistrict_code].filter(Boolean).join(' / ') || '–')}</div></td>
+          <td>${hwEsc(s.province_name || 'ปัตตานี')}<div class="sub">${hwEsc([s.district_name || s.district_code, s.depot_name || s.subdistrict_code].filter(Boolean).join(' / ') || '–')}</div></td>
           <td>${s.hasGeometry && s.referenceGeom ? `<span class="pill">${hwEsc(s.referenceGeom.type)}</span>` : '<span class="pill warn">ไม่มีแนวเส้น</span>'}</td>
          </tr>`;
         }).join('') || '<tr><td colspan="6" class="empty">ไม่พบตอนควบคุม</td></tr>'}
