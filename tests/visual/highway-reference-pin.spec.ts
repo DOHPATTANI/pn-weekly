@@ -16,6 +16,12 @@ const section = {id:'qa-sec',route_id:route.id,section_code:'0201',section_name:
  km_start_m:10000,km_end_m:12000,km_direction_status:'ascending',reference_geom:{type:'LineString',coordinates:[
   [101.25,6.8691],[101.251,6.8691],[101.251,6.8701]
  ]}};
+const otherRoute = {id:'qa-road-other',route_code:'0043',official_name:'อีกสายทดสอบ',province_name:'ปัตตานี'};
+const otherSection = {...section,id:'qa-sec-other',route_id:otherRoute.id,section_code:'0301',section_name:'อีกตอน'};
+const pavement = [
+ {id:'pav-first', section_id:section.id, km_start_m:10000, km_end_m:11000, surface_type:'AC', survey_year:2569, geometry:section.reference_geom},
+ {id:'pav-second', section_id:section.id, km_start_m:11000, km_end_m:12000, surface_type:'AC', survey_year:2569, geometry:section.reference_geom},
+];
 const mockLongdo = `
  class Overlay {constructor(points, options){this.points=points;this.options=options;}location(){return this.points;}}
  class Popup extends Overlay {}
@@ -69,7 +75,7 @@ const mockLongdo = `
       });
       pad.append(marker);overlay.el=marker;return;
      }
-     if(![7,8,9,11].includes(overlay.options?.lineWidth)&&!overlay._constructionCard)return;
+     if(![4,5,7,8,9,11].includes(overlay.options?.lineWidth)&&!overlay._constructionCard)return;
      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
      if(overlay._constructionCard)path.dataset.qaConstructionWidth=String(overlay.options.lineWidth);
      else if(overlay.options.lineWidth===9)path.dataset.qaPreviewLine='';
@@ -78,6 +84,8 @@ const mockLongdo = `
       path.dataset.qaDraftInterior=String(overlay.points[1]?.lat);
       path.dataset.qaDraftStart=String(overlay.points[0]?.lon);
      } else path.dataset.qaStyleWidth=String(overlay.options.lineWidth);
+     if(overlay._sectionId && overlay.options.lineWidth===4)path.dataset.qaBaseStroke=overlay._sectionId;
+     if(overlay._sectionId?.startsWith('pav-') && [4,5].includes(overlay.options.lineWidth))path.dataset.qaPavementStroke=overlay._sectionId;
      path.setAttribute('d','M 5 70 H 90 V 15');
      path.setAttribute('fill','none');path.setAttribute('stroke',overlay.options.lineColor);path.setAttribute('stroke-width','3');
      path.style.pointerEvents='none';pad.firstElementChild.append(path);overlay.el=path;
@@ -106,8 +114,8 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
   if(!url.hostname.endsWith('.supabase.co'))return request.abort();
   const rpc=url.pathname.split('/').at(-1);
   if(rpc==='pn2_load_screen')return request.fulfill({json:workspace});
-  if(rpc==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[section],audit:[]}});
-  if(rpc==='pn2_highway_list_segments')return request.fulfill({json:{segments:[]}});
+  if(rpc==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route,otherRoute],sections:[section,otherSection],audit:[]}});
+  if(rpc==='pn2_highway_list_segments')return request.fulfill({json:{segments:request.request().postDataJSON()?.requested_kind==='pavement'?pavement:[]}});
   unapproved.push(rpc);return request.fulfill({status:403,json:{message:'Only fixture reads allowed'}});
  });
  await page.addInitScript(() => localStorage.setItem('pn-weekly-ui-theme-v1', JSON.stringify({mode:'dark'})));
@@ -159,6 +167,24 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
 
  if(await openMap.isVisible())await openMap.click();
  const panel=page.locator('#hw-reference-preview'), stage=page.locator('.hw-map-stage'),pad=page.locator('[data-qa-map]');
+ const readColor=(key:string)=>page.locator(`[data-hw-route-swatch="${key}"]`).evaluate(el=>el.style.getPropertyValue('--hw-route-color'));
+ const firstColor=await readColor('qa-road'), secondColor=await readColor('qa-road-other');
+ expect(firstColor).toMatch(/^#[0-9a-f]{6}$/i);expect(firstColor).not.toBe(secondColor);
+ await expect(page.locator('[data-qa-base-stroke="qa-sec"]')).toHaveAttribute('stroke',firstColor);
+ await expect(page.locator('[data-qa-base-stroke="qa-sec-other"]')).toHaveAttribute('stroke',secondColor);
+ if(width>900){
+  const toggle=page.locator('[data-hw-map-collapse]');
+  await toggle.click();
+  await expect(page.locator('#hw-search-map-pane')).toBeHidden();
+  await expect(toggle).toHaveAccessibleName('แสดงแผนที่');
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(page.locator('.hw-route-group')).toHaveCount(2);
+  await page.locator('[data-hw-map-section="qa-sec"]').click();
+  await expect(page.locator('#hw-search-map-pane')).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  expect(await readColor('qa-road')).toBe(firstColor);
+ }
+
  await expect(pad).toHaveAttribute('data-qa-basemap','normal');
  const themeSwitch=page.locator('#executiveTheme');
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');
@@ -209,6 +235,9 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await expect(page.locator('[data-qa-style-width="7"]')).toHaveAttribute('stroke','#bd2043');
  await expect(page.locator('[data-qa-style-width="11"]')).toHaveAttribute('stroke','#ffffff');
  const auto=styleForm.getByRole('button',{name:'แยกสีทุกสาย'});
+ await expect(auto).toHaveAttribute('aria-pressed','true');
+ expect(await readColor('qa-road')).toBe('#bd2043');
+ await auto.click();await expect(auto).toHaveAttribute('aria-pressed','false');
  await auto.click();await expect(auto).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('[data-qa-style-width="7"]')).toHaveAttribute('stroke','#bd2043');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
@@ -289,6 +318,23 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await expect(panel).toHaveCount(0);
  await expect(launch).toHaveCount(0);
  await expect(page.locator('[data-hw-tab="pavement"]')).toHaveAttribute('aria-selected','true');
+ const tableToggle=page.locator('[data-hw-mobile-pane="table"]');
+ if(await tableToggle.isVisible())await tableToggle.click();
+ const pavementChip=page.locator('[data-hw-pavement-swatch="pav-first"]');
+ const pavementPeer=page.locator('[data-hw-pavement-swatch="pav-second"]');
+ await expect(pavementChip).toBeVisible();
+ const pavColor=await pavementChip.evaluate(el=>el.style.getPropertyValue('--hw-route-color'));
+ const otherPavColor=await pavementPeer.evaluate(el=>el.style.getPropertyValue('--hw-route-color'));
+ expect(otherPavColor).not.toBe(pavColor);
+ if(width>900){
+  await page.locator('[data-hw-map-collapse]').click();
+  await expect(page.locator('#hw-pavement-map-pane')).toBeHidden();
+ }
+ await pavementChip.getByRole('button',{name:'ดูบนแผนที่',exact:true}).click();
+ await expect(page.locator('#hw-pavement-map-pane')).toBeVisible();
+ await expect(page.locator('[data-qa-pavement-stroke="pav-first"]')).toHaveAttribute('stroke',pavColor);
+ await expect(page.locator('[data-qa-pavement-stroke="pav-second"]')).toHaveAttribute('stroke',otherPavColor);
+
  if(width<=640)expect(await tabs.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
  await page.locator('[data-hw-tab="search"]').click();
  if(await openMap.isVisible())await openMap.click();

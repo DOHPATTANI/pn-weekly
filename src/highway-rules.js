@@ -956,7 +956,11 @@ function highwayStylePreviewForRegistry(hs) {
 }
 
 function visibleHighwayLineStyles(hs) {
- return hs.previewAutoLineColors ? highwayStylePreviewForRegistry(hs) : hs.previewLineStyles ?? null;
+ return hs.previewAutoLineColors !== false ? highwayStylePreviewForRegistry(hs) : hs.previewLineStyles ?? null;
+}
+
+function highwayPavementDisplayColors(hs) {
+ return assignHighwayPreviewColors((hs.pavementSegments || []).filter(seg => seg && seg.isActive !== false && seg.is_active !== false).map(seg => String(seg.id ?? '')));
 }
 
 function parseHighwayLineStyle(color, width, borderColor, borderWidth) {
