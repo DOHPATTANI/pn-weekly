@@ -6983,6 +6983,7 @@ PN_PAGES.highways = ctx => {
 
  const sourceNoticeHTML = `
   <div class="hw-status-strip">
+   ${PN_ROADNET_READ_ONLY ? `<span class="sub hw-access-note" role="status" data-hw-readonly-notice>${PN_ROADNET_READ_ONLY_NOTICE}</span>` : ''}
    <span class="pill ${isSynthetic ? 'warn' : ''}">${isSynthetic ? 'ข้อมูลตัวอย่างสังเคราะห์ (Local / Read-Only Fallback)' : 'เชื่อมต่อฐานข้อมูลทะเบียนทางหลวงแล้ว'}</span>
    <span class="sub">${hs.loading ? 'กำลังโหลดข้อมูลทะเบียนทางหลวง…' : `แสดง ${routes.length} สายทาง · ${sections.length} ตอนควบคุม · ผิวทาง ${pavSegments.length} ช่วง · เขตทาง ${rowSegs.length} ช่วง`}</span>
   </div>
@@ -7154,11 +7155,11 @@ PN_PAGES.highways = ctx => {
    </section>
   `;
 
-  return filterBar + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
  };
 
  const renderRoutesTab = () => `
-  <section class="card hw-list-card" aria-label="ทะเบียนสายทาง">
+  <section class="card hw-filter-bar hw-filter-list" aria-label="ตัวกรองทะเบียนสายทาง">
    <div class="hw-list-toolbar">
     <label class="field hw-toolbar-search">ค้นหาสายทาง
      <input type="search" id="hw-routes-search" class="search" placeholder="รหัสสายทาง เช่น 43, 0043 หรือชื่อสายทาง" value="${hwEsc(f.query || '')}">
@@ -7174,7 +7175,10 @@ PN_PAGES.highways = ctx => {
      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
     </div>
    </div>
-   <div class="table-scroll">
+   </section>
+   ${kpiHTML}
+   <section class="card hw-list-card" aria-label="ทะเบียนสายทาง">
+    <div class="table-scroll">
     <table class="tbl operational-table hw-table" data-table-owner="highways-routes">
      <thead>
       <tr>
@@ -7219,7 +7223,7 @@ PN_PAGES.highways = ctx => {
  const renderSectionsTab = () => {
   const routeOpts = vm.routeOptions || routes.map(r => ({ value: r.id, label: `ทล. ${r.routeCode} · ${r.officialName}` }));
   return `
-   <section class="card hw-list-card" aria-label="ทะเบียนตอนควบคุม">
+   <section class="card hw-filter-bar hw-filter-list" aria-label="ตัวกรองทะเบียนตอนควบคุม">
     <div class="hw-list-toolbar">
      <label class="field hw-toolbar-search">ค้นหาตอนควบคุม
       <input type="search" id="hw-sections-search" class="search" placeholder="รหัสตอน เช่น 0302, ชื่อตอน, อำเภอ" value="${hwEsc(f.query || '')}">
@@ -7245,7 +7249,10 @@ PN_PAGES.highways = ctx => {
       ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-section">＋ เพิ่มตอนควบคุม</button>`}
      </div>
     </div>
-    <div class="table-scroll">
+    </section>
+    ${kpiHTML}
+    <section class="card hw-list-card" aria-label="ทะเบียนตอนควบคุม">
+     <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-sections">
       <thead>
        <tr>
@@ -7425,7 +7432,7 @@ PN_PAGES.highways = ctx => {
    </section>
   `;
 
-  return filterBar + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
  };
 
  const renderRowTab = () => {
@@ -7554,7 +7561,7 @@ PN_PAGES.highways = ctx => {
    </section>
   `;
 
-  return filterBar + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
  };
 
  const renderImportTab = () => {
@@ -8068,11 +8075,10 @@ PN_PAGES.highways = ctx => {
   'ค้นหาสายทาง ตอนควบคุม บัญชีผิวทาง เขตทาง และแผนที่แนวเส้นทางหลวง',
   (PN_ROADNET_READ_ONLY ? '' : '<button type="button" class="btn primary" data-hw-action="add-route" data-ref-visible="true">＋ เพิ่มสายทาง</button><button type="button" class="btn" data-hw-action="add-section" data-ref-visible="true">＋ เพิ่มตอนควบคุม</button>') + '<button type="button" class="btn" data-hw-action="refresh">รีเฟรชข้อมูล</button>'
  )
-  + (PN_ROADNET_READ_ONLY ? `<p class="sub" role="status">${PN_ROADNET_READ_ONLY_NOTICE}</p>` : '')
   + sourceNoticeHTML
-  + kpiHTML
   + tabsHTML
   + emptyReadyCardHTML
+  + (activeTab === 'import' ? kpiHTML : '')
   + bodyHTML
   + renderAuditDrawer();
 };
@@ -8319,7 +8325,7 @@ const pnOwnerCsvSecret=(()=>{
  return part[1];
 })();
 function pnOwnerCsvPanel(){
- return pnOwnerCsvSecret?`<section class="card hw-import-card" aria-label="นำเข้าข้อมูลทะเบียน"><strong>นำเข้าทะเบียนจาก CSV</strong> <button type="button" class="btn primary" data-pn-owner-csv>นำเข้า CSV</button></section>`:'';
+ return pnOwnerCsvSecret?`<span data-hw-owner-csv-slot><button type="button" class="btn primary" data-pn-owner-csv>นำเข้า CSV</button></span>`:'';
 }
 function openPnOwnerCsvDialog(){
  if(!pnOwnerCsvSecret)return;
@@ -10219,6 +10225,10 @@ function mountOperationalDock(){
  const secondary=document.createElement('details');secondary.className='command-menu operational-more';secondary.innerHTML='<summary class="btn">เครื่องมือเพิ่มเติม</summary><div class="command-menu-panel"></div>';const menuView=view;secondary.open=operationalMenuState.get(menuView)||false;secondary.ontoggle=()=>operationalMenuState.set(menuView,secondary.open);
  for(const child of [...dock.children])if(!child.matches('.primary,.weekly-batch-tools,details,[data-ref-visible]')&&!child.querySelector('.primary'))secondary.lastElementChild.append(child);
  if(secondary.lastElementChild.children.length)dock.append(secondary);
+ if(view==='highways'){
+  const owner=app.querySelector('[data-hw-owner-csv-slot]'),action=owner?.querySelector('[data-pn-owner-csv]');
+  if(action){dock.append(action);owner.remove();const notice=app.querySelector('[data-hw-readonly-notice]');if(notice)notice.textContent='ดูข้อมูลได้ตามปกติ · ลิงก์นี้นำเข้า CSV บัญชีผิวทางและเขตทางได้';}
+ }
  const settingsSave=app.querySelector('#settings-form [type=submit]');if(settingsSave){const shortcut=settingsSave.cloneNode(true);shortcut.setAttribute('form','settings-form');dock.append(shortcut);}if(dock.children.length){app.querySelector('.page-heading')?.after(dock);operationalDock=dock;}else operationalDock=null;
  for(const source of sources)if(!source.children.length)source.remove();
  // Put the weekly archival CTA beside Save, not inside a hidden menu.
