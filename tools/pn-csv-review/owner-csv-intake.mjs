@@ -40,12 +40,16 @@ export function createOwnerCsvIntake({ origin, projectRef, authorizeOwner, build
   try{body=await readBody(request,path.endsWith('/confirm')?1024:maxBytes)}catch(e){return deny(e.message==='body_limit'?413:400,'invalid_request');}
   try{
    if(path.endsWith('/review')){
-    if(!tableKinds.has(body.kind)||typeof body.csv!=='string'||!body.csv.trim())return deny(400,'invalid_request');
+    if(body.kind==='manual'){
+     const keys=body.action==='load'?['kind','action','dataset','sectionId','segmentId']:['kind','action','dataset','sectionId','segmentId','patch'];
+     if(Object.keys(body).length!==keys.length||!keys.every(k=>Object.hasOwn(body,k))||
+      !['load','review'].includes(body.action)||!['pavement','row'].includes(body.dataset))return deny(400,'invalid_request');
+    }else if(!tableKinds.has(body.kind)||typeof body.csv!=='string'||!body.csv.trim())return deny(400,'invalid_request');
     // Computed on the trusted server from the uploaded bytes and canonical snapshot.
     const review=await buildReview(actor,body);
     if(!review||!Array.isArray(review.publicRows)||typeof review.actionable!=='boolean')throw Error('invalid_review_contract');
     const token=review.actionable?await planStore.issue({actorId:actor.id,projectRef,confirmedPlan:review.confirmedPlan}):null;
-    return json({rows:review.publicRows,reviewToken:token,...(review.omittedColumns?.length?{omittedColumns:review.omittedColumns}:{}),...(review.blankWidthCount?{blankWidthCount:review.blankWidthCount}:{})});
+    return json({rows:review.publicRows,reviewToken:token,...(review.omittedColumns?.length?{omittedColumns:review.omittedColumns}:{}),...(review.blankWidthCount?{blankWidthCount:review.blankWidthCount}:{}),...(review.manualRecord?{manualRecord:review.manualRecord}:{})});
    }
    if(Object.keys(body).length!==1||typeof body.reviewToken!=='string'||!/^[A-Za-z0-9_-]{43,128}$/.test(body.reviewToken))
     return deny(400,'invalid_request');
