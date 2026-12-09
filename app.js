@@ -8484,7 +8484,7 @@ PN_PAGES.highways = ctx => {
       <div class="hw-file-drop">
        <label class="hw-file-label" for="hw-imp-bundle-csv">
         <strong>1ก. ไฟล์ทะเบียนตอนควบคุม Roadnet CSV (.csv)</strong>
-        <span class="sub">เช่น roadnet_section_(4).csv · คงเลขศูนย์นำหน้า (0042, 0043)</span>
+        <span class="sub">นำเข้าเฉพาะข้อมูลทะเบียน ไม่ต้องแนบแนวเส้น และไม่เปลี่ยนเส้นเดิม · คงเลขศูนย์นำหน้า (0042, 0043)</span>
        </label>
        <input type="file" id="hw-imp-bundle-csv" accept=".csv,text/csv">
        ${imp.bundleCsvFileName ? `<div class="hw-file-meta"><span>ไฟล์ CSV: <strong>${hwEsc(imp.bundleCsvFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleCsvParsed?.records?.length ?? 0)} ตอนควบคุม</span></div>` : ''}
@@ -8492,7 +8492,7 @@ PN_PAGES.highways = ctx => {
       <div class="hw-file-drop">
        <label class="hw-file-label" for="hw-imp-bundle-zip">
         <strong>1ข. ไฟล์แนวเส้น Shapefile ZIP (.zip)</strong>
-        <span class="sub">ต้องมี .shp + .dbf + .prj (WGS84 / EPSG:4326) · รองรับ .cpg</span>
+        <span class="sub">นำเข้าแนวเส้นแยกจาก CSV · ต้องมี .shp + .dbf + .prj (WGS84 / EPSG:4326) · รองรับ .cpg</span>
        </label>
        <input type="file" id="hw-imp-bundle-zip" accept=".zip,application/zip,application/x-zip-compressed">
        ${imp.bundleZipFileName ? `<div class="hw-file-meta"><span>ไฟล์ ZIP: <strong>${hwEsc(imp.bundleZipFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleZipParsed?.records?.length ?? 0)} ฟีเจอร์ · CRS: ${hwEsc(imp.bundleZipParsed?.crs || 'ไม่ระบุ')} · ${hwEsc(imp.bundleZipParsed?.encoding || 'utf-8')}</span></div>` : ''}
@@ -8571,7 +8571,7 @@ PN_PAGES.highways = ctx => {
      <div class="hw-pane-head">
       <div>
        <h2>2. พรีวิวทะเบียนสายทางและตอนควบคุมก่อนนำเข้า (${mRoutes.length} สายทาง · ${mSections.length} ตอน)</h2>
-       <p class="sub">ผสานข้อมูลจาก Roadnet CSV และ Shapefile ด้วย (route_code, section_code, km_start_m, km_end_m) เพื่อคงตอนไม่ต่อเนื่องครบทุกช่วง</p>
+       <p class="sub">${imp.bundleZipParsed ? 'ตรวจแนวเส้นจาก Shapefile ZIP แยกจากไฟล์ทะเบียน' : 'ตรวจข้อมูลทะเบียนจาก CSV เท่านั้น ไม่แก้ไขแนวเส้นเดิม'}</p>
       </div>
      </div>
 
@@ -10766,6 +10766,36 @@ function hwRecomputeRegistryBundle(){
  imp.bundleCommitResult=null;
  imp.error='';
 }
+let hwRegistryFileRequest=0;
+async function hwReadRegistryImportFile(kind,file){
+ const imp=highwayState.importState;
+ if(imp.busy)return;
+ const request=++hwRegistryFileRequest;
+ const current=()=>request===hwRegistryFileRequest&&highwayState.importState===imp;
+ // A new file replaces the previous preview; a ZIP never rides along with a CSV.
+ Object.assign(imp,{bundleCsvFileName:'',bundleCsvText:'',bundleCsvParsed:null,
+  bundleZipFileName:'',bundleZipBuffer:null,bundleZipParsed:null,error:''});
+ hwRecomputeRegistryBundle();
+ render();
+ try{
+  if(kind==='csv'){
+   const text=await file.text();
+   if(!current())return;
+   const parsed=parseRegistryCsv(text);
+   Object.assign(imp,{bundleCsvFileName:file.name,bundleCsvText:text,bundleCsvParsed:parsed});
+  }else{
+   const buffer=await file.arrayBuffer();
+   const parsed=await parseShapefileZip(buffer);
+   if(!current())return;
+   Object.assign(imp,{bundleZipFileName:file.name,bundleZipBuffer:buffer,bundleZipParsed:parsed});
+  }
+  hwRecomputeRegistryBundle();
+ }catch(err){
+  if(!current())return;
+  imp.error=err.message||(kind==='csv'?'ไม่สามารถอ่านไฟล์ Roadnet CSV ได้':'ไม่สามารถอ่านไฟล์ Shapefile .zip ได้');
+ }
+ if(current())render();
+}
 function hwReparseCurrentImport(){
  const imp=highwayState.importState;
  if(imp.kind==='registry_bundle'){
@@ -10946,7 +10976,9 @@ async function commitRegistryBundleImport(){
  if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
  const merged=imp.bundleMerged;
- if(!merged)throw Error('กรุณาเลือกไฟล์ Roadnet CSV และ/หรือ Shapefile .zip ก่อนนำเข้า');
+ if(imp.bundleCsvParsed&&imp.bundleZipParsed)throw Error('กรุณานำเข้าทะเบียน CSV และแนวเส้น ZIP แยกกัน');
+ if(!merged)throw Error('กรุณาเลือกไฟล์ทะเบียน CSV หรือไฟล์แนวเส้น ZIP ก่อนนำเข้า');
+ const allowGeometry=Boolean(imp.bundleZipParsed);
  if(merged.errors?.length)throw Error('กรุณาแก้ไขข้อผิดพลาดระดับไฟล์ก่อนนำเข้าทะเบียนทางหลวง');
  if(!merged.routes?.length&&!merged.sections?.length)throw Error('ไม่พบข้อมูลสายทางหรือตอนควบคุมสำหรับนำเข้า');
  ensureHighwayRegistrySeed();
@@ -11017,8 +11049,8 @@ async function commitRegistryBundleImport(){
     district_code:sec.district_code||null,
     subdistrict_code:sec.subdistrict_code||null,
     province_name:sec.province_name||DEFAULT_HIGHWAY_CONFIG.defaultProvince,
-    reference_geom:sec.referenceGeom||null,
-    km_direction_status:sec.km_direction_status||'unconfirmed',
+    ...(allowGeometry&&sec.referenceGeom?{reference_geom:sec.referenceGeom}:{}),
+    km_direction_status:allowGeometry&&sec.referenceGeom?(sec.km_direction_status||'unconfirmed'):(existing?.kmDirectionStatus??existing?.km_direction_status??'unconfirmed'),
     valid_from:sec.valid_from||null,
     is_active:sec.is_active!==false,
     source_system:sec.source_system||'doh_roadnet',
@@ -11030,7 +11062,11 @@ async function commitRegistryBundleImport(){
    }else{
     const now=new Date().toISOString();
     const nextId=existing?.id||'HWY-S-LOCAL-'+uid();
-    const saved={...(existing||{}),...payload,id:nextId,geometryRevision:existing?(Number(existing.geometryRevision??existing.geometry_revision)||1)+1:1,updatedAt:now,createdAt:existing?.createdAt||existing?.created_at||now};
+    const previousGeometry=existing?.referenceGeom??existing?.reference_geom??null;
+    const hasNewGeometry=Object.hasOwn(payload,'reference_geom');
+    const geometryChanged=hasNewGeometry&&JSON.stringify(payload.reference_geom)!==JSON.stringify(previousGeometry);
+    const nextGeometryRevision=existing?(Number(existing.geometryRevision??existing.geometry_revision)||1)+Number(geometryChanged):1;
+    const saved={...(existing||{}),...payload,id:nextId,...(hasNewGeometry?{referenceGeom:payload.reference_geom}:{}),geometryRevision:nextGeometryRevision,updatedAt:now,createdAt:existing?.createdAt||existing?.created_at||now};
     if(existing){
      const idx=existingSections.findIndex(x=>x.id===existing.id);
      if(idx>=0)existingSections[idx]=saved;
@@ -11045,7 +11081,7 @@ async function commitRegistryBundleImport(){
   }else{
    highwayState.registryData={...(highwayState.registryData||{}),routes:existingRoutes,sections:existingSections};
   }
-  const withGeomCount=merged.sections.filter(s=>s.hasGeometry).length;
+  const withGeomCount=allowGeometry?merged.sections.filter(s=>s.hasGeometry).length:0;
   imp.bundleCommitResult={routesCount:routeSavedCount,sectionsCount:sectionSavedCount,withGeomCount};
   toast(`นำเข้าทะเบียนทางหลวงสำเร็จ ${routeSavedCount} สายทาง · ${sectionSavedCount} ตอนควบคุม`);
  }catch(e){
@@ -11383,40 +11419,13 @@ function bindHighways(){
    render();
   }
  };
- const impBundleCsvEl=$('#hw-imp-bundle-csv');
- if(impBundleCsvEl)impBundleCsvEl.onchange=async e=>{
-  const file=e.target.files?.[0];
-  if(!file)return;
-  try{
-   const text=await file.text();
-   const imp=highwayState.importState;
-   imp.bundleCsvFileName=file.name;
-   imp.bundleCsvText=text;
-   imp.bundleCsvParsed=parseRegistryCsv(text);
-   hwRecomputeRegistryBundle();
-   render();
-  }catch(err){
-   highwayState.importState.error=err.message||'ไม่สามารถอ่านไฟล์ Roadnet CSV ได้';
-   render();
-  }
- };
- const impBundleZipEl=$('#hw-imp-bundle-zip');
- if(impBundleZipEl)impBundleZipEl.onchange=async e=>{
-  const file=e.target.files?.[0];
-  if(!file)return;
-  try{
-   const buf=await file.arrayBuffer();
-   const imp=highwayState.importState;
-   imp.bundleZipFileName=file.name;
-   imp.bundleZipBuffer=buf;
-   imp.bundleZipParsed=await parseShapefileZip(buf);
-   hwRecomputeRegistryBundle();
-   render();
-  }catch(err){
-   highwayState.importState.error=err.message||'ไม่สามารถอ่านไฟล์ Shapefile .zip ได้';
-   render();
-  }
- };
+ for(const [kind,selector] of [['csv','#hw-imp-bundle-csv'],['zip','#hw-imp-bundle-zip']]){
+  const input=$(selector);
+  if(input)input.onchange=e=>{
+   const file=e.target.files?.[0];
+   if(file)void hwReadRegistryImportFile(kind,file);
+  };
+ }
  $$('[data-hw-imp-filter]').forEach(btn=>btn.onclick=()=>{
   highwayState.importState.previewFilter=btn.dataset.hwImpFilter||'all';
   render();
