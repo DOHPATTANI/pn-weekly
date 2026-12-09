@@ -868,7 +868,7 @@ PN_PAGES.highways = ctx => {
          <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม. · กว้าง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : '–'}</div></td>
          <td>
           <div class="hw-cell-stack">
-           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
+           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
            <div class="row-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-pavement="${hwEsc(seg.id)}">ดูบนแผนที่</button>
             ${ctx.canOwnerEditHighwaySegments && !isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-pavement="${hwEsc(seg.id)}">แก้ไข</button>` : ''}
            </div>
@@ -919,6 +919,7 @@ PN_PAGES.highways = ctx => {
 
  const renderRowTab = () => {
   const rf = hs.rowFilters || {};
+  const mapCollapsed = Boolean(hs.rowMapCollapsed);
   const mobilePane = hs.mobilePane === 'map' ? 'map' : 'table';
   const rowGeomCount = (rowVm.mapFeatures || []).length;
   const selRow = rowVm.selectedSegment;
@@ -974,8 +975,9 @@ PN_PAGES.highways = ctx => {
     <div class="hw-pane-head">
      <div>
       <h2>ทะเบียนเขตทาง (Right of Way)</h2>
-      <p class="sub">${rowSegs.length} ช่วง · คลิกแถวเพื่อดูขอบเขตทางบนแผนที่</p>
+      <p class="sub">${rowSegs.length} ช่วง · สีเส้นตามฝั่งทาง · คลิกแถวเพื่อดูแนวทะเบียน (ไม่ใช่เส้นขอบเขต)</p>
      </div>
+     <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-row-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
     </div>
     <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-row">
@@ -1000,7 +1002,7 @@ PN_PAGES.highways = ctx => {
          <td>${hwEsc(seg.legalReference || '–')}${seg.sourceStatus ? `<div class="sub">สถานะ: ${hwEsc(seg.sourceStatus)}</div>` : ''}</td>
          <td>
           <div class="hw-cell-stack">
-           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
+           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
            <div class="row-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-row="${hwEsc(seg.id)}">ดูบนแผนที่</button>
             ${ctx.canOwnerEditHighwaySegments && !isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-row="${hwEsc(seg.id)}">แก้ไข</button>` : ''}
            </div>
@@ -1022,7 +1024,7 @@ PN_PAGES.highways = ctx => {
   `;
 
   const mapPane = `
-   <section class="card hw-map-pane" aria-label="แผนที่ชั้นข้อมูลเขตทาง">
+   <section id="hw-row-map-pane" class="card hw-map-pane" aria-label="แผนที่ชั้นข้อมูลเขตทาง">
     <div class="hw-pane-head">
      <div>
       <h2>แผนที่ชั้นข้อมูลเขตทาง (ROW Layer)</h2>
@@ -1045,7 +1047,7 @@ PN_PAGES.highways = ctx => {
    </section>
   `;
 
-  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-row-layout>${tablePane}${mapPane}</div>`;
  };
 
  const renderImportTab = () => {

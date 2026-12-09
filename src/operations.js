@@ -1228,10 +1228,10 @@ function syncHighwayLineStylePanel(section){
 }
 
 function setHighwayMapCollapsed(collapsed){
- const isPav=highwayState.tab==='pavement';
- const layout=$(isPav?'[data-hw-pavement-layout]':'[data-hw-search-layout]');
+ const isPav=highwayState.tab==='pavement',isRow=highwayState.tab==='row';
+ const layout=$(isPav?'[data-hw-pavement-layout]':isRow?'[data-hw-row-layout]':'[data-hw-search-layout]');
  if(!layout)return;
- highwayState[isPav?'pavementMapCollapsed':'searchMapCollapsed']=collapsed;
+ highwayState[isPav?'pavementMapCollapsed':isRow?'rowMapCollapsed':'searchMapCollapsed']=collapsed;
  layout.classList.toggle('is-map-collapsed',collapsed);
  const button=layout.querySelector('[data-hw-map-collapse]');
  if(button){
@@ -1839,7 +1839,8 @@ function exportHighwaySegments(target){
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){
-  const fc=buildSegmentsGeoJson(rows);
+  const fc=buildSegmentsGeoJson(rows.map(row=>Object.hasOwn(row,'recordedGeometry')
+   ? {...row,geometry:row.recordedGeometry,referenceGeom:row.recordedGeometry} : row));
   download(JSON.stringify(fc,null,2),`${baseName}.geojson`,'application/geo+json;charset=utf-8');
   toast(`ส่งออก ${baseName}.geojson แล้ว (${rows.length} ฟีเจอร์)`);
  }
@@ -1937,6 +1938,7 @@ function bindHighways(){
    highwayState.rowPage=1;
    render();
   }else if(act==='focus-row-map'){
+   if(highwayState.rowMapCollapsed)setHighwayMapCollapsed(false);
    const rowVm=hwRowViewModel();
    const target=rowVm.selectedSegment||rowVm.mapFeatures[0]||rowVm.filteredSegments[0];
    if(!target)return toast('ไม่มีช่วงเขตทางในรายการ',true);
@@ -2158,6 +2160,7 @@ function bindHighways(){
   };
  });
  $$('[data-hw-map-row]').forEach(btn=>btn.onclick=e=>{
+  if(highwayState.rowMapCollapsed)setHighwayMapCollapsed(false);
   e.stopPropagation();
   focusHighwayPhase2FeatureOnMap('row',btn.dataset.hwMapRow,window.innerWidth<=900);
  });
