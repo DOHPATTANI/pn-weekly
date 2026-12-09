@@ -63,15 +63,9 @@ test('visible CSV buttons and downloads for both read-only ledgers', async ({pag
   const waiting = page.waitForEvent('download');
   await button.click();
   const download = await waiting;
-  expect(download.suggestedFilename()).toMatch(new RegExp('^'+name.slice(0,-4)+'_[0-9]{8}-[0-9]{6}\\.csv
-  const csv = await readFile(await download.path(),'utf8');
-  expect(csv).toContain('0042,0201,10+000,12+000,2000,both');
-  expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);
- }
- expect(errors).toEqual([]);
- expect(unexpected).toEqual([]);
-});
-));
+  const suggested = download.suggestedFilename(), prefix = name.slice(0,-4);
+  expect(suggested.startsWith(prefix)).toBe(true);
+  expect(suggested.slice(prefix.length)).toMatch(/^_[0-9]{8}-[0-9]{6}\.csv$/);
   const csv = await readFile(await download.path(),'utf8');
   expect(csv).toContain('0042,0201,10+000,12+000,2000,both');
   expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);
