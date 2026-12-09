@@ -274,7 +274,7 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
    detail.closest('dialog')?.close();
    void openPnPavementForm({id:segmentId,sectionId});
   };
-  if(remove)remove.onclick=()=>withButtonLock(remove,async()=>{
+  const startRemoval=()=>withButtonLock(remove,async()=>{
    if(!requireOwner())return;
    const scope={kind:'manual',dataset:'pavement',sectionId,segmentId:String(segmentId)};
    reviewBox.innerHTML='<p role="status" class="hint">กำลังตรวจช่วงทางก่อนนำออก…</p>';
@@ -299,13 +299,16 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
     },err=>{reviewBox.textContent=err.message;});
     reviewBox.querySelector('[data-pav-archive-cancel]').focus();}
   },err=>{reviewBox.textContent=err.message;});
+  if(remove){
+   remove.onclick=startRemoval;
+   if(confirmRemoval&&pnOwnerCsvSecret)void startRemoval();
+  }
  }
  if(pnOwnerCsvSecret){
   const box=$('[data-pav-private-detail]');
   void pnOwnerCsvRequest('review',{kind:'manual',dataset:'pavement',action:'form-load',sectionId:String(get('section_id','sectionId')),segmentId:String(segmentId)})
    .then(reply=>{if(box?.isConnected&&reply.manualRecord)box.innerHTML=card('รายละเอียดสำหรับเจ้าของ',[['หมายเหตุ',reply.manualRecord.fields?.note]]);})
    .catch(()=>{if(box?.isConnected)box.textContent='ยังอ่านหมายเหตุสำหรับเจ้าของไม่ได้';});
-  if(confirmRemoval&&pnOwnerCsvSecret)remove?.click();
  }
 }
 
