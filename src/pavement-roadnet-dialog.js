@@ -47,7 +47,7 @@ async function openPnPavementForm(segment=null){
     <div class="card"><span class="sub">ระยะทางเทียบ 2 ช่อง (กม.)</span><br><output data-pav-calc="twoLaneDistanceKm">–</output></div>
    </div>
    ${group('2 · ผิวทางและฉนวนกั้นกลาง',['surface_type','width_m','median_type','median_width_m','eq','mission','road_type','road_form'])}
-   <details class="card pn-pav-form-section"><summary>รายละเอียดผิวทางและไหล่ทางรายช่อง</summary><p class="hint">ออกช่อง L1, R1 ตามจำนวนที่กรอก ช่องที่ไม่มีข้อมูลให้เว้นว่าง</p><div data-pav-lanes></div></details>
+   <details class="card pn-pav-form-section"><summary>รายละเอียดผิวทางและไหล่ทางรายช่อง</summary><p class="hint">แสดงช่องตามจำนวนซ้ายและขวา เลือกผิวทางของแต่ละช่องแยกกันได้</p><div data-pav-lanes></div></details>
    ${group('3 · ตำแหน่งและหมายเหตุ',['province_name','amphoe_name','tambon_name','note'])}
   </div>
   <div data-pav-review></div>
@@ -103,9 +103,14 @@ async function openPnPavementForm(segment=null){
   if(keys.join()===keySig)return;
   retainLanes();
   keySig=keys.join();
-  lanes.innerHTML=keys.map(lane=>`<fieldset class="form-grid pn-pav-lane" data-pav-lane="${lane}"><legend>ช่อง ${lane}</legend>
+  const laneRow=lane=>`<fieldset class="form-grid pn-pav-lane" data-pav-lane="${lane}"><legend>ช่อง ${lane}</legend>
    ${choice(lane+'_surface','ผิวทาง '+lane,'lane_surface',60,cache.get(lane)?.surface_type)}
-   ${choice(lane+'_shoulder','ไหล่ทาง '+lane,'shoulder_type',60,cache.get(lane)?.shoulder_type)}</fieldset>`).join('');
+   ${choice(lane+'_shoulder','ไหล่ทาง '+lane,'shoulder_type',60,cache.get(lane)?.shoulder_type)}</fieldset>`;
+  lanes.innerHTML=[['L','ฝั่งซ้าย'],['R','ฝั่งขวา']].map(([side,label])=>{
+   const group=keys.filter(key=>key.startsWith(side));
+   return group.length?`<section aria-label="${label}"><h4>${label}</h4>${group.map(laneRow).join('')}</section>`:'';
+  }).join('');
+  if(keys.length)lanes.closest('details').open=true;
   for(const box of lanes.querySelectorAll('[data-pav-choice]'))fillChoice(box);
  }
  function setBusy(value){
