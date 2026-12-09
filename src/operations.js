@@ -289,13 +289,13 @@ function openPnOwnerCsvDialog(){
     Object.assign(dialog.style,{background:'var(--bg-surface)',color:'var(--text-primary)',border:'1px solid var(--border)',borderRadius:'12px'});
     form.append(dialog);
    }
-   dialog.innerHTML=renderCsvReviewPanel({rows:state.review.rows,omittedColumns:state.review.omittedColumns,blankWidthCount:state.review.blankWidthCount:state.canConfirm,showUpdatedPopup:true})+
+   dialog.innerHTML=renderCsvReviewPanel({rows:state.review.rows,omittedColumns:state.review.omittedColumns,blankWidthCount:state.review.blankWidthCount,allowConfirm:state.canConfirm,showUpdatedPopup:true})+
     '<button type="button" class="btn" data-owner-review-close>กลับไปตรวจ</button>';
    if(!dialog.open)dialog.showModal();
    dialog.querySelector('[data-owner-review-close]').onclick=()=>dialog.close();
    dialog.querySelector('[data-hw-action="confirm-csv-review"]')?.addEventListener('click',()=>confirm(state.id,dialog));
   }else{
-   panel.innerHTML=renderCsvReviewPanel({rows:state.review.rows,omittedColumns:state.review.omittedColumns,blankWidthCount:state.review.blankWidthCount:state.canConfirm});
+   panel.innerHTML=renderCsvReviewPanel({rows:state.review.rows,omittedColumns:state.review.omittedColumns,blankWidthCount:state.review.blankWidthCount,allowConfirm:state.canConfirm});
    panel.querySelector('[data-hw-action="confirm-csv-review"]')?.addEventListener('click',()=>confirm(state.id,panel));
   }
  };
