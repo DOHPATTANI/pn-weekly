@@ -25,7 +25,8 @@ test.use({ serviceWorkers: 'block' });
 
 for (const mode of ['light', 'dark']) {
  test(`weekly annotation layout and locked-report safety (${mode})`, async ({ page }, info) => {
-  const widths: Record<string, number> = { 'desktop-reference': 1090, 'tablet-768': 768, 'mobile-390': 556 };
+  const exact = process.env.PN_WEEKLY_ANNOTATION_VIEWPORTS === '1';
+  const widths: Record<string, number> = { 'desktop-reference': exact ? 1090 : 1440, 'tablet-768': 768, 'mobile-390': exact ? 556 : 375 };
   await page.setViewportSize({ width: widths[info.project.name], height: 814 });
   await page.addInitScript(theme => localStorage.setItem('pn-weekly-ui-theme-v1', JSON.stringify({
    theme: 'emerald', mode: theme, fontSize: 16, motion: false
@@ -49,6 +50,10 @@ for (const mode of ['light', 'dark']) {
   await expect(page.getByText('บันทึกไม่สำเร็จ', { exact:true })).toHaveCount(0);
   expect(await scope.locator('select').evaluateAll(nodes => nodes.map(node => node.id))).toEqual(['year','funding-select','report-select']);
   await expect(week).toHaveAccessibleName('สัปดาห์รายงาน');
+  if (widths[info.project.name] >= 1090) {
+   const positions = await scope.locator('select').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+   expect(Math.abs(positions[1] - positions[2])).toBeLessThan(6);
+  }
   await expect(page.locator('#report-select')).toHaveCount(1);
   const metrics = page.locator('[data-reference-metrics="weekly"]');
   await expect(metrics.locator('.reference-metric')).toHaveCount(4);
@@ -76,6 +81,14 @@ for (const mode of ['light', 'dark']) {
   await info.attach(`weekly-draft-${mode}-${widths[info.project.name]}`, {
    body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png'
   });
+  await page.locator('#executiveTheme').click();
+  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode', mode === 'dark' ? 'light' : 'dark');
+  const switchedBackgrounds = await stages.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
+  expect(switchedBackgrounds).not.toEqual(backgrounds);
+  expect(new Set(switchedBackgrounds).size).toBe(6);
+  await expect(running).toHaveClass(/selected/);
+  await expect(metrics.locator('.reference-metric').first()).toContainText('+0.31%');
+  await page.locator('#executiveTheme').click();
   await week.selectOption('qa-archived');
   await expect(week).toHaveValue('qa-archived');
   await expect(page.getByText(/เก็บรายงานเข้าคลังแล้ว/)).toHaveCount(0);

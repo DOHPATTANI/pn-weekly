@@ -2957,6 +2957,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  }
 
  /* Weekly notes 1–9: scope and actions keep their existing bound controls. */
+ header#executiveHeader[data-screen="weekly"] .executive-copy { max-width: min(100%, 56rem); }
  header#executiveHeader #institutional-scope .week-control {
   flex-direction: row;
   gap: 6px !important;
@@ -2967,7 +2968,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   color: var(--hero-text);
  }
  header#executiveHeader #institutional-scope #report-select {
-  width: clamp(12rem, 30vw, 18rem);
+  width: clamp(12rem, 25vw, 17rem) !important;
   min-width: 0;
   max-width: 100%;
  }
@@ -2988,8 +2989,11 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   justify-content: flex-start !important;
   min-height: 118px !important;
   padding: 12px 14px !important;
+  background: linear-gradient(155deg, var(--bg-surface), color-mix(in srgb, var(--bg-elevated) 42%, var(--bg-surface))) !important;
+  border-color: var(--border) !important;
   cursor: default;
  }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .v282-top-accent { display: none; }
  #app.highways-ui[data-screen="weekly"] .reference-metric .reference-metric-copy {
   align-items: stretch !important;
   width: 100%;
@@ -3021,8 +3025,13 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  }
  #app.highways-ui[data-screen="weekly"] .weekly-bento-card {
   --weekly-stage: var(--primary);
-  background: linear-gradient(145deg, color-mix(in srgb, var(--weekly-stage) 14%, var(--bg-surface)), var(--bg-surface) 82%) !important;
+  --weekly-stage-tint: 15%;
+  background: linear-gradient(142deg, color-mix(in srgb, var(--weekly-stage) var(--weekly-stage-tint), var(--bg-surface)), var(--bg-surface) 80%) !important;
   border-color: color-mix(in srgb, var(--weekly-stage) 36%, var(--border)) !important;
+ }
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-bento-card { --weekly-stage-tint: 11%; }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card:is(:hover, .selected) {
+  border-color: color-mix(in srgb, var(--weekly-stage) 63%, var(--border)) !important;
  }
  #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-ongoing { --weekly-stage: var(--status-warning-fg); }
  #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-deliver { --weekly-stage: light-dark(#7953a8, #c4a7ee); }
