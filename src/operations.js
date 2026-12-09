@@ -1820,6 +1820,15 @@ async function openHighwayImportBatch(batchId){
  }
 }
 function exportHighwaySegments(target){
+ if(target==='registry-csv'){
+  if(highwayState.isSyntheticFallback)return toast('ไม่มีข้อมูลทะเบียนจริงสำหรับส่งออก',true);
+  const model=hwViewModel();
+  const {csv,count}=buildVisibleHighwayRegistryCsv(model.filteredRoutes,model.filteredSections);
+  if(!count)return toast('ไม่มีตอนควบคุมตามตัวกรองสำหรับส่งออก',true);
+  download(csv,'ทะเบียนสายทาง.csv','text/csv;charset=utf-8');
+  toast(`ส่งออกทะเบียนสายทาง.csv แล้ว (${count} ตอนควบคุม)`);
+  return;
+ }
  const visibleLedgerCsv=target==='pavement-csv'||target==='row-csv';
  if(PN_ROADNET_READ_ONLY&&!visibleLedgerCsv)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  let rows=[];

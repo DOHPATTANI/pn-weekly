@@ -672,6 +672,7 @@ PN_PAGES.highways = ctx => {
      </select>
     </label>
     <div class="actions">
+     <button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic || !rawRoutes.length || !rawSections.length ? 'disabled' : ''}>ส่งออก CSV</button>
      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
     </div>
    </div>

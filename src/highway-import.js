@@ -1522,6 +1522,23 @@ export function buildSegmentsCsv(rows, columns = SEGMENT_EXPORT_COLUMNS) {
  return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
 
+/** Public registry exchange CSV: one row per visible control section; no hidden IDs, notes, source payload or geometry. */
+export function buildVisibleHighwayRegistryCsv(routes, sections) {
+ const real=row=>row&&!row.isReadOnlySample&&(row.source_system??row.sourceSystem)!=='synthetic_phase1_sample';
+ const codes=new Map((routes??[]).filter(real).map(route=>[String(route.id??''),_hwiNorm(_hwiPick(route,'route_code','routeCode'))]).filter(([id,code])=>id&&code));
+ const lines=['Road No.,CS No.,Description,Start,End,Length'];
+ for(const section of (sections??[]).filter(real)){
+  const routeCode=codes.get(String(_hwiPick(section,'route_id','routeId')??''));
+  const sectionCode=_hwiNorm(_hwiPick(section,'section_code','sectionCode'));
+  const name=_hwiNorm(_hwiPick(section,'section_name','sectionName'));
+  const start=_hwiPick(section,'km_start_m','kmStartM'),end=_hwiPick(section,'km_end_m','kmEndM');
+  if(!routeCode||!sectionCode||!name||start==null||end==null||!Number.isInteger(Number(start))||!Number.isInteger(Number(end))||Number(start)<0||Number(end)<=Number(start))continue;
+  const length=((Number(end)-Number(start))/1000).toFixed(3);
+  lines.push([routeCode,sectionCode,name,_hwiFmtKm(start),_hwiFmtKm(end),length].map(_hwiCsvCell).join(','));
+ }
+ return {csv:'\uFEFF'+lines.join('\r\n')+'\r\n',count:lines.length-1};
+}
+
 // Only the displayed fields from published ledger rows; never from import staging.
 export function buildVisibleHighwaySegmentsCsv(rows, kind) {
  const common = ['route_code', 'section_code', 'km_start', 'km_end', 'length_m', 'side'];
