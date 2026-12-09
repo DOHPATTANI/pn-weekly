@@ -6020,6 +6020,120 @@ function geojsonToLongdoLines(geom) {
   .filter(line => line.length >= 2);
 }
 
+
+/** Clip one existing reference line for preview only; never infer an official station or road side. */
+export function clipHighwayReference(geometry, from, to) {
+ const parts = unwrapLineGeometry(geometry);
+ const line = parts?.length === 1 ? parts[0] : null;
+ const validPair = p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])
+  && Math.abs(p[0]) <= 180 && Math.abs(p[1]) < 85;
+ if (!Array.isArray(line) || line.length < 2 || !line.every(validPair)) return null;
+ const fit = point => {
+  if (!validPair(point)) return null;
+  const xScale = 111320 * Math.cos(point[1] * Math.PI / 180), yScale = 111320;
+  const candidates = [];
+  let total = 0;
+  for (let i = 0; i < line.length - 1; i++) {
+   const a = line[i], b = line[i + 1];
+   const x = (a[0] - point[0]) * xScale, y = (a[1] - point[1]) * yScale;
+   const dx = (b[0] - a[0]) * xScale, dy = (b[1] - a[1]) * yScale;
+   const size = Math.hypot(dx, dy);
+   if (!size) continue;
+   const fraction = Math.max(0, Math.min(1, -(x * dx + y * dy) / (size * size)));
+   const distance = Math.hypot(x + dx * fraction, y + dy * fraction);
+   if (distance <= 12) candidates.push({
+    index: i + fraction, distance, measure: total + size * fraction,
+    pair: [a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction]
+   });
+   total += size;
+  }
+  const best = candidates.reduce((winner, c) => (!winner || c.distance < winner.distance ? c : winner), null);
+  return best && !candidates.some(c => c.distance <= best.distance + 2 && Math.abs(c.measure - best.measure) > 5) ? best : null;
+ };
+ const a = fit(from), b = fit(to);
+ if (!a || !b || Math.abs(a.index - b.index) < 1e-9
+  || Math.hypot(a.pair[0] - b.pair[0], a.pair[1] - b.pair[1]) < 0.000009) return null;
+ const [first, last] = a.index < b.index ? [a, b] : [b, a];
+ const clipped = [first.pair, ...line.slice(Math.floor(first.index) + 1, Math.ceil(last.index)).map(p => p.slice(0, 2)), last.pair];
+ return first === a ? clipped : clipped.reverse();
+}
+
+function bindHighwayReferencePreview(handle, longdo) {
+ const panel = handle.referencePanel;
+ if (!panel) return null;
+ const stage = handle.container.parentElement;
+ const from = panel.querySelector('[data-reference-pin="a"]');
+ const to = panel.querySelector('[data-reference-pin="b"]');
+ const run = panel.querySelector('[data-reference-run]');
+ const status = panel.querySelector('[role="status"]');
+ const markers = [];
+ let a = null, b = null, source = null, sectionId = null;
+ const remove = () => {
+  while (markers.length) handle.map?.Overlays?.remove?.(markers.pop());
+ };
+ const add = marker => {
+  handle.map.Overlays.add(marker);
+  markers.push(marker);
+ };
+ const render = () => {
+  remove();
+  stage?.toggleAttribute('data-hw-reference-open', panel.open && !panel.hidden);
+  run.disabled = !a || !b;
+  for (const [label, p] of [['A', a], ['B', b]]) {
+   if (p) add(new longdo.Marker({ lon: p[0], lat: p[1] }, {
+    icon: { html: highwayPinHtml(label, '#0f766e', '#fff', 28), offset: { x: 0, y: 0 } },
+    title: label
+   }));
+  }
+ };
+ const pin = key => {
+  if (!panel.open || !source) return;
+  const point = handle.map.location?.();
+  if (![point?.lon, point?.lat].every(Number.isFinite)) return;
+  if (key === 'a') a = [point.lon, point.lat]; else b = [point.lon, point.lat];
+  render();
+  status.textContent = a && b ? 'ปักครบสองจุดแล้ว กดดูแนวระหว่างจุด' : 'ปัก 1 จาก 2 จุด';
+ };
+ from.onclick = () => pin('a');
+ to.onclick = () => pin('b');
+ run.onclick = () => {
+  render();
+  const line = clipHighwayReference(source, a, b);
+  if (!line) {
+   status.textContent = 'คำนวณไม่ได้: เลื่อนจุดให้ชิดแนวที่เลือก ไม่ซ้ำกัน และหลีกเลี่ยงบริเวณแนวทับกัน';
+   return;
+  }
+  add(new longdo.Polyline(line.map(([lon, lat]) => ({ lon, lat })), {
+   lineWidth: 9, lineColor: '#0f766e', lineStyle: longdo.LineStyle?.Solid
+  }));
+  status.textContent = 'แสดงแนวอ้างอิงระหว่าง A และ B แล้ว ไม่บันทึกและไม่ยืนยันฝั่งถนน';
+ };
+ handle.clearReferencePreview = () => {
+  panel.ontoggle = from.onclick = to.onclick = run.onclick = null;
+  panel.hidden = true;
+  panel.open = false;
+  stage?.removeAttribute('data-hw-reference-open');
+  remove();
+ };
+ panel.ontoggle = () => {
+  if (!panel.open) { a = b = null; status.textContent = ''; }
+  render();
+ };
+ return selected => {
+  const geometry = featureGeometryOf(selected);
+  const parts = unwrapLineGeometry(geometry);
+  const usable = handle.layerMode === 'sections' && parts?.length === 1 && parts[0]?.length >= 2;
+  if (source === geometry && sectionId === selected?.id && panel.hidden === !usable) return;
+  a = b = null;
+  status.textContent = '';
+  source = usable ? geometry : null;
+  sectionId = selected?.id;
+  panel.hidden = !usable;
+  panel.open = false;
+  render();
+ };
+}
+
 function highwayPinHtml(label, bgColor, borderColor, size = 28) {
  const safeLabel = typeof esc === 'function' ? esc(label) : String(label || '').replace(/[<>&"]/g, '');
  return (
@@ -6151,12 +6265,14 @@ export function mountHighwayMap(container, options = {}) {
   features = [],
   selectedSectionId = null,
   onSelectSection = null,
+  referencePanel = null,
   fallbackContainer = null
  } = options;
 
  const handle = {
   container,
   fallbackContainer,
+  referencePanel,
   map: null,
   ready: false,
   destroyed: false,
@@ -6208,6 +6324,7 @@ export function mountHighwayMap(container, options = {}) {
    map.Event?.bind?.('ready', () => {
     if (handle.destroyed) return;
     handle.ready = true;
+    handle.syncReferencePreview = bindHighwayReferencePreview(handle, longdo);
     try {
      map.zoomRange?.({ min: 5, max: 20 });
      map.location?.({ lon: Number(handle.center?.lon) || 101.2508, lat: Number(handle.center?.lat) || 6.8691 }, true);
@@ -6282,6 +6399,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
 
  if (!handle.ready || typeof window === 'undefined' || !window.longdo) return;
  const longdo = window.longdo;
+ handle.syncReferencePreview?.(selected);
 
  // Sync Longdo base layer with current effective theme mode
  const mode = typeof resolveUiMode === 'function' ? resolveUiMode() : 'light';
@@ -6415,6 +6533,7 @@ export function destroyHighwayMap(handle) {
  if (!handle) return;
  handle.destroyed = true;
  try {
+  handle.clearReferencePreview?.();
   handle.themeObserver?.disconnect?.();
   handle.themeObserver = null;
   if (handle.map?.Overlays) {
@@ -6954,6 +7073,16 @@ PN_PAGES.highways = ctx => {
       <button type="button" class="btn hw-btn-sm" data-hw-action="focus-map" ${selectedSection ? '' : 'disabled'}>ซูมแนวเส้น</button>
      </div>
     </div>
+    <details id="hw-reference-preview" hidden>
+     <summary class="btn">ดูแนวอ้างอิงระหว่างสองจุด</summary>
+     <p class="sub">เลื่อนกากบาทไปตามแนวที่เลือกแล้วปัก A และ B · ไม่แยกฝั่งหรือบันทึกข้อมูล</p>
+     <div class="actions">
+      <button type="button" class="btn" data-reference-pin="a">ปักจุดเริ่ม A</button>
+      <button type="button" class="btn" data-reference-pin="b">ปักจุดสิ้นสุด B</button>
+      <button type="button" class="btn primary" data-reference-run disabled>ดูแนวระหว่างจุด</button>
+     </div>
+     <p class="sub" role="status"></p>
+    </details>
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
@@ -9624,6 +9753,7 @@ function bindHighways(){
    layerMode,
    features,
    selectedSectionId:selectedId,
+   referencePanel:layerMode==='sections'&&cloudMode&&navigator.onLine&&highwayState.loaded&&!highwayState.isSyntheticFallback?$('#hw-reference-preview'):null,
    fallbackContainer:$('#hw-longdo-fallback'),
    onSelectSection:onSelect
   });
