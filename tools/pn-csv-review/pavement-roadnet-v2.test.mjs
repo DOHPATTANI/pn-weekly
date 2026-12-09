@@ -96,7 +96,6 @@ assert.equal((await db.query("select count(*)::int n from public.doh_highway_aud
 assert.equal((await db.query("select public.pn2_highway_list_segments('s','pavement',2569) j")).rows[0].j.segments.some(x=>x.id===core.id),false);
 assert.equal(await isReady(),true);
 
-await db.close();
 console.log('PASS Edge + isolated PostgreSQL: create/edit/reopen, reviewed tokens, derived metrics, privacy, clean public read contract.');
 
 // Round-trip the exact visible CSV format through the existing actor-scoped Edge and isolated database.
@@ -154,3 +153,5 @@ assert.equal(rowArchive.status,400);
 assert.ok((await visible('row')).some(x=>x.id===importedRow.id));
 console.log('CSV round-trip: pavement export/add/import/edit/reread/archive passed; ROW export/add/import/edit/reread passed and unsupported archive rejected.');
 } catch(error){ throw new Error('CSV round-trip fixture: '+String(error?.message??error)); }
+
+await db.close();
