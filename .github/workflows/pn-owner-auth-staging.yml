@@ -1,0 +1,20 @@
+name: PN owner authentication staging
+on:
+  pull_request:
+    paths:
+      - 'tools/pn-single-owner/**'
+      - '.github/workflows/pn-owner-auth-staging.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: node --test tools/pn-single-owner/*.test.mjs
