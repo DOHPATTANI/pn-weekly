@@ -100,7 +100,14 @@ await db.close();
 console.log('PASS Edge + isolated PostgreSQL: create/edit/reopen, reviewed tokens, derived metrics, privacy, clean public read contract.');
 
 // Round-trip the exact visible CSV format through the existing actor-scoped Edge and isolated database.
-const visible=async kind=>(await db.query("select public.pn2_highway_list_segments('s',$1,2569) j",[kind])).rows[0].j.segments;
+try {
+const visible=async kind=>{
+ assert.ok(kind==='pavement'||kind==='row');
+ const sql=kind==='pavement'?"select public.pn2_highway_list_segments('s','pavement',2569) j":"select public.pn2_highway_list_segments('s','row',null) j";
+ const reply=(await db.query(sql)).rows[0].j;
+ assert.ok(Array.isArray(reply?.segments));
+ return reply.segments;
+};
 const pavedBefore=await visible('pavement');
 const originalPaved=pavedBefore.find(x=>x.id==='p');
 assert.ok(originalPaved);
@@ -136,8 +143,14 @@ assert.deepEqual((await confirm(rowImport.data.reviewToken)).data,{status:'saved
 const importedRow=(await visible('row')).find(x=>x.km_start_m===85020);
 assert.equal(importedRow.row_width_left_m,9);
 assert.deepEqual((await visible('row')).find(x=>x.id==='w'),originalRow);
+const rowEdit=await call('review',{kind:'manual',dataset:'row',sectionId:'s',segmentId:importedRow.id,action:'review',patch:{row_width_left_m:10}});
+assert.ok(rowEdit.data.reviewToken,JSON.stringify(rowEdit.data));
+assert.deepEqual((await confirm(rowEdit.data.reviewToken)).data,{status:'saved',committed:1});
+assert.equal((await visible('row')).find(x=>x.id===importedRow.id).row_width_left_m,10);
+assert.deepEqual((await visible('row')).find(x=>x.id==='w'),originalRow);
 // The existing Edge has no ROW delete action; never label that lifecycle as passed.
 const rowArchive=await call('review',{kind:'manual',dataset:'row',sectionId:'s',segmentId:importedRow.id,action:'form-remove',patch:{}});
 assert.equal(rowArchive.status,400);
 assert.ok((await visible('row')).some(x=>x.id===importedRow.id));
-console.log('CSV round-trip: pavement export/add/import/edit/reread/archive passed; ROW export/add/import passed and unsupported archive rejected.');
+console.log('CSV round-trip: pavement export/add/import/edit/reread/archive passed; ROW export/add/import/edit/reread passed and unsupported archive rejected.');
+} catch(error){ throw new Error('CSV round-trip fixture: '+String(error?.message??error)); }
