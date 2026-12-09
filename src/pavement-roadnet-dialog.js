@@ -247,10 +247,10 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   </section>
   ${pnOwnerCsvSecret?'<div data-pav-private-detail></div>':''}
   <div data-pav-archive-review></div>
-  <p class="hint" role="status" data-pav-access-status></p>
+  <p class="hint" role="status" id="pn-pavement-access-status" data-pav-access-status></p>
   <div class="actions">
    <button type="button" class="btn" data-pav-detail-close>ปิด</button>
-   ${PN_PAVEMENT_FORM_ENABLED&&pnOwnerCsvSecret&&!highwayState.isSyntheticFallback?'<button type="button" class="btn" data-pav-detail-add>เพิ่มรายการ</button>':''}
+   ${PN_PAVEMENT_FORM_ENABLED&&pnOwnerCsvSecret&&!highwayState.isSyntheticFallback?'<button type="button" class="btn" data-pav-detail-add>เพิ่มรายการ</button>':'<button type="button" class="btn" disabled aria-describedby="pn-pavement-access-status">เพิ่มรายการ</button>'}
    ${PN_PAVEMENT_FORM_ENABLED?`<button type="button" class="btn" data-pav-detail-edit>แก้ไข</button>
     <button type="button" class="btn danger" data-pav-detail-remove>ลบ</button>`:''}
   </div>
