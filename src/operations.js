@@ -1220,6 +1220,84 @@ function syncHighwayLineStylePanel(section){
  form.querySelector('output').textContent = '';
 }
 
+function bindHighwayRoadManager(){
+ const launcher=$('[data-hw-open-road-manager]');
+ if(!launcher)return;
+ const dialog=$('#hw-road-manager');
+ if(!dialog){
+  launcher.onclick=()=>{
+   highwayState.roadManagerReturnTab=highwayState.tab;
+   highwayState.roadManagerOpen=true;
+   highwayState.tab='search';
+   render();
+  };
+  return;
+ }
+ const panel=dialog.querySelector('[data-hw-manager-tools]'), host=dialog.querySelector('[data-hw-manager-map]');
+ const select=dialog.querySelector('#hw-manager-section'), hint=dialog.querySelector('[data-hw-manager-selection]');
+ const mapPane=$('#hw-longdo-map')?.closest('.hw-map-pane');
+ const moved=[];
+ const resize=()=>requestAnimationFrame(()=>{
+  if(!mapPane?.isConnected)return;
+  try{highwayMapHandle?.map?.resize?.();}catch{}
+ });
+ const place=(node,destination)=>{
+  const placeholder=document.createComment('highway manager');
+  node.before(placeholder);destination.append(node);moved.push([node,placeholder]);
+ };
+ const section=()=>hwViewModel().filteredSections.find(row=>row.id===highwayState.selectedSectionId);
+ const sync=()=>{
+  const current=section();
+  select.value=current?.id??'';
+  hint.textContent=current ? (current.hasGeometry ? current.kmStartLabel+' – '+current.kmEndLabel : 'ตอนนี้ยังไม่มีแนวเส้นให้แก้') : (select.disabled ? 'ไม่พบตอนควบคุมจากตัวกรองปัจจุบัน' : 'เลือกตอนควบคุมเพื่อดูบนแผนที่');
+  for(const button of dialog.querySelectorAll('[data-hw-manager-existing]')){
+   const action=button.dataset.hwManagerExisting;
+   if(action==='add')continue;
+   button.disabled=!current;
+   if(action==='active')button.textContent=current?.isActive===false?'เปิดใช้งานตอนควบคุม':'ปิดใช้งานตอนควบคุม';
+  }
+ };
+ dialog.syncRoadManager=sync;
+ select.onchange=()=>{
+  if(select.value)focusHighwaySectionOnMap(select.value,false);
+  else sync();
+ };
+ const show=()=>{
+  if(dialog.open||!mapPane||!panel||!host)return;
+  highwayState.roadManagerOpen=true;
+  place(mapPane,host);
+  for(const tool of [...mapPane.querySelectorAll(':scope > details')])place(tool,panel);
+  sync();
+  dialog.showModal();
+  resize();
+ };
+ launcher.onclick=show;
+ let openExisting=null;
+ dialog.addEventListener('close',()=>{
+  highwayState.roadManagerOpen=false;
+  for(const [node,placeholder] of moved.splice(0).reverse()) if(placeholder.isConnected)placeholder.replaceWith(node);
+  resize();
+  const prior=highwayState.roadManagerReturnTab;
+  highwayState.roadManagerReturnTab=null;
+  if(prior && prior!=='search'){
+   highwayState.tab=prior;
+   render();
+  }
+  if(openExisting){const next=openExisting;openExisting=null;next();}
+  else $('[data-hw-open-road-manager]')?.focus({preventScroll:true});
+ });
+ dialog.querySelector('[data-hw-manager-close]').onclick=()=>dialog.close();
+ for(const button of dialog.querySelectorAll('[data-hw-manager-existing]'))button.onclick=()=>{
+  if(PN_ROADNET_READ_ONLY||highwayState.isSyntheticFallback)return;
+  const action=button.dataset.hwManagerExisting,current=section();
+  if(action!=='add'&&!current)return;
+  openExisting=action==='add'?()=>openHighwaySectionDialog()
+   :action==='edit'?()=>openHighwaySectionDialog(current.id)
+   :()=>toggleHighwayActiveRecord('section',current.id,current.isActive===false);
+  dialog.close();
+ };
+ if(highwayState.roadManagerOpen)show();
+}
 function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  highwayState.selectedSectionId=sectionId;
  if(switchMobile)highwayState.mobilePane='map';
@@ -1253,6 +1331,7 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  const focusBtn=$('#app .hw-map-pane [data-hw-action="focus-map"]');
  if(focusBtn)focusBtn.disabled=!sec;
  syncHighwayLineStylePanel(sec);
+ $('#hw-road-manager')?.syncRoadManager?.();
  if(highwayMapHandle){
   updateHighwayMap(highwayMapHandle,{layerMode:'sections',features:vm.mapFeatures,selectedSectionId:sectionId});
   if(sec){
@@ -1740,7 +1819,11 @@ function bindHighways(){
   destroyHighwayMap(highwayMapHandle);
   highwayMapHandle=null;
  }
- if(view!=='highways')return;
+ if(view!=='highways'){
+  highwayState.roadManagerOpen=false;
+  highwayState.roadManagerReturnTab=null;
+  return;
+ }
  ensureHighwayRegistrySeed();
  if(!highwayState.loaded&&!highwayState.loading&&cloudMode&&navigator.onLine)void loadHighwayRegistry();
 
@@ -2045,7 +2128,7 @@ function bindHighways(){
  });
  if(highwayState.auditDrawer.open){
   const onEsc=e=>{
-   if(e.key==='Escape'&&highwayState.auditDrawer.open&&!$('#modal')?.open){
+   if(e.key==='Escape'&&highwayState.auditDrawer.open&&!$('#modal')?.open&&!$('#hw-road-manager')?.open){
     e.preventDefault();
     highwayState.auditDrawer.open=false;
     document.removeEventListener('keydown',onEsc);
@@ -2099,7 +2182,7 @@ function bindHighways(){
    if(!highwayState.selectedSectionId&&vm.filteredSections.length)highwayState.selectedSectionId=vm.filteredSections[0].id;
    syncHighwayLineStylePanel(vm.filteredSections.find(s => s.id === highwayState.selectedSectionId));
    mapCfg=vm.config;features=vm.mapFeatures;selectedId=highwayState.selectedSectionId;layerMode='sections';
-   onSelect=id=>{highwayState.selectedSectionId=id;render();};
+   onSelect=id=>focusHighwaySectionOnMap(id,false);
   }
   const scopeNotice = $('[data-hw-construction-scope]');
   const switcher = $('[data-hw-construction-enabled]');
@@ -2151,6 +2234,7 @@ function bindHighways(){
    if (outline.value !== '#111111') paint();
   }
  }
+ bindHighwayRoadManager();
 }
 async function p301DefaultsDialog(){await ensureScope();await document.fonts.load('16px "TH SarabunPSK"');const records=registryRecords(state,year,funding).map(r=>p301Record(state,r)).filter(r=>r.recognitionType!=='expense').sort((a,b)=>String(b.signedAt||b.acquisitionDate).localeCompare(String(a.signedAt||a.acquisitionDate)));p301LayoutDialog(records.slice(0,1),true);}
 

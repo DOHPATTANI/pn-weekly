@@ -83,7 +83,7 @@ test('read-only registry renders all safe tabs but not import or mutation contro
 
 test('Roadnet binds without read-only import controls and preserves both normal buttons', () => {
  function verify(src,assert){
-  const start=src.indexOf('function bindHighways(){'), end=src.indexOf('\nasync function p301DefaultsDialog(',start);
+  const start=src.indexOf('function bindHighwayRoadManager(){'), end=src.indexOf('\nasync function p301DefaultsDialog(',start);
   assert.ok(start>=0&&end>start);
   const bind=new Function('view','highwayState','highwayMapHandle','destroyHighwayMap','ensureHighwayRegistrySeed','$','$$','PN_ROADNET_READ_ONLY','render',src.slice(start,end)+'\nbindHighways();');
   const run=(readOnly,buttons)=>{const s={loaded:true,tab:'search',auditDrawer:{open:false},importState:{}};bind('highways',s,null,()=>{},()=>{},()=>null,sel=>sel==='[data-hw-go-import]'?buttons:[],readOnly,()=>{});return s;};
