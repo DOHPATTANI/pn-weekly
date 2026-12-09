@@ -7698,6 +7698,15 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  #app.highways-ui[data-screen="weekly"] .operational-dock > .weekly-batch-tools[hidden],
  #app.highways-ui[data-screen="weekly"] .weekly-batch-tools [hidden] { display: none !important; }
  #app.highways-ui[data-screen="weekly"] .weekly-batch-tools .batch-mode-label { min-height: 44px; }
+ /* Dark weekly actions: white labels need a deeper teal than the default CTA. */
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .operational-dock :is(#save-weekly-drafts, button[data-action="lock"]) {
+  color: #fff !important;
+  background: #0f675f !important;
+ }
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .operational-dock :is(#save-weekly-drafts, button[data-action="lock"]):hover:not(:disabled) {
+  background: #0d5953 !important;
+ }
+
  #app.highways-ui[data-screen="weekly"] .reference-metrics > .reference-metric {
   justify-content: flex-start !important;
   min-height: 118px !important;

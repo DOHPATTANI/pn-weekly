@@ -68,6 +68,15 @@ for (const mode of ['light', 'dark']) {
   await expect(batch.getByText('โหมดกรอกต่อเนื่อง', { exact: true })).toBeVisible();
   await expect(dock.locator('#save-weekly-drafts')).toBeVisible();
   await expect(dock.locator('#save-weekly-drafts')).toBeDisabled();
+  const archiveAction = dock.getByRole('button', { name: /ตรวจสอบและเก็บรายงาน/ });
+  await expect(archiveAction).toBeVisible();
+  if (mode === 'dark') {
+   for (const button of [archiveAction, dock.locator('#save-weekly-drafts')]) {
+    await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(button).toHaveCSS('background-color', 'rgb(15, 103, 95)');
+   }
+  }
+
   await expect(page.locator('#executiveHeader .weekly-batch-tools')).toHaveCount(0);
   expect(await dock.evaluate(node => node.previousElementSibling?.matches('[data-reference-metrics="weekly"]'))).toBe(true);
   const stages = page.locator('.weekly-bento-card');
