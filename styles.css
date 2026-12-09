@@ -4329,11 +4329,11 @@ body:has(> main > #app) {
  @media(max-width:640px){#app.highways-ui{padding:12px!important}#app.highways-ui .table-density{flex-wrap:wrap}#app.highways-ui .table-density>.search-field{flex-basis:100%;max-width:none}#app.highways-ui .table-density>.selection-toolbar{margin-left:0!important}#app.highways-ui .global-scope-bar .period-control>label{min-width:0!important;flex:1 1 100%!important}#app.highways-ui .btn{min-height:44px}#app.highways-ui .operational-table input{font-size:16px}}
 }
 
-#hw-reference-preview[hidden]{display:none}
-#hw-reference-preview:not([hidden]){padding:.5rem 1rem}
-#hw-reference-preview .actions{flex-wrap:wrap;justify-content:flex-start}
-#hw-reference-preview [role="status"]:empty{display:none}
-.hw-map-stage[data-hw-reference-open]::after{content:"+";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);color:#fff;text-shadow:0 0 2px #000,1px 1px #000,-1px -1px #000;font:700 28px/1 sans-serif;pointer-events:none;z-index:2}
+#hw-reference-preview[hidden],#hw-reference-editor[hidden]{display:none}
+#hw-reference-preview:not([hidden]),#hw-reference-editor:not([hidden]){padding:.5rem 1rem}
+#hw-reference-preview .actions,#hw-reference-editor .actions{flex-wrap:wrap;justify-content:flex-start}
+#hw-reference-preview [role="status"]:empty,#hw-reference-editor [role="status"]:empty{display:none}
+.hw-map-stage[data-hw-reference-open]::after,.hw-map-stage[data-hw-draft-open]::after{content:"+";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);color:#fff;text-shadow:0 0 2px #000,1px 1px #000,-1px -1px #000;font:700 28px/1 sans-serif;pointer-events:none;z-index:2}
 /* PLANNET DOH — Shared Semantic Theme Color Tokens (Single Source of Truth)
  * Supports 3 Themes (emerald, ocean, slate) × 2 Modes (light, dark) + system mode.
  * Strict WCAG 2.2 AA foreground/background/control contrast + separate Status colors.

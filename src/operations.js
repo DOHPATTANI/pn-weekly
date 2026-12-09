@@ -2125,6 +2125,7 @@ function bindHighways(){
    features,
    selectedSectionId:selectedId,
    referencePanel:layerMode==='sections'&&cloudMode&&navigator.onLine&&highwayState.loaded&&!highwayState.isSyntheticFallback?$('#hw-reference-preview'):null,
+   editorPanel:layerMode==='sections'&&cloudMode&&navigator.onLine&&highwayState.loaded&&!highwayState.isSyntheticFallback?$('#hw-reference-editor'):null,
    fallbackContainer:$('#hw-longdo-fallback'),
    constructionOverlays: buildConstructionLayer(),
    routeLineStyles: visibleHighwayLineStyles(highwayState),

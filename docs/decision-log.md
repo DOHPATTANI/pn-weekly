@@ -548,3 +548,7 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 ### 2026-12-09 · PN Weekly construction footprint overlay
 - Reconcile #22 on current main without affecting existing A/B reference. Operator-visible switch overlays only full existing control-section geometry for currently selected budget scope; partial/ambiguous/unlinked projects are counted but not guessed. Cards and marker are map-only presentation, not flood/closure reports or writes.
 - Change only the map rules, map controller and registry view; rollback by reverting the feature commit. Verify scope, no projection mutation, mobile overflow, marker/card and outline in focused tests; simulator evidence is not a live provider check.
+
+### 2026-12-09 · PN Weekly editing sandbox on one chosen reference
+- Keep existing read-only A/B view. Add a separate preview-only navigator/edit panel for active online registered LineStrings: use same selected-section clipping, keep manual point edits in scoped undo/redo history, and clean overlays on tab/selection changes. No side or chainage claims, new route/network computation, cross-road linking, nor database writes.
+- Longdo v3 documented draggable marker/OverlayDrop plus map-crosshair keyboard fallback. Keep one draggable interior marker to avoid rendering hundreds of markers; original endpoints and registry geometry remain immutable. Pilot with simulated browser controls at 3 widths and verify real Longdo before release; reverting this preview commit is the rollback.
