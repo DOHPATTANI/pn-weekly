@@ -170,6 +170,8 @@ test('owner fills the same registered pavement and ROW segments, stale rechecks,
  await page.goto('/highways');
  await expect(page.getByRole('heading',{name:'ทะเบียนทางหลวง',exact:true})).toBeVisible();
  await expect(page.locator('[data-pn-owner-manual]')).toHaveCount(0);
+ await page.locator('[data-hw-tab="pavement"]').click();
+ await expect(page.locator('[data-pn-owner-edit-pavement]')).toHaveCount(0);
  const ownerDock=page.locator('#app .operational-dock');
  const enterOwner=async()=>{
   await page.goto('about:blank');
@@ -183,10 +185,11 @@ test('owner fills the same registered pavement and ROW segments, stale rechecks,
  await expect(page.locator('[data-pn-owner-manual]')).toHaveCount(0);
  await expect(page.locator('[data-pn-owner-csv]')).toHaveCount(0);
  await enterOwner();
- await ownerDock.getByRole('button',{name:'กรอกข้อมูลช่วงทาง',exact:true}).click();
+ await page.locator('[data-hw-tab="pavement"]').click();
+ await page.locator('[data-pn-owner-edit-pavement="pn-p"]').click();
  const form=page.locator('#pn-owner-manual-form');
- await form.getByRole('combobox',{name:'ตอนควบคุม',exact:true}).selectOption(section.id);
- await form.getByRole('combobox',{name:'ช่วงทาง',exact:true}).selectOption('pn-p');
+ await expect(form.getByRole('combobox',{name:'ตอนควบคุม',exact:true})).toHaveValue(section.id);
+ await expect(form.getByRole('combobox',{name:'ช่วงทาง',exact:true})).toHaveValue('pn-p');
  await expect(form.getByLabel('ช่องซ้าย',{exact:true})).toHaveValue('1');
  await form.getByLabel('ช่องซ้าย',{exact:true}).fill('2');
  await form.getByRole('button',{name:'ล้างค่า ชนิดเกาะกลาง',exact:true}).click();
