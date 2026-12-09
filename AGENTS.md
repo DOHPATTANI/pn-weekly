@@ -421,6 +421,13 @@
   - Preserve existing inline edit controls, detaching/restoring parent node สำหรับ child drills และใช้ canonical handlers สำหรับ edit/delete
 - Contract dossier: text-led read-only, มี identity/status header และ key facts, desktop 2 columns / mobile 1 column, แยก unknown ออกจาก zero, preserve route notes/source progress และมีปุ่ม edit/close ที่เข้าถึงได้ง่าย
 
+### 11.3.1 ปุ่มแก้ไขและลบในฟอร์ม
+
+- **ต้องอ่านข้อนี้ก่อนทุกครั้งที่จะสร้างหรือเปลี่ยนปุ่มแก้ไขหรือลบในฟอร์ม**
+- ปุ่มแก้ไขต้องเปิดและบันทึกรายการที่กดจริง ปุ่มลบต้องระบุรายการและไม่เปลี่ยนข้อมูลก่อนกดยืนยัน ยกเลิกแล้วข้อมูลต้องคงเดิม
+- จัดปุ่มท้ายป๊อปอัปชิดขวาทั้งคอมและมือถือ ใช้คำว่า “ปิด” ตรวจการทำงานกับข้อมูลทดสอบและอย่ารายงานว่าพร้อมใช้งานถ้าปุ่มยังทำงานไม่ครบ
+- ใช้ URL และขั้นตอนเดิมของ PN Weekly ไม่เพิ่มลิงก์ส่วนตัว หน้าล็อกอิน หรือขั้นตอนตรวจสิทธิ์เฉพาะปุ่มขึ้นเอง คงการตรวจสิทธิ์ฝั่งเซิร์ฟเวอร์ของเว็บ ไม่คัดลอกหรือขยายสิทธิ์เขียนของโมดูลอื่น
+
 ### 11.4 Z-index และ Positioning Contract
 - Mobile sidebar drawer ที่ ≤850px: `z-index: 9999 !important`
 - Desktop sidebar: `z-index: 100`
