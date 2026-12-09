@@ -3183,7 +3183,11 @@ function highwayStylePreviewForRegistry(hs) {
 }
 
 function visibleHighwayLineStyles(hs) {
- return hs.previewAutoLineColors ? highwayStylePreviewForRegistry(hs) : hs.previewLineStyles ?? null;
+ return hs.previewAutoLineColors !== false ? highwayStylePreviewForRegistry(hs) : hs.previewLineStyles ?? null;
+}
+
+function highwayPavementDisplayColors(hs) {
+ return assignHighwayPreviewColors((hs.pavementSegments || []).filter(seg => seg && seg.isActive !== false && seg.is_active !== false).map(seg => String(seg.id ?? '')));
 }
 
 function parseHighwayLineStyle(color, width, borderColor, borderWidth) {
@@ -6643,7 +6647,7 @@ function resolveFeatureStroke(handle, item) {
  const mode = handle.layerMode || 'sections';
  const accentHex = resolveMapTokenColor(handle.container, '--hero-accent', '#e5c27b');
  if (mode === 'pavement') {
-  const color = resolveMapTokenColor(handle.container, item.surfaceTokenVar || '--hw-surf-other-fg', item.surfaceFallbackHex || '#0f766e');
+  const color = handle.pavementSegmentColors?.get(String(item.id)) ?? resolveMapTokenColor(handle.container, item.surfaceTokenVar || '--hw-surf-other-fg', item.surfaceFallbackHex || '#0f766e');
   const title = `ทล. ${item.routeCode || ''} ตอน ${item.sectionCode || ''} · ${item.surfaceType || 'ผิวทาง'}`.trim();
   const detail = `${item.kmStartLabel || ''} – ${item.kmEndLabel || ''} · ปี ${item.surveyYear || '–'} · ${item.sideLabel || ''}${item.widthM != null ? ` (${item.widthM} ม.)` : ''}`;
   return { color, accentHex, width: item.selected ? 5 : 4, title, detail };
@@ -6701,7 +6705,8 @@ export function mountHighwayMap(container, options = {}) {
   editorPanel = null,
   fallbackContainer = null,
   constructionOverlays = [],
-  routeLineStyles = null
+  routeLineStyles = null,
+  pavementSegmentColors = null
  } = options;
 
  const handle = {
@@ -6719,6 +6724,7 @@ export function mountHighwayMap(container, options = {}) {
   constructionOutlineColor: '#111111',
   constructionPopup: null,
   routeLineStyles,
+  pavementSegmentColors,
   features: Array.isArray(features) ? features : [],
   selectedSectionId,
   onSelectSection,
@@ -7369,6 +7375,13 @@ PN_PAGES.highways = ctx => {
  const searchPage = Math.max(1, Math.min(Number(hs.searchPage) || 1, searchPages));
  hs.searchPage = searchPage;
  const pagedSearchSections = sections.slice((searchPage - 1) * pageSize, searchPage * pageSize);
+ const searchGroups = new Map();
+ for (const item of pagedSearchSections) {
+  const key = item.routeId;
+  if (!searchGroups.has(key)) searchGroups.set(key, []);
+  searchGroups.get(key).push(item);
+ }
+
 
  const routesPages = Math.max(1, Math.ceil(routes.length / pageSize));
  const routesPage = Math.max(1, Math.min(Number(hs.routesPage) || 1, routesPages));
@@ -7504,6 +7517,8 @@ PN_PAGES.highways = ctx => {
    </div>
   `;
 
+  const lineStyles = visibleHighwayLineStyles(hs);
+  const mapCollapsed = hs.searchMapCollapsed === true;
   const tablePane = `
    <section class="card hw-table-pane" aria-label="รายการตอนควบคุมทางหลวง">
     <div class="hw-pane-head">
@@ -7511,6 +7526,7 @@ PN_PAGES.highways = ctx => {
       <h2>รายการตอนควบคุม</h2>
       <p class="sub">${sections.length} รายการ · คลิกแถวเพื่อซูมดูแนวเส้นบนแผนที่</p>
      </div>
+     <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-search-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
     </div>
     <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-search">
@@ -7524,7 +7540,10 @@ PN_PAGES.highways = ctx => {
        </tr>
       </thead>
       <tbody>
-       ${pagedSearchSections.map(sec => {
+       ${[...searchGroups].map(([routeId, items]) => {
+        const color = lineStyles?.get(String(routeId))?.color;
+        const chip = items.some(sec => sec.hasGeometry) ? `<span class="hw-route-swatch" data-hw-route-swatch="${hwEsc(routeId)}" aria-hidden="true"${color ? ` style="--hw-route-color:${hwEsc(color)}"` : ' hidden'}></span>` : '';
+        return `<tr class="hw-route-group"><th colspan="5">${chip}<strong>ทล. ${hwEsc(items[0].routeCode)}</strong> <span class="sub">${items.length} ตอนในหน้านี้</span></th></tr>` + items.map(sec => {
         const isSel = selectedSection?.id === sec.id;
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''} ${sec.isActive ? '' : 'is-inactive'}" data-hw-select-section="${hwEsc(sec.id)}" tabindex="0" aria-selected="${isSel}">
          <td><strong>ทล. ${hwEsc(sec.routeCode)}</strong><div class="sub">${hwEsc(sec.networkOwnerCode)}</div></td>
@@ -7542,6 +7561,7 @@ PN_PAGES.highways = ctx => {
           </div>
          </td>
         </tr>`;
+        }).join('');
        }).join('') || '<tr><td colspan="5" class="empty">ไม่พบตอนควบคุมตามเงื่อนไข ลองเปลี่ยนคำค้นหรือขยายตัวกรองจังหวัด</td></tr>'}
       </tbody>
      </table>
@@ -7557,7 +7577,7 @@ PN_PAGES.highways = ctx => {
   `;
 
   const mapPane = `
-   <section class="card hw-map-pane" aria-label="แผนที่แนวเส้นทางหลวง">
+   <section id="hw-search-map-pane" class="card hw-map-pane" aria-label="แผนที่แนวเส้นทางหลวง">
     <div class="hw-pane-head hw-map-titlebar">
      <div>
       <h2>แผนที่แนวเส้นทางหลวง</h2>
@@ -7609,7 +7629,7 @@ PN_PAGES.highways = ctx => {
        <label>สีขอบ <input name="borderColor" type="color" value="#20262a"></label>
        <label>ความหนาขอบ (px) <input name="borderWidth" type="number" min="0" max="5" value="0" required></label>
        <button type="submit" class="btn hw-btn-sm">แสดงรูปแบบเส้น</button>
-       <button type="button" class="btn hw-btn-sm" data-hw-line-colors aria-pressed="${!!hs.previewAutoLineColors}">แยกสีทุกสาย</button>
+       <button type="button" class="btn hw-btn-sm" data-hw-line-colors aria-pressed="${hs.previewAutoLineColors !== false}">แยกสีทุกสาย</button>
       </div>
       <output aria-live="polite"></output>
      </form></details>
@@ -7664,7 +7684,7 @@ PN_PAGES.highways = ctx => {
     <div class="hw-road-manager-map" data-hw-manager-map></div>
    </div>
   </dialog>`;
-  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>` + roadManager;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-search-layout>${tablePane}${mapPane}</div>` + roadManager;
  };
 
  const renderRoutesTab = () => `
@@ -7808,6 +7828,8 @@ PN_PAGES.highways = ctx => {
  };
 
  const renderPavementTab = () => {
+  const segmentColors=highwayPavementDisplayColors(hs);
+  const mapCollapsed=hs.pavementMapCollapsed === true;
   const pf = hs.pavementFilters || {};
   const mobilePane = hs.mobilePane === 'map' ? 'map' : 'table';
   const pavGeomCount = (pavVm.mapFeatures || []).length;
@@ -7870,8 +7892,9 @@ PN_PAGES.highways = ctx => {
     <div class="hw-pane-head">
      <div>
       <h2>บัญชีผิวทางรายช่วง กม.</h2>
-      <p class="sub">${pavSegments.length} ช่วง · คลิกแถวเพื่อไฮไลต์แนวเส้นตามชนิดผิวทาง</p>
+      <p class="sub">${pavSegments.length} ช่วง · สีขอบแถวตรงกับเส้นแต่ละช่วง กม. · คลิกแถวเพื่อดูแนวเส้น</p>
      </div>
+     <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-pavement-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
     </div>
     <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-pavement">
@@ -7888,8 +7911,10 @@ PN_PAGES.highways = ctx => {
       <tbody>
        ${pagedPavements.map(seg => {
         const isSel = selSeg?.id === seg.id;
+        const displayColor=seg.hasGeometry ? segmentColors.get(String(seg.id)) : null;
+        const colorAttr=displayColor ? ` data-hw-pavement-swatch="${hwEsc(seg.id)}" style="--hw-route-color:${hwEsc(displayColor)}"` : '';
         const laneInfo = seg.lanesTotal != null ? `${seg.lanesTotal} ช่อง${seg.lanesLeft != null || seg.lanesRight != null ? ` (${seg.lanesLeft ?? '–'}/${seg.lanesRight ?? '–'})` : ''}` : (seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง');
-        return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-pavement="${hwEsc(seg.id)}" tabindex="0" aria-selected="${isSel}">
+        return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-pavement="${hwEsc(seg.id)}"${colorAttr} tabindex="0" aria-selected="${isSel}">
          <td><strong>ทล. ${hwEsc(seg.routeCode)}</strong> · ${hwEsc(seg.sectionCode)}<div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td class="tabular-nums"><strong>${seg.surveyYear ? hwEsc(seg.surveyYear) : '–'}</strong></td>
          <td>${hwEsc(seg.sideLabel)}<div class="sub">${hwEsc(seg.roadType || '–')} · ${hwEsc(laneInfo)}${seg.roadForm ? ` · ${hwEsc(seg.roadForm)}` : ''}</div></td>
@@ -7917,7 +7942,7 @@ PN_PAGES.highways = ctx => {
   `;
 
   const mapPane = `
-   <section class="card hw-map-pane" aria-label="แผนที่ชั้นข้อมูลผิวทาง">
+   <section id="hw-pavement-map-pane" class="card hw-map-pane" aria-label="แผนที่ชั้นข้อมูลผิวทาง">
     <div class="hw-pane-head">
      <div>
       <h2>แผนที่ชั้นข้อมูลผิวทาง (Pavement Layer)</h2>
@@ -7941,7 +7966,7 @@ PN_PAGES.highways = ctx => {
    </section>
   `;
 
-  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-pavement-layout>${tablePane}${mapPane}</div>`;
  };
 
  const renderRowTab = () => {
@@ -9815,6 +9840,32 @@ function syncHighwayLineStylePanel(section){
  form.querySelector('output').textContent = '';
 }
 
+function setHighwayMapCollapsed(collapsed){
+ const isPav=highwayState.tab==='pavement';
+ const layout=$(isPav?'[data-hw-pavement-layout]':'[data-hw-search-layout]');
+ if(!layout)return;
+ highwayState[isPav?'pavementMapCollapsed':'searchMapCollapsed']=collapsed;
+ layout.classList.toggle('is-map-collapsed',collapsed);
+ const button=layout.querySelector('[data-hw-map-collapse]');
+ if(button){
+  button.textContent=collapsed?'แสดงแผนที่':'ซ่อนแผนที่';
+  button.setAttribute('aria-expanded',String(!collapsed));
+ }
+ if(!collapsed)requestAnimationFrame(()=>{
+  try{highwayMapHandle?.map?.resize?.();}catch{}
+ });
+}
+function refreshHighwayRouteColors(){
+ const styles=visibleHighwayLineStyles(highwayState);
+ updateHighwayMap(highwayMapHandle,{routeLineStyles:styles});
+ for(const swatch of $$('[data-hw-route-swatch]')){
+  const color=styles?.get(swatch.dataset.hwRouteSwatch)?.color;
+  swatch.hidden=!color;
+  if(color)swatch.style.setProperty('--hw-route-color',color);
+  else swatch.style.removeProperty('--hw-route-color');
+ }
+}
+
 function bindHighwayRoadManager(){
  const launcher=$('[data-hw-open-road-manager]');
  if(!launcher)return;
@@ -10443,6 +10494,8 @@ function bindHighways(){
   if(tabName==='row')highwayState.rowPage=nextPage;
   render();
  });
+ const mapCollapse=$('[data-hw-map-collapse]');
+ if(mapCollapse)mapCollapse.onclick=()=>setHighwayMapCollapsed(mapCollapse.getAttribute('aria-expanded')==='true');
  $$('[data-hw-mobile-pane]').forEach(btn=>btn.onclick=()=>{
   highwayState.mobilePane=btn.dataset.hwMobilePane==='map'?'map':'table';
   render();
@@ -10475,6 +10528,7 @@ function bindHighways(){
    highwayState.searchPage=1;
    render();
   }else if(act==='focus-map'){
+   if(highwayState.searchMapCollapsed)setHighwayMapCollapsed(false);
    const vm=hwViewModel();
    const target=vm.selectedSection||vm.filteredSections[0];
    if(!target)return toast('ไม่มีตอนควบคุมในรายการ',true);
@@ -10485,6 +10539,7 @@ function bindHighways(){
    highwayState.pavementPage=1;
    render();
   }else if(act==='focus-pavement-map'){
+   if(highwayState.pavementMapCollapsed)setHighwayMapCollapsed(false);
    const pavVm=hwPavementViewModel();
    const target=pavVm.selectedSegment||pavVm.mapFeatures[0]||pavVm.filteredSegments[0];
    if(!target)return toast('ไม่มีช่วงผิวทางในรายการ',true);
@@ -10669,6 +10724,7 @@ function bindHighways(){
   };
  });
  $$('[data-hw-map-section]').forEach(btn=>btn.onclick=e=>{
+  if(highwayState.searchMapCollapsed)setHighwayMapCollapsed(false);
   e.stopPropagation();
   focusHighwaySectionOnMap(btn.dataset.hwMapSection,window.innerWidth<=900);
  });
@@ -10686,6 +10742,7 @@ function bindHighways(){
   };
  });
  $$('[data-hw-map-pavement]').forEach(btn=>btn.onclick=e=>{
+  if(highwayState.pavementMapCollapsed)setHighwayMapCollapsed(false);
   e.stopPropagation();
   focusHighwayPhase2FeatureOnMap('pavement',btn.dataset.hwMapPavement,window.innerWidth<=900);
  });
@@ -10752,15 +10809,15 @@ function bindHighways(){
    output.textContent = 'สีนี้ใช้กับสายทางอื่นแล้ว'; return;
   }
   (highwayState.previewLineStyles ??= new Map()).set(routeId, style);
-  updateHighwayMap(highwayMapHandle, {routeLineStyles: visibleHighwayLineStyles(highwayState)});
+  refreshHighwayRouteColors();
   output.textContent = 'เปลี่ยนรูปแบบเฉพาะในแผนที่หน้านี้แล้ว';
  };
 
  const colorsButton = styleForm?.querySelector('[data-hw-line-colors]');
  if (colorsButton) colorsButton.onclick = () => {
-  highwayState.previewAutoLineColors = !highwayState.previewAutoLineColors;
+  highwayState.previewAutoLineColors = highwayState.previewAutoLineColors === false;
   colorsButton.setAttribute('aria-pressed', String(highwayState.previewAutoLineColors));
-  updateHighwayMap(highwayMapHandle, {routeLineStyles: visibleHighwayLineStyles(highwayState)});
+  refreshHighwayRouteColors();
   styleForm.querySelector('output').textContent = highwayState.previewAutoLineColors
    ? 'แสดงสีแยกแต่ละสายแล้ว' : 'ปิดสีแยกอัตโนมัติแล้ว';
  };
@@ -10813,6 +10870,7 @@ function bindHighways(){
    fallbackContainer:$('#hw-longdo-fallback'),
    constructionOverlays: buildConstructionLayer(),
    routeLineStyles: visibleHighwayLineStyles(highwayState),
+   pavementSegmentColors: layerMode==='pavement' ? highwayPavementDisplayColors(highwayState) : null,
    onSelectSection:onSelect
   });
   if (switcher) switcher.onchange = () => {

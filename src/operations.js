@@ -1221,6 +1221,32 @@ function syncHighwayLineStylePanel(section){
  form.querySelector('output').textContent = '';
 }
 
+function setHighwayMapCollapsed(collapsed){
+ const isPav=highwayState.tab==='pavement';
+ const layout=$(isPav?'[data-hw-pavement-layout]':'[data-hw-search-layout]');
+ if(!layout)return;
+ highwayState[isPav?'pavementMapCollapsed':'searchMapCollapsed']=collapsed;
+ layout.classList.toggle('is-map-collapsed',collapsed);
+ const button=layout.querySelector('[data-hw-map-collapse]');
+ if(button){
+  button.textContent=collapsed?'แสดงแผนที่':'ซ่อนแผนที่';
+  button.setAttribute('aria-expanded',String(!collapsed));
+ }
+ if(!collapsed)requestAnimationFrame(()=>{
+  try{highwayMapHandle?.map?.resize?.();}catch{}
+ });
+}
+function refreshHighwayRouteColors(){
+ const styles=visibleHighwayLineStyles(highwayState);
+ updateHighwayMap(highwayMapHandle,{routeLineStyles:styles});
+ for(const swatch of $$('[data-hw-route-swatch]')){
+  const color=styles?.get(swatch.dataset.hwRouteSwatch)?.color;
+  swatch.hidden=!color;
+  if(color)swatch.style.setProperty('--hw-route-color',color);
+  else swatch.style.removeProperty('--hw-route-color');
+ }
+}
+
 function bindHighwayRoadManager(){
  const launcher=$('[data-hw-open-road-manager]');
  if(!launcher)return;
@@ -1849,6 +1875,8 @@ function bindHighways(){
   if(tabName==='row')highwayState.rowPage=nextPage;
   render();
  });
+ const mapCollapse=$('[data-hw-map-collapse]');
+ if(mapCollapse)mapCollapse.onclick=()=>setHighwayMapCollapsed(mapCollapse.getAttribute('aria-expanded')==='true');
  $$('[data-hw-mobile-pane]').forEach(btn=>btn.onclick=()=>{
   highwayState.mobilePane=btn.dataset.hwMobilePane==='map'?'map':'table';
   render();
@@ -1881,6 +1909,7 @@ function bindHighways(){
    highwayState.searchPage=1;
    render();
   }else if(act==='focus-map'){
+   if(highwayState.searchMapCollapsed)setHighwayMapCollapsed(false);
    const vm=hwViewModel();
    const target=vm.selectedSection||vm.filteredSections[0];
    if(!target)return toast('ไม่มีตอนควบคุมในรายการ',true);
@@ -1891,6 +1920,7 @@ function bindHighways(){
    highwayState.pavementPage=1;
    render();
   }else if(act==='focus-pavement-map'){
+   if(highwayState.pavementMapCollapsed)setHighwayMapCollapsed(false);
    const pavVm=hwPavementViewModel();
    const target=pavVm.selectedSegment||pavVm.mapFeatures[0]||pavVm.filteredSegments[0];
    if(!target)return toast('ไม่มีช่วงผิวทางในรายการ',true);
@@ -2075,6 +2105,7 @@ function bindHighways(){
   };
  });
  $$('[data-hw-map-section]').forEach(btn=>btn.onclick=e=>{
+  if(highwayState.searchMapCollapsed)setHighwayMapCollapsed(false);
   e.stopPropagation();
   focusHighwaySectionOnMap(btn.dataset.hwMapSection,window.innerWidth<=900);
  });
@@ -2092,6 +2123,7 @@ function bindHighways(){
   };
  });
  $$('[data-hw-map-pavement]').forEach(btn=>btn.onclick=e=>{
+  if(highwayState.pavementMapCollapsed)setHighwayMapCollapsed(false);
   e.stopPropagation();
   focusHighwayPhase2FeatureOnMap('pavement',btn.dataset.hwMapPavement,window.innerWidth<=900);
  });
@@ -2158,15 +2190,15 @@ function bindHighways(){
    output.textContent = 'สีนี้ใช้กับสายทางอื่นแล้ว'; return;
   }
   (highwayState.previewLineStyles ??= new Map()).set(routeId, style);
-  updateHighwayMap(highwayMapHandle, {routeLineStyles: visibleHighwayLineStyles(highwayState)});
+  refreshHighwayRouteColors();
   output.textContent = 'เปลี่ยนรูปแบบเฉพาะในแผนที่หน้านี้แล้ว';
  };
 
  const colorsButton = styleForm?.querySelector('[data-hw-line-colors]');
  if (colorsButton) colorsButton.onclick = () => {
-  highwayState.previewAutoLineColors = !highwayState.previewAutoLineColors;
+  highwayState.previewAutoLineColors = highwayState.previewAutoLineColors === false;
   colorsButton.setAttribute('aria-pressed', String(highwayState.previewAutoLineColors));
-  updateHighwayMap(highwayMapHandle, {routeLineStyles: visibleHighwayLineStyles(highwayState)});
+  refreshHighwayRouteColors();
   styleForm.querySelector('output').textContent = highwayState.previewAutoLineColors
    ? 'แสดงสีแยกแต่ละสายแล้ว' : 'ปิดสีแยกอัตโนมัติแล้ว';
  };
@@ -2219,6 +2251,7 @@ function bindHighways(){
    fallbackContainer:$('#hw-longdo-fallback'),
    constructionOverlays: buildConstructionLayer(),
    routeLineStyles: visibleHighwayLineStyles(highwayState),
+   pavementSegmentColors: layerMode==='pavement' ? highwayPavementDisplayColors(highwayState) : null,
    onSelectSection:onSelect
   });
   if (switcher) switcher.onchange = () => {

@@ -428,7 +428,7 @@ function resolveFeatureStroke(handle, item) {
  const mode = handle.layerMode || 'sections';
  const accentHex = resolveMapTokenColor(handle.container, '--hero-accent', '#e5c27b');
  if (mode === 'pavement') {
-  const color = resolveMapTokenColor(handle.container, item.surfaceTokenVar || '--hw-surf-other-fg', item.surfaceFallbackHex || '#0f766e');
+  const color = handle.pavementSegmentColors?.get(String(item.id)) ?? resolveMapTokenColor(handle.container, item.surfaceTokenVar || '--hw-surf-other-fg', item.surfaceFallbackHex || '#0f766e');
   const title = `ทล. ${item.routeCode || ''} ตอน ${item.sectionCode || ''} · ${item.surfaceType || 'ผิวทาง'}`.trim();
   const detail = `${item.kmStartLabel || ''} – ${item.kmEndLabel || ''} · ปี ${item.surveyYear || '–'} · ${item.sideLabel || ''}${item.widthM != null ? ` (${item.widthM} ม.)` : ''}`;
   return { color, accentHex, width: item.selected ? 5 : 4, title, detail };
@@ -486,7 +486,8 @@ export function mountHighwayMap(container, options = {}) {
   editorPanel = null,
   fallbackContainer = null,
   constructionOverlays = [],
-  routeLineStyles = null
+  routeLineStyles = null,
+  pavementSegmentColors = null
  } = options;
 
  const handle = {
@@ -504,6 +505,7 @@ export function mountHighwayMap(container, options = {}) {
   constructionOutlineColor: '#111111',
   constructionPopup: null,
   routeLineStyles,
+  pavementSegmentColors,
   features: Array.isArray(features) ? features : [],
   selectedSectionId,
   onSelectSection,
