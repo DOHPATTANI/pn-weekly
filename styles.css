@@ -7951,3 +7951,67 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
    overflow-wrap: anywhere;
   }
  }
+
+/* Dashboard only: executive card hierarchy, one metric per tile. */
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-metrics {
+ grid-auto-rows: 1fr;
+}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-metrics > .dash-exec-kpi {
+ --card-accent: var(--primary);
+ position: relative;
+ display: flex !important;
+ align-items: stretch !important;
+ min-height: 146px !important;
+ border: 1px solid color-mix(in srgb, var(--card-accent) 29%, var(--border)) !important;
+ background: linear-gradient(155deg,color-mix(in srgb,var(--card-accent) 11%,var(--bg-surface)),var(--bg-surface) 80%) !important;
+ box-shadow: none;
+}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-metrics > .dash-exec-kpi.k1 { --card-accent: var(--status-info-fg); }
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-metrics > .dash-exec-kpi.k3 { --card-accent: var(--status-success-fg); }
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-metrics > .dash-exec-kpi.k2 { --card-accent: var(--status-warning-fg); }
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-metrics > .dash-exec-kpi.has-attention { --card-accent: var(--status-danger-fg); }
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .dash-exec-icon {
+ position:absolute;
+ inset:12px 12px auto auto;
+ display:grid;
+ place-items:center;
+ width:28px;
+ height:28px;
+ border-radius:8px;
+ background:color-mix(in srgb,var(--card-accent) 14%,var(--bg-surface));
+ color:var(--card-accent);
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .dash-exec-icon svg { width:16px; height:16px; }
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .v282-kpi-copy {
+ display:flex;
+ flex:1;
+ min-width:0;
+ width:100%;
+ flex-direction:column;
+ align-items:stretch;
+ gap:5px;
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi h3 { padding-inline-end:27px; min-height:20px; }
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .v b { font-size:clamp(21px,2.1vw,29px) !important; }
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .premium-link {
+ margin-top:auto;
+ padding-top:5px;
+ color:var(--card-accent) !important;
+ white-space:normal;
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-track {
+ display:block; height:3px; border-radius:8px; overflow:hidden;
+ background:color-mix(in srgb,var(--border) 70%,var(--bg-elevated));
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-track i {
+ display:block; height:100%; border-radius:inherit; background:var(--card-accent);
+}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .spark {
+ width:min(100%, 164px); height:21px; color:var(--card-accent);
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .mini-sparkline { width:100% !important; height:21px !important; }
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .trend-caption { white-space:normal; }
+@media(max-width:420px){
+ #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .dash-exec-icon { inset:11px 10px auto auto; width:23px; height:23px; }
+ #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .dash-exec-icon svg { width:14px; height:14px; }
+}
