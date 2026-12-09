@@ -25,21 +25,38 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: 'npm'
       - run: npm ci --prefer-offline
+      - name: Select test scope from the checked-out diff
+        id: ci-scope
+        env:
+          CI_DIFF_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: node tools/ci-scope.mjs
+      - run: node --test tests/ci-scope.test.mjs
       - run: node tools.mjs verify-source
-      - run: npm run verify-schema
+      - if: steps.ci-scope.outputs.lane != 'ui-css'
+        run: npm run verify-schema
       - run: node --test tests/verify-roadnet-release.mjs tests/verify-roadnet-readonly.mjs tests/roadnet-read-only.test.mjs
-      - run: node tests/p301-export-dto.mjs
-      - run: npm test
-      - run: node --test tests/dashboard-contract.mjs
-      - run: node --test tests/agent-workflow.mjs
+      - if: steps.ci-scope.outputs.lane != 'ui-css'
+        run: node tests/p301-export-dto.mjs
+      - if: steps.ci-scope.outputs.lane != 'ui-css'
+        run: npm test
+      - if: steps.ci-scope.outputs.lane != 'ui-css'
+        run: node --test tests/dashboard-contract.mjs
+      - if: steps.ci-scope.outputs.lane != 'ui-css'
+        run: node --test tests/agent-workflow.mjs
       - run: node tests/sidebar-interactions.mjs
-      - run: npm run qa
+      - if: steps.ci-scope.outputs.lane != 'ui-css'
+        run: npm run qa
       - run: npm run qa:audit
+      - name: Check weekly and highway visual states for CSS-only changes
+        if: steps.ci-scope.outputs.lane == 'ui-css'
+        run: npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts tests/visual/highway-reference-pin.spec.ts
       - name: Preserve browser review evidence
         if: always()
         uses: actions/upload-artifact@v4
