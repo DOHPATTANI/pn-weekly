@@ -10,7 +10,7 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
  const sizes:Record<string,number>={'desktop-reference':1440,'tablet-768':768,'mobile-390':375};
  const width=sizes[info.project.name]??375;await page.setViewportSize({width,height:900});
  const secret='T'.repeat(43);
- const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;').replace('const PN_PAVEMENT_FORM_ENABLED = true;','const PN_PAVEMENT_FORM_ENABLED = false;');
+ const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;');
  const calls:string[]=[],errors:string[]=[];page.on('pageerror',err=>errors.push(err.message));
  let revision=0;
  await page.route('**/*',async rt=>{
@@ -59,12 +59,22 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
    const pair=page.locator('#app .hw-export-group').filter({has:page.locator(`[data-hw-export="${contextual}-csv"]`)});
    await expect(pair.getByRole('button',{name:'นำเข้า CSV',exact:true})).toBeVisible();
    await expect(pair.getByRole('button',{name:'ส่งออก CSV',exact:true})).toBeVisible();
+   await expect(pair.getByRole('button',{name:'เพิ่มรายการ',exact:true})).toBeVisible();
+   const table=page.locator(`[data-table-owner="highways-${contextual}"]`);
+   await expect(table).toBeVisible();
+   const toolbar=await pair.boundingBox({timeout:4000}),grid=await table.boundingBox({timeout:4000});
+   expect(toolbar!.y+toolbar!.height).toBeLessThanOrEqual(grid!.y+1);
   }
   await expect(page.locator('[data-hw-owner-csv-slot]')).toHaveCount(0);
   const liveResize=info.project.name==='desktop-reference';
   const columns:number[]=[];
   for(const w of liveResize?[375,1280,1440,375]:widths[info.project.name]??[width]){
    await page.setViewportSize({width:w,height:900});
+   if(contextual){
+    const tops=await page.locator('.hw-ledger-csv-toolbar > button').evaluateAll(buttons=>buttons.map(b=>b.getBoundingClientRect().top));
+    expect(tops).toHaveLength(3);
+    expect(Math.max(...tops)-Math.min(...tops),`CSV and Add stay on one row at ${w}px`).toBeLessThanOrEqual(2);
+   }
    const geometry=await page.evaluate(()=>{
     const search=document.querySelector('#app :is(.hw-filter-grid,.hw-list-toolbar) .field > .search-field');
     const filter=document.querySelector('#app .hw-filter-bar');
@@ -282,4 +292,63 @@ test('pavement import previews only the explicitly selected route and control se
  await expect(chooseSection).toHaveValue('');
  await expect(preview).toBeDisabled();
  expect(confirms).toBe(0);
+});
+
+test('right-of-way add shares ledger action row and popup; existing records cannot be overwritten',async({page})=>{
+ const secret='W'.repeat(43);
+ const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;');
+ const old={id:'row-older',section_id:section.id,km_start_m:70000,km_end_m:70100,side:'both',row_width_left_m:8,row_width_right_m:11,is_active:true};
+ const added={...old,id:'row-added',km_start_m:70125,km_end_m:70175,row_width_left_m:9};
+ let duplicate=true,commits=0;
+ await page.route('**/*',async rt=>{
+  const u=new URL(rt.request().url()),cmd=u.pathname.split('/').at(-1);
+  if(['127.0.0.1','localhost'].includes(u.hostname)){
+   if(u.pathname.endsWith('/app.js'))return rt.fulfill({body:source,contentType:'text/javascript'});
+   return rt.continue();
+  }
+  if(u.host!=='iiuearxdsbilcpsfzhyp.supabase.co')return rt.abort();
+  if(cmd==='pn2_load_screen')return rt.fulfill({json:state});
+  if(cmd==='pn2_highway_list_registry')return rt.fulfill({json:{routes:[route],sections:[section],audit:[]}});
+  if(cmd==='pn2_highway_list_segments')return rt.fulfill({json:{segments:rt.request().postDataJSON().requested_kind==='row'?(commits?[old,added]:[old]):[]}});
+  if(!u.pathname.includes('/pn-owner-csv-intake/'))return rt.fulfill({status:404,json:{}});
+  if(rt.request().method()==='OPTIONS')return rt.fulfill({status:204,headers:{
+   'access-control-allow-origin':'*','access-control-allow-methods':'POST','access-control-allow-headers':'authorization,content-type'
+  }});
+  expect(rt.request().headers().authorization).toBe('Bearer '+secret);
+  const req=rt.request().postDataJSON();
+  if(cmd==='review'){
+   expect(req).toMatchObject({kind:'row',sectionId:section.id});
+   expect(req.csv).toContain('"0042","0201","70+125","70+175","both","9","11"');
+   return rt.fulfill({json:{reviewToken:'one-row',rows:[{status:duplicate?'changed':'new',label:'ช่วงทดสอบ',summary:'70+125–70+175'}]}});
+  }
+  expect(req).toEqual({reviewToken:'one-row'});commits++;
+  return rt.fulfill({json:{status:'saved',committed:1}});
+ });
+ await page.goto('/highways');
+ await page.locator('[data-hw-tab="row"]').click();
+ await expect(page.locator('[data-hw-add-row-entry]')).toHaveCount(0);
+ await page.goto('about:blank');await page.goto('/highways#pn-import='+secret);
+ await page.locator('[data-hw-tab="row"]').click();
+ const initialRow=page.locator('[data-hw-select-row="row-older"]');
+ await initialRow.locator('.row-actions [data-row-details]').click();
+ await expect(page.locator('#modal [data-row-detail-edit]')).toBeVisible();
+ await expect(page.locator('#modal [data-row-detail-delete]')).toHaveCount(0);
+ await page.locator('#modal [data-hw-popup-add]').click();
+ const form=page.locator('#pn-owner-csv-form');
+ await expect(form.getByLabel('ตอนควบคุม')).toHaveValue(section.id);
+ await form.getByLabel('กม. เริ่มต้น').fill('70+125');
+ await form.getByLabel('กม. สิ้นสุด').fill('70+175');
+ await form.getByLabel('เขตทางซ้าย (ม.)').fill('9');
+ await form.getByLabel('เขตทางขวา (ม.)').fill('11');
+ const review=form.getByRole('button',{name:'ตรวจรายการก่อนบันทึก'});
+ await review.click();
+ await expect(form.getByRole('alert')).toContainText('ช่วงเขตทางนี้มีอยู่แล้ว');
+ await expect(form.getByRole('button',{name:'ยืนยันและบันทึก'})).toHaveCount(0);
+ expect(commits).toBe(0);
+ duplicate=false;await review.click();
+ await form.getByRole('button',{name:'ยืนยันและบันทึก'}).click();
+ await expect(form.getByRole('alert')).toContainText('บันทึกลงทะเบียนแล้ว 1 รายการ');
+ await form.getByRole('button',{name:'ปิด',exact:true}).click();
+ await expect(page.locator('[data-hw-select-row="row-added"]')).toBeVisible();
+ await expect(initialRow).toBeVisible();expect(commits).toBe(1);
 });
