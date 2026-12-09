@@ -905,7 +905,7 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
   row.classList.toggle('is-selected',on);
   row.setAttribute('aria-selected',String(on));
  });
- const sub=$('#app .hw-map-pane .hw-pane-head .sub');
+ const sub=$('#app .hw-map-pane .hw-pane-head .sub:not([data-hw-construction-scope])');
  if(sub&&sec){
   sub.textContent=`ทล. ${sec.routeCode} ตอน ${sec.sectionCode} · ${sec.sectionName} (${sec.kmStartLabel} – ${sec.kmEndLabel})`;
  }
@@ -1730,6 +1730,21 @@ function bindHighways(){
    mapCfg=vm.config;features=vm.mapFeatures;selectedId=highwayState.selectedSectionId;layerMode='sections';
    onSelect=id=>{highwayState.selectedSectionId=id;render();};
   }
+  const scopeNotice = $('[data-hw-construction-scope]');
+  const switcher = $('[data-hw-construction-enabled]');
+  const buildConstructionLayer = () => {
+   if (layerMode !== 'sections' || !switcher?.checked || highwayState.isSyntheticFallback) {
+    if (scopeNotice) scopeNotice.textContent = 'พื้นที่ก่อสร้างตามปีและแหล่งงบที่เลือก';
+    return [];
+   }
+   const layer = selectConstructionMapOverlays({
+    records: state.contractRegistry || [], year, funding, registry: highwayState.registryData, projectKm: kmMetres
+   });
+   const fundingLabel = fundingName(state, funding);
+   scopeNotice.textContent =
+    `พื้นที่ก่อสร้าง · ปี ${year} · ${fundingLabel}: ${layer.overlays.length} ช่วงตรงตามแนวอ้างอิง · ${layer.unresolved.length} ช่วงยังไม่วาด`;
+   return layer.overlays.map(work => ({...work, fundingLabel}));
+  };
   destroyHighwayMap(highwayMapHandle);
   highwayMapHandle=mountHighwayMap(mapEl,{
    apiKey:mapCfg.features?.longdoMap===false?'':mapCfg.longdoApiKey,
@@ -1740,8 +1755,28 @@ function bindHighways(){
    selectedSectionId:selectedId,
    referencePanel:layerMode==='sections'&&cloudMode&&navigator.onLine&&highwayState.loaded&&!highwayState.isSyntheticFallback?$('#hw-reference-preview'):null,
    fallbackContainer:$('#hw-longdo-fallback'),
+   constructionOverlays: buildConstructionLayer(),
    onSelectSection:onSelect
   });
+  if (switcher) switcher.onchange = () => {
+   highwayState.showConstructionOverlays = switcher.checked;
+   updateHighwayMap(highwayMapHandle, {constructionOverlays: buildConstructionLayer()});
+  };
+  const outline = $('[data-hw-construction-outline]');
+  const color = $('[data-hw-construction-color]');
+  const label = $('[data-hw-construction-color-label]');
+  if (outline && color && label) {
+   outline.value = highwayState.constructionOutlinePreset || '#111111';
+   color.value = highwayState.constructionOutlineCustom ?? '#111111';
+   const paint = () => {
+    highwayState.constructionOutlinePreset = outline.value;
+    highwayState.constructionOutlineCustom = color.value;
+    label.hidden = outline.value !== 'custom';
+    updateHighwayMap(highwayMapHandle, {constructionOutlineColor: label.hidden ? outline.value : color.value});
+   };
+   outline.onchange = color.onchange = paint;
+   if (outline.value !== '#111111') paint();
+  }
  }
 }
 async function p301DefaultsDialog(){await ensureScope();await document.fonts.load('16px "TH SarabunPSK"');const records=registryRecords(state,year,funding).map(r=>p301Record(state,r)).filter(r=>r.recognitionType!=='expense').sort((a,b)=>String(b.signedAt||b.acquisitionDate).localeCompare(String(a.signedAt||a.acquisitionDate)));p301LayoutDialog(records.slice(0,1),true);}

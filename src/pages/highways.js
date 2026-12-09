@@ -523,6 +523,15 @@ PN_PAGES.highways = ctx => {
       <button type="button" class="btn hw-btn-sm" data-hw-action="focus-map" ${selectedSection ? '' : 'disabled'}>ซูมแนวเส้น</button>
      </div>
     </div>
+    ${!hs.isSyntheticFallback ? `<details class="card" ${hs.showConstructionOverlays ? 'open' : ''}>
+      <summary>พื้นที่ก่อสร้าง</summary>
+      <div class="actions">
+       <label><input type="checkbox" data-hw-construction-enabled ${hs.showConstructionOverlays ? 'checked' : ''}> แสดงเส้นก่อสร้าง</label>
+       <label>ขอบเส้น <select data-hw-construction-outline><option value="#111111">ดำ</option><option value="#ffffff">ขาว</option><option value="custom">เลือกสีเอง</option></select></label>
+       <label data-hw-construction-color-label hidden>สีขอบที่เลือก <input type="color" value="#111111" data-hw-construction-color></label>
+      </div>
+      <p class="sub" data-hw-construction-scope aria-live="polite">พื้นที่ก่อสร้างตามปีและแหล่งงบที่เลือก</p>
+    </details>` : ''}
     <details id="hw-reference-preview" hidden>
      <summary class="btn">ดูแนวอ้างอิงระหว่างสองจุด</summary>
      <p class="sub">เลื่อนกากบาทไปตามแนวที่เลือกแล้วปัก A และ B · ไม่แยกฝั่งหรือบันทึกข้อมูล</p>

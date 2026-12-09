@@ -871,3 +871,46 @@ globalThis.__PN_HIGHWAY_RULES__ = Object.freeze({
  unlinkReversibleSection
 });
 
+
+// Read-only construction layer: only draw ranges whose endpoints are proven by the registry.
+export function selectConstructionMapOverlays({records = [], year, funding, registry = {}, projectKm = null} = {}) {
+ const overlays = [], unresolved = [], seen = new Set();
+ if (!Number.isInteger(Number(year)) || Number(year) <= 0 || !funding || typeof projectKm !== 'function') return {overlays, unresolved};
+ const routes = Array.isArray(registry.routes) ? registry.routes : [];
+ const sections = Array.isArray(registry.sections) ? registry.sections : [];
+ const bySection = new Map(sections.map(section => [String(section?.id ?? ''), section]));
+ for (const record of records) {
+  if (!record?.id || !record.contract || record.deletedAt || Number(record.year) !== Number(year) ||
+      (record.funding || 'DOH') !== funding) continue;
+  for (const segment of record.segments || []) {
+   const report = reason => unresolved.push({id: record.id, contract: record.contract, reason});
+   const a = projectKm(segment?.kmStart), b = projectKm(segment?.kmEnd);
+   if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) { report('missing-range'); continue; }
+   // Related segments often travel against increasing km, so preserve the recorded labels but compare a normalized interval.
+   const start = Math.min(a,b), end = Math.max(a,b);
+   const declared = normalizeHighwayCodeInput(segment.highwaySectionId);
+   const match = suggestControlSectionsForSegment({routeNumber: segment.routeNumber, controlSection: segment.controlSection}, routes, sections);
+   const linkedCandidates = declared ? match.candidates.filter(c => c.sectionId === declared) : match.candidates;
+   if (linkedCandidates.length !== 1) { report(linkedCandidates.length ? 'ambiguous-section' : 'missing-section'); continue; }
+   const candidate = linkedCandidates[0];
+   if (segment.highwayRouteId && String(segment.highwayRouteId) !== candidate.routeId) { report('stale-link'); continue; }
+   if (candidate.kmStartM === null || candidate.kmEndM === null ||
+       start < candidate.kmStartM || end > candidate.kmEndM) { report('outside-section'); continue; }
+   // Official end stations are enough only for the full section. Partial sections need verified intermediate station coordinates.
+   if (start !== candidate.kmStartM || end !== candidate.kmEndM) { report('station-calibration-required'); continue; }
+   const section = bySection.get(candidate.sectionId);
+   if (!section || (section.sourceSystem ?? section.source_system) === 'synthetic_phase1_sample') { report('no-reference-geometry'); continue; }
+   const reference = validateGeoJsonLineGeometry(section.referenceGeom ?? section.reference_geom);
+   if (!reference.valid || !reference.hasGeometry) { report('no-reference-geometry'); continue; }
+   const key = JSON.stringify([record.id, candidate.sectionId, start, end]);
+   if (seen.has(key)) continue;
+   seen.add(key);
+   overlays.push({
+    id: key, projectId: record.id, referenceSectionId: candidate.sectionId, contract: String(record.contract), title: String(record.title || ''),
+    year: Number(year), funding, routeCode: candidate.routeCode, sectionCode: candidate.sectionCode,
+    kmStartLabel: formatKmPlusFromMetres(a), kmEndLabel: formatKmPlusFromMetres(b), referenceGeom: reference.geom
+   });
+  }
+ }
+ return {overlays, unresolved};
+}

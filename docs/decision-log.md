@@ -522,3 +522,7 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 **Rollback**
 - Revert changes in `src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css` and regenerate runtime bundles via `node tools.mjs source`. No data migration or workspace rollback required.
 
+
+### 2026-12-09 · PN Weekly construction footprint overlay
+- Reconcile #22 on current main without affecting existing A/B reference. Operator-visible switch overlays only full existing control-section geometry for currently selected budget scope; partial/ambiguous/unlinked projects are counted but not guessed. Cards and marker are map-only presentation, not flood/closure reports or writes.
+- Change only the map rules, map controller and registry view; rollback by reverting the feature commit. Verify scope, no projection mutation, mobile overflow, marker/card and outline in focused tests; simulator evidence is not a live provider check.
