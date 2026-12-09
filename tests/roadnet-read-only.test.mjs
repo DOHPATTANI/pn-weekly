@@ -60,7 +60,7 @@ test('direct handler entry and alternative import tab route are disabled in read
 });
 
 
-test('read-only registry renders all safe tabs but not import or mutation controls', async t => {
+test('read-only registry shows unavailable controls without binding any write actions', async t => {
  const workdir = await mkdtemp(join(tmpdir(), 'pn-roadnet-render-'));
  t.after(() => rm(workdir, { recursive: true, force: true }));
  const path = join(workdir, 'render.mjs');
@@ -75,6 +75,11 @@ test('read-only registry renders all safe tabs but not import or mutation contro
   const html = renderRoadnetForTest({ state, highwayState: {...highwayState, tab}, header });
   assert.match(html, /ดูข้อมูลเท่านั้น/);
   assert.doesNotMatch(html, noWrites);
+  const pending=[...html.matchAll(/<button[^>]+data-hw-pending-control[^>]+disabled[^>]+>([^<]+)<\/button>/g)].map(match=>match[1]);
+  assert.deepEqual(pending, {
+   search:[], routes:['นำเข้า CSV','＋ เพิ่มสายทาง'], sections:['＋ เพิ่มตอนควบคุม'],
+   pavement:['นำเข้า CSV','เพิ่มรายการ'], row:['นำเข้า CSV','เพิ่มรายการ'], import:[],
+  }[tab]);
   const exportTargets = [...html.matchAll(/data-hw-export="([^"]+)"/g)].map(([, kind]) => kind);
   assert.deepEqual(exportTargets, tab === 'routes' ? ['registry-csv'] : tab === 'pavement' ? ['pavement-csv'] : tab === 'row' ? ['row-csv'] : []);
   assert.doesNotMatch(html, /data-hw-action="stage-import"/);
