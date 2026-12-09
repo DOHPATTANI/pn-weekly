@@ -1,5 +1,22 @@
 # Decision log
 
+## 2026-12-08 — Sync Highway Registry (`doh_highway_*`) as Single Source of Truth for Catalog `ทางหลวงและตอนควบคุม`
+
+**Context**
+- Needed `ข้อมูลพื้นฐาน` → `ทางหลวงและตอนควบคุม` (`/catalog`, `tab === 'roadSections'`) and `mergedAssetCatalog()` to read directly from the live Highway Registry (`doh_highway_routes` + `doh_highway_control_sections`) instead of legacy `state.settings.roadSections`, while eliminating legacy `settings.roadSections` regeneration and dead edit/import dialogs.
+
+**Decision**
+- **Pure Selectors & State Normalization (`src/highway-selectors.js`, `src/dashboard-selectors.js`, `src/data-rules.js`):** Added `selectSyncedRoadCatalogRows(registryData)` returning active sections joined with active routes (preserving leading zeros such as `0042` / `0201` and KM range labels), updated `selectCatalogReferenceMetrics(state, registryData)` to count active sections from `registryData` when supplied, and stopped regenerating `s.settings.roadSections` in `normalizeState(s)` (clearing non-empty legacy arrays to `[]`) while keeping `syncRoadMasters(s)` and `reportSettingsSnapshot(settings)` intact for unit contracts.
+- **Catalog & Asset History UI Wiring (`src/master-data.js`, `src/operations.js`, `src/registry-dialogs.js`):** Wired `catalogManager` (`getRoadCatalog`, `editRoad: openHighwaySectionDialog`, `deleteRoad: toggleHighwayActiveRecord('section', id, false)`, `importRoads` -> `/highways` `ตรวจนำเข้า` tab, `exportRoads`) and `exportSelection` / `deleteSelection` / `rowDetailDialog` to `selectSyncedRoadCatalogRows(highwayState.registryData)`. Added leading-zero-tolerant search (`highwayCodeMatches`), KM range hint under `sectionName`, `loadHighwayRegistry({ silent: false })` loading/re-render on `/catalog`, active section sync in `mergedAssetCatalog()`, and removed legacy `roadSections` writes/dialogs (`roadMasterImport`, `roadMasterEdit`, `roadLibraryDialog`, `removeBasicRecords` `roadSections` branch).
+
+**Files**
+- `src/highway-selectors.js`, `src/dashboard-selectors.js`, `src/data-rules.js`, `src/master-data.js`, `src/operations.js`, `src/registry-dialogs.js`, `tests/highway-rules.test.mjs`, `app.js`, `styles.css`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Rollback**
+- Revert commits and rebuild bundles via `node tools.mjs source`; `doh_highway_*` tables and `pn2_*` workspace contracts remain non-destructive.
+
+---
+
 ## 2026-12-08 — Real-Format Highway Import UI & Live DB Empty-Ready State (/highways)
 
 **Context**

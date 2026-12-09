@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Rules from '../src/highway-rules.js';
 import * as Selectors from '../src/highway-selectors.js';
+import { selectCatalogReferenceMetrics } from '../src/dashboard-selectors.js';
 import { DOH_ROAD_TYPES } from '../src/data-rules.js';
 
 test('DOH_ROAD_TYPES includes ทางหลัก, ทางขนาน, and ทางอื่นๆ', () => {
@@ -639,3 +640,138 @@ test('construction overlays honor year and funding; exact whole sections only, p
  assert.equal(Rules.selectConstructionMapOverlays({...scope,records:[{...record,segments:[seg]}]}).overlays.length,0);
  assert.equal(Rules.selectConstructionMapOverlays({...scope,records:[{...record,segments:[{...seg,highwaySectionId:'section'}]}]}).overlays.length,1);
 });
+test('selectSyncedRoadCatalogRows joins active sections with active routes, preserves leading zeros and discontinuous sections, and sorts cleanly', () => {
+ const registryData = {
+  routes: [
+   { id: 'R-4157', network_owner_code: 'DOH', route_code: '4157', official_name: 'สาย 4157', is_active: true },
+   { id: 'R-0042', network_owner_code: 'doh', route_code: '0042', official_name: 'สาย 42', is_active: true },
+   { id: 'R-INACTIVE', network_owner_code: 'DOH', route_code: '0409', official_name: 'สายปิดใช้งาน', is_active: false }
+  ],
+  sections: [
+   {
+    id: 'S-4157-B',
+    route_id: 'R-4157',
+    section_code: '0101',
+    section_name: 'ช่วงที่ 2 (ขาดตอน)',
+    km_start_m: 12000,
+    km_end_m: 15500,
+    province_name: 'ปัตตานี',
+    district_code: '9401',
+    km_direction_status: 'ascending',
+    is_active: true
+   },
+   {
+    id: 'S-4157-A',
+    route_id: 'R-4157',
+    section_code: '0101',
+    section_name: 'ช่วงที่ 1 (ขาดตอน)',
+    km_start_m: 0,
+    km_end_m: 4250,
+    province_name: 'ปัตตานี',
+    district_code: '9401',
+    km_direction_status: 'ascending',
+    is_active: true
+   },
+   {
+    id: 'S-0042-0201',
+    route_id: 'R-0042',
+    section_code: '0201',
+    section_name: 'ดอนรัก–ยะหริ่ง',
+    km_start_m: 94952,
+    km_end_m: 102500,
+    province_name: 'ปัตตานี',
+    district_code: '9409',
+    km_direction_status: 'reversed',
+    is_active: true
+   },
+   {
+    id: 'S-0042-INACTIVE',
+    route_id: 'R-0042',
+    section_code: '0202',
+    section_name: 'ตอนปิดใช้งาน',
+    km_start_m: 102500,
+    km_end_m: 110000,
+    is_active: false
+   },
+   {
+    id: 'S-ORPHAN-ROUTE-INACTIVE',
+    route_id: 'R-INACTIVE',
+    section_code: '0100',
+    section_name: 'อยู่บนสายทางที่ปิดใช้งาน',
+    km_start_m: 0,
+    km_end_m: 3000,
+    is_active: true
+   }
+  ]
+ };
+ const snap = structuredClone(registryData);
+ const rows = Selectors.selectSyncedRoadCatalogRows(registryData);
+
+ assert.deepEqual(registryData, snap);
+ assert.equal(rows.length, 3);
+ assert.deepEqual(
+  rows.map(r => ({ id: r.id, routeNumber: r.routeNumber, controlSection: r.controlSection, kmStartM: r.kmStartM })),
+  [
+   { id: 'S-0042-0201', routeNumber: '0042', controlSection: '0201', kmStartM: 94952 },
+   { id: 'S-4157-A', routeNumber: '4157', controlSection: '0101', kmStartM: 0 },
+   { id: 'S-4157-B', routeNumber: '4157', controlSection: '0101', kmStartM: 12000 }
+  ]
+ );
+ assert.deepEqual(rows[0], {
+  id: 'S-0042-0201',
+  routeId: 'R-0042',
+  networkOwnerCode: 'DOH',
+  routeNumber: '0042',
+  controlSection: '0201',
+  sectionName: 'ดอนรัก–ยะหริ่ง',
+  kmStartM: 94952,
+  kmEndM: 102500,
+  kmRangeLabel: '94+952–102+500',
+  provinceName: 'ปัตตานี',
+  districtCode: '9409',
+  kmDirectionStatus: 'reversed'
+ });
+ assert.equal(rows[1].kmRangeLabel, '0+000–4+250');
+ assert.deepEqual(Selectors.selectSyncedRoadCatalogRows({}), []);
+ assert.deepEqual(Selectors.selectSyncedRoadCatalogRows(null), []);
+});
+
+test('selectCatalogReferenceMetrics counts active sections from registryData and falls back to legacy roadSections only when omitted', () => {
+ const state = {
+  contractors: [{ id: 'c1' }],
+  supervisors: [{ id: 's1' }],
+  workCodes: [{ id: 'wc1' }],
+  budgetAccounts: [{ id: 'b1' }],
+  settings: {
+   roadSections: [
+    { id: 'legacy-1', routeNumber: '42', controlSection: '0100' },
+    { id: 'legacy-2', routeNumber: '43', controlSection: '0302' }
+   ]
+  }
+ };
+
+ // Omitted or null -> falls back to legacy state.settings.roadSections
+ assert.equal(selectCatalogReferenceMetrics(state)[2].value, '2 ตอน');
+ assert.equal(selectCatalogReferenceMetrics(state, null)[2].value, '2 ตอน');
+
+ // Registry provided -> counts active sections (excluding inactive sections and sections on inactive routes)
+ const registryData = {
+  routes: [
+   { id: 'R1', route_code: '0042', is_active: true },
+   { id: 'R2', route_code: '0409', is_active: false }
+  ],
+  sections: [
+   { id: 'S1', route_id: 'R1', section_code: '0201', is_active: true },
+   { id: 'S2', route_id: 'R1', section_code: '0202', is_active: true },
+   { id: 'S3', route_id: 'R1', section_code: '0203', is_active: true },
+   { id: 'S4', route_id: 'R1', section_code: '0204', is_active: false },
+   { id: 'S5', route_id: 'R2', section_code: '0100', is_active: true }
+  ]
+ };
+ assert.equal(selectCatalogReferenceMetrics(state, registryData)[2].value, '3 ตอน');
+
+ // Empty registry explicitly passed -> 0 ตอน (does not leak stale legacy roadSections)
+ assert.equal(selectCatalogReferenceMetrics(state, { routes: [], sections: [] })[2].value, '0 ตอน');
+});
+
+
