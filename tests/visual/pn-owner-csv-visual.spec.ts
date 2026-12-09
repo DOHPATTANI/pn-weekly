@@ -123,8 +123,8 @@ test('owner fills the same registered pavement and ROW segments, stale rechecks,
  await page.goto('about:blank');await page.goto('/highways#pn-import='+secret);
  await page.getByRole('button',{name:'กรอกข้อมูลช่วงทาง',exact:true}).click();
  const form=page.locator('#pn-owner-manual-form');
- await form.getByLabel('ตอนควบคุม',{exact:true}).selectOption(section.id);
- await form.getByLabel('ช่วงทาง',{exact:true}).selectOption('pn-p');
+ await form.getByRole('combobox',{name:'ตอนควบคุม',exact:true}).selectOption(section.id);
+ await form.getByRole('combobox',{name:'ช่วงทาง',exact:true}).selectOption('pn-p');
  await expect(form.getByLabel('ช่องซ้าย',{exact:true})).toHaveValue('1');
  await form.getByLabel('ช่องซ้าย',{exact:true}).fill('2');
  await form.getByRole('button',{name:'ล้างค่า ชนิดเกาะกลาง',exact:true}).click();
@@ -140,8 +140,8 @@ test('owner fills the same registered pavement and ROW segments, stale rechecks,
  await expect(form.getByLabel('ชนิดเกาะกลาง',{exact:true})).toHaveValue('');
  await expect(form.getByLabel('ความกว้างผิวทาง',{exact:true})).toHaveValue('11.25');
  await expect(form.getByRole('status').filter({hasText:'บันทึกข้อมูลช่วงทางแล้ว'})).toBeVisible();
- await form.getByLabel('ชุดข้อมูล',{exact:true}).selectOption('row');
- await form.getByLabel('ช่วงทาง',{exact:true}).selectOption('pn-r');
+ await form.getByRole('combobox',{name:'ชุดข้อมูล',exact:true}).selectOption('row');
+ await form.getByRole('combobox',{name:'ช่วงทาง',exact:true}).selectOption('pn-r');
  await form.getByLabel('สถานะต้นฉบับ',{exact:true}).fill('ตัวอย่างใหม่');
  await form.getByRole('button',{name:'ตรวจค่าที่แก้',exact:true}).click();
  await approve.click();
