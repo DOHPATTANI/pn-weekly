@@ -2,7 +2,7 @@
 // and apply the exact reviewed changes transactionally in the database.
 export function mapCsvDiffForReview(target, result) {
  const phase1=target==='registry';
- const stateMap={added:'new',new:'new',changed:'changed',unchanged:'unchanged',protected:'conflict',conflict:'conflict'};
+ const stateMap={added:'new',new:'new',changed:'changed',equal:'unchanged',unchanged:'unchanged',protected:'conflict',conflict:'conflict'};
  const rows=Array.isArray(result?.rows) ? result.rows.map(record=>{
   const id=record.identity??{};
   const label=record.label??(phase1
