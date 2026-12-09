@@ -6398,7 +6398,7 @@ export function mountHighwayMap(container, options = {}) {
      map.location?.({ lon: Number(handle.center?.lon) || 101.2508, lat: Number(handle.center?.lat) || 6.8691 }, true);
      map.zoom?.(Number(handle.zoom) || 10, true);
     } catch {}
-    map.Event?.bind?.('overlayClick', ov => {
+    map.Event?.bind?.(longdo.EventName?.OverlayClick ?? 'overlayClick', ov => {
      if (ov?._constructionCard) {
       if (!longdo.Popup) return;
       const { position, title, detail } = ov._constructionCard;
@@ -6605,10 +6605,11 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
     handle.overlays.push(overlay);
    };
    for (const pts of lineParts) {
-    add(new longdo.Polyline(pts, {lineWidth: 11, lineColor: handle.constructionOutlineColor, lineStyle: longdo.LineStyle?.Solid}));
-    add(new longdo.Polyline(pts, {lineWidth: 7, lineColor: constructionColor, lineStyle: longdo.LineStyle?.Solid}));
+    add(new longdo.Polyline(pts, {lineWidth: 11, lineColor: handle.constructionOutlineColor, lineStyle: longdo.LineStyle?.Solid, clickable: true}));
+    add(new longdo.Polyline(pts, {lineWidth: 7, lineColor: constructionColor, lineStyle: longdo.LineStyle?.Solid, clickable: true}));
    }
    add(new longdo.Marker(position, {
+    clickable: true,
     icon: {html: highwayPinHtml('🚧', constructionColor, handle.constructionOutlineColor, 28), offset: {x: 0, y: 0}}
    }));
   }
