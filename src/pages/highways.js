@@ -533,6 +533,20 @@ PN_PAGES.highways = ctx => {
      </div>
      <p class="sub" role="status"></p>
     </details>
+    <details class="card" data-hw-line-style-panel hidden>
+     <summary>ปรับรูปแบบเส้นทางหลวง</summary>
+     <p class="sub">มีผลบนแผนที่หน้านี้เท่านั้น ไม่บันทึกข้อมูลหลัก ความหนาด้านล่างเป็นพิกเซล</p>
+     <form data-hw-line-style-preview="">
+      <div class="actions">
+       <label>สีเส้น <input name="color" type="color" value="#000000"></label>
+       <label>ความหนา (px) <input name="width" type="number" min="1" max="14" value="4" required></label>
+       <label>สีขอบ <input name="borderColor" type="color" value="#20262a"></label>
+       <label>ความหนาขอบ (px) <input name="borderWidth" type="number" min="0" max="5" value="0" required></label>
+       <button type="submit" class="btn hw-btn-sm">แสดงรูปแบบเส้น</button>
+       <button type="button" class="btn hw-btn-sm" data-hw-line-colors aria-pressed="${!!hs.previewAutoLineColors}">แยกสีทุกสาย</button>
+      </div>
+      <output aria-live="polite"></output>
+     </form></details>
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>

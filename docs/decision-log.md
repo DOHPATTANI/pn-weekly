@@ -522,3 +522,8 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 **Rollback**
 - Revert changes in `src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css` and regenerate runtime bundles via `node tools.mjs source`. No data migration or workspace rollback required.
 
+
+### 2026-12-09 · PN Weekly highway map styling preview
+- Reconcile the route-style controls from #21 against the released A/B reference without changing saved data or routing. Show color, width and border on the selected reference; the separate “แยกสีทุกสาย” switch uses deterministic non-repeated colors from the loaded registry. Existing line styles are unchanged before interaction.
+- Preview state lives in the current page session only. No control-section update, geometry save, provider request, or new authorization. The controls apply only to the registry reference map; widths here are display pixels, not road/right-of-way measurements.
+- Verification: targeted highway-rule tests and existing responsive map visual evidence extended to assert stroke and border; revert this feature commit for rollback.

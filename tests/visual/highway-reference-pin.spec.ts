@@ -27,9 +27,10 @@ const mockLongdo = `
    this.Event={bind:(event,fn)=>{if(event==='ready')queueMicrotask(fn);}};
    this.Overlays={
     add:(overlay)=>{
-     if(overlay.options?.lineWidth!==9)return;
+     if(![7,9,11].includes(overlay.options?.lineWidth))return;
      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-     path.dataset.qaPreviewLine='';
+     if(overlay.options.lineWidth===9)path.dataset.qaPreviewLine='';
+     else path.dataset.qaStyleWidth=String(overlay.options.lineWidth);
      path.setAttribute('d','M 5 70 H 90 V 15');
      path.setAttribute('fill','none');path.setAttribute('stroke',overlay.options.lineColor);path.setAttribute('stroke-width','3');
      path.style.pointerEvents='none';pad.firstElementChild.append(path);overlay.el=path;
@@ -68,6 +69,22 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  if(await openMap.isVisible())await openMap.click();
  const panel=page.locator('#hw-reference-preview'), stage=page.locator('.hw-map-stage'),pad=page.locator('[data-qa-map]');
  await expect(panel).toBeVisible();
+ const styleForm=page.locator('form[data-hw-line-style-preview]');
+ await styleForm.locator('xpath=..').locator('summary').click();
+ await styleForm.locator('[name=color]').fill('#bd2043');
+ await styleForm.locator('[name=width]').fill('7');
+ await styleForm.locator('[name=borderColor]').fill('#ffffff');
+ await styleForm.locator('[name=borderWidth]').fill('2');
+ await styleForm.getByRole('button',{name:'แสดงรูปแบบเส้น'}).click();
+ await expect(styleForm.locator('output')).toContainText('เฉพาะในแผนที่');
+ await expect(page.locator('[data-qa-style-width="7"]')).toHaveAttribute('stroke','#bd2043');
+ await expect(page.locator('[data-qa-style-width="11"]')).toHaveAttribute('stroke','#ffffff');
+ const auto=styleForm.getByRole('button',{name:'แยกสีทุกสาย'});
+ await auto.click();await expect(auto).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('[data-qa-style-width="7"]')).toHaveAttribute('stroke','#bd2043');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+ await info.attach('line-style-'+width,{body:await page.screenshot(),contentType:'image/png'});
+ await styleForm.locator('xpath=..').locator('summary').click();
  await panel.locator('summary').click();
  await expect(stage).toHaveAttribute('data-hw-reference-open','');
  await expect(page.locator('[data-reference-run]')).toBeDisabled();
