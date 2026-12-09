@@ -2955,3 +2955,87 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui:is([data-screen="dashboard"], [data-screen="highways"], [data-screen="assetHistory"])
   :is(.dash-kpis.v282-kpi-grid, .hw-kpi-grid, .ah-kpi-grid) { grid-template-columns: minmax(0, 1fr) !important; }
  }
+
+ /* Weekly notes 1–9: scope and actions keep their existing bound controls. */
+ header#executiveHeader #institutional-scope .week-control {
+  flex-direction: row;
+  gap: 6px !important;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  font-size: 12px !important;
+  color: var(--hero-text);
+ }
+ header#executiveHeader #institutional-scope #report-select {
+  width: clamp(12rem, 30vw, 18rem);
+  min-width: 0;
+  max-width: 100%;
+ }
+ #app.highways-ui[data-screen="weekly"] .operational-dock > .weekly-batch-tools {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-end: auto;
+  min-width: 0;
+  max-width: 100%;
+ }
+ #app.highways-ui[data-screen="weekly"] .operational-dock > .weekly-batch-tools[hidden],
+ #app.highways-ui[data-screen="weekly"] .weekly-batch-tools [hidden] { display: none !important; }
+ #app.highways-ui[data-screen="weekly"] .weekly-batch-tools .batch-mode-label { min-height: 44px; }
+ #app.highways-ui[data-screen="weekly"] .reference-metrics > .reference-metric {
+  justify-content: flex-start !important;
+  min-height: 118px !important;
+  padding: 12px 14px !important;
+  cursor: default;
+ }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .reference-metric-copy {
+  align-items: stretch !important;
+  width: 100%;
+  gap: 4px;
+ }
+ #app.highways-ui[data-screen="weekly"] .reference-metric :is(h3, .s) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+ }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .v {
+  font-size: clamp(20px, 2vw, 26px) !important;
+ }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .v282-progress-track {
+  position: relative;
+  height: 5px;
+  margin: 3px 0;
+  background: var(--border);
+  overflow: visible;
+ }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .v283-progress { display: block; height: 100%; border-radius: 4px; }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .weekly-metric-target {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--text-primary);
+  transform: translateX(-50%);
+ }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card {
+  --weekly-stage: var(--primary);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--weekly-stage) 14%, var(--bg-surface)), var(--bg-surface) 82%) !important;
+  border-color: color-mix(in srgb, var(--weekly-stage) 36%, var(--border)) !important;
+ }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-ongoing { --weekly-stage: var(--status-warning-fg); }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-deliver { --weekly-stage: light-dark(#7953a8, #c4a7ee); }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-pay { --weekly-stage: var(--status-info-fg); }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-paid { --weekly-stage: var(--status-success-fg); }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-expired { --weekly-stage: var(--status-danger-fg); }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card :is(.bento-dot, .bento-progress-fill) { background: var(--weekly-stage); }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card :is(.bento-title, .bento-subtext) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+ }
+ @media (max-width: 640px) {
+  header#executiveHeader #institutional-scope .week-control { flex-wrap: wrap; }
+  #app.highways-ui[data-screen="weekly"] .operational-dock > .weekly-batch-tools { flex-basis: 100%; }
+ }

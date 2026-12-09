@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/test';
+import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
+
+const p = {
+ id: 'QA-WEEKLY-PROJECT', year: 2569, funding: 'DOH', contract: 'ทดสอบ 01/2569', title: 'ปรับปรุงผิวทางทดสอบ',
+ start: '2026-01-01', end: '2026-12-31', amount: 1000000, duration: 365, category: 'UNCATEGORIZED', extensions: [], contractor: 'ผู้รับจ้างทดสอบ',
+};
+const entries = {
+ [p.id]: { plan: 97.78, actual: 93.43, weekly: 0.31, confirmed: false, payment: 'รอส่งมอบงาน', note: '' }
+};
+const locked = {
+ id: 'qa-archived', title: 'สัปดาห์ที่ 51', start: '2026-11-24', end: '2026-11-30', reference: '2026-11-30',
+ year: 2569, funding: 'DOH', locked: true, lockedAt: '2026-11-30T03:00:00Z', entries,
+ snapshots: { [p.id]: p },
+};
+const draft = {
+ ...locked, id: 'qa-draft', title: 'สัปดาห์ที่ 52', start: '2026-12-01', end: '2026-12-07', reference: '2026-12-07',
+ locked: false, lockedAt: null,
+};
+const workspace = applyWorkCodeCatalog(normalizeState({
+ version: 1, revision: 0, years: [2569], reports: [draft, locked], projects: [p], contractors: [], settings: {},
+}));
+
+test.use({ serviceWorkers: 'block' });
+
+for (const mode of ['light', 'dark']) {
+ test(`weekly annotation layout and locked-report safety (${mode})`, async ({ page }, info) => {
+  const widths: Record<string, number> = { 'desktop-reference': 1090, 'tablet-768': 768, 'mobile-390': 556 };
+  await page.setViewportSize({ width: widths[info.project.name], height: 814 });
+  await page.addInitScript(theme => localStorage.setItem('pn-weekly-ui-theme-v1', JSON.stringify({
+   theme: 'emerald', mode: theme, fontSize: 16, motion: false
+  })), mode);
+  const otherRpcs: string[] = [];
+  await page.route('**/*', async intercepted => {
+   const url = new URL(intercepted.request().url());
+   if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return intercepted.continue();
+   if (!(url.hostname.endsWith('.supabase.co'))) return intercepted.abort();
+   const rpc = url.pathname.split('/').at(-1) ?? '';
+   if (rpc === 'pn2_load_screen') return intercepted.fulfill({ json: workspace });
+   otherRpcs.push(rpc);
+   return intercepted.fulfill({ status: 403, json: { message: 'Fixture reads only' } });
+  });
+  await page.goto('/weekly');
+  const scope = page.locator('#institutional-scope .period-control');
+  const week = scope.locator('#report-select');
+  await expect(week.locator('option[value="qa-draft"]')).toHaveCount(1);
+  await week.selectOption('qa-draft');
+  await expect(week).toHaveValue('qa-draft');
+  await expect(page.getByText('บันทึกไม่สำเร็จ', { exact:true })).toHaveCount(0);
+  expect(await scope.locator('select').evaluateAll(nodes => nodes.map(node => node.id))).toEqual(['year','funding-select','report-select']);
+  await expect(week).toHaveAccessibleName('สัปดาห์รายงาน');
+  await expect(page.locator('#report-select')).toHaveCount(1);
+  const metrics = page.locator('[data-reference-metrics="weekly"]');
+  await expect(metrics.locator('.reference-metric')).toHaveCount(4);
+  await expect(metrics.locator('.v282-ring')).toHaveCount(0);
+  await expect(metrics.locator('.reference-metric').first()).toContainText('+0.31%');
+  await expect(metrics.locator('.reference-metric').first().locator('.v282-progress-track')).toHaveCount(0);
+  await expect(metrics.locator('.weekly-metric-target')).toHaveCount(1);
+  const dock = page.locator('#app .operational-dock');
+  const batch = dock.locator(':scope > .weekly-batch-tools:first-child');
+  await expect(batch.getByText('โหมดกรอกต่อเนื่อง', { exact: true })).toBeVisible();
+  await expect(dock.locator('#save-weekly-drafts')).toHaveCount(1);
+  await expect(page.locator('#executiveHeader .weekly-batch-tools')).toHaveCount(0);
+  expect(await dock.evaluate(node => node.previousElementSibling?.matches('[data-reference-metrics="weekly"]'))).toBe(true);
+  const stages = page.locator('.weekly-bento-card');
+  await expect(stages).toHaveCount(6);
+  const backgrounds = await stages.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
+  expect(backgrounds.every(s => s.startsWith('linear-gradient('))).toBe(true);
+  expect(new Set(backgrounds).size).toBe(6);
+  const running = stages.filter({ hasText: 'กำลังดำเนินการ' }).first();
+  await running.click();
+  await expect(running).toHaveClass(/selected/);
+  const assertNoOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) + 1);
+  await assertNoOverflow();
+  await page.evaluate(() => { window.scrollTo(0,0); return document.fonts.ready; });
+  await info.attach(`weekly-draft-${mode}-${widths[info.project.name]}`, {
+   body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png'
+  });
+  await week.selectOption('qa-archived');
+  await expect(week).toHaveValue('qa-archived');
+  await expect(page.getByText(/เก็บรายงานเข้าคลังแล้ว/)).toHaveCount(0);
+  await expect(dock.getByRole('button', { name: /สร้างสัปดาห์ถัดไป/ })).toBeVisible();
+  await expect(batch).toBeHidden();
+  await expect(page.locator('#app')).toHaveAttribute('data-report-locked','true');
+  await assertNoOverflow();
+  await page.evaluate(() => { window.scrollTo(0,0); });
+  await info.attach(`weekly-archived-${mode}-${widths[info.project.name]}`, {
+   body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png'
+  });
+  expect(otherRpcs.filter(name => /save|update|delete|archive|apply/i.test(name))).toEqual([]);
+ });
+}
