@@ -4514,13 +4514,25 @@ function _hwiRowToExportRecord(r) {
  * @param {Array<object>} rows Normalized or DB segment rows.
  * @returns {string} CSV text starting with UTF-8 BOM.
  */
-export function buildSegmentsCsv(rows) {
- const lines = [SEGMENT_EXPORT_COLUMNS.join(',')];
+export function buildSegmentsCsv(rows, columns = SEGMENT_EXPORT_COLUMNS) {
+ const lines = [columns.join(',')];
  for (const r of rows || []) {
   const rec = _hwiRowToExportRecord(r);
-  lines.push(SEGMENT_EXPORT_COLUMNS.map(c => _hwiCsvCell(rec[c])).join(','));
+  lines.push(columns.map(c => _hwiCsvCell(rec[c])).join(','));
  }
  return '\uFEFF' + lines.join('\r\n') + '\r\n';
+}
+
+// Only the displayed fields from published ledger rows; never from import staging.
+export function buildVisibleHighwaySegmentsCsv(rows, kind) {
+ const common = ['route_code', 'section_code', 'km_start', 'km_end', 'length_m', 'side'];
+ if (kind === 'pavement') {
+  return buildSegmentsCsv(rows, [...common, 'survey_year', 'lane', 'surface_type', 'width_m']);
+ }
+ if (kind === 'row') {
+  return buildSegmentsCsv(rows, [...common, 'row_width_left_m', 'row_width_right_m', 'legal_reference']);
+ }
+ throw new TypeError('Unsupported highway ledger export');
 }
 
 /** Build a GeoJSON FeatureCollection from segment rows (rows without geometry get geometry: null).
@@ -7035,7 +7047,7 @@ PN_PAGES.highways = ctx => {
      <button type="button" class="btn" data-hw-action="reset-pavement">ล้างตัวกรอง</button>
      <button type="button" class="btn" data-hw-action="focus-pavement-map" ${pavGeomCount ? '' : 'disabled'}>ซูมบนแผนที่</button>
      <div class="hw-export-group">
-      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV</button>`}
+      <button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV</button>
       ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
       ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="pavement_xml">＋ นำเข้าผิวทาง</button>`}
      </div>
@@ -7166,7 +7178,7 @@ PN_PAGES.highways = ctx => {
      <button type="button" class="btn" data-hw-action="reset-row">ล้างตัวกรอง</button>
      <button type="button" class="btn" data-hw-action="focus-row-map" ${rowGeomCount ? '' : 'disabled'}>ซูมบนแผนที่</button>
      <div class="hw-export-group">
-      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button>`}
+      <button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button>
       ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
       ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="row_csv">＋ นำเข้าเขตทาง (CSV)</button>`}
      </div>
@@ -9142,7 +9154,8 @@ async function openHighwayImportBatch(batchId){
  }
 }
 function exportHighwaySegments(target){
- if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
+ const visibleLedgerCsv=target==='pavement-csv'||target==='row-csv';
+ if(PN_ROADNET_READ_ONLY&&!visibleLedgerCsv)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  let rows=[];
  let baseName='highway-segments';
  if(target.startsWith('pavement-')){
@@ -9157,9 +9170,10 @@ function exportHighwaySegments(target){
   rows=srcRows.filter(r=>r.normalized&&!(r.errors||[]).length).map(r=>r.normalized);
   baseName='ข้อมูลนำเข้าที่ผ่านเกณฑ์';
  }
+ if(PN_ROADNET_READ_ONLY)rows=rows.filter(row=>!row.isReadOnlySample);
  if(!rows.length)return toast('ไม่มีข้อมูลสำหรับส่งออก',true);
  if(target.endsWith('-csv')){
-  const csv=buildSegmentsCsv(rows);
+  const csv=PN_ROADNET_READ_ONLY?buildVisibleHighwaySegmentsCsv(rows,target==='pavement-csv'?'pavement':'row'):buildSegmentsCsv(rows);
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){

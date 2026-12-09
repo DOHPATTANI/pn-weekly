@@ -1362,7 +1362,8 @@ async function openHighwayImportBatch(batchId){
  }
 }
 function exportHighwaySegments(target){
- if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
+ const visibleLedgerCsv=target==='pavement-csv'||target==='row-csv';
+ if(PN_ROADNET_READ_ONLY&&!visibleLedgerCsv)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  let rows=[];
  let baseName='highway-segments';
  if(target.startsWith('pavement-')){
@@ -1377,9 +1378,10 @@ function exportHighwaySegments(target){
   rows=srcRows.filter(r=>r.normalized&&!(r.errors||[]).length).map(r=>r.normalized);
   baseName='ข้อมูลนำเข้าที่ผ่านเกณฑ์';
  }
+ if(PN_ROADNET_READ_ONLY)rows=rows.filter(row=>!row.isReadOnlySample);
  if(!rows.length)return toast('ไม่มีข้อมูลสำหรับส่งออก',true);
  if(target.endsWith('-csv')){
-  const csv=buildSegmentsCsv(rows);
+  const csv=PN_ROADNET_READ_ONLY?buildVisibleHighwaySegmentsCsv(rows,target==='pavement-csv'?'pavement':'row'):buildSegmentsCsv(rows);
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){
