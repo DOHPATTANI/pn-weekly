@@ -11003,11 +11003,23 @@ function hwRecomputeRegistryBundle(){
  imp.error='';
 }
 let hwRegistryFileRequest=0;
+function hwInvalidateRegistryFileRead(imp){
+ hwRegistryFileRequest++;
+ imp.bundleReading=false;
+}
+function hwClearCurrentImport(){
+ const imp=highwayState.importState;
+ if(imp.busy)return;
+ hwInvalidateRegistryFileRead(imp);
+ Object.assign(imp,{fileName:'',fileSha256:'',rawText:'',parsed:null,normalizedRows:[],summary:null,activeBatch:null,activeBatchRows:[],defaultSectionId:'',bundleCsvFileName:'',bundleCsvText:'',bundleCsvParsed:null,bundleZipFileName:'',bundleZipBuffer:null,bundleZipParsed:null,bundleMerged:null,bundleCommitResult:null,error:''});
+ render();
+}
 async function hwReadRegistryImportFile(kind,file){
  const imp=highwayState.importState;
  if(imp.busy)return;
  const request=++hwRegistryFileRequest;
  const current=()=>request===hwRegistryFileRequest&&highwayState.importState===imp;
+ imp.bundleReading=true;
  // A new file replaces the previous preview; a ZIP never rides along with a CSV.
  Object.assign(imp,{bundleCsvFileName:'',bundleCsvText:'',bundleCsvParsed:null,
   bundleZipFileName:'',bundleZipBuffer:null,bundleZipParsed:null,error:''});
@@ -11030,7 +11042,10 @@ async function hwReadRegistryImportFile(kind,file){
   if(!current())return;
   imp.error=err.message||(kind==='csv'?'ไม่สามารถอ่านไฟล์ Roadnet CSV ได้':'ไม่สามารถอ่านไฟล์ Shapefile .zip ได้');
  }
- if(current())render();
+ if(current()){
+  imp.bundleReading=false;
+  render();
+ }
 }
 function hwReparseCurrentImport(){
  const imp=highwayState.importState;
@@ -11211,7 +11226,9 @@ async function stageCurrentHighwayImport(){
 async function commitRegistryBundleImport(){
  if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  const imp=highwayState.importState;
+ if(imp.busy||imp.bundleReading)return;
  const merged=imp.bundleMerged;
+ const sourceDatasetVersion=imp.sourceDatasetVersion||null;
  if(imp.bundleCsvParsed&&imp.bundleZipParsed)throw Error('กรุณานำเข้าทะเบียน CSV และแนวเส้น ZIP แยกกัน');
  if(!merged)throw Error('กรุณาเลือกไฟล์ทะเบียน CSV หรือไฟล์แนวเส้น ZIP ก่อนนำเข้า');
  const allowGeometry=Boolean(imp.bundleZipParsed);
@@ -11238,7 +11255,7 @@ async function commitRegistryBundleImport(){
     aliases:Array.isArray(rt.aliases)?rt.aliases:[],
     is_active:rt.is_active!==false,
     source_system:rt.source_system||'doh_roadnet',
-    source_dataset_version:imp.sourceDatasetVersion||null,
+    source_dataset_version:sourceDatasetVersion,
     source_record_id:rt.source_record_id||null
    };
    if(useCloud){
@@ -11290,7 +11307,7 @@ async function commitRegistryBundleImport(){
     valid_from:sec.valid_from||null,
     is_active:sec.is_active!==false,
     source_system:sec.source_system||'doh_roadnet',
-    source_dataset_version:imp.sourceDatasetVersion||null,
+    source_dataset_version:sourceDatasetVersion,
     source_record_id:sec.source_record_id||null
    };
    if(useCloud){
@@ -11556,8 +11573,7 @@ function bindHighways(){
    hwReparseCurrentImport();
    render();
   }else if(act==='clear-import'){
-   Object.assign(highwayState.importState,{fileName:'',fileSha256:'',rawText:'',parsed:null,normalizedRows:[],summary:null,activeBatch:null,activeBatchRows:[],defaultSectionId:'',bundleCsvFileName:'',bundleCsvText:'',bundleCsvParsed:null,bundleZipFileName:'',bundleZipBuffer:null,bundleZipParsed:null,bundleMerged:null,bundleCommitResult:null,error:''});
-   render();
+   hwClearCurrentImport();
   }else if(act==='refresh-batches'){
    void withButtonLock(btn,()=>loadHighwayPhase2Cloud().then(()=>render()),e=>toast(e.message,true));
   }else if(act==='stage-import'){
@@ -11630,7 +11646,19 @@ function bindHighways(){
  syncSearchInputs('#hw-row-width-max',highwayState.rowFilters,'widthMax','rowPage',true);
 
  const impKindEl=$('#hw-imp-kind');
- if(impKindEl)impKindEl.onchange=()=>{highwayState.importState.kind=impKindEl.value;highwayState.importState.error='';if(highwayState.importState.rawText||highwayState.importState.kind==='registry_bundle')hwReparseCurrentImport();render();};
+ const impNow=highwayState.importState;
+ if(impNow.kind==='registry_bundle'&&impNow.busy){
+  for(const selector of ['#hw-imp-kind','#hw-imp-dataset-ver','#hw-imp-bundle-csv','#hw-imp-bundle-zip','[data-hw-action="clear-import"]']){
+   const control=$(selector);if(control)control.disabled=true;
+  }
+ }else if(impNow.kind==='registry_bundle'&&impNow.bundleReading){
+  const clear=$('[data-hw-action="clear-import"]');if(clear)clear.disabled=false;
+ }
+ if(impKindEl)impKindEl.onchange=()=>{
+  const imp=highwayState.importState;if(imp.busy)return;
+  if(imp.kind==='registry_bundle'&&impKindEl.value!==imp.kind)hwInvalidateRegistryFileRead(imp);
+  imp.kind=impKindEl.value;imp.error='';if(imp.rawText||imp.kind==='registry_bundle')hwReparseCurrentImport();render();
+ };
  const impDefaultSecEl=$('#hw-imp-default-section');
  if(impDefaultSecEl)impDefaultSecEl.onchange=()=>{highwayState.importState.defaultSectionId=impDefaultSecEl.value||'';if(highwayState.importState.rawText)hwReparseCurrentImport();render();};
  const impYearEl=$('#hw-imp-year');
@@ -11638,7 +11666,7 @@ function bindHighways(){
  const impSideEl=$('#hw-imp-default-side');
  if(impSideEl)impSideEl.onchange=()=>{highwayState.importState.defaultSide=impSideEl.value||'both';if(highwayState.importState.rawText){hwReparseCurrentImport();render();}};
  const impVerEl=$('#hw-imp-dataset-ver');
- if(impVerEl)impVerEl.oninput=()=>{highwayState.importState.sourceDatasetVersion=impVerEl.value;};
+ if(impVerEl)impVerEl.oninput=()=>{if(!highwayState.importState.busy)highwayState.importState.sourceDatasetVersion=impVerEl.value;};
  $$('[data-hw-map-source]').forEach(input=>{
   input.oninput=()=>{highwayState.importState.mappingOverrides[input.dataset.hwMapSource]=input.value;};
  });
