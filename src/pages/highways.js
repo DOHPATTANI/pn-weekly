@@ -1207,7 +1207,7 @@ PN_PAGES.highways = ctx => {
       <div class="hw-file-drop">
        <label class="hw-file-label" for="hw-imp-bundle-csv">
         <strong>1ก. ไฟล์ทะเบียนตอนควบคุม Roadnet CSV (.csv)</strong>
-        <span class="sub">เช่น roadnet_section_(4).csv · คงเลขศูนย์นำหน้า (0042, 0043)</span>
+        <span class="sub">นำเข้าเฉพาะข้อมูลทะเบียน ไม่ต้องแนบแนวเส้น และไม่เปลี่ยนเส้นเดิม · คงเลขศูนย์นำหน้า (0042, 0043)</span>
        </label>
        <input type="file" id="hw-imp-bundle-csv" accept=".csv,text/csv">
        ${imp.bundleCsvFileName ? `<div class="hw-file-meta"><span>ไฟล์ CSV: <strong>${hwEsc(imp.bundleCsvFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleCsvParsed?.records?.length ?? 0)} ตอนควบคุม</span></div>` : ''}
@@ -1215,7 +1215,7 @@ PN_PAGES.highways = ctx => {
       <div class="hw-file-drop">
        <label class="hw-file-label" for="hw-imp-bundle-zip">
         <strong>1ข. ไฟล์แนวเส้น Shapefile ZIP (.zip)</strong>
-        <span class="sub">ต้องมี .shp + .dbf + .prj (WGS84 / EPSG:4326) · รองรับ .cpg</span>
+        <span class="sub">นำเข้าแนวเส้นแยกจาก CSV · ต้องมี .shp + .dbf + .prj (WGS84 / EPSG:4326) · รองรับ .cpg</span>
        </label>
        <input type="file" id="hw-imp-bundle-zip" accept=".zip,application/zip,application/x-zip-compressed">
        ${imp.bundleZipFileName ? `<div class="hw-file-meta"><span>ไฟล์ ZIP: <strong>${hwEsc(imp.bundleZipFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleZipParsed?.records?.length ?? 0)} ฟีเจอร์ · CRS: ${hwEsc(imp.bundleZipParsed?.crs || 'ไม่ระบุ')} · ${hwEsc(imp.bundleZipParsed?.encoding || 'utf-8')}</span></div>` : ''}
@@ -1294,7 +1294,7 @@ PN_PAGES.highways = ctx => {
      <div class="hw-pane-head">
       <div>
        <h2>2. พรีวิวทะเบียนสายทางและตอนควบคุมก่อนนำเข้า (${mRoutes.length} สายทาง · ${mSections.length} ตอน)</h2>
-       <p class="sub">ผสานข้อมูลจาก Roadnet CSV และ Shapefile ด้วย (route_code, section_code, km_start_m, km_end_m) เพื่อคงตอนไม่ต่อเนื่องครบทุกช่วง</p>
+       <p class="sub">${imp.bundleZipParsed ? 'ตรวจแนวเส้นจาก Shapefile ZIP แยกจากไฟล์ทะเบียน' : 'ตรวจข้อมูลทะเบียนจาก CSV เท่านั้น ไม่แก้ไขแนวเส้นเดิม'}</p>
       </div>
      </div>
 
