@@ -8929,6 +8929,22 @@ export function pnValidatePavementForm(input, section) {
  return row;
 }
 const PN_PAVEMENT_FORM_ENABLED = true;
+const PN_PAVEMENT_AREAS=['province_name','amphoe_name','tambon_name'];
+const PN_PAVEMENT_CHOICES=new Set(['surface_type','median_type','eq','mission','road_type','road_form','province_name','amphoe_name','tambon_name','lanes_left','lanes_right']);
+export function pnPavementChoices(rows,key,parents={}){
+ const field=key==='lane_surface'?'surface_type':key;
+ const aliases={province_name:'provinceName',amphoe_name:'amphoeName',tambon_name:'tambonName',surface_type:'surfaceType',median_type:'medianType',road_type:'roadType',road_form:'roadForm',shoulder_type:'shoulderType'};
+ const value=(r,k)=>String(r?.[k]??r?.[aliases[k]]??'').normalize('NFC').trim();
+ const area=PN_PAVEMENT_AREAS.indexOf(key);
+ const active=rows.filter(r=>r?.is_active!==false&&r?.isActive!==false&&(area<0||PN_PAVEMENT_AREAS.slice(0,area).every(k=>parents[k]&&value(r,k)===parents[k])));
+ const perLane=key==='lane_surface'||key==='shoulder_type';
+ const known=active.flatMap(r=>perLane?(Array.isArray(r.lane_details??r.laneDetails)?(r.lane_details??r.laneDetails).map(x=>value(x,field)):[]):[value(r,field)]);
+ if(key==='lanes_left'||key==='lanes_right')return Array.from({length:17},(_,i)=>String(i));
+ if(field==='surface_type')known.unshift('AC.','CONC.');
+ const seen=new Map();
+ for(const v of known)if(v&&v!=='-'&&v!=='–'&&!seen.has(v.toLowerCase()))seen.set(v.toLowerCase(),v);
+ return [...seen.values()];
+}
 // Owner-only add/edit form; reads and writes via the existing reviewed owner session.
 function createPnPavementDialogs({pnOwnerCsvSecret,getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
  pnOwnerCsvRequest,makeCsvReviewSession,renderCsvReviewPanel,withButtonLock}){
@@ -8943,8 +8959,11 @@ async function openPnPavementForm(segment=null){
   const r=routeIds.get(String(s.route_id??s.routeId));
   return `<option value="${esc(s.id)}">ทล. ${esc(r.route_code??r.routeCode??'')} ตอน ${esc(s.section_code??s.sectionCode??'')} · ${esc(s.section_name??s.sectionName??'')}</option>`;
  }).join('');
+ const catalog=Array.isArray(highwayState.pavementSegments)?highwayState.pavementSegments:[];
+ const choice=(name,label,key=name,max=80,current='')=>`<div class="field" data-pav-choice="${key}"><label><span>${esc(label)}</span><select aria-label="${esc(label)}" data-pav-select></select></label><input name="${name}" aria-label="${esc(label)} (ระบุเอง)" maxlength="${max}" value="${esc(current)}" data-pav-choice-value hidden></div>`;
  const segId=String(segment?.id??''), hasEdit=Boolean(segId), group=(title,keys)=>`<section class="card pn-pav-form-section"><h3>${title}</h3><div class="form-grid">${keys.map(key=>{
   const [name,label,type]=PN_PAVEMENT_FORM_FIELDS.find(f=>f[0]===key);
+  if(PN_PAVEMENT_CHOICES.has(name))return choice(name,label);
   return `<label class="field">${esc(label)}<input name="${name}" ${type==='count'?'inputmode="numeric"':type==='decimal'?'inputmode="decimal"':type==='km'?'placeholder="เช่น 69+759"':''} maxlength="${name==='note'?300:80}"></label>`;
  }).join('')}</div></section>`;
  modal(hasEdit?'แก้ไขบัญชีผิวทาง':'เพิ่มช่วงบัญชีผิวทาง',`<form id="pn-roadnet-pavement-form">
@@ -8958,7 +8977,7 @@ async function openPnPavementForm(segment=null){
     <div class="card"><span class="sub">ระยะทางเทียบ 2 ช่อง (กม.)</span><br><output data-pav-calc="twoLaneDistanceKm">–</output></div>
    </div>
    ${group('2 · ผิวทางและฉนวนกั้นกลาง',['surface_type','width_m','median_type','median_width_m','eq','mission','road_type','road_form'])}
-   <details class="card pn-pav-form-section"><summary>รายละเอียดผิวทางและไหล่ทางรายช่อง</summary><p class="hint">ออกช่อง L1, R1 ตามจำนวนที่กรอก ช่องที่ไม่มีข้อมูลให้เว้นว่าง</p><div data-pav-lanes></div></details>
+   <details class="card pn-pav-form-section"><summary>รายละเอียดผิวทางและไหล่ทางรายช่อง</summary><p class="hint">แสดงช่องตามจำนวนซ้ายและขวา เลือกผิวทางของแต่ละช่องแยกกันได้</p><div data-pav-lanes></div></details>
    ${group('3 · ตำแหน่งและหมายเหตุ',['province_name','amphoe_name','tambon_name','note'])}
   </div>
   <div data-pav-review></div>
@@ -8971,6 +8990,37 @@ async function openPnPavementForm(segment=null){
  let record=null,seq=0,busy=false,cache=new Map(),keySig='';
  const fmt=m=>m==null?'':Math.floor(Number(m)/1000)+'+'+String(Number(m)%1000).padStart(3,'0');
  const scope=()=>({kind:'manual',dataset:'pavement',sectionId:el.sectionId.value,segmentId:segId});
+ const areaValues=()=>Object.fromEntries(PN_PAVEMENT_AREAS.map(k=>[k,el[k].value.trim().normalize('NFC')]));
+ function fillChoice(box){
+  const {pavChoice:key}=box.dataset,input=box.querySelector('[data-pav-choice-value]'),select=box.querySelector('select');
+  const fixed=key==='lanes_left'||key==='lanes_right';
+  const values=pnPavementChoices(catalog,key,areaValues());
+  if(input.value&&!values.includes(input.value))values.push(input.value);
+  select.replaceChildren(new Option('เลือกหรือเว้นว่าง',''),...values.map((v,i)=>new Option(v,String(i))),...(fixed?[]:[new Option('อื่น ๆ (ระบุเอง)','other')]));
+  select.value=input.value?String(values.indexOf(input.value)):'';
+  input.hidden=true;
+ }
+ function refreshAreasFrom(parent){
+  const index=PN_PAVEMENT_AREAS.indexOf(parent);
+  if(index<0)return;
+  for(const key of PN_PAVEMENT_AREAS.slice(index+1)){
+   if(!pnPavementChoices(catalog,key,areaValues()).includes(el[key].value))el[key].value='';
+   fillChoice(fields.querySelector('[data-pav-choice="'+key+'"]'));
+  }
+ }
+ function resetReview(){panel.replaceChildren();session.clear();errors.textContent='';}
+ fields.addEventListener('change',e=>{
+  const box=e.target.closest('[data-pav-choice]');
+  if(!box)return;
+  const key=box.dataset.pavChoice,input=box.querySelector('[data-pav-choice-value]'),select=box.querySelector('select');
+  if(e.target===select){
+   const other=select.value==='other';
+   input.value=other||!select.value?'':select.selectedOptions[0].text;
+   input.hidden=!other;if(other)input.focus();
+  }
+  refreshAreasFrom(key); resetReview();
+  if(key==='lanes_left'||key==='lanes_right')sync();
+ });
  function retainLanes(){
   for(const row of lanes.querySelectorAll('[data-pav-lane]')){
    const inputs=row.querySelectorAll('input');cache.set(row.dataset.pavLane,{lane:row.dataset.pavLane,surface_type:inputs[0].value,shoulder_type:inputs[1].value});
@@ -8983,14 +9033,20 @@ async function openPnPavementForm(segment=null){
   if(keys.join()===keySig)return;
   retainLanes();
   keySig=keys.join();
-  lanes.innerHTML=keys.map(lane=>`<fieldset class="form-grid pn-pav-lane" data-pav-lane="${lane}"><legend>ช่อง ${lane}</legend>
-   <label class="field">ผิวทาง ${lane}<input maxlength="60" value="${esc(cache.get(lane)?.surface_type??'')}"></label>
-   <label class="field">ไหล่ทาง ${lane}<input maxlength="60" value="${esc(cache.get(lane)?.shoulder_type??'')}"></label></fieldset>`).join('');
+  const laneRow=lane=>`<fieldset class="form-grid pn-pav-lane" data-pav-lane="${lane}"><legend>ช่อง ${lane}</legend>
+   ${choice(lane+'_surface','ผิวทาง '+lane,'lane_surface',60,cache.get(lane)?.surface_type)}
+   ${choice(lane+'_shoulder','ไหล่ทาง '+lane,'shoulder_type',60,cache.get(lane)?.shoulder_type)}</fieldset>`;
+  lanes.innerHTML=[['L','ฝั่งซ้าย'],['R','ฝั่งขวา']].map(([side,label])=>{
+   const group=keys.filter(key=>key.startsWith(side));
+   return group.length?`<section aria-label="${label}"><h4>${label}</h4>${group.map(laneRow).join('')}</section>`:'';
+  }).join('');
+  if(keys.length)lanes.closest('details').open=true;
+  for(const box of lanes.querySelectorAll('[data-pav-choice]'))fillChoice(box);
  }
  function setBusy(value){
   busy=value;form.setAttribute('aria-busy',String(value));
   el.sectionId.disabled=hasEdit||value;
-  for(const node of fields.querySelectorAll('input'))node.disabled=value||
+  for(const node of fields.querySelectorAll('input,select'))node.disabled=value||
    (record?.preserveGeometry&&['km_start_m','km_end_m'].includes(node.name));
   submit.disabled=value||!record;close.disabled=value;
  }
@@ -9010,6 +9066,7 @@ async function openPnPavementForm(segment=null){
     const val=data.fields[key];
     el[key].value=type==='km'?fmt(val):val??'';
    }
+   for(const box of fields.querySelectorAll('[data-pav-choice]'))fillChoice(box);
    form.querySelector('[data-pav-bounds]').textContent='ขอบเขตตอน '+fmt(data.bounds.km_start_m)+' ถึง '+fmt(data.bounds.km_end_m)+
     (data.preserveGeometry?' · ช่วง กม. นี้ล็อกไว้เพราะมีแนวเส้นที่บันทึกแล้ว':'');
    fields.hidden=false;status.textContent='';setBusy(false);sync();
@@ -9045,8 +9102,8 @@ async function openPnPavementForm(segment=null){
  };
  form.addEventListener('input',e=>{
   if(!fields.contains(e.target))return;
-  panel.replaceChildren();session.clear();errors.textContent='';
-  if(['km_start_m','km_end_m','lanes_left','lanes_right'].includes(e.target.name))sync();
+  resetReview();
+  if(['km_start_m','km_end_m'].includes(e.target.name))sync();
  });
  close.onclick=()=>{if(!busy)form.closest('dialog')?.close();};
  el.sectionId.onchange=load;
@@ -9122,7 +9179,7 @@ function openPnPavementDetail(segmentId){
   <div data-pav-archive-review></div>
   <p class="hint" role="status" data-pav-access-status></p>
   <div class="actions">
-   <button type="button" class="btn" data-pav-detail-close>ปิดรายละเอียด</button>
+   <button type="button" class="btn" data-pav-detail-close>ปิด</button>
    ${PN_PAVEMENT_FORM_ENABLED?`<button type="button" class="btn" data-pav-detail-edit>แก้ไข</button>
     <button type="button" class="btn danger" data-pav-detail-remove>ลบ</button>`:''}
   </div>

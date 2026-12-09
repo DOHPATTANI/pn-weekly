@@ -4401,6 +4401,13 @@ body:has(> main > #app) {
 #pn-pavement-detail .pn-pav-lane-card.is-ac { background:#cfeee7; color:#064239; border-color:#91cabc; }
 #pn-pavement-detail .pn-pav-lane-card.is-conc { background:#f2e1c4; color:#593718; border-color:#dbc298; }
 #pn-pavement-detail .pn-pav-lane-card.is-unknown { border-style:dashed; }
+
+/* PN Weekly pavement dialog actions stay flush right, including on phones. */
+#modal :is(#pn-pavement-detail,#pn-roadnet-pavement-form) .actions {
+ display:flex;
+ justify-content:flex-end;
+ flex-wrap:wrap;
+}
 /* PLANNET DOH — Shared Semantic Theme Color Tokens (Single Source of Truth)
  * Supports 3 Themes (emerald, ocean, slate) × 2 Modes (light, dark) + system mode.
  * Strict WCAG 2.2 AA foreground/background/control contrast + separate Status colors.

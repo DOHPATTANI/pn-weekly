@@ -6,7 +6,7 @@ const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projec
 const route={id:'rr',route_code:'0042',official_name:'ทางหลวงตัวอย่าง',is_active:true};
 const section={id:'ss',route_id:'rr',section_code:'0201',section_name:'นาจวก–ดอนยาง',km_start_m:69000,km_end_m:90000,is_active:true};
 const row={id:'pav',section_id:'ss',route_code:'0042',section_code:'0201',section_name:'นาจวก–ดอนยาง',side:'both',lane:'all',km_start_m:89919,km_end_m:90000,survey_year:2569,
- surface_type:'AC.',lanes_left:2,lanes_right:2,width_m:7,median_type:'ไม่มี',median_width_m:0,tambon_name:'บางเขา',amphoe_name:'หนองจิก',province_name:'ปัตตานี',
+ surface_type:'AC.',lanes_left:2,lanes_right:2,width_m:7,median_type:'ไม่มีเกาะกลาง',median_width_m:0,road_type:'ทางหลัก',road_form:'ทางหลัก',tambon_name:'บางเขา',amphoe_name:'หนองจิก',province_name:'ปัตตานี',
  distance_km:.081,two_lane_distance_km:.162,lane_details:[{lane:'L1',surface_type:'AC.',shoulder_type:'ลาดยาง'},{lane:'R1',surface_type:'Conc.'}]};
 test('pavement details are read-only and the owner can review native add/edit with exactly two calculated outputs', async ({page})=>{
  const preview:any[]=[],commits:any[]=[], errors:string[]=[];
@@ -46,6 +46,13 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click({timeout:8000});
  await expect(page.getByRole('dialog').getByRole('heading',{name:/0042 0201 ตอน นาจวก–ดอนยาง$/})).toBeVisible();
  const detail=page.locator('#pn-pavement-detail');
+ const actions=detail.locator('.actions').first();
+ await expect(actions).toHaveCSS('justify-content','flex-end');
+ const rightGap=await actions.evaluate(group=>group.getBoundingClientRect().right-group.lastElementChild!.getBoundingClientRect().right);
+ expect(Math.abs(rightGap)).toBeLessThanOrEqual(2);
+ await detail.getByRole('button',{name:'ปิด',exact:true}).click();
+ await expect(detail).toBeHidden();
+ await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click();
  await expect(detail.locator('[data-pav-location]')).toHaveText('ต.บางเขา · อ.หนองจิก · จ.ปัตตานี');
  await expect(detail.getByRole('region',{name:'พื้นที่'}).locator('svg[aria-hidden="true"]')).toBeVisible();
  await expect(detail.getByText('0.162 กม.',{exact:true})).toBeVisible();
@@ -68,20 +75,46 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await form.getByLabel('กม. เริ่มต้น').fill('70+100');
  await form.getByLabel('กม. สิ้นสุด').fill('70+181');
  await form.getByLabel('ปีสำรวจ').fill('2569');
- await form.getByLabel('ช่องซ้าย',{exact:true}).fill('1');
- await form.getByLabel('ช่องขวา',{exact:true}).fill('0');
- await form.getByLabel('ชนิดผิวทางรวม').fill('Conc.');
- await expect(form.locator('output')).toHaveText(['0.081','0.041']);
- await form.getByText('รายละเอียดผิวทางและไหล่ทางรายช่อง',{exact:true}).click();
- await form.getByLabel('ผิวทาง L1',{exact:true}).fill('Conc.');
+ await form.getByLabel('ช่องซ้าย',{exact:true}).selectOption({label:'2'});
+ await form.getByLabel('ช่องขวา',{exact:true}).selectOption({label:'2'});
+ const left=form.getByRole('region',{name:'ฝั่งซ้าย',exact:true}),right=form.getByRole('region',{name:'ฝั่งขวา',exact:true});
+ await expect(left.getByLabel('ผิวทาง L1',{exact:true})).toBeVisible();
+ await expect(left.getByLabel('ผิวทาง L2',{exact:true})).toBeVisible();
+ await expect(right.getByLabel('ผิวทาง R1',{exact:true})).toBeVisible();
+ await expect(right.getByLabel('ผิวทาง R2',{exact:true})).toBeVisible();
+ await left.getByLabel('ผิวทาง L1',{exact:true}).selectOption({label:'CONC.'});
+ await right.getByLabel('ผิวทาง R1',{exact:true}).selectOption({label:'AC.'});
+ await form.getByLabel('ช่องซ้าย',{exact:true}).selectOption({label:'1'});
+ await form.getByLabel('ช่องขวา',{exact:true}).selectOption({label:'1'});
+ await expect(left.getByLabel('ผิวทาง L2',{exact:true})).toHaveCount(0);
+ await expect(right.getByLabel('ผิวทาง R2',{exact:true})).toHaveCount(0);
+ await expect(left.getByLabel('ผิวทาง L1',{exact:true}).locator('option:checked')).toHaveText('CONC.');
+ await expect(right.getByLabel('ผิวทาง R1',{exact:true}).locator('option:checked')).toHaveText('AC.');
+ await form.getByLabel('ชนิดผิวทางรวม',{exact:true}).selectOption({label:'CONC.'});
+ await expect(form.locator('output')).toHaveText(['0.081','0.081']);
+ await form.getByLabel('ประเภททาง',{exact:true}).selectOption({label:'ทางหลัก'});
+ await form.getByLabel('ลักษณะทาง',{exact:true}).selectOption({label:'ทางหลัก'});
+ await form.getByLabel('ประเภทฉนวนกั้นกลาง',{exact:true}).selectOption({label:'ไม่มีเกาะกลาง'});
+ await expect(form.getByLabel('ตำบล',{exact:true}).locator('option',{hasText:'บางเขา'})).toHaveCount(0);
+ await form.getByLabel('จังหวัด',{exact:true}).selectOption({label:'ปัตตานี'});
+ await form.getByLabel('อำเภอ',{exact:true}).selectOption({label:'หนองจิก'});
+ await form.getByLabel('ตำบล',{exact:true}).selectOption({label:'บางเขา'});
+ await form.getByLabel('จังหวัด',{exact:true}).selectOption({label:'อื่น ๆ (ระบุเอง)'});
+ await expect(form.getByLabel('จังหวัด (ระบุเอง)',{exact:true})).toBeVisible();
+ await expect(form.getByLabel('ตำบล',{exact:true})).toHaveValue('');
+ await form.getByLabel('จังหวัด',{exact:true}).selectOption({label:'ปัตตานี'});
+ await form.getByLabel('อำเภอ',{exact:true}).selectOption({label:'หนองจิก'});
+ await form.getByLabel('ตำบล',{exact:true}).selectOption({label:'บางเขา'});
  await expect(form.getByLabel('ไหล่ทาง L1',{exact:true})).toBeVisible();
  await form.getByRole('button',{name:'ตรวจข้อมูลก่อนบันทึก'}).click();
  await expect(form.locator('[data-hw-action="confirm-csv-review"]')).toBeVisible();
  expect(commits).toHaveLength(0);
  expect(preview[0].patch.values).not.toHaveProperty('distance_km');
+ expect(preview[0].patch.values).toMatchObject({road_type:'ทางหลัก',road_form:'ทางหลัก',median_type:'ไม่มีเกาะกลาง',province_name:'ปัตตานี',amphoe_name:'หนองจิก',tambon_name:'บางเขา',lane_details:[{lane:'L1',surface_type:'CONC.'},{lane:'R1',surface_type:'AC.'}]});
  await form.locator('[data-hw-action="confirm-csv-review"]').click();
  await expect(form).toBeHidden();expect(commits).toEqual([{reviewToken:'fixture-review'}]);
- await page.locator('[data-pn-owner-edit-pavement]').click();
+ await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click();
+ await detail.getByRole('button',{name:'แก้ไข',exact:true}).click();
  await expect(form.getByLabel('กม. เริ่มต้น')).toHaveValue('89+919');
  await expect(form.getByLabel('หมายเหตุ')).toHaveValue('หมายเหตุเจ้าของ');
  await expect(form.locator('output')).toHaveText(['0.081','0.162']);
