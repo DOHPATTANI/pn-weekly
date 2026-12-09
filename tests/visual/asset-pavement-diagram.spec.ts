@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
 
-const asset = { routeNumber: '42', controlSection: '0201', sectionName: 'ช่วงทดสอบ' };
+const asset = { id: 'QA-ASSET-ROAD', routeNumber: '42', controlSection: '0201', sectionName: 'ช่วงทดสอบ' };
 const route = { id: 'qa-road', route_code: '0042', official_name: 'สายทดสอบ', is_active: true };
 const section = { id: 'qa-sec', route_id: route.id, section_code: '0201', section_name: 'ช่วงทดสอบ',
  km_start_m: 10000, km_end_m: 12000, is_active: true };
@@ -18,6 +18,8 @@ const pavement = [
  { ...record, id: 'old', section_id: 'other', km_start_m: 10000, km_end_m: 12000,
    lanes_left: 9, lanes_right: 9, surface_type: 'NOT-THIS-SECTION' },
 ];
+
+test.use({ serviceWorkers: 'block' });
 
 test('Asset diagram reads recorded lanes and widths and retains unknown fields', async ({ page }, info) => {
  const widths = { 'desktop-reference': 1440, 'tablet-768': 768, 'mobile-390': 375 };
