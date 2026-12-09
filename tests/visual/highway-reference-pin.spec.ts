@@ -19,12 +19,14 @@ const section = {id:'qa-sec',route_id:route.id,section_code:'0201',section_name:
 const mockLongdo = `
  class Overlay {constructor(points, options){this.points=points;this.options=options;}location(){return this.points;}}
  class Popup extends Overlay {}
- window.longdo={Polyline:Overlay,Marker:Overlay,Popup,Map:class{
-  constructor({placeholder}){
+ window.longdo={Layers:{NORMAL:'normal',LIGHT:'light',NIGHT:'night'},Polyline:Overlay,Marker:Overlay,Popup,Map:class{
+  constructor({placeholder, layer}){
    this.center={lon:101.25,lat:6.8691};
    const pad=document.createElement('div');
    pad.style.cssText='position:absolute;inset:0;background:#dae7e9';
    pad.setAttribute('data-qa-map','');
+   pad.dataset.qaBasemap=layer?.[0]??'';
+   this.Layers={setBase:value=>{pad.dataset.qaBasemap=value;}};
    pad.innerHTML='<svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="แนวอ้างอิง"><path d="M 5 70 H 90 V 15" fill="none" stroke="#899a99" stroke-width="2"/></svg>';
    placeholder.append(pad);
    pad.addEventListener('click', ev=>{
@@ -108,11 +110,20 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
   if(rpc==='pn2_highway_list_segments')return request.fulfill({json:{segments:[]}});
   unapproved.push(rpc);return request.fulfill({status:403,json:{message:'Only fixture reads allowed'}});
  });
+ await page.addInitScript(() => localStorage.setItem('pn-weekly-ui-theme-v1', JSON.stringify({mode:'dark'})));
  await page.goto('/highways');
  const openMap=page.locator('[data-hw-mobile-pane="map"]');
  await expect(page.locator('#hw-reference-preview')).toBeAttached();
  if(await openMap.isVisible())await openMap.click();
  const panel=page.locator('#hw-reference-preview'), stage=page.locator('.hw-map-stage'),pad=page.locator('[data-qa-map]');
+ await expect(pad).toHaveAttribute('data-qa-basemap','normal');
+ const themeSwitch=page.locator('#executiveTheme');
+ await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');
+ await themeSwitch.click();
+ await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','light');
+ await expect(pad).toHaveAttribute('data-qa-basemap','normal');
+ await themeSwitch.click();
+ await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');
  await expect(panel).toBeVisible();
  const layer=page.locator('details').filter({has:page.locator('[data-hw-construction-enabled]')});
  await layer.locator('summary').click();
