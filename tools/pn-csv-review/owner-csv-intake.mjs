@@ -45,7 +45,7 @@ export function createOwnerCsvIntake({ origin, projectRef, authorizeOwner, build
     const review=await buildReview(actor,body);
     if(!review||!Array.isArray(review.publicRows)||typeof review.actionable!=='boolean')throw Error('invalid_review_contract');
     const token=review.actionable?await planStore.issue({actorId:actor.id,projectRef,confirmedPlan:review.confirmedPlan}):null;
-    return json({rows:review.publicRows,reviewToken:token});
+    return json({rows:review.publicRows,reviewToken:token,...(review.omittedColumns?.length?{omittedColumns:review.omittedColumns}:{}),...(review.blankWidthCount?{blankWidthCount:review.blankWidthCount}:{})});
    }
    if(Object.keys(body).length!==1||typeof body.reviewToken!=='string'||!/^[A-Za-z0-9_-]{43,128}$/.test(body.reviewToken))
     return deny(400,'invalid_request');
