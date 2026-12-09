@@ -21,7 +21,7 @@ const handler=createEdgeCsvHandler({projectRef,origin,rpc:async(name,args)=>{
  return out.rows[0].x;
 }});
 const isReady=async()=> (await db.query('select public.pn2_roadnet_readonly_release_compatibility() j')).rows[0].j.read_only_ready;
-for(const f of ['pavement-roadnet-v2-baseline.fixture.sql','pavement-roadnet-v2.sql','pavement-roadnet-v2-bindings.sql'])
+for(const f of ['pavement-roadnet-v2-baseline.fixture.sql','pavement-roadnet-v2.sql','pavement-roadnet-v2-bindings.sql','row-archive-v1.sql'])
  await db.exec(await readFile(new URL(f,import.meta.url),'utf8'));
 assert.equal(await isReady(),true);
 const call=async(endpoint,body,auth=token)=>{
@@ -147,11 +147,29 @@ assert.ok(rowEdit.data.reviewToken,JSON.stringify(rowEdit.data));
 assert.deepEqual((await confirm(rowEdit.data.reviewToken)).data,{status:'saved',committed:1});
 assert.equal((await visible('row')).find(x=>x.id===importedRow.id).row_width_left_m,10);
 assert.deepEqual((await visible('row')).find(x=>x.id==='w'),originalRow);
-// The existing Edge has no ROW delete action; never label that lifecycle as passed.
-const rowArchive=await call('review',{kind:'manual',dataset:'row',sectionId:'s',segmentId:importedRow.id,action:'form-remove',patch:{}});
-assert.equal(rowArchive.status,400);
+// A removed ROW record must belong to the exact section and revision, and retain its data.
+const rowReq=(action,sectionId='s',patch,auth=token)=>call('review',{kind:'manual',dataset:'row',sectionId,segmentId:importedRow.id,action,...(patch?{patch}:{})},auth);
+assert.equal((await rowReq('form-load','s',undefined,'Z'.repeat(43))).status,403);
+assert.equal((await rowReq('form-load','different')).data.reviewToken,null);
+let rowExpected=(await rowReq('form-load')).data.manualRecord.expected;
+assert.equal((await rowReq('form-remove','different',{expected:rowExpected})).data.reviewToken,null);
+const oldRowPlan=await rowReq('form-remove','s',{expected:rowExpected});
+assert.ok(oldRowPlan.data.reviewToken,JSON.stringify(oldRowPlan.data));
 assert.ok((await visible('row')).some(x=>x.id===importedRow.id));
-console.log('CSV round-trip: pavement export/add/import/edit/reread/archive passed; ROW export/add/import/edit/reread passed and unsupported archive rejected.');
+await db.query("update public.doh_highway_row_segments set updated_at=clock_timestamp()+interval '1 second' where id=$1",[importedRow.id]);
+assert.deepEqual((await confirm(oldRowPlan.data.reviewToken)).data,{status:'stale'});
+assert.ok((await visible('row')).some(x=>x.id===importedRow.id));
+rowExpected=(await rowReq('form-load')).data.manualRecord.expected;
+const reviewedRowArchive=await rowReq('form-remove','s',{expected:rowExpected});
+assert.ok(reviewedRowArchive.data.reviewToken,JSON.stringify(reviewedRowArchive.data));
+assert.deepEqual((await confirm(reviewedRowArchive.data.reviewToken)).data,{status:'saved',committed:1});
+assert.equal((await visible('row')).some(x=>x.id===importedRow.id),false);
+assert.deepEqual((await visible('row')).find(x=>x.id==='w'),originalRow);
+assert.equal((await db.query("select is_active,row_width_left_m from public.doh_highway_row_segments where id=$1",[importedRow.id])).rows[0].is_active,false);
+assert.equal((await db.query("select count(*)::int n from public.doh_highway_audit_log where action='owner_archive_row_form'")).rows[0].n,1);
+assert.equal((await confirm(reviewedRowArchive.data.reviewToken)).status,409);
+assert.equal(await isReady(),true);
+console.log('Scoped right-of-way archive passed: exact record, stale recheck, replay denied, original unchanged, record retained.');
 } catch(error){ throw new Error('CSV round-trip fixture: '+String(error?.message??error)); }
 
 await db.close();
