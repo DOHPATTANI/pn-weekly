@@ -70,6 +70,11 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
   const columns:number[]=[];
   for(const w of liveResize?[375,1280,1440,375]:widths[info.project.name]??[width]){
    await page.setViewportSize({width:w,height:900});
+   if(contextual){
+    const tops=await page.locator('.hw-ledger-csv-toolbar > button').evaluateAll(buttons=>buttons.map(b=>b.getBoundingClientRect().top));
+    expect(tops).toHaveLength(3);
+    expect(Math.max(...tops)-Math.min(...tops),`CSV and Add stay on one row at ${w}px`).toBeLessThanOrEqual(2);
+   }
    const geometry=await page.evaluate(()=>{
     const search=document.querySelector('#app :is(.hw-filter-grid,.hw-list-toolbar) .field > .search-field');
     const filter=document.querySelector('#app .hw-filter-bar');
