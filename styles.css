@@ -6373,11 +6373,13 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  #app.highways-ui[data-screen="highways"] .operational-dock.ref-top-action-strip {
   min-height: 44px;
   gap: 8px;
+  flex-wrap: wrap;
  }
  #app.highways-ui[data-screen="highways"] .operational-dock.ref-top-action-strip > :is(button,details) {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   min-width: 0;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
  }
  #app.highways-ui[data-screen="weekly"] .operational-dock {
   position: sticky !important;
@@ -6731,13 +6733,20 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  }
  #app.highways-ui[data-screen="highways"] .hw-filter-grid {
   display: grid;
-  grid-template-columns: minmax(160px, 1.5fr) repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 10px 12px;
   align-items: end;
  }
- #app.highways-ui[data-screen="highways"] .hw-filter-grid-pavement,
- #app.highways-ui[data-screen="highways"] .hw-filter-grid-row {
-  grid-template-columns: minmax(160px, 1.4fr) repeat(4, minmax(0, 1fr));
+ #app.highways-ui[data-screen="highways"] :is(.hw-filter-actions,.hw-list-toolbar,.operational-dock.ref-top-action-strip) :is(.btn, .search) {
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+ }
+ #app.highways-ui[data-screen="highways"] :is(.hw-filter-grid,.hw-list-toolbar) > .field :is(input,select) {
+  min-height: 44px;
+ }
+ #app.highways-ui[data-screen="highways"] :is(.hw-filter-actions,.hw-list-toolbar) .btn {
+  white-space: normal;
  }
  #app.highways-ui[data-screen="highways"] .hw-filter-grid > .field,
  #app.highways-ui[data-screen="highways"] .hw-import-controls > .field {
@@ -7000,10 +7009,15 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   margin-bottom: 14px;
  }
  #app.highways-ui[data-screen="highways"] .hw-toolbar-search {
-  flex: 1 1 260px;
+  flex: 1 1 min(100%, 16rem);
   min-width: 0;
  }
  #app.highways-ui[data-screen="highways"] .hw-list-toolbar .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   margin-left: auto;
  }
  #app.highways-ui[data-screen="highways"] .hw-mobile-view-toggle {
@@ -7383,9 +7397,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui[data-screen="highways"] .hw-kpi-grid,
   #app.highways-ui .budget-summary-grid,
   #app.highways-ui .quality-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  #app.highways-ui[data-screen="highways"] .hw-filter-grid,
   #app.highways-ui[data-screen="highways"] .hw-import-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #app.highways-ui[data-screen="highways"] :is(.hw-filter-grid-pavement,.hw-filter-grid-row) .hw-filter-search { grid-column: 1 / -1; }
   #app.highways-ui .weekly-bento-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   #app.highways-ui .premium-analytics,
   #app.highways-ui .dash-visual-grid,
@@ -7478,7 +7490,6 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui .weekly-bento-grid,
   #app.highways-ui .quality-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
   #app.highways-ui .ah-filters-4,
-  #app.highways-ui[data-screen="highways"] .hw-filter-grid,
   #app.highways-ui[data-screen="highways"] .hw-import-controls,
   #app.highways-ui[data-screen="highways"] .hw-import-controls.is-bundle,
   #app.highways-ui[data-screen="highways"] .hw-bundle-pickers,
