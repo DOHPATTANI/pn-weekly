@@ -582,3 +582,26 @@ test('Phase 3 formatSegmentLinkSummary and selectAssetHighwayContext produce rea
  assert.equal(ctxNone.chipText, '');
 });
 
+
+test('construction overlays honor year and funding; exact whole sections only, preserving original geometry', () => {
+ const line = {type:'LineString', coordinates:[[101.2,6.8],[101.21,6.8]]};
+ const registry = {routes:[{id:'route',routeCode:'0042',networkOwnerCode:'DOH'}],sections:[
+  {id:'section',routeId:'route',sectionCode:'0201',kmStartM:10000,kmEndM:12000,referenceGeom:line}
+ ]};
+ const seg = {routeNumber:'42',controlSection:'201',kmStart:'12+000',kmEnd:'10+000'};
+ const record = {id:'PN-1',contract:'ปน.1/2569',title:'ปรับปรุงทาง',year:2569,funding:'DOH',segments:[seg,seg,{...seg,kmEnd:'11+000'}]};
+ const result = Rules.selectConstructionMapOverlays({
+  records:[record,{...record,id:'p2',funding:'PROVINCE'},{...record,id:'p3',year:2570},{...record,id:'p4',deletedAt:'2026-01-01'}],
+  year:2569,funding:'DOH',registry,projectKm:Rules.parseKmMetresStrict
+ });
+ assert.equal(result.overlays.length,1);
+ assert.equal(result.overlays[0].contract,'ปน.1/2569');
+ assert.equal(result.overlays[0].kmStartLabel,'12+000');
+ assert.deepEqual(result.overlays[0].referenceGeom,line);
+ assert.notEqual(result.overlays[0].referenceGeom,line);
+ assert.deepEqual(result.unresolved.map(x=>x.reason),['station-calibration-required']);
+ const ambiguous = {...registry,sections:[...registry.sections,{...registry.sections[0],id:'other'}]};
+ const scope = {year:2569,funding:'DOH',registry:ambiguous,projectKm:Rules.parseKmMetresStrict};
+ assert.equal(Rules.selectConstructionMapOverlays({...scope,records:[{...record,segments:[seg]}]}).overlays.length,0);
+ assert.equal(Rules.selectConstructionMapOverlays({...scope,records:[{...record,segments:[{...seg,highwaySectionId:'section'}]}]}).overlays.length,1);
+});

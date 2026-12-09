@@ -3,7 +3,13 @@ import { expect, test } from '@playwright/test';
 import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
 
 const workspace = applyWorkCodeCatalog(normalizeState({
- version:1, revision:0, years:[2569], projects:[], reports:[], contractors:[], settings:{}
+ version:1, revision:0, years:[2569], projects:[], reports:[], contractors:[], settings:{},
+ contractRegistry:[
+  {id:'qa-work',contract:'ปน.99/2569',title:'ปรับปรุงทางทดสอบ',year:2569,funding:'DOH',
+   segments:[{routeNumber:'0042',controlSection:'0201',sectionName:'ตอนทดสอบ',kmStart:'10+000',kmEnd:'12+000'}]},
+  {id:'qa-other',contract:'ปน.98/2569',title:'งบอีกประเภท',year:2569,funding:'PROVINCE',
+   segments:[{routeNumber:'0042',controlSection:'0201',sectionName:'ตอนทดสอบ',kmStart:'10+000',kmEnd:'12+000'}]}
+ ]
 }));
 const route = {id:'qa-road',route_code:'0042',official_name:'สายทดสอบ',province_name:'ปัตตานี'};
 const section = {id:'qa-sec',route_id:route.id,section_code:'0201',section_name:'ตอนทดสอบ',
@@ -12,7 +18,7 @@ const section = {id:'qa-sec',route_id:route.id,section_code:'0201',section_name:
  ]}};
 const mockLongdo = `
  class Overlay {constructor(points, options){this.points=points;this.options=options;}}
- window.longdo={Polyline:Overlay,Marker:Overlay,Map:class{
+ window.longdo={Polyline:Overlay,Marker:Overlay,Popup:Overlay,Map:class{
   constructor({placeholder}){
    this.center={lon:101.25,lat:6.8691};
    const pad=document.createElement('div');
@@ -24,12 +30,25 @@ const mockLongdo = `
     const box=pad.getBoundingClientRect();
     this.center=(ev.clientX-box.left<box.width/2)?{lon:101.25,lat:6.8691}:{lon:101.251,lat:6.8701};
    });
-   this.Event={bind:(event,fn)=>{if(event==='ready')queueMicrotask(fn);}};
+   const callbacks={};
+   this.Event={bind:(event,fn)=>{if(event==='ready')queueMicrotask(fn);else callbacks[event]=fn;}};
    this.Overlays={
     add:(overlay)=>{
-     if(overlay.options?.lineWidth!==9)return;
+     if(overlay.options?.detail){
+      const popup=document.createElement('section');popup.dataset.qaConstructionPopup='';
+      popup.style.cssText='position:absolute;background:white;padding:1rem;inset:10% 15% auto';
+      popup.innerHTML=overlay.options.title+overlay.options.detail;pad.append(popup);overlay.el=popup;return;
+     }
+     if(overlay._constructionCard && overlay.options?.icon?.html){
+      const marker=document.createElement('button');marker.dataset.qaConstructionMarker='';
+      marker.style.cssText='position:absolute;left:45%;top:45%;background:white;';
+      marker.innerHTML=overlay.options.icon.html;marker.addEventListener('click',()=>callbacks.overlayClick?.(overlay));
+      pad.append(marker);overlay.el=marker;return;
+     }
+     if(overlay.options?.lineWidth!==9&&!overlay._constructionCard)return;
      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-     path.dataset.qaPreviewLine='';
+     if(overlay._constructionCard)path.dataset.qaConstructionWidth=String(overlay.options.lineWidth);
+     else path.dataset.qaPreviewLine='';
      path.setAttribute('d','M 5 70 H 90 V 15');
      path.setAttribute('fill','none');path.setAttribute('stroke',overlay.options.lineColor);path.setAttribute('stroke-width','3');
      path.style.pointerEvents='none';pad.firstElementChild.append(path);overlay.el=path;
@@ -68,6 +87,20 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  if(await openMap.isVisible())await openMap.click();
  const panel=page.locator('#hw-reference-preview'), stage=page.locator('.hw-map-stage'),pad=page.locator('[data-qa-map]');
  await expect(panel).toBeVisible();
+ const layer=page.locator('details').filter({has:page.locator('[data-hw-construction-enabled]')});
+ await layer.locator('summary').click();
+ await layer.locator('[data-hw-construction-enabled]').check();
+ await expect(layer.locator('[data-hw-construction-scope]')).toContainText('1 ช่วงตรงตามแนวอ้างอิง');
+ await layer.locator('[data-hw-construction-outline]').selectOption('#ffffff');
+ await expect(page.locator('[data-qa-construction-width="11"]')).toHaveAttribute('stroke','#ffffff');
+ await page.locator('[data-qa-construction-marker]').click();
+ await expect(page.locator('[data-qa-construction-popup]')).toContainText('ปน.99/2569');
+ await expect(page.locator('[data-qa-construction-popup]')).not.toContainText('ปน.98/2569');
+ await info.attach('construction-map-'+width,{body:await page.screenshot(),contentType:'image/png'});
+ await layer.locator('[data-hw-construction-enabled]').uncheck();
+ await expect(page.locator('[data-qa-construction-marker]')).toHaveCount(0);
+ await expect(page.locator('[data-qa-construction-popup]')).toHaveCount(0);
+ await layer.locator('summary').click();
  await panel.locator('summary').click();
  await expect(stage).toHaveAttribute('data-hw-reference-open','');
  await expect(page.locator('[data-reference-run]')).toBeDisabled();
