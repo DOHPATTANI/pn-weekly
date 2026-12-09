@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { normalizeState } from '../../app.js';
+import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
 
-const workspace = normalizeState({
+const workspace = applyWorkCodeCatalog(normalizeState({
  version: 1, revision: 0, projects: [], contractors: [], years: [2569], reports: [], settings: {
   highwayConfig: { features: { longdoMap: false } }
  }
-});
+}));
 const route = { id: 'qa-road', route_code: '0042', official_name: 'สายทดสอบ', province_name: 'ปัตตานี', is_active: true };
 const section = {
  id: 'qa-sec', route_id: route.id, section_code: '0201', section_name: 'ตอนทดสอบ',
@@ -63,7 +63,15 @@ test('visible CSV buttons and downloads for both read-only ledgers', async ({pag
   const waiting = page.waitForEvent('download');
   await button.click();
   const download = await waiting;
-  expect(download.suggestedFilename()).toBe(name);
+  expect(download.suggestedFilename()).toMatch(new RegExp('^'+name.slice(0,-4)+'_[0-9]{8}-[0-9]{6}\\.csv
+  const csv = await readFile(await download.path(),'utf8');
+  expect(csv).toContain('0042,0201,10+000,12+000,2000,both');
+  expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);
+ }
+ expect(errors).toEqual([]);
+ expect(unexpected).toEqual([]);
+});
+));
   const csv = await readFile(await download.path(),'utf8');
   expect(csv).toContain('0042,0201,10+000,12+000,2000,both');
   expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);
