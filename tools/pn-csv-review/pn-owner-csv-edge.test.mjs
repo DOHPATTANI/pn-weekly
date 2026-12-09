@@ -26,43 +26,49 @@ try{
   const row=await db.query('select public.'+name+'('+params+') result',values);
   return row.rows[0].result;
  }});
- const request=async(name,body,authorized=true)=>{
+ const request=async(name,body,authorized=true,expected=authorized?200:403)=>{
   const result=await handler(new Request('https://api.example/functions/v1/pn-owner-csv-intake/roadnet/csv/'+name,
    {method:'POST',headers:{origin,'content-type':'application/json',authorization:'Bearer '+(authorized?token:'J'.repeat(43))},body:JSON.stringify(body)}));
   assert.equal(result.headers.get('access-control-allow-origin'),origin);
-  assert.equal(result.status,authorized?200:403);return await result.json();
+  assert.equal(result.status,expected);return await result.json();
  };
- const current=async()=>(await db.query("select section_name from doh_highway_control_sections where id='s'")).rows[0].section_name;
  const session=makeCsvReviewSession({getReview:args=>request('review',args),commitReview:args=>request('confirm',args)});
- const csv='District Code,District Name,Road No.,CS No.,Depot Code,Depot Name,Description,Start,End,Length,Proclaim Date,Remark\n,,0042,0201,,,จาก CSV,69+000,90+000,21.000,,';
- const first=await session.preview({kind:'registry',fileName:'fixture.csv',csv});
- assert.equal(first.canConfirm,true,JSON.stringify(first));
- assert.equal(await current(),'เดิม');
- await db.exec("update doh_highway_control_sections set section_name='แก้หลังตรวจ' where id='s'");
+ const registryCsv='Road No.,CS No.,Description,Start,End\n0042,0201,ไม่ได้อนุญาต,69+000,90+000';
+ assert.deepEqual(await request('review',{kind:'registry',csv:registryCsv},true,400),{code:'invalid_request'});
+ const legacyToken='G'.repeat(43);
+ const legacyDigest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(legacyToken))),v=>v.toString(16).padStart(2,'0')).join('');
+ const legacyPlan=[{status:'changed',owner:'DOH',routeCode:'0042',routeId:'r',sectionCode:'0201',sectionId:'s',start:69000,end:90000,expected:{section_name:'เดิม'},values:{section_name:'ไม่ได้อนุญาต'}}];
+ await assert.rejects(db.query("select public.pn2_owner_csv_issue_review($1,$2,'registry',null,'old.csv',$3,$4::jsonb)",
+  [digest,legacyDigest,'c'.repeat(64),JSON.stringify(legacyPlan)]),/invalid_plan/);
+ // Simulate a valid, unexpired, same-actor registry plan minted by an older release.
+ await db.query("insert into pn_csv_review_draft.review_plan(digest,actor,kind,section_id,file_name,file_hash,payload,expires_at) select $1,id::text,'registry','s','old.csv',$2,$3::jsonb,clock_timestamp()+interval '1 minute' from pn_csv_review_draft.invite where digest=$4",
+  [legacyDigest,'c'.repeat(64),JSON.stringify(legacyPlan),digest]);
+ assert.deepEqual(await request('confirm',{reviewToken:legacyToken},true,409),{code:'review_not_available'});
+ assert.deepEqual((await db.query("select section_name from doh_highway_control_sections where id='s'")).rows,[{section_name:'เดิม'}]);
+ assert.deepEqual((await db.query("select used_at from pn_csv_review_draft.review_plan where digest=$1",[legacyDigest])).rows,[{used_at:null}]);
+ await db.exec("insert into doh_highway_pavement_segments(id,section_id,survey_year,surface_type,width_m,km_start_m,km_end_m) values('p','s',2569,'AC',10,70000,70100)");
+ const pavCsv='กม. เริ่มต้น,กม. สิ้นสุด,ชนิดผิวทาง,ความกว้าง\n70+000,70+100,AC,11.25';
+ const pavInput={kind:'pavement',sectionId:'s',surveyYear:2569,fileName:'surface.csv',csv:pavCsv};
+ const first=await session.preview(pavInput);
+ assert.equal(first.canConfirm,true);
+ await db.exec("update doh_highway_pavement_segments set width_m=10.75,updated_at=clock_timestamp() where id='p'");
  const again=await session.confirm(first.id);
  assert.equal(again.status,'needs_confirmation');
- assert.ok(again.review.rows.some(r=>r.changes.some(d=>d.before==='แก้หลังตรวจ'&&d.after==='จาก CSV')));
- assert.equal(await current(),'แก้หลังตรวจ');
+ assert.ok(again.review.rows.some(r=>r.changes.some(d=>d.before===10.75&&d.after===11.25)));
  assert.deepEqual(await session.confirm(again.id),{status:'saved',committed:1});
- assert.equal(await current(),'จาก CSV');
- const same=await session.preview({kind:'registry',fileName:'fixture.csv',csv});
- assert.equal(same.canConfirm,false);
+ assert.equal((await session.preview(pavInput)).canConfirm,false);
  const row=await session.preview({kind:'row',sectionId:'s',fileName:'row.csv',
   csv:'กม. เริ่มต้น,กม. สิ้นสุด,ความกว้างเขตทางซ้าย,ความกว้างเขตทางขวา\n70+000,70+100,20,20'});
  assert.equal(row.canConfirm,true,JSON.stringify(row));
  assert.deepEqual(await session.confirm(row.id),{status:'saved',committed:1});
  const manifest=(await db.query('select count(*)::int n from doh_highway_row_segments')).rows[0].n;
  assert.equal(manifest,1);
- const pavement=await session.preview({kind:'pavement',sectionId:'s',surveyYear:2569,fileName:'surface.csv',
-  csv:'กม. เริ่มต้น,กม. สิ้นสุด,ชนิดผิวทาง,ความกว้าง\n70+000,70+100,AC,11.25'});
- assert.equal(pavement.canConfirm,true,JSON.stringify(pavement));
- assert.deepEqual(await session.confirm(pavement.id),{status:'saved',committed:1});
  assert.equal((await db.query('select width_m::float8 n from doh_highway_pavement_segments')).rows[0].n,11.25);
- assert.deepEqual(await request('review',{kind:'registry',csv},false),{code:'not_authorized'});
+ assert.deepEqual(await request('review',{kind:'row',csv:pavCsv},false),{code:'not_authorized'});
  const perms=await db.query("select has_function_privilege('anon','public.pn2_owner_csv_apply_review(text,text)','EXECUTE') anon, has_function_privilege('service_role','public.pn2_owner_csv_apply_review(text,text)','EXECUTE') backend");
  assert.deepEqual(perms.rows,[{anon:false,backend:true}]);
  await db.query('update pn_csv_review_draft.invite set expires_at=clock_timestamp() where digest=$1',[digest]);
- const expired=await handler(new Request('https://api.example/pn-owner-csv-intake/roadnet/csv/review',{method:'POST',headers:{origin,authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({kind:'registry',csv})}));
+ const expired=await handler(new Request('https://api.example/pn-owner-csv-intake/roadnet/csv/review',{method:'POST',headers:{origin,authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({kind:'row',csv:pavCsv})}));
  assert.equal(expired.status,403);
- console.log('PASS browser contract → scoped edge → service calls → isolated PostgreSQL: 3 CSV types, unchanged skipped, stale reapproval, wrong/expired link blocked');
+ console.log('PASS browser contract → scoped edge → service calls → isolated PostgreSQL: ROW+pavement only, old registry token rejected without consumption, unchanged skipped, stale reapproval, wrong/expired link blocked');
 }finally{await db.close();}
