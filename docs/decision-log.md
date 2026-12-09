@@ -522,3 +522,7 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 **Rollback**
 - Revert changes in `src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css` and regenerate runtime bundles via `node tools.mjs source`. No data migration or workspace rollback required.
 
+
+### 2026-12-09 · PN Weekly editing sandbox on one chosen reference
+- Keep existing read-only A/B view. Add a separate preview-only navigator/edit panel for active online registered LineStrings: use same selected-section clipping, keep manual point edits in scoped undo/redo history, and clean overlays on tab/selection changes. No side or chainage claims, new route/network computation, cross-road linking, nor database writes.
+- Longdo v3 documented draggable marker/OverlayDrop plus map-crosshair keyboard fallback. Keep one draggable interior marker to avoid rendering hundreds of markers; original endpoints and registry geometry remain immutable. Pilot with simulated browser controls at 3 widths and verify real Longdo before release; reverting this preview commit is the rollback.

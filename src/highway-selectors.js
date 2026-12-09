@@ -404,6 +404,8 @@ export function selectHighwayWorkspaceViewModel({
    kmStartLabel: s.kmStartLabel,
    kmEndLabel: s.kmEndLabel,
    lengthKm: s.lengthKm,
+   geometryRevision: s.geometryRevision,
+   sourceSystem: s.sourceSystem,
    referenceGeom: s.referenceGeom,
    geometry: s.referenceGeom,
    bounds: s.bounds,

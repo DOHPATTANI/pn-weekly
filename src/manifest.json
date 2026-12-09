@@ -28,6 +28,7 @@
     "src/highway-rules.js",
     "src/highway-import.js",
     "src/highway-selectors.js",
+    "src/highway-reference-draft.js",
     "src/highway-map.js",
     "src/pages/highways.js",
     "src/operations.js",

@@ -533,6 +533,30 @@ PN_PAGES.highways = ctx => {
      </div>
      <p class="sub" role="status"></p>
     </details>
+    <details id="hw-reference-editor" hidden>
+     <summary class="btn">ทดลองดัดแนวเส้น</summary>
+     <p class="sub">แก้เฉพาะภาพตัวอย่างแนวทะเบียน ไม่ยืนยันฝั่งถนนและไม่บันทึก</p>
+     <div class="actions">
+      <button type="button" class="btn" data-line-draft-pin="a">กำหนด A ที่กากบาท</button>
+      <button type="button" class="btn" data-line-draft-pin="b">กำหนด B ที่กากบาท</button>
+      <button type="button" class="btn" data-line-draft-action="swap">สลับ A และ B</button>
+      <button type="button" class="btn" data-line-draft-action="calculate">คำนวณตามแนวทะเบียน A–B</button>
+     </div>
+     <div class="actions">
+      <label>ช่วงเส้น <select data-line-draft-edge></select></label>
+      <button type="button" class="btn" data-line-draft-action="midpoint">เพิ่มจุดกึ่งกลาง</button>
+      <button type="button" class="btn" data-line-draft-action="insert">เพิ่มจุดที่กากบาท</button>
+     </div>
+     <div class="actions">
+      <label>จุดดัด <select data-line-draft-vertex></select></label>
+      <button type="button" class="btn" data-line-draft-action="move">ย้ายมาที่กากบาท</button>
+      <button type="button" class="btn" data-line-draft-action="remove">ลบจุดดัด</button>
+      <button type="button" class="btn" data-line-draft-action="undo">ย้อนกลับ</button>
+      <button type="button" class="btn" data-line-draft-action="redo">ทำซ้ำ</button>
+      <button type="button" class="btn" data-line-draft-action="restore">คืนแนวเดิม</button>
+     </div>
+     <p class="sub" role="status"></p>
+    </details>
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
