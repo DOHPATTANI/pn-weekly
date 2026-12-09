@@ -2146,13 +2146,13 @@ function bindHighways(){
    if(match)void (PN_PAVEMENT_FORM_ENABLED&&dataset==='pavement'?pnPavementDialogs().openPnPavementForm(match):openPnOwnerManualDialog(match,dataset));
   });
  }
- $('[data-pn-owner-remove-pavement]').forEach(btn=>btn.onclick=e=>{
+ $$('[data-pn-owner-remove-pavement]').forEach(btn=>btn.onclick=e=>{
   e.stopPropagation();
   if(!pnOwnerCsvSecret||highwayState.isSyntheticFallback)return;
   const match=hwPavementViewModel().filteredSegments.find(item=>item.id===btn.dataset.pnOwnerRemovePavement&&!item.isReadOnlySample);
   if(match)pnPavementDialogs().openPnPavementDetail(match.id,{confirmRemoval:true});
  });
- $('[data-hw-detail-pavement]').forEach(btn=>btn.onclick=e=>{
+ $$('[data-hw-detail-pavement]').forEach(btn=>btn.onclick=e=>{
   e.stopPropagation();pnPavementDialogs().openPnPavementDetail(btn.dataset.hwDetailPavement);
  });
  $$('[data-hw-map-pavement]').forEach(btn=>btn.onclick=e=>{
