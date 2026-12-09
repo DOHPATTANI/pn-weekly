@@ -52,6 +52,12 @@ test('visible CSV buttons and downloads for both read-only ledgers', async ({pag
   await expect(button).toBeEnabled();
   await expect(page.locator('[data-hw-export]')).toHaveCount(1);
   await expect(page.locator('[data-hw-tab="import"],[data-hw-go-import],[data-hw-edit-section]')).toHaveCount(0);
+  const pending=page.locator('[data-hw-pending-control]');
+  for(const label of ['นำเข้า CSV','เพิ่มรายการ','แก้ไข','ลบ']){
+   const preview=pending.filter({hasText:new RegExp('^'+label+'$')});
+   await expect(preview).toBeVisible();
+   await expect(preview).toBeDisabled();
+  }
   await button.scrollIntoViewIfNeeded();
   await page.evaluate(()=>document.fonts.ready);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
