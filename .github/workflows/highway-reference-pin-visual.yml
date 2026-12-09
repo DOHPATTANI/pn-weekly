@@ -20,6 +20,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --prefer-offline
+      - run: node --test tests/highway-rules.test.mjs
       - run: npm run test:visual -- highway-reference-pin.spec.ts --retries=0
       - uses: actions/upload-artifact@v4
         if: always()
