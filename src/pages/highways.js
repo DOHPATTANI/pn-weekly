@@ -523,6 +523,16 @@ PN_PAGES.highways = ctx => {
       <button type="button" class="btn hw-btn-sm" data-hw-action="focus-map" ${selectedSection ? '' : 'disabled'}>ซูมแนวเส้น</button>
      </div>
     </div>
+    <details id="hw-reference-preview" hidden>
+     <summary class="btn">ดูแนวอ้างอิงระหว่างสองจุด</summary>
+     <p class="sub">เลื่อนกากบาทไปตามแนวที่เลือกแล้วปัก A และ B · ไม่แยกฝั่งหรือบันทึกข้อมูล</p>
+     <div class="actions">
+      <button type="button" class="btn" data-reference-pin="a">ปักจุดเริ่ม A</button>
+      <button type="button" class="btn" data-reference-pin="b">ปักจุดสิ้นสุด B</button>
+      <button type="button" class="btn primary" data-reference-run disabled>ดูแนวระหว่างจุด</button>
+     </div>
+     <p class="sub" role="status"></p>
+    </details>
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>

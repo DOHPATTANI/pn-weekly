@@ -1736,6 +1736,7 @@ function bindHighways(){
    layerMode,
    features,
    selectedSectionId:selectedId,
+   referencePanel:layerMode==='sections'&&cloudMode&&navigator.onLine&&highwayState.loaded&&!highwayState.isSyntheticFallback?$('#hw-reference-preview'):null,
    fallbackContainer:$('#hw-longdo-fallback'),
    onSelectSection:onSelect
   });
