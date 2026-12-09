@@ -9065,13 +9065,21 @@ function openPnPavementDetail(segmentId){
  const metric=x=>x!=null&&Number.isFinite(Number(x))?Number(x).toFixed(3)+' กม.':null;
  const laneDetails=get('lane_details','laneDetails');
  const card=(name,list)=>`<section class="card pn-pav-form-section"><h3>${name}</h3><dl class="form-grid pn-pav-detail-dl">${list.map(([k,v])=>`<div><dt class="sub">${k}</dt><dd>${esc(textValue(v))}</dd></div>`).join('')}</dl></section>`;
- const route=`ทล. ${get('route_code','routeCode')??'–'} ตอน ${get('section_code','sectionCode')??'–'} · ${get('section_name','sectionName')??''}`;
+ const secId=String(get('section_id','sectionId')??'');
+ const section=(highwayState.registryData?.sections??[]).find(s=>String(s.id)===secId);
+ const routeId=String(section?.route_id??section?.routeId??'');
+ const route=(highwayState.registryData?.routes??[]).find(r=>String(r.id)===routeId);
+ const cleanId=value=>{const s=String(value??'').trim();return /^\d{1,4}$/.test(s)?s.padStart(4,'0'):s;};
+ const routeLabel=cleanId(route?.route_code??route?.routeCode??get('route_code','routeCode'));
+ const sectionLabel=cleanId(section?.section_code??section?.sectionCode??get('section_code','sectionCode'));
+ const sectionName=String(section?.section_name??section?.sectionName??get('section_name','sectionName')??'').trim().replace(/^ตอน\s+/, '');
+ const header=[routeLabel,sectionLabel,sectionName?'ตอน '+sectionName:''].filter(Boolean).join(' ');
  const location=[['',get('province_name','provinceName')],['อ.',get('amphoe_name','amphoeName')],['ต.',get('tambon_name','tambonName')]]
   .filter(([,name])=>name&&name!=='-').map(([prefix,name])=>esc(prefix+name));
  const counts=[pnPavementLaneCount(get('lanes_left','lanesLeft')),pnPavementLaneCount(get('lanes_right','lanesRight'))];
  const emptyLanes=pnPavementLaneKeys(...counts);
- modal('รายละเอียดบัญชีผิวทาง',`<article id="pn-pavement-detail">
-  <p class="pn-pav-detail-route">${esc(route)}</p>
+ modal(header||'รายละเอียดบัญชีผิวทาง',`<article id="pn-pavement-detail">
+  ${header?'<p class="pn-pav-detail-route">รายละเอียดบัญชีผิวทาง</p>':''}
   <section class="card pn-pav-form-section">
    <h3>ช่วงทาง</h3>
    <div class="pn-pav-detail-chain"><strong>${esc(fmt(get('km_start_m','kmStartM')))} – ${esc(fmt(get('km_end_m','kmEndM')))}</strong><span class="pill">ปีสำรวจ ${esc(textValue(get('survey_year','surveyYear')))}</span></div>

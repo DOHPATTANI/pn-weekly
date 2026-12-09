@@ -40,6 +40,7 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await page.goto('/highways'); await tab.click();
  await expect(page.locator('[data-pn-owner-edit-pavement]')).toHaveCount(0);
  await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click({timeout:8000});
+ await expect(page.getByRole('dialog').getByRole('heading',{name:'0042 0201 ตอน นาจวก–ดอนยาง',exact:true})).toBeVisible();
  const detail=page.locator('#pn-pavement-detail');
  await expect(detail.getByText('ต.บางเขา',{exact:true})).toBeVisible();
  await expect(detail.getByText('0.162 กม.',{exact:true})).toBeVisible();
