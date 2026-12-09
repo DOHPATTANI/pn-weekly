@@ -37,6 +37,12 @@ test('pair once on the old URL and save with the existing registry form',async({
  await page.goto('/highways');
  await page.locator('[data-hw-tab="routes"]').click();
  await expect(page.locator('[data-hw-action="add-route"]')).toHaveCount(0);
+ const pending=page.getByRole('button',{name:/เพิ่มสายทาง/});
+ await expect(pending).toBeVisible();
+ await expect(pending).toBeDisabled();
+ await expect(page.getByRole('button',{name:'แก้ไข',exact:true}).first()).toBeDisabled();
+ await expect(page.getByRole('button',{name:'ปิดใช้งาน',exact:true}).first()).toBeDisabled();
+ expect(writes).toBe(0);
  await page.locator('[data-pn-pair-device]').click();
  await expect(page.locator('[data-pn-owner-code]')).toHaveValue(/^PN1\.[A-Za-z0-9_-]{87}$/);
  key=(await page.locator('[data-pn-owner-code]').inputValue()).slice(4);
