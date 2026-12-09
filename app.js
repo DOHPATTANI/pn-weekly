@@ -1597,11 +1597,30 @@ PN_PAGES.dashboard = ctx => {
  const r = latestScopeReport();
  const layout = dashboardLayoutPreset();
  const totalCount = m.metrics.total || 0;
- const doneRatio = totalCount ? (m.done / totalCount) * 100 : 0;
- const delayedRatio = totalCount ? (m.metrics.behind / totalCount) * 100 : 0;
- const spark = (values, color) => values.length > 1
-  ? `<span class="spark" aria-hidden="true">${miniSparklineSVG(values, color)}</span><span class="trend-caption">แนวโน้ม ${values.length} รอบรายงานล่าสุด · ตัวกรองเดียวกัน</span>`
-  : '<span class="trend-caption">ยังไม่มีประวัติเพียงพอสำหรับกราฟแนวโน้ม</span>';
+ const spark = values => values.length > 1
+  ? `<span class="spark" aria-hidden="true">${miniSparklineSVG(values, 'currentColor')}</span><span class="trend-caption">แนวโน้ม ${values.length} รอบรายงานล่าสุด</span>`
+  : '<span class="trend-caption">ยังไม่มีแนวโน้มรายสัปดาห์</span>';
+ const metric = ({tone, action, icon, label, value, unit='', detail, visual='', link}) =>
+  `<button type="button" class="dash-v25-kpi-card v282-kpi dash-exec-kpi ${tone}" ${action}><div class="v282-kpi-copy kpi-copy">
+   <h3>${label}</h3><div class="v"><b>${value}</b>${unit ? ` <small>${unit}</small>` : ''}</div>
+   <div class="s">${detail}</div>${visual}<span class="kpi-link premium-link">${link} <span aria-hidden="true">→</span></span>
+  </div><span class="dash-exec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span></button>`;
+ const percentBar = p => Number.isFinite(p)
+  ? `<span class="dash-exec-track" aria-hidden="true"><i style="inline-size:${Math.max(0,Math.min(100,p))}%"></i></span>` : '';
+ const disbursedTxt = m.finance.known ? m.disbursedMB.toLocaleString('th-TH', {minimumFractionDigits:2,maximumFractionDigits:2}) : 'ยังไม่ระบุ';
+ const contractTxt = (m.finance.contractValue/1000000).toLocaleString('th-TH', {minimumFractionDigits:2,maximumFractionDigits:2});
+ const attention = m.attention.length;
+ const dashboardCards = [
+  {tone:'k1',action:'data-dashboard-status="all"',icon:'<path d="M6 20 9 4m9 16L15 4m-3 2v3m0 3v3m0 3v2"/>',label:'โครงการทั้งหมด',
+   value:totalCount.toLocaleString('th-TH'),unit:'สัญญา',detail:`แล้วเสร็จ ${m.done} · คงเหลือ ${totalCount-m.done}`,link:'ดูโครงการทั้งหมด'},
+  {tone:'k3',action:'data-dashboard-status="paid"',icon:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01m12 0h.01"/>',label:'เบิกจ่ายงบประมาณ',
+   value:disbursedTxt,unit:m.finance.known?'ลบ.':'',detail:`จากวงเงิน ${contractTxt} ลบ.${m.disbursedPct===null?'':` · ${m.disbursedPct}%`}`,
+   visual:percentBar(m.disbursedPct),link:'ดูสัญญา'},
+  {tone:'k2',action:'data-view="weekly"',icon:'<path d="M3 4v16h18M6 15l5-5 4 3 5-7"/>',label:'ความคืบหน้าสะสม',
+   value:m.rows.length?m.actual.toFixed(2)+'%':'—',detail:`<span class="dash-kpi-spark">${spark(m.history.map(item=>item.actual))}</span>`,link:'ดูผลงานรายสัปดาห์'},
+  {tone:attention?'k4 has-attention':'k4',action:'data-go-pending',icon:'<path d="M10.3 4.8 3.2 18a1.6 1.6 0 0 0 1.4 2.3h14.8a1.6 1.6 0 0 0 1.4-2.3L13.7 4.8a2 2 0 0 0-3.4 0ZM12 9v4m0 3h.01"/>',label:'โครงการที่ต้องติดตาม',
+   value:attention.toLocaleString('th-TH'),unit:'สัญญา',detail:attention?`หมดอายุ ${byStage.get('expired')?.count||0} สัญญา`:'ไม่มีรายการที่ต้องติดตาม',link:'เปิดรายการที่ต้องติดตาม'}
+ ];
  const chip = (key, label, count) => `<button type="button" class="chip ${dashboardStage === key ? 'on' : ''}" data-dashboard-status="${key}">${esc(label)}<b>${count}</b></button>`;
  const stagePill = (item, index) => `<button type="button" class="pill-box p${[2, 1, 3, 4, 5][index]}" data-dashboard-status="${item.key}" title="${esc(item.label)}"><span>${esc(item.label)}</span><b>${item.count} สัญญา</b><div class="pill-foot"><span class="pill-bar"><i style="width:${item.percent}%;background:${item.color}"></i></span><em class="pill-tag">${item.percent.toFixed(2)}%</em></div></button>`;
 
@@ -1612,21 +1631,7 @@ PN_PAGES.dashboard = ctx => {
    <button type="button" class="btn-primary dash-create-btn" data-action="new-report">＋ สร้างสัปดาห์รายงาน</button>
    ${renderReferenceDashboardTools(m)}
   </div>
-  <div class="dash-kpis v282-kpi-grid">
-   ${(() => {
-    const v282Ring = (pct, color) => {
-     const radius = 25, circ = +(2 * Math.PI * radius).toFixed(2), val = Math.max(0, Math.min(100, Number(pct) || 0)), off = +(circ * (1 - val / 100)).toFixed(2);
-     return `<svg class="v282-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${radius}" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="5.5"/><circle cx="32" cy="32" r="${radius}" fill="none" stroke="${color}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" fill="${color}" font-size="13" font-weight="700">${Math.round(val)}%</text></svg>`;
-    };
-    const disbursedTxt = m.finance.known ? m.disbursedMB.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ลบ.' : 'ยังไม่ระบุ';
-    const contractTxt = (m.finance.contractValue / 1000000).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ลบ.';
-    const attPct = totalCount ? (m.attention.length / totalCount) * 100 : 0;
-    return `<button type="button" class="dash-v25-kpi-card k1 v282-kpi v283-enter has-ring" data-dashboard-status="all"><span class="v282-top-accent" style="--kpi-accent:#56aee0"></span>${v282Ring(doneRatio, '#56aee0')}<div class="v282-kpi-copy kpi-copy"><h3>โครงการทั้งหมด</h3><div class="v"><b>${totalCount.toLocaleString('th-TH')}</b> <small>สัญญา</small></div><div class="s">แล้วเสร็จ ${m.done} · คงเหลือ ${totalCount - m.done}</div><span class="kpi-link premium-link">ดูโครงการทั้งหมด →</span></div></button>`
-     + `<button type="button" class="dash-v25-kpi-card k3 v282-kpi v283-enter has-ring" data-dashboard-status="paid"><span class="v282-top-accent" style="--kpi-accent:#42b997"></span>${v282Ring(m.disbursedPct ?? 0, '#42b997')}<div class="v282-kpi-copy kpi-copy"><h3>เบิกจ่ายงบประมาณ</h3><div class="v"><b>${disbursedTxt}</b></div><div class="s">จากวงเงิน ${contractTxt} · ${m.disbursedPct === null ? '—' : m.disbursedPct + '%'}</div><span class="kpi-link premium-link">ดูสัญญา →</span></div></button>`
-     + `<button type="button" class="dash-v25-kpi-card k2 v282-kpi v283-enter has-ring" data-view="weekly"><span class="v282-top-accent" style="--kpi-accent:#d6a653"></span>${v282Ring(totalCount ? m.actual : 0, '#d6a653')}<div class="v282-kpi-copy kpi-copy"><h3>ความคืบหน้าสะสม</h3><div class="v"><b>${m.rows.length ? m.actual.toFixed(2) + '%' : '—'}</b></div><div class="s dash-kpi-spark">${spark(m.history.map(item=>item.actual), '#eec15e', 'rgba(238,193,94,0.28)')}</div><span class="kpi-link premium-link">เปิดผลงานรายสัปดาห์ →</span></div></button>`
-     + `<button type="button" class="dash-v25-kpi-card k4 v282-kpi premium-warning v283-enter has-ring" data-go-pending><span class="v282-top-accent" style="--kpi-accent:#e47882"></span>${v282Ring(attPct, '#e47882')}<div class="v282-kpi-copy kpi-copy"><h3>โครงการที่ต้องติดตาม</h3><div class="v premium-number"><b>${m.attention.length.toLocaleString('th-TH')}</b> <small>สัญญา</small></div><div class="s">สัดส่วน ${attPct.toFixed(1)}% · ${byStage.get('expired')?.count || 0} หมดอายุ</div><span class="kpi-link premium-link">เปิดรายการที่ต้องติดตาม →</span></div></button>`;
-   })()}
-  </div>
+  <div class="dash-kpis v282-kpi-grid dash-executive-metrics">${dashboardCards.map(metric).join('')}</div>
   ${renderDashboardVisualPanels(layout, { stages, m, stagePill, weekLabel })}
   <div class="dash-table-grid">${renderReferenceDashboardTable(m.projectRows, m, false, chip)}${layout.showPendingBreakdown ? renderReferenceDashboardTable(m.pendingProjectRows, m, true, chip) : ''}</div>
  </div>`;
@@ -9174,7 +9179,7 @@ function openPnPavementDetail(segmentId){
   <div data-pav-archive-review></div>
   <p class="hint" role="status" data-pav-access-status></p>
   <div class="actions">
-   <button type="button" class="btn" data-pav-detail-close>ปิดรายละเอียด</button>
+   <button type="button" class="btn" data-pav-detail-close>ปิด</button>
    ${PN_PAVEMENT_FORM_ENABLED?`<button type="button" class="btn" data-pav-detail-edit>แก้ไข</button>
     <button type="button" class="btn danger" data-pav-detail-remove>ลบ</button>`:''}
   </div>

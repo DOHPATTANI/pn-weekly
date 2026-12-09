@@ -249,7 +249,7 @@ function openPnPavementDetail(segmentId){
   <div data-pav-archive-review></div>
   <p class="hint" role="status" data-pav-access-status></p>
   <div class="actions">
-   <button type="button" class="btn" data-pav-detail-close>ปิดรายละเอียด</button>
+   <button type="button" class="btn" data-pav-detail-close>ปิด</button>
    ${PN_PAVEMENT_FORM_ENABLED?`<button type="button" class="btn" data-pav-detail-edit>แก้ไข</button>
     <button type="button" class="btn danger" data-pav-detail-remove>ลบ</button>`:''}
   </div>

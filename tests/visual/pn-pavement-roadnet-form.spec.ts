@@ -46,6 +46,13 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click({timeout:8000});
  await expect(page.getByRole('dialog').getByRole('heading',{name:/0042 0201 ตอน นาจวก–ดอนยาง$/})).toBeVisible();
  const detail=page.locator('#pn-pavement-detail');
+ const actions=detail.locator('.actions').first();
+ await expect(actions).toHaveCSS('justify-content','flex-end');
+ const rightGap=await actions.evaluate(group=>group.getBoundingClientRect().right-group.lastElementChild!.getBoundingClientRect().right);
+ expect(Math.abs(rightGap)).toBeLessThanOrEqual(2);
+ await detail.getByRole('button',{name:'ปิด',exact:true}).click();
+ await expect(detail).toBeHidden();
+ await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click();
  await expect(detail.locator('[data-pav-location]')).toHaveText('ต.บางเขา · อ.หนองจิก · จ.ปัตตานี');
  await expect(detail.getByRole('region',{name:'พื้นที่'}).locator('svg[aria-hidden="true"]')).toBeVisible();
  await expect(detail.getByText('0.162 กม.',{exact:true})).toBeVisible();
@@ -106,7 +113,8 @@ test('pavement details are read-only and the owner can review native add/edit wi
  expect(preview[0].patch.values).toMatchObject({road_type:'ทางหลัก',road_form:'ทางหลัก',median_type:'ไม่มีเกาะกลาง',province_name:'ปัตตานี',amphoe_name:'หนองจิก',tambon_name:'บางเขา',lane_details:[{lane:'L1',surface_type:'CONC.'},{lane:'R1',surface_type:'AC.'}]});
  await form.locator('[data-hw-action="confirm-csv-review"]').click();
  await expect(form).toBeHidden();expect(commits).toEqual([{reviewToken:'fixture-review'}]);
- await page.locator('[data-pn-owner-edit-pavement]').click();
+ await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click();
+ await detail.getByRole('button',{name:'แก้ไข',exact:true}).click();
  await expect(form.getByLabel('กม. เริ่มต้น')).toHaveValue('89+919');
  await expect(form.getByLabel('หมายเหตุ')).toHaveValue('หมายเหตุเจ้าของ');
  await expect(form.locator('output')).toHaveText(['0.081','0.162']);
