@@ -980,7 +980,7 @@ function highwayPavementAdmin(seg) {
  const province = clean(seg?.province || seg?.provinceName || seg?.province_name, /^(?:จังหวัด|จ\.)\s*/);
  // Only merge names across sections if both parent names are known.
  const scope = province && amphoe ? [province, amphoe] : [province, amphoe, String(seg?.sectionId ?? seg?.section_id ?? seg?.id ?? '')];
- return { tambon, amphoe, key: tambon ? JSON.stringify([...scope, tambon]) : '' };
+ return { tambon, amphoe, province, key: tambon ? JSON.stringify([...scope, tambon]) : '' };
 }
 
 function highwayPavementDisplayColors(hs) {

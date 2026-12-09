@@ -181,7 +181,7 @@ async function openPnPavementForm(segment=null){
  void load();
 }
 
-function openPnPavementDetail(segmentId){
+function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
  const highwayState=getHighwayState();
  const row=(highwayState.pavementSegments??[]).find(x=>String(x.id)===String(segmentId)&&x.is_active!==false&&x.isActive!==false);
  if(!row)return;
@@ -305,6 +305,7 @@ function openPnPavementDetail(segmentId){
   void pnOwnerCsvRequest('review',{kind:'manual',dataset:'pavement',action:'form-load',sectionId:String(get('section_id','sectionId')),segmentId:String(segmentId)})
    .then(reply=>{if(box?.isConnected&&reply.manualRecord)box.innerHTML=card('รายละเอียดสำหรับเจ้าของ',[['หมายเหตุ',reply.manualRecord.fields?.note]]);})
    .catch(()=>{if(box?.isConnected)box.textContent='ยังอ่านหมายเหตุสำหรับเจ้าของไม่ได้';});
+  if(confirmRemoval&&pnOwnerCsvSecret)remove?.click();
  }
 }
 

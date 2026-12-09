@@ -42,7 +42,14 @@ test('pavement details are read-only and the owner can review native add/edit wi
  });
  const tab=page.getByRole('tab',{name:/^บัญชีผิวทาง 1$/});
  await page.goto('/highways'); await tab.click();
- await expect(page.locator('[data-pn-owner-edit-pavement]')).toHaveCount(0);
+ const summary=page.locator('[data-hw-select-pavement="pav"]');
+ await expect(summary.getByRole('button',{name:'ดูรายละเอียด',exact:true})).toHaveCount(1);
+ await expect(summary.locator('[data-row-details]')).toHaveCount(0);
+ await expect(summary).toContainText('ต.บางเขา · อ.หนองจิก · จ.ปัตตานี');
+ await expect(summary).toContainText('89+919');
+ const summaryOverflow=await summary.evaluate(el=>el.scrollWidth-el.clientWidth);
+ expect(summaryOverflow).toBeLessThanOrEqual(2);
+ await expect(page.locator('[data-pn-owner-edit-pavement],[data-pn-owner-remove-pavement]')).toHaveCount(0);
  await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click({timeout:8000});
  await expect(page.getByRole('dialog').getByRole('heading',{name:/0042 0201 ตอน นาจวก–ดอนยาง$/})).toBeVisible();
  const detail=page.locator('#pn-pavement-detail');
@@ -69,6 +76,8 @@ test('pavement details are read-only and the owner can review native add/edit wi
  expect(preview).toHaveLength(0);expect(commits).toHaveLength(0);
 
  await page.goto('about:blank');await page.goto('/highways#pn-import='+key);await tab.click();
+ await expect(summary.getByRole('button',{name:'แก้ไข',exact:true})).toBeVisible();
+ await expect(summary.getByRole('button',{name:'ลบ',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'เพิ่มช่วงผิวทาง',exact:true}).click();
  const form=page.locator('#pn-roadnet-pavement-form');
  await form.getByLabel('ตอนควบคุม').selectOption('ss');
@@ -113,17 +122,15 @@ test('pavement details are read-only and the owner can review native add/edit wi
  expect(preview[0].patch.values).toMatchObject({road_type:'ทางหลัก',road_form:'ทางหลัก',median_type:'ไม่มีเกาะกลาง',province_name:'ปัตตานี',amphoe_name:'หนองจิก',tambon_name:'บางเขา',lane_details:[{lane:'L1',surface_type:'CONC.'},{lane:'R1',surface_type:'AC.'}]});
  await form.locator('[data-hw-action="confirm-csv-review"]').click();
  await expect(form).toBeHidden();expect(commits).toEqual([{reviewToken:'fixture-review'}]);
- await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click();
- await detail.getByRole('button',{name:'แก้ไข',exact:true}).click();
+ await summary.getByRole('button',{name:'แก้ไข',exact:true}).click();
  await expect(form.getByLabel('กม. เริ่มต้น')).toHaveValue('89+919');
  await expect(form.getByLabel('หมายเหตุ')).toHaveValue('หมายเหตุเจ้าของ');
  await expect(form.locator('output')).toHaveText(['0.081','0.162']);
  const width=await form.evaluate(el=>({inner:el.clientWidth,scroll:el.scrollWidth}));
  expect(width.scroll-width.inner).toBeLessThanOrEqual(2);
  await form.getByRole('button',{name:'ปิด',exact:true}).click();
- await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click();
+ await summary.getByRole('button',{name:'ลบ',exact:true}).click();
  await expect(detail.getByRole('button',{name:'แก้ไข',exact:true})).toBeVisible();
- await detail.getByRole('button',{name:'ลบ',exact:true}).click();
  await expect(detail.getByRole('group',{name:'ตรวจรายการก่อนลบ'})).toContainText('89+919 – 90+000');
  await expect(detail.getByRole('group',{name:'ตรวจรายการก่อนลบ'})).toContainText('เก็บข้อมูลและประวัติเดิม');
  expect(commits).toEqual([{reviewToken:'fixture-review'}]);

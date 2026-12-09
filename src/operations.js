@@ -646,7 +646,7 @@ function rowDetailDialog(table,row){
 }
 async function registryRowAction(record,action){if(record.funding!==funding||record.year!==year||!findRegistryRecord(record.id)){funding=record.funding;year=record.year;await ensureScope();view='projects';render();}if(action==='delete')registryDelete(record.id);else if(action==='p301')p301EditDialog(record.id);else registryEditDialog(record.id);}
 function mountRowDetails(root=document){
- for(const table of root.querySelectorAll('#app table,#modal table')){if(!operationalTable(table))continue;for(const row of table.tBodies[0].rows){
+ for(const table of root.querySelectorAll('#app table,#modal table')){if(!operationalTable(table)||table.hasAttribute('data-own-row-details'))continue;for(const row of table.tBodies[0].rows){
   if((row.dataset.rowDetailMounted&&row.querySelector('[data-row-details]'))||row.cells.length<2||[...row.cells].some(c=>c.colSpan>1)||row.querySelector('.empty')||row.matches('.source-group,[data-person-editor],[data-segment-editor-for]'))continue;
   row.dataset.rowDetailMounted='true';row.tabIndex=0;row.title='ดับเบิลคลิกเพื่อดูรายละเอียด';
   const show=()=>rowDetailDialog(table,row);row.ondblclick=e=>{if(e.target.closest('button,a,input,textarea,select,label,[contenteditable=true],[data-inline-name]'))return;e.preventDefault();show();};row.onkeydown=e=>{if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show();}};
@@ -2146,7 +2146,13 @@ function bindHighways(){
    if(match)void (PN_PAVEMENT_FORM_ENABLED&&dataset==='pavement'?pnPavementDialogs().openPnPavementForm(match):openPnOwnerManualDialog(match,dataset));
   });
  }
- $$('[data-hw-detail-pavement]').forEach(btn=>btn.onclick=e=>{
+ $('[data-pn-owner-remove-pavement]').forEach(btn=>btn.onclick=e=>{
+  e.stopPropagation();
+  if(!pnOwnerCsvSecret||highwayState.isSyntheticFallback)return;
+  const match=hwPavementViewModel().filteredSegments.find(item=>item.id===btn.dataset.pnOwnerRemovePavement&&!item.isReadOnlySample);
+  if(match)pnPavementDialogs().openPnPavementDetail(match.id,{confirmRemoval:true});
+ });
+ $('[data-hw-detail-pavement]').forEach(btn=>btn.onclick=e=>{
   e.stopPropagation();pnPavementDialogs().openPnPavementDetail(btn.dataset.hwDetailPavement);
  });
  $$('[data-hw-map-pavement]').forEach(btn=>btn.onclick=e=>{
