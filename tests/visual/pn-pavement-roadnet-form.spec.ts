@@ -54,8 +54,12 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await expect(detail.locator('[aria-label="ช่อง R1: CONC."]')).toHaveClass(/is-conc/);
  await expect(detail.locator('[aria-label="ช่อง L2: ไม่ระบุ"]')).toHaveClass(/is-unknown/);
  await expect(detail.getByText('หมายเหตุเจ้าของ')).toHaveCount(0);
- await expect(detail.getByRole('button',{name:'แก้ไข',exact:true})).toHaveCount(0);
- await expect(detail.getByRole('button',{name:'ลบ',exact:true})).toHaveCount(0);
+ await detail.getByRole('button',{name:'แก้ไข',exact:true}).click();
+ await expect(detail.locator('[data-pav-access-status]')).toContainText('ยังไม่มีสิทธิ์');
+ await detail.getByRole('button',{name:'ลบ',exact:true}).click();
+ await expect(detail.locator('[data-pav-access-status]')).toContainText('ข้อมูลยังไม่ถูกเปลี่ยน');
+ await expect(detail.locator('[data-hw-action="confirm-csv-review"]')).toHaveCount(0);
+ expect(preview).toHaveLength(0);expect(commits).toHaveLength(0);
 
  await page.goto('about:blank');await page.goto('/highways#pn-import='+key);await tab.click();
  await page.getByRole('button',{name:'เพิ่มช่วงผิวทาง',exact:true}).click();

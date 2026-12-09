@@ -190,9 +190,10 @@ function openPnPavementDetail(segmentId){
   </section>
   ${pnOwnerCsvSecret?'<div data-pav-private-detail></div>':''}
   <div data-pav-archive-review></div>
+  <p class="hint" role="status" data-pav-access-status></p>
   <div class="actions">
    <button type="button" class="btn" data-pav-detail-close>ปิดรายละเอียด</button>
-   ${pnOwnerCsvSecret&&PN_PAVEMENT_FORM_ENABLED?`<button type="button" class="btn" data-pav-detail-edit>แก้ไข</button>
+   ${PN_PAVEMENT_FORM_ENABLED?`<button type="button" class="btn" data-pav-detail-edit>แก้ไข</button>
     <button type="button" class="btn danger" data-pav-detail-remove>ลบ</button>`:''}
   </div>
  </article>`);
@@ -206,11 +207,18 @@ function openPnPavementDetail(segmentId){
   const sectionId=String(get('section_id','sectionId')??'');
   const edit=detail.querySelector('[data-pav-detail-edit]'), remove=detail.querySelector('[data-pav-detail-remove]');
   const reviewBox=detail.querySelector('[data-pav-archive-review]');
+  function requireOwner(){
+   if(pnOwnerCsvSecret)return true;
+   detail.querySelector('[data-pav-access-status]').textContent='ยังไม่มีสิทธิ์แก้ไขหรือลบ กรุณาเปิดด้วยลิงก์ที่มีสิทธิ์ ข้อมูลยังไม่ถูกเปลี่ยน';
+   return false;
+  }
   if(edit)edit.onclick=()=>{
+   if(!requireOwner())return;
    detail.closest('dialog')?.close();
    void openPnPavementForm({id:segmentId,sectionId});
   };
   if(remove)remove.onclick=()=>withButtonLock(remove,async()=>{
+   if(!requireOwner())return;
    const scope={kind:'manual',dataset:'pavement',sectionId,segmentId:String(segmentId)};
    reviewBox.innerHTML='<p role="status" class="hint">กำลังตรวจช่วงทางก่อนนำออก…</p>';
    const reply=await pnOwnerCsvRequest('review',{...scope,action:'form-load'});
