@@ -41,9 +41,10 @@ export function createOwnerCsvIntake({ origin, projectRef, authorizeOwner, build
   try{
    if(path.endsWith('/review')){
     if(body.kind==='manual'){
-     const keys=body.action==='load'?['kind','action','dataset','sectionId','segmentId']:['kind','action','dataset','sectionId','segmentId','patch'];
+     const keys=['load','form-load'].includes(body.action)?['kind','action','dataset','sectionId','segmentId']:['kind','action','dataset','sectionId','segmentId','patch'];
      if(Object.keys(body).length!==keys.length||!keys.every(k=>Object.hasOwn(body,k))||
-      !['load','review'].includes(body.action)||!['pavement','row'].includes(body.dataset))return deny(400,'invalid_request');
+      !['load','review','form-load','form-review'].includes(body.action)||!['pavement','row'].includes(body.dataset)||
+      (body.action.startsWith('form-')&&body.dataset!=='pavement'))return deny(400,'invalid_request');
     }else if(!tableKinds.has(body.kind)||typeof body.csv!=='string'||!body.csv.trim())return deny(400,'invalid_request');
     // Computed on the trusted server from the uploaded bytes and canonical snapshot.
     const review=await buildReview(actor,body);

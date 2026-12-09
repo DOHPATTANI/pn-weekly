@@ -4361,6 +4361,25 @@ body:has(> main > #app) {
  #app.highways-ui[data-screen="highways"] .hw-road-manager-body{grid-template-columns:minmax(0,1fr);padding:.75rem}
  #app.highways-ui[data-screen="highways"] .hw-road-manager{width:calc(100% - 1rem);max-height:calc(100dvh - 1rem)}
 }
+
+/* Roadnet data in PN Weekly's mobile-first owner dialog, not a spreadsheet layout. */
+#pn-roadnet-pavement-form .pn-pav-form-section,
+#pn-roadnet-pavement-form .pn-pav-totals > div { margin: 10px 0; padding: 12px; }
+#pn-roadnet-pavement-form .pn-pav-totals > div { margin: 0; }
+#pn-roadnet-pavement-form .pn-pav-totals output { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.15rem; }
+#pn-roadnet-pavement-form .pn-pav-lane { border: 0; border-top: 1px solid var(--border); margin: 8px 0 0; padding: 8px 0 0; min-inline-size: 0; }
+#pn-roadnet-pavement-form h3 { margin: 0 0 8px; }
+#pn-pavement-detail .pn-pav-form-section { margin: 10px 0; padding: 12px; }
+#pn-pavement-detail h3 { margin: 0 0 8px; }
+#pn-pavement-detail .pn-pav-detail-dl { margin: 0; overflow-wrap: anywhere; }
+#pn-pavement-detail .pn-pav-detail-dl dd { margin: 0; font-weight: 600; }
+#pn-pavement-detail .pn-pav-detail-route { margin: 0 0 12px; font-weight: 650; color: var(--text-muted); }
+#pn-pavement-detail .pn-pav-detail-chain { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; background:var(--bg-elevated); padding:8px 10px; border-radius:10px; }
+#pn-pavement-detail .pn-pav-detail-chain strong { font-size:1.12rem; font-variant-numeric:tabular-nums; }
+#pn-pavement-detail .pn-pav-totals { margin-top:8px; gap:8px; }
+#pn-pavement-detail .pn-pav-totals > div { padding:6px 9px; min-width:0; border:1px solid var(--border); border-radius:9px; }
+#pn-pavement-detail .pn-pav-place { justify-content:flex-start; }
+#pn-pavement-detail .pn-pav-lane-badges { display:flex; gap:6px; flex-wrap:wrap; }
 /* PLANNET DOH — Shared Semantic Theme Color Tokens (Single Source of Truth)
  * Supports 3 Themes (emerald, ocean, slate) × 2 Modes (light, dark) + system mode.
  * Strict WCAG 2.2 AA foreground/background/control contrast + separate Status colors.

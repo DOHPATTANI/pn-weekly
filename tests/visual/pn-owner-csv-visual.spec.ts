@@ -10,7 +10,7 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
  const sizes:Record<string,number>={'desktop-reference':1440,'tablet-768':768,'mobile-390':375};
  const width=sizes[info.project.name]??375;await page.setViewportSize({width,height:900});
  const secret='T'.repeat(43);
- const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;');
+ const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;').replace('const PN_PAVEMENT_FORM_ENABLED = true;','const PN_PAVEMENT_FORM_ENABLED = false;');
  const calls:string[]=[],errors:string[]=[];page.on('pageerror',err=>errors.push(err.message));
  let revision=0;
  await page.route('**/*',async rt=>{
@@ -124,7 +124,7 @@ test('owner fills the same registered pavement and ROW segments, stale rechecks,
  const sizes:Record<string,number>={'desktop-reference':1440,'tablet-768':768,'mobile-390':375};
  const width=sizes[info.project.name]??375;await page.setViewportSize({width,height:900});
  const secret='N'.repeat(43);
- const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;');
+ const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;').replace('const PN_PAVEMENT_FORM_ENABLED = true;','const PN_PAVEMENT_FORM_ENABLED = false;');
  const seg={section_id:section.id,km_start_m:70000,km_end_m:70100,side:'both',is_active:true};
  const pSeg={...seg,id:'pn-p',survey_year:2569,lane:'all',surface_type:'AC',width_m:11.25};
  const rSeg={...seg,id:'pn-r',row_width_left_m:8,row_width_right_m:12};
@@ -228,7 +228,7 @@ test('pavement import previews only the explicitly selected route and control se
  const otherRoute={...route,id:'other-route',route_code:'0043'};
  const otherSection={...section,id:'other-section',route_id:otherRoute.id};
  const secret='R'.repeat(43);
- const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;');
+ const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;').replace('const PN_PAVEMENT_FORM_ENABLED = true;','const PN_PAVEMENT_FORM_ENABLED = false;');
  const reads=[]; let confirms=0;
  await page.route('**/*',async rt=>{
   const u=new URL(rt.request().url()), cmd=u.pathname.split('/').at(-1);
