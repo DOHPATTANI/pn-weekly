@@ -41,18 +41,27 @@ test('rejects version drift, omitted fields, extra fields, non-boolean values an
   await assert.rejects(verifyRoadnetRelease(config, async () => new Response('not JSON')), SyntaxError);
 });
 
-test('workflow defaults to migrations and verify-only has no migrator credentials or commands', () => {
+test('pushes and default dispatches verify the installed schema without running migrations', () => {
   const yaml = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
   const supabaseJob = yaml.split('  supabase:\n')[1].split('  verify-release:\n')[0];
   const [verifyJob, deployJob] = yaml.split('  verify-release:\n')[1].split('  deploy:\n');
-  assert.match(yaml, /verify_only:\n[\s\S]*?type: boolean\n\s+default: false/);
-  assert.match(supabaseJob, /github.event_name == 'push' \|\| \(github.event_name == 'workflow_dispatch' && !inputs.verify_only\)/);
+  const migratorCondition = supabaseJob.split('    needs:')[0];
+  const verifyCondition = verifyJob.split('    needs:')[0];
+
+  assert.match(yaml, /verify_only:\n[\s\S]*?type: boolean\n\s+default: true/);
+  assert.match(migratorCondition, /vars\.PN_WEB_ONLY_MAINTENANCE != '1'/);
+  assert.match(migratorCondition, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(migratorCondition, /github\.event_name == 'workflow_dispatch' && !inputs\.verify_only/);
+  assert.doesNotMatch(migratorCondition, /'push'|'pull_request'/);
   assert.match(supabaseJob, /supabase db push --remote/);
-  assert.match(verifyJob, /inputs.verify_only && needs.supabase.result == 'skipped'/);
-  assert.match(verifyJob, /needs.supabase.result == 'success'/);
+  assert.match(verifyCondition, /needs\.checks\.result == 'success'/);
+  assert.match(verifyCondition, /\(\(github\.event_name == 'push' \|\|\s*\(github\.event_name == 'workflow_dispatch' && inputs\.verify_only\)\) &&\s*needs\.supabase\.result == 'skipped'\)/);
+  assert.match(verifyCondition, /github\.event_name == 'workflow_dispatch' && !inputs\.verify_only &&\s*needs\.supabase\.result == 'success'/);
   assert.match(verifyJob, /test "\$latest" = "\$GITHUB_SHA"/);
-  assert.match(verifyJob, /node tools.mjs verify-db/);
+  assert.match(verifyJob, /if: needs\.supabase\.result == 'skipped'\n\s+run: node tools\.mjs verify-db/);
+  assert.match(verifyJob, /node tools\/verify-roadnet-readonly\.mjs/);
   assert.doesNotMatch(verifyJob, /SUPABASE_(DB_PASSWORD|ACCESS_TOKEN)|supabase\/setup-cli|supabase (link|db push)/);
+  assert.match(deployJob, /needs\.verify-release\.result == 'success'/);
   assert.match(deployJob, /needs: verify-release/);
   assert.match(deployJob, /name: Reject outdated release/);
 });
