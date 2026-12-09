@@ -368,12 +368,8 @@ PN_PAGES.highways = ctx => {
   : '';
 
  const sourceNoticeHTML = `
-  <div class="hw-status-strip">
-   ${PN_ROADNET_READ_ONLY ? `<span class="sub hw-access-note" role="status" data-hw-readonly-notice>${PN_ROADNET_READ_ONLY_NOTICE}</span>` : ''}
-   <span class="pill ${isSynthetic ? 'warn' : ''}">${isSynthetic ? 'ข้อมูลตัวอย่างสังเคราะห์ (Local / Read-Only Fallback)' : 'เชื่อมต่อฐานข้อมูลทะเบียนทางหลวงแล้ว'}</span>
-   <span class="sub">${hs.loading ? 'กำลังโหลดข้อมูลทะเบียนทางหลวง…' : `แสดง ${routes.length} สายทาง · ${sections.length} ตอนควบคุม · ผิวทาง ${pavSegments.length} ช่วง · เขตทาง ${rowSegs.length} ช่วง`}</span>
-  </div>
-  ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · แสดงข้อมูลสำรองต่อเนื่อง</div>` : ''}
+  ${PN_ROADNET_READ_ONLY ? `<span class="hw-accessibility-status" data-hw-readonly-notice>${PN_ROADNET_READ_ONLY_NOTICE}</span>` : ''}
+  ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · แสดงข้อมูลสำรองต่อเนื่อง</div>` : isSynthetic ? '<p class="notice">แสดงข้อมูลตัวอย่างสำรอง ไม่ใช่ทะเบียนทางหลวงจริง</p>' : ''}
  `;
 
  const emptyReadyCardHTML = !PN_ROADNET_READ_ONLY && isLiveDbEmpty && activeTab !== 'import'
@@ -519,9 +515,14 @@ PN_PAGES.highways = ctx => {
       <h2>แผนที่แนวเส้นทางหลวง</h2>
       <p class="sub">${selectedSection ? `ทล. ${hwEsc(selectedSection.routeCode)} ตอน ${hwEsc(selectedSection.sectionCode)} · ${hwEsc(selectedSection.sectionName)} (${hwEsc(selectedSection.kmStartLabel)} – ${hwEsc(selectedSection.kmEndLabel)})` : 'เลือกตอนควบคุมจากตารางเพื่อซูมแนวเส้น'}</p>
      </div>
+     <div class="hw-map-header-actions">
+      <button type="button" class="btn hw-map-focus-icon" data-hw-open-road-manager aria-haspopup="dialog" aria-controls="hw-road-manager" aria-label="จัดการเส้นถนนและพื้นที่ก่อสร้าง" title="จัดการเส้นถนนและพื้นที่ก่อสร้าง"${hs.loading && !hs.loaded ? ' disabled' : ''}>
+       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 18 4-8 5 3m-1 5 1-4L19 8l3 3-6 6zM18 9l3 3"/><circle cx="4" cy="18" r="1"/><circle cx="8" cy="10" r="1"/></svg>
+      </button>
      <button type="button" class="btn hw-map-focus-icon" data-hw-action="focus-map" aria-label="ซูมแนวเส้น" title="ซูมแนวเส้น" ${sections.length ? '' : 'disabled'}>
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/><circle cx="12" cy="12" r="2.5"/></svg>
      </button>
+     </div>
     </div>
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
@@ -1533,11 +1534,10 @@ PN_PAGES.highways = ctx => {
  return header(
   'ทะเบียนทางหลวง',
   'ค้นหาสายทาง ตอนควบคุม บัญชีผิวทาง เขตทาง และแผนที่แนวเส้นทางหลวง',
-  (PN_ROADNET_READ_ONLY ? '' : '<button type="button" class="btn primary" data-hw-action="add-route" data-ref-visible="true">＋ เพิ่มสายทาง</button><button type="button" class="btn" data-hw-action="add-section" data-ref-visible="true">＋ เพิ่มตอนควบคุม</button>') + '<button type="button" class="btn" data-hw-action="refresh">รีเฟรชข้อมูล</button>'
+  PN_ROADNET_READ_ONLY ? '' : '<button type="button" class="btn primary" data-hw-action="add-route" data-ref-visible="true">＋ เพิ่มสายทาง</button><button type="button" class="btn" data-hw-action="add-section" data-ref-visible="true">＋ เพิ่มตอนควบคุม</button><button type="button" class="btn" data-hw-action="refresh" data-ref-visible="true">รีเฟรชข้อมูล</button>'
  )
-  + `<div class="hw-road-manager-entry"><button type="button" class="btn hw-road-manager-trigger" data-hw-open-road-manager aria-haspopup="dialog"${activeTab === 'search' ? ' aria-controls="hw-road-manager"' : ''}${hs.loading && !hs.loaded ? ' disabled' : ''}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20l4-16m10 16L15 4M12 7v2m0 3v2m0 3v2"/></svg>จัดการเส้นถนนและพื้นที่ก่อสร้าง</button></div>`
-  + sourceNoticeHTML
   + tabsHTML
+  + sourceNoticeHTML
   + emptyReadyCardHTML
   + (activeTab === 'import' ? kpiHTML : '')
   + bodyHTML

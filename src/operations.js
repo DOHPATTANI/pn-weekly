@@ -1827,6 +1827,12 @@ function bindHighways(){
  ensureHighwayRegistrySeed();
  if(!highwayState.loaded&&!highwayState.loading&&cloudMode&&navigator.onLine)void loadHighwayRegistry();
 
+ const tabRail=$('.hw-tabs');
+ const currentTab=tabRail?.querySelector('[aria-selected="true"]');
+ if(currentTab && tabRail.scrollWidth>tabRail.clientWidth){
+  const offset=currentTab.getBoundingClientRect().left-tabRail.getBoundingClientRect().left;
+  tabRail.scrollLeft+=offset-(tabRail.clientWidth-currentTab.offsetWidth)/2;
+ }
  $$('[data-hw-tab]').forEach(btn=>btn.onclick=()=>{
   if(btn.disabled||(PN_ROADNET_READ_ONLY&&btn.dataset.hwTab==='import'))return;
   highwayState.tab=btn.dataset.hwTab;
