@@ -606,7 +606,16 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
   if(source.split(marker).length!==2)throw Error('Expected one Roadnet profile marker');
   await fs.writeFile(bundle,source.replace(marker,'const PN_ROADNET_READ_ONLY = true;'));
   console.log('Built Roadnet read-only UI profile (server permissions verified separately).');
- }await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});await fs.cp(path.join(root,'design-preview'),path.join(dist,'design-preview'),{recursive:true});console.log('Built dist: one JavaScript bundle, PWA manifest/icons, 404 fallback; no real contract data');
+ }
+ // Fingerprint the bytes that actually ship (after the Roadnet build profile is applied).
+ const {createHash}=await import('node:crypto');
+ const deployedApp=await fs.readFile(path.join(dist,'app.js'));
+ const appHash=createHash('sha256').update(deployedApp).digest('hex').slice(0,16);
+ const distIndex=path.join(dist,'index.html');
+ const html=await fs.readFile(distIndex,'utf8'), appRef=/src="app\.js\?v=[^"]+"/g;
+ if([...html.matchAll(appRef)].length!==1)throw Error('Expected one versioned app.js entry in dist/index.html');
+ await fs.writeFile(distIndex,html.replace(appRef,()=>`src="app.js?v=${appHash}"`));
+ await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});await fs.cp(path.join(root,'design-preview'),path.join(dist,'design-preview'),{recursive:true});console.log('Built dist: one JavaScript bundle, PWA manifest/icons, 404 fallback; no real contract data');
 }else if(mode==='serve'){
  const{default:http}=await import('node:http');const port=Number(process.env.PORT||4173);const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'};
  const allowed=new Set(['/index.html','/404.html','/manifest.webmanifest','/app.js','/styles.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);
