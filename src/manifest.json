@@ -32,6 +32,7 @@
     "src/highway-map.js",
     "src/pages/highways.js",
     "src/pavement-roadnet-form.js",
+    "src/ledger-review.js",
     "src/pavement-roadnet-dialog.js",
     "src/operations.js",
     "src/registry-dialogs.js"
