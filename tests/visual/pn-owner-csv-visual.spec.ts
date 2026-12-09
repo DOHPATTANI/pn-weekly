@@ -27,10 +27,10 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
   }});
   expect(rt.request().headers().authorization).toBe('Bearer '+secret);
   calls.push(cmd??'');
-  if(cmd==='review')return rt.fulfill({json:{reviewToken:revision?'updated':'first',
+  if(cmd==='review'){expect(rt.request().postDataJSON()).toMatchObject({kind:'row',sectionId:section.id});return rt.fulfill({json:{reviewToken:revision?'updated':'first',
     omittedColumns:[{header:'สถานะ',rowNumbers:[1],availability:'ยังไม่มีช่องกรอกในทะเบียน'}],rows:[
-   {status:'changed',label:'ทล. 0042 กม. 70+000',changes:[{label:'ชื่อตอนควบคุม',before:revision?'ค่าล่าสุด':'ค่าเดิม',after:'จาก CSV'}]}
-  ]}});
+   {status:'changed',label:'ทล. 0042 กม. 70+000',changes:[{label:'ค่าจากบัญชีเขตทาง',before:revision?'ค่าล่าสุด':'ค่าเดิม',after:'จาก CSV'}]}
+  ]}});}
   if(!revision++){expect(rt.request().postDataJSON()).toEqual({reviewToken:'first'});return rt.fulfill({json:{status:'stale'}});}
   expect(rt.request().postDataJSON()).toEqual({reviewToken:'updated'});
   return rt.fulfill({json:{status:'saved',committed:1}});
@@ -44,8 +44,13 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
  await expect(ownerBtn).toBeVisible();
  expect(new URL(page.url()).hash).toBe('');
  await ownerBtn.click();
+ const ownerForm=page.locator('#pn-owner-csv-form');
+ await expect(ownerForm.getByLabel('ชุดข้อมูล').locator('option')).toHaveCount(2);
+ await expect(ownerForm.getByRole('option',{name:'ทะเบียนสายทางและตอนควบคุม'})).toHaveCount(0);
+ await ownerForm.getByLabel('ชุดข้อมูล').selectOption('row');
+ await ownerForm.getByLabel('ตอนควบคุม').selectOption(section.id);
  await page.locator('#pn-owner-csv-form input[type=file]').setInputFiles({
-  name:'fixture.csv',mimeType:'text/csv',buffer:Buffer.from('Road No.,CS No.\n0042,0201')
+  name:'fixture.csv',mimeType:'text/csv',buffer:Buffer.from('เริ่ม,สิ้นสุด,เขตทางซ้าย,เขตทางขวา,สถานะ\n70+000,70+100,8,12,ตัวอย่าง')
  });
  await page.getByRole('button',{name:'ตรวจข้อมูลก่อนนำเข้า',exact:true}).click();
  // Mobile responsive tables prepend each cell's localized column label.
