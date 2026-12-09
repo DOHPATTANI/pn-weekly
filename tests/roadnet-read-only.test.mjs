@@ -160,3 +160,25 @@ test('Roadnet pavement vocabulary and Pattani names are available without existi
  assert.equal(value('ไม่มี','0','2',true),'0 / 2');
  assert.throws(()=>value('','0','',true),/ทั้งสองช่อง/);
 });
+
+test('ROW public CSV preserves total-only and split widths on re-import', async () => {
+ const {buildVisibleHighwaySegmentsCsv, normalizeImportBatch, parseRowCsv} = await import('../src/highway-import.js');
+ const section = {id:'synthetic-section', route_code:'0042', section_code:'0201', km_start_m:69000, km_end_m:71000};
+ const common = {route_code:'0042', section_code:'0201', side:'both', legal_reference:'ประกาศทดสอบ, ปัตตานี'};
+ const csv = buildVisibleHighwaySegmentsCsv([
+  {...common, km_start_m:69759, km_end_m:70000, row_width_m:40},
+  {...common, km_start_m:70000, km_end_m:70100, row_width_left_m:17.5, row_width_right_m:22.5},
+  {...common, km_start_m:70100, km_end_m:70200}
+ ], 'row');
+ const parsed = parseRowCsv(csv);
+ assert.deepEqual(parsed.errors, []);
+ const rows = normalizeImportBatch(parsed, {sections:[section]});
+ assert.equal(rows.length, 3);
+ for (const {errors, normalized:n} of rows) {
+  assert.deepEqual(errors, []);
+  assert.deepEqual([n.route_code, n.section_code, n.legal_reference], ['0042', '0201', common.legal_reference]);
+ }
+ assert.deepEqual(rows.map(({normalized:n}) => [n.row_width_m, n.row_width_left_m, n.row_width_right_m]), [
+  [40, null, null], [null, 17.5, 22.5], [null, null, null]
+ ]);
+});
