@@ -1513,13 +1513,25 @@ function _hwiRowToExportRecord(r) {
  * @param {Array<object>} rows Normalized or DB segment rows.
  * @returns {string} CSV text starting with UTF-8 BOM.
  */
-export function buildSegmentsCsv(rows) {
- const lines = [SEGMENT_EXPORT_COLUMNS.join(',')];
+export function buildSegmentsCsv(rows, columns = SEGMENT_EXPORT_COLUMNS) {
+ const lines = [columns.join(',')];
  for (const r of rows || []) {
   const rec = _hwiRowToExportRecord(r);
-  lines.push(SEGMENT_EXPORT_COLUMNS.map(c => _hwiCsvCell(rec[c])).join(','));
+  lines.push(columns.map(c => _hwiCsvCell(rec[c])).join(','));
  }
  return '\uFEFF' + lines.join('\r\n') + '\r\n';
+}
+
+// Only the displayed fields from published ledger rows; never from import staging.
+export function buildVisibleHighwaySegmentsCsv(rows, kind) {
+ const common = ['route_code', 'section_code', 'km_start', 'km_end', 'length_m', 'side'];
+ if (kind === 'pavement') {
+  return buildSegmentsCsv(rows, [...common, 'survey_year', 'lane', 'surface_type', 'width_m']);
+ }
+ if (kind === 'row') {
+  return buildSegmentsCsv(rows, [...common, 'row_width_left_m', 'row_width_right_m', 'legal_reference']);
+ }
+ throw new TypeError('Unsupported highway ledger export');
 }
 
 /** Build a GeoJSON FeatureCollection from segment rows (rows without geometry get geometry: null).
