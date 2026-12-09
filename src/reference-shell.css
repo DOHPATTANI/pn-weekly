@@ -2029,7 +2029,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   max-width: 100%;
   overflow-wrap: anywhere;
  }
- #app.highways-ui[data-screen="highways"] .hw-filter-grid > .field :is(input,select) {
+ #app.highways-ui[data-screen="highways"] :is(.hw-filter-grid,.hw-list-toolbar) > .field :is(input,select) {
   min-height: 44px;
  }
  #app.highways-ui[data-screen="highways"] :is(.hw-filter-actions,.hw-list-toolbar) .btn {
