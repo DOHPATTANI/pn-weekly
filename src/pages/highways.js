@@ -588,7 +588,32 @@ PN_PAGES.highways = ctx => {
    </section>
   `;
 
-  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
+  const roadManager = `<dialog class="hw-road-manager" id="hw-road-manager" aria-labelledby="hw-road-manager-title" aria-describedby="hw-road-manager-description">
+   <header class="hw-road-manager-head">
+    <div><h2 id="hw-road-manager-title">จัดการเส้นถนนและพื้นที่ก่อสร้าง</h2>
+    <p class="sub" id="hw-road-manager-description">เลือกตอนควบคุม แล้วดูผลการปรับบนแผนที่เดียวกับหน้าทะเบียน</p></div>
+    <button type="button" class="btn" data-hw-manager-close autofocus>ปิด</button>
+   </header>
+   <div class="hw-road-manager-body">
+    <aside class="hw-road-manager-panel" aria-label="รายการและเครื่องมือจัดการ">
+     <label class="field" for="hw-manager-section">ตอนควบคุม</label>
+     <select id="hw-manager-section" ${sections.length ? '' : 'disabled'}>
+      <option value="">เลือกตอนควบคุม</option>
+      ${sections.map(sec => `<option value="${hwEsc(sec.id)}"${selectedSection?.id === sec.id ? ' selected' : ''}>ทล. ${hwEsc(sec.routeCode)} · ${hwEsc(sec.sectionCode)} ${hwEsc(sec.sectionName)}${sec.hasGeometry ? '' : ' (ไม่มีแนวเส้น)'}</option>`).join('')}
+     </select>
+     <p class="sub" data-hw-manager-selection aria-live="polite"></p>
+     ${!PN_ROADNET_READ_ONLY && !isSynthetic ? `<div class="actions hw-road-manager-actions" role="group" aria-label="จัดการตอนควบคุม">
+      <button type="button" class="btn" data-hw-manager-existing="add">เพิ่มตอนควบคุม</button>
+      <button type="button" class="btn" data-hw-manager-existing="edit" disabled>แก้ไขตอนควบคุม</button>
+      <button type="button" class="btn" data-hw-manager-existing="active" disabled>ปิดใช้งานตอนควบคุม</button>
+     </div>` : ''}
+     <div data-hw-manager-tools></div>
+     <a class="btn hw-road-manager-contracts" href="${hwEsc(viewToPath('projects'))}">เปิดทะเบียนสัญญา</a>
+    </aside>
+    <div class="hw-road-manager-map" data-hw-manager-map></div>
+   </div>
+  </dialog>`;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>` + roadManager;
  };
 
  const renderRoutesTab = () => `
@@ -1508,6 +1533,7 @@ PN_PAGES.highways = ctx => {
   'ค้นหาสายทาง ตอนควบคุม บัญชีผิวทาง เขตทาง และแผนที่แนวเส้นทางหลวง',
   (PN_ROADNET_READ_ONLY ? '' : '<button type="button" class="btn primary" data-hw-action="add-route" data-ref-visible="true">＋ เพิ่มสายทาง</button><button type="button" class="btn" data-hw-action="add-section" data-ref-visible="true">＋ เพิ่มตอนควบคุม</button>') + '<button type="button" class="btn" data-hw-action="refresh">รีเฟรชข้อมูล</button>'
  )
+  + `<div class="hw-road-manager-entry"><button type="button" class="btn hw-road-manager-trigger" data-hw-open-road-manager aria-haspopup="dialog"${activeTab === 'search' ? ' aria-controls="hw-road-manager"' : ''}${hs.loading && !hs.loaded ? ' disabled' : ''}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20l4-16m10 16L15 4M12 7v2m0 3v2m0 3v2"/></svg>จัดการเส้นถนนและพื้นที่ก่อสร้าง</button></div>`
   + sourceNoticeHTML
   + tabsHTML
   + emptyReadyCardHTML
