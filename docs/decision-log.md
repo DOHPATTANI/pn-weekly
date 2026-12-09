@@ -539,6 +539,16 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 **Rollback**
 - Revert changes in `src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css` and regenerate runtime bundles via `node tools.mjs source`. No data migration or workspace rollback required.
 
+
+### 2026-12-09 · PN Weekly highway map styling preview
+- Reconcile the route-style controls from #21 against the released A/B reference without changing saved data or routing. Show color, width and border on the selected reference; the separate “แยกสีทุกสาย” switch uses deterministic non-repeated colors from the loaded registry. Existing line styles are unchanged before interaction.
+- Preview state lives in the current page session only. No control-section update, geometry save, provider request, or new authorization. The controls apply only to the registry reference map; widths here are display pixels, not road/right-of-way measurements.
+- Verification: targeted highway-rule tests and existing responsive map visual evidence extended to assert stroke and border; revert this feature commit for rollback.
+
+### 2026-12-09 · PN Weekly construction footprint overlay
+- Reconcile #22 on current main without affecting existing A/B reference. Operator-visible switch overlays only full existing control-section geometry for currently selected budget scope; partial/ambiguous/unlinked projects are counted but not guessed. Cards and marker are map-only presentation, not flood/closure reports or writes.
+- Change only the map rules, map controller and registry view; rollback by reverting the feature commit. Verify scope, no projection mutation, mobile overflow, marker/card and outline in focused tests; simulator evidence is not a live provider check.
+
 ### 2026-12-09 · PN Weekly editing sandbox on one chosen reference
 - Keep existing read-only A/B view. Add a separate preview-only navigator/edit panel for active online registered LineStrings: use same selected-section clipping, keep manual point edits in scoped undo/redo history, and clean overlays on tab/selection changes. No side or chainage claims, new route/network computation, cross-road linking, nor database writes.
 - Longdo v3 documented draggable marker/OverlayDrop plus map-crosshair keyboard fallback. Keep one draggable interior marker to avoid rendering hundreds of markers; original endpoints and registry geometry remain immutable. Pilot with simulated browser controls at 3 widths and verify real Longdo before release; reverting this preview commit is the rollback.
