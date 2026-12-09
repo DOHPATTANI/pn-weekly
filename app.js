@@ -1600,7 +1600,7 @@ PN_PAGES.dashboard = ctx => {
  const layout = dashboardLayoutPreset();
  const totalCount = m.metrics.total || 0;
  const spark = values => values.length > 1
-  ? `<span class="spark" aria-hidden="true">${miniSparklineSVG(values, 'currentColor')}</span><span class="trend-caption">${values.length} รอบรายงานล่าสุด</span>`
+  ? `<span class="spark" aria-hidden="true">${miniSparklineSVG(values, 'currentColor')}</span><span class="trend-caption">แนวโน้ม ${values.length} รอบรายงานล่าสุด</span>`
   : '<span class="trend-caption">ยังไม่มีแนวโน้มรายสัปดาห์</span>';
  const metric = ({tone, action, icon, label, value, unit='', detail, visual='', link}) =>
   `<button type="button" class="dash-v25-kpi-card v282-kpi dash-exec-kpi ${tone}" ${action}><div class="v282-kpi-copy kpi-copy">
