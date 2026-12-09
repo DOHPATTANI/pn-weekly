@@ -1662,7 +1662,9 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   gap: 8px;
  }
  #app.highways-ui[data-screen="highways"] .operational-dock.ref-top-action-strip > :is(button,details) {
+  flex: 0 0 auto;
   min-width: 0;
+  white-space: nowrap;
  }
  #app.highways-ui[data-screen="weekly"] .operational-dock {
   position: sticky !important;
