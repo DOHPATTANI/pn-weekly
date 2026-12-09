@@ -68,3 +68,86 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  expect(errors).toEqual([]);
 });
+
+test('owner fills the same registered pavement and ROW segments, stale rechecks, explicit clear',async({page},info)=>{
+ const sizes:Record<string,number>={'desktop-reference':1440,'tablet-768':768,'mobile-390':375};
+ const width=sizes[info.project.name]??375;await page.setViewportSize({width,height:900});
+ const secret='N'.repeat(43);
+ const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;');
+ const seg={section_id:section.id,km_start_m:70000,km_end_m:70100,side:'both',is_active:true};
+ const pSeg={...seg,id:'pn-p',survey_year:2569,lane:'all',surface_type:'AC',width_m:11.25};
+ const rSeg={...seg,id:'pn-r',row_width_left_m:8,row_width_right_m:12};
+ const pavement:Record<string,{label:string,kind:string,value:string|number|null}>={
+  lanes_left:{label:'ช่องซ้าย',kind:'int',value:1},median_type:{label:'ชนิดเกาะกลาง',kind:'text',value:'ก่อนล้าง'},
+  width_m:{label:'ความกว้างผิวทาง',kind:'positive',value:11.25},
+ };
+ const row:typeof pavement={source_status:{label:'สถานะต้นฉบับ',kind:'text',value:null}};
+ let reviews=0,firstStale=true;const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ let plan:{token:string,kind:'pavement'|'row',patch:Record<string,string|null>}|null=null;
+ await page.route('**/*',async rt=>{
+  const u=new URL(rt.request().url()),cmd=u.pathname.split('/').at(-1);
+  if(['127.0.0.1','localhost'].includes(u.hostname)){
+   if(u.pathname.endsWith('/app.js'))return rt.fulfill({body:source,contentType:'text/javascript'});
+   return rt.continue();
+  }
+  if(u.host!=='iiuearxdsbilcpsfzhyp.supabase.co')return rt.abort();
+  if(cmd==='pn2_load_screen')return rt.fulfill({json:state});
+  if(cmd==='pn2_highway_list_registry')return rt.fulfill({json:{routes:[route],sections:[section],audit:[]}});
+  if(cmd==='pn2_highway_list_segments')return rt.fulfill({json:{segments:rt.request().postDataJSON().requested_kind==='row'?[rSeg]:[pSeg]}});
+  if(!u.pathname.includes('/pn-owner-csv-intake/'))return rt.fulfill({status:404,json:{}});
+  if(rt.request().method()==='OPTIONS')return rt.fulfill({status:204,headers:{
+   'access-control-allow-origin':'*','access-control-allow-methods':'POST','access-control-allow-headers':'authorization,content-type'
+  }});
+  expect(rt.request().headers().authorization).toBe('Bearer '+secret);
+  const req=rt.request().postDataJSON();
+  if(cmd==='review'){
+   expect(req.kind).toBe('manual');
+   expect(req.sectionId).toBe(section.id);
+   expect(req.segmentId).toBe(req.dataset==='row'?'pn-r':'pn-p');
+   const fields=req.dataset==='row'?row:pavement;
+   const manualRecord={segmentId:req.segmentId,kmStartM:70000,kmEndM:70100,side:'both',values:fields};
+   if(req.action==='load')return rt.fulfill({json:{rows:[],reviewToken:null,manualRecord}});
+   expect(req.patch).toEqual(req.dataset==='row'?{source_status:'ตัวอย่างใหม่'}:{lanes_left:'2',median_type:null});
+   plan={token:'fixture-'+(++reviews),kind:req.dataset,patch:req.patch};
+   const changes=Object.entries(plan.patch).map(([k,after])=>({label:fields[k].label,before:fields[k].value,after}));
+   return rt.fulfill({json:{rows:[{status:'changed',label:'ช่วงทดสอบ',changes}],reviewToken:plan.token,manualRecord}});
+  }
+  expect(req).toEqual({reviewToken:plan?.token});
+  if(plan?.kind==='pavement'&&firstStale){firstStale=false;pavement.lanes_left.value=3;return rt.fulfill({json:{status:'stale'}});}
+  if(plan)for(const [k,v] of Object.entries(plan.patch))(plan.kind==='row'?row:pavement)[k].value=v;
+  return rt.fulfill({json:{status:'saved',committed:1}});
+ });
+ await page.goto('/highways');
+ await expect(page.getByRole('heading',{name:'ทะเบียนทางหลวง',exact:true})).toBeVisible();
+ await expect(page.locator('[data-pn-owner-manual]')).toHaveCount(0);
+ await page.goto('about:blank');await page.goto('/highways#pn-import='+secret);
+ await page.getByRole('button',{name:'กรอกข้อมูลช่วงทาง',exact:true}).click();
+ const form=page.locator('#pn-owner-manual-form');
+ await form.getByLabel('ตอนควบคุม',{exact:true}).selectOption(section.id);
+ await form.getByLabel('ช่วงทาง',{exact:true}).selectOption('pn-p');
+ await expect(form.getByLabel('ช่องซ้าย',{exact:true})).toHaveValue('1');
+ await form.getByLabel('ช่องซ้าย',{exact:true}).fill('2');
+ await form.getByRole('button',{name:'ล้างค่า ชนิดเกาะกลาง',exact:true}).click();
+ await expect(form.getByLabel('ชนิดเกาะกลาง',{exact:true})).toBeDisabled();
+ await form.getByRole('button',{name:'ตรวจค่าที่แก้',exact:true}).click();
+ const approve=form.getByRole('button',{name:'ยืนยันและบันทึก',exact:true});
+ await approve.click();
+ await expect(form.getByRole('alert').filter({hasText:'ข้อมูลในทะเบียนเปลี่ยน'})).toBeVisible();
+ await expect(form.getByRole('table',{name:'เปรียบเทียบค่าที่แก้'}).getByRole('cell',{name:/^(?:ค่าเดิม )?3$/})).toBeVisible();
+ await info.attach('manual-reconfirm-'+width,{body:await page.screenshot(),contentType:'image/png'});
+ await approve.click();
+ await expect(form.getByLabel('ช่องซ้าย',{exact:true})).toHaveValue('2');
+ await expect(form.getByLabel('ชนิดเกาะกลาง',{exact:true})).toHaveValue('');
+ await expect(form.getByLabel('ความกว้างผิวทาง',{exact:true})).toHaveValue('11.25');
+ await expect(form.getByRole('status').filter({hasText:'บันทึกข้อมูลช่วงทางแล้ว'})).toBeVisible();
+ await form.getByLabel('ชุดข้อมูล',{exact:true}).selectOption('row');
+ await form.getByLabel('ช่วงทาง',{exact:true}).selectOption('pn-r');
+ await form.getByLabel('สถานะต้นฉบับ',{exact:true}).fill('ตัวอย่างใหม่');
+ await form.getByRole('button',{name:'ตรวจค่าที่แก้',exact:true}).click();
+ await approve.click();
+ await expect(form.getByRole('status').filter({hasText:'บันทึกข้อมูลช่วงทางแล้ว'})).toBeVisible();
+ await expect(form.getByLabel('สถานะต้นฉบับ',{exact:true})).toHaveValue('ตัวอย่างใหม่');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+ await info.attach('manual-row-saved-'+width,{body:await page.screenshot(),contentType:'image/png'});
+ expect(errors).toEqual([]);
+});
