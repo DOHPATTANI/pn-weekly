@@ -250,6 +250,86 @@ export function summarizeLaneSurfaces(seg){ensureLaneSurfaces(seg);const all=[..
 export const highwayLedgerKey=(routeNumber,controlSection)=>assetRouteKey(routeNumber,controlSection);
 export function inferSegmentDirectionSide(segments=[]){const tokens=segments.map(s=>String(s?.direction||'').trim().toUpperCase()).filter(Boolean);if(!tokens.length)return 'ซ้ายทาง';const hasBoth=tokens.some(d=>d.includes('LT+RT')||d.includes('BOTH')||d.includes('ทั้งสอง'));const hasLeft=tokens.some(d=>d==='LT'||d.startsWith('LT.')||d.includes('ซ้าย'));const hasRight=tokens.some(d=>d==='RT'||d.startsWith('RT.')||d.includes('ขวา'));if(hasBoth||(hasLeft&&hasRight))return 'ทั้งสองฝั่ง';if(hasRight&&!hasLeft)return 'ขวาทาง';return 'ซ้ายทาง';}
 export function resolveAssetSurfaceSegments(state,asset,rows=[]){const key=asset?highwayLedgerKey(asset.routeNumber,asset.controlSection):'';const saved=key&&state?.settings?.surfaceLedgers?.[key];if(Array.isArray(saved)&&saved.length)return saved.map(x=>ensureLaneSurfaces(clone(x)));const validNums=[];let textHint='';for(const r of rows){textHint+=' '+(r.title||'');for(const s of r.segments||[]){const a=kmMetres(s.kmStart),b=kmMetres(s.kmEnd);if(a!==null&&b!==null){validNums.push(a/1000,b/1000);}}}const minKm=validNums.length?Math.min(...validNums):0;const maxKmRaw=validNums.length?Math.max(...validNums):1;const maxKm=maxKmRaw>minKm?maxKmRaw:+(minKm+1).toFixed(3);const len=+(maxKm-minKm).toFixed(3);const surface=normalizeSurfaceToken(textHint);return [ensureLaneSurfaces({startStr:fmtKmPlus(minKm),endStr:fmtKmPlus(maxKm),startKm:minKm,endKm:maxKm,length:len,eq2Lane:+(len*2).toFixed(3),lanes:4,leftLanes:2,rightLanes:2,medianType:'เกาะกลางแบบดินถมยกขึ้น',medianWidth:'1.6',eqLeft:0,eqRight:0,mission:'ทางบำรุง',roadClass:'ทางหลัก',roadFeature:'ทางหลัก',surface,tambon:'-',amphoe:'-',province:state?.settings?.p301?.division?.replace('แขวงทางหลวง','')||'ปัตตานี',note:asset?.sectionName||''})];}
+// Projection for the existing Asset diagram. This never edits either ledger.
+export function selectAssetDiagramPavement(context, highwayState, manual = []) {
+ const known = value => value != null && value !== '' && value !== '-';
+ const num = value => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '')
+  && known(value) && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+ const count = value => { const n = num(value); return Number.isInteger(n) && n <= 32 ? n : null; };
+ const exact = (km, metres) => Number.isFinite(km) && Math.abs(km * 1000 - metres) < 0.000001;
+ const canonical = context?.matched && context.sectionId && !highwayState?.isSyntheticFallback
+  ? (highwayState?.pavementSegments || []).filter(row =>
+   String(row.sectionId ?? row.section_id ?? '') === String(context.sectionId)
+   && row.isActive !== false && row.is_active !== false && !row.isReadOnlySample
+   && (row.sourceSystem ?? row.source_system) !== 'synthetic_phase2_sample')
+  : [];
+ const groups = new Map();
+ for (const row of canonical) {
+  const start = num(row.kmStartM ?? row.km_start_m), end = num(row.kmEndM ?? row.km_end_m);
+  if (start === null || end === null || end <= start
+      || (context.section?.kmStartM != null && start < context.section.kmStartM)
+      || (context.section?.kmEndM != null && end > context.section.kmEndM)) continue;
+  const key = `${start}:${end}`;
+  const year = num(row.surveyYear ?? row.survey_year) ?? 0;
+  const old = groups.get(key);
+  if (!old || year > old.year) groups.set(key, { start, end, year, rows: [row] });
+  else if (year === old.year) old.rows.push(row);
+ }
+ const spans = Array.from(groups.values()).sort((a, b) => a.start - b.start || a.end - b.end);
+ const records = spans.map(({ start, end, rows }) => {
+  const fallback = manual.filter(m => exact(m.startKm, start) && exact(m.endKm, end));
+  const old = fallback.length === 1 ? fallback[0] : null;
+  const read = (...keys) => {
+   const values = [...new Set(rows.map(r => keys.map(k => r[k]).find(known)).filter(known))];
+   return values.length === 1 ? values[0] : null;
+  };
+  const left = count(read('lanesLeft', 'lanes_left'));
+  const right = count(read('lanesRight', 'lanes_right'));
+  const total = count(read('lanesTotal', 'lanes_total'));
+  const leftLanes = left ?? count(old?.leftLanes);
+  const rightLanes = right ?? count(old?.rightLanes);
+  const combined = leftLanes !== null && rightLanes !== null ? leftLanes + rightLanes : null;
+  const matchesLaneCount = combined !== null && combined > 0 && (total === null || total === combined);
+  const roadType = read('roadType', 'road_type') ?? old?.roadClass ?? '';
+  const surfaceType = read('surfaceType', 'surface_type');
+  const widths = Object.fromEntries(['both','left','right'].map(side => {
+   const entries = rows.filter(row => row.side === side);
+   return [side, entries.length === 1 ? num(entries[0].widthM ?? entries[0].width_m) : null];
+  }));
+  const formatKm = km => {
+   const whole = Math.floor(km / 1000);
+   const rest = new Intl.NumberFormat('en', { minimumIntegerDigits: 3, maximumFractionDigits: 6, useGrouping: false }).format(km - whole * 1000);
+   return `${whole}+${rest}`;
+  };
+  const explicitSurfaces = (value, n) => Array.isArray(value) && value.length === n && value.every(known) ? value : [];
+  return {
+   source: old ? 'registry+asset' : 'registry',
+   withLaneCounts: matchesLaneCount,
+   startKm: start / 1000, endKm: end / 1000, startStr: formatKm(start), endStr: formatKm(end),
+   length: (end - start) / 1000, eq2Lane: old?.eq2Lane ?? null,
+   lanes: total ?? combined, leftLanes: matchesLaneCount ? leftLanes : null, rightLanes: matchesLaneCount ? rightLanes : null,
+   widthM: widths.both, widthLeftM: widths.left, widthRightM: widths.right, medianType: read('medianType', 'median_type') ?? old?.medianType ?? '',
+   medianWidth: num(read('medianWidthM', 'median_width_m')) ?? num(old?.medianWidth),
+   roadClass: roadType, roadFeature: read('roadForm', 'road_form') ?? old?.roadFeature ?? '',
+   surface: surfaceType ?? old?.surface ?? '',
+   leftLaneSurfaces: explicitSurfaces(read('leftLaneSurfaces', 'left_lane_surfaces') ?? old?.leftLaneSurfaces, leftLanes),
+   rightLaneSurfaces: explicitSurfaces(read('rightLaneSurfaces', 'right_lane_surfaces') ?? old?.rightLaneSurfaces, rightLanes),
+   tambon: read('tambon', 'subdistrict_name') ?? old?.tambon ?? '',
+   amphoe: read('amphoe', 'district_name') ?? old?.amphoe ?? '',
+   province: read('province', 'province_name') ?? old?.province ?? '',
+   note: ''
+  };
+ });
+ // Keep locally recorded rows which do not intersect official spans; never stretch one through an official range.
+ for (const raw of manual) {
+  if (!Number.isFinite(raw?.startKm) || !Number.isFinite(raw?.endKm) || raw.endKm <= raw.startKm) continue;
+  if (spans.some(s => raw.startKm * 1000 < s.end && raw.endKm * 1000 > s.start)) continue;
+  const leftLanes = count(raw.leftLanes), rightLanes = count(raw.rightLanes);
+  records.push({ ...raw, source: 'asset', withLaneCounts: leftLanes !== null && rightLanes !== null && leftLanes + rightLanes > 0 });
+ }
+ return records.sort((a, b) => a.startKm - b.startKm || a.endKm - b.endKm);
+}
+
 function parseSimpleCSVLine(line){const res=[];let cur='',inQ=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}else if(ch===','&&!inQ){res.push(cur.trim());cur='';}else cur+=ch;}res.push(cur.trim());return res;}
 export function parseRoadNetCSV(text){const lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());if(lines.length<2)throw Error('ไฟล์ CSV ไม่มีแถวข้อมูล');const headers=parseSimpleCSVLine(lines[0]).map(h=>h.replace(/^\uFEFF/,'').trim());const idx=name=>headers.findIndex(h=>h===name);const iStart=idx('เริ่ม'),iEnd=idx('สิ้นสุด');if(iStart<0||iEnd<0)throw Error('ไม่พบคอลัมน์ "เริ่ม" หรือ "สิ้นสุด" ในไฟล์ RoadNet CSV');const segs=[];let routeNumber='',controlSection='',sectionName='';for(let i=1;i<lines.length;i++){const cols=parseSimpleCSVLine(lines[i]);if(!cols[iStart])continue;const startKm=parseKmText(cols[iStart]),endKm=parseKmText(cols[iEnd]);const rawLen=parseFloat(cols[idx('ระยะทาง (กม.)')]);const len=Number.isFinite(rawLen)?+rawLen.toFixed(3):Math.max(0,+(endKm-startKm).toFixed(3));const lanes=parseInt(cols[idx('ช่อง')],10)||4;const lLanes=idx('ช่องซ้าย')>=0&&cols[idx('ช่องซ้าย')]!==''?(parseInt(cols[idx('ช่องซ้าย')],10)||0):Math.ceil(lanes/2);const rLanes=idx('ช่องขวา')>=0&&cols[idx('ช่องขวา')]!==''?(parseInt(cols[idx('ช่องขวา')],10)||0):Math.floor(lanes/2);const rawEq2=parseFloat(cols[idx('ระยะทางต่อ 2 ช่องจราจร (กม.)')]);if(!routeNumber&&idx('หมายเลขทางหลวง')>=0)routeNumber=cols[idx('หมายเลขทางหลวง')]||'';if(!controlSection&&idx('ตอนควบคุม')>=0)controlSection=cols[idx('ตอนควบคุม')]||'';if(!sectionName&&idx('ชื่อตอน')>=0)sectionName=cols[idx('ชื่อตอน')]||'';segs.push(ensureLaneSurfaces({startStr:cols[iStart],endStr:cols[iEnd],startKm,endKm,length:len,eq2Lane:Number.isFinite(rawEq2)?+rawEq2.toFixed(3):+(len*(lanes/2)).toFixed(3),lanes:lLanes+rLanes||lanes,leftLanes:lLanes,rightLanes:rLanes,medianType:cols[idx('ประเภทฉนวนกั้นกลาง')]||'ไม่มีเกาะกลาง',medianWidth:cols[idx('ความกว้างฉนวนกั้นกลาง')]||'-',mission:cols[idx('ภารกิจ')]||'ทางบำรุง',roadClass:cols[idx('ประเภททาง')]||'ทางหลัก',roadFeature:cols[idx('ลักษณะทาง')]||'ทางหลัก',surface:cols[idx('ผิว')]||'AC.',tambon:cols[idx('ตำบล')]||'-',amphoe:cols[idx('อำเภอ')]||'-',province:cols[idx('จังหวัด')]||'ปัตตานี',note:cols[idx('หมายเหตุ')]&&cols[idx('หมายเหตุ')]!=='-'?cols[idx('หมายเหตุ')]:''}));}if(!segs.length)throw Error('ไม่พบข้อมูลช่วงทางในไฟล์ CSV');const minKm=Math.min(...segs.map(x=>x.startKm)),maxKm=Math.max(...segs.map(x=>x.endKm));return {segments:segs,minKm,maxKm,totalLength:segs.reduce((s,x)=>s+x.length,0),maxLanes:Math.max(...segs.map(x=>x.lanes)),routeNumber,controlSection,sectionName};}
 const ASSET_HISTORY_COLUMNS=['ครั้งที่','วัน เดือน ปี','รายการ','จำนวนเงิน','หมายเหตุ'];

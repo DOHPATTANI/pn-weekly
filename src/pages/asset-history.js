@@ -45,28 +45,41 @@ PN_PAGES.assetHistory = ctx => {
  const currentPage = Math.min(getPage(), maxPages);
  setPage(currentPage);
 
- // Road surface segments from saved Supabase/local ledger OR real dynamic baseline from asset contracts
- const allSegs = resolveAssetSurfaceSegments(state, activeAsset, withSide);
- const mainSegs = allSegs.filter(x => x.roadClass === 'ทางหลัก' || !x.roadClass).sort((a, b) => a.startKm - b.startKm);
- const frontageSegs = allSegs.filter(x => x.roadClass === 'ทางขนาน' || x.roadFeature === 'ทางขนาน').sort((a, b) => a.startKm - b.startKm);
- const uturnSegs = allSegs.filter(x => x.roadClass === 'ทางอื่นๆ' || (x.roadFeature || '').includes('U-turn')).sort((a, b) => a.startKm - b.startKm);
+ // The registry is the first source; exact Asset spans can supplement its missing fields.
+ const ledgerKey = activeAsset ? highwayLedgerKey(activeAsset.routeNumber, activeAsset.controlSection) : '';
+ const manual = state?.settings?.surfaceLedgers?.[ledgerKey];
+ const allSegs = selectAssetDiagramPavement(activeAsset?.controlSection ? hwContext : null, highwayState, Array.isArray(manual) ? manual : []);
+ const diagramSegs = allSegs.filter((s, i, list) => s.withLaneCounts && !list.some((other, j) =>
+  j !== i && other.withLaneCounts && s.startKm < other.endKm && s.endKm > other.startKm
+  && (!s.roadClass || s.roadClass === 'ทางหลัก') && (!other.roadClass || other.roadClass === 'ทางหลัก')));
+ const sourceLabel = seg => seg.source === 'registry' ? 'ทะเบียนทางหลวง' : seg.source === 'asset' ? 'บัญชี Asset' : 'ทะเบียนทางหลวง + บัญชี Asset';
+ const metres = value => value == null || value === '' || value === '-' ? 'ไม่ระบุ' : value + ' ม.';
+ const widthLabel = seg => [
+  seg.widthM == null ? '' : 'รวม ' + metres(seg.widthM),
+  seg.widthLeftM == null ? '' : 'ซ้าย ' + metres(seg.widthLeftM),
+  seg.widthRightM == null ? '' : 'ขวา ' + metres(seg.widthRightM)
+ ].filter(Boolean).join(' / ') || 'ไม่ระบุ';
+ const mainSegs = diagramSegs.filter(x => x.roadClass === 'ทางหลัก' || !x.roadClass).sort((a, b) => a.startKm - b.startKm);
+ const frontageSegs = diagramSegs.filter(x => x.roadClass === 'ทางขนาน' || x.roadFeature === 'ทางขนาน').sort((a, b) => a.startKm - b.startKm);
+ const uturnSegs = diagramSegs.filter(x => x.roadClass === 'ทางอื่นๆ' || (x.roadFeature || '').includes('U-turn')).sort((a, b) => a.startKm - b.startKm);
 
- const minKm = allSegs.length ? Math.min(...allSegs.map(x => Number(x.startKm) || 0)) : 0;
- const maxKmRaw = allSegs.length ? Math.max(...allSegs.map(x => Number(x.endKm) || 0)) : 1;
+ const minKm = hwContext?.section?.kmStartM != null ? hwContext.section.kmStartM / 1000 : allSegs.length ? Math.min(...allSegs.map(x => x.startKm)) : 0;
+ const maxKmRaw = hwContext?.section?.kmEndM != null ? hwContext.section.kmEndM / 1000 : allSegs.length ? Math.max(...allSegs.map(x => x.endKm)) : 1;
  const maxKm = maxKmRaw > minKm ? maxKmRaw : +(minKm + 1).toFixed(3);
  const span = Math.max(0.5, maxKm - minKm);
  const totalLen = allSegs.reduce((s, x) => s + (Number(x.length) || 0), 0);
  const mainLen = mainSegs.reduce((s, x) => s + (Number(x.length) || 0), 0);
- const totalEq2 = allSegs.reduce((s, x) => s + (Number(x.eq2Lane) || 0), 0);
+ const totalEq2 = allSegs.length && allSegs.every(x => x.eq2Lane != null && x.eq2Lane !== '')
+  ? allSegs.reduce((s, x) => s + (Number(x.eq2Lane) || 0), 0) : null;
  const leftProjectsCount = sideFiltered.filter(c => c.side === 'ซ้ายทาง' || c.side === 'ทั้งสองฝั่ง').length;
  const rightProjectsCount = sideFiltered.filter(c => c.side === 'ขวาทาง' || c.side === 'ทั้งสองฝั่ง').length;
 
- const surfSummary = {};
+ const surfSummary = Object.create(null);
  allSegs.forEach(x => {
-  const k = summarizeLaneSurfaces(x);
+  const k = x.surface || 'ไม่ระบุผิวทาง';
   surfSummary[k] = (surfSummary[k] || 0) + (Number(x.length) || 0);
  });
- const surfBadges = Object.entries(surfSummary).map(([sf, km]) => `${sf} ${km.toFixed(2)} กม.`).join(' · ') || 'AC. 0.00 กม.';
+ const surfBadges = Object.entries(surfSummary).map(([sf, km]) => `${sf} ${km.toFixed(2)} กม.`).join(' · ') || 'ไม่มีข้อมูลผิวทาง';
 
  const renderEngineeringHighwayCard = () => {
   if (!activeAsset) {
@@ -83,8 +96,8 @@ PN_PAGES.assetHistory = ctx => {
 
   const hasLeftFrontage = frontageSegs.some(f => Number(f.leftLanes) > 0);
   const hasRightFrontage = frontageSegs.some(f => Number(f.rightLanes) > 0);
-  const maxLeftLanes = Math.max(...mainSegs.map(x => Number(x.leftLanes) || 0), 2);
-  const maxRightLanes = Math.max(...mainSegs.map(x => Number(x.rightLanes) || 0), 2);
+  const maxLeftLanes = Math.max(...mainSegs.map(x => Number(x.leftLanes) || 0), 0);
+  const maxRightLanes = Math.max(...mainSegs.map(x => Number(x.rightLanes) || 0), 0);
   const lanePx = 19;
   const shoulderPx = 8;
   const medianMaxH = 12;
@@ -110,8 +123,8 @@ PN_PAGES.assetHistory = ctx => {
   const uniqueYears = [...new Set(sideFiltered.map(r => String(r.year)).filter(Boolean))].sort((a, b) => Number(b) - Number(a));
   const yearColors = Object.fromEntries(uniqueYears.map((y, i) => [y, paletteList[i % paletteList.length]]));
 
-  const medianHeight = type => (String(type || '').includes('ไม่มี') ? 2 : 12);
-  const segGeom = (mainSegs.length ? mainSegs : allSegs).map(seg => {
+  const medianHeight = type => !type ? 0 : String(type).includes('ไม่มี') ? 2 : 12;
+  const segGeom = mainSegs.map(seg => {
    const x1 = xAt(seg.startKm);
    const x2 = xAt(seg.endKm);
    const medH = medianHeight(seg.medianType);
@@ -134,10 +147,14 @@ PN_PAGES.assetHistory = ctx => {
    };
   });
 
-  const topOuterPts = [], botOuterPts = [], topLanePts = [], botLanePts = [];
+  const roadGroups = [];
   let transitionSvg = '';
   segGeom.forEach((g, i) => {
-   const prev = segGeom[i - 1], next = segGeom[i + 1];
+   const before = segGeom[i - 1], after = segGeom[i + 1];
+   const prev = before?.endKm === g.startKm ? before : null;
+   const next = after?.startKm === g.endKm ? after : null;
+   if (!prev) roadGroups.push({ topOuterPts: [], botOuterPts: [], topLanePts: [], botLanePts: [] });
+   const { topOuterPts, botOuterPts, topLanePts, botLanePts } = roadGroups.at(-1);
    const isExpandingIn = prev && (g.lanes > prev.lanes || g.medH > prev.medH);
    const isReducingIn = prev && (g.lanes < prev.lanes || g.medH < prev.medH);
    const taperIn = (isExpandingIn || isReducingIn) ? Math.min(isReducingIn ? 28 : 22, g.w * 0.42, prev.w * 0.42) : 0;
@@ -174,10 +191,10 @@ PN_PAGES.assetHistory = ctx => {
 
   const ptsToPoly = (topArr, botArr) => [...topArr, ...botArr.slice().reverse()].map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ') + ' Z';
   const ptsToLine = arr => arr.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-  const outerRoadPath = segGeom.length ? ptsToPoly(topOuterPts, botOuterPts) : '';
-  const travelLanesPath = segGeom.length ? ptsToPoly(topLanePts, botLanePts) : '';
-  const topEdgeLine = segGeom.length ? ptsToLine(topLanePts) : '';
-  const botEdgeLine = segGeom.length ? ptsToLine(botLanePts) : '';
+  const outerRoadPath = roadGroups.map(g => ptsToPoly(g.topOuterPts, g.botOuterPts)).join(' ');
+  const travelLanesPath = roadGroups.map(g => ptsToPoly(g.topLanePts, g.botLanePts)).join(' ');
+  const topEdgeLine = roadGroups.map(g => ptsToLine(g.topLanePts)).join(' ');
+  const botEdgeLine = roadGroups.map(g => ptsToLine(g.botLanePts)).join(' ');
 
   // KM Stones & 100m Ruler
   let rulerSvg = '';
@@ -250,7 +267,7 @@ PN_PAGES.assetHistory = ctx => {
     mediansSvg += `<g><rect x="${g.x1}" y="${mY}" width="${g.w}" height="${g.medH}" fill="#334155"/><line x1="${g.x1}" y1="${centerY - 2}" x2="${g.x2}" y2="${centerY - 2}" stroke="#e2e8f0" stroke-width="1.6"/><line x1="${g.x1}" y1="${centerY + 2}" x2="${g.x2}" y2="${centerY + 2}" stroke="#e2e8f0" stroke-width="1.6"/><line x1="${g.x1}" y1="${centerY}" x2="${g.x2}" y2="${centerY}" stroke="#94a3b8" stroke-width="4.5" stroke-dasharray="2 10"/><line x1="${g.x1}" y1="${centerY}" x2="${g.x2}" y2="${centerY}" stroke="#facc15" stroke-width="1.5" stroke-dasharray="2 22"/></g>`;
    } else if (mt.includes('สี')) {
     mediansSvg += `<g><rect x="${g.x1}" y="${mY}" width="${g.w}" height="${g.medH}" fill="url(#paintedMedianHatch)"/><line x1="${g.x1}" y1="${mY}" x2="${g.x2}" y2="${mY}" stroke="#facc15" stroke-width="1.4"/><line x1="${g.x1}" y1="${mY + g.medH}" x2="${g.x2}" y2="${mY + g.medH}" stroke="#facc15" stroke-width="1.4"/></g>`;
-   } else {
+   } else if (mt.includes('ไม่มี')) {
     const noPassL = (prev && prev.medH > 2) ? Math.min(28, g.w * 0.2) : 0;
     const noPassR = (next && next.medH > 2) ? Math.min(28, g.w * 0.2) : 0;
     mediansSvg += `<line x1="${g.x1 + noPassL}" y1="${centerY}" x2="${g.x2 - noPassR}" y2="${centerY}" stroke="#facc15" stroke-width="1.8" stroke-dasharray="10 7"/>`;
@@ -271,7 +288,7 @@ PN_PAGES.assetHistory = ctx => {
    frontageSvg += `<polygon pointer-events="none" points="${minFx - rampW},${mainEdgeY} ${minFx},${isLeft ? fY : fY + fH} ${minFx},${isLeft ? fY + fH : fY} ${minFx - 4},${mainEdgeY}" fill="#374151" stroke="#f8fafc" stroke-width="1"/><polygon pointer-events="none" points="${maxFx},${isLeft ? fY : fY + fH} ${maxFx + rampW},${mainEdgeY} ${maxFx + 4},${mainEdgeY} ${maxFx},${isLeft ? fY : fY + fH}" fill="#374151" stroke="#f8fafc" stroke-width="1"/>`;
    list.forEach(fg => {
     const fx1 = xAt(fg.startKm), fx2 = xAt(fg.endKm), fw = Math.max(4, fx2 - fx1);
-    const sf = isLeft ? (fg.leftLaneSurfaces?.[0] || 'Conc.') : (fg.rightLaneSurfaces?.[0] || 'Conc.');
+    const sf = (isLeft ? fg.leftLaneSurfaces?.[0] : fg.rightLaneSurfaces?.[0]) || 'ไม่ระบุ';
     const fill = sf === 'Conc.' ? 'url(#concSlabPat)' : sf === 'DST.' ? 'url(#dstChipPat)' : '#374151';
     const lanesHere = isLeft ? Number(fg.leftLanes || 1) : Number(fg.rightLanes || 1);
     const fTip = `${isLeft ? 'ทางขนานซ้าย' : 'ทางขนานขวา'} กม.${fg.startStr} – ${fg.endStr} (${fg.length} กม.) | ${lanesHere} ช่อง | ผิว ${sf}`;
@@ -327,24 +344,20 @@ PN_PAGES.assetHistory = ctx => {
    }).join('');
   };
 
-  const cleanAdminLabel = str => {
-   if (!str || str === '-') return '-';
-   if (/^(tambon|amphoe)\d+/i.test(str)) return 'ไม่ระบุชื่อ (รหัสใน RoadNet)';
-   return str;
-  };
+  const cleanAdminLabel = str => !str || str === '-' ? 'ไม่ระบุ' : /^(tambon|amphoe)\d+/i.test(str) ? 'ไม่ระบุชื่อ (รหัสใน RoadNet)' : str;
   const adminGroups = [];
   (mainSegs.length ? mainSegs : allSegs).forEach(seg => {
    const tbNorm = /^(tambon)\d+/i.test(String(seg.tambon || '')) ? 'ไม่ระบุชื่อตำบล' : (seg.tambon || '-');
-   const apNorm = /^(amphoe)\d+/i.test(String(seg.amphoe || '')) ? 'เมืองปัตตานี' : (seg.amphoe || '-');
-   const key = `${tbNorm}|${apNorm}`;
+   const apNorm = cleanAdminLabel(seg.amphoe);
+   const key = `${tbNorm}|${apNorm}|${cleanAdminLabel(seg.province)}`;
    const last = adminGroups[adminGroups.length - 1];
-   if (last && last.key === key) last.endKm = seg.endKm;
-   else adminGroups.push({ key, tambon: tbNorm, amphoe: apNorm, startKm: seg.startKm, endKm: seg.endKm });
+   if (last && last.key === key && last.endKm === seg.startKm) last.endKm = seg.endKm;
+   else adminGroups.push({ key, tambon: tbNorm, amphoe: apNorm, province: cleanAdminLabel(seg.province), startKm: seg.startKm, endKm: seg.endKm });
   });
   const adminSvg = adminGroups.map((g, i) => {
    const x1 = xAt(g.startKm), x2 = xAt(g.endKm), w = Math.max(0.5, x2 - x1);
    const bg = g.tambon === 'ไม่ระบุชื่อตำบล' ? 'rgba(148,163,184,0.16)' : (i % 2 === 0 ? 'rgba(16,185,129,0.14)' : 'rgba(56,189,248,0.14)');
-   const labelFull = g.tambon === 'ไม่ระบุชื่อตำบล' ? 'ยังไม่ระบุชื่อตำบล (ข้อมูลรหัสจาก RoadNet)' : `ต.${g.tambon} · อ.${g.amphoe}`;
+   const labelFull = g.tambon === 'ไม่ระบุชื่อตำบล' ? 'ยังไม่ระบุชื่อตำบล (ข้อมูลรหัสจาก RoadNet)' : `ต.${g.tambon} · อ.${g.amphoe} · จ.${g.province}`;
    const labelShort = g.tambon === 'ไม่ระบุชื่อตำบล' ? 'ไม่ระบุชื่อตำบล' : `ต.${g.tambon}`;
    const textToShow = w > 155 ? labelFull : w > 44 ? labelShort : '';
    return `<g><title>${esc(labelFull)} (กม.${fmtKmPlus(g.startKm)} – ${fmtKmPlus(g.endKm)})</title><rect x="${x1}" y="${adminStripY}" width="${w}" height="24" fill="${bg}" stroke="currentColor" stroke-opacity="0.18" stroke-width="0.8"/>${textToShow ? `<text x="${x1 + w / 2}" y="${adminStripY + 15.5}" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor">${esc(textToShow)}</text>` : ''}</g>`;
@@ -354,7 +367,7 @@ PN_PAGES.assetHistory = ctx => {
    <div class="ah-diagram-head">
     <div>
      <h2>แผนภาพสายทางเสมือนจริง · ทล.${esc(activeAsset.routeNumber)} <small>ตอน ${esc(activeAsset.controlSection)} ${esc(activeAsset.sectionName || '')}</small></h2>
-     <p class="sub">วาดผิวทางแยกทีละช่อง (L1..Ln / R1..Rn) · ซูม 1x–5x หรือคลิกลากเลื่อนบนถนน</p>
+     <p class="sub">แสดงจำนวนช่องซ้าย–ขวาตามข้อมูลรายช่วง กม. หากไม่ระบุจำนวนช่อง จะแสดงข้อมูลในตารางโดยไม่วาดช่องเพิ่ม</p>
     </div>
     <div class="ah-zoom-bar">
      <div class="ah-zoom-slider-group">
@@ -393,6 +406,7 @@ PN_PAGES.assetHistory = ctx => {
     <span class="ah-legend-item"><i style="height:2px;background:#facc15"></i>ไม่มี</span>
    </div>
 
+   ${!mainSegs.length ? '<p class="sub" role="status">ยังไม่มีข้อมูลจำนวนช่องซ้าย–ขวาที่วาดได้ในตอนควบคุมนี้</p>' : ''}
    <div id="roadViewport" class="ah-road-viewport" style="background:${isDark ? 'linear-gradient(180deg, #0f1b16 0%, #13211b 100%)' : 'linear-gradient(180deg, #edf5ee 0%, #f4f8f4 100%)'}">
     <svg viewBox="0 0 ${svgW} ${svgH}" style="width:${zoom > 1 ? svgW + 'px' : '100%'};min-width:780px;height:auto;display:block">
      <defs>
@@ -406,14 +420,14 @@ PN_PAGES.assetHistory = ctx => {
      </defs>
      ${rulerSvg}${frontageSvg}
      <path d="${outerRoadPath}" fill="#475569" stroke="${isDark ? '#64748b' : '#94a3b8'}" stroke-width="1.8" filter="url(#roadShadow)"/>
-     <path d="${travelLanesPath}" fill="url(#asphaltGrad)"/>
+     <path d="${travelLanesPath}" fill="#475569"/>
      <path d="${topEdgeLine}" fill="none" stroke="#f8fafc" stroke-opacity="0.95" stroke-width="1.8"/>
      <path d="${botEdgeLine}" fill="none" stroke="#f8fafc" stroke-opacity="0.95" stroke-width="1.8"/>
      ${markingsSvg}${mediansSvg}${transitionSvg}${uturnSvg}${segHoverSvg}
      <text x="10" y="${centerY - 26}" font-size="11" font-weight="700" fill="currentColor">ซ้ายทาง →</text>
-     <text x="10" y="${centerY - 13}" font-size="9" fill="currentColor" opacity="0.65">(ขาไป · สูงสุด ${maxLeftLanes} ช่อง)</text>
+     <text x="10" y="${centerY - 13}" font-size="9" fill="currentColor" opacity="0.65">${maxLeftLanes ? 'สูงสุด ' + maxLeftLanes + ' ช่อง' : 'ไม่ระบุจำนวนช่อง'}</text>
      <text x="10" y="${centerY + 22}" font-size="11" font-weight="700" fill="currentColor">← ขวาทาง</text>
-     <text x="10" y="${centerY + 35}" font-size="9" fill="currentColor" opacity="0.65">(ขากลับ · สูงสุด ${maxRightLanes} ช่อง)</text>
+     <text x="10" y="${centerY + 35}" font-size="9" fill="currentColor" opacity="0.65">${maxRightLanes ? 'สูงสุด ' + maxRightLanes + ' ช่อง' : 'ไม่ระบุจำนวนช่อง'}</text>
      ${renderProjectOverlays(true)}
      ${renderProjectOverlays(false)}
      <text x="10" y="${adminStripY + 15.5}" font-size="10" font-weight="600" fill="currentColor" opacity="0.75">เขตพื้นที่</text>
@@ -428,7 +442,7 @@ PN_PAGES.assetHistory = ctx => {
     <button type="button" class="text-link ah-disclosure-btn" id="toggle-ah-all-km">${historyShowAllKm ? '▼' : '▶'} อ่านเลขสัญญาและช่วงกิโลเมตรทั้งหมด (${shown.length} รายการ)</button>
    </div>
 
-   ${historyShowSegments ? `<div class="table-scroll ah-subtable-wrap"><table><thead><tr><th>ช่วง กม.</th><th>ประเภททาง</th><th class="num">ระยะทาง (กม.)</th><th>ช่อง (ซ้าย/ขวา)</th><th>ฉนวนกั้นกลาง</th><th>ผิวทางรายเลน (L / R)</th><th>ตำบล / อำเภอ</th></tr></thead><tbody>${allSegs.map(seg => `<tr><td class="tabular-nums">${esc(seg.startStr)} – ${esc(seg.endStr)}</td><td>${esc(seg.roadFeature || seg.roadClass)}</td><td class="num">${Number(seg.length || 0).toFixed(3)}</td><td class="tabular-nums">${seg.lanes} (${seg.leftLanes}/${seg.rightLanes})</td><td>${esc(seg.medianType)} ${seg.medianWidth !== '-' ? '(' + esc(seg.medianWidth) + ' ม.)' : ''}</td><td class="tabular-nums">L:[${(seg.leftLaneSurfaces || []).join(',')}] · R:[${(seg.rightLaneSurfaces || []).join(',')}]</td><td>${esc(cleanAdminLabel(seg.tambon))} / ${esc(cleanAdminLabel(seg.amphoe))}</td></tr>`).join('')}</tbody></table></div>` : ''}
+   ${historyShowSegments ? `<div class="table-scroll ah-subtable-wrap"><table><thead><tr><th>ช่วง กม.</th><th>ประเภททาง</th><th>ช่อง (ซ้าย/ขวา)</th><th>ความกว้างผิวทาง</th><th>ฉนวนกั้นกลาง</th><th>ชนิดผิวทาง</th><th>ตำบล / อำเภอ / จังหวัด</th><th>ที่มา</th></tr></thead><tbody>${allSegs.map(seg => `<tr><td class="tabular-nums">${esc(seg.startStr)} – ${esc(seg.endStr)}</td><td>${esc(seg.roadFeature || seg.roadClass || 'ไม่ระบุ')}</td><td class="tabular-nums">${esc(seg.lanes ?? 'ไม่ระบุ')} (${esc(seg.leftLanes ?? '–')}/${esc(seg.rightLanes ?? '–')})</td><td>${esc(widthLabel(seg))}</td><td>${esc(seg.medianType || 'ไม่ระบุ')} · ${esc(metres(seg.medianWidth))}</td><td>${esc(seg.surface || 'ไม่ระบุ')}${seg.leftLaneSurfaces?.length || seg.rightLaneSurfaces?.length ? ' · L:[' + esc((seg.leftLaneSurfaces || []).join(',')) + '] R:[' + esc((seg.rightLaneSurfaces || []).join(',')) + ']' : ''}</td><td>${esc(cleanAdminLabel(seg.tambon))} / ${esc(cleanAdminLabel(seg.amphoe))} / ${esc(cleanAdminLabel(seg.province))}</td><td>${esc(sourceLabel(seg))}</td></tr>`).join('')}</tbody></table></div>` : ''}
 
    ${historyShowAllKm ? `<div class="highway-readable-list ah-km-grid">${shown.map(r => `<div class="ah-km-item tabular-nums"><strong>${esc(r.contract)}</strong> · ปี ${r.year} · <em>${esc(r.side)}</em> · ${esc(r.segments.map(s => 'กม.' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(', '))}</div>`).join('') || '<p class="hint">ไม่มีรายการ</p>'}</div>` : ''}
   </section>`;
@@ -436,7 +450,7 @@ PN_PAGES.assetHistory = ctx => {
 
  return header(
   'ประวัติทรัพย์สิน',
-  'แผนภาพสายทางเสมือนจริงอ้างอิงจาก บัญชีลักษณะผิวทาง (รายช่องจราจร L/R · ผิว AC./Conc./DST. · เกาะกลาง 6 ประเภท)',
+  'แผนภาพสายทางเสมือนจริงอ้างอิงบัญชีลักษณะผิวทางตามตอนควบคุมและช่วง กม.',
   `<button class="btn primary" id="open-surface-ledger" data-ref-visible="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> บัญชีลักษณะผิวทาง</button>`
   + `<label class="btn" id="roadnet-csv-trigger" data-ref-visible="true" for="roadnet-csv-file"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> นำเข้า RoadNet CSV<input id="roadnet-csv-file" type="file" accept=".csv" hidden></label>`
   + `<button class="btn" id="history-preview" data-ref-visible="true" ${activeAsset ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> พิมพ์ / รายงาน</button>`
@@ -444,6 +458,6 @@ PN_PAGES.assetHistory = ctx => {
   + `<button class="btn" id="history-back">ทะเบียนคุมทรัพย์สิน</button>`
  )
   + `<section class="card ah-filter-card"><div class="history-filters ah-filters-4">${selectField('กลุ่มงบ', 'historyFunding', [{ value: 'all', label: 'ทุกกลุ่มงบ' }, ...(data?.fundingSources || state.fundingSources).map(x => ({ value: x.id, label: x.name }))], historyFunding)}${selectField('ปีงบประมาณ', 'historyYear', [{ value: 'all', label: 'ทุกปีงบประมาณ' }, ...(data?.years || state.years).map(y => ({ value: String(y), label: 'ปีงบฯ ' + y }))], historyYear)}${selectField('ทางหลวง / ตอนควบคุม', 'historyAsset', [...(!activeAsset ? [{ value: assetRouteKey('', ''), label: 'เลือกทางหลวงและตอนควบคุม' }] : []), ...assetList.map(a => ({ value: assetRouteKey(a.routeNumber, a.controlSection), label: 'ทล.' + a.routeNumber + ' ตอน ' + a.controlSection + (a.sectionName ? ' · ' + a.sectionName : '') }))], assetRouteKey(historyRoute, historyControl))}${selectField('ฝั่งทาง', 'historySide', [{ value: 'all', label: 'ทุกฝั่งทาง (ซ้าย+ขวา)' }, { value: 'left', label: 'ซ้ายทาง' }, { value: 'right', label: 'ขวาทาง' }], historySide)}</div>${hwContextStrip}${data?.offline ? '<p class="notice" style="margin-top:8px">ออฟไลน์: แสดงเฉพาะข้อมูลที่เคยเก็บไว้ในเครื่อง ไม่ยืนยันว่าครบทุกปีงบประมาณ</p>' : ''}${data?.unlinkedContracts ? '<p class="hint" style="margin-top:6px">มี ' + data.unlinkedContracts + ' สัญญาที่ยังไม่มีหมายเลขทางหลวงและตอนควบคุมครบ</p>' : ''}</section>`
-  + `<section class="ah-kpi-grid" aria-label="สรุปข้อมูลสายทาง"><article class="card ah-kpi"><div class="ah-kpi-label">ช่วง กม. ตอนควบคุม</div><div class="ah-kpi-val tabular-nums">${fmtKmPlus(minKm)} – ${fmtKmPlus(maxKm)}</div><div class="ah-kpi-sub">ทางหลัก ${mainSegs.length} ช่วง · ขนาน ${frontageSegs.length} · U-turn ${uturnSegs.length}</div></article><article class="card ah-kpi"><div class="ah-kpi-label">ระยะทางจริงรวม (ทุกประเภท)</div><div class="ah-kpi-val tabular-nums">${totalLen.toFixed(3)} <small>กม.</small></div><div class="ah-kpi-sub">เฉพาะทางหลัก ${mainLen.toFixed(3)} กม.</div></article><article class="card ah-kpi"><div class="ah-kpi-label">ระยะทางต่อ 2 ช่องจราจร</div><div class="ah-kpi-val ah-kpi-brand tabular-nums">${totalEq2.toFixed(3)} <small>กม.</small></div><div class="ah-kpi-sub" title="${esc(surfBadges)}">${esc(surfBadges)}</div></article><article class="card ah-kpi"><div class="ah-kpi-label">โครงการในสายทางนี้</div><div class="ah-kpi-val tabular-nums">${sideFiltered.length} <small>สัญญา</small></div><div class="ah-kpi-sub">ซ้ายทาง ${leftProjectsCount} · ขวาทาง ${rightProjectsCount}</div></article></section>`
+  + `<section class="ah-kpi-grid" aria-label="สรุปข้อมูลสายทาง"><article class="card ah-kpi"><div class="ah-kpi-label">ช่วง กม. ตอนควบคุม</div><div class="ah-kpi-val tabular-nums">${fmtKmPlus(minKm)} – ${fmtKmPlus(maxKm)}</div><div class="ah-kpi-sub">ทางหลัก ${mainSegs.length} ช่วง · ขนาน ${frontageSegs.length} · U-turn ${uturnSegs.length}</div></article><article class="card ah-kpi"><div class="ah-kpi-label">ระยะทางจริงรวม (ทุกประเภท)</div><div class="ah-kpi-val tabular-nums">${totalLen.toFixed(3)} <small>กม.</small></div><div class="ah-kpi-sub">เฉพาะทางหลัก ${mainLen.toFixed(3)} กม.</div></article><article class="card ah-kpi"><div class="ah-kpi-label">ระยะทางต่อ 2 ช่องจราจร</div><div class="ah-kpi-val ah-kpi-brand tabular-nums">${totalEq2 === null ? 'ไม่ระบุ' : totalEq2.toFixed(3) + ' <small>กม.</small>'}</div><div class="ah-kpi-sub" title="${esc(surfBadges)}">${esc(surfBadges)}</div></article><article class="card ah-kpi"><div class="ah-kpi-label">โครงการในสายทางนี้</div><div class="ah-kpi-val tabular-nums">${sideFiltered.length} <small>สัญญา</small></div><div class="ah-kpi-sub">ซ้ายทาง ${leftProjectsCount} · ขวาทาง ${rightProjectsCount}</div></article></section>`
   + (historyLoading ? '<section class="card" role="status" aria-busy="true">กำลังโหลดประวัติทรัพย์สิน…</section>' : historyError ? '<section class="card notice" role="alert">โหลดไม่สำเร็จ: ' + esc(historyError) + ' · ตรวจอินเทอร์เน็ตแล้วกดโหลดข้อมูลล่าสุด</section>' : renderEngineeringHighwayCard() + `<section class="card history-panel ah-ledger-card"><div class="p301-table-tools"><input class="search" id="history-search" placeholder="ค้นหาสัญญา งาน รหัสงาน หรือ กม. (กด /)" aria-label="ค้นหาประวัติทรัพย์สิน" value="${esc(historyQuery)}"></div><div class="table-scroll"><table class="asset-history-table" data-table-owner="assetHistory" data-selection-key="assetHistory:${esc(assetRouteKey(historyRoute, historyControl))}:${historyYear}:${historyFunding}" data-selection-ids="${esc(JSON.stringify(shown.map(r => r.id)))}"><thead><tr>${ASSET_HISTORY_COLUMNS.map(c => '<th>' + c + '</th>').join('')}</tr></thead><tbody>${shown.slice((currentPage - 1) * size, currentPage * size).map(r => `<tr data-select-id="${esc(r.id)}"><td class="tabular-nums">${r.ordinal}</td><td class="tabular-nums">${r.date ? fmt(r.date) : (r.signedAt ? fmt(r.signedAt) : 'ยังไม่มีวันตรวจรับ')}</td><td><button type="button" class="text-link contract-link" data-history-contract="${esc(r.id)}">${esc(r.contract)}</button> · <strong>${esc(r.title)}</strong><div class="ah-row-meta"><span class="ah-side-pill">${esc(r.side)}</span> · ปี ${r.year} · รหัสงาน ${esc(r.workCode || '–')} · ${esc(r.segments.map(s => 'กม. ' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(' · '))} · ${r.distanceKm === null ? 'ยังไม่มี กม. ครบ' : r.distanceKm.toLocaleString('th-TH', { maximumFractionDigits: 3 }) + ' กม.'}</div></td><td class="num tabular-nums">${p301Money(r.amount)}${r.amountIsContractTotal ? '<small>ยอดรวมสัญญาหลายสายทาง</small>' : ''}</td><td>${esc(r.note || '–')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">ยังไม่มีโครงการที่ตรงกับตัวกรอง หรือยังไม่ได้เชื่อมหมายเลขทางหลวงและตอนควบคุม</td></tr>'}</tbody></table></div><div class="table-foot"><span>หน้า ${currentPage} / ${maxPages}</span><div class="actions"><button class="btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>ก่อนหน้า</button><button class="btn" data-page="${currentPage + 1}" ${currentPage * size >= shown.length ? 'disabled' : ''}>ถัดไป</button></div></div></section>`);
 };
