@@ -173,6 +173,8 @@ test('owner fills the same registered pavement and ROW segments, stale rechecks,
  await expect(page.locator('[data-pn-owner-manual]')).toHaveCount(0);
  await page.locator('[data-hw-tab="pavement"]').click();
  await expect(page.locator('[data-pn-owner-edit-pavement]')).toHaveCount(0);
+ await page.locator('[data-hw-tab="row"]').click();
+ await expect(page.locator('[data-pn-owner-edit-row]')).toHaveCount(0);
  const ownerDock=page.locator('#app .operational-dock');
  const enterOwner=async()=>{
   await page.goto('about:blank');
@@ -206,8 +208,12 @@ test('owner fills the same registered pavement and ROW segments, stale rechecks,
  await expect(form.getByLabel('ชนิดเกาะกลาง',{exact:true})).toHaveValue('');
  await expect(form.getByLabel('ความกว้างผิวทาง',{exact:true})).toHaveValue('11.25');
  await expect(form.getByRole('status').filter({hasText:'บันทึกข้อมูลช่วงทางแล้ว'})).toBeVisible();
- await form.getByRole('combobox',{name:'ชุดข้อมูล',exact:true}).selectOption('row');
- await form.getByRole('combobox',{name:'ช่วงทาง',exact:true}).selectOption('pn-r');
+ await form.getByRole('button',{name:'ปิด',exact:true}).click();
+ await page.locator('[data-hw-tab="row"]').click();
+ await page.locator('[data-pn-owner-edit-row="pn-r"]').click();
+ await expect(form.getByRole('combobox',{name:'ชุดข้อมูล',exact:true})).toHaveValue('row');
+ await expect(form.getByRole('combobox',{name:'ตอนควบคุม',exact:true})).toHaveValue(section.id);
+ await expect(form.getByRole('combobox',{name:'ช่วงทาง',exact:true})).toHaveValue('pn-r');
  await form.getByLabel('สถานะต้นฉบับ',{exact:true}).fill('ตัวอย่างใหม่');
  await form.getByRole('button',{name:'ตรวจค่าที่แก้',exact:true}).click();
  await approve.click();

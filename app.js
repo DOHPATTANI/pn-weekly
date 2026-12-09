@@ -5529,7 +5529,10 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
    kmStartM,
    kmEndM,
    kmRangeLabel,
-   isActive: (s.isActive ?? s.is_active ?? true) !== false
+   isActive: (s.isActive ?? s.is_active ?? true) !== false,
+   isReadOnlySample: Boolean(s.isReadOnlySample || (s.sourceSystem ?? s.source_system) === 'synthetic_phase1_sample'),
+   kmDirectionStatus: s.kmDirectionStatus ?? s.km_direction_status ?? 'unconfirmed',
+   registryLine: s.referenceGeom ?? s.reference_geom ?? null
   };
   sectionById.set(joined.id, joined);
   sectionOptions.push({
@@ -5550,6 +5553,72 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
   (a.kmStartM ?? 0) - (b.kmStartM ?? 0)
  );
  return { sectionById, sectionOptions };
+}
+
+// Public map view only. Station slices are approximate along the registry centreline,
+// not surveyed pavement/ROW boundaries. Never infer direction from coordinate order.
+function _hwSelRegistrySlices(sectionById, rules, segments) {
+ const distance = (a,b) => {
+  const k=Math.PI/180, dy=(b[1]-a[1])*k, dx=(b[0]-a[0])*k;
+  const h=Math.sin(dy/2)**2+Math.cos(a[1]*k)*Math.cos(b[1]*k)*Math.sin(dx/2)**2;
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,h)));
+ };
+ const info=new Map(), byRoute=new Map(), maxGap=30;
+ const routeIds=new Set((Array.isArray(segments)?segments:[]).filter(Boolean)
+  .map(seg=>sectionById.get(String(seg.sectionId??seg.section_id??''))?.routeId).filter(Boolean));
+ for(const sec of sectionById.values()){
+  if(!sec.isActive||sec.isReadOnlySample||!routeIds.has(sec.routeId))continue;
+  const {valid,geom}=rules.validateGeoJsonLineGeometry(sec.registryLine);
+  // Reject multipart until its topology and station direction can be verified.
+  if(!valid||geom?.type!=='LineString'||!(sec.kmEndM>sec.kmStartM))continue;
+  const points=geom.coordinates, stations=[0];
+  for(let i=1;i<points.length;i++) stations.push(stations[i-1]+distance(points[i-1],points[i]));
+  const metres=stations.at(-1);
+  if(!Number.isFinite(metres)||metres<=0)continue;
+  const entry={sec,points,stations,metres};
+  info.set(sec.id,entry);
+  if(!byRoute.has(sec.routeId))byRoute.set(sec.routeId,[]);
+  byRoute.get(sec.routeId).push(entry);
+ }
+ const reverseBySection=new Map();
+ for(const {sec,points} of info.values()){
+  const start=points[0],end=points.at(-1), signs=new Set();
+  for(const n of byRoute.get(sec.routeId)){
+   if(n.sec.id===sec.id)continue;
+   const previous=n.sec.kmEndM===sec.kmStartM, next=n.sec.kmStartM===sec.kmEndM;
+   if(previous===next)continue;
+   const edge=[n.points[0],n.points.at(-1)];
+   const nearStart=Math.min(...edge.map(p=>distance(start,p)))<=maxGap;
+   const nearEnd=Math.min(...edge.map(p=>distance(end,p)))<=maxGap;
+   if(nearStart!==nearEnd)signs.add(previous?nearEnd:nearStart);
+  }
+  const verified=sec.kmDirectionStatus==='reversed'?true:sec.kmDirectionStatus==='ascending'?false:null;
+  if(verified!==null)signs.add(verified);
+  if(signs.size===1)reverseBySection.set(sec.id,[...signs][0]);
+ }
+ return (id,kmStartM,kmEndM)=>{
+  const entry=info.get(id);
+  if(!entry||kmStartM===null||kmEndM===null||kmEndM<=kmStartM)return null;
+  const {sec,points,stations,metres}=entry;
+  if(kmStartM<sec.kmStartM||kmEndM>sec.kmEndM)return null;
+  if(kmStartM===sec.kmStartM&&kmEndM===sec.kmEndM)
+   return {geom:{type:'LineString',coordinates:points},source:'registry'};
+  if(!reverseBySection.has(id))return null;
+  const officialLength=sec.kmEndM-sec.kmStartM;
+  // Avoid slicing a simplified, truncated or otherwise incompatible reference line.
+  if(Math.abs(metres-officialLength)>Math.max(50,officialLength*.12))return null;
+  let a=(kmStartM-sec.kmStartM)*metres/officialLength, b=(kmEndM-sec.kmStartM)*metres/officialLength;
+  if(reverseBySection.get(id))[a,b]=[metres-b,metres-a];
+  const at=d=>{
+   if(d<=0)return points[0]; if(d>=metres)return points.at(-1);
+   const i=stations.findIndex(s=>s>=d);
+   if(stations[i]===d)return points[i];
+   const p=points[i-1], q=points[i], f=(d-stations[i-1])/(stations[i]-stations[i-1]);
+   return [p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f];
+  };
+  const coordinates=[at(a),...points.filter((_,i)=>stations[i]>a&&stations[i]<b),at(b)];
+  return {geom:{type:'LineString',coordinates},source:'registry-estimate'};
+ };
 }
 
 function _hwSelSideLabel(side) {
@@ -5580,6 +5649,7 @@ export function selectPavementViewModel({
  const rules = _resolveHwRules();
  const resolvedConfig = rules.validateHighwayConfig(config);
  const { sectionById, sectionOptions } = _hwSelBuildSectionJoinMap(registryData, rules);
+ const registrySlice = _hwSelRegistrySlices(sectionById, rules, pavementSegments);
 
  const normalizedSegments = (Array.isArray(pavementSegments) ? pavementSegments : [])
   .filter(Boolean)
@@ -5608,9 +5678,12 @@ export function selectPavementViewModel({
    const surfaceInfo = classifySurfaceTone(surfaceType);
    const widthM = _hwSelNumOrNull(seg.widthM ?? seg.width_m);
    const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
+   const reference = !seg.isReadOnlySample && (seg.sourceSystem ?? seg.source_system) !== 'synthetic_phase2_sample'
+    ? registrySlice(sectionId,kmStartM,kmEndM) : null;
    const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
-   const hasGeometry = Boolean(geomCheck.valid && geomCheck.hasGeometry && geomCheck.geom);
-   const bounds = hasGeometry ? rules.extractGeoJsonBounds(geomCheck.geom) : null;
+   const geom = reference?.geom || (geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null);
+   const hasGeometry = Boolean(geom);
+   const bounds = hasGeometry ? rules.extractGeoJsonBounds(geom) : null;
    const id = String(seg.id || `PAV-${sectionId}-${kmStartM ?? idx}-${idx}`);
    return {
     id,
@@ -5652,8 +5725,10 @@ export function selectPavementViewModel({
     lengthM,
     length_m: lengthM,
     lengthKm: +(lengthM / 1000).toFixed(3),
-    geometry: hasGeometry ? geomCheck.geom : null,
-    referenceGeom: hasGeometry ? geomCheck.geom : null,
+    geometry: geom,
+    referenceGeom: geom,
+    geometrySource: reference?.source ?? (hasGeometry ? 'segment' : null),
+    recordedGeometry: geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null,
     hasGeometry,
     bounds,
     geometryRevision: Number(seg.geometryRevision ?? seg.geometry_revision) || 1,
@@ -5732,7 +5807,7 @@ export function selectPavementViewModel({
    tone: 'amber',
    label: 'แนวเส้นแผนที่ผิวทาง',
    value: `${withGeometryCount} / ${filteredSegments.length}`,
-   detail: withGeometryCount === filteredSegments.length ? 'มีแนวเส้น GeoJSON ครบ' : `ไม่มีแนวเส้น ${filteredSegments.length - withGeometryCount} ช่วง`
+   detail: `${filteredSegments.filter(s => s.geometrySource?.startsWith('registry')).length} ช่วงอ้างอิงทะเบียน · ไม่พบแนวเส้น ${filteredSegments.length - withGeometryCount} ช่วง`
   }
  ];
 
@@ -5777,6 +5852,7 @@ export function selectRowViewModel({
  const rules = _resolveHwRules();
  const resolvedConfig = rules.validateHighwayConfig(config);
  const { sectionById, sectionOptions } = _hwSelBuildSectionJoinMap(registryData, rules);
+ const registrySlice = _hwSelRegistrySlices(sectionById, rules, rowSegments);
 
  const normalizedSegments = (Array.isArray(rowSegments) ? rowSegments : [])
   .filter(Boolean)
@@ -5803,9 +5879,12 @@ export function selectRowViewModel({
    const sourceStatus = rules.normalizeHighwayCodeInput(seg.sourceStatus ?? seg.source_status);
    const note = rules.normalizeHighwayCodeInput(seg.note);
    const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
+   const reference = !seg.isReadOnlySample && (seg.sourceSystem ?? seg.source_system) !== 'synthetic_phase2_sample'
+    ? registrySlice(sectionId,kmStartM,kmEndM) : null;
    const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
-   const hasGeometry = Boolean(geomCheck.valid && geomCheck.hasGeometry && geomCheck.geom);
-   const bounds = hasGeometry ? rules.extractGeoJsonBounds(geomCheck.geom) : null;
+   const geom = reference?.geom || (geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null);
+   const hasGeometry = Boolean(geom);
+   const bounds = hasGeometry ? rules.extractGeoJsonBounds(geom) : null;
    const id = String(seg.id || `ROW-${sectionId}-${kmStartM ?? idx}-${idx}`);
    const colorTokenVar = side === 'left' ? '--hw-row-left-fg' : side === 'right' ? '--hw-row-right-fg' : '--hw-row-both-fg';
    return {
@@ -5843,8 +5922,10 @@ export function selectRowViewModel({
     lengthM,
     length_m: lengthM,
     lengthKm: +(lengthM / 1000).toFixed(3),
-    geometry: hasGeometry ? geomCheck.geom : null,
-    referenceGeom: hasGeometry ? geomCheck.geom : null,
+    geometry: geom,
+    referenceGeom: geom,
+    geometrySource: reference?.source ?? (hasGeometry ? 'segment' : null),
+    recordedGeometry: geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null,
     hasGeometry,
     bounds,
     geometryRevision: Number(seg.geometryRevision ?? seg.geometry_revision) || 1,
@@ -5925,7 +6006,7 @@ export function selectRowViewModel({
    tone: 'amber',
    label: 'แนวเส้นแผนที่เขตทาง',
    value: `${withGeometryCount} / ${filteredSegments.length}`,
-   detail: withGeometryCount === filteredSegments.length ? 'มีแนวเส้น GeoJSON ครบ' : `ไม่มีแนวเส้น ${filteredSegments.length - withGeometryCount} ช่วง`
+   detail: `${filteredSegments.filter(s => s.geometrySource?.startsWith('registry')).length} ช่วงอ้างอิงทะเบียน · ไม่พบแนวเส้น ${filteredSegments.length - withGeometryCount} ช่วง`
   }
  ];
 
@@ -7922,9 +8003,9 @@ PN_PAGES.highways = ctx => {
          <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม. · กว้าง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : '–'}</div></td>
          <td>
           <div class="hw-cell-stack">
-           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
+           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
            <div class="row-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-pavement="${hwEsc(seg.id)}">ดูบนแผนที่</button>
-            ${ctx.canOwnerEditPavement && !isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-pavement="${hwEsc(seg.id)}">แก้ไข</button>` : ''}
+            ${ctx.canOwnerEditHighwaySegments && !isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-pavement="${hwEsc(seg.id)}">แก้ไข</button>` : ''}
            </div>
           </div>
          </td>
@@ -7973,6 +8054,7 @@ PN_PAGES.highways = ctx => {
 
  const renderRowTab = () => {
   const rf = hs.rowFilters || {};
+  const mapCollapsed = Boolean(hs.rowMapCollapsed);
   const mobilePane = hs.mobilePane === 'map' ? 'map' : 'table';
   const rowGeomCount = (rowVm.mapFeatures || []).length;
   const selRow = rowVm.selectedSegment;
@@ -8028,8 +8110,9 @@ PN_PAGES.highways = ctx => {
     <div class="hw-pane-head">
      <div>
       <h2>ทะเบียนเขตทาง (Right of Way)</h2>
-      <p class="sub">${rowSegs.length} ช่วง · คลิกแถวเพื่อดูขอบเขตทางบนแผนที่</p>
+      <p class="sub">${rowSegs.length} ช่วง · สีเส้นตามฝั่งทาง · คลิกแถวเพื่อดูแนวทะเบียน (ไม่ใช่เส้นขอบเขต)</p>
      </div>
+     <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-row-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
     </div>
     <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-row">
@@ -8054,8 +8137,10 @@ PN_PAGES.highways = ctx => {
          <td>${hwEsc(seg.legalReference || '–')}${seg.sourceStatus ? `<div class="sub">สถานะ: ${hwEsc(seg.sourceStatus)}</div>` : ''}</td>
          <td>
           <div class="hw-cell-stack">
-           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
-           <button type="button" class="btn hw-btn-sm" data-hw-map-row="${hwEsc(seg.id)}">ดูบนแผนที่</button>
+           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
+           <div class="row-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-row="${hwEsc(seg.id)}">ดูบนแผนที่</button>
+            ${ctx.canOwnerEditHighwaySegments && !isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-row="${hwEsc(seg.id)}">แก้ไข</button>` : ''}
+           </div>
           </div>
          </td>
         </tr>`;
@@ -8074,7 +8159,7 @@ PN_PAGES.highways = ctx => {
   `;
 
   const mapPane = `
-   <section class="card hw-map-pane" aria-label="แผนที่ชั้นข้อมูลเขตทาง">
+   <section id="hw-row-map-pane" class="card hw-map-pane" aria-label="แผนที่ชั้นข้อมูลเขตทาง">
     <div class="hw-pane-head">
      <div>
       <h2>แผนที่ชั้นข้อมูลเขตทาง (ROW Layer)</h2>
@@ -8097,7 +8182,7 @@ PN_PAGES.highways = ctx => {
    </section>
   `;
 
-  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-row-layout>${tablePane}${mapPane}</div>`;
  };
 
  const renderImportTab = () => {
@@ -8873,7 +8958,7 @@ async function pnOwnerCsvRequest(action,payload){
   return r.json();
 }
 // Private entry on existing /highways; no unauthenticated controls or alternate data stores.
-async function openPnOwnerManualDialog(selectedPavement=null){
+async function openPnOwnerManualDialog(selectedSegment=null, selectedDataset=null){
  if(!pnOwnerCsvSecret)return;
  const state=highwayState;
  if(state.loading)await loadHighwayRegistry({silent:true});
@@ -8881,8 +8966,8 @@ async function openPnOwnerManualDialog(selectedPavement=null){
  if(state.isSyntheticFallback){toast('ยังไม่สามารถโหลดช่วงทางจากทะเบียนจริงได้',true);return;}
  const sections=(state.registryData?.sections??[]).filter(s=>s.is_active!==false&&s.isActive!==false);
  const routes=state.registryData?.routes??[];
- const activeTab=selectedPavement?'pavement':(state.tab==='row'?'row':'pavement');
- const startSection=String(selectedPavement?.sectionId ?? (activeTab==='row'?state.rowFilters:state.pavementFilters)?.sectionId ?? '');
+ const activeTab=selectedDataset??(state.tab==='row'?'row':'pavement');
+ const startSection=String(selectedSegment?.sectionId ?? (activeTab==='row'?state.rowFilters:state.pavementFilters)?.sectionId ?? '');
  const sectionChoices=sections.map(s=>{
   const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
   return '<option value="'+esc(s.id)+'">ทล.'+esc(r?.routeCode??r?.route_code??'')+' ตอน '+esc(s.sectionCode??s.section_code)+' · '+esc(s.sectionName??s.section_name)+'</option>';
@@ -8901,6 +8986,7 @@ async function openPnOwnerManualDialog(selectedPavement=null){
  <div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-owner-manual-prepare disabled>ตรวจค่าที่แก้</button></div>
  </form>`);
  const form=$('#pn-owner-manual-form');if(!form)return;
+ form.querySelector('[data-close]').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')form.closest('dialog')?.close();};
  const els=form.elements,status=form.querySelector('[data-owner-manual-status]'),error=form.querySelector('[data-owner-manual-error]');
  const fields=form.querySelector('[data-owner-manual-fields]'),panel=form.querySelector('[data-owner-manual-review]'),prepare=form.querySelector('[data-owner-manual-prepare]');
  const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
@@ -8996,8 +9082,8 @@ async function openPnOwnerManualDialog(selectedPavement=null){
  els.dataset.value=activeTab;
  if(Array.from(els.sectionId.options).some(x=>x.value===startSection))els.sectionId.value=startSection;
  syncSegment();
- if(selectedPavement && Array.from(els.segmentId.options).some(x=>x.value===selectedPavement.id)){
-  els.segmentId.value=selectedPavement.id;
+ if(selectedSegment && Array.from(els.segmentId.options).some(x=>x.value===selectedSegment.id)){
+  els.segmentId.value=selectedSegment.id;
   void load();
  }
 
@@ -9645,7 +9731,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
  return highwayLoadPromise;
 }
 /** Render highways from the current registry state. @returns {string} HTML; does not save business records. */
-function highways(){ensureHighwayRegistrySeed();return pnOwnerCsvPanel()+PN_PAGES.highways({...getPageContext(),canOwnerEditPavement:Boolean(pnOwnerCsvSecret)});}
+function highways(){ensureHighwayRegistrySeed();return pnOwnerCsvPanel()+PN_PAGES.highways({...getPageContext(),canOwnerEditHighwaySegments:Boolean(pnOwnerCsvSecret)});}
 function hwViewModel(){
  ensureHighwayRegistrySeed();
  return selectHighwayWorkspaceViewModel({
@@ -9844,10 +9930,10 @@ function syncHighwayLineStylePanel(section){
 }
 
 function setHighwayMapCollapsed(collapsed){
- const isPav=highwayState.tab==='pavement';
- const layout=$(isPav?'[data-hw-pavement-layout]':'[data-hw-search-layout]');
+ const isPav=highwayState.tab==='pavement',isRow=highwayState.tab==='row';
+ const layout=$(isPav?'[data-hw-pavement-layout]':isRow?'[data-hw-row-layout]':'[data-hw-search-layout]');
  if(!layout)return;
- highwayState[isPav?'pavementMapCollapsed':'searchMapCollapsed']=collapsed;
+ highwayState[isPav?'pavementMapCollapsed':isRow?'rowMapCollapsed':'searchMapCollapsed']=collapsed;
  layout.classList.toggle('is-map-collapsed',collapsed);
  const button=layout.querySelector('[data-hw-map-collapse]');
  if(button){
@@ -10455,7 +10541,8 @@ function exportHighwaySegments(target){
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){
-  const fc=buildSegmentsGeoJson(rows);
+  const fc=buildSegmentsGeoJson(rows.map(row=>Object.hasOwn(row,'recordedGeometry')
+   ? {...row,geometry:row.recordedGeometry,referenceGeom:row.recordedGeometry} : row));
   download(JSON.stringify(fc,null,2),`${baseName}.geojson`,'application/geo+json;charset=utf-8');
   toast(`ส่งออก ${baseName}.geojson แล้ว (${rows.length} ฟีเจอร์)`);
  }
@@ -10553,6 +10640,7 @@ function bindHighways(){
    highwayState.rowPage=1;
    render();
   }else if(act==='focus-row-map'){
+   if(highwayState.rowMapCollapsed)setHighwayMapCollapsed(false);
    const rowVm=hwRowViewModel();
    const target=rowVm.selectedSegment||rowVm.mapFeatures[0]||rowVm.filteredSegments[0];
    if(!target)return toast('ไม่มีช่วงเขตทางในรายการ',true);
@@ -10744,12 +10832,17 @@ function bindHighways(){
    }
   };
  });
- $$('[data-pn-owner-edit-pavement]').forEach(btn=>btn.onclick=e=>{
-  e.stopPropagation();
-  if(!pnOwnerCsvSecret||highwayState.isSyntheticFallback)return;
-  const match=hwPavementViewModel().filteredSegments.find(item=>item.id===btn.dataset.pnOwnerEditPavement&&!item.isReadOnlySample);
-  if(match)void openPnOwnerManualDialog(match);
- });
+ for(const [dataset, selector, readView, dataKey] of [
+  ['pavement','[data-pn-owner-edit-pavement]',()=>hwPavementViewModel(),'pnOwnerEditPavement'],
+  ['row','[data-pn-owner-edit-row]',()=>hwRowViewModel(),'pnOwnerEditRow']
+ ]){
+  $$(selector).forEach(btn=>btn.onclick=e=>{
+   e.stopPropagation();
+   if(!pnOwnerCsvSecret||highwayState.isSyntheticFallback)return;
+   const match=readView().filteredSegments.find(item=>item.id===btn.dataset[dataKey]&&!item.isReadOnlySample);
+   if(match)void openPnOwnerManualDialog(match,dataset);
+  });
+ }
  $$('[data-hw-map-pavement]').forEach(btn=>btn.onclick=e=>{
   if(highwayState.pavementMapCollapsed)setHighwayMapCollapsed(false);
   e.stopPropagation();
@@ -10769,6 +10862,7 @@ function bindHighways(){
   };
  });
  $$('[data-hw-map-row]').forEach(btn=>btn.onclick=e=>{
+  if(highwayState.rowMapCollapsed)setHighwayMapCollapsed(false);
   e.stopPropagation();
   focusHighwayPhase2FeatureOnMap('row',btn.dataset.hwMapRow,window.innerWidth<=900);
  });
@@ -11274,7 +11368,7 @@ async function preview(editLayout=false){if(scopePending)await scopePending.prom
 function alerts(){const rows=activeRows();modal('รายการที่ควรตรวจสอบ',`<div class="notice">อายุสัญญาเทียบวันปัจจุบัน ${fmt(today())} ส่วนจำนวนวันดำเนินการเทียบจันทร์ท้ายสัปดาห์รายงาน</div>${rows.filter(x=>!complete(x.e)&&(expired(x.p)||x.e.plan>x.e.actual)).map(({p,e})=>`<div class="audit-item"><div><b>${esc(p.contract)} · ${esc(p.title)}</b><div class="sub">${expired(p)?'หมดอายุสัญญา '+fmt(p.end):''} · ผลงานต่ำกว่าแผน ${(e.plan-e.actual).toFixed(2)}%</div></div><button class="text-link" data-alert-edit="${p.id}">ดูสัญญา</button></div>`).join('')||'<div class="empty">ไม่พบรายการที่ต้องติดตาม</div>'}<h3 style="margin-top:20px">ข้อมูลนำเข้าที่ต้องทบทวน</h3>${(state.issues||[]).filter(i=>!i['กลุ่มงบ']||i['กลุ่มงบ']===funding).map(i=>`<div class="audit-item"><div><b>${esc(i.project||[i['กลุ่มงบ']?fundingName(state,i['กลุ่มงบ']):'',i['แผ่นงาน'],i['แถว']?'แถว '+i['แถว']:''].filter(Boolean).join(' · '))}</b><div class="sub">${esc(i.message||i['ประเด็น']||'')}<br>${esc(i.raw||i['รายละเอียด']||'')}</div></div></div>`).join('')}<p class="sub">หัวรายงานเดิมระบุ พรบ.69 แต่เลขสัญญาเป็นปี 2568 • อ่านช่วงวันที่ได้ 56 จาก 57 รายงาน ส่วนรอบที่ 46 ต้องตรวจหัววันที่ในต้นฉบับ • หนังสือขยายสัญญาที่นำเข้ายังไม่มีเลขอ้างอิง</p>`);$$('[data-alert-edit]').forEach(b=>b.onclick=()=>{$('#modal').close();projectDialog(b.dataset.alertEdit);});}
 const actions={'export-personnel-xlsx':async()=>{const records=requiredRegistryExport();if(records)download(await registryWorkbook(state,records,'personnel',year),'บุคลากรตามสัญญา-ก4.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');},'personnel-template':()=>download(personnelExportXLSX(state,[]),'แม่แบบบุคลากร-ก4.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),'export-import-history':async()=>{const history=cloudMode?await cloud.loadHistoryCloud():{importHistory:state.importHistory||[]};download(importHistoryCSV(history.importHistory),'ประวัติการดำเนินการ.csv','text/csv;charset=utf-8');},'export-registry-xlsx':async()=>{const records=requiredRegistryExport();download(await registryWorkbook(state,records,'registry',year),`ทะเบียนสัญญา-${funding}-${year}.xlsx`,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');void logActivity('ส่งออกทะเบียน Excel',[],{count:records.length,funding,year});},'registry-template':()=>download(registryXLSX([]),'แม่แบบทะเบียนสัญญา.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),'convert-g3':()=>registryImportDialog(true),'convert-emergency':()=>registryImportDialog('emergency'),'import-registry-csv':()=>registryImportDialog(false),'import-personnel':()=>personnelImportDialog(),'export-registry-csv':()=>download(registryCSV(registryExportRows(state,requiredRegistryExport())),`ทะเบียนสัญญา-${funding}-${year}.csv`,'text/csv;charset=utf-8'),'amend-report':()=>amendDialog(),'confirm-unchanged':()=>confirmAction('ยืนยันรายการที่ไม่เปลี่ยนแปลง','ยืนยันเฉพาะรายการที่แผน ผลงานสะสม หมายเหตุ และสถานะเบิกจ่ายตรงกับสัปดาห์ก่อน และผลงานรายสัปดาห์เป็น 0 กรุณาทบทวนก่อนยืนยัน',()=>mutate('ยืนยันผลงานที่ไม่เปลี่ยนแปลง',s=>{const r=s.reports.find(r=>r.id===selected);if(r.locked)throw Error('รายงานถูกปิดแล้ว');let count=0;for(const [id,e]of Object.entries(r.entries)){const prev=previousEntry(r,id);if(prev&&e.weekly===0&&['plan','actual','note','payment','paymentDate','deliveryDate','acceptanceDate'].every(k=>e[k]===prev[k])){validateEntry(e,prev);e.confirmed=true;count++;}}if(!count)throw Error('ไม่มีรายการที่ตรงกับสัปดาห์ก่อนทุกช่อง');})),'new-report':newReport,'edit-week':editWeek,'cancel-week':cancelWeek,'new-project':()=>registryEditDialog(),preview,alerts,backup:async()=>{if(!cloudMode&&(state.reports.some(r=>r._unloaded)||state.importHistoryDeferred))throw Error('ข้อมูลบนอุปกรณ์ยังไม่มีประวัตินำเข้า กรุณาเชื่อมต่อฐานข้อมูลก่อนสำรองข้อมูลครบชุด');if((state.loadedScope||state.importHistoryDeferred)&&(!cloudMode||outbox.some(j=>j.kind!=='activity')))throw Error('สำรองทั้งระบบต้องเชื่อมต่อฐานข้อมูลและส่งงานค้างให้ครบก่อน ใช้ส่งออกรายงานที่เลือกสำหรับข้อมูลที่เปิดไว้บนเครื่องได้');const data=cloudMode&&!outbox.some(j=>j.kind!=='activity')?await cloud.loadFullCloud():state.importHistoryDeferred?{...state,importHistory:(await readStore())?.importHistory||[]}:state;void logActivity('ส่งออกสำรอง JSON');download(JSON.stringify(fileDates(data),null,2),'PN-backup-'+today()+'.json','application/json');},restore:()=>{const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const file=i.files[0];if(!file)return;if(file.size>30000000)throw Error('ไฟล์ JSON ต้องไม่เกิน30MB');const incoming=fileDates(JSON.parse(await file.text()),true);if(incoming.format==='PN-OFFLINE-RECOVERY-V1')throw Error('ไฟล์นี้เป็นคิวออฟไลน์ ให้ใช้เมนูสถานะการส่งข้อมูล > กู้คิวจากไฟล์');delete incoming.sourceArchive;validateBackup(incoming);const summary=summarizeWorkspaceImport(incoming),fundings=[...new Set(summary.map(x=>x.funding))],hasDupWeeks=summary.some(x=>x.duplicateWeeksCount>0);modal('นำเข้าทับข้อมูลจาก JSON',`<form><p class="sub">ตรวจพบข้อมูลแยกตามกลุ่มงบ ปีงบประมาณ และช่วงสัปดาห์ที่รายงานในไฟล์ <strong>${esc(file.name)}</strong> ดังนี้ (แทนชุดข้อมูลในกลุ่มงบและปีที่นำเข้า รวมรายงานที่ปิดแล้ว รายการที่ไม่มีในไฟล์จะออกจากชุดปัจจุบัน โดยเก็บค่าเดิมและข้อมูลที่เอาออกไว้ในประวัติ)</p><div class="table-scroll" style="margin:12px 0"><table><thead><tr><th>กลุ่มงบ</th><th>ปีงบประมาณ</th><th>สัญญา</th><th>สัปดาห์รายงาน</th><th>ช่วงสัปดาห์ที่รายงาน</th></tr></thead><tbody>${summary.map(g=>`<tr><td><strong>${esc(fundingName(state,g.funding))}</strong></td><td>${g.year}</td><td>${g.contractsCount} สัญญา</td><td>${g.reportsCount} รอบ${g.duplicateWeeksCount?` <span class="sub">(${g.uniqueWeeksCount} ช่วงวันที่)</span>`:''}</td><td>${g.minStart&&g.maxEnd?`${fmt(g.minStart)} – ${fmt(g.maxEnd)}`:'ตามต้นฉบับ'}</td></tr>`).join('')}</tbody></table></div><div class="form-grid">${selectField('กลุ่มงบที่ต้องการนำเข้า','targetFunding',[{value:'all',label:'ทุกกลุ่มงบตามข้อมูลในไฟล์อัตโนมัติ ('+fundings.map(f=>fundingName(state,f)).join(' + ')+')'},...fundings.map(f=>({value:f,label:'เฉพาะ'+fundingName(state,f)+' ('+f+')'}))],fundings.length>1?'all':(fundings[0]||'all'))}${selectField('การสร้างและอ้างอิงสัปดาห์รายงาน','mergeMode',[{value:'keep',label:'สร้างสัปดาห์ตามรอบรายงานและช่วงวันที่ในไฟล์ครบทุกรอบ ('+summary.reduce((n,x)=>n+x.reportsCount,0)+' รอบ)'},{value:'merge',label:'อ้างอิงตามช่วงสัปดาห์ที่รายงาน 1 ต่อ 1 ('+summary.reduce((n,x)=>n+x.uniqueWeeksCount,0)+' ช่วงสัปดาห์ · ยุบรอบที่ช่วงวันที่ซ้ำกันให้ใช้รอบล่าสุด)'}],hasDupWeeks?'keep':'keep')}</div>${buttons('ยืนยัน')}</form>`,async f=>{const tf=f?.get('targetFunding')||'all',mergeByDateRange=f?.get('mergeMode')==='merge',fromSettings=view==='settings';await mutate('นำเข้าทับ JSON '+file.name,s=>Object.assign(s,prepareWorkspaceImport(state,incoming,{targetFunding:tf,mergeByDateRange})),{fileName:file.name,format:'JSON'});const importedYears=[...new Set(summary.filter(g=>tf==='all'||g.funding===tf).map(g=>g.year))];if(importedYears.length&&!importedYears.includes(year))year=importedYears[0];if(tf!=='all')funding=tf;else if(fundings.length&&!fundings.includes(funding))funding=fundings[0];const matchingReports=state.reports.filter(r=>r.id!=='EMPTY'&&(r.funding||'DOH')===funding&&r.year===year).sort((a,b)=>(b.end||'').localeCompare(a.end||''));selected=matchingReports[0]?.id||state.reports[0]?.id;if(fromSettings)view='audit';render();});}catch(e){toast(e.message,true);}};i.click();},carry:()=>confirmAction('ดึงข้อมูลสัปดาห์ก่อน','ค่าฉบับร่างที่กรอกไว้จะถูกแทนที่ และต้องตรวจยืนยันใหม่ทุกแถว',()=>mutate('ดึงข้อมูลจากสัปดาห์ก่อน',s=>{const r=s.reports.find(x=>x.id===selected);if(r.locked)throw Error('รายงานถูกปิดแล้ว');for(const id of Object.keys(r.entries)){const prev=previousEntry(r,id);r.entries[id]={...clone(prev||entryFor({entries:{}},id)),paymentDate:prev?.paymentDate||parsePaymentDate(prev?.note),weekly:0,confirmed:false};}})),lock:()=>weeklyArchiveDialog(),'new-year':()=>modal('เพิ่มปีงบประมาณ',`<form>${field('ปี พ.ศ.','year',Math.max(...state.years)+1,'number','required min="2500" max="2700" step="1"')}${buttons('เพิ่มปี')}</form>`,f=>mutate('เพิ่มปีงบประมาณ',s=>{const y=+f.get('year');if(s.years.includes(y))throw Error('มีปีงบประมาณนี้แล้ว');s.years.push(y);s.years.sort();})),'refresh-cloud':async()=>{await mutationTail;const data=await loadWorkspace();if(data){validateLoadedWorkspace(data);normalizeState(data);state=data;cloudMode=true;connectionError='';historyCache.clear();historyPayload=null;selected=state.loadedScope?.reportId||state.reports[0].id;await cacheWorkspace(state);render();toast('โหลดข้อมูลล่าสุดแล้ว');}},disconnect:async()=>{cloud.disconnect();cloudMode=false;render();toast('เปลี่ยนเป็นโหมดบนอุปกรณ์แล้ว');}};
 
-function bind(){bindSettings();$$('[data-pending-page]').forEach(button=>button.onclick=()=>{dashboardPendingPage=+button.dataset.pendingPage;render();});$$('[data-filter-unconfirmed]').forEach(b=>b.onclick=()=>{filterUnconfirmed=!filterUnconfirmed;page=1;render();});$$('[data-audit-filter]').forEach(b=>b.onclick=()=>withButtonLock(b,async()=>{auditFilter=b.dataset.auditFilter;await loadHistoryPage(1);render();},e=>toast(e.message,true)));$$('[data-table-size]').forEach(el=>{if(el.dataset.tableSize==='catalog')return;el.onchange=()=>{setTableSize(el.dataset.tableSize,el.value);page=1;archivePage=1;qualityPage=1;render();};});$$('[data-linked-contract]').forEach(b=>b.onclick=async()=>{const reg=state.contractRegistry.find(r=>r.projectId===b.dataset.linkedContract||r.id===projectAt(state,report(),b.dataset.linkedContract)?.registryId);if(!reg)return toast('ไม่พบทะเบียนสัญญาที่เชื่อมกับรายการนี้',true);weeklyReturn={selected,funding,year,query,filter,category,budgetFilter,page};view='projects';funding=reg.funding||'DOH';year=reg.year;query='';filter='all';budgetFilter='';page=1;try{await ensureScope();render();registryDetailDialog(reg.id);}catch(e){toast(e.message,true);}});$('#weekly-status')?.addEventListener('change',e=>{budgetFilter=e.target.value;page=1;render();});$$('[data-dashboard-status]').forEach(b=>b.onclick=async()=>{try{if(view==='dashboard'){dashboardStage=b.dataset.dashboardStatus;page=1;dashboardPendingPage=1;render();$('#app .dash-table-grid')?.scrollIntoView({block:'start'});return;}await ensureScope();view='weekly';filter=b.dataset.dashboardStatus;page=1;query='';category='';render();window.scrollTo({top:0,behavior:'smooth'});}catch(e){toast(e.message,true);}});$$('[data-filter-budget]').forEach(b=>b.onclick=()=>{budgetFilter=b.dataset.filterBudget;page=1;render();$('#search')?.scrollIntoView({behavior:'smooth'});});$('#discard-edits')?.addEventListener('click',()=>confirmAction('ยกเลิกค่าที่ค้างบันทึก','ค่าที่ค้างบนอุปกรณ์จะถูกล้าง กรุณาตรวจให้แน่ใจว่าไม่ต้องการส่งค่าเหล่านี้',()=>{editDrafts.clear();persistEdits();render();}));$$('[data-import-history-page]').forEach(b=>b.onclick=async()=>{try{await loadHistoryPage(+b.dataset.importHistoryPage);render();}catch(e){toast(e.message,true);}});bindRegistry();bindArchive();$$('[data-amend-entry]').forEach(b=>b.onclick=()=>amendDialog(b.dataset.amendEntry));if($('#year'))$('#year').value=String(year);if($('#funding-select'))$('#funding-select').value=funding;bindCatalog();$$('[data-view]').forEach(b=>b.onclick=async()=>{if(b.dataset.view==='weekly'&&view==='weekly'&&$('#app .weekly-table-panel')&&!weeklyReturn&&!scopeLoading){$('.sidebar').classList.remove('open');return;}if(b.dataset.view==='weekly'&&weeklyReturn){({selected,funding,year,query,filter,category,budgetFilter,page}=weeklyReturn);weeklyReturn=null;view='weekly';$('.sidebar').classList.remove('open');try{await ensureScope(selected);render();}catch(e){toast(e.message,true);}return;}view=b.dataset.view;filter='all';page=1;query='';category='';budgetFilter='';$('.sidebar').classList.remove('open');const quick=!scopePending&&!pendingWrites&&view!=='weekly'&&view!=='audit'&&(!cloudMode||!state.loadedScope||(state.loadedScope.year===year&&state.loadedScope.funding===funding)),preRev=state.revision;if(quick)render();try{await ensureScope();if(view==='audit')await loadHistoryPage(1);await ensureFirstWeekly();if(!quick||state.revision!==preRev||view==='audit')render();}catch(e){toast(e.message,true);render();}});$$('[data-action]').forEach(b=>b.onclick=()=>withButtonLock(b,async()=>{if(['export-registry-xlsx','export-personnel-xlsx'].includes(b.dataset.action))toast('กำลังสร้างไฟล์…');await actions[b.dataset.action]?.();if((b.dataset.action.startsWith('export-')&&b.dataset.action!=='export-registry-xlsx')||b.dataset.action==='registry-template')void logActivity('ส่งออก '+b.textContent.trim(),[],{funding,year});},e=>toast(e.message,true)));$('#funding-select')?.addEventListener('change',async e=>{funding=e.target.value;budgetFilter='';filter='all';query='';category='';page=1;try{await ensureScope();await ensureFirstWeekly();render();}catch(err){toast(err.message,true);render();}});$('#year')?.addEventListener('change',async e=>{year=+e.target.value;budgetFilter='';filter='all';query='';category='';page=1;try{await ensureScope();await ensureFirstWeekly();render();}catch(err){toast(err.message,true);render();}});$('#report-select')?.addEventListener('change',async e=>{selected=e.target.value;filter='all';query='';category='';budgetFilter='';page=1;try{await ensureScope(selected);render();}catch(err){toast(err.message,true);}});$$('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;page=1;render();});$('#category-filter')?.addEventListener('change',e=>{category=e.target.value;page=1;render();});$$('[data-page]').forEach(b=>b.onclick=()=>{page=+b.dataset.page;render();});$$('[data-edit]').forEach(b=>b.onclick=()=>projectDialog(b.dataset.edit));$$('[data-open-report]').forEach(b=>b.onclick=()=>withButtonLock(b,async()=>{const r=state.reports.find(x=>x.id===b.dataset.openReport);if(!r)throw Error('ไม่พบสัปดาห์รายงาน กรุณาโหลดข้อมูลล่าสุด');funding=r.funding||'DOH';year=r.year||year;await ensureScope(b.dataset.openReport);selected=b.dataset.openReport;view='weekly';filter='all';page=1;render();},e=>{toast(e.message,true);render();}));bindWeeklyEntryInputs();if(typeof window!=='undefined'&&!window.__pnWeeklySearchShortcut){window.__pnWeeklySearchShortcut=true;window.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){const activeTag=document.activeElement?.tagName;if(!['INPUT','TEXTAREA','SELECT'].includes(activeTag)&&!document.activeElement?.isContentEditable&&!document.querySelector('#modal')?.open){const s=document.querySelector('#search')||document.querySelector('#registry-search')||document.querySelector('#archive-search')||document.querySelector('#catalog-search')||document.querySelector('#audit-search')||document.querySelector('#p301-search')||document.querySelector('#hw-search-query')||document.querySelector('#hw-routes-search')||document.querySelector('#hw-sections-search');if(s){e.preventDefault();s.focus();s.select?.();}}}});}
+function bind(){bindSettings();$$('[data-pending-page]').forEach(button=>button.onclick=()=>{dashboardPendingPage=+button.dataset.pendingPage;render();});$$('[data-filter-unconfirmed]').forEach(b=>b.onclick=()=>{filterUnconfirmed=!filterUnconfirmed;page=1;render();});$$('[data-audit-filter]').forEach(b=>b.onclick=()=>withButtonLock(b,async()=>{auditFilter=b.dataset.auditFilter;await loadHistoryPage(1);render();},e=>toast(e.message,true)));$$('[data-table-size]').forEach(el=>{if(el.dataset.tableSize==='catalog')return;el.onchange=()=>{setTableSize(el.dataset.tableSize,el.value);page=1;archivePage=1;qualityPage=1;render();};});$$('[data-linked-contract]').forEach(b=>b.onclick=async()=>{const reg=state.contractRegistry.find(r=>r.projectId===b.dataset.linkedContract||r.id===projectAt(state,report(),b.dataset.linkedContract)?.registryId);if(!reg)return toast('ไม่พบทะเบียนสัญญาที่เชื่อมกับรายการนี้',true);weeklyReturn={selected,funding,year,query,filter,category,budgetFilter,page};view='projects';funding=reg.funding||'DOH';year=reg.year;query='';filter='all';budgetFilter='';page=1;try{await ensureScope();render();registryDetailDialog(reg.id);}catch(e){toast(e.message,true);}});$('#weekly-status')?.addEventListener('change',e=>{budgetFilter=e.target.value;page=1;render();});$$('[data-dashboard-status]').forEach(b=>b.onclick=async()=>{try{if(view==='dashboard'){const rail=b.closest('.tcard.table-card > .chips');const offset=rail&&rail.scrollWidth>rail.clientWidth?rail.scrollLeft:null;dashboardStage=b.dataset.dashboardStatus;page=1;dashboardPendingPage=1;render();if(offset!==null){const nextRail=$('#app .tcard.table-card > .chips');if(nextRail){nextRail.scrollLeft=offset;nextRail.querySelector('.chip.on')?.focus({preventScroll:true});}}$('#app .dash-table-grid')?.scrollIntoView({block:'start'});return;}await ensureScope();view='weekly';filter=b.dataset.dashboardStatus;page=1;query='';category='';render();window.scrollTo({top:0,behavior:'smooth'});}catch(e){toast(e.message,true);}});$$('[data-filter-budget]').forEach(b=>b.onclick=()=>{budgetFilter=b.dataset.filterBudget;page=1;render();$('#search')?.scrollIntoView({behavior:'smooth'});});$('#discard-edits')?.addEventListener('click',()=>confirmAction('ยกเลิกค่าที่ค้างบันทึก','ค่าที่ค้างบนอุปกรณ์จะถูกล้าง กรุณาตรวจให้แน่ใจว่าไม่ต้องการส่งค่าเหล่านี้',()=>{editDrafts.clear();persistEdits();render();}));$$('[data-import-history-page]').forEach(b=>b.onclick=async()=>{try{await loadHistoryPage(+b.dataset.importHistoryPage);render();}catch(e){toast(e.message,true);}});bindRegistry();bindArchive();$$('[data-amend-entry]').forEach(b=>b.onclick=()=>amendDialog(b.dataset.amendEntry));if($('#year'))$('#year').value=String(year);if($('#funding-select'))$('#funding-select').value=funding;bindCatalog();$$('[data-view]').forEach(b=>b.onclick=async()=>{if(b.dataset.view==='weekly'&&view==='weekly'&&$('#app .weekly-table-panel')&&!weeklyReturn&&!scopeLoading){$('.sidebar').classList.remove('open');return;}if(b.dataset.view==='weekly'&&weeklyReturn){({selected,funding,year,query,filter,category,budgetFilter,page}=weeklyReturn);weeklyReturn=null;view='weekly';$('.sidebar').classList.remove('open');try{await ensureScope(selected);render();}catch(e){toast(e.message,true);}return;}view=b.dataset.view;filter='all';page=1;query='';category='';budgetFilter='';$('.sidebar').classList.remove('open');const quick=!scopePending&&!pendingWrites&&view!=='weekly'&&view!=='audit'&&(!cloudMode||!state.loadedScope||(state.loadedScope.year===year&&state.loadedScope.funding===funding)),preRev=state.revision;if(quick)render();try{await ensureScope();if(view==='audit')await loadHistoryPage(1);await ensureFirstWeekly();if(!quick||state.revision!==preRev||view==='audit')render();}catch(e){toast(e.message,true);render();}});$$('[data-action]').forEach(b=>b.onclick=()=>withButtonLock(b,async()=>{if(['export-registry-xlsx','export-personnel-xlsx'].includes(b.dataset.action))toast('กำลังสร้างไฟล์…');await actions[b.dataset.action]?.();if((b.dataset.action.startsWith('export-')&&b.dataset.action!=='export-registry-xlsx')||b.dataset.action==='registry-template')void logActivity('ส่งออก '+b.textContent.trim(),[],{funding,year});},e=>toast(e.message,true)));$('#funding-select')?.addEventListener('change',async e=>{funding=e.target.value;budgetFilter='';filter='all';query='';category='';page=1;try{await ensureScope();await ensureFirstWeekly();render();}catch(err){toast(err.message,true);render();}});$('#year')?.addEventListener('change',async e=>{year=+e.target.value;budgetFilter='';filter='all';query='';category='';page=1;try{await ensureScope();await ensureFirstWeekly();render();}catch(err){toast(err.message,true);render();}});$('#report-select')?.addEventListener('change',async e=>{selected=e.target.value;filter='all';query='';category='';budgetFilter='';page=1;try{await ensureScope(selected);render();}catch(err){toast(err.message,true);}});$$('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;page=1;render();});$('#category-filter')?.addEventListener('change',e=>{category=e.target.value;page=1;render();});$$('[data-page]').forEach(b=>b.onclick=()=>{page=+b.dataset.page;render();});$$('[data-edit]').forEach(b=>b.onclick=()=>projectDialog(b.dataset.edit));$$('[data-open-report]').forEach(b=>b.onclick=()=>withButtonLock(b,async()=>{const r=state.reports.find(x=>x.id===b.dataset.openReport);if(!r)throw Error('ไม่พบสัปดาห์รายงาน กรุณาโหลดข้อมูลล่าสุด');funding=r.funding||'DOH';year=r.year||year;await ensureScope(b.dataset.openReport);selected=b.dataset.openReport;view='weekly';filter='all';page=1;render();},e=>{toast(e.message,true);render();}));bindWeeklyEntryInputs();if(typeof window!=='undefined'&&!window.__pnWeeklySearchShortcut){window.__pnWeeklySearchShortcut=true;window.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){const activeTag=document.activeElement?.tagName;if(!['INPUT','TEXTAREA','SELECT'].includes(activeTag)&&!document.activeElement?.isContentEditable&&!document.querySelector('#modal')?.open){const s=document.querySelector('#search')||document.querySelector('#registry-search')||document.querySelector('#archive-search')||document.querySelector('#catalog-search')||document.querySelector('#audit-search')||document.querySelector('#p301-search')||document.querySelector('#hw-search-query')||document.querySelector('#hw-routes-search')||document.querySelector('#hw-sections-search');if(s){e.preventDefault();s.focus();s.select?.();}}}});}
 if(typeof window!=='undefined'&&!window.__pnWeeklyKeybound){window.__pnWeeklyKeybound=true;window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){if(view==='weekly'){const saveBtn=$('#save-weekly-drafts');if(saveBtn&&!saveBtn.disabled){e.preventDefault();saveBtn.click();}}}});window.addEventListener('popstate',async()=>{const nextView=pathToView();if(nextView===view)return;navigatingPopstate=true;view=nextView;filter='all';page=1;query='';category='';budgetFilter='';$('.sidebar')?.classList.remove('open');try{await ensureScope();if(view==='audit')await loadHistoryPage(1);await ensureFirstWeekly();}catch(e){toast(e.message,true);}finally{render();navigatingPopstate=false;}});}const dockMore=$('#mobile-dock-more');if(dockMore)dockMore.onclick=()=>{$('.sidebar')?.classList.toggle('open');$('#mobile-menu')?.setAttribute('aria-expanded',String($('.sidebar')?.classList.contains('open')));};$$('[data-quality-page]').forEach(b=>b.onclick=()=>{qualityPage=+b.dataset.qualityPage;render();});$('#retry-edits')?.addEventListener('click',async()=>{const failed=[...editDrafts.values()].filter(x=>x.error),first=failed[0];if(!first)return;const r=state.reports.find(x=>x.id===first.reportId);funding=r?.funding||funding;year=r?.year||year;try{await ensureScope(first.reportId);}catch(e){toast(e.message,true);render();return;}selected=first.reportId;view='weekly';filter='all';render();for(const x of failed.filter(x=>x.reportId===first.reportId))submitWeeklyEdit(x.reportId,x.id,x.k,['plan','weekly','actual'].includes(x.k)?+x.value:x.value);});}
 function updateWeeklyRowDOM(id){const r=report(),e=r.entries[id];if(filter!=='all'&&(filter==='expired'||statusKey(e)!==filter)){render();return;}const row=[...document.querySelectorAll('tr[data-id]')].find(x=>x.dataset.id===id);if(!row){render();return;}row.className=statusKey(e)==='paid'?'paid':statusKey(e)==='deliver'?'waiting-delivery':statusKey(e)==='pay'?'waiting-payment':'';row.querySelectorAll('[data-entry]').forEach(input=>{const key=r.id+'|'+id+'|'+input.dataset.entry;if(document.activeElement===input||editDrafts.has(key))return;if(input.type==='checkbox')input.checked=!!e[input.dataset.entry];else input.value=e[input.dataset.entry]??'';});const allRows=rowsFor(state,r,year);const reviewed=document.querySelector('.review-count');if(reviewed)reviewed.textContent='ยืนยันแล้ว '+allRows.filter(x=>x.e.confirmed).length+'/'+allRows.length;const pending=document.querySelector('#pending-count');if(pending)pending.textContent=allRows.filter(x=>!x.e.confirmed).length||'';const summary=document.querySelector('.register-summary');if(summary){const template=document.createElement('template');template.innerHTML=weeklySummary(rowsFor(state,r,year));summary.replaceWith(template.content.firstElementChild);document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;page=1;render();});}refreshReferenceMetrics({$,state,report,year,rowsFor});updateSaveStatus();restoreEdits();}
 async function saveAllWeeklyDrafts(reportId=selected){

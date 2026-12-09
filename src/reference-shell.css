@@ -2399,8 +2399,8 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  }
  @media (min-width: 901px) {
   #app.highways-ui[data-screen="highways"] .hw-map-collapse { display: inline-flex; }
-  #app.highways-ui[data-screen="highways"] :is([data-hw-search-layout],[data-hw-pavement-layout]).is-map-collapsed { grid-template-columns: minmax(0,1fr); }
-  #app.highways-ui[data-screen="highways"] :is([data-hw-search-layout],[data-hw-pavement-layout]).is-map-collapsed > .hw-map-pane { display: none; }
+  #app.highways-ui[data-screen="highways"] :is([data-hw-search-layout],[data-hw-pavement-layout],[data-hw-row-layout]).is-map-collapsed { grid-template-columns: minmax(0,1fr); }
+  #app.highways-ui[data-screen="highways"] :is([data-hw-search-layout],[data-hw-pavement-layout],[data-hw-row-layout]).is-map-collapsed > .hw-map-pane { display: none; }
  }
  #app.highways-ui[data-screen="highways"] .hw-select-row {
   cursor: pointer;
@@ -3301,4 +3301,22 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 @media(max-width:420px){
  #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .dash-exec-icon { inset:11px 10px auto auto; width:23px; height:23px; }
  #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .dash-exec-icon svg { width:14px; height:14px; }
+}
+
+/* Keep project status filters on one independently swipeable row on phones. */
+@media (max-width: 640px) {
+ #app.highways-ui[data-screen="dashboard"] .dash-v25-card.tcard.table-card > .chips {
+  flex-wrap: nowrap;
+  inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  padding: 2px 2px 6px;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-v25-card.tcard.table-card > .chips > .chip {
+  flex: 0 0 auto;
+  min-block-size: 44px;
+  white-space: nowrap;
+ }
 }
