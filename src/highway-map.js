@@ -66,6 +66,25 @@ export function clipHighwayReference(geometry, from, to) {
  return first === a ? clipped : clipped.reverse();
 }
 
+/** Derive view-only pins from the registered LineString, never from a map click or missing data. */
+export function registeredHighwayPins(geometry, kmDirectionStatus) {
+ const parts = unwrapLineGeometry(geometry);
+ if (parts?.length !== 1 || parts[0].length < 2) return null;
+ const first = parts[0][0], last = parts[0].at(-1);
+ const valid = p => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Math.abs(p[0]) <= 180 && Number.isFinite(p[1]) && Math.abs(p[1]) < 85;
+ if (!valid(first) || !valid(last) || (first[0] === last[0] && first[1] === last[1])) return null;
+ const reversed = kmDirectionStatus === 'reversed';
+ const [start, end] = reversed ? [last, first] : [first, last];
+ return {
+  a: start.slice(0, 2), b: end.slice(0, 2),
+  aTitle: reversed || kmDirectionStatus === 'ascending' ? 'ต้นตอนควบคุม A' : 'จุด A ตามแนวที่จัดเก็บ',
+  bTitle: reversed || kmDirectionStatus === 'ascending' ? 'ปลายตอนควบคุม B' : 'จุด B ตามแนวที่จัดเก็บ',
+  label: reversed || kmDirectionStatus === 'ascending'
+   ? 'A/B จากปลายแนวทะเบียน เรียงตามทิศ กม. ที่ระบุ'
+   : 'A/B ตามลำดับแนวที่จัดเก็บ ยังไม่ยืนยันทิศ กม.'
+ };
+}
+
 function bindHighwayReferencePreview(handle, longdo) {
  const panel = handle.referencePanel;
  if (!panel) return null;
@@ -75,7 +94,7 @@ function bindHighwayReferencePreview(handle, longdo) {
  const run = panel.querySelector('[data-reference-run]');
  const status = panel.querySelector('[role="status"]');
  const markers = [];
- let a = null, b = null, source = null, sectionId = null;
+ let a = null, b = null, source = null, sectionId = null, direction = null, defaults = null;
  const remove = () => {
   while (markers.length) handle.map?.Overlays?.remove?.(markers.pop());
  };
@@ -124,14 +143,18 @@ function bindHighwayReferencePreview(handle, longdo) {
   remove();
  };
  panel.ontoggle = () => {
-  if (!panel.open) { a = b = null; status.textContent = ''; }
+  a = panel.open ? defaults?.a ?? null : null;
+  b = panel.open ? defaults?.b ?? null : null;
+  status.textContent = panel.open ? defaults?.label ?? '' : '';
   render();
  };
  return selected => {
   const geometry = featureGeometryOf(selected);
   const parts = unwrapLineGeometry(geometry);
   const usable = handle.layerMode === 'sections' && parts?.length === 1 && parts[0]?.length >= 2;
-  if (source === geometry && sectionId === selected?.id && panel.hidden === !usable) return;
+  if (source === geometry && sectionId === selected?.id && direction === selected?.kmDirectionStatus && panel.hidden === !usable) return;
+  direction = selected?.kmDirectionStatus;
+  defaults = usable ? registeredHighwayPins(geometry, direction) : null;
   a = b = null;
   status.textContent = '';
   source = usable ? geometry : null;
@@ -153,7 +176,7 @@ function bindHighwayReferenceEditor(handle, longdo) {
  const buttons = [...panel.querySelectorAll('[data-line-draft-action]')];
  const overlays = [], endpointMarkers = new Map();
  const dropEvent = longdo.EventName?.OverlayDrop ?? 'overlayDrop';
- let source, scope, draft, pinA, pinB, dragMarker;
+ let source, scope, draft, pinA, pinB, dragMarker, defaults;
  const toPoint = p => Number.isFinite(p?.lon) && Number.isFinite(p?.lat) ? [p.lon, p.lat] : null;
  const toLocation = p => ({lon:p[0], lat:p[1]});
  const add = overlay => {
@@ -183,7 +206,7 @@ function bindHighwayReferenceEditor(handle, longdo) {
   options(vertex,1,points.length-1,i=>`จุดที่ ${i+1}`);
   for (const b of buttons) {
    const type = b.dataset.lineDraftAction;
-   b.disabled = !open || (type === 'calculate' || type === 'swap' ? !pinA || !pinB
+   b.disabled = !open || (type === 'calculate' || type === 'swap' ? !(pinA ?? defaults?.a) || !(pinB ?? defaults?.b)
     : type === 'undo' ? !draft.past.length : type === 'redo' ? !draft.future.length
     : type === 'move' || type === 'remove' ? vertex.disabled
     : type === 'insert' || type === 'midpoint' ? edge.disabled || points.length >= 300 : false);
@@ -193,10 +216,9 @@ function bindHighwayReferenceEditor(handle, longdo) {
    lineWidth: 8, lineColor: '#4338ca', lineStyle: longdo.LineStyle?.Solid
   }));
   // Reference endpoints belong to the active editor, not the map's browsing layer.
-  const reference = source?.coordinates ?? [];
   for (const [label,p,title] of [
-   ['A', pinA ?? reference[0], pinA ? 'จุด A ที่ปัก' : 'ต้นตอนควบคุม A'],
-   ['B', pinB ?? reference.at(-1), pinB ? 'จุด B ที่ปัก' : 'ปลายตอนควบคุม B']
+   ['A', pinA ?? defaults?.a, pinA ? 'จุด A ที่ปัก' : defaults?.aTitle],
+   ['B', pinB ?? defaults?.b, pinB ? 'จุด B ที่ปัก' : defaults?.bTitle]
   ]) if (p) {
    const marker = new longdo.Marker(toLocation(p), {
     draggable:true, clickable:true, title,
@@ -237,7 +259,7 @@ function bindHighwayReferenceEditor(handle, longdo) {
    const oldA = pinA, oldB = pinB;
    if (endpoint === 'A') pinA = changed; else pinB = changed;
    if (!commit({type:'calculate', referenceScope:scope, geometry:source,
-    start:pinA ?? source.coordinates[0], end:pinB ?? source.coordinates.at(-1)})) {
+    start:pinA ?? defaults?.a, end:pinB ?? defaults?.b})) {
     pinA = oldA; pinB = oldB;
     paint();
    }
@@ -253,14 +275,14 @@ function bindHighwayReferenceEditor(handle, longdo) {
   if (!point) return;
   if (p.dataset.lineDraftPin === 'a') pinA = point;
   else pinB = point;
-  status.textContent = pinA && pinB ? 'ปักครบ A และ B แล้ว' : 'ปัก 1 จาก 2 จุด';
+  status.textContent = (pinA ?? defaults?.a) && (pinB ?? defaults?.b) ? 'ปักครบ A และ B แล้ว' : 'ปัก 1 จาก 2 จุด';
   paint();
  };
  for (const b of buttons) b.onclick = () => {
   const type = b.dataset.lineDraftAction;
-  if (type === 'swap') { [pinA,pinB] = [pinB,pinA]; paint(); return; }
+  if (type === 'swap') { [pinA,pinB] = [pinB ?? defaults?.b,pinA ?? defaults?.a]; paint(); return; }
   if (type === 'calculate') {
-   commit({type,referenceScope:scope,geometry:source,start:pinA,end:pinB});
+   commit({type,referenceScope:scope,geometry:source,start:pinA ?? defaults?.a,end:pinB ?? defaults?.b});
    return;
   }
   const index = type === 'midpoint' ? Number(edge.value) : type === 'insert' ? Number(edge.value)+1 : Number(vertex.value);
@@ -271,7 +293,7 @@ function bindHighwayReferenceEditor(handle, longdo) {
   if (source) draft = createReferenceDraft(scope,source.coordinates) ?? createReferenceDraft(scope);
   if (vertex.options.length) vertex.selectedIndex = 0;
   if (edge.options.length) edge.selectedIndex = 0;
-  status.textContent = source && !draft?.current.points ? 'แนวเต็มยาวเกิน 300 จุด ให้คำนวณเฉพาะช่วง A–B' : '';
+  status.textContent = source && !draft?.current.points ? 'แนวเต็มยาวเกิน 300 จุด ให้คำนวณเฉพาะช่วง A–B' : defaults?.label ?? '';
  };
  panel.ontoggle = () => {
   if (!panel.open) reset();
@@ -294,7 +316,10 @@ function bindHighwayReferenceEditor(handle, longdo) {
    selected.sourceSystem !== 'synthetic_phase1_sample' &&
    Number.isSafeInteger(revision) && revision > 0 && g?.type === 'LineString';
   const key = usable ? JSON.stringify([String(selected.id),revision,'reference']) : null;
-  if (scope === key) return;
+  const nextDefaults = usable ? registeredHighwayPins(g, selected.kmDirectionStatus) : null;
+  const pinKey = defaults => JSON.stringify(defaults);
+  if (scope === key && pinKey(defaults) === pinKey(nextDefaults)) return;
+  defaults = nextDefaults;
   source = usable ? g : null;
   scope = key;
   draft = null;
