@@ -136,3 +136,27 @@ test('read-only download uses canonical filtered rows for the three CSVs; all ot
  }
  assert.equal(notices.filter(([message, isError]) => message === 'blocked' && isError).length,5);
 });
+
+
+test('Roadnet pavement vocabulary and Pattani names are available without existing roadway entries', async () => {
+ const {pnPavementChoices:choices,pnPavementEqInputs:fields,pnPavementEqValue:value}=await import('../src/pavement-roadnet-dialog.js');
+ assert.equal(choices([],'surface_type').length,14);
+ assert.deepEqual(choices([],'lane_surface'),choices([],'surface_type'));
+ assert.ok(choices([],'lane_surface').includes('Un P.M. Road'));
+ assert.equal(choices([],'median_type').length,6);
+ assert.deepEqual(choices([],'mission'),['ทางบำรุง','ทางก่อสร้าง','ทางรักษาสภาพ']);
+ assert.deepEqual(choices([],'road_type'),['ทางหลัก','ทางขนาน']);
+ assert.equal(choices([],'province_name').length,77);
+ const province_name='ปัตตานี', districts=choices([],'amphoe_name',{province_name});
+ assert.equal(districts.length,12);
+ const subdistricts=amphoe_name=>choices([],'tambon_name',{province_name,amphoe_name});
+ assert.equal(districts.flatMap(subdistricts).length,115);
+ assert.ok(subdistricts('หนองจิก').includes('บางเขา'));
+ assert.ok(!subdistricts('โคกโพธิ์').includes('บางเขา'));
+ assert.deepEqual(choices([{province_name:'ยะลา',amphoe_name:'เมืองยะลา',tambon_name:'สะเตง'}],'tambon_name',{province_name:'ยะลา',amphoe_name:'เมืองยะลา'}),['สะเตง']);
+ assert.deepEqual(fields('0 / 2'),{first:'0',second:'2',legacy:''});
+ assert.deepEqual(fields('ไม่มี'),{first:'',second:'',legacy:'ไม่มี'});
+ assert.equal(value('ไม่มี','','',false),'ไม่มี');
+ assert.equal(value('ไม่มี','0','2',true),'0 / 2');
+ assert.throws(()=>value('','0','',true),/ทั้งสองช่อง/);
+});
