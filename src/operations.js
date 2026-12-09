@@ -1711,6 +1711,32 @@ function bindHighways(){
   document.addEventListener('keydown',onEsc);
  }
 
+ const styleForm = $('form[data-hw-line-style-preview]');
+ if (styleForm) styleForm.onsubmit = event => {
+  event.preventDefault();
+  const routeId = styleForm.dataset.hwLineStylePreview;
+  const form = new FormData(styleForm);
+  const style = parseHighwayLineStyle(form.get('color'), form.get('width'), form.get('borderColor'), form.get('borderWidth'));
+  const output = styleForm.querySelector('output');
+  const styles = highwayStylePreviewForRegistry(highwayState);
+  if (!style || !styles.has(routeId)) { output.textContent = 'ข้อมูลรูปแบบเส้นไม่ถูกต้อง'; return; }
+  if ([...styles].some(([id, other]) => id !== routeId && other.color === style.color)) {
+   output.textContent = 'สีนี้ใช้กับสายทางอื่นแล้ว'; return;
+  }
+  (highwayState.previewLineStyles ??= new Map()).set(routeId, style);
+  updateHighwayMap(highwayMapHandle, {routeLineStyles: visibleHighwayLineStyles(highwayState)});
+  output.textContent = 'เปลี่ยนรูปแบบเฉพาะในแผนที่หน้านี้แล้ว';
+ };
+
+ const colorsButton = styleForm?.querySelector('[data-hw-line-colors]');
+ if (colorsButton) colorsButton.onclick = () => {
+  highwayState.previewAutoLineColors = !highwayState.previewAutoLineColors;
+  colorsButton.setAttribute('aria-pressed', String(highwayState.previewAutoLineColors));
+  updateHighwayMap(highwayMapHandle, {routeLineStyles: visibleHighwayLineStyles(highwayState)});
+  styleForm.querySelector('output').textContent = highwayState.previewAutoLineColors
+   ? 'แสดงสีแยกแต่ละสายแล้ว' : 'ปิดสีแยกอัตโนมัติแล้ว';
+ };
+
  const mapEl=$('#hw-longdo-map');
  if(mapTabs.has(highwayState.tab)&&mapEl){
   let mapCfg,features,selectedId,layerMode,onSelect;
@@ -1740,6 +1766,7 @@ function bindHighways(){
    selectedSectionId:selectedId,
    referencePanel:layerMode==='sections'&&cloudMode&&navigator.onLine&&highwayState.loaded&&!highwayState.isSyntheticFallback?$('#hw-reference-preview'):null,
    fallbackContainer:$('#hw-longdo-fallback'),
+   routeLineStyles: visibleHighwayLineStyles(highwayState),
    onSelectSection:onSelect
   });
  }
