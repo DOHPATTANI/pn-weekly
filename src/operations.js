@@ -1200,6 +1200,26 @@ function openHighwayAuditDrawer(entityKind,entityId){
  highwayState.auditDrawer={open:true,entityKind,entityId,title};
  render();
 }
+function syncHighwayLineStylePanel(section){
+ const panel = $('[data-hw-line-style-panel]');
+ const form = panel?.querySelector('form');
+ if (!form) return;
+ const routeId = section?.routeId == null ? '' : String(section.routeId);
+ const style = section?.hasGeometry && !highwayState.isSyntheticFallback
+  ? highwayStylePreviewForRegistry(highwayState).get(routeId) : null;
+ panel.hidden = !style;
+ if (!style) {
+  panel.open = false;
+  form.dataset.hwLineStylePreview = '';
+  return;
+ }
+ if (form.dataset.hwLineStylePreview === routeId) return;
+ panel.querySelector('summary').textContent = 'ปรับรูปแบบเส้นของสาย ทล. ' + section.routeCode;
+ form.dataset.hwLineStylePreview = routeId;
+ for (const key of ['color','width','borderColor','borderWidth']) form.elements.namedItem(key).value = style[key];
+ form.querySelector('output').textContent = '';
+}
+
 function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  highwayState.selectedSectionId=sectionId;
  if(switchMobile)highwayState.mobilePane='map';
@@ -1226,12 +1246,13 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
   row.classList.toggle('is-selected',on);
   row.setAttribute('aria-selected',String(on));
  });
- const sub=$('#app .hw-map-pane .hw-pane-head .sub');
+ const sub=$('#app .hw-map-pane .hw-pane-head .sub:not([data-hw-construction-scope])');
  if(sub&&sec){
   sub.textContent=`ทล. ${sec.routeCode} ตอน ${sec.sectionCode} · ${sec.sectionName} (${sec.kmStartLabel} – ${sec.kmEndLabel})`;
  }
  const focusBtn=$('#app .hw-map-pane [data-hw-action="focus-map"]');
  if(focusBtn)focusBtn.disabled=!sec;
+ syncHighwayLineStylePanel(sec);
  if(highwayMapHandle){
   updateHighwayMap(highwayMapHandle,{layerMode:'sections',features:vm.mapFeatures,selectedSectionId:sectionId});
   if(sec){
@@ -2034,6 +2055,32 @@ function bindHighways(){
   document.addEventListener('keydown',onEsc);
  }
 
+ const styleForm = $('form[data-hw-line-style-preview]');
+ if (styleForm) styleForm.onsubmit = event => {
+  event.preventDefault();
+  const routeId = styleForm.dataset.hwLineStylePreview;
+  const form = new FormData(styleForm);
+  const style = parseHighwayLineStyle(form.get('color'), form.get('width'), form.get('borderColor'), form.get('borderWidth'));
+  const output = styleForm.querySelector('output');
+  const styles = highwayStylePreviewForRegistry(highwayState);
+  if (!style || !styles.has(routeId)) { output.textContent = 'ข้อมูลรูปแบบเส้นไม่ถูกต้อง'; return; }
+  if ([...styles].some(([id, other]) => id !== routeId && other.color === style.color)) {
+   output.textContent = 'สีนี้ใช้กับสายทางอื่นแล้ว'; return;
+  }
+  (highwayState.previewLineStyles ??= new Map()).set(routeId, style);
+  updateHighwayMap(highwayMapHandle, {routeLineStyles: visibleHighwayLineStyles(highwayState)});
+  output.textContent = 'เปลี่ยนรูปแบบเฉพาะในแผนที่หน้านี้แล้ว';
+ };
+
+ const colorsButton = styleForm?.querySelector('[data-hw-line-colors]');
+ if (colorsButton) colorsButton.onclick = () => {
+  highwayState.previewAutoLineColors = !highwayState.previewAutoLineColors;
+  colorsButton.setAttribute('aria-pressed', String(highwayState.previewAutoLineColors));
+  updateHighwayMap(highwayMapHandle, {routeLineStyles: visibleHighwayLineStyles(highwayState)});
+  styleForm.querySelector('output').textContent = highwayState.previewAutoLineColors
+   ? 'แสดงสีแยกแต่ละสายแล้ว' : 'ปิดสีแยกอัตโนมัติแล้ว';
+ };
+
  const mapEl=$('#hw-longdo-map');
  if(mapTabs.has(highwayState.tab)&&mapEl){
   let mapCfg,features,selectedId,layerMode,onSelect;
@@ -2050,9 +2097,25 @@ function bindHighways(){
   }else{
    const vm=hwViewModel();
    if(!highwayState.selectedSectionId&&vm.filteredSections.length)highwayState.selectedSectionId=vm.filteredSections[0].id;
+   syncHighwayLineStylePanel(vm.filteredSections.find(s => s.id === highwayState.selectedSectionId));
    mapCfg=vm.config;features=vm.mapFeatures;selectedId=highwayState.selectedSectionId;layerMode='sections';
    onSelect=id=>{highwayState.selectedSectionId=id;render();};
   }
+  const scopeNotice = $('[data-hw-construction-scope]');
+  const switcher = $('[data-hw-construction-enabled]');
+  const buildConstructionLayer = () => {
+   if (layerMode !== 'sections' || !switcher?.checked || highwayState.isSyntheticFallback) {
+    if (scopeNotice) scopeNotice.textContent = 'พื้นที่ก่อสร้างตามปีและแหล่งงบที่เลือก';
+    return [];
+   }
+   const layer = selectConstructionMapOverlays({
+    records: state.contractRegistry || [], year, funding, registry: highwayState.registryData, projectKm: kmMetres
+   });
+   const fundingLabel = fundingName(state, funding);
+   scopeNotice.textContent =
+    `พื้นที่ก่อสร้าง · ปี ${year} · ${fundingLabel}: ${layer.overlays.length} ช่วงตรงตามแนวอ้างอิง · ${layer.unresolved.length} ช่วงยังไม่วาด`;
+   return layer.overlays.map(work => ({...work, fundingLabel}));
+  };
   destroyHighwayMap(highwayMapHandle);
   highwayMapHandle=mountHighwayMap(mapEl,{
    apiKey:mapCfg.features?.longdoMap===false?'':mapCfg.longdoApiKey,
@@ -2063,8 +2126,29 @@ function bindHighways(){
    selectedSectionId:selectedId,
    referencePanel:layerMode==='sections'&&cloudMode&&navigator.onLine&&highwayState.loaded&&!highwayState.isSyntheticFallback?$('#hw-reference-preview'):null,
    fallbackContainer:$('#hw-longdo-fallback'),
+   constructionOverlays: buildConstructionLayer(),
+   routeLineStyles: visibleHighwayLineStyles(highwayState),
    onSelectSection:onSelect
   });
+  if (switcher) switcher.onchange = () => {
+   highwayState.showConstructionOverlays = switcher.checked;
+   updateHighwayMap(highwayMapHandle, {constructionOverlays: buildConstructionLayer()});
+  };
+  const outline = $('[data-hw-construction-outline]');
+  const color = $('[data-hw-construction-color]');
+  const label = $('[data-hw-construction-color-label]');
+  if (outline && color && label) {
+   outline.value = highwayState.constructionOutlinePreset || '#111111';
+   color.value = highwayState.constructionOutlineCustom ?? '#111111';
+   const paint = () => {
+    highwayState.constructionOutlinePreset = outline.value;
+    highwayState.constructionOutlineCustom = color.value;
+    label.hidden = outline.value !== 'custom';
+    updateHighwayMap(highwayMapHandle, {constructionOutlineColor: label.hidden ? outline.value : color.value});
+   };
+   outline.onchange = color.onchange = paint;
+   if (outline.value !== '#111111') paint();
+  }
  }
 }
 async function p301DefaultsDialog(){await ensureScope();await document.fonts.load('16px "TH SarabunPSK"');const records=registryRecords(state,year,funding).map(r=>p301Record(state,r)).filter(r=>r.recognitionType!=='expense').sort((a,b)=>String(b.signedAt||b.acquisitionDate).localeCompare(String(a.signedAt||a.acquisitionDate)));p301LayoutDialog(records.slice(0,1),true);}

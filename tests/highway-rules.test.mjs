@@ -583,6 +583,63 @@ test('Phase 3 formatSegmentLinkSummary and selectAssetHighwayContext produce rea
  assert.equal(ctxNone.chipText, '');
 });
 
+
+// Line preview never rewrites referenced geometry or treats partial right-of-way as full width.
+test('preview route colors are stable across reorder, unique, and reject duplicate explicit colors', () => {
+ const routes = Array.from({length: 39}, (_, i) => 'route-' + i);
+ const colors = Rules.assignHighwayPreviewColors(routes, new Map([['route-0', '#224466']]));
+ assert.equal(colors.get('route-0'), '#224466');
+ assert.equal(new Set(colors.values()).size, routes.length);
+ assert.deepEqual(colors, Rules.assignHighwayPreviewColors([...routes].reverse(), new Map([['route-0', '#224466']])));
+ assert.throws(() => Rules.assignHighwayPreviewColors(['a','b'], new Map([['a','#aabbcc'],['b','#AABBCC']])), RangeError);
+});
+
+test('preview segment width distinguishes measured pavement, full right-of-way and unknown side', () => {
+ assert.deepEqual(Rules.highwayPreviewSegmentWidth({widthM: 7}, 'pavement'), {widthM: 7});
+ assert.deepEqual(Rules.highwayPreviewSegmentWidth({rowWidthLeftM: 18, rowWidthRightM: 23}, 'row'), {widthM: 41, leftM: 18, rightM: 23});
+ assert.equal(Rules.highwayPreviewSegmentWidth({rowWidthLeftM: 18, totalRowWidthM: 18}, 'row'), null);
+ assert.equal(Rules.highwayPreviewSegmentWidth({widthM: 0}, 'pavement'), null);
+});
+
+test('line edits are immutable, preserve other parts and measure length without joining gaps', () => {
+ const before = {type: 'MultiLineString', coordinates: [[[101.2, 6.8],[101.21, 6.8]], [[101.5, 6.8],[101.51, 6.8]]]};
+ const changed = Rules.editHighwayLinePreview(before, {action:'insert', lineIndex:0, index:1, point:[101.205, 6.805]});
+ assert.deepEqual(before.coordinates[0], [[101.2, 6.8],[101.21, 6.8]]);
+ assert.deepEqual(changed.coordinates[1], before.coordinates[1]);
+ const base = Rules.measureHighwayPreviewMetres(before);
+ assert.ok(base > 2100 && base < 2300);
+ assert.ok(Rules.measureHighwayPreviewMetres(changed) > base);
+ assert.equal(Rules.editHighwayLinePreview(before, {action:'move', index:0, point:[6.8, 101.2]}), null);
+ assert.equal(Rules.editHighwayLinePreview(before, {action:'remove', index:0}), null);
+});
+
+test('route colors stay unique when the registry exceeds the initial palette', () => {
+ const routes = Array.from({length: 500}, (_, i) => 'route-' + i);
+ assert.equal(new Set(Rules.assignHighwayPreviewColors(routes).values()).size, routes.length);
+});
+
+test('construction overlays honor year and funding; exact whole sections only, preserving original geometry', () => {
+ const line = {type:'LineString', coordinates:[[101.2,6.8],[101.21,6.8]]};
+ const registry = {routes:[{id:'route',routeCode:'0042',networkOwnerCode:'DOH'}],sections:[
+  {id:'section',routeId:'route',sectionCode:'0201',kmStartM:10000,kmEndM:12000,referenceGeom:line}
+ ]};
+ const seg = {routeNumber:'42',controlSection:'201',kmStart:'12+000',kmEnd:'10+000'};
+ const record = {id:'PN-1',contract:'ปน.1/2569',title:'ปรับปรุงทาง',year:2569,funding:'DOH',segments:[seg,seg,{...seg,kmEnd:'11+000'}]};
+ const result = Rules.selectConstructionMapOverlays({
+  records:[record,{...record,id:'p2',funding:'PROVINCE'},{...record,id:'p3',year:2570},{...record,id:'p4',deletedAt:'2026-01-01'}],
+  year:2569,funding:'DOH',registry,projectKm:Rules.parseKmMetresStrict
+ });
+ assert.equal(result.overlays.length,1);
+ assert.equal(result.overlays[0].contract,'ปน.1/2569');
+ assert.equal(result.overlays[0].kmStartLabel,'12+000');
+ assert.deepEqual(result.overlays[0].referenceGeom,line);
+ assert.notEqual(result.overlays[0].referenceGeom,line);
+ assert.deepEqual(result.unresolved.map(x=>x.reason),['station-calibration-required']);
+ const ambiguous = {...registry,sections:[...registry.sections,{...registry.sections[0],id:'other'}]};
+ const scope = {year:2569,funding:'DOH',registry:ambiguous,projectKm:Rules.parseKmMetresStrict};
+ assert.equal(Rules.selectConstructionMapOverlays({...scope,records:[{...record,segments:[seg]}]}).overlays.length,0);
+ assert.equal(Rules.selectConstructionMapOverlays({...scope,records:[{...record,segments:[{...seg,highwaySectionId:'section'}]}]}).overlays.length,1);
+});
 test('selectSyncedRoadCatalogRows joins active sections with active routes, preserves leading zeros and discontinuous sections, and sorts cleanly', () => {
  const registryData = {
   routes: [
