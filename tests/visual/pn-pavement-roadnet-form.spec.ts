@@ -30,6 +30,10 @@ test('pavement details are read-only and the owner can review native add/edit wi
   const manualRecord={segmentId:req.segmentId,sectionId:'ss',expected:req.segmentId?{updated_at:'fixture-v1',geometry_revision:1}:null,fields:req.segmentId?{...row,note:'หมายเหตุเจ้าของ'}:{lane_details:[]},bounds:{km_start_m:69000,km_end_m:90000}};
   if(cmd==='review'){
    if(req.action==='form-load')return rt.fulfill({json:{rows:[],manualRecord}});
+   if(req.action==='form-remove'){
+    expect(req.patch).toEqual({expected:{updated_at:'fixture-v1',geometry_revision:1}});
+    return rt.fulfill({json:{reviewToken:'fixture-archive',rows:[{status:'changed',label:'นำออกจากบัญชีผิวทาง',changes:[{label:'การแสดงรายการ',before:'ใช้งาน',after:'เก็บประวัติ'}]}]}});
+   }
    preview.push(req);
    return rt.fulfill({json:{reviewToken:'fixture-review',manualRecord,rows:[{status:req.segmentId?'changed':'new',label:'ช่วงผิวทางทดสอบ',changes:[{label:'ชนิดผิวทาง',before:'AC.',after:'Conc.'}]}]}});
   }
@@ -50,6 +54,9 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await expect(detail.locator('[aria-label="ช่อง R1: CONC."]')).toHaveClass(/is-conc/);
  await expect(detail.locator('[aria-label="ช่อง L2: ไม่ระบุ"]')).toHaveClass(/is-unknown/);
  await expect(detail.getByText('หมายเหตุเจ้าของ')).toHaveCount(0);
+ await expect(detail.getByRole('button',{name:'แก้ไข',exact:true})).toHaveCount(0);
+ await expect(detail.getByRole('button',{name:'ลบ',exact:true})).toHaveCount(0);
+
  await page.goto('about:blank');await page.goto('/highways#pn-import='+key);await tab.click();
  await page.getByRole('button',{name:'เพิ่มช่วงผิวทาง',exact:true}).click();
  const form=page.locator('#pn-roadnet-pavement-form');
@@ -76,5 +83,19 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await expect(form.locator('output')).toHaveText(['0.081','0.162']);
  const width=await form.evaluate(el=>({inner:el.clientWidth,scroll:el.scrollWidth}));
  expect(width.scroll-width.inner).toBeLessThanOrEqual(2);
+ await form.getByRole('button',{name:'ปิด',exact:true}).click();
+ await page.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click();
+ await expect(detail.getByRole('button',{name:'แก้ไข',exact:true})).toBeVisible();
+ await detail.getByRole('button',{name:'ลบ',exact:true}).click();
+ await expect(detail.getByRole('group',{name:'ตรวจรายการก่อนลบ'})).toContainText('89+919 – 90+000');
+ await expect(detail.getByRole('group',{name:'ตรวจรายการก่อนลบ'})).toContainText('เก็บข้อมูลและประวัติเดิม');
+ expect(commits).toEqual([{reviewToken:'fixture-review'}]);
+ await detail.getByRole('button',{name:'ยกเลิกการลบ',exact:true}).click();
+ await expect(detail.getByRole('button',{name:'ยืนยันลบออกจากบัญชี',exact:true})).toHaveCount(0);
+ await detail.getByRole('button',{name:'ลบ',exact:true}).click();
+ await detail.getByRole('button',{name:'ยืนยันลบออกจากบัญชี',exact:true}).click();
+ await expect(detail).toBeHidden();
+ expect(commits).toEqual([{reviewToken:'fixture-review'},{reviewToken:'fixture-archive'}]);
+
  expect(errors).toEqual([]);
 });

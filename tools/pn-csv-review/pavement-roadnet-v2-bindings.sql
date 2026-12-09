@@ -21,12 +21,13 @@ BEGIN
  END IF;
  IF jsonb_array_length(p_payload)<>1 THEN RETURN false; END IF;
  m:=p_payload->0;
- IF m->>'form'='roadnet-pavement-v1' THEN
+ IF m->>'form' IN ('roadnet-pavement-v1','roadnet-pavement-remove-v1') THEN
   IF p_kind<>'pavement' OR m->'manual' IS DISTINCT FROM 'true'::jsonb
    OR NOT(m?&ARRAY['manual','form','segment_id','expected','fields'])
    OR (SELECT count(*) FROM jsonb_object_keys(m))<>5
    OR jsonb_typeof(m->'fields') IS DISTINCT FROM 'object' OR octet_length((m->'fields')::text)>7900
   THEN RETURN false; END IF;
+  IF m->>'form'='roadnet-pavement-remove-v1' AND (m->'fields'<>'{}'::jsonb OR m->'segment_id'='null'::jsonb) THEN RETURN false; END IF;
   IF m->'segment_id'='null'::jsonb THEN RETURN m->'expected' IS NOT DISTINCT FROM 'null'::jsonb; END IF;
   RETURN jsonb_typeof(m->'segment_id')='string' AND length(m->>'segment_id') BETWEEN 1 AND 200
    AND jsonb_typeof(m->'expected')='object' AND EXISTS(SELECT 1 FROM public.doh_highway_pavement_segments t
@@ -65,7 +66,9 @@ BEGIN
   WHERE a.digest=p_digest AND a.actor=p_actor AND a.kind IN ('pavement','row') AND a.expires_at>clock_timestamp() AND a.used_at IS NULL FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','review_not_available'); END IF;
  BEGIN
-  IF v.kind='pavement' AND v.payload->0->>'form'='roadnet-pavement-v1' THEN
+  IF v.kind='pavement' AND v.payload->0->>'form'='roadnet-pavement-remove-v1' THEN
+   r:=pn_csv_review_draft.archive_pavement_form(v.section_id,v.payload);
+  ELSIF v.kind='pavement' AND v.payload->0->>'form'='roadnet-pavement-v1' THEN
    r:=pn_csv_review_draft.apply_pavement_form(v.section_id,v.payload);
   ELSIF (v.payload->0->'manual')='true'::jsonb THEN r:=pn_csv_review_draft.apply_manual_phase2(v.kind,v.section_id,v.payload);
   ELSE r:=pn_csv_review_draft.apply_phase2(

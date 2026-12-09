@@ -17,7 +17,7 @@ export function createPnCsvDbBindings({db,projectRef}){
  return {
   async buildReview(actor,input){
    scoped(actor.projectRef);
-   if(input.kind==='manual'&&['form-load','form-review'].includes(input.action)){
+   if(input.kind==='manual'&&['form-load','form-review','form-remove'].includes(input.action)){
     const {dataset, sectionId, segmentId, action}=input;
     if(dataset!=='pavement'||typeof sectionId!=='string'||!sectionId||sectionId.length>200||
      typeof segmentId!=='string'||segmentId.length>200)return parseBlocked('กรุณาเลือกตอนควบคุม');
@@ -34,6 +34,15 @@ export function createPnCsvDbBindings({db,projectRef}){
     values.lane_details=Array.isArray(metadata.lane_details)?metadata.lane_details:[];
     const record={segmentId,sectionId,expected,fields:values,bounds:{km_start_m:section.km_start_m,km_end_m:section.km_end_m},preserveGeometry:Boolean(existing?.geometry)};
     if(action==='form-load')return {manualRecord:record,publicRows:[],actionable:false};
+    if(action==='form-remove'){
+     if(!existing||!input.patch||Object.keys(input.patch).length!==1||input.patch.expected?.updated_at!==expected.updated_at||
+      input.patch.expected?.geometry_revision!==expected.geometry_revision)return parseBlocked('ข้อมูลเปลี่ยนแล้ว กรุณาเปิดรายการใหม่ก่อนลบ');
+     const plan={manual:true,form:'roadnet-pavement-remove-v1',segment_id:segmentId,expected,fields:{}};
+     return {publicRows:[{status:'changed',label:'นำออกจากบัญชีผิวทาง · '+section.route_code+' '+section.section_code+
+      ' · '+existing.km_start_m+'–'+existing.km_end_m+' ม.',changes:[{field:'is_active',label:'การแสดงรายการ',before:'แสดงในบัญชีและแผนที่',after:'นำออกจากรายการที่ใช้งาน เก็บข้อมูลและประวัติเดิมไว้'}]}],actionable:true,
+      confirmedPlan:{kind:'pavement',sectionId,fileName:'manual-pavement-remove',fileHash:await hash(JSON.stringify(plan)),rows:[plan]}};
+    }
+
     if(!input.patch||Object.keys(input.patch).length!==2||!Object.hasOwn(input.patch,'values')||
      !Object.hasOwn(input.patch,'expected')||(expected===null?input.patch.expected!==null:
      input.patch.expected?.updated_at!==expected.updated_at||input.patch.expected?.geometry_revision!==expected.geometry_revision))

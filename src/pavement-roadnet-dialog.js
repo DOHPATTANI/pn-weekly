@@ -189,14 +189,52 @@ function openPnPavementDetail(segmentId){
    ${laneKeys.every(key=>!byLane.get(key)?.surface_type)?'<p class="hint">ยังไม่มีข้อมูลชนิดผิวรายช่อง ชนิดผิวรวมไม่ได้บอกว่าช่องไหนเป็นผิวชนิดใด</p>':''}
   </section>
   ${pnOwnerCsvSecret?'<div data-pav-private-detail></div>':''}
-  <div class="actions"><button type="button" class="btn" data-pav-detail-close>ปิดรายละเอียด</button></div>
+  <div data-pav-archive-review></div>
+  <div class="actions">
+   <button type="button" class="btn" data-pav-detail-close>ปิดรายละเอียด</button>
+   ${pnOwnerCsvSecret&&PN_PAVEMENT_FORM_ENABLED?`<button type="button" class="btn" data-pav-detail-edit>แก้ไข</button>
+    <button type="button" class="btn danger" data-pav-detail-remove>ลบ</button>`:''}
+  </div>
  </article>`);
  const detail=$('#pn-pavement-detail');
  if(header){
   const h=$('#dialog-title');
   if(h){const label=document.createElement('small');label.className='pn-pav-kicker';label.textContent='รายละเอียดบัญชีผิวทาง';h.prepend(label);}
  }
- if(detail)detail.querySelector('[data-pav-detail-close]').onclick=()=>detail.closest('dialog')?.close();
+ if(detail){
+  detail.querySelector('[data-pav-detail-close]').onclick=()=>detail.closest('dialog')?.close();
+  const sectionId=String(get('section_id','sectionId')??'');
+  const edit=detail.querySelector('[data-pav-detail-edit]'), remove=detail.querySelector('[data-pav-detail-remove]');
+  const reviewBox=detail.querySelector('[data-pav-archive-review]');
+  if(edit)edit.onclick=()=>{
+   detail.closest('dialog')?.close();
+   void openPnPavementForm({id:segmentId,sectionId});
+  };
+  if(remove)remove.onclick=()=>withButtonLock(remove,async()=>{
+   const scope={kind:'manual',dataset:'pavement',sectionId,segmentId:String(segmentId)};
+   reviewBox.innerHTML='<p role="status" class="hint">กำลังตรวจช่วงทางก่อนนำออก…</p>';
+   const reply=await pnOwnerCsvRequest('review',{...scope,action:'form-load'});
+   if(!reply.manualRecord?.expected)throw Error(reply.rows?.[0]?.reason||'ยังไม่พบรายการที่ใช้งาน');
+   const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
+   const state=await session.preview({...scope,action:'form-remove',patch:{expected:reply.manualRecord.expected}});
+   if(!detail.isConnected||!state)return;
+   reviewBox.innerHTML=`<section class="notice" role="group" aria-label="ตรวจรายการก่อนลบ"><strong>ลบออกจากบัญชีที่ใช้งาน?</strong>
+     <p>${esc(header)} · กม. ${esc(fmt(get('km_start_m','kmStartM')))} – ${esc(fmt(get('km_end_m','kmEndM')))}</p>
+     <p>ช่วงนี้จะไม่แสดงในบัญชีผิวทางหรือแผนที่ แต่ระบบยังเก็บข้อมูลและประวัติเดิมไว้</p>
+     <button type="button" class="btn" data-pav-archive-cancel>ยกเลิกการลบ</button>
+    </section>${renderCsvReviewPanel({rows:state.review.rows,manual:true,allowConfirm:state.canConfirm})}`;
+   reviewBox.querySelector('[data-pav-archive-cancel]').onclick=()=>{session.clear();reviewBox.replaceChildren();remove.focus();};
+   const confirm=reviewBox.querySelector('[data-hw-action="confirm-csv-review"]');
+   if(confirm){confirm.textContent='ยืนยันลบออกจากบัญชี';confirm.classList.add('danger');
+    confirm.onclick=()=>withButtonLock(confirm,async()=>{
+     const reply=await session.confirm(state.id);
+     if(reply?.status!=='saved')throw Error('ข้อมูลเปลี่ยนหลังตรวจ กรุณาเปิดช่วงล่าสุดแล้วตรวจใหม่');
+     detail.closest('dialog')?.close();toast('นำช่วงออกจากบัญชีผิวทางแล้ว ประวัติยังอยู่');
+     await loadHighwayRegistry({force:true,silent:true});
+    },err=>{reviewBox.textContent=err.message;});
+    reviewBox.querySelector('[data-pav-archive-cancel]').focus();}
+  },err=>{reviewBox.textContent=err.message;});
+ }
  if(pnOwnerCsvSecret){
   const box=$('[data-pav-private-detail]');
   void pnOwnerCsvRequest('review',{kind:'manual',dataset:'pavement',action:'form-load',sectionId:String(get('section_id','sectionId')),segmentId:String(segmentId)})

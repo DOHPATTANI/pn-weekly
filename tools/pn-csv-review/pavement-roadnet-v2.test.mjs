@@ -36,7 +36,7 @@ await db.query("insert into public.doh_highway_import_rows(batch_id,row_no,targe
 const values={km_start_m:'89+919',km_end_m:'90+000',survey_year:2569,lanes_left:1,lanes_right:0,
  surface_type:'AC.',province_name:'ปัตตานี',amphoe_name:'หนองจิก',tambon_name:'บางเขา',eq:'ไม่มี',
  median_width_m:0, note:'private fixture only',lane_details:[{lane:'L1',surface_type:'AC.',shoulder_type:'ลาดยาง'}]};
-const request=(segmentId,action,patch,sectionId='s',auth=token)=>call('review',{kind:'manual',dataset:'pavement',segmentId,sectionId,action,...(action==='form-review'?{patch}:{})},auth);
+const request=(segmentId,action,patch,sectionId='s',auth=token)=>call('review',{kind:'manual',dataset:'pavement',segmentId,sectionId,action,...(['form-review','form-remove'].includes(action)?{patch}:{})},auth);
 const reviewed=(segment,values,expected,section)=>request(segment,'form-review',{values,expected},section);
 const confirm=reviewToken=>call('confirm',{reviewToken});
 const oldRecord=(await request('p','form-load')).data.manualRecord;
@@ -79,5 +79,21 @@ assert.equal(await isReady(),true);await db.exec('reset role');
 const stored=(await db.query("select source from pn_csv_review_draft.pavement_source where segment_id=$1",[core.id])).rows[0].source;
 assert.equal(stored.lane_details[0].surface_type,'Conc.');
 assert.equal((await db.query("select count(*)::int n from public.doh_highway_audit_log where action='owner_manual_pavement_form'")).rows[0].n,3);
+const current=(await request(core.id,'form-load')).data.manualRecord;
+const wrong=(await request(core.id,'form-remove',{expected:current.expected},'different')).data;
+assert.equal(wrong.reviewToken,null);
+const staleRemove=(await request(core.id,'form-remove',{expected:record.expected})).data;
+assert.equal(staleRemove.reviewToken,null);
+const removal=(await request(core.id,'form-remove',{expected:current.expected})).data;
+assert.ok(removal.reviewToken);
+assert.deepEqual((await db.query("select is_active from public.doh_highway_pavement_segments where id=$1",[core.id])).rows,[{is_active:true}]);
+assert.deepEqual((await confirm(removal.reviewToken)).data,{status:'saved',committed:1});
+assert.equal((await confirm(removal.reviewToken)).status,409);
+assert.deepEqual((await db.query("select is_active from public.doh_highway_pavement_segments where id=$1",[core.id])).rows,[{is_active:false}]);
+assert.deepEqual((await db.query("select source from pn_csv_review_draft.pavement_source where segment_id=$1",[core.id])).rows,[{source:stored}]);
+assert.equal((await db.query("select count(*)::int n from public.doh_highway_audit_log where action='owner_archive_pavement_form'")).rows[0].n,1);
+assert.equal((await db.query("select public.pn2_highway_list_segments('s','pavement',2569) j")).rows[0].j.segments.some(x=>x.id===core.id),false);
+assert.equal(await isReady(),true);
+
 await db.close();
 console.log('PASS Edge + isolated PostgreSQL: create/edit/reopen, reviewed tokens, derived metrics, privacy, clean public read contract.');

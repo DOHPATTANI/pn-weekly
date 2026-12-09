@@ -128,3 +128,38 @@ BEGIN
  RETURN jsonb_build_object('committed',1);
 END $$;
 REVOKE ALL ON FUNCTION pn_csv_review_draft.apply_pavement_form(text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+
+-- Owner-only reviewed removal from active views. Never DELETE the segment or its source/history.
+CREATE OR REPLACE FUNCTION pn_csv_review_draft.archive_pavement_form(p_section text,p_plan jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' SET lock_timeout='2s' AS $$
+DECLARE
+ w constant uuid:='00000000-0000-0000-0000-000000000001';
+ p jsonb; current_row public.doh_highway_pavement_segments%ROWTYPE;
+BEGIN
+ IF jsonb_typeof(p_plan) IS DISTINCT FROM 'array' OR jsonb_array_length(p_plan)<>1 THEN RAISE EXCEPTION 'csv_invalid_pavement_form'; END IF;
+ p:=p_plan->0;
+ IF jsonb_typeof(p) IS DISTINCT FROM 'object' OR (SELECT count(*) FROM jsonb_object_keys(p))<>5
+  OR NOT(p ?& ARRAY['manual','form','segment_id','expected','fields'])
+  OR p->'manual' IS DISTINCT FROM 'true'::jsonb OR p->>'form' IS DISTINCT FROM 'roadnet-pavement-remove-v1'
+  OR p->'fields' IS DISTINCT FROM '{}'::jsonb OR jsonb_typeof(p->'segment_id') IS DISTINCT FROM 'string'
+  OR length(p->>'segment_id') NOT BETWEEN 1 AND 200 OR jsonb_typeof(p->'expected') IS DISTINCT FROM 'object'
+ THEN RAISE EXCEPTION 'csv_invalid_pavement_form'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(w::text||':highway_p2',0));
+ PERFORM 1 FROM public.doh_highway_control_sections s JOIN public.doh_highway_routes r ON r.id=s.route_id AND r.workspace_id=s.workspace_id
+ WHERE s.workspace_id=w AND s.id=p_section AND s.is_active AND r.is_active AND r.network_owner_code='DOH' FOR SHARE OF s,r;
+ IF NOT FOUND THEN RAISE EXCEPTION 'csv_inactive_target'; END IF;
+ SELECT * INTO current_row FROM public.doh_highway_pavement_segments
+ WHERE workspace_id=w AND section_id=p_section AND id=p->>'segment_id' AND is_active FOR UPDATE;
+ IF NOT FOUND OR to_jsonb(current_row.updated_at) IS DISTINCT FROM p#>'{expected,updated_at}'
+   OR to_jsonb(current_row.geometry_revision) IS DISTINCT FROM p#>'{expected,geometry_revision}'
+ THEN RAISE EXCEPTION 'csv_stale_or_overlap'; END IF;
+ UPDATE public.doh_highway_pavement_segments SET is_active=false, updated_at=clock_timestamp()
+  WHERE workspace_id=w AND section_id=p_section AND id=current_row.id AND is_active;
+ IF NOT FOUND THEN RAISE EXCEPTION 'csv_stale_or_overlap'; END IF;
+ INSERT INTO public.doh_highway_audit_log(workspace_id,entity_kind,entity_id,action,before_doc,after_doc)
+ VALUES(w,'section',p_section,'owner_archive_pavement_form',
+ jsonb_build_object('segment_id',current_row.id,'active',true,'km_start_m',current_row.km_start_m,'km_end_m',current_row.km_end_m,'survey_year',current_row.survey_year),
+ jsonb_build_object('segment_id',current_row.id,'active',false));
+ RETURN jsonb_build_object('committed',1);
+END $$;
+REVOKE ALL ON FUNCTION pn_csv_review_draft.archive_pavement_form(text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
