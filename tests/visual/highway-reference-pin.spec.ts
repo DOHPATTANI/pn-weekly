@@ -75,7 +75,7 @@ const mockLongdo = `
       });
       pad.append(marker);overlay.el=marker;return;
      }
-     if(![4,5,7,8,9,11].includes(overlay.options?.lineWidth)&&!overlay._constructionCard)return;
+     if(![4,5,7,8,9,11].includes(overlay.options?.lineWidth)&&!overlay._constructionCard&&!overlay._sectionId?.startsWith('row-'))return;
      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
      if(overlay._constructionCard)path.dataset.qaConstructionWidth=String(overlay.options.lineWidth);
      else if(overlay.options.lineWidth===9)path.dataset.qaPreviewLine='';
@@ -86,6 +86,7 @@ const mockLongdo = `
      } else path.dataset.qaStyleWidth=String(overlay.options.lineWidth);
      if(overlay._sectionId && overlay.options.lineWidth===4)path.dataset.qaBaseStroke=overlay._sectionId;
      if(overlay._sectionId?.startsWith('pav-') && [4,5].includes(overlay.options.lineWidth))path.dataset.qaPavementStroke=overlay._sectionId;
+     if(overlay._sectionId?.startsWith('row-'))path.dataset.qaRowStroke=overlay._sectionId;
      path.setAttribute('d','M 5 70 H 90 V 15');
      path.setAttribute('fill','none');path.setAttribute('stroke',overlay.options.lineColor);path.setAttribute('stroke-width','3');
      path.style.pointerEvents='none';pad.firstElementChild.append(path);overlay.el=path;
@@ -345,4 +346,53 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await expect(page.locator('[data-hw-tab="search"]')).toHaveAttribute('aria-selected','true');
  await expect(page.locator('#hw-longdo-map')).toHaveCount(1);
  expect(errors).toEqual([]);expect(unapproved).toEqual([]);
+});
+
+test('account maps reuse registry centreline without per-row geography and keep the matching table colors',async({page},info)=>{
+ const width={'desktop-reference':1440,'tablet-768':768,'mobile-390':375}[info.project.name];
+ await page.setViewportSize({width,height:900});
+ const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;');
+ const focus={...section,km_end_m:10220};
+ const roadRows=[
+  {id:'row-left',section_id:focus.id,km_start_m:10000,km_end_m:10110,side:'left',row_width_left_m:20},
+  {id:'row-right',section_id:focus.id,km_start_m:10110,km_end_m:10220,side:'right',row_width_right_m:20}
+ ];
+ const pav=pavement.map((x,i)=>({...x,km_start_m:10000+i*110,km_end_m:10110+i*110,geometry:null}));
+ const unexpected=[];
+ await page.route('**/*',async request=>{
+  const url=new URL(request.request().url());
+  if(['localhost','127.0.0.1'].includes(url.hostname)){
+   if(url.pathname.endsWith('/app.js'))return request.fulfill({contentType:'text/javascript',body:source});
+   return request.continue();
+  }
+  if(url.hostname==='api.longdo.com'&&url.pathname.startsWith('/map3/'))return request.fulfill({contentType:'text/javascript',body:mockLongdo});
+  if(!url.hostname.endsWith('.supabase.co'))return request.abort();
+  const name=url.pathname.split('/').at(-1);
+  if(name==='pn2_load_screen')return request.fulfill({json:workspace});
+  if(name==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[focus],audit:[]}});
+  if(name==='pn2_highway_list_segments')return request.fulfill({json:{segments:request.request().postDataJSON()?.requested_kind==='pavement'?pav:roadRows}});
+  unexpected.push(name);return request.fulfill({status:403,json:{message:'Only fixture reads allowed'}});
+ });
+ await page.goto('/highways');
+ await page.locator('[data-hw-tab="pavement"]').click();
+ const p=page.locator('[data-hw-pavement-swatch="pav-first"]');
+ await expect(p.getByText(/แนวทะเบียน · ช่วง กม. โดยประมาณ/)).toBeVisible();
+ const color=await p.evaluate(el=>el.style.getPropertyValue('--hw-route-color'));
+ await p.getByRole('button',{name:'ดูบนแผนที่',exact:true}).click();
+ await expect(page.locator('[data-qa-pavement-stroke="pav-first"]')).toHaveAttribute('stroke',color);
+
+ await page.locator('[data-hw-tab="row"]').click();
+ const switchTable=page.locator('[data-hw-mobile-pane="table"]');
+ if(await switchTable.isVisible())await switchTable.click();
+ const left=page.locator('[data-hw-select-row="row-left"]');
+ await expect(left.getByText(/แนวทะเบียน · ช่วง กม. โดยประมาณ/)).toBeVisible();
+ const rgb=await left.locator('.hw-row-side-pill').evaluate(el=>getComputedStyle(el).color);
+ if(width>900){await page.locator('[data-hw-map-collapse]').click();await expect(page.locator('#hw-row-map-pane')).toBeHidden();}
+ await left.getByRole('button',{name:'ดูบนแผนที่',exact:true}).click();
+ await expect(page.locator('#hw-row-map-pane')).toBeVisible();
+ const stroke=page.locator('[data-qa-row-stroke="row-left"]');
+ await expect(stroke.first()).toBeAttached();
+ expect(await stroke.evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke))).toContain(rgb);
+ await expect(page.locator('[data-qa-row-stroke="row-right"]')).toHaveCount(1);
+ expect(unexpected).toEqual([]);
 });

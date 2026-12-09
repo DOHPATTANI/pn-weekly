@@ -7112,8 +7112,8 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  }
  @media (min-width: 901px) {
   #app.highways-ui[data-screen="highways"] .hw-map-collapse { display: inline-flex; }
-  #app.highways-ui[data-screen="highways"] :is([data-hw-search-layout],[data-hw-pavement-layout]).is-map-collapsed { grid-template-columns: minmax(0,1fr); }
-  #app.highways-ui[data-screen="highways"] :is([data-hw-search-layout],[data-hw-pavement-layout]).is-map-collapsed > .hw-map-pane { display: none; }
+  #app.highways-ui[data-screen="highways"] :is([data-hw-search-layout],[data-hw-pavement-layout],[data-hw-row-layout]).is-map-collapsed { grid-template-columns: minmax(0,1fr); }
+  #app.highways-ui[data-screen="highways"] :is([data-hw-search-layout],[data-hw-pavement-layout],[data-hw-row-layout]).is-map-collapsed > .hw-map-pane { display: none; }
  }
  #app.highways-ui[data-screen="highways"] .hw-select-row {
   cursor: pointer;
