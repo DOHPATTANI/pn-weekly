@@ -633,6 +633,31 @@ PN_PAGES.highways = ctx => {
   return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-search-layout>${tablePane}${mapPane}</div>` + roadManager;
  };
 
+ const browseMap = (tab, table) => {
+  const name = tab === 'routes' ? 'ทะเบียนสายทาง' : 'ตอนควบคุม';
+  const mapCollapsed = Boolean(hs[tab + 'MapCollapsed']);
+  const mobilePane = !mapCollapsed && hs.mobilePane === 'map' ? 'map' : 'table';
+  const showHide = `<button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-browse-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>`;
+  return `<div class="hw-pane-head"><h2>แผนที่${name}</h2>${showHide}</div>
+   <div class="hw-mobile-view-toggle" role="group" aria-label="มุมมอง${name}">
+    <button type="button" class="btn ${mobilePane==='table'?'primary':''}" data-hw-mobile-pane="table" aria-pressed="${mobilePane==='table'}">ตาราง</button>
+    <button type="button" class="btn ${mobilePane==='map'?'primary':''}" data-hw-mobile-pane="map" aria-pressed="${mobilePane==='map'}">แผนที่</button>
+   </div>
+   <div class="hw-split-layout is-mobile-${mobilePane} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-browse-layout data-hw-search-layout>
+    ${table}
+    <section class="card hw-map-pane" id="hw-browse-map-pane" aria-label="แผนที่${name}">
+     <div class="hw-pane-head"><p class="sub"></p></div>
+     <div class="hw-map-stage">
+      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่${name}"></div>
+      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
+     </div>
+    </section>
+   </div>`;
+ };
+ const browseRouteColors = activeTab === 'routes' ? highwayRouteDisplayStyles(hs) : null;
+ const browseSectionColors = activeTab === 'sections' ? highwaySectionDisplayColors(hs) : null;
+ const browseSwatch = color => color ? `<span class="hw-route-swatch" style="--hw-route-color:${hwEsc(color)}" aria-hidden="true"></span>` : '';
+
  const renderRoutesTab = () => `
   <section class="card hw-filter-bar hw-filter-list" aria-label="ตัวกรองทะเบียนสายทาง">
    <div class="hw-list-toolbar">
@@ -652,7 +677,7 @@ PN_PAGES.highways = ctx => {
    </div>
    </section>
    ${kpiHTML}
-   <section class="card hw-list-card" aria-label="ทะเบียนสายทาง">
+   ${browseMap("routes", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนสายทาง">
     <div class="table-scroll">
     <table class="tbl operational-table hw-table" data-table-owner="highways-routes">
      <thead>
@@ -669,7 +694,7 @@ PN_PAGES.highways = ctx => {
      <tbody>
       ${pagedRoutes.map(rt => `<tr class="${rt.isActive ? '' : 'is-inactive'}">
        <td><span class="pill">${hwEsc(rt.networkOwnerCode)}</span></td>
-       <td><strong>${hwEsc(rt.routeCode)}</strong>${rt.sourceSystem === 'synthetic_phase1_sample' ? '<div class="sub"><span class="hw-sample-tag">ตัวอย่าง</span></div>' : ''}</td>
+       <td>${browseSwatch(browseRouteColors?.get(String(rt.id))?.color)}<strong>${hwEsc(rt.routeCode)}</strong>${rt.sourceSystem === 'synthetic_phase1_sample' ? '<div class="sub"><span class="hw-sample-tag">ตัวอย่าง</span></div>' : ''}</td>
        <td>${hwEsc(rt.officialName)}</td>
        <td>${hwEsc(rt.highwayClass || 'ทางหลวงแผ่นดิน')}</td>
        <td class="num tabular-nums">${rt.sectionCount}</td>
@@ -692,7 +717,7 @@ PN_PAGES.highways = ctx => {
      <button type="button" class="btn" data-hw-page="routes:${routesPage + 1}" ${routesPage >= routesPages ? 'disabled' : ''}>ถัดไป</button>
     </div>
    </div>
-  </section>
+  </section>`)}
  `;
 
  const renderSectionsTab = () => {
@@ -726,7 +751,7 @@ PN_PAGES.highways = ctx => {
     </div>
     </section>
     ${kpiHTML}
-    <section class="card hw-list-card" aria-label="ทะเบียนตอนควบคุม">
+    ${browseMap("sections", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนตอนควบคุม">
      <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-sections">
       <thead>
@@ -744,7 +769,7 @@ PN_PAGES.highways = ctx => {
       <tbody>
        ${pagedSections.map(sec => `<tr class="${sec.isActive ? '' : 'is-inactive'}">
         <td><strong>ทล. ${hwEsc(sec.routeCode)}</strong><div class="sub">${hwEsc(sec.networkOwnerCode)}</div></td>
-        <td><strong>${hwEsc(sec.sectionCode)}</strong></td>
+        <td>${sec.hasGeometry ? browseSwatch(browseSectionColors?.get(String(sec.id))) : ''}<strong>${hwEsc(sec.sectionCode)}</strong></td>
         <td>${hwEsc(sec.sectionName)}<div class="sub">${hwEsc([sec.originName, sec.destinationName].filter(Boolean).join(' – ') || '–')}</div></td>
         <td class="tabular-nums"><strong>${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'}</div></td>
         <td>${hwEsc(sec.provinceName || '–')}<div class="sub">${hwEsc([sec.bureauCode, sec.districtCode, sec.subdistrictCode].filter(Boolean).join(' / ') || '–')}</div></td>
@@ -769,7 +794,7 @@ PN_PAGES.highways = ctx => {
       <button type="button" class="btn" data-hw-page="sections:${sectionsPage + 1}" ${sectionsPage >= sectionsPages ? 'disabled' : ''}>ถัดไป</button>
      </div>
     </div>
-   </section>
+   </section>`)}
   `;
  };
 
@@ -857,6 +882,7 @@ PN_PAGES.highways = ctx => {
       <tbody>
        ${pagedPavements.map(seg => {
         const isSel = selSeg?.id === seg.id;
+        const admin=highwayPavementAdmin(seg);
         const displayColor=seg.hasGeometry ? segmentColors.get(String(seg.id)) : null;
         const colorAttr=displayColor ? ` data-hw-pavement-swatch="${hwEsc(seg.id)}" style="--hw-route-color:${hwEsc(displayColor)}"` : '';
         const laneInfo = seg.lanesTotal != null ? `${seg.lanesTotal} ช่อง${seg.lanesLeft != null || seg.lanesRight != null ? ` (${seg.lanesLeft ?? '–'}/${seg.lanesRight ?? '–'})` : ''}` : (seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง');
@@ -864,7 +890,7 @@ PN_PAGES.highways = ctx => {
          <td><strong>ทล. ${hwEsc(seg.routeCode)}</strong> · ${hwEsc(seg.sectionCode)}<div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td class="tabular-nums"><strong>${seg.surveyYear ? hwEsc(seg.surveyYear) : '–'}</strong></td>
          <td>${hwEsc(seg.sideLabel)}<div class="sub">${hwEsc(seg.roadType || '–')} · ${hwEsc(laneInfo)}${seg.roadForm ? ` · ${hwEsc(seg.roadForm)}` : ''}</div></td>
-         <td><span class="hw-surface-pill is-${hwEsc(seg.surfaceTone)}">${hwEsc(seg.surfaceType)}</span></td>
+         <td><span class="hw-surface-pill is-${hwEsc(seg.surfaceTone)}">${hwEsc(seg.surfaceType)}</span><div class="sub">${hwEsc(admin.tambon ? 'ต.' + admin.tambon : 'ไม่ระบุตำบล')}</div></td>
          <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม. · กว้าง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : '–'}</div></td>
          <td>
           <div class="hw-cell-stack">

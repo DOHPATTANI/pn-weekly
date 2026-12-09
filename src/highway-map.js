@@ -452,7 +452,7 @@ function resolveFeatureStroke(handle, item) {
 }
 
 
-function constructionLineMidpoint(lines) {
+export function highwayLineMidpoint(lines) {
  // Display midpoint along the drawn length; never treat gaps between parts as road.
  const edges = [];
  let total = 0;
@@ -472,6 +472,81 @@ function constructionLineMidpoint(lines) {
  return null;
 }
 
+function highwayPaintMapLabels(handle) {
+ const bounds = handle.container.getBoundingClientRect();
+ if (!bounds.width || !bounds.height) return;
+ const zoom = Number(handle.map?.zoom?.()) || handle.zoom;
+ const labels = [...handle.container.querySelectorAll('[data-hw-line-label]')];
+ for (const node of labels) node.querySelector('small')?.toggleAttribute('hidden', zoom < 15);
+ const placed = [];
+ labels.sort((a,b) => Number(b.dataset.hwSelected) - Number(a.dataset.hwSelected));
+ const sizes = labels.map(node => [node, node.getBoundingClientRect()]);
+ for (const [node, box] of sizes) {
+  const inside = box.width && box.height && box.right > bounds.left && box.left < bounds.right &&
+   box.bottom > bounds.top && box.top < bounds.bottom;
+  const collision = placed.some(other => box.right + 3 > other.left && box.left - 3 < other.right &&
+   box.bottom + 3 > other.top && box.top - 3 < other.bottom);
+  node.style.visibility = inside && !collision ? '' : 'hidden';
+  if (inside && !collision) placed.push(box);
+ }
+}
+
+function highwayQueueMapLabels(handle) {
+ if (handle.destroyed || handle.labelFrame != null) return;
+ handle.labelFrame = requestAnimationFrame(() => {
+  handle.labelFrame = null;
+  if (!handle.destroyed) highwayPaintMapLabels(handle);
+ });
+}
+
+function highwayAddMapLabels(longdo, handle, candidates) {
+ if (!longdo.Marker) return;
+ const esc = text => String(text ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+ const mode = handle.layerMode;
+ const view = handle.registryMapView;
+ const entries = [];
+ const adminGroups = new Map();
+ for (const {item, lines, color, isSelected} of candidates) {
+  if (mode === 'pavement') {
+   const {tambon, amphoe, key} = highwayPavementAdmin(item);
+   const groupKey = JSON.stringify([key || item.id, item.sectionId, item.surveyYear, item.side, item.lane]);
+   const group = adminGroups.get(groupKey) || [];
+   group.push({item, lines, color, isSelected, first:tambon ? 'ต.'+tambon : 'ไม่ระบุตำบล', second:tambon && amphoe ? 'อ.'+amphoe : ''});
+   adminGroups.set(groupKey, group);
+  } else {
+   const width = item.rowWidthTotalM ?? item.totalRowWidthM;
+   const both = item.side === 'both' && item.rowWidthLeftM > 0 && item.rowWidthRightM > 0;
+   const first = mode === 'row'
+    ? (both && Number(width) > 0 ? 'เขตทาง '+width+' ม.' : 'เขตทาง'+(item.sideLabel ? ' · '+item.sideLabel : ''))
+    : view === 'sections' ? (item.sectionName || item.sectionCode) : item.routeCode;
+   entries.push({lines, color, isSelected, first});
+  }
+ }
+ for (const rows of adminGroups.values()) {
+  const merged = [];
+  for (const entry of rows.sort((a,b) => a.item.kmStartM - b.item.kmStartM || a.item.kmEndM - b.item.kmEndM)) {
+   const prev = merged.at(-1);
+   if (prev && prev.end === entry.item.kmStartM) {
+    prev.lines.push(...entry.lines);
+    prev.end = entry.item.kmEndM;
+    prev.isSelected ||= entry.isSelected;
+   } else merged.push({...entry, lines:[...entry.lines], end:entry.item.kmEndM});
+  }
+  entries.push(...merged);
+ }
+ for (const {lines, color, first, second, isSelected} of entries) {
+  const center = first && highwayLineMidpoint(lines);
+  if (!center) continue;
+  const bg = /^#[\da-f]{3,8}$/i.test(color) ? color : '#183b3a';
+  const hideSecond = (Number(handle.map.zoom?.()) || handle.zoom) < 15 ? ' hidden' : '';
+  const html = `<span data-hw-line-label data-hw-selected="${+isSelected}" aria-hidden="true" style="box-sizing:border-box;display:block;transform:translate(-50%,-50%);pointer-events:none;width:max-content;max-width:185px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;border:1px solid white;border-radius:7px;padding:2px 6px;color:#fff;background:${bg};box-shadow:0 1px 4px #0005;font:600 12px/1.25 system-ui,sans-serif">${esc(first)}${second ? `<small${hideSecond} style="font-size:10px"><br>${esc(second)}</small>` : ''}</span>`;
+  const marker = new longdo.Marker(center, {icon:{html, offset:{x:0,y:0}}, clickable:false, weight:isSelected ? 205 : 204});
+  handle.map.Overlays.add(marker);
+  handle.overlays.push(marker);
+ }
+ highwayQueueMapLabels(handle);
+}
+
 export function mountHighwayMap(container, options = {}) {
  if (!container) return null;
  const {
@@ -487,7 +562,9 @@ export function mountHighwayMap(container, options = {}) {
   fallbackContainer = null,
   constructionOverlays = [],
   routeLineStyles = null,
-  pavementSegmentColors = null
+  pavementSegmentColors = null,
+  sectionColors = null,
+  registryMapView = 'search'
  } = options;
 
  const handle = {
@@ -506,6 +583,8 @@ export function mountHighwayMap(container, options = {}) {
   constructionPopup: null,
   routeLineStyles,
   pavementSegmentColors,
+  sectionColors,
+  registryMapView,
   features: Array.isArray(features) ? features : [],
   selectedSectionId,
   onSelectSection,
@@ -550,6 +629,13 @@ export function mountHighwayMap(container, options = {}) {
      map.location?.({ lon: Number(handle.center?.lon) || 101.2508, lat: Number(handle.center?.lat) || 6.8691 }, true);
      map.zoom?.(Number(handle.zoom) || 10, true);
     } catch {}
+    const labelEvents = ['Zoom','Location','Drop','Resize','Rotate','Pitch'].map(name => longdo.EventName?.[name] ?? name.toLowerCase());
+    const updateLabels = () => highwayQueueMapLabels(handle);
+    for (const event of labelEvents) map.Event?.bind?.(event, updateLabels);
+    handle.clearLabelEvents = () => {
+     for (const event of labelEvents) map.Event?.unbind?.(event, updateLabels);
+     if (handle.labelFrame != null) cancelAnimationFrame(handle.labelFrame);
+    };
     map.Event?.bind?.(longdo.EventName?.OverlayClick ?? 'overlayClick', ov => {
      if (ov?._constructionCard) {
       if (!longdo.Popup) return;
@@ -574,9 +660,12 @@ export function mountHighwayMap(container, options = {}) {
      selectedSectionId: handle.selectedSectionId,
      onSelectSection: handle.onSelectSection
     });
-    if (handle.selectedSectionId) {
-     const chosen = handle.features.find(f => f.id === handle.selectedSectionId);
-     if (chosen) zoomToHighwaySection(handle, chosen);
+    const chosen = handle.features.find(f => f.id === handle.selectedSectionId);
+    if (chosen) zoomToHighwaySection(handle, chosen);
+    else if (['routes','sections'].includes(handle.registryMapView)) {
+     const coordinates = handle.features.flatMap(item => geojsonToLongdoLines(featureGeometryOf(item))
+      .map(line => line.map(({lon, lat}) => [lon, lat])));
+     if (coordinates.length) zoomToHighwaySection(handle, {hasGeometry:true, geometry:{type:'MultiLineString', coordinates}});
     }
    });
    if (typeof MutationObserver === 'function') {
@@ -646,14 +735,18 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
  handle.constructionPopup = null;
 
  const activeMode = handle.layerMode || 'sections';
+ const labelCandidates = [];
  const pinBgDefault = resolveMapTokenColor(handle.container, '--primary', '#0f766e');
  const pinBgSelected = resolveMapTokenColor(handle.container, '--accent', '#b45309');
 
  for (const item of withGeom) {
   const isSelected = item.id === handle.selectedSectionId;
   const stroke = resolveFeatureStroke(handle, { ...item, selected: isSelected });
-  const preview = activeMode === 'sections' ? handle.routeLineStyles?.get(String(item.routeId)) : null;
+  const sectionView = activeMode === 'sections' && handle.registryMapView === 'sections';
+  const preview = activeMode === 'sections' && !sectionView ? handle.routeLineStyles?.get(String(item.routeId)) : null;
+  const color = sectionView ? handle.sectionColors?.get(String(item.id)) ?? stroke.color : preview?.color ?? stroke.color;
   const lines = geojsonToLongdoLines(featureGeometryOf(item));
+  labelCandidates.push({item, lines, color, isSelected});
   for (const pts of lines) {
    if (preview?.borderWidth) {
     const outline = new longdo.Polyline(pts, {lineWidth: preview.width + 2 * preview.borderWidth, lineColor: preview.borderColor, lineStyle: longdo.LineStyle?.Solid});
@@ -661,7 +754,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
     handle.map.Overlays.add(outline);
     handle.overlays.push(outline);
    }
-   if (isSelected && activeMode !== 'sections') {
+   if (isSelected && (activeMode !== 'sections' || sectionView)) {
     const halo = new longdo.Polyline(pts, {
      lineWidth: stroke.width + 5,
      lineColor: stroke.accentHex,
@@ -675,7 +768,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
     title: stroke.title,
     detail: stroke.detail,
     lineWidth: preview?.width ?? stroke.width,
-    lineColor: preview?.color ?? stroke.color,
+    lineColor: color,
     lineStyle: longdo.LineStyle?.Solid
    });
    poly._sectionId = item.id;
@@ -746,7 +839,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
    const label = document.createElement('span');
    label.textContent = works.length === 1 ? `พื้นที่ก่อสร้าง · ${work.contract}` : `พื้นที่ก่อสร้าง · ${works.length} สัญญา`;
    const lineParts = geojsonToLongdoLines(work.referenceGeom);
-   const position = constructionLineMidpoint(lineParts);
+   const position = highwayLineMidpoint(lineParts);
    if (!position) continue;
    const summary = { position, title: label.innerHTML, detail: card.outerHTML };
    const add = overlay => {
@@ -765,6 +858,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
   }
  }
 
+ highwayAddMapLabels(longdo, handle, labelCandidates);
  if (!withGeom.length) {
   renderMapFallbackBox(handle.fallbackContainer, LONGDO_FALLBACK_TEXT, 'รายการที่กรองในขณะนี้ยังไม่มีข้อมูลแนวเส้น GeoJSON');
  } else if (selected && !selectedHasGeom) {
@@ -819,6 +913,7 @@ export function destroyHighwayMap(handle) {
  try {
   handle.clearReferencePreview?.();
   handle.clearReferenceEditor?.();
+  handle.clearLabelEvents?.();
   handle.themeObserver?.disconnect?.();
   handle.themeObserver = null;
   if (handle.map?.Overlays) {
