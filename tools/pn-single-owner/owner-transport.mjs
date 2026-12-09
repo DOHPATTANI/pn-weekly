@@ -6,6 +6,7 @@ const PN_CANONICAL_OWNER_WRITES=new Set([
  'pn2_highway_upsert_control_section','pn2_highway_toggle_active',
  'pn2_highway_stage_import','pn2_highway_commit_import','pn2_highway_discard_import',
 ]);
+export const isPnCanonicalOwnerWrite=action=>PN_CANONICAL_OWNER_WRITES.has(action);
 export function createPnOwnerTransport({enabled=false, client, legacyRequest}) {
  if(typeof legacyRequest!=='function'||(enabled===true&&typeof client?.rpc!=='function'))
   throw Error('Invalid PN owner transport configuration');
