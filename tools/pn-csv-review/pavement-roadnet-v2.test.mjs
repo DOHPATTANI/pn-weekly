@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createEdgeCsvHandler} from './pn-owner-csv-edge.mjs';
+import {buildVisibleHighwaySegmentsCsv} from '../../src/highway-import.js';
 const {PGlite}=await import(process.env.PGLITE_ENTRY||'@electric-sql/pglite');
 const sql=await Promise.all([
  '../../supabase/migrations/20261208112158_highway_registry.sql',
@@ -97,3 +98,46 @@ assert.equal(await isReady(),true);
 
 await db.close();
 console.log('PASS Edge + isolated PostgreSQL: create/edit/reopen, reviewed tokens, derived metrics, privacy, clean public read contract.');
+
+// Round-trip the exact visible CSV format through the existing actor-scoped Edge and isolated database.
+const visible=async kind=>(await db.query("select public.pn2_highway_list_segments('s',$1,2569) j",[kind])).rows[0].j.segments;
+const pavedBefore=await visible('pavement');
+const originalPaved=pavedBefore.find(x=>x.id==='p');
+assert.ok(originalPaved);
+const exported=buildVisibleHighwaySegmentsCsv(pavedBefore,'pavement');
+const modified=exported+'0042,0201,85+000,85+100,100,both,2569,all,AC.,6.50\r\n';
+const pavImport=await call('review',{kind:'pavement',sectionId:'s',surveyYear:2569,fileName:'roundtrip-pavement.csv',csv:modified});
+assert.ok(pavImport.data.reviewToken,JSON.stringify(pavImport.data));
+assert.equal((await visible('pavement')).some(x=>x.km_start_m===85000),false);
+assert.deepEqual((await confirm(pavImport.data.reviewToken)).data,{status:'saved',committed:1});
+const importedPaved=(await visible('pavement')).find(x=>x.km_start_m===85000);
+assert.equal(importedPaved.width_m,6.5);
+assert.deepEqual((await visible('pavement')).find(x=>x.id==='p'),originalPaved);
+const importedForm=(await request(importedPaved.id,'form-load')).data.manualRecord;
+const editPaved=await reviewed(importedPaved.id,{...importedForm.fields,km_start_m:'85+000',km_end_m:'85+100',lanes_left:1,lanes_right:1,width_m:8},importedForm.expected);
+assert.ok(editPaved.data.reviewToken,JSON.stringify(editPaved.data));
+assert.deepEqual((await confirm(editPaved.data.reviewToken)).data,{status:'saved',committed:1});
+assert.equal((await visible('pavement')).find(x=>x.id===importedPaved.id).width_m,8);
+const editedImport=(await request(importedPaved.id,'form-load')).data.manualRecord;
+const archiveSample=await request(importedPaved.id,'form-remove',{expected:editedImport.expected});
+assert.ok(archiveSample.data.reviewToken,JSON.stringify(archiveSample.data));
+assert.ok((await visible('pavement')).find(x=>x.id===importedPaved.id));
+assert.deepEqual((await confirm(archiveSample.data.reviewToken)).data,{status:'saved',committed:1});
+assert.equal((await visible('pavement')).some(x=>x.id===importedPaved.id),false);
+assert.deepEqual((await visible('pavement')).find(x=>x.id==='p'),originalPaved);
+
+const rowsBefore=await visible('row');
+const originalRow=rowsBefore.find(x=>x.id==='w');
+assert.ok(originalRow);
+const rowCsv=buildVisibleHighwaySegmentsCsv(rowsBefore,'row')+'0042,0201,85+020,85+090,70,both,9,12,\r\n';
+const rowImport=await call('review',{kind:'row',sectionId:'s',fileName:'roundtrip-row.csv',csv:rowCsv});
+assert.ok(rowImport.data.reviewToken,JSON.stringify(rowImport.data));
+assert.deepEqual((await confirm(rowImport.data.reviewToken)).data,{status:'saved',committed:1});
+const importedRow=(await visible('row')).find(x=>x.km_start_m===85020);
+assert.equal(importedRow.row_width_left_m,9);
+assert.deepEqual((await visible('row')).find(x=>x.id==='w'),originalRow);
+// The existing Edge has no ROW delete action; never label that lifecycle as passed.
+const rowArchive=await call('review',{kind:'manual',dataset:'row',sectionId:'s',segmentId:importedRow.id,action:'form-remove',patch:{}});
+assert.equal(rowArchive.status,400);
+assert.ok((await visible('row')).some(x=>x.id===importedRow.id));
+console.log('CSV round-trip: pavement export/add/import/edit/reread/archive passed; ROW export/add/import passed and unsupported archive rejected.');
