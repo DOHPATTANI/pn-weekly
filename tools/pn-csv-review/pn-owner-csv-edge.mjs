@@ -27,6 +27,8 @@ export function createEdgeCsvHandler({projectRef,origin,rpc}){
    }
    let part=null;
    if(sql.includes('doh_highway_control_sections s join public.doh_highway_routes r'))part='chosen_section';
+   else if(sql.includes('left join pn_csv_review_draft.row_source m'))part='manual_row';
+   else if(sql.includes('left join pn_csv_review_draft.pavement_source m'))part='manual_pavement';
    else if(sql.startsWith('select to_jsonb(t) doc from public.doh_highway_routes t where'))part='routes';
    else if(sql.startsWith('select to_jsonb(t) doc from public.doh_highway_control_sections t where'))part='sections';
    else if(sql.startsWith('select to_jsonb(t) doc from public.doh_highway_row_segments t where'))part='row';

@@ -1,6 +1,7 @@
 // Expects a private database adapter behind the independently authorized owner transport.
 import {parseRowCsv,tokenizeCsv,normalizeImportBatch} from '../../src/highway-import.js';
 import {summarizeCsvProjection} from './csv-projection-notice.mjs';
+import {manualSchema,readManualPhase2,planManualPhase2} from './manual-phase2.mjs';
 import {diffPhase2Csv} from './phase2-diff.mjs';
 import {mapCsvDiffForReview} from './csv-review-session.mjs';
 const workspace='00000000-0000-0000-0000-000000000001';
@@ -15,6 +16,27 @@ export function createPnCsvDbBindings({db,projectRef}){
  return {
   async buildReview(actor,input){
    scoped(actor.projectRef);
+   if(input.kind==='manual'){
+    const {dataset,sectionId,segmentId,action}=input;
+    if(!manualSchema(dataset)||!['load','review'].includes(action)||typeof sectionId!=='string'||!sectionId||sectionId.length>200||
+    typeof segmentId!=='string'||!segmentId||segmentId.length>200)return parseBlocked('กรุณาเลือกช่วงทางในทะเบียน');
+    const section=await fetchDocs("select to_jsonb(s)||jsonb_build_object('route_code',r.route_code) doc from public.doh_highway_control_sections s join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id where s.workspace_id=$1 and s.id=$2 and s.is_active and r.is_active and r.network_owner_code='DOH'",[workspace,sectionId]);
+    if(section.length!==1)return parseBlocked('ไม่พบตอนควบคุมที่เปิดใช้งาน');
+    const table=dataset==='row'?'doh_highway_row_segments':'doh_highway_pavement_segments';
+    const extras=dataset==='row'?'row_source':'pavement_source';
+    const docs=await fetchDocs("select to_jsonb(t)||jsonb_build_object('roadnet_source',coalesce(m.source,'{}'::jsonb)) doc from public."+table+
+     " t left join pn_csv_review_draft."+extras+" m on m.segment_id=t.id where t.workspace_id=$1 and t.section_id=$2 and t.is_active",[workspace,sectionId]);
+    const hits=docs.filter(r=>r?.section_id===sectionId&&r.id===segmentId&&r.is_active);
+    if(hits.length!==1)return parseBlocked('ไม่พบช่วงทางในตอนควบคุมที่เลือก');
+    try{
+     const record=readManualPhase2(dataset,hits[0]);
+     if(action==='load')return {manualRecord:record,publicRows:[],actionable:false};
+     const result=planManualPhase2(dataset,hits[0],input.patch);
+     return {manualRecord:record,publicRows:[{status:result.changes.length?'changed':'unchanged',
+      label:'ช่วง '+record.kmStartM+'–'+record.kmEndM+' ม.',changes:result.changes}],actionable:result.changes.length>0,
+      confirmedPlan:{kind:dataset,sectionId,fileName:'manual-edit',fileHash:await hash(JSON.stringify(result.plan)),rows:[result.plan]}};
+    }catch(err){return parseBlocked('ข้อมูลกรอกมือยังใช้ไม่ได้: '+err.message);}
+   }
    const fileName=String(input.fileName??'import.csv').split(/[\\/]/).pop().slice(0,160);
    if(!fileName||!input.csv||typeof input.csv!=='string')return parseBlocked('ไม่พบไฟล์ CSV');
    if(!['row','pavement'].includes(input.kind)||typeof input.sectionId!=='string')return parseBlocked('กรุณาเลือกตอนควบคุมในทะเบียน');
