@@ -473,7 +473,6 @@ export function mountHighwayMap(container, options = {}) {
   ready: false,
   destroyed: false,
   offline: false,
-  currentMode: null,
   layerMode,
   overlays: [],
   constructionOverlays,
@@ -486,9 +485,6 @@ export function mountHighwayMap(container, options = {}) {
   center,
   zoom
  };
-
- const effectiveMode = typeof resolveUiMode === 'function' ? resolveUiMode() : 'light';
- handle.currentMode = effectiveMode;
 
  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
  if (isOffline || !String(apiKey || '').trim()) {
@@ -508,11 +504,7 @@ export function mountHighwayMap(container, options = {}) {
  loadLongdoMapSdk(apiKey)
   .then(longdo => {
    if (handle.destroyed || !container.isConnected) return;
-   const mode = typeof resolveUiMode === 'function' ? resolveUiMode() : 'light';
-   handle.currentMode = mode;
-   const baseLayer = mode === 'dark'
-    ? (longdo.Layers?.NIGHT || longdo.Layers?.DARK || longdo.Layers?.NORMAL)
-    : (longdo.Layers?.LIGHT || longdo.Layers?.NORMAL);
+   const baseLayer = longdo.Layers?.NORMAL;
    const uiPreset = longdo.UiComponent?.MobileWithFullLayerSelector || longdo.UiComponent?.Mobile || longdo.UiComponent?.Full;
    container.innerHTML = '';
    const map = new longdo.Map({
@@ -617,18 +609,6 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
  const longdo = window.longdo;
  handle.syncReferencePreview?.(selected);
  handle.syncReferenceEditor?.(selected);
-
- // Sync Longdo base layer with current effective theme mode
- const mode = typeof resolveUiMode === 'function' ? resolveUiMode() : 'light';
- if (mode !== handle.currentMode) {
-  handle.currentMode = mode;
-  const nextLayer = mode === 'dark'
-   ? (longdo.Layers?.NIGHT || longdo.Layers?.DARK || longdo.Layers?.NORMAL)
-   : (longdo.Layers?.LIGHT || longdo.Layers?.NORMAL);
-  if (nextLayer) {
-   try { handle.map.Layers?.setBase?.(nextLayer); } catch {}
-  }
- }
 
  try {
   for (const ov of handle.overlays) {
