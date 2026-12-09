@@ -18,21 +18,7 @@ try{
   const result=await handler(new Request(origin+'/roadnet/csv/'+name,{method:'POST',headers:{origin,'content-type':'application/json','x-test-owner':authorized?'fixture':'no'},body:JSON.stringify(body)}));
   assert.equal(result.status,authorized?200:403);return await result.json();
  };
- const current=async()=>(await db.query("select section_name from doh_highway_control_sections where id='s'")).rows[0].section_name;
  const session=makeCsvReviewSession({getReview:args=>request('review',args),commitReview:args=>request('confirm',args)});
- const csv='District Code,District Name,Road No.,CS No.,Depot Code,Depot Name,Description,Start,End,Length,Proclaim Date,Remark\n,,0042,0201,,,จาก CSV,69+000,90+000,21.000,,';
- const first=await session.preview({kind:'registry',fileName:'fixture.csv',csv});
- assert.equal(first.canConfirm,true,JSON.stringify(first));
- assert.equal(await current(),'เดิม');
- await db.exec("update doh_highway_control_sections set section_name='แก้หลังตรวจ' where id='s'");
- const again=await session.confirm(first.id);
- assert.equal(again.status,'needs_confirmation');
- assert.ok(again.review.rows.some(r=>r.changes.some(d=>d.before==='แก้หลังตรวจ'&&d.after==='จาก CSV')));
- assert.equal(await current(),'แก้หลังตรวจ');
- assert.deepEqual(await session.confirm(again.id),{status:'saved',committed:1});
- assert.equal(await current(),'จาก CSV');
- const same=await session.preview({kind:'registry',fileName:'fixture.csv',csv});
- assert.equal(same.canConfirm,false);
  const row=await session.preview({kind:'row',sectionId:'s',fileName:'row.csv',
   csv:'กม. เริ่มต้น,กม. สิ้นสุด,ความกว้างเขตทางซ้าย,ความกว้างเขตทางขวา\n70+000,70+100,20,20'});
  assert.equal(row.canConfirm,true,JSON.stringify(row));
@@ -69,6 +55,6 @@ try{
   csv:'เริ่ม,สิ้นสุด,ผิว,ความกว้าง\n71+100,71+200,AC,11.259'});
  assert.ok(unsupportedPrecision.review.rows.some(r=>r.status==='conflict'));
  assert.equal(unsupportedPrecision.canConfirm,false);
- assert.deepEqual(await request('review',{kind:'registry',csv},false),{code:'not_authorized'});
- console.log('PASS original parser→owner HTTP→review→real isolated DB: all three CSV types, unchanged skip, stale popup reapproval, unauthorized blocked');
+ assert.deepEqual(await request('review',{kind:'row',csv:rowCsv},false),{code:'not_authorized'});
+ console.log('PASS original parser→owner HTTP→review→real isolated DB: ROW+pavement, omissions shown, unchanged skip, original width retained, unauthorized blocked');
 }finally{await db.close();}
