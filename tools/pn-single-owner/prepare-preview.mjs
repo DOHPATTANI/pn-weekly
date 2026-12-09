@@ -8,14 +8,32 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 export const sdkVersion='2.119.2';
 export const sdkSha256='8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263';
 const here=dirname(fileURLToPath(import.meta.url));
-const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs','owner-staging.html','owner-staging.mjs'];
-const button='<a id="pn-owner-preview-link" href="_owner-preview/owner-staging.html">ทดสอบบัญชีเจ้าของ (ข้อมูลสมมุติ)</a>';
+const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs','owner-staging.html','owner-staging.mjs','owner-preview-bridge.mjs'];
+const button='<section id="pn-owner-preview-link" aria-label="ทดสอบบัญชีเจ้าของ"><p>ข้อมูลสมมุติ • ใช้ owner@example.invalid • ไม่ส่งอีเมลจริง</p></section>';
 const marker='<main>';
 const deny='<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'">';
 
 export function injectPreviewMarkup(html){
  if(html.split(marker).length!==2||html.includes('pn-owner-preview-link'))throw Error('Unexpected PN page template');
  return html.replace('</head>',deny+'</head>').replace(marker,marker+button);
+}
+
+
+export function injectPreviewApplication(app){
+ const cloud='function request(name,body){';
+ const ledger='async function pnOwnerCsvRequest(action,payload){';
+ if(app.split(cloud).length!==2||app.split(ledger).length!==2)throw Error('Unexpected PN app transport');
+ const prefix=`import {createOwnerPreviewBridge} from "./_owner-preview/owner-preview-bridge.mjs";
+const previewOwner=createOwnerPreviewBridge({hostname:location.hostname,root:document.getElementById("pn-owner-preview-link"),storage:sessionStorage});
+`;
+ return prefix+app.replace(cloud,cloud+"\n const rehearsal=previewOwner.route(name,body);if(rehearsal)return rehearsal;")
+  .replace(ledger,ledger+"\n return previewOwner.ledger(action,payload);")+`
+previewOwner.setSampleActions([
+ ["ทดสอบบันทึกรายสัปดาห์",()=>cloud.saveEntryCloud("preview-report","preview-contract",{},[],1,"preview")],
+ ["ทดสอบบันทึกทะเบียนสายทาง",()=>cloud.upsertHighwayRouteCloud({route_code:"0042",name:"ข้อมูลสมมุติ"})],
+ ["ทดสอบตรวจบัญชีผิวทาง",()=>pnOwnerCsvRequest("review",{id:"preview-pavement"})],
+]);
+`;
 }
 
 export async function preparePreview({buildPath,outputPath,sdkPath}){
@@ -26,6 +44,7 @@ export async function preparePreview({buildPath,outputPath,sdkPath}){
  const sdk=await readFile(sdkPath);
  if(createHash('sha256').update(sdk).digest('hex')!==sdkSha256)throw Error('Unreviewed Supabase SDK browser asset');
  const patchedHtml=injectPreviewMarkup(await readFile(join(base,'index.html'),'utf8'));
+ const patchedApp=injectPreviewApplication(await readFile(join(base,'app.js'),'utf8'));
  await mkdir(target);
  await cp(base,target,{recursive:true,verbatimSymlinks:true});
  const privatePreview=join(target,'_owner-preview');
@@ -33,6 +52,7 @@ export async function preparePreview({buildPath,outputPath,sdkPath}){
  await Promise.all(files.map(name=>cp(join(here,name),join(privatePreview,name))));
  await Promise.all([
   writeFile(join(target,'index.html'),patchedHtml),
+  writeFile(join(target,'app.js'),patchedApp),
   writeFile(join(privatePreview,'supabase-pinned.js'),sdk),
  ]);
  return target;
