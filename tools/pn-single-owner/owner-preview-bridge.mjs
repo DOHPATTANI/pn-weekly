@@ -1,0 +1,64 @@
+import {startPnOwnerRuntime} from './owner-runtime.mjs';
+import {isPnCanonicalOwnerWrite} from './owner-transport.mjs';
+
+const projectUrl='https://iiuearxdsbilcpsfzhyp.supabase.co';
+const token='preview-owner-session';
+const approved=new Set(['pn2_save_entry','pn2_highway_upsert_route']);
+
+/** The ONLY SDK available to this preview is a synthetic stand-in. */
+export function createOwnerPreviewBridge({hostname,root,storage}){
+ if(!['127.0.0.1','localhost'].includes(hostname)||!root)
+  throw Error('Owner preview only runs on loopback');
+ const doc=root.ownerDocument;
+ const status=doc.createElement('output');status.setAttribute('aria-live','polite');status.textContent='ยังไม่ยืนยันบัญชี';
+ const confirm=doc.createElement('button');confirm.type='button';confirm.textContent='จำลองเปิดลิงก์อีเมล';confirm.disabled=true;
+ const actionBar=doc.createElement('div');
+ root.append(confirm,actionBar,status);
+ let signed=false, sent=false, authChanged=()=>{};
+ const actions=[];
+ const runtime=startPnOwnerRuntime({
+  enabled:true,projectUrl,projectKey:'sb_publishable_fixture',root,storage,
+  createClient(){
+   return {
+    auth:{
+     async getSession(){return {data:{session:signed?{access_token:token}:null}};},
+     onAuthStateChange(fn){authChanged=fn;return {data:{subscription:{unsubscribe(){authChanged=()=>{};}}}};},
+     async signInWithOtp({email,options}){
+      if(email!=='owner@example.invalid'||options.shouldCreateUser!==false) return {error:Error('Synthetic test only')};
+      sent=true;confirm.disabled=false;return {error:null};
+     },
+     async signOut(){signed=false;authChanged('SIGNED_OUT',null);return {error:null};}
+    },
+    async rpc(name,payload){
+     if(name==='pn2_site_owner_access')return {data:signed};
+     if(!signed||name!=='pn2_site_owner_write'||!approved.has(payload.p_action))throw Error('Unexpected preview write');
+     return {data:{saved:payload.p_action}};
+    }
+   };
+  },
+  legacyRequest(){throw Error('Preview must not fall back to a legacy writer');},
+  async network(url,params){
+   if(!signed||!url.endsWith('/roadnet/csv/review')||params.headers.authorization!=='Bearer '+token)
+    return new Response(null,{status:403});
+   return Response.json({saved:'บัญชีผิวทาง: ตรวจตัวอย่างแล้ว'});
+  },
+  onOwnerState(ok){status.textContent=ok?'ยืนยันบัญชีสมมุติแล้ว':'ยังไม่ยืนยันบัญชี';for(const button of actions)button.disabled=!ok;}
+ });
+ confirm.addEventListener('click',()=>{
+  if(!sent)return;sent=false;signed=true;confirm.disabled=true;authChanged('SIGNED_IN',{access_token:token});
+ });
+ return {
+  route(name,body){return isPnCanonicalOwnerWrite(name)?runtime.request(name,body):undefined;},
+  ledger(action,body){return runtime.ledgerRequest(action,body);},
+  setSampleActions(entries){
+   if(actions.length)throw Error('Preview samples already bound');
+   for(const [label,execute] of entries){
+    const button=doc.createElement('button');button.type='button';button.textContent=label;button.disabled=!runtime.active;
+    button.addEventListener('click',async()=>{
+     try{status.textContent=(await execute()).saved;}catch(error){status.textContent=error.message;}
+    });
+    actions.push(button);actionBar.append(button);
+   }
+  }
+ };
+}
