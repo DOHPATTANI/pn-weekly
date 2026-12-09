@@ -333,6 +333,7 @@ test('right-of-way add shares ledger action row and popup; existing records cann
  await initialRow.locator('.row-actions [data-row-details]').click();
  await expect(page.locator('#modal [data-row-detail-edit]')).toBeVisible();
  await expect(page.locator('#modal [data-row-detail-delete]')).toHaveCount(0);
+ await expect(page.locator('#modal [data-hw-pending-control]').filter({hasText:/^ลบ$/})).toBeDisabled();
  await page.locator('#modal [data-hw-popup-add]').click();
  const form=page.locator('#pn-owner-csv-form');
  await expect(form.getByLabel('ตอนควบคุม')).toHaveValue(section.id);
