@@ -89,7 +89,7 @@ const mockLongdo = `
  }};`;
 
 test('pin and preview only the chosen highway reference on responsive layouts', async ({page}, info) => {
- const width={'desktop-reference':1440,'tablet-768':768,'mobile-390':375}[info.project.name];
+ const width={'desktop-reference':1440,'tablet-768':768,'mobile-390':process.env.PN_HIGHWAY_ANNOTATION_VIEWPORT === '1' ? 491 : 375}[info.project.name];
  await page.setViewportSize({width,height:900});
  const errors=[], unapproved=[];
  page.on('pageerror', error=>errors.push(error.message));
@@ -114,6 +114,36 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await page.goto('/highways');
  const openMap=page.locator('[data-hw-mobile-pane="map"]');
  await expect(page.locator('#hw-reference-preview')).toBeAttached();
+ if(width===1440){
+  const table=page.locator('table[data-table-owner="highways-search"]');
+  await expect(table.locator('..')).toHaveCSS('overscroll-behavior-y','auto');
+  await expect(table.locator('..')).toHaveCSS('overscroll-behavior-x','contain');
+  await table.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await table.hover();
+  const before=await page.evaluate(()=>({y:scrollY,max:document.scrollingElement!.scrollHeight-innerHeight}));
+  const delta=before.y<before.max-150?150:-150;
+  await page.mouse.wheel(0,delta);
+  await expect.poll(async()=>Math.sign(await page.evaluate(()=>scrollY)-before.y)).toBe(Math.sign(delta));
+ }
+
+ if(width<=640){
+  const record=page.locator('table[data-table-owner="highways-search"].mobile-records [data-hw-select-section]').first();
+  for(const selector of ['[data-row-details]','[data-hw-map-section]','[data-hw-audit-entity]']){
+   const button=record.locator(selector);
+   await expect(button).toBeVisible();
+   await expect(button).toHaveCSS('font-size','13px');
+   expect((await button.boundingBox())?.height).toBe(36);
+  }
+  const mapBtn=await record.locator('[data-hw-map-section]').boundingBox();
+  const historyBtn=await record.locator('[data-hw-audit-entity]').boundingBox();
+  if(width===491) expect(mapBtn?.y).toBe(historyBtn?.y);
+  await record.locator('[data-row-details]').click();
+  await expect(page.locator('#modal')).toBeVisible();
+  await page.locator('#modal [data-row-detail-close]').click();
+  await expect(page.locator('#modal')).toBeHidden();
+  await info.attach('compact-control-section-card',{body:await record.screenshot(),contentType:'image/png'});
+ }
+
  if(await openMap.isVisible())await openMap.click();
  const panel=page.locator('#hw-reference-preview'), stage=page.locator('.hw-map-stage'),pad=page.locator('[data-qa-map]');
  await expect(pad).toHaveAttribute('data-qa-basemap','normal');

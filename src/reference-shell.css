@@ -2324,6 +2324,10 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   overflow-x: clip;
   padding: 16px;
  }
+ /* A vertical wheel over the results should keep moving the page, not get trapped by the table. */
+ #app.highways-ui[data-screen="highways"] .hw-table-pane > .table-scroll:has(> table[data-table-owner="highways-search"]) {
+  overscroll-behavior-y: auto;
+ }
  #app.highways-ui[data-screen="highways"] .hw-pane-head {
   display: flex;
   flex-wrap: wrap;
@@ -2763,6 +2767,15 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui[data-screen="dashboard"] .dash-v25-filter > .search-field {
    height: auto !important;
    min-height: 44px !important;
+  }
+  /* Compact row-only actions; keep navigation, pagination and other registries unchanged. */
+  #app.highways-ui[data-screen="highways"] .hw-table[data-table-owner="highways-search"].mobile-records
+   .btn:is([data-row-details], [data-hw-map-section], [data-hw-audit-entity]) {
+   min-height: 36px !important;
+   min-width: 36px;
+   padding: 4px 8px !important;
+   font-size: 13px !important;
+   line-height: 1.4;
   }
   #app.highways-ui .table-foot .btn, #app.highways-ui .chips .chip,
   html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets { min-height: 44px !important; }
