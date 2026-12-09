@@ -1315,3 +1315,62 @@ export function selectAssetHighwayContext(asset, registryData = {}) {
   sectionId: ''
  };
 }
+
+/** Project active control sections joined with active routes for Master Catalog display and CSV export.
+ * Preserves leading zeros on route/section codes, supports both camelCase and snake_case inputs, and never mutates input.
+ * @param {object} [registryData] Highway registry `{ routes, sections }`.
+ * @returns {Array<{id:string, routeId:string, networkOwnerCode:string, routeNumber:string, controlSection:string, sectionName:string, kmStartM:number|null, kmEndM:number|null, kmRangeLabel:string, provinceName:string, districtCode:string, kmDirectionStatus:string}>}
+ */
+export function selectSyncedRoadCatalogRows(registryData = {}) {
+ const rules = _resolveHwRules();
+ const resolvedConfig = rules.validateHighwayConfig();
+ const rawRoutes = Array.isArray(registryData?.routes) ? registryData.routes : [];
+ const rawSections = Array.isArray(registryData?.sections) ? registryData.sections : [];
+
+ const activeRouteById = new Map();
+ for (const r of rawRoutes) {
+  if (!r || r.id === undefined || r.id === null || r.id === '') continue;
+  if ((r.isActive ?? r.is_active ?? true) === false) continue;
+  const id = String(r.id);
+  activeRouteById.set(id, {
+   id,
+   networkOwnerCode: (rules.normalizeHighwayCodeInput(r.networkOwnerCode ?? r.network_owner_code) || resolvedConfig.defaultOwnerCode).toUpperCase(),
+   routeCode: rules.normalizeHighwayCodeInput(r.routeCode ?? r.route_code)
+  });
+ }
+
+ const rows = [];
+ for (const s of rawSections) {
+  if (!s || s.id === undefined || s.id === null || s.id === '') continue;
+  if ((s.isActive ?? s.is_active ?? true) === false) continue;
+  const routeId = String(s.routeId ?? s.route_id ?? '');
+  const parentRoute = activeRouteById.get(routeId);
+  if (!parentRoute) continue;
+  const kmStartM = rules.parseKmMetresStrict(s.kmStartM ?? s.km_start_m);
+  const kmEndM = rules.parseKmMetresStrict(s.kmEndM ?? s.km_end_m);
+  const kmRangeLabel = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM
+   ? `${rules.formatKmPlusFromMetres(kmStartM)}–${rules.formatKmPlusFromMetres(kmEndM)}`
+   : '';
+  rows.push({
+   id: String(s.id),
+   routeId,
+   networkOwnerCode: parentRoute.networkOwnerCode,
+   routeNumber: parentRoute.routeCode || rules.normalizeHighwayCodeInput(s.routeCode ?? s.route_code),
+   controlSection: rules.normalizeHighwayCodeInput(s.sectionCode ?? s.section_code),
+   sectionName: rules.normalizeHighwayCodeInput(s.sectionName ?? s.section_name),
+   kmStartM,
+   kmEndM,
+   kmRangeLabel,
+   provinceName: rules.normalizeHighwayCodeInput(s.provinceName ?? s.province_name) || resolvedConfig.defaultProvince,
+   districtCode: rules.normalizeHighwayCodeInput(s.districtCode ?? s.district_code) || '',
+   kmDirectionStatus: rules.normalizeHighwayCodeInput(s.kmDirectionStatus ?? s.km_direction_status) || 'unconfirmed'
+  });
+ }
+
+ return rows.sort((a, b) =>
+  a.routeNumber.localeCompare(b.routeNumber, 'th', { numeric: true }) ||
+  a.controlSection.localeCompare(b.controlSection, 'th', { numeric: true }) ||
+  (a.kmStartM ?? 0) - (b.kmStartM ?? 0)
+ );
+}
+

@@ -207,14 +207,17 @@ export function selectReportsReferenceMetrics(reports=[]){
   {tone:'blue',label:'รอบที่มีแก้ไขย้อนหลัง',value:amended+' รอบ',detail:'บันทึกประวัติผู้แก้ไขและเหตุผลครบถ้วน',ratio:total?amended/total*100:0}
  ];
 }
-/** Project Master Data & Management KPI cards from live state. No writes.
- * @param {object} state Live workspace.
+/** Project Master Data & Management KPI cards from live state and highway registry. No writes.
+ * @param {object} [state] Live workspace.
+ * @param {object|null} [registryData] Highway registry `{ routes, sections }`; falls back to `state.settings?.roadSections` only when null/omitted.
  * @returns {Array<object>} 4 catalog summary cards.
  */
-export function selectCatalogReferenceMetrics(state={}){
+export function selectCatalogReferenceMetrics(state={},registryData=null){
  const contractors=(state.contractors||[]).filter(x=>!x.deletedAt).length;
  const supervisors=(state.supervisors||[]).filter(x=>!x.deletedAt).length;
- const roads=(state.settings?.roadSections||[]).length;
+ const hasRegistry=registryData!==null&&registryData!==undefined;
+ const inactiveRouteIds=hasRegistry&&Array.isArray(registryData.routes)?new Set(registryData.routes.filter(r=>r&&(r.isActive??r.is_active??true)===false).map(r=>String(r.id??''))):new Set();
+ const roads=hasRegistry?(Array.isArray(registryData.sections)?registryData.sections.filter(s=>s&&(s.isActive??s.is_active??true)!==false&&!inactiveRouteIds.has(String(s.routeId??s.route_id??''))).length:0):(state.settings?.roadSections||[]).length;
  const workCodes=(state.workCodes||[]).filter(x=>!x.deletedAt).length;
  const budgets=(state.budgetAccounts||[]).filter(x=>!x.deletedAt).length;
  return [
