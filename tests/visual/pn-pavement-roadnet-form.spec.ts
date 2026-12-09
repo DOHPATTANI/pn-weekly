@@ -105,7 +105,9 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await page.goto('about:blank');await page.goto('/highways#pn-import='+key);await tab.click();
  await expect(summary.getByRole('button',{name:'แก้ไข',exact:true})).toBeVisible();
  await expect(summary.getByRole('button',{name:'ลบ',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'เพิ่มช่วงผิวทาง',exact:true}).click();
+ const addOnTable=page.getByRole('region',{name:'รายการบัญชีผิวทาง',exact:true}).locator('.hw-ledger-csv-toolbar').getByRole('button',{name:'เพิ่มรายการ',exact:true});
+ await expect(addOnTable).toBeVisible();
+ await addOnTable.click();
  const form=page.locator('#pn-roadnet-pavement-form');
  await form.getByLabel('ตอนควบคุม').selectOption('ss');
  await form.getByLabel('กม. เริ่มต้น').fill('70+100');
