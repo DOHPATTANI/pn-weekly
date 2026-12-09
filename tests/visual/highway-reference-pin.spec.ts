@@ -218,7 +218,7 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await expect(manager.getByRole('combobox',{name:'ตอนควบคุม',exact:true})).toHaveValue('qa-sec');
  await expect(manager.locator('[data-qa-draft-points]')).toHaveAttribute('data-qa-draft-points','3');
  await expect(manager.locator('[data-hw-manager-existing]')).toHaveCount(0);
- const managerLayer=manager.locator('details').filter({has:manager.locator('[data-hw-construction-enabled]')});
+ const managerLayer=manager.locator('details').filter({has:page.locator('[data-hw-construction-enabled]')});
  if(!await managerLayer.locator('[data-hw-construction-enabled]').isVisible())await managerLayer.locator('summary').click();
  await managerLayer.locator('[data-hw-construction-enabled]').check();
  await expect(manager.locator('[data-qa-construction-marker]')).toHaveCount(1);
