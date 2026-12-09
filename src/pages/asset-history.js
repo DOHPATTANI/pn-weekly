@@ -450,9 +450,7 @@ PN_PAGES.assetHistory = ctx => {
  return header(
   'ประวัติทรัพย์สิน',
   'แผนภาพสายทางเสมือนจริงอ้างอิงบัญชีลักษณะผิวทางตามตอนควบคุมและช่วง กม.',
-  `<button class="btn primary" id="open-surface-ledger" data-ref-visible="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> บัญชีลักษณะผิวทาง</button>`
-  + `<label class="btn" id="roadnet-csv-trigger" data-ref-visible="true" for="roadnet-csv-file"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> นำเข้า RoadNet CSV<input id="roadnet-csv-file" type="file" accept=".csv" hidden></label>`
-  + `<button class="btn" id="history-preview" data-ref-visible="true" ${activeAsset ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> พิมพ์ / รายงาน</button>`
+  `<button class="btn" id="history-preview" data-ref-visible="true" ${activeAsset ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> พิมพ์ / รายงาน</button>`
   + `<button class="btn" id="history-refresh">โหลดข้อมูลล่าสุด</button>`
   + `<button class="btn" id="history-back">ทะเบียนคุมทรัพย์สิน</button>`
  )
