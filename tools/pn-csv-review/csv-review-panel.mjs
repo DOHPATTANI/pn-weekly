@@ -6,7 +6,7 @@ const formatCsvReviewValue = value => value == null || value === '' ? 'ไม่
  typeof value === 'object' ? JSON.stringify(value) : String(value);
 const formatCell = value => escapeCsvReview(formatCsvReviewValue(value));
 
-export function renderCsvReviewPanel({ rows, allowConfirm = false, stale = false, showUpdatedPopup = false }) {
+export function renderCsvReviewPanel({ rows, omittedColumns = [], blankWidthCount = 0, allowConfirm = false, stale = false, showUpdatedPopup = false }) {
  const groups = { new:[], changed:[], unchanged:[], conflict:[] };
  for (const row of rows) {
   if (!Object.hasOwn(groups,row.status)) throw Error('สถานะการตรวจไฟล์ไม่ถูกต้อง');
@@ -24,6 +24,8 @@ export function renderCsvReviewPanel({ rows, allowConfirm = false, stale = false
   <h2>ตรวจข้อมูลก่อนนำเข้า CSV</h2>
   <p role="status">ยังไม่ได้บันทึกข้อมูล • ${Object.values(groups).map((group, i) => `${statuses[i]} ${group.length}`).join(' · ')}</p>
   ${stale ? '<p role="alert">กำลังตรวจข้อมูลล่าสุด ยังไม่ได้บันทึก</p>' : showUpdatedPopup ? '<p role="alert">ข้อมูลในทะเบียนเปลี่ยนตั้งแต่รอบก่อน ด้านล่างคือค่าล่าสุดเทียบกับ CSV หากต้องการใช้ค่าจาก CSV ให้กดยืนยันและบันทึก</p>' : ''}
+  ${omittedColumns.length ? `<div role="note"><strong>คอลัมน์จากไฟล์ที่รอบนี้ไม่บันทึก</strong><p>ปุ่มยืนยันจะบันทึกเฉพาะค่าที่แสดงในตารางเปรียบเทียบด้านล่าง เก็บ CSV ต้นฉบับไว้สำหรับข้อมูลที่ยังไม่ลงทะเบียน</p><ul>${omittedColumns.map(c=>`<li><strong>${formatCell(c.header)}</strong> · แถวข้อมูล ${formatCell(c.rowNumbers.join(', '))} · ${formatCell(c.availability)}</li>`).join('')}</ul></div>` : ''}
+  ${blankWidthCount ? `<p role="note">ช่วงผิวทางใหม่ ${formatCell(blankWidthCount)} แถวไม่มีความกว้างในไฟล์ ระบบจะไม่ใส่ค่าแทน</p>` : ''}
   ${errors ? `<div role="alert"><strong>พบช่วงที่ต้องตรวจ ไม่สามารถยืนยันชุดนี้</strong><ul>${errors}</ul></div>` : ''}
   ${diffRows ? `<div class="hw-table-scroll"><table aria-label="รายการข้อมูลเดิมและข้อมูลจาก CSV"><thead><tr><th scope="col">รายการ</th><th scope="col">ช่องข้อมูล</th><th scope="col">ค่าเดิม</th><th scope="col">ค่าใหม่</th></tr></thead><tbody>${diffRows}</tbody></table></div>` : ''}
   <button type="button" class="btn primary" data-hw-action="confirm-csv-review"${ready?'':' disabled'}>ยืนยันและบันทึก</button>
