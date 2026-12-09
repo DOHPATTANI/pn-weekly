@@ -252,7 +252,7 @@ async function pnOwnerCsvRequest(action,payload){
   return r.json();
 }
 // Private entry on existing /highways; no unauthenticated controls or alternate data stores.
-async function openPnOwnerManualDialog(selectedPavement=null){
+async function openPnOwnerManualDialog(selectedSegment=null, selectedDataset=null){
  if(!pnOwnerCsvSecret)return;
  const state=highwayState;
  if(state.loading)await loadHighwayRegistry({silent:true});
@@ -260,8 +260,8 @@ async function openPnOwnerManualDialog(selectedPavement=null){
  if(state.isSyntheticFallback){toast('ยังไม่สามารถโหลดช่วงทางจากทะเบียนจริงได้',true);return;}
  const sections=(state.registryData?.sections??[]).filter(s=>s.is_active!==false&&s.isActive!==false);
  const routes=state.registryData?.routes??[];
- const activeTab=selectedPavement?'pavement':(state.tab==='row'?'row':'pavement');
- const startSection=String(selectedPavement?.sectionId ?? (activeTab==='row'?state.rowFilters:state.pavementFilters)?.sectionId ?? '');
+ const activeTab=selectedDataset??(state.tab==='row'?'row':'pavement');
+ const startSection=String(selectedSegment?.sectionId ?? (activeTab==='row'?state.rowFilters:state.pavementFilters)?.sectionId ?? '');
  const sectionChoices=sections.map(s=>{
   const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
   return '<option value="'+esc(s.id)+'">ทล.'+esc(r?.routeCode??r?.route_code??'')+' ตอน '+esc(s.sectionCode??s.section_code)+' · '+esc(s.sectionName??s.section_name)+'</option>';
@@ -280,6 +280,7 @@ async function openPnOwnerManualDialog(selectedPavement=null){
  <div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-owner-manual-prepare disabled>ตรวจค่าที่แก้</button></div>
  </form>`);
  const form=$('#pn-owner-manual-form');if(!form)return;
+ form.querySelector('[data-close]').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')form.closest('dialog')?.close();};
  const els=form.elements,status=form.querySelector('[data-owner-manual-status]'),error=form.querySelector('[data-owner-manual-error]');
  const fields=form.querySelector('[data-owner-manual-fields]'),panel=form.querySelector('[data-owner-manual-review]'),prepare=form.querySelector('[data-owner-manual-prepare]');
  const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
@@ -375,8 +376,8 @@ async function openPnOwnerManualDialog(selectedPavement=null){
  els.dataset.value=activeTab;
  if(Array.from(els.sectionId.options).some(x=>x.value===startSection))els.sectionId.value=startSection;
  syncSegment();
- if(selectedPavement && Array.from(els.segmentId.options).some(x=>x.value===selectedPavement.id)){
-  els.segmentId.value=selectedPavement.id;
+ if(selectedSegment && Array.from(els.segmentId.options).some(x=>x.value===selectedSegment.id)){
+  els.segmentId.value=selectedSegment.id;
   void load();
  }
 
@@ -1028,7 +1029,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
  return highwayLoadPromise;
 }
 /** Render highways from the current registry state. @returns {string} HTML; does not save business records. */
-function highways(){ensureHighwayRegistrySeed();return pnOwnerCsvPanel()+PN_PAGES.highways({...getPageContext(),canOwnerEditPavement:Boolean(pnOwnerCsvSecret)});}
+function highways(){ensureHighwayRegistrySeed();return pnOwnerCsvPanel()+PN_PAGES.highways({...getPageContext(),canOwnerEditHighwaySegments:Boolean(pnOwnerCsvSecret)});}
 function hwViewModel(){
  ensureHighwayRegistrySeed();
  return selectHighwayWorkspaceViewModel({
@@ -2129,12 +2130,17 @@ function bindHighways(){
    }
   };
  });
- $$('[data-pn-owner-edit-pavement]').forEach(btn=>btn.onclick=e=>{
-  e.stopPropagation();
-  if(!pnOwnerCsvSecret||highwayState.isSyntheticFallback)return;
-  const match=hwPavementViewModel().filteredSegments.find(item=>item.id===btn.dataset.pnOwnerEditPavement&&!item.isReadOnlySample);
-  if(match)void openPnOwnerManualDialog(match);
- });
+ for(const [dataset, selector, readView, dataKey] of [
+  ['pavement','[data-pn-owner-edit-pavement]',()=>hwPavementViewModel(),'pnOwnerEditPavement'],
+  ['row','[data-pn-owner-edit-row]',()=>hwRowViewModel(),'pnOwnerEditRow']
+ ]){
+  $$(selector).forEach(btn=>btn.onclick=e=>{
+   e.stopPropagation();
+   if(!pnOwnerCsvSecret||highwayState.isSyntheticFallback)return;
+   const match=readView().filteredSegments.find(item=>item.id===btn.dataset[dataKey]&&!item.isReadOnlySample);
+   if(match)void openPnOwnerManualDialog(match,dataset);
+  });
+ }
  $$('[data-hw-map-pavement]').forEach(btn=>btn.onclick=e=>{
   if(highwayState.pavementMapCollapsed)setHighwayMapCollapsed(false);
   e.stopPropagation();
