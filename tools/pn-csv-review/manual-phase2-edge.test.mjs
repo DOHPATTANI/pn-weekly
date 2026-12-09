@@ -23,6 +23,27 @@ const call=async(endpoint,body,auth=token)=>{
  const r=await handler(new Request(origin+'/roadnet/csv/'+endpoint,{method:'POST',headers:{origin,authorization:'Bearer '+auth,'content-type':'application/json'},body:JSON.stringify(body)}));return {status:r.status,data:await r.json()};
 };
 const request=(dataset,segmentId,action='load',patch,sectionId='s')=>call('review',{kind:'manual',dataset,sectionId,segmentId,action,...(action==='review'?{patch}:{})});
+// No third import mode even for the currently authorized exact actor.
+const registry=await call('review',{kind:'registry',csv:'Road No.,CS No.\n0042,0201'});
+assert.deepEqual(registry,{status:400,data:{code:'invalid_request'}});
+const toHash=async token=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),v=>v.toString(16).padStart(2,'0')).join('');
+const legacyToken='G'.repeat(43),legacyDigest=await toHash(legacyToken);
+const legacyPlan=[{status:'changed',owner:'DOH',routeCode:'0042',routeId:'r',sectionCode:'0201',sectionId:'s',start:69000,end:90000,expected:{section_name:'Fixture'},values:{section_name:'ไม่เปิด'}}];
+const issueDirect=(kind,section,payload)=>db.query('select public.pn2_owner_csv_issue_review($1,$2,$3,$4,$5,$6,$7::jsonb)',
+ [digest,legacyDigest,kind,section,'fixture.csv','a'.repeat(64),JSON.stringify(payload)]);
+await assert.rejects(issueDirect('registry','s',legacyPlan),/invalid_plan/);
+await db.query("insert into pn_csv_review_draft.review_plan(digest,actor,kind,section_id,file_name,file_hash,payload,expires_at) select $1,id::text,'registry','s','old.csv',$2,$3::jsonb,clock_timestamp()+interval '1 minute' from pn_csv_review_draft.invite where digest=$4",
+ [legacyDigest,'a'.repeat(64),JSON.stringify(legacyPlan),digest]);
+assert.deepEqual(await call('confirm',{reviewToken:legacyToken}),{status:409,data:{code:'review_not_available'}});
+assert.deepEqual((await db.query("select section_name from doh_highway_control_sections where id='s'")).rows,[{section_name:'Fixture'}]);
+assert.deepEqual((await db.query("select used_at from pn_csv_review_draft.review_plan where digest=$1",[legacyDigest])).rows,[{used_at:null}]);
+const canonical=(await db.query("select to_jsonb(t) d from doh_highway_pavement_segments t where id='p'")).rows[0].d;
+const manual={manual:true,segment_id:'p',updated_at:canonical.updated_at,geometry_revision:canonical.geometry_revision,expected:{lanes_left:null},patch:{lanes_left:2}};
+await assert.rejects(issueDirect('pavement','different',[manual]),/invalid_plan/);
+await assert.rejects(issueDirect('pavement','s',[{...manual,normalized:{section_id:'s'}}]),/invalid_plan/);
+await assert.rejects(issueDirect('pavement','s',[manual,{normalized:{section_id:'s'}}]),/invalid_plan/);
+await assert.rejects(issueDirect('row','s',[manual]),/invalid_plan/);
+await assert.rejects(issueDirect('pavement','s',[{normalized:{section_id:'different'}}]),/invalid_plan/);
 const prev=(await request('pavement','p')).data;assert.equal(prev.manualRecord.values.width_m.value,13);assert.equal(prev.manualRecord.values.lanes_left.value,null);
 const edit=(await request('pavement','p','review',{lanes_left:'2',lanes_right:1,median_width_m:0,tambon_name:'ตัวอย่าง'})).data;
 assert.equal(edit.rows[0].changes.length,4);assert.ok(edit.reviewToken);assert.equal((await request('pavement','p')).data.manualRecord.values.lanes_left.value,null);
@@ -45,5 +66,5 @@ const publicInfo=await db.query("SELECT has_table_privilege('anon','pn_csv_revie
 assert.equal(publicInfo.rows[0].s,false);assert.equal(publicInfo.rows[0].f,false);assert.ok(!JSON.stringify(publicInfo.rows[0].d).includes('roadnet_source'));
 await db.exec("update pn_csv_review_draft.invite set expires_at=clock_timestamp()-interval '1 minute'");
 assert.equal((await request('pavement','p')).status,403);
-console.log('PASS private manual-save/reopen via exact Edge auth, isolated PostgreSQL: ROW + pavement, preserve width/geometry, zero vs null, stale/replay/wrong section, unsupported fields, expiry; public projection unchanged');
+console.log('PASS private manual-save/reopen via exact Edge auth, isolated PostgreSQL: ROW + pavement, preserve width/geometry, zero vs null, stale/replay/wrong section, unsupported fields, expiry; first release scope and old registry denial preserved; public projection unchanged');
 await db.close();

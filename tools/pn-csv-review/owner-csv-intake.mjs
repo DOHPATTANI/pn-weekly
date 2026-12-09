@@ -1,6 +1,6 @@
 // Production must bind an independently authorized PN-only owner transport and a
 // transactional store. This module does not create grants or establish identity.
-const tableKinds=new Set(['registry','pavement','row']);
+const tableKinds=new Set(['pavement','row']);
 const deny=(status,code)=>new Response(JSON.stringify({code}),{
  status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}
 });
@@ -48,6 +48,7 @@ export function createOwnerCsvIntake({ origin, projectRef, authorizeOwner, build
     // Computed on the trusted server from the uploaded bytes and canonical snapshot.
     const review=await buildReview(actor,body);
     if(!review||!Array.isArray(review.publicRows)||typeof review.actionable!=='boolean')throw Error('invalid_review_contract');
+    if(review.actionable&&!tableKinds.has(review.confirmedPlan?.kind))return deny(409,'review_not_available');
     const token=review.actionable?await planStore.issue({actorId:actor.id,projectRef,confirmedPlan:review.confirmedPlan}):null;
     return json({rows:review.publicRows,reviewToken:token,...(review.omittedColumns?.length?{omittedColumns:review.omittedColumns}:{}),...(review.blankWidthCount?{blankWidthCount:review.blankWidthCount}:{}),...(review.manualRecord?{manualRecord:review.manualRecord}:{})});
    }

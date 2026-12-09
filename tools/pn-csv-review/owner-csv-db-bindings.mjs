@@ -1,6 +1,5 @@
 // Expects a private database adapter behind the independently authorized owner transport.
-import {parseRegistryCsv,parseRowCsv,tokenizeCsv,normalizeImportBatch} from '../../src/highway-import.js';
-import {planPnRegistryCsv} from './registry-diff.mjs';
+import {parseRowCsv,tokenizeCsv,normalizeImportBatch} from '../../src/highway-import.js';
 import {summarizeCsvProjection} from './csv-projection-notice.mjs';
 import {manualSchema,readManualPhase2,planManualPhase2} from './manual-phase2.mjs';
 import {diffPhase2Csv} from './phase2-diff.mjs';
@@ -40,17 +39,6 @@ export function createPnCsvDbBindings({db,projectRef}){
    }
    const fileName=String(input.fileName??'import.csv').split(/[\\/]/).pop().slice(0,160);
    if(!fileName||!input.csv||typeof input.csv!=='string')return parseBlocked('ไม่พบไฟล์ CSV');
-   if(input.kind==='registry'){
-    const parsed=parseRegistryCsv(input.csv);
-    const [routes,sections]=await Promise.all([
-     fetchDocs('select to_jsonb(t) doc from public.doh_highway_routes t where workspace_id=$1',[workspace]),
-     fetchDocs('select to_jsonb(t) doc from public.doh_highway_control_sections t where workspace_id=$1',[workspace]),
-    ]);
-    const plan=planPnRegistryCsv(parsed,{routes,sections});
-    const publicRows=mapCsvDiffForReview('registry',{...plan,rows:plan.rows.map(r=>({...r,label:`ทล.${r.routeCode} ตอน ${r.sectionCode} · ${r.start}–${r.end} ม.`}))});
-    return {publicRows,actionable:plan.canApply,confirmedPlan:{kind:'registry',fileName,fileHash:await hash(input.csv),sectionId:null,
-     rows:plan.rows.filter(r=>r.status==='added'||r.status==='changed')}};
-   }
    if(!['row','pavement'].includes(input.kind)||typeof input.sectionId!=='string')return parseBlocked('กรุณาเลือกตอนควบคุมในทะเบียน');
    const matches=await fetchDocs('select to_jsonb(s)||jsonb_build_object(\'route_code\',r.route_code) doc from public.doh_highway_control_sections s join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id where s.workspace_id=$1 and s.id=$2 and s.is_active and r.is_active and r.network_owner_code=\'DOH\'',[workspace,input.sectionId]);
    if(matches.length!==1)return parseBlocked('ไม่พบตอนควบคุมที่เปิดใช้งาน');
@@ -97,7 +85,7 @@ export function createPnCsvDbBindings({db,projectRef}){
   },
   planStore:{
    async issue({actorId,projectRef:given,confirmedPlan:p}){
-    scoped(given);if(!Array.isArray(p?.rows)||p.rows.length<1||p.rows.length>500)throw Error('invalid_plan');
+    scoped(given);if(!['pavement','row'].includes(p?.kind)||!p?.sectionId||!Array.isArray(p.rows)||p.rows.length<1||p.rows.length>500)throw Error('invalid_plan');
     const token=nonce();const digest=await hash(token);
     await db.query("insert into pn_csv_review_draft.review_plan(digest,actor,kind,section_id,file_name,file_hash,payload,expires_at) values($1,$2,$3,$4,$5,$6,$7::jsonb,clock_timestamp()+interval '10 minutes')",
      [digest,actorId,p.kind,p.sectionId,p.fileName,p.fileHash,JSON.stringify(p.rows)]);return token;

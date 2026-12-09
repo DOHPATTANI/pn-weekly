@@ -36,3 +36,9 @@ test('no changes produces no confirmation handle',async()=>{
  assert.equal((await (await handler(req('review',{kind:'row',csv:'fixture'}))).json()).reviewToken,null);
  assert.equal(calls.length,1);
 });
+
+test('registry and unknown modes fail closed before the review adapter',async()=>{
+ const {handler,calls}=make();
+ for(const kind of ['registry','unrecognized'])assert.equal((await handler(req('review',{kind,csv:'fixture'}))).status,400);
+ assert.deepEqual(calls,[]);
+});

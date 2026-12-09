@@ -385,11 +385,11 @@ function openPnOwnerCsvDialog(){
   const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
   return `<option value="${esc(s.id)}">ทล.${esc(r?.routeCode??r?.route_code??'')} ตอน ${esc(s.sectionCode??s.section_code)} · ${esc(s.sectionName??s.section_name)}</option>`;
  }).join('');
- modal('นำเข้า CSV เข้าทะเบียนทางหลวง',`<form id="pn-owner-csv-form">
+ modal('นำเข้า CSV ผิวทางและเขตทาง',`<form id="pn-owner-csv-form">
   <div class="form-grid">
-   <label class="field">ชุดข้อมูล<select name="kind"><option value="registry">ทะเบียนสายทางและตอนควบคุม</option><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
-   <label class="field" data-owner-section hidden>ตอนควบคุม<select name="sectionId"><option value="">เลือกตอนควบคุม</option>${opts}</select></label>
-   <label class="field" data-owner-year hidden>ปีสำรวจ<input name="surveyYear" type="number" min="1900" max="2700" value="${esc(year)}"></label>
+   <label class="field">ชุดข้อมูล<select name="kind"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
+   <label class="field" data-owner-section>ตอนควบคุม<select name="sectionId"><option value="">เลือกตอนควบคุม</option>${opts}</select></label>
+   <label class="field" data-owner-year>ปีสำรวจ<input name="surveyYear" type="number" min="1900" max="2700" value="${esc(year)}"></label>
    <label class="field">ไฟล์ CSV<input name="file" type="file" accept=".csv,text/csv" required></label>
   </div>
   <p role="alert" data-owner-csv-message></p>
@@ -402,7 +402,6 @@ function openPnOwnerCsvDialog(){
  const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
  const clear=()=>{session.clear();panel.replaceChildren();note.textContent='';};
  const toggle=()=>{
-  form.querySelector('[data-owner-section]').hidden=form.elements.kind.value==='registry';
   form.querySelector('[data-owner-year]').hidden=form.elements.kind.value!=='pavement';
  };
  form.addEventListener('submit',e=>e.preventDefault());
@@ -448,7 +447,7 @@ function openPnOwnerCsvDialog(){
   const file=form.elements.file.files[0];if(!file)throw Error('กรุณาเลือกไฟล์ CSV');
   if(file.size>400000)throw Error('ไฟล์ใหญ่เกินไป กรุณาแบ่งเป็นไฟล์ย่อย');
   const kind=form.elements.kind.value,sectionId=form.elements.sectionId.value;
-  if(kind!=='registry'&&!sectionId)throw Error('กรุณาเลือกตอนควบคุม');
+  if(!sectionId)throw Error('กรุณาเลือกตอนควบคุม');
   const csv=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
   show(await session.preview({kind,sectionId,surveyYear:form.elements.surveyYear.value,fileName:file.name,csv}));
  },e=>{note.textContent=e.message;});
