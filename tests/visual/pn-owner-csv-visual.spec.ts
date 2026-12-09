@@ -49,6 +49,8 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
  await page.getByRole('button',{name:'ตรวจข้อมูลก่อนนำเข้า',exact:true}).click();
  await expect(page.getByRole('cell',{name:'ค่าเดิม',exact:true}).last()).toBeVisible();
  expect(calls).toEqual(['review']);
+ await expect(page.getByRole('region',{name:'ตรวจข้อมูลก่อนนำเข้า CSV'})).toHaveCSS('background-color',await page.locator('#modal').evaluate(el=>getComputedStyle(el).backgroundColor));
+ await expect(page.getByRole('region',{name:'ตรวจข้อมูลก่อนนำเข้า CSV'})).toHaveCSS('color',await page.locator('#modal').evaluate(el=>getComputedStyle(el).color));
  await info.attach('csv-review-'+width,{body:await page.screenshot(),contentType:'image/png'});
  await page.getByRole('button',{name:'ยืนยันและบันทึก',exact:true}).click();
  const popup=page.getByRole('dialog',{name:'ข้อมูลอัปเดตก่อนบันทึก'});

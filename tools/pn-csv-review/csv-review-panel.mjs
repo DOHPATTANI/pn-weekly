@@ -20,7 +20,7 @@ export function renderCsvReviewPanel({ rows, allowConfirm = false, stale = false
   )
  )).join('');
  const errors = groups.conflict.map(r => `<li>${formatCell(r.label)}: ${formatCell(r.reason)}</li>`).join('');
- return `<section class="card hw-import-card" aria-label="ตรวจข้อมูลก่อนนำเข้า CSV">
+ return `<section class="hw-import-card" style="background:var(--bg-surface);color:var(--text-primary)" aria-label="ตรวจข้อมูลก่อนนำเข้า CSV">
   <h2>ตรวจข้อมูลก่อนนำเข้า CSV</h2>
   <p role="status">ยังไม่ได้บันทึกข้อมูล • ${Object.values(groups).map((group, i) => `${statuses[i]} ${group.length}`).join(' · ')}</p>
   ${stale ? '<p role="alert">กำลังตรวจข้อมูลล่าสุด ยังไม่ได้บันทึก</p>' : showUpdatedPopup ? '<p role="alert">ข้อมูลในทะเบียนเปลี่ยนตั้งแต่รอบก่อน ด้านล่างคือค่าล่าสุดเทียบกับ CSV หากต้องการใช้ค่าจาก CSV ให้กดยืนยันและบันทึก</p>' : ''}
