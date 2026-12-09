@@ -3093,6 +3093,146 @@ globalThis.__PN_HIGHWAY_RULES__ = Object.freeze({
  unlinkReversibleSection
 });
 
+
+// PN Weekly route previews; never write the source geometry or kilometer fields.
+export function assignHighwayPreviewColors(routeIds, overrides = new Map()) {
+ const ids = [...new Set(routeIds.filter(id => typeof id === 'string' && id))].sort();
+ const colors = new Map(), used = new Set();
+ for (const id of ids) {
+  if (!overrides.has(id)) continue;
+  const color = String(overrides.get(id)).toLowerCase();
+  if (!/^#[a-f0-9]{6}$/.test(color) || used.has(color)) throw new RangeError('สีสายทางไม่ถูกต้องหรือซ้ำกัน');
+  colors.set(id, color);
+  used.add(color);
+ }
+ let slot = 0;
+ for (const id of ids) {
+  if (colors.has(id)) continue;
+  let color;
+  do {
+   if (slot >= 360) {
+    // Use a permutation of the RGB space after the first, visually spaced palette.
+    color = '#' + (((slot++ - 360) * 28979) % 0x1000000).toString(16).padStart(6, '0');
+    continue;
+   }
+   const hue = (slot++ * 137) % 360;
+   const rgb = [0, 8, 4].map(offset => {
+    const k = (offset + hue / 30) % 12;
+    return Math.round(255 * (.48 - .34 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+   });
+   color = '#' + rgb.join('');
+  } while (used.has(color));
+  colors.set(id, color);
+  used.add(color);
+ }
+ return colors;
+}
+
+export function highwayPreviewSegmentWidth(feature, basis) {
+ const positive = value => typeof value === 'number' && Number.isFinite(value) && value > 0;
+ if (basis === 'pavement') return positive(feature?.widthM) ? {widthM: feature.widthM} : null;
+ if (basis !== 'row') return null;
+ const leftM = feature?.rowWidthLeftM, rightM = feature?.rowWidthRightM;
+ // totalRowWidthM can be a single-side fallback in existing summaries.
+ return positive(leftM) && positive(rightM) ? {widthM: leftM + rightM, leftM, rightM} : null;
+}
+
+export function editHighwayLinePreview(raw, {action, lineIndex = 0, index, point} = {}) {
+ const source = validateGeoJsonLineGeometry(raw);
+ if (!source.valid || !source.hasGeometry) return null;
+ const geom = source.geom;
+ const lines = geom.type === 'LineString' ? [geom.coordinates] : geom.coordinates;
+ const line = Number.isInteger(lineIndex) && lines[lineIndex];
+ if (!line || !Number.isInteger(index) || index < 0) return null;
+ if (action === 'insert' && index <= line.length && Array.isArray(point)) line.splice(index, 0, point);
+ else if (action === 'move' && index < line.length && Array.isArray(point)) line[index] = point;
+ else if (action === 'remove' && index < line.length && line.length > 2) line.splice(index, 1);
+ else return null;
+ const checked = validateGeoJsonLineGeometry(geom);
+ return checked.valid ? checked.geom : null;
+}
+
+export function measureHighwayPreviewMetres(raw) {
+ const source = validateGeoJsonLineGeometry(raw);
+ if (!source.valid || !source.hasGeometry) return null;
+ const {type, coordinates} = source.geom;
+ const lines = type === 'LineString' ? [coordinates] : coordinates;
+ const rad = deg => deg * Math.PI / 180;
+ let total = 0;
+ // Same segment-distance formula as HDMS line-edit; disconnected lines do not add a gap.
+ for (const line of lines) for (let i = 1; i < line.length; i++) {
+  const [lon1, lat1] = line[i - 1], [lon2, lat2] = line[i];
+  const h = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lon2 - lon1) / 2) ** 2;
+  total += 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+ }
+ return total;
+}
+
+function highwayStylePreviewForRegistry(hs) {
+ const ids = (hs.registryData?.routes ?? []).map(route => String(route.id ?? ''));
+ const edits = hs.previewLineStyles ?? new Map();
+ const overrides = new Map([...edits].map(([id, style]) => [id, style.color]));
+ return new Map([...assignHighwayPreviewColors(ids, overrides)].map(([id, color]) => [
+  id, edits.get(id) ?? {color, width: 4, borderColor: '#20262a', borderWidth: 0}
+ ]));
+}
+
+function visibleHighwayLineStyles(hs) {
+ return hs.previewAutoLineColors ? highwayStylePreviewForRegistry(hs) : hs.previewLineStyles ?? null;
+}
+
+function parseHighwayLineStyle(color, width, borderColor, borderWidth) {
+ const validHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+ if (!validHex(color) || !validHex(borderColor) || width == null || borderWidth == null || width === '' || borderWidth === '') return null;
+ width = Number(width);
+ borderWidth = Number(borderWidth);
+ if (!Number.isInteger(width) || width < 1 || width > 14 ||
+     !Number.isInteger(borderWidth) || borderWidth < 0 || borderWidth > 5) return null;
+ return {color: color.toLowerCase(), width, borderColor: borderColor.toLowerCase(), borderWidth};
+}
+
+// Read-only construction layer: only draw ranges whose endpoints are proven by the registry.
+export function selectConstructionMapOverlays({records = [], year, funding, registry = {}, projectKm = null} = {}) {
+ const overlays = [], unresolved = [], seen = new Set();
+ if (!Number.isInteger(Number(year)) || Number(year) <= 0 || !funding || typeof projectKm !== 'function') return {overlays, unresolved};
+ const routes = Array.isArray(registry.routes) ? registry.routes : [];
+ const sections = Array.isArray(registry.sections) ? registry.sections : [];
+ const bySection = new Map(sections.map(section => [String(section?.id ?? ''), section]));
+ for (const record of records) {
+  if (!record?.id || !record.contract || record.deletedAt || Number(record.year) !== Number(year) ||
+      (record.funding || 'DOH') !== funding) continue;
+  for (const segment of record.segments || []) {
+   const report = reason => unresolved.push({id: record.id, contract: record.contract, reason});
+   const a = projectKm(segment?.kmStart), b = projectKm(segment?.kmEnd);
+   if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) { report('missing-range'); continue; }
+   // Related segments often travel against increasing km, so preserve the recorded labels but compare a normalized interval.
+   const start = Math.min(a,b), end = Math.max(a,b);
+   const declared = normalizeHighwayCodeInput(segment.highwaySectionId);
+   const match = suggestControlSectionsForSegment({routeNumber: segment.routeNumber, controlSection: segment.controlSection}, routes, sections);
+   const linkedCandidates = declared ? match.candidates.filter(c => c.sectionId === declared) : match.candidates;
+   if (linkedCandidates.length !== 1) { report(linkedCandidates.length ? 'ambiguous-section' : 'missing-section'); continue; }
+   const candidate = linkedCandidates[0];
+   if (segment.highwayRouteId && String(segment.highwayRouteId) !== candidate.routeId) { report('stale-link'); continue; }
+   if (candidate.kmStartM === null || candidate.kmEndM === null ||
+       start < candidate.kmStartM || end > candidate.kmEndM) { report('outside-section'); continue; }
+   // Official end stations are enough only for the full section. Partial sections need verified intermediate station coordinates.
+   if (start !== candidate.kmStartM || end !== candidate.kmEndM) { report('station-calibration-required'); continue; }
+   const section = bySection.get(candidate.sectionId);
+   if (!section || (section.sourceSystem ?? section.source_system) === 'synthetic_phase1_sample') { report('no-reference-geometry'); continue; }
+   const reference = validateGeoJsonLineGeometry(section.referenceGeom ?? section.reference_geom);
+   if (!reference.valid || !reference.hasGeometry) { report('no-reference-geometry'); continue; }
+   const key = JSON.stringify([record.id, candidate.sectionId, start, end]);
+   if (seen.has(key)) continue;
+   seen.add(key);
+   overlays.push({
+    id: key, projectId: record.id, referenceSectionId: candidate.sectionId, contract: String(record.contract), title: String(record.title || ''),
+    year: Number(year), funding, routeCode: candidate.routeCode, sectionCode: candidate.sectionCode,
+    kmStartLabel: formatKmPlusFromMetres(a), kmEndLabel: formatKmPlusFromMetres(b), referenceGeom: reference.geom
+   });
+  }
+ }
+ return {overlays, unresolved};
+}
 // Pure Phase 2 Highway segment import: configurable field mapping, RFC4180 CSV parser,
 // DOMParser-free minimal GML tokenizer, row normalization against a section registry,
 // batch summary, SHA-256 hashing, and CSV/GeoJSON exports.
@@ -6255,6 +6395,27 @@ function resolveFeatureStroke(handle, item) {
  };
 }
 
+
+function constructionLineMidpoint(lines) {
+ // Display midpoint along the drawn length; never treat gaps between parts as road.
+ const edges = [];
+ let total = 0;
+ for (const line of lines) for (let i = 1; i < line.length; i++) {
+  const a = line[i - 1], b = line[i];
+  const length = Math.hypot((b.lon - a.lon) * Math.cos((a.lat + b.lat) * Math.PI / 360), b.lat - a.lat);
+  if (length > 0) { edges.push({a, b, length}); total += length; }
+ }
+ let remaining = total / 2;
+ for (const {a, b, length} of edges) {
+  if (remaining <= length) {
+   const fraction = remaining / length;
+   return {lon: a.lon + (b.lon - a.lon) * fraction, lat: a.lat + (b.lat - a.lat) * fraction};
+  }
+  remaining -= length;
+ }
+ return null;
+}
+
 export function mountHighwayMap(container, options = {}) {
  if (!container) return null;
  const {
@@ -6266,7 +6427,9 @@ export function mountHighwayMap(container, options = {}) {
   selectedSectionId = null,
   onSelectSection = null,
   referencePanel = null,
-  fallbackContainer = null
+  fallbackContainer = null,
+  constructionOverlays = [],
+  routeLineStyles = null
  } = options;
 
  const handle = {
@@ -6280,6 +6443,10 @@ export function mountHighwayMap(container, options = {}) {
   currentMode: null,
   layerMode,
   overlays: [],
+  constructionOverlays,
+  constructionOutlineColor: '#111111',
+  constructionPopup: null,
+  routeLineStyles,
   features: Array.isArray(features) ? features : [],
   selectedSectionId,
   onSelectSection,
@@ -6330,7 +6497,19 @@ export function mountHighwayMap(container, options = {}) {
      map.location?.({ lon: Number(handle.center?.lon) || 101.2508, lat: Number(handle.center?.lat) || 6.8691 }, true);
      map.zoom?.(Number(handle.zoom) || 10, true);
     } catch {}
-    map.Event?.bind?.('overlayClick', ov => {
+    map.Event?.bind?.(longdo.EventName?.OverlayClick ?? 'overlayClick', ov => {
+     if (ov?._constructionCard) {
+      if (!longdo.Popup) return;
+      const { position, title, detail } = ov._constructionCard;
+      if (handle.constructionPopup) {
+       map.Overlays.remove(handle.constructionPopup);
+       handle.overlays = handle.overlays.filter(item => item !== handle.constructionPopup);
+      }
+      handle.constructionPopup = new longdo.Popup(position, { title, detail });
+      map.Overlays.add(handle.constructionPopup);
+      handle.overlays.push(handle.constructionPopup);
+      return;
+     }
      const id = ov?._sectionId;
      if (id && typeof handle.onSelectSection === 'function') {
       handle.onSelectSection(id);
@@ -6370,9 +6549,12 @@ export function mountHighwayMap(container, options = {}) {
  return handle;
 }
 
-export function updateHighwayMap(handle, { layerMode, features, selectedSectionId, onSelectSection } = {}) {
+export function updateHighwayMap(handle, { layerMode, features, selectedSectionId, onSelectSection, constructionOutlineColor, constructionOverlays, routeLineStyles } = {}) {
  if (!handle || handle.destroyed) return;
  if (layerMode) handle.layerMode = layerMode;
+ if (routeLineStyles !== undefined) handle.routeLineStyles = routeLineStyles;
+ if (Array.isArray(constructionOverlays)) handle.constructionOverlays = constructionOverlays;
+ if (typeof constructionOutlineColor === 'string' && /^#[0-9a-f]{6}$/i.test(constructionOutlineColor)) handle.constructionOutlineColor = constructionOutlineColor;
  if (Array.isArray(features)) handle.features = features;
  if (selectedSectionId !== undefined) handle.selectedSectionId = selectedSectionId;
  if (typeof onSelectSection === 'function') handle.onSelectSection = onSelectSection;
@@ -6419,6 +6601,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
   }
  } catch {}
  handle.overlays = [];
+ handle.constructionPopup = null;
 
  const activeMode = handle.layerMode || 'sections';
  const pinBgDefault = resolveMapTokenColor(handle.container, '--primary', '#0f766e');
@@ -6427,8 +6610,15 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
  for (const item of withGeom) {
   const isSelected = item.id === handle.selectedSectionId;
   const stroke = resolveFeatureStroke(handle, { ...item, selected: isSelected });
+  const preview = activeMode === 'sections' ? handle.routeLineStyles?.get(String(item.routeId)) : null;
   const lines = geojsonToLongdoLines(featureGeometryOf(item));
   for (const pts of lines) {
+   if (preview?.borderWidth) {
+    const outline = new longdo.Polyline(pts, {lineWidth: preview.width + 2 * preview.borderWidth, lineColor: preview.borderColor, lineStyle: longdo.LineStyle?.Solid});
+    outline._sectionId = item.id;
+    handle.map.Overlays.add(outline);
+    handle.overlays.push(outline);
+   }
    if (isSelected && activeMode !== 'sections') {
     const halo = new longdo.Polyline(pts, {
      lineWidth: stroke.width + 5,
@@ -6442,8 +6632,8 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
    const poly = new longdo.Polyline(pts, {
     title: stroke.title,
     detail: stroke.detail,
-    lineWidth: stroke.width,
-    lineColor: stroke.color,
+    lineWidth: preview?.width ?? stroke.width,
+    lineColor: preview?.color ?? stroke.color,
     lineStyle: longdo.LineStyle?.Solid
    });
    poly._sectionId = item.id;
@@ -6478,6 +6668,57 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
     handle.map.Overlays.add(endMarker);
     handle.overlays.push(endMarker);
    }
+  }
+ }
+
+ if (activeMode === 'sections' && handle.constructionOverlays.length) {
+  const visibleSectionIds = new Set(withGeom.map(feature => String(feature.id)));
+  const constructionColor = resolveMapTokenColor(handle.container, '--warn', '#b45309');
+  const groups = new Map();
+  for (const work of handle.constructionOverlays) {
+   if (!visibleSectionIds.has(work.referenceSectionId)) continue;
+   const key = JSON.stringify([work.referenceSectionId, ...[work.kmStartLabel,work.kmEndLabel].sort()]);
+   if (!groups.has(key)) groups.set(key, []);
+   groups.get(key).push(work);
+  }
+  for (const works of groups.values()) {
+   const work = works[0];
+   const card = document.createElement('div');
+   for (const item of works) {
+    const summary = document.createElement('section');
+    const contract = document.createElement('strong');
+    contract.textContent = item.contract;
+    summary.append(contract);
+    for (const line of [
+     item.title,
+     `ทล. ${item.routeCode} ตอน ${item.sectionCode} · กม. ${item.kmStartLabel} ถึง ${item.kmEndLabel}`,
+     `ปีงบประมาณ ${item.year} · ${item.fundingLabel}`
+    ]) if (line) {
+     const row = document.createElement('p');
+     row.textContent = line;
+     summary.append(row);
+    }
+    card.append(summary);
+   }
+   const label = document.createElement('span');
+   label.textContent = works.length === 1 ? `พื้นที่ก่อสร้าง · ${work.contract}` : `พื้นที่ก่อสร้าง · ${works.length} สัญญา`;
+   const lineParts = geojsonToLongdoLines(work.referenceGeom);
+   const position = constructionLineMidpoint(lineParts);
+   if (!position) continue;
+   const summary = { position, title: label.innerHTML, detail: card.outerHTML };
+   const add = overlay => {
+    overlay._constructionCard = summary;
+    handle.map.Overlays.add(overlay);
+    handle.overlays.push(overlay);
+   };
+   for (const pts of lineParts) {
+    add(new longdo.Polyline(pts, {lineWidth: 11, lineColor: handle.constructionOutlineColor, lineStyle: longdo.LineStyle?.Solid, clickable: true}));
+    add(new longdo.Polyline(pts, {lineWidth: 7, lineColor: constructionColor, lineStyle: longdo.LineStyle?.Solid, clickable: true}));
+   }
+   add(new longdo.Marker(position, {
+    clickable: true,
+    icon: {html: highwayPinHtml('🚧', constructionColor, handle.constructionOutlineColor, 28), offset: {x: 0, y: 0}}
+   }));
   }
  }
 
@@ -7073,6 +7314,15 @@ PN_PAGES.highways = ctx => {
       <button type="button" class="btn hw-btn-sm" data-hw-action="focus-map" ${selectedSection ? '' : 'disabled'}>ซูมแนวเส้น</button>
      </div>
     </div>
+    ${!hs.isSyntheticFallback ? `<details class="card" ${hs.showConstructionOverlays ? 'open' : ''}>
+      <summary>พื้นที่ก่อสร้าง</summary>
+      <div class="actions">
+       <label><input type="checkbox" data-hw-construction-enabled ${hs.showConstructionOverlays ? 'checked' : ''}> แสดงเส้นก่อสร้าง</label>
+       <label>ขอบเส้น <select data-hw-construction-outline><option value="#111111">ดำ</option><option value="#ffffff">ขาว</option><option value="custom">เลือกสีเอง</option></select></label>
+       <label data-hw-construction-color-label hidden>สีขอบที่เลือก <input type="color" value="#111111" data-hw-construction-color></label>
+      </div>
+      <p class="sub" data-hw-construction-scope aria-live="polite">พื้นที่ก่อสร้างตามปีและแหล่งงบที่เลือก</p>
+    </details>` : ''}
     <details id="hw-reference-preview" hidden>
      <summary class="btn">ดูแนวอ้างอิงระหว่างสองจุด</summary>
      <p class="sub">เลื่อนกากบาทไปตามแนวที่เลือกแล้วปัก A และ B · ไม่แยกฝั่งหรือบันทึกข้อมูล</p>
@@ -7083,6 +7333,20 @@ PN_PAGES.highways = ctx => {
      </div>
      <p class="sub" role="status"></p>
     </details>
+    <details class="card" data-hw-line-style-panel hidden>
+     <summary>ปรับรูปแบบเส้นทางหลวง</summary>
+     <p class="sub">มีผลบนแผนที่หน้านี้เท่านั้น ไม่บันทึกข้อมูลหลัก ความหนาด้านล่างเป็นพิกเซล</p>
+     <form data-hw-line-style-preview="">
+      <div class="actions">
+       <label>สีเส้น <input name="color" type="color" value="#000000"></label>
+       <label>ความหนา (px) <input name="width" type="number" min="1" max="14" value="4" required></label>
+       <label>สีขอบ <input name="borderColor" type="color" value="#20262a"></label>
+       <label>ความหนาขอบ (px) <input name="borderWidth" type="number" min="0" max="5" value="0" required></label>
+       <button type="submit" class="btn hw-btn-sm">แสดงรูปแบบเส้น</button>
+       <button type="button" class="btn hw-btn-sm" data-hw-line-colors aria-pressed="${!!hs.previewAutoLineColors}">แยกสีทุกสาย</button>
+      </div>
+      <output aria-live="polite"></output>
+     </form></details>
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
@@ -8894,6 +9158,26 @@ function openHighwayAuditDrawer(entityKind,entityId){
  highwayState.auditDrawer={open:true,entityKind,entityId,title};
  render();
 }
+function syncHighwayLineStylePanel(section){
+ const panel = $('[data-hw-line-style-panel]');
+ const form = panel?.querySelector('form');
+ if (!form) return;
+ const routeId = section?.routeId == null ? '' : String(section.routeId);
+ const style = section?.hasGeometry && !highwayState.isSyntheticFallback
+  ? highwayStylePreviewForRegistry(highwayState).get(routeId) : null;
+ panel.hidden = !style;
+ if (!style) {
+  panel.open = false;
+  form.dataset.hwLineStylePreview = '';
+  return;
+ }
+ if (form.dataset.hwLineStylePreview === routeId) return;
+ panel.querySelector('summary').textContent = 'ปรับรูปแบบเส้นของสาย ทล. ' + section.routeCode;
+ form.dataset.hwLineStylePreview = routeId;
+ for (const key of ['color','width','borderColor','borderWidth']) form.elements.namedItem(key).value = style[key];
+ form.querySelector('output').textContent = '';
+}
+
 function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  highwayState.selectedSectionId=sectionId;
  if(switchMobile)highwayState.mobilePane='map';
@@ -8920,12 +9204,13 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
   row.classList.toggle('is-selected',on);
   row.setAttribute('aria-selected',String(on));
  });
- const sub=$('#app .hw-map-pane .hw-pane-head .sub');
+ const sub=$('#app .hw-map-pane .hw-pane-head .sub:not([data-hw-construction-scope])');
  if(sub&&sec){
   sub.textContent=`ทล. ${sec.routeCode} ตอน ${sec.sectionCode} · ${sec.sectionName} (${sec.kmStartLabel} – ${sec.kmEndLabel})`;
  }
  const focusBtn=$('#app .hw-map-pane [data-hw-action="focus-map"]');
  if(focusBtn)focusBtn.disabled=!sec;
+ syncHighwayLineStylePanel(sec);
  if(highwayMapHandle){
   updateHighwayMap(highwayMapHandle,{layerMode:'sections',features:vm.mapFeatures,selectedSectionId:sectionId});
   if(sec){
@@ -9726,6 +10011,32 @@ function bindHighways(){
   document.addEventListener('keydown',onEsc);
  }
 
+ const styleForm = $('form[data-hw-line-style-preview]');
+ if (styleForm) styleForm.onsubmit = event => {
+  event.preventDefault();
+  const routeId = styleForm.dataset.hwLineStylePreview;
+  const form = new FormData(styleForm);
+  const style = parseHighwayLineStyle(form.get('color'), form.get('width'), form.get('borderColor'), form.get('borderWidth'));
+  const output = styleForm.querySelector('output');
+  const styles = highwayStylePreviewForRegistry(highwayState);
+  if (!style || !styles.has(routeId)) { output.textContent = 'ข้อมูลรูปแบบเส้นไม่ถูกต้อง'; return; }
+  if ([...styles].some(([id, other]) => id !== routeId && other.color === style.color)) {
+   output.textContent = 'สีนี้ใช้กับสายทางอื่นแล้ว'; return;
+  }
+  (highwayState.previewLineStyles ??= new Map()).set(routeId, style);
+  updateHighwayMap(highwayMapHandle, {routeLineStyles: visibleHighwayLineStyles(highwayState)});
+  output.textContent = 'เปลี่ยนรูปแบบเฉพาะในแผนที่หน้านี้แล้ว';
+ };
+
+ const colorsButton = styleForm?.querySelector('[data-hw-line-colors]');
+ if (colorsButton) colorsButton.onclick = () => {
+  highwayState.previewAutoLineColors = !highwayState.previewAutoLineColors;
+  colorsButton.setAttribute('aria-pressed', String(highwayState.previewAutoLineColors));
+  updateHighwayMap(highwayMapHandle, {routeLineStyles: visibleHighwayLineStyles(highwayState)});
+  styleForm.querySelector('output').textContent = highwayState.previewAutoLineColors
+   ? 'แสดงสีแยกแต่ละสายแล้ว' : 'ปิดสีแยกอัตโนมัติแล้ว';
+ };
+
  const mapEl=$('#hw-longdo-map');
  if(mapTabs.has(highwayState.tab)&&mapEl){
   let mapCfg,features,selectedId,layerMode,onSelect;
@@ -9742,9 +10053,25 @@ function bindHighways(){
   }else{
    const vm=hwViewModel();
    if(!highwayState.selectedSectionId&&vm.filteredSections.length)highwayState.selectedSectionId=vm.filteredSections[0].id;
+   syncHighwayLineStylePanel(vm.filteredSections.find(s => s.id === highwayState.selectedSectionId));
    mapCfg=vm.config;features=vm.mapFeatures;selectedId=highwayState.selectedSectionId;layerMode='sections';
    onSelect=id=>{highwayState.selectedSectionId=id;render();};
   }
+  const scopeNotice = $('[data-hw-construction-scope]');
+  const switcher = $('[data-hw-construction-enabled]');
+  const buildConstructionLayer = () => {
+   if (layerMode !== 'sections' || !switcher?.checked || highwayState.isSyntheticFallback) {
+    if (scopeNotice) scopeNotice.textContent = 'พื้นที่ก่อสร้างตามปีและแหล่งงบที่เลือก';
+    return [];
+   }
+   const layer = selectConstructionMapOverlays({
+    records: state.contractRegistry || [], year, funding, registry: highwayState.registryData, projectKm: kmMetres
+   });
+   const fundingLabel = fundingName(state, funding);
+   scopeNotice.textContent =
+    `พื้นที่ก่อสร้าง · ปี ${year} · ${fundingLabel}: ${layer.overlays.length} ช่วงตรงตามแนวอ้างอิง · ${layer.unresolved.length} ช่วงยังไม่วาด`;
+   return layer.overlays.map(work => ({...work, fundingLabel}));
+  };
   destroyHighwayMap(highwayMapHandle);
   highwayMapHandle=mountHighwayMap(mapEl,{
    apiKey:mapCfg.features?.longdoMap===false?'':mapCfg.longdoApiKey,
@@ -9755,8 +10082,29 @@ function bindHighways(){
    selectedSectionId:selectedId,
    referencePanel:layerMode==='sections'&&cloudMode&&navigator.onLine&&highwayState.loaded&&!highwayState.isSyntheticFallback?$('#hw-reference-preview'):null,
    fallbackContainer:$('#hw-longdo-fallback'),
+   constructionOverlays: buildConstructionLayer(),
+   routeLineStyles: visibleHighwayLineStyles(highwayState),
    onSelectSection:onSelect
   });
+  if (switcher) switcher.onchange = () => {
+   highwayState.showConstructionOverlays = switcher.checked;
+   updateHighwayMap(highwayMapHandle, {constructionOverlays: buildConstructionLayer()});
+  };
+  const outline = $('[data-hw-construction-outline]');
+  const color = $('[data-hw-construction-color]');
+  const label = $('[data-hw-construction-color-label]');
+  if (outline && color && label) {
+   outline.value = highwayState.constructionOutlinePreset || '#111111';
+   color.value = highwayState.constructionOutlineCustom ?? '#111111';
+   const paint = () => {
+    highwayState.constructionOutlinePreset = outline.value;
+    highwayState.constructionOutlineCustom = color.value;
+    label.hidden = outline.value !== 'custom';
+    updateHighwayMap(highwayMapHandle, {constructionOutlineColor: label.hidden ? outline.value : color.value});
+   };
+   outline.onchange = color.onchange = paint;
+   if (outline.value !== '#111111') paint();
+  }
  }
 }
 async function p301DefaultsDialog(){await ensureScope();await document.fonts.load('16px "TH SarabunPSK"');const records=registryRecords(state,year,funding).map(r=>p301Record(state,r)).filter(r=>r.recognitionType!=='expense').sort((a,b)=>String(b.signedAt||b.acquisitionDate).localeCompare(String(a.signedAt||a.acquisitionDate)));p301LayoutDialog(records.slice(0,1),true);}
