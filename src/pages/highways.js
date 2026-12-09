@@ -516,6 +516,8 @@ PN_PAGES.highways = ctx => {
     <div class="hw-pane-head">
      <div>
       <h2>แผนที่แนวเส้นทางหลวง</h2>
+      ${typeof location !== 'undefined' && new URLSearchParams(location.search).get('construction-preview') === '1'
+       ? '<p class="sub" data-hw-construction-scope aria-live="polite">พื้นที่ก่อสร้างตามปีและแหล่งงบที่เลือก</p><label>ขอบเส้นก่อสร้าง <select data-hw-construction-outline><option value="#111111">ดำ</option><option value="#ffffff">ขาว</option><option value="custom">เลือกสีเอง</option></select></label><label data-hw-construction-color-label hidden>สีขอบที่เลือก <input type="color" value="#111111" data-hw-construction-color></label>' : ''}
       <p class="sub">${selectedSection ? `ทล. ${hwEsc(selectedSection.routeCode)} ตอน ${hwEsc(selectedSection.sectionCode)} · ${hwEsc(selectedSection.sectionName)} (${hwEsc(selectedSection.kmStartLabel)} – ${hwEsc(selectedSection.kmEndLabel)})` : 'เลือกตอนควบคุมจากตารางเพื่อซูมแนวเส้น'}</p>
      </div>
      <div class="actions">
