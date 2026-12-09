@@ -1,13 +1,16 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
+import { applyWorkCodeCatalog, highwayLedgerKey, normalizeState } from '../../app.js';
 
 const asset = { id: 'QA-ASSET-ROAD', routeNumber: '42', controlSection: '0201', sectionName: 'ช่วงทดสอบ' };
 const route = { id: 'qa-road', route_code: '0042', official_name: 'สายทดสอบ', is_active: true };
 const section = { id: 'qa-sec', route_id: route.id, section_code: '0201', section_name: 'ช่วงทดสอบ',
  km_start_m: 10000, km_end_m: 12000, is_active: true };
 const workspace = applyWorkCodeCatalog(normalizeState({
- version: 1, revision: 0, projects: [], contractors: [], years: [2569], reports: [], settings: { roadSections: [asset] }
+ version: 1, revision: 0, projects: [], contractors: [], years: [2569], reports: [], settings: { roadSections: [asset], surfaceLedgers: { [highwayLedgerKey(asset.routeNumber, asset.controlSection)]: [
+  { startKm: 11.5, endKm: 12, leftLanes: 8, rightLanes: 8, surface: 'OLD-ASSET-EXACT' },
+  { startKm: 11, endKm: 11.5, leftLanes: 9, rightLanes: 9, surface: 'OLD-ASSET-GAP' }
+ ] } }
 }));
 const record = { section_id: section.id, survey_year: 2569, side: 'both', is_active: true };
 const pavement = [
@@ -62,8 +65,11 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(details.getByText('ไม่มีเกาะกลาง · 0 ม.', {exact:true})).toBeVisible();
  await expect(details.getByText('ตำบลทดสอบ / อำเภอทดสอบ / จังหวัดทดสอบ', {exact:true})).toBeVisible();
  await expect(details.getByText('ไม่ระบุ (–/–)', {exact:true})).toBeVisible();
+ await expect(details.getByText('Conc.', {exact:true})).toBeVisible();
+ await expect(details.getByText(/OLD-ASSET/)).toHaveCount(0);
+ await expect(details.locator('tbody tr')).toHaveCount(2);
  await expect(details.getByText('NOT-THIS-SECTION', {exact:true})).toHaveCount(0);
- await expect(details.getByText('ทะเบียนทางหลวง', {exact:true})).toHaveCount(2);
+ await expect(details.getByText('บัญชีผิวทาง', {exact:true})).toHaveCount(2);
  await page.evaluate(()=>document.fonts.ready);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  await diagram.locator('h2').scrollIntoViewIfNeeded();
