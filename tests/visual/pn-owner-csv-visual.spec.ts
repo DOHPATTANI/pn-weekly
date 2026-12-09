@@ -27,7 +27,8 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
   }});
   expect(rt.request().headers().authorization).toBe('Bearer '+secret);
   calls.push(cmd??'');
-  if(cmd==='review')return rt.fulfill({json:{reviewToken:revision?'updated':'first',rows:[
+  if(cmd==='review')return rt.fulfill({json:{reviewToken:revision?'updated':'first',
+    omittedColumns:[{header:'สถานะ',rowNumbers:[1],availability:'ยังไม่มีช่องกรอกในทะเบียน'}],rows:[
    {status:'changed',label:'ทล. 0042 กม. 70+000',changes:[{label:'ชื่อตอนควบคุม',before:revision?'ค่าล่าสุด':'ค่าเดิม',after:'จาก CSV'}]}
   ]}});
   if(!revision++){expect(rt.request().postDataJSON()).toEqual({reviewToken:'first'});return rt.fulfill({json:{status:'stale'}});}
@@ -47,7 +48,11 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
   name:'fixture.csv',mimeType:'text/csv',buffer:Buffer.from('Road No.,CS No.\n0042,0201')
  });
  await page.getByRole('button',{name:'ตรวจข้อมูลก่อนนำเข้า',exact:true}).click();
- await expect(page.getByRole('cell',{name:'ค่าเดิม',exact:true}).last()).toBeVisible();
+ // Mobile responsive tables prepend each cell's localized column label.
+ const reviewTable=page.getByRole('table',{name:'รายการข้อมูลเดิมและข้อมูลจาก CSV',exact:true});
+ await expect(reviewTable.getByRole('cell',{name:/^ค่าเดิม(?: ค่าเดิม)?$/})).toBeVisible();
+ await expect(page.getByRole('note').getByText('คอลัมน์จากไฟล์ที่รอบนี้ไม่บันทึก',{exact:true})).toBeVisible();
+ await expect(page.getByRole('note').getByText('สถานะ',{exact:true})).toBeVisible();
  expect(calls).toEqual(['review']);
  await expect(page.getByRole('region',{name:'ตรวจข้อมูลก่อนนำเข้า CSV'})).toHaveCSS('background-color',await page.locator('#modal').evaluate(el=>getComputedStyle(el).backgroundColor));
  await expect(page.getByRole('region',{name:'ตรวจข้อมูลก่อนนำเข้า CSV'})).toHaveCSS('color',await page.locator('#modal').evaluate(el=>getComputedStyle(el).color));
