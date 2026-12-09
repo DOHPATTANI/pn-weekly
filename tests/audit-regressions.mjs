@@ -29,9 +29,13 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
    const search=p.getByRole('searchbox',{name:'ค้นหาชื่องาน เลขสัญญา หรือผู้รับจ้าง',exact:true});
    assert.equal(await search.count(),1,'Weekly search has a stable accessible name');
    await search.focus();assert.equal(await search.evaluate(el=>el===document.activeElement),true);
-   const create=p.locator('[data-action="new-report"]:visible').first(),preview=p.locator('[data-action="preview"]:visible').first();
+   const create=p.locator('[data-action="new-report"]').first(),preview=p.locator('[data-action="preview"]').first();
+   const menu=p.locator('.operational-more summary');
+   const opened=!await preview.isVisible();
+   if(opened)await menu.click();
    assert.match(await create.textContent(),/สร้างสัปดาห์รายงาน|สร้างสัปดาห์ถัดไป/);
    assert.equal((await preview.textContent()).trim(),'ดูตัวอย่างรายงาน');
+   if(opened)await menu.click();
   }
   if(view==='dashboard'){
    assert.equal(await p.locator('.pipe .pills .pill-box').count(),5);
@@ -70,7 +74,7 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
    assert.equal(await archive.locator('thead [data-table-action-header] .sort-head').count(),0);
    assert.equal(await archive.locator('thead .sort-head').count(),4,'only data columns are sortable');
    const sort=archive.getByRole('button',{name:'เรียงตามสัปดาห์',exact:true});
-   if(await sort.isVisible()){await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'ascending');}
+   if(await sort.isVisible()){await sort.click();assert.equal(await sort.locator('xpath=..').getAttribute('aria-sort'),'ascending');}
    const open=archive.locator('tr:has(.archive-locked) [data-open-report]').first();
    assert.equal((await open.textContent()).trim(),'ดูรายงาน');
    await open.click();await p.locator('#app[data-screen="weekly"]').waitFor();
