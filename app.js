@@ -10357,7 +10357,7 @@ function mountOperationalDock(){
  if(secondary.lastElementChild.children.length)dock.append(secondary);
  if(view==='highways'){
   const owner=app.querySelector('[data-hw-owner-csv-slot]'),action=owner?.querySelector('[data-pn-owner-csv]');
-  if(action){dock.append(action);owner.remove();const notice=app.querySelector('[data-hw-readonly-notice]');if(notice)notice.textContent='ดูข้อมูลได้ตามปกติ · ลิงก์นี้นำเข้า CSV บัญชีผิวทางและเขตทางได้';}
+  if(action){dock.append(...owner.children);owner.remove();const notice=app.querySelector('[data-hw-readonly-notice]');if(notice)notice.textContent='ดูข้อมูลได้ตามปกติ · ลิงก์นี้นำเข้า CSV บัญชีผิวทางและเขตทางได้';}
  }
  const settingsSave=app.querySelector('#settings-form [type=submit]');if(settingsSave){const shortcut=settingsSave.cloneNode(true);shortcut.setAttribute('form','settings-form');dock.append(shortcut);}if(dock.children.length){app.querySelector('.page-heading')?.after(dock);operationalDock=dock;}else operationalDock=null;
  for(const source of sources)if(!source.children.length)source.remove();

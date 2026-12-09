@@ -158,8 +158,20 @@ test('owner fills the same registered pavement and ROW segments, stale rechecks,
  await page.goto('/highways');
  await expect(page.getByRole('heading',{name:'ทะเบียนทางหลวง',exact:true})).toBeVisible();
  await expect(page.locator('[data-pn-owner-manual]')).toHaveCount(0);
- await page.goto('about:blank');await page.goto('/highways#pn-import='+secret);
- await page.getByRole('button',{name:'กรอกข้อมูลช่วงทาง',exact:true}).click();
+ const ownerDock=page.locator('#app .operational-dock');
+ const enterOwner=async()=>{
+  await page.goto('about:blank');
+  await page.goto('/highways#pn-import='+secret);
+  await expect(ownerDock.getByRole('button',{name:'นำเข้า CSV',exact:true})).toBeVisible();
+  await expect(ownerDock.getByRole('button',{name:'กรอกข้อมูลช่วงทาง',exact:true})).toBeVisible();
+  await expect(page).toHaveURL(/\/highways\/?$/);
+ };
+ await enterOwner();
+ await page.goto('about:blank');await page.goto('/highways');
+ await expect(page.locator('[data-pn-owner-manual]')).toHaveCount(0);
+ await expect(page.locator('[data-pn-owner-csv]')).toHaveCount(0);
+ await enterOwner();
+ await ownerDock.getByRole('button',{name:'กรอกข้อมูลช่วงทาง',exact:true}).click();
  const form=page.locator('#pn-owner-manual-form');
  await form.getByRole('combobox',{name:'ตอนควบคุม',exact:true}).selectOption(section.id);
  await form.getByRole('combobox',{name:'ช่วงทาง',exact:true}).selectOption('pn-p');
