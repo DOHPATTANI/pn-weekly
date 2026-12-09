@@ -987,6 +987,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
  const opts=(optionsOrForce&&typeof optionsOrForce==='object')?optionsOrForce:{force:Boolean(optionsOrForce),silent:false};
  const force=Boolean(opts.force);
  const silent=Boolean(opts.silent);
+ const renderAfter=Boolean(opts.renderAfter);
  if(highwayState.loading&&!force&&highwayLoadPromise)return highwayLoadPromise;
  const token=++highwayLoadToken;
  highwayState.loading=true;
@@ -1022,7 +1023,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
    if(token===highwayLoadToken){
     highwayState.loading=false;
     highwayLoadPromise=null;
-    if(!silent&&(view==='highways'||view==='catalog'))render();
+    if((!silent||renderAfter)&&(view==='highways'||view==='catalog'))render();
    }
   }
  })();

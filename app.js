@@ -9088,7 +9088,7 @@ async function openPnPavementForm(segment=null){
     if(reply.status!=='saved')throw Error('ยังไม่ได้บันทึก กรุณาตรวจข้อมูลอีกครั้ง');
     form.closest('dialog')?.close();
     toast('บันทึกบัญชีผิวทางแล้ว');
-    await loadHighwayRegistry({force:true,silent:true});
+    await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
    }finally{if(form.isConnected)setBusy(false);}
   },e=>{errors.textContent=e.message;}));
  }
@@ -9229,7 +9229,7 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
      const reply=await session.confirm(state.id);
      if(reply?.status!=='saved')throw Error('ข้อมูลเปลี่ยนหลังตรวจ กรุณาเปิดช่วงล่าสุดแล้วตรวจใหม่');
      detail.closest('dialog')?.close();toast('นำช่วงออกจากบัญชีผิวทางแล้ว ประวัติยังอยู่');
-     await loadHighwayRegistry({force:true,silent:true});
+     await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
     },err=>{reviewBox.textContent=err.message;});
     reviewBox.querySelector('[data-pav-archive-cancel]').focus();}
   },err=>{reviewBox.textContent=err.message;});
@@ -10234,6 +10234,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
  const opts=(optionsOrForce&&typeof optionsOrForce==='object')?optionsOrForce:{force:Boolean(optionsOrForce),silent:false};
  const force=Boolean(opts.force);
  const silent=Boolean(opts.silent);
+ const renderAfter=Boolean(opts.renderAfter);
  if(highwayState.loading&&!force&&highwayLoadPromise)return highwayLoadPromise;
  const token=++highwayLoadToken;
  highwayState.loading=true;
@@ -10269,7 +10270,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
    if(token===highwayLoadToken){
     highwayState.loading=false;
     highwayLoadPromise=null;
-    if(!silent&&(view==='highways'||view==='catalog'))render();
+    if((!silent||renderAfter)&&(view==='highways'||view==='catalog'))render();
    }
   }
  })();
