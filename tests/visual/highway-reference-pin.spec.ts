@@ -46,6 +46,17 @@ const mockLongdo = `
       marker.innerHTML=overlay.options.icon.html;marker.addEventListener('click',()=>callbacks.overlayClick?.(overlay));
       pad.append(marker);overlay.el=marker;return;
      }
+     if(overlay.options?.icon?.html && /^(?:ต้นตอนควบคุม|ปลายตอนควบคุม|จุด [AB] ที่ปัก|เริ่มต้น |สิ้นสุด )/.test(overlay.options.title??'')){
+      const marker=document.createElement(overlay.options.draggable?'button':'span');
+      marker.dataset.qaSectionEndpoint=overlay.options.title;
+      marker.style.cssText='position:absolute;left:'+(/B$|จุด B/.test(overlay.options.title)?'76%':'12%')+';top:55%';
+      marker.innerHTML=overlay.options.icon.html;
+      if(overlay.options.draggable) marker.addEventListener('click',event=>{
+       overlay.points=event.shiftKey?{lon:102,lat:7}:{lon:101.2504,lat:6.8691};
+       callbacks.overlayDrop?.(overlay);
+      });
+      pad.append(marker);overlay.el=marker;return;
+     }
      if(overlay.options?.draggable){
       const marker=document.createElement('button');marker.dataset.qaDraftMarker='';
       marker.style.cssText='position:absolute;top:60%;left:48%';
@@ -63,6 +74,7 @@ const mockLongdo = `
      else if(overlay.options.lineWidth===8 && !overlay._sectionId){
       path.dataset.qaDraftPoints=String(overlay.points.length);
       path.dataset.qaDraftInterior=String(overlay.points[1]?.lat);
+      path.dataset.qaDraftStart=String(overlay.points[0]?.lon);
      } else path.dataset.qaStyleWidth=String(overlay.options.lineWidth);
      path.setAttribute('d','M 5 70 H 90 V 15');
      path.setAttribute('fill','none');path.setAttribute('stroke',overlay.options.lineColor);path.setAttribute('stroke-width','3');
@@ -153,10 +165,24 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await panel.scrollIntoViewIfNeeded();await page.evaluate(()=>document.fonts.ready);
  await info.attach('pinned-preview-'+width,{body:await page.screenshot(),contentType:'image/png'});
  const edit=page.locator('#hw-reference-editor');await expect(edit).toBeVisible();
+ const endpoints=page.locator('[data-qa-section-endpoint]');
+ await expect(endpoints).toHaveCount(0);
  await edit.locator('summary').click();await expect(stage).toHaveAttribute('data-hw-draft-open','');
+ await expect(endpoints).toHaveCount(2);
+ await expect(endpoints.nth(0)).toHaveAttribute('data-qa-section-endpoint','ต้นตอนควบคุม A');
+ await expect(endpoints.nth(1)).toHaveAttribute('data-qa-section-endpoint','ปลายตอนควบคุม B');
+ await edit.locator('summary').click();await expect(endpoints).toHaveCount(0);
+ await edit.locator('summary').click();await expect(endpoints).toHaveCount(2);
  const action=type=>edit.locator('[data-line-draft-action="'+type+'"]');
  const drawn=page.locator('[data-qa-draft-points]');
  await expect(drawn).toHaveAttribute('data-qa-draft-points','3');
+ await endpoints.nth(0).click();
+ await expect(drawn).toHaveAttribute('data-qa-draft-start','101.2504');
+ await expect(endpoints.nth(0)).toHaveAttribute('data-qa-section-endpoint','จุด A ที่ปัก');
+ await endpoints.nth(0).click({modifiers:['Shift']});
+ await expect(edit.locator('[role=status]')).toContainText('คำนวณไม่ได้');
+ await expect(drawn).toHaveAttribute('data-qa-draft-start','101.2504');
+ await action('restore').click();
  await action('midpoint').click();await expect(drawn).toHaveAttribute('data-qa-draft-points','4');
  await page.locator('[data-qa-draft-marker]').click();
  await expect(drawn).toHaveAttribute('data-qa-draft-interior','6.86895');

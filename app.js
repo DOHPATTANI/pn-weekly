@@ -6365,7 +6365,7 @@ function bindHighwayReferenceEditor(handle, longdo) {
  const status = panel.querySelector('[role=status]');
  const pins = [...panel.querySelectorAll('[data-line-draft-pin]')];
  const buttons = [...panel.querySelectorAll('[data-line-draft-action]')];
- const overlays = [];
+ const overlays = [], endpointMarkers = new Map();
  const dropEvent = longdo.EventName?.OverlayDrop ?? 'overlayDrop';
  let source, scope, draft, pinA, pinB, dragMarker;
  const toPoint = p => Number.isFinite(p?.lon) && Number.isFinite(p?.lat) ? [p.lon, p.lat] : null;
@@ -6376,6 +6376,7 @@ function bindHighwayReferenceEditor(handle, longdo) {
  };
  const remove = () => {
   dragMarker = null;
+  endpointMarkers.clear();
   while (overlays.length) map.Overlays.remove(overlays.pop());
  };
  const options = (el, start, end, label) => {
@@ -6405,9 +6406,19 @@ function bindHighwayReferenceEditor(handle, longdo) {
   if (points.length) add(new longdo.Polyline(points.map(toLocation), {
    lineWidth: 8, lineColor: '#4338ca', lineStyle: longdo.LineStyle?.Solid
   }));
-  for (const [label,p] of [['A',pinA],['B',pinB]]) if (p) add(new longdo.Marker(toLocation(p), {
-   icon:{html:highwayPinHtml(label,'#0f766e','#fff',28),offset:{x:0,y:0}}
-  }));
+  // Reference endpoints belong to the active editor, not the map's browsing layer.
+  const reference = source?.coordinates ?? [];
+  for (const [label,p,title] of [
+   ['A', pinA ?? reference[0], pinA ? 'จุด A ที่ปัก' : 'ต้นตอนควบคุม A'],
+   ['B', pinB ?? reference.at(-1), pinB ? 'จุด B ที่ปัก' : 'ปลายตอนควบคุม B']
+  ]) if (p) {
+   const marker = new longdo.Marker(toLocation(p), {
+    draggable:true, clickable:true, title,
+    icon:{html:highwayPinHtml(label,'#0f766e','#fff',28),offset:{x:0,y:0}}
+   });
+   endpointMarkers.set(marker,label);
+   add(marker);
+  }
   const i = vertex.disabled ? null : Number(vertex.value);
   const chosen = points[i];
   if (i !== null && chosen) {
@@ -6430,8 +6441,22 @@ function bindHighwayReferenceEditor(handle, longdo) {
     : 'แก้จุดไม่ได้ แนวเดิมไม่ถูกเปลี่ยน';
   }
   paint();
+  return result.ok;
  };
  const drop = overlay => {
+  const endpoint = endpointMarkers.get(overlay);
+  if (endpoint && panel.open && !panel.hidden && source) {
+   const changed = toPoint(overlay.location?.());
+   if (!changed) { paint(); return; }
+   const oldA = pinA, oldB = pinB;
+   if (endpoint === 'A') pinA = changed; else pinB = changed;
+   if (!commit({type:'calculate', referenceScope:scope, geometry:source,
+    start:pinA ?? source.coordinates[0], end:pinB ?? source.coordinates.at(-1)})) {
+    pinA = oldA; pinB = oldB;
+    paint();
+   }
+   return;
+  }
   if (overlay !== dragMarker || !overlay || vertex.disabled) return;
   commit({type:'move',index:Number(vertex.value),point:toPoint(overlay.location?.())});
  };
@@ -6865,8 +6890,9 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
    handle.overlays.push(poly);
   }
 
-  // Add start/end markers for selected item (or all items when compact <= 15)
-  if (isSelected || withGeom.length <= 15) {
+  // Section endpoints are only shown by the selected section's open editor.
+  // Preserve the endpoint summaries on the pavement and right-of-way layers.
+  if (activeMode !== 'sections' && (isSelected || withGeom.length <= 15)) {
    const firstPt = lines[0]?.[0];
    const lastLine = lines[lines.length - 1];
    const lastPt = lastLine?.[lastLine.length - 1];
