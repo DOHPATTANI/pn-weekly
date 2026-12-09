@@ -2955,3 +2955,181 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui:is([data-screen="dashboard"], [data-screen="highways"], [data-screen="assetHistory"])
   :is(.dash-kpis.v282-kpi-grid, .hw-kpi-grid, .ah-kpi-grid) { grid-template-columns: minmax(0, 1fr) !important; }
  }
+
+ /* Weekly notes 1–9: scope and actions keep their existing bound controls. */
+ header#executiveHeader[data-screen="weekly"] .executive-copy { max-width: min(100%, 56rem); }
+ header#executiveHeader #institutional-scope .week-control {
+  flex-direction: row;
+  gap: 6px !important;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  font-size: 12px !important;
+  color: var(--hero-text);
+ }
+ header#executiveHeader #institutional-scope #report-select {
+  width: clamp(12rem, 25vw, 17rem) !important;
+  min-width: 0;
+  max-width: 100%;
+ }
+ #app.highways-ui[data-screen="weekly"] .operational-dock > .weekly-batch-tools {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-end: auto;
+  min-width: 0;
+  max-width: 100%;
+ }
+ #app.highways-ui[data-screen="weekly"] .operational-dock > .weekly-batch-tools[hidden],
+ #app.highways-ui[data-screen="weekly"] .weekly-batch-tools [hidden] { display: none !important; }
+ #app.highways-ui[data-screen="weekly"] .weekly-batch-tools .batch-mode-label { min-height: 44px; }
+ /* Dark weekly actions: white labels need a deeper teal than the default CTA. */
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .operational-dock :is(#save-weekly-drafts, button[data-action="lock"]) {
+  color: #fff !important;
+  background: #0f675f !important;
+ }
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .operational-dock :is(#save-weekly-drafts, button[data-action="lock"]):hover:not(:disabled) {
+  background: #0d5953 !important;
+ }
+
+ #app.highways-ui[data-screen="weekly"] .reference-metrics > .reference-metric {
+  justify-content: flex-start !important;
+  min-height: 118px !important;
+  padding: 12px 14px !important;
+  cursor: default;
+ }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .v282-top-accent { display: none; }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .reference-metric-copy {
+  align-items: stretch !important;
+  width: 100%;
+  gap: 4px;
+ }
+ #app.highways-ui[data-screen="weekly"] .reference-metric :is(h3, .s) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+ }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .v {
+  font-size: clamp(20px, 2vw, 26px) !important;
+ }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .v282-progress-track {
+  position: relative;
+  height: 5px;
+  margin: 3px 0;
+  background: var(--border);
+  overflow: visible;
+ }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .v283-progress { display: block; height: 100%; border-radius: 4px; }
+ #app.highways-ui[data-screen="weekly"] .reference-metric .weekly-metric-target {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--text-primary);
+  transform: translateX(-50%);
+ }
+ /* Weekly-only executive palette: recognizable status colors with neutral, readable text. */
+ #app.highways-ui[data-screen="weekly"] {
+  --weekly-ink: light-dark(#315c83, #8fb9f5);
+  --weekly-emerald: light-dark(#09805d, #49d8a5);
+  --weekly-amber: light-dark(#a26409, #ffbd54);
+  --weekly-violet: light-dark(#754bb5, #c3a1ff);
+  --weekly-blue: light-dark(#1868b5, #6fbdff);
+  --weekly-rose: light-dark(#b83156, #ff839c);
+  --weekly-tint: 23%;
+ }
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] { --weekly-tint: 25%; }
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .reference-metric, .weekly-bento-card) {
+  --weekly-accent: var(--weekly-ink);
+  background: linear-gradient(90deg, var(--weekly-accent) 4px, transparent 4px),
+   linear-gradient(145deg, color-mix(in srgb, var(--weekly-accent) var(--weekly-tint), var(--bg-surface)),
+   color-mix(in srgb, var(--weekly-accent) 6%, var(--bg-surface))) !important;
+  border-color: color-mix(in srgb, var(--weekly-accent) 54%, var(--border)) !important;
+ }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card:is(:hover, .selected) {
+  border-color: var(--weekly-accent) !important;
+ }
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .green, .weekly-bento-card.card-paid) { --weekly-accent: var(--weekly-emerald); }
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .amber, .weekly-bento-card.card-ongoing) { --weekly-accent: var(--weekly-amber); }
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .violet, .weekly-bento-card.card-deliver) { --weekly-accent: var(--weekly-violet); }
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .blue, .weekly-bento-card.card-pay) { --weekly-accent: var(--weekly-blue); }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card.card-expired { --weekly-accent: var(--weekly-rose); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-bento-card .bento-dot, .weekly-bento-card .bento-progress-fill, .reference-metric .v283-progress) {
+  background: var(--weekly-accent) !important;
+ }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card :is(.bento-title, .bento-subtext) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+ }
+ @media (max-width: 640px) {
+  header#executiveHeader #institutional-scope .week-control { flex-wrap: wrap; }
+  #app.highways-ui[data-screen="weekly"] .operational-dock > .weekly-batch-tools { flex-basis: 100%; }
+ }
+
+ /* Weekly cards: keep metric and stage content aligned to the requested edge. */
+ #app.highways-ui[data-screen="weekly"] :is(.reference-metric .reference-metric-copy, .weekly-bento-card) {
+  text-align: right !important;
+ }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card { align-items: flex-end !important; }
+ /* The new gradient supplies the accent; retire the old negative-margin stripe. */
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card::before { content: none; }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card .bento-top { justify-content: flex-end; }
+ #app.highways-ui[data-screen="weekly"] .weekly-bento-card .bento-progress-track { margin-inline-start: auto; }
+ #app.highways-ui[data-screen="weekly"] .weekly-dates-action > svg { flex: none; }
+ #app.highways-ui[data-screen="weekly"] .weekly-dates-label { display: none; }
+
+ /* Only mobile weekly contract rows; the desktop table and official report stay unchanged. */
+ @media (max-width: 640px) {
+  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records > tbody > tr {
+   padding: 11px 12px;
+   gap: 8px;
+  }
+  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records > tbody > tr > td {
+   align-items: center;
+  }
+  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .record-card-identity > .mobile-cell-value {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+   justify-content: space-between;
+  }
+  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .mobile-cell-value > .weekly-input {
+   width: min(8ch, 100%) !important;
+   min-width: 0 !important;
+   padding-inline: 9px !important;
+   min-height: 40px !important;
+   font-variant-numeric: tabular-nums;
+  }
+  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .mobile-cell-value > .weekly-input {
+   min-height: 44px !important;
+  }
+  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .mobile-cell-value > .weekly-select {
+   width: fit-content !important;
+   max-width: 100%;
+  }
+  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .mobile-cell-value:has(> .weekly-dates-action) {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+   gap: 6px;
+  }
+  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .weekly-dates-action {
+   display: inline-flex;
+   justify-content: flex-start;
+   gap: 6px;
+   width: auto !important;
+   max-width: 100%;
+   min-height: 44px !important;
+   padding: 5px 8px !important;
+   text-align: start !important;
+   white-space: normal;
+  }
+  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .weekly-dates-label {
+   display: inline;
+   font-size: 12px;
+   overflow-wrap: anywhere;
+  }
+ }
