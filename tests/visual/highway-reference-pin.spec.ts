@@ -18,7 +18,8 @@ const section = {id:'qa-sec',route_id:route.id,section_code:'0201',section_name:
  ]}};
 const mockLongdo = `
  class Overlay {constructor(points, options){this.points=points;this.options=options;}}
- window.longdo={Polyline:Overlay,Marker:Overlay,Popup:Overlay,Map:class{
+ class Popup extends Overlay {}
+ window.longdo={Polyline:Overlay,Marker:Overlay,Popup,Map:class{
   constructor({placeholder}){
    this.center={lon:101.25,lat:6.8691};
    const pad=document.createElement('div');
@@ -34,7 +35,7 @@ const mockLongdo = `
    this.Event={bind:(event,fn)=>{if(event==='ready')queueMicrotask(fn);else callbacks[event]=fn;}};
    this.Overlays={
     add:(overlay)=>{
-     if(overlay.options?.detail){
+     if(overlay instanceof Popup){
       const popup=document.createElement('section');popup.dataset.qaConstructionPopup='';
       popup.style.cssText='position:absolute;background:white;padding:1rem;inset:10% 15% auto';
       popup.innerHTML=overlay.options.title+overlay.options.detail;pad.append(popup);overlay.el=popup;return;
