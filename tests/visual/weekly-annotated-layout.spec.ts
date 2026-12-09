@@ -32,12 +32,22 @@ for (const mode of ['light', 'dark']) {
    theme: 'emerald', mode: theme, fontSize: 16, motion: false
   })), mode);
   const otherRpcs: string[] = [];
+  const amendments: Array<{report_id:string;entries_patch:Record<string,{note:string}>}> = [];
   await page.route('**/*', async intercepted => {
    const url = new URL(intercepted.request().url());
    if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return intercepted.continue();
    if (!(url.hostname.endsWith('.supabase.co'))) return intercepted.abort();
    const rpc = url.pathname.split('/').at(-1) ?? '';
    if (rpc === 'pn2_load_screen') return intercepted.fulfill({ json: workspace });
+   if (rpc === 'pn2_amend_report_delta') {
+    const body = intercepted.request().postDataJSON();
+    amendments.push(body);
+    const document = structuredClone(workspace);
+    const target = document.reports.find(r => r.id === body.report_id);
+    for (const [id, patch] of Object.entries(body.entries_patch)) Object.assign(target.entries[id], patch);
+    document.revision += 1;
+    return intercepted.fulfill({json:{document}});
+   }
    otherRpcs.push(rpc);
    return intercepted.fulfill({ status: 403, json: { message: 'Fixture reads only' } });
   });
@@ -131,8 +141,8 @@ for (const mode of ['light', 'dark']) {
   await expect(page.getByText(/เก็บรายงานเข้าคลังแล้ว/)).toHaveCount(0);
   await expect(dock.getByRole('button', { name: /สร้างสัปดาห์ถัดไป/ })).toBeVisible();
   await expect(batch).toBeVisible();
-  await expect(batch.locator('#weekly-batch-toggle')).toBeDisabled();
-  await expect(batch.locator('#weekly-batch-toggle')).not.toBeChecked();
+  await expect(batch.locator('#weekly-batch-toggle')).toBeEnabled();
+  await expect(batch.locator('#weekly-batch-toggle')).toBeChecked();
   await expect(batch.locator('#save-weekly-drafts')).toBeVisible();
   await expect(batch.locator('#save-weekly-drafts')).toBeDisabled();
   await expect(page.locator('#app')).toHaveAttribute('data-report-locked','true');
@@ -141,6 +151,16 @@ for (const mode of ['light', 'dark']) {
   await info.attach(`weekly-archived-${mode}-${widths[info.project.name]}`, {
    body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png'
   });
+  const archivedNote = page.locator('.weekly-table input[data-entry="note"]').first();
+  await archivedNote.fill('ทดสอบแก้รายงานย้อนหลัง');
+  expect(amendments).toHaveLength(0);
+  await expect(batch.locator('#save-weekly-drafts')).toBeEnabled();
+  await batch.locator('#save-weekly-drafts').click();
+  await expect.poll(() => amendments.length).toBe(1);
+  expect(amendments[0].report_id).toBe('qa-archived');
+  expect(amendments[0].entries_patch[p.id].note).toBe('ทดสอบแก้รายงานย้อนหลัง');
+  await expect(batch.locator('#save-weekly-drafts')).toBeDisabled();
+  await expect(page.locator('#app')).toHaveAttribute('data-report-locked','true');
   await week.selectOption('qa-draft');
   await batch.locator('#weekly-batch-toggle').check();
   await page.locator('.weekly-table input[data-entry="note"]').first().fill('ร่างทดสอบบนเครื่อง');
