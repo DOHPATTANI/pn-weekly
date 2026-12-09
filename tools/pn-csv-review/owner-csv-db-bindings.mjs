@@ -14,9 +14,36 @@ export function createPnCsvDbBindings({db,projectRef}){
  const fetchDocs=async(sql,params)=>(await db.query(sql,params)).rows.map(x=>x.doc);
  const scoped=given=>{if(given!==projectRef)throw Error('project_mismatch');};
  const parseBlocked=reason=>({publicRows:[{status:'conflict',label:'ไฟล์ CSV',reason}],actionable:false});
+ const archiveProfiles={
+  pavement:{form:'roadnet-pavement-remove-v1',label:'บัญชีผิวทาง'},
+  row:{form:'roadnet-row-remove-v1',label:'เขตทาง'}
+ };
+ async function buildArchiveReview(dataset,section,row,patch){
+  const profile=archiveProfiles[dataset];
+  if(!profile||!row||!patch||Object.keys(patch).length!==1||!patch.expected||
+   Object.keys(patch.expected).length!==2||patch.expected.updated_at!==row.updated_at||
+   patch.expected.geometry_revision!==row.geometry_revision)return parseBlocked('ข้อมูลเปลี่ยนแล้ว กรุณาเปิดรายการใหม่ก่อนลบ');
+  const plan={manual:true,form:profile.form,segment_id:row.id,expected:{updated_at:row.updated_at,geometry_revision:row.geometry_revision},fields:{}};
+  return {publicRows:[{status:'changed',label:'นำออกจาก'+profile.label+' · '+section.route_code+' '+section.section_code+' · '+row.km_start_m+'–'+row.km_end_m+' ม.',
+   changes:[{field:'is_active',label:'การแสดงรายการ',before:'แสดงในบัญชีและแผนที่',after:'นำออกจากรายการที่ใช้งาน เก็บข้อมูลและประวัติเดิมไว้'}]}],actionable:true,
+   confirmedPlan:{kind:dataset,sectionId:section.id,fileName:'manual-'+dataset+'-remove',fileHash:await hash(JSON.stringify(plan)),rows:[plan]}};
+ }
  return {
   async buildReview(actor,input){
    scoped(actor.projectRef);
+   if(input.kind==='manual'&&input.dataset==='row'&&['form-load','form-remove'].includes(input.action)){
+    const {sectionId,segmentId}=input;
+    if(typeof sectionId!=='string'||!sectionId||sectionId.length>200||
+     typeof segmentId!=='string'||!segmentId||segmentId.length>200)return parseBlocked('กรุณาเลือกช่วงเขตทาง');
+    const sections=await fetchDocs("select to_jsonb(s)||jsonb_build_object('route_code',r.route_code) doc from public.doh_highway_control_sections s join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id where s.workspace_id=$1 and s.id=$2 and s.is_active and r.is_active and r.network_owner_code='DOH'",[workspace,sectionId]);
+    if(sections.length!==1)return parseBlocked('ไม่พบตอนควบคุมที่เปิดใช้งาน');
+    const docs=await fetchDocs('select to_jsonb(t) doc from public.doh_highway_row_segments t where workspace_id=$1 and section_id=$2',[workspace,sectionId]);
+    const matches=docs.filter(row=>row.id===segmentId&&row.section_id===sectionId&&row.is_active===true);
+    if(matches.length!==1)return parseBlocked('ไม่พบช่วงเขตทางในตอนควบคุมที่เลือก');
+    const row=matches[0];
+    if(input.action==='form-remove')return buildArchiveReview('row',sections[0],row,input.patch);
+    return {manualRecord:{segmentId,sectionId,expected:{updated_at:row.updated_at,geometry_revision:row.geometry_revision}},publicRows:[],actionable:false};
+   }
    if(input.kind==='manual'&&['form-load','form-review','form-remove'].includes(input.action)){
     const {dataset, sectionId, segmentId, action}=input;
     if(dataset!=='pavement'||typeof sectionId!=='string'||!sectionId||sectionId.length>200||
@@ -34,14 +61,7 @@ export function createPnCsvDbBindings({db,projectRef}){
     values.lane_details=Array.isArray(metadata.lane_details)?metadata.lane_details:[];
     const record={segmentId,sectionId,expected,fields:values,bounds:{km_start_m:section.km_start_m,km_end_m:section.km_end_m},preserveGeometry:Boolean(existing?.geometry)};
     if(action==='form-load')return {manualRecord:record,publicRows:[],actionable:false};
-    if(action==='form-remove'){
-     if(!existing||!input.patch||Object.keys(input.patch).length!==1||input.patch.expected?.updated_at!==expected.updated_at||
-      input.patch.expected?.geometry_revision!==expected.geometry_revision)return parseBlocked('ข้อมูลเปลี่ยนแล้ว กรุณาเปิดรายการใหม่ก่อนลบ');
-     const plan={manual:true,form:'roadnet-pavement-remove-v1',segment_id:segmentId,expected,fields:{}};
-     return {publicRows:[{status:'changed',label:'นำออกจากบัญชีผิวทาง · '+section.route_code+' '+section.section_code+
-      ' · '+existing.km_start_m+'–'+existing.km_end_m+' ม.',changes:[{field:'is_active',label:'การแสดงรายการ',before:'แสดงในบัญชีและแผนที่',after:'นำออกจากรายการที่ใช้งาน เก็บข้อมูลและประวัติเดิมไว้'}]}],actionable:true,
-      confirmedPlan:{kind:'pavement',sectionId,fileName:'manual-pavement-remove',fileHash:await hash(JSON.stringify(plan)),rows:[plan]}};
-    }
+    if(action==='form-remove')return buildArchiveReview('pavement',section,existing,input.patch);
 
     if(!input.patch||Object.keys(input.patch).length!==2||!Object.hasOwn(input.patch,'values')||
      !Object.hasOwn(input.patch,'expected')||(expected===null?input.patch.expected!==null:

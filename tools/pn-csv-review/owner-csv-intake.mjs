@@ -44,7 +44,7 @@ export function createOwnerCsvIntake({ origin, projectRef, authorizeOwner, build
      const keys=['load','form-load'].includes(body.action)?['kind','action','dataset','sectionId','segmentId']:['kind','action','dataset','sectionId','segmentId','patch'];
      if(Object.keys(body).length!==keys.length||!keys.every(k=>Object.hasOwn(body,k))||
       !['load','review','form-load','form-review','form-remove'].includes(body.action)||!['pavement','row'].includes(body.dataset)||
-      (body.action.startsWith('form-')&&body.dataset!=='pavement'))return deny(400,'invalid_request');
+      (body.action==='form-review'&&body.dataset!=='pavement'))return deny(400,'invalid_request');
     }else if(!tableKinds.has(body.kind)||typeof body.csv!=='string'||!body.csv.trim())return deny(400,'invalid_request');
     // Computed on the trusted server from the uploaded bytes and canonical snapshot.
     const review=await buildReview(actor,body);
