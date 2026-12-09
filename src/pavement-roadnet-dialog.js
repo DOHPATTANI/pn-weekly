@@ -250,6 +250,7 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   <p class="hint" role="status" data-pav-access-status></p>
   <div class="actions">
    <button type="button" class="btn" data-pav-detail-close>ปิด</button>
+   ${PN_PAVEMENT_FORM_ENABLED&&pnOwnerCsvSecret&&!highwayState.isSyntheticFallback?'<button type="button" class="btn" data-pav-detail-add>เพิ่มรายการ</button>':''}
    ${PN_PAVEMENT_FORM_ENABLED?`<button type="button" class="btn" data-pav-detail-edit>แก้ไข</button>
     <button type="button" class="btn danger" data-pav-detail-remove>ลบ</button>`:''}
   </div>
@@ -262,6 +263,8 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
  if(detail){
   detail.querySelector('[data-pav-detail-close]').onclick=()=>detail.closest('dialog')?.close();
   const sectionId=String(get('section_id','sectionId')??'');
+  const add=detail.querySelector('[data-pav-detail-add]');
+  if(add)add.onclick=()=>{detail.closest('dialog')?.close();void openPnPavementForm();};
   const edit=detail.querySelector('[data-pav-detail-edit]'), remove=detail.querySelector('[data-pav-detail-remove]');
   const reviewBox=detail.querySelector('[data-pav-archive-review]');
   function requireOwner(){

@@ -671,14 +671,15 @@ PN_PAGES.highways = ctx => {
       <option value="all" ${f.statusFilter === 'all' ? 'selected' : ''}>ทั้งหมด</option>
      </select>
     </label>
-    <div class="actions">
-     <button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic || !rawRoutes.length || !rawSections.length ? 'disabled' : ''}>ส่งออก CSV</button>
-     ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
-    </div>
+
    </div>
    </section>
    ${kpiHTML}
    ${browseMap("routes", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนสายทาง">
+    <div class="hw-pane-head"><div class="hw-export-group" aria-label="จัดการรายการทะเบียนสายทาง">
+     <button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic || !rawRoutes.length || !rawSections.length ? 'disabled' : ''}>ส่งออก CSV</button>
+     ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
+    </div></div>
     <div class="table-scroll">
     <table class="tbl operational-table hw-table" data-table-owner="highways-routes">
      <thead>
@@ -843,11 +844,7 @@ PN_PAGES.highways = ctx => {
     <div class="hw-filter-actions">
      <button type="button" class="btn" data-hw-action="reset-pavement">ล้างตัวกรอง</button>
      <button type="button" class="btn" data-hw-action="focus-pavement-map" ${pavGeomCount ? '' : 'disabled'}>ซูมบนแผนที่</button>
-     <div class="hw-export-group">
-      <button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV</button>
-      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
-      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="pavement_xml">＋ นำเข้าผิวทาง</button>`}
-     </div>
+
     </div>
    </section>
   `;
@@ -867,6 +864,13 @@ PN_PAGES.highways = ctx => {
       <p class="sub">${pavSegments.length} ช่วง · สีขอบแถวตรงกับเส้นแต่ละช่วง กม. · คลิกแถวเพื่อดูแนวเส้น</p>
      </div>
      <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-pavement-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
+    </div>
+    <div class="hw-pane-head">
+     <div class="hw-export-group" aria-label="จัดการข้อมูลบัญชีผิวทาง">
+      <button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV</button>
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="pavement_xml">＋ นำเข้าผิวทาง</button>`}
+     </div>
     </div>
     <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-pavement" data-own-row-details>
@@ -985,11 +989,7 @@ PN_PAGES.highways = ctx => {
     <div class="hw-filter-actions">
      <button type="button" class="btn" data-hw-action="reset-row">ล้างตัวกรอง</button>
      <button type="button" class="btn" data-hw-action="focus-row-map" ${rowGeomCount ? '' : 'disabled'}>ซูมบนแผนที่</button>
-     <div class="hw-export-group">
-      <button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button>
-      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
-      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="row_csv">＋ นำเข้าเขตทาง (CSV)</button>`}
-     </div>
+
     </div>
    </section>
   `;
@@ -1009,6 +1009,14 @@ PN_PAGES.highways = ctx => {
       <p class="sub">${rowSegs.length} ช่วง · สีเส้นตามฝั่งทาง · คลิกแถวเพื่อดูแนวทะเบียน (ไม่ใช่เส้นขอบเขต)</p>
      </div>
      <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-row-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
+    </div>
+    <div class="hw-pane-head">
+     <div class="hw-export-group" aria-label="จัดการข้อมูลเขตทาง">
+      <button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button>
+      ${ctx.canOwnerEditHighwaySegments&&!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มรายการ</button>':''}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
+      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-go-import="row_csv">＋ นำเข้าเขตทาง (CSV)</button>`}
+     </div>
     </div>
     <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-row">
