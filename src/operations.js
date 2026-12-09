@@ -1187,12 +1187,33 @@ async function commitRegistryBundleImport(){
   const useCloud=cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.upsertHighwayRouteCloud==='function'&&typeof cloud.upsertHighwaySectionCloud==='function';
   const existingRoutes=[...(highwayState.registryData?.routes||[])];
   const existingSections=[...(highwayState.registryData?.sections||[])];
+  const csvOnly=Boolean(imp.bundleCsvParsed&&!imp.bundleZipParsed);
+  const matchesSpan=(s,routeId,sec)=>String(s.routeId??s.route_id)===String(routeId)&&
+   String(s.sectionCode??s.section_code)===String(sec.section_code)&&
+   Number(s.kmStartM??s.km_start_m)===Number(sec.km_start_m)&&
+   Number(s.kmEndM??s.km_end_m)===Number(sec.km_end_m);
+  if(csvOnly){
+   if(!useCloud)throw Error('ต้องเชื่อมต่อฐานข้อมูลทะเบียนก่อนนำเข้า CSV ไม่มีข้อมูลถูกบันทึก');
+   for(const sec of merged.sections){
+    const route=existingRoutes.find(r=>isSameNetworkRoute(r,{networkOwnerCode:'DOH',routeCode:String(sec.route_code||'')}));
+    if(route&&existingSections.some(s=>String(s.routeId??s.route_id)===String(route.id)&&
+     String(s.sectionCode??s.section_code)===String(sec.section_code)&&
+     Number(s.kmStartM??s.km_start_m)<Number(sec.km_end_m)&&Number(sec.km_start_m)<Number(s.kmEndM??s.km_end_m)&&
+     !matchesSpan(s,route.id,sec))){
+     throw Error(`ช่วง กม. ของ ทล.${sec.route_code} ตอน ${sec.section_code} ทับข้อมูลเดิม ไม่มีข้อมูลถูกบันทึก`);
+    }
+   }
+  }
   const routeIdByKey=new Map();
-  let routeSavedCount=0,sectionSavedCount=0;
+  let routeSavedCount=0,sectionSavedCount=0,existingSectionsKept=0;
   for(const rt of merged.routes){
    const owner=String(rt.network_owner_code||'DOH').toUpperCase();
    const rCode=String(rt.route_code||'');
    const existing=existingRoutes.find(x=>isSameNetworkRoute(x,{networkOwnerCode:owner,routeCode:rCode}));
+   if(csvOnly&&existing?.id){
+    routeIdByKey.set(`${owner}|${rCode}`,existing.id);
+    continue;
+   }
    const payload={
     ...(existing?.id?{id:existing.id}:{}),
     network_owner_code:owner,
@@ -1231,12 +1252,8 @@ async function commitRegistryBundleImport(){
    const routeId=routeIdByKey.get(`${owner}|${rCode}`);
    if(!routeId)throw Error(`ไม่พบรหัสสายทางอ้างอิงสำหรับ ทล.${rCode} ตอน ${sec.section_code}`);
    // Match discontinuous sections by (route_id, section_code, km_start_m, km_end_m) so pieces like 4157 0101 stay distinct.
-   const existing=existingSections.find(s=>
-    String(s.routeId??s.route_id)===String(routeId)&&
-    String(s.sectionCode??s.section_code)===String(sec.section_code)&&
-    Number(s.kmStartM??s.km_start_m)===Number(sec.km_start_m)&&
-    Number(s.kmEndM??s.km_end_m)===Number(sec.km_end_m)
-   );
+   const existing=existingSections.find(s=>matchesSpan(s,routeId,sec));
+   if(csvOnly&&existing?.id){existingSectionsKept++;continue;}
    const payload={
     ...(existing?.id?{id:existing.id}:{}),
     route_id:routeId,
@@ -1278,8 +1295,8 @@ async function commitRegistryBundleImport(){
    highwayState.registryData={...(highwayState.registryData||{}),routes:existingRoutes,sections:existingSections};
   }
   const withGeomCount=merged.sections.filter(s=>s.hasGeometry).length;
-  imp.bundleCommitResult={routesCount:routeSavedCount,sectionsCount:sectionSavedCount,withGeomCount};
-  toast(`นำเข้าทะเบียนทางหลวงสำเร็จ ${routeSavedCount} สายทาง · ${sectionSavedCount} ตอนควบคุม`);
+  imp.bundleCommitResult={routesCount:routeSavedCount,sectionsCount:sectionSavedCount,withGeomCount,existingSectionsKept};
+  toast(`นำเข้าทะเบียนทางหลวงสำเร็จ ${routeSavedCount} สายทาง · ${sectionSavedCount} ตอนควบคุม${existingSectionsKept?` · คงข้อมูลเดิม ${existingSectionsKept} ตอน`:''}`);
  }catch(e){
   imp.error=e.message||'นำเข้าทะเบียนสายทางและตอนควบคุมไม่สำเร็จ';
   toast(imp.error,true);
