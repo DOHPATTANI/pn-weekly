@@ -14,6 +14,45 @@ export function parseCSVTable(text){
  if(quoted)throw Error('CSV ปิดเครื่องหมายคำพูดไม่ครบ');if(cell||row.length||closed){finish();if(row.some(x=>x.trim()!==''))rows.push(row);}
  if(rows.length&&rows.some(r=>r.length!==rows[0].length))throw Error('CSV มีจำนวนคอลัมน์ไม่ตรงหัวตาราง');return rows;
 }
+// Keep the old master-data destination; Roadnet geometry and interval ledgers
+// are deliberately not mapped into these three fields.
+export function roadMasterRowsFromCsv(text){
+ const headers=tokenizeCsv(text).rows[0]??[];
+ const rawRoadnet=headers.map(h=>h.trim().toLowerCase()).some(h=>h==='road no.'||h==='cs no.');
+ if(rawRoadnet){
+  const parsed=parseRegistryCsv(text);
+  if(parsed.errors.length||!parsed.records.length)throw Error('อ่านไฟล์ทะเบียน Roadnet ไม่สำเร็จ: '+(parsed.errors.join(', ')||'ไม่พบข้อมูล'));
+  const seen=new Map();
+  for(const r of parsed.records){
+   const row={routeNumber:r.route_code,controlSection:r.section_code,sectionName:canonicalSectionName(r.section_name)};
+   const key=roadMasterCodePair(row);
+   if(seen.has(key)&&seen.get(key).sectionName!==row.sectionName)throw Error('Roadnet มีชื่อตอนต่างกันสำหรับสายและตอนเดียวกัน: '+row.routeNumber+'/'+row.controlSection);
+   seen.set(key,row);
+  }
+  return {roadnet:true,rows:[...seen.values()]};
+ }
+ const table=parseCSVTable(text),head=table.shift()||[],keys=['หมายเลขทางหลวง','ตอนควบคุม','ชื่อตอน/โครงการ'].map(k=>head.indexOf(k));
+ if(keys.some(i=>i<0))throw Error('หัวคอลัมน์ไม่ครบ: หมายเลขทางหลวง, ตอนควบคุม, ชื่อตอน/โครงการ หรือใช้ไฟล์ทะเบียน Roadnet ต้นฉบับ');
+ return {roadnet:false,rows:table.map((r,i)=>{
+  if(!String(r[keys[0]]||'').trim())throw Error('แถว '+(i+2)+' ขาดหมายเลขทางหลวง');
+  return {routeNumber:r[keys[0]].trim(),controlSection:r[keys[1]].trim(),sectionName:canonicalSectionName(r[keys[2]])};
+ })};
+}
+function roadMasterCodePair(row){
+ const code=v=>String(v??'').trim().replace(/^0+(?=\d)/,'');
+ return JSON.stringify([code(row.routeNumber),code(row.controlSection)]);
+}
+export function appendRoadMasterCsv(state,parsed,makeId=()=> 'ROAD-'+uid()){
+ const existing=state.settings.roadSections;
+ const keys=new Set(existing.map(roadMasterCodePair));
+ for(const row of parsed.rows){
+  const key=roadMasterCodePair(row);
+  if(parsed.roadnet&&keys.has(key))continue;
+  existing.push({id:makeId(),...row});
+  keys.add(key);
+ }
+ syncRoadMasters(state);
+}
 export function csvPreviewContext(s){return Object.fromEntries(Object.keys(masterLabels).filter(k=>k!=='years').map(k=>[k,new Map((s[k]||[]).map(x=>[x.id,x]))]));}
 export function csvPreviewChanges(s,key,item,context){key=item.masterKey||key;
  if(item.errors.length||item.fileDuplicate)return [];
@@ -207,7 +246,7 @@ function previousEntry(r,id){let cache=previousCache.get(state);if(!cache){cache
 let activeRowsCache;const activeRows=()=>activeRowsCache??=rowsFor({...state,activeFunding:funding},report(),year);
 function bindCatalogScroll(){const tabs=$('.catalog-tabs');if(!tabs)return;const arrows=$$('[data-catalog-scroll]');const update=()=>{const overflow=tabs.scrollWidth>tabs.clientWidth+2;for(const b of arrows){b.hidden=!overflow;b.disabled=+b.dataset.catalogScroll<0?tabs.scrollLeft<=1:tabs.scrollLeft+tabs.clientWidth>=tabs.scrollWidth-2;}};for(const b of arrows)b.onclick=()=>tabs.scrollBy({left:+b.dataset.catalogScroll*Math.max(160,tabs.clientWidth*.7),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});tabs.addEventListener('scroll',update,{passive:true});tabs.querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'});requestAnimationFrame(update);}
 function exportRoads(rows){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';download('\ufeff'+[['หมายเลขทางหลวง','ตอนควบคุม','ชื่อตอน/โครงการ'],...rows.map(r=>[r.routeNumber,r.controlSection,r.sectionName])].map(r=>r.map(q).join(',')).join('\r\n'),'ทางหลวงและตอนควบคุม.csv','text/csv;charset=utf-8');}
-function roadMasterImport(){modal('นำเข้าทางหลวงและตอนควบคุม',`<form><label class="field">ไฟล์ CSV<input name="roads" type="file" accept=".csv" required></label><p class="hint">หัวคอลัมน์: หมายเลขทางหลวง, ตอนควบคุม, ชื่อตอน/โครงการ · ข้ามรายการซ้ำ</p>${buttons('นำเข้า')}</form>`,async f=>{const file=f.get('roads');if(file.size>10000000)throw Error('ไฟล์ต้องไม่เกิน 10 MB');const table=parseCSVTable(await file.text()),head=table.shift(),keys=['หมายเลขทางหลวง','ตอนควบคุม','ชื่อตอน/โครงการ'].map(k=>head.indexOf(k));if(keys.some(i=>i<0))throw Error('หัวคอลัมน์ไม่ครบ: หมายเลขทางหลวง, ตอนควบคุม, ชื่อตอน/โครงการ');const rows=table.map((r,i)=>{if(!String(r[keys[0]]||'').trim())throw Error('แถว '+(i+2)+' ขาดหมายเลขทางหลวง');return {id:'ROAD-'+uid(),routeNumber:r[keys[0]].trim(),controlSection:r[keys[1]].trim(),sectionName:canonicalSectionName(r[keys[2]])};});await mutate('นำเข้าข้อมูลพื้นฐานทางหลวง',s=>{s.settings.roadSections.push(...rows);syncRoadMasters(s);},{format:'CSV',fileName:file.name});});}
+function roadMasterImport(){modal('นำเข้าทางหลวงและตอนควบคุม',`<form><label class="field">ไฟล์ CSV<input name="roads" type="file" accept=".csv" required></label><p class="hint">ใช้ไฟล์ทะเบียน Roadnet CSV ต้นฉบับ หรือ CSV หัวคอลัมน์ หมายเลขทางหลวง, ตอนควบคุม, ชื่อตอน/โครงการ · เพิ่มเฉพาะข้อมูลพื้นฐาน ไม่บันทึกแนวเส้นหรือช่วง กม.</p>${buttons('นำเข้า')}</form>`,async f=>{const file=f.get('roads');if(file.size>10000000)throw Error('ไฟล์ต้องไม่เกิน 10 MB');const parsed=roadMasterRowsFromCsv(await file.text());await mutate('นำเข้าข้อมูลพื้นฐานทางหลวง',s=>appendRoadMasterCsv(s,parsed),{format:'CSV',fileName:file.name});});}
 // Shared search affordance. Dispatch through the existing input/change owners.
 function bindClearSearches(root=document){for(const input of root.querySelectorAll('input.search,input[type=search],input[id*="search"],input[list]')){if(input.closest('.search-field,.datalist-field')||input.type==='hidden'||input.disabled||input.readOnly)continue;const isSearch=input.classList.contains('search')||input.type==='search'||/search/i.test(input.id);const wrap=document.createElement('span');wrap.className=isSearch?('search-box search-field'+(input.classList.contains('search')?' search':'')):'datalist-field';input.before(wrap);let kbd=null;if(isSearch){const icon=document.createElement('span');icon.className='search-icon';icon.setAttribute('aria-hidden','true');icon.textContent='⌕';wrap.append(icon);wrap.append(input);kbd=document.createElement('kbd');kbd.className='search-shortcut';kbd.setAttribute('aria-hidden','true');kbd.textContent='/';wrap.append(kbd);}else{wrap.append(input);}const clear=document.createElement('button');clear.type='button';clear.className='search-clear';clear.title=isSearch?'ล้างคำค้น':'ล้างข้อความ';clear.setAttribute('aria-label',clear.title);clear.dataset.clearSearch='true';clear.textContent='×';wrap.append(clear);const update=()=>{const hasVal=Boolean(input.value);clear.hidden=!hasVal;if(kbd)kbd.hidden=hasVal;};input.addEventListener('input',update);input.addEventListener('change',update);input.addEventListener('compositionend',()=>input.dispatchEvent(new Event('input',{bubbles:true})));clear.onpointerdown=e=>e.preventDefault();clear.onclick=()=>{input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));if(input.isConnected){input.dispatchEvent(new Event('change',{bubbles:true}));input.focus();update();}else if(input.id)document.getElementById(input.id)?.focus();};update();}}
 function mountContractFooter(){const form=$('#contract-form');if(!form)return;const actions=form.querySelector('.dialog-actions');if(!actions)return;const footer=document.createElement('div');footer.className='dialog-footer';for(const button of actions.querySelectorAll('button'))button.setAttribute('form',form.id);const error=form.querySelector(':scope > .form-error');if(error)footer.append(error);footer.append(actions);$('#modal-content').append(footer);}
