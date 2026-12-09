@@ -8080,3 +8080,28 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   white-space: nowrap;
  }
 }
+
+/* Pavement summary shares one semantic row and one detail action on every screen. */
+#app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-heading{white-space:normal}
+#app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-year-badge>span{display:none}
+#app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+#app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions>.btn{min-height:34px;min-width:36px;padding:4px 8px;font-size:.8rem;line-height:1.25;white-space:nowrap}
+@media(max-width:640px){
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr[data-hw-select-pavement]{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;padding:10px 12px}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr[data-hw-select-pavement] > td{display:block;padding:5px 0;min-width:0;width:100%;white-space:normal}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-route{grid-column:1/-1;grid-row:1}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-chain{grid-column:1/-1;grid-row:2;padding:8px 10px;background:var(--bg-elevated);border-radius:8px}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-chain strong{font-size:1rem;font-variant-numeric:tabular-nums}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-year{grid-column:1/-1;grid-row:3;padding-block:0;border-bottom:0}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-year-badge{display:inline-block;border:1px solid var(--border);border-radius:999px;padding:2px 9px;font-size:.75rem}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-year-badge>span{display:inline}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-lanes{grid-column:1;grid-row:4}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-surface{grid-column:2;grid-row:4}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-commands{grid-column:1/-1;grid-row:5}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > :is(.hw-pav-year,.hw-pav-commands)::before{display:none}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > :is(.hw-pav-lanes,.hw-pav-surface)::before{display:block;margin-bottom:4px}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-location{margin-top:4px}
+}
+@media(max-width:640px),(pointer:coarse){
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions>.btn{min-height:44px;min-width:44px}
+}

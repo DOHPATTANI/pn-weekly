@@ -3207,7 +3207,7 @@ function highwayPavementAdmin(seg) {
  const province = clean(seg?.province || seg?.provinceName || seg?.province_name, /^(?:จังหวัด|จ\.)\s*/);
  // Only merge names across sections if both parent names are known.
  const scope = province && amphoe ? [province, amphoe] : [province, amphoe, String(seg?.sectionId ?? seg?.section_id ?? seg?.id ?? '')];
- return { tambon, amphoe, key: tambon ? JSON.stringify([...scope, tambon]) : '' };
+ return { tambon, amphoe, province, key: tambon ? JSON.stringify([...scope, tambon]) : '' };
 }
 
 function highwayPavementDisplayColors(hs) {
@@ -8128,7 +8128,7 @@ PN_PAGES.highways = ctx => {
      <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-pavement-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
     </div>
     <div class="table-scroll">
-     <table class="tbl operational-table hw-table" data-table-owner="highways-pavement">
+     <table class="tbl operational-table hw-table" data-table-owner="highways-pavement" data-own-row-details>
       <thead>
        <tr>
         <th>สายทาง / ตอน</th>
@@ -8143,20 +8143,24 @@ PN_PAGES.highways = ctx => {
        ${pagedPavements.map(seg => {
         const isSel = selSeg?.id === seg.id;
         const admin=highwayPavementAdmin(seg);
+        const area=[admin.tambon && 'ต.' + admin.tambon,admin.amphoe && 'อ.' + admin.amphoe,admin.province && 'จ.' + admin.province].filter(Boolean).join(' · ');
+        const canEditRow=ctx.canOwnerEditHighwaySegments && !isSynthetic && !seg.isReadOnlySample;
         const displayColor=seg.hasGeometry ? segmentColors.get(String(seg.id)) : null;
         const colorAttr=displayColor ? ` data-hw-pavement-swatch="${hwEsc(seg.id)}" style="--hw-route-color:${hwEsc(displayColor)}"` : '';
-        const laneInfo = seg.lanesTotal != null ? `${seg.lanesTotal} ช่อง${seg.lanesLeft != null || seg.lanesRight != null ? ` (${seg.lanesLeft ?? '–'}/${seg.lanesRight ?? '–'})` : ''}` : (seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง');
+        const split=[seg.lanesLeft != null && `ซ้าย ${seg.lanesLeft}`,seg.lanesRight != null && `ขวา ${seg.lanesRight}`].filter(Boolean).join(' / ');
+        const laneInfo = seg.lanesTotal != null ? `${seg.lanesTotal} ช่อง${split ? ` · ${split}` : ''}` : (split || (seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง'));
+        const roadInfo=[...new Set([seg.roadType,seg.roadForm].filter(Boolean))].join(' · ');
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-pavement="${hwEsc(seg.id)}"${colorAttr} tabindex="0" aria-selected="${isSel}">
-         <td><strong>ทล. ${hwEsc(seg.routeCode)}</strong> · ${hwEsc(seg.sectionCode)}<div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
-         <td class="tabular-nums"><strong>${seg.surveyYear ? hwEsc(seg.surveyYear) : '–'}</strong></td>
-         <td>${hwEsc(seg.sideLabel)}<div class="sub">${hwEsc(seg.roadType || '–')} · ${hwEsc(laneInfo)}${seg.roadForm ? ` · ${hwEsc(seg.roadForm)}` : ''}</div></td>
-         <td><span class="hw-surface-pill is-${hwEsc(seg.surfaceTone)}">${hwEsc(seg.surfaceType)}</span><div class="sub">${hwEsc(admin.tambon ? 'ต.' + admin.tambon : 'ไม่ระบุตำบล')}</div></td>
-         <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม. · กว้าง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : '–'}</div></td>
-         <td>
+         <td class="hw-pav-route"><div class="hw-pav-heading"><strong>ทล. ${hwEsc(seg.routeCode)} · ${hwEsc(seg.sectionCode)}</strong></div><div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
+         <td class="tabular-nums hw-pav-year"><strong class="hw-pav-year-badge"><span>ปีสำรวจ </span>${seg.surveyYear ? hwEsc(seg.surveyYear) : 'ไม่ระบุ'}</strong></td>
+         <td class="hw-pav-lanes">${hwEsc(seg.sideLabel)}<div class="sub">${hwEsc(laneInfo)}${roadInfo ? ` · ${hwEsc(roadInfo)}` : ''}</div></td>
+         <td class="hw-pav-surface"><span class="hw-surface-pill is-${hwEsc(seg.surfaceTone)}">${hwEsc(seg.surfaceType || 'ไม่ระบุ')}</span><div class="sub hw-pav-location">${hwEsc(area || 'ไม่ระบุพื้นที่')}</div></td>
+         <td class="tabular-nums hw-pav-chain"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม. · กว้าง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : 'ไม่ระบุ'}</div></td>
+         <td class="hw-pav-commands">
           <div class="hw-cell-stack">
            <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
-           <div class="row-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-pavement="${hwEsc(seg.id)}">ดูบนแผนที่</button><button type="button" class="btn hw-btn-sm" data-hw-detail-pavement="${hwEsc(seg.id)}">ดูรายละเอียด</button>
-            ${ctx.canOwnerEditHighwaySegments && !isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-pavement="${hwEsc(seg.id)}">แก้ไข</button>` : ''}
+           <div class="row-actions hw-pav-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-pavement="${hwEsc(seg.id)}">ดูบนแผนที่</button><button type="button" class="btn hw-btn-sm" data-hw-detail-pavement="${hwEsc(seg.id)}">ดูรายละเอียด</button>
+            ${canEditRow ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-pavement="${hwEsc(seg.id)}">แก้ไข</button>${PN_PAVEMENT_FORM_ENABLED ? `<button type="button" class="btn hw-btn-sm danger" data-pn-owner-remove-pavement="${hwEsc(seg.id)}">ลบ</button>` : ''}` : ''}
            </div>
           </div>
          </td>
@@ -9084,7 +9088,7 @@ async function openPnPavementForm(segment=null){
     if(reply.status!=='saved')throw Error('ยังไม่ได้บันทึก กรุณาตรวจข้อมูลอีกครั้ง');
     form.closest('dialog')?.close();
     toast('บันทึกบัญชีผิวทางแล้ว');
-    await loadHighwayRegistry({force:true,silent:true});
+    await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
    }finally{if(form.isConnected)setBusy(false);}
   },e=>{errors.textContent=e.message;}));
  }
@@ -9111,7 +9115,7 @@ async function openPnPavementForm(segment=null){
  void load();
 }
 
-function openPnPavementDetail(segmentId){
+function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
  const highwayState=getHighwayState();
  const row=(highwayState.pavementSegments??[]).find(x=>String(x.id)===String(segmentId)&&x.is_active!==false&&x.isActive!==false);
  if(!row)return;
@@ -9204,7 +9208,7 @@ function openPnPavementDetail(segmentId){
    detail.closest('dialog')?.close();
    void openPnPavementForm({id:segmentId,sectionId});
   };
-  if(remove)remove.onclick=()=>withButtonLock(remove,async()=>{
+  const startRemoval=()=>withButtonLock(remove,async()=>{
    if(!requireOwner())return;
    const scope={kind:'manual',dataset:'pavement',sectionId,segmentId:String(segmentId)};
    reviewBox.innerHTML='<p role="status" class="hint">กำลังตรวจช่วงทางก่อนนำออก…</p>';
@@ -9225,10 +9229,14 @@ function openPnPavementDetail(segmentId){
      const reply=await session.confirm(state.id);
      if(reply?.status!=='saved')throw Error('ข้อมูลเปลี่ยนหลังตรวจ กรุณาเปิดช่วงล่าสุดแล้วตรวจใหม่');
      detail.closest('dialog')?.close();toast('นำช่วงออกจากบัญชีผิวทางแล้ว ประวัติยังอยู่');
-     await loadHighwayRegistry({force:true,silent:true});
+     await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
     },err=>{reviewBox.textContent=err.message;});
     reviewBox.querySelector('[data-pav-archive-cancel]').focus();}
   },err=>{reviewBox.textContent=err.message;});
+  if(remove){
+   remove.onclick=startRemoval;
+   if(confirmRemoval&&pnOwnerCsvSecret)void startRemoval();
+  }
  }
  if(pnOwnerCsvSecret){
   const box=$('[data-pav-private-detail]');
@@ -9888,7 +9896,7 @@ function rowDetailDialog(table,row){
 }
 async function registryRowAction(record,action){if(record.funding!==funding||record.year!==year||!findRegistryRecord(record.id)){funding=record.funding;year=record.year;await ensureScope();view='projects';render();}if(action==='delete')registryDelete(record.id);else if(action==='p301')p301EditDialog(record.id);else registryEditDialog(record.id);}
 function mountRowDetails(root=document){
- for(const table of root.querySelectorAll('#app table,#modal table')){if(!operationalTable(table))continue;for(const row of table.tBodies[0].rows){
+ for(const table of root.querySelectorAll('#app table,#modal table')){if(!operationalTable(table)||table.hasAttribute('data-own-row-details'))continue;for(const row of table.tBodies[0].rows){
   if((row.dataset.rowDetailMounted&&row.querySelector('[data-row-details]'))||row.cells.length<2||[...row.cells].some(c=>c.colSpan>1)||row.querySelector('.empty')||row.matches('.source-group,[data-person-editor],[data-segment-editor-for]'))continue;
   row.dataset.rowDetailMounted='true';row.tabIndex=0;row.title='ดับเบิลคลิกเพื่อดูรายละเอียด';
   const show=()=>rowDetailDialog(table,row);row.ondblclick=e=>{if(e.target.closest('button,a,input,textarea,select,label,[contenteditable=true],[data-inline-name]'))return;e.preventDefault();show();};row.onkeydown=e=>{if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show();}};
@@ -10229,6 +10237,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
  const opts=(optionsOrForce&&typeof optionsOrForce==='object')?optionsOrForce:{force:Boolean(optionsOrForce),silent:false};
  const force=Boolean(opts.force);
  const silent=Boolean(opts.silent);
+ const renderAfter=Boolean(opts.renderAfter);
  if(highwayState.loading&&!force&&highwayLoadPromise)return highwayLoadPromise;
  const token=++highwayLoadToken;
  highwayState.loading=true;
@@ -10264,7 +10273,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
    if(token===highwayLoadToken){
     highwayState.loading=false;
     highwayLoadPromise=null;
-    if(!silent&&(view==='highways'||view==='catalog'))render();
+    if((!silent||renderAfter)&&(view==='highways'||view==='catalog'))render();
    }
   }
  })();
@@ -11388,6 +11397,12 @@ function bindHighways(){
    if(match)void (PN_PAVEMENT_FORM_ENABLED&&dataset==='pavement'?pnPavementDialogs().openPnPavementForm(match):openPnOwnerManualDialog(match,dataset));
   });
  }
+ $$('[data-pn-owner-remove-pavement]').forEach(btn=>btn.onclick=e=>{
+  e.stopPropagation();
+  if(!pnOwnerCsvSecret||highwayState.isSyntheticFallback)return;
+  const match=hwPavementViewModel().filteredSegments.find(item=>item.id===btn.dataset.pnOwnerRemovePavement&&!item.isReadOnlySample);
+  if(match)pnPavementDialogs().openPnPavementDetail(match.id,{confirmRemoval:true});
+ });
  $$('[data-hw-detail-pavement]').forEach(btn=>btn.onclick=e=>{
   e.stopPropagation();pnPavementDialogs().openPnPavementDetail(btn.dataset.hwDetailPavement);
  });
