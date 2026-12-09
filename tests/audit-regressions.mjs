@@ -29,6 +29,9 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
    const search=p.getByRole('searchbox',{name:'ค้นหาชื่องาน เลขสัญญา หรือผู้รับจ้าง',exact:true});
    assert.equal(await search.count(),1,'Weekly search has a stable accessible name');
    await search.focus();assert.equal(await search.evaluate(el=>el===document.activeElement),true);
+   const create=p.locator('[data-action="new-report"]:visible').first(),preview=p.locator('[data-action="preview"]:visible').first();
+   assert.match(await create.textContent(),/สร้างสัปดาห์รายงาน|สร้างสัปดาห์ถัดไป/);
+   assert.equal((await preview.textContent()).trim(),'ดูตัวอย่างรายงาน');
   }
   if(view==='dashboard'){
    assert.equal(await p.locator('.pipe .pills .pill-box').count(),5);
@@ -61,11 +64,28 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
   if(['weekly','projects','p301'].includes(view)){
    const panel=p.locator('.advanced-filter-menu');assert.equal(await panel.count(),1);if(!await panel.getAttribute('open'))await panel.locator('summary').click();const budget=panel.locator('[data-advanced-filter=budget]');if(await budget.count()){const values=await budget.locator('option').evaluateAll(xs=>xs.map(x=>x.value).filter(Boolean));if(values.length){await budget.selectOption(values[0]);await p.locator('[data-clear-advanced=all]').click();}}await p.locator('.advanced-filter-menu').evaluate(el=>el.open=false);
   }
+  if(view==='reports'){
+   const archive=p.locator('.archive-table');
+   assert.equal(await archive.locator('thead [data-table-action-header]').textContent(),'ดูรายงาน');
+   assert.equal(await archive.locator('thead [data-table-action-header] .sort-head').count(),0);
+   assert.equal(await archive.locator('thead .sort-head').count(),4,'only data columns are sortable');
+   const sort=archive.getByRole('button',{name:'เรียงตามสัปดาห์',exact:true});
+   if(await sort.isVisible()){await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'ascending');}
+   const open=archive.locator('tr:has(.archive-locked) [data-open-report]').first();
+   assert.equal((await open.textContent()).trim(),'ดูรายงาน');
+   await open.click();await p.locator('#app[data-screen="weekly"]').waitFor();
+   const create=p.locator('[data-action="new-report"]:visible').first();
+   assert.match(await create.textContent(),/สร้างสัปดาห์ถัดไป/);
+   await create.click();await p.getByRole('heading',{name:'สร้างสัปดาห์รายงาน',exact:true}).waitFor();
+   await p.locator('#modal [data-close]').click();await nav('reports');
+  }
   if(view==='settings'){
    const originalTheme=await p.evaluate(()=>localStorage.getItem('pn-weekly-ui-theme-v1'));await p.locator('#ui-theme').selectOption('ocean');assert.equal(await p.locator('html').getAttribute('data-ui-theme'),'ocean');assert.equal(await p.evaluate(()=>localStorage.getItem('pn-weekly-ui-theme-v1')),originalTheme,'theme preview must not persist before confirmation');await p.locator('#ui-theme-mode').click();assert.equal(await p.locator('html').getAttribute('data-ui-mode'),'light');await p.locator('#ui-theme-mode').click();assert.equal(await p.locator('html').getAttribute('data-ui-mode'),'dark');await p.waitForFunction(()=>getComputedStyle(document.querySelector('.theme-settings')).backgroundColor==='rgb(27, 42, 56)');const darkCard=await p.locator('.theme-settings').evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color}));assert.equal(darkCard.background,'rgb(27, 42, 56)','dark theme must style cards');assert.notEqual(darkCard.color,'rgb(0, 0, 0)','dark theme must keep readable text');await p.locator('#theme-cancel').click();assert.notEqual(await p.locator('html').getAttribute('data-ui-theme'),'ocean');await p.locator('#ui-theme').selectOption('ocean');await p.locator('#theme-confirm').click();assert.equal(JSON.parse(await p.evaluate(()=>localStorage.getItem('pn-weekly-ui-theme-v1'))).theme,'ocean');await p.locator('#ui-font-size').selectOption('18');assert.equal(await p.locator('html').getAttribute('data-ui-font'),'18');await p.locator('#ui-motion').selectOption('off');assert.equal(await p.locator('html').getAttribute('data-ui-motion'),'off');await p.locator('#theme-reset').click();await p.locator('#ui-font-size').selectOption('16');await p.locator('#ui-motion').selectOption('on');
   }
   if(view==='audit'){
-   assert(await p.locator('.import-history-table tbody tr').count()>0,'history rows render');await p.locator('[data-audit-filter=updated]').click();await p.waitForFunction(()=>document.querySelector('[data-audit-filter=updated]')?.classList.contains('active'));assert(await p.locator('[data-audit-filter=updated]').evaluate(el=>el.classList.contains('active')));await p.locator('#audit-search').fill('QA history');await p.waitForTimeout(500);assert(await p.locator('.import-history-table tbody tr').count()>0);await p.locator('#audit-search').fill('no-result-XYZ');await p.waitForFunction(()=>!document.querySelector('.import-history-table'));assert.equal(await p.locator('.import-history-table').count(),0);
+   const historySearch=p.getByRole('searchbox',{name:'ค้นหาประวัติ',exact:true});assert.equal(await historySearch.count(),1);assert.equal(await historySearch.evaluate(el=>el.parentElement.matches('.search-field')),true);
+   const types=p.getByRole('group',{name:'ประเภทการเปลี่ยนแปลง',exact:true});assert.equal(await types.locator('[data-audit-filter=all]').getAttribute('aria-pressed'),'true');
+   assert(await p.locator('.import-history-table tbody tr').count()>0,'history rows render');await p.locator('[data-audit-filter=updated]').click();await p.waitForFunction(()=>document.querySelector('[data-audit-filter=updated]')?.classList.contains('active'));assert.equal(await types.locator('[data-audit-filter=updated]').getAttribute('aria-pressed'),'true');assert.equal(await types.locator('[data-audit-filter=all]').getAttribute('aria-pressed'),'false');await p.locator('#audit-search').fill('QA history');await p.waitForTimeout(500);assert(await p.locator('.import-history-table tbody tr').count()>0);await p.locator('#audit-search').fill('no-result-XYZ');await p.waitForFunction(()=>!document.querySelector('.import-history-table'));assert.equal(await p.locator('.import-history-table').count(),0);
   }
   const shot='work/v26/'+view+'-'+width+'.png';await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:shot,fullPage:true});await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:shot.replace('.png','-viewport.png')});screenshots.push(shot);
  }
