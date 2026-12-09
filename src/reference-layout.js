@@ -108,7 +108,5 @@ function mountReferenceLayout({$,view,state,year,report,rowsFor,registryVisibleR
  }
  if(view==='weekly'){
   app.dataset.reportLocked=String(!!report().locked);
-  const mode=app.querySelector('#weekly-batch-toggle');
-  if(mode)mode.disabled=!!report().locked;
  }
 }
