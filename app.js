@@ -1735,14 +1735,11 @@ PN_PAGES.assetHistory = ctx => {
  const currentPage = Math.min(getPage(), maxPages);
  setPage(currentPage);
 
- // The registry is the first source; exact Asset spans can supplement its missing fields.
- const ledgerKey = activeAsset ? highwayLedgerKey(activeAsset.routeNumber, activeAsset.controlSection) : '';
- const manual = state?.settings?.surfaceLedgers?.[ledgerKey];
- const allSegs = selectAssetDiagramPavement(activeAsset?.controlSection ? hwContext : null, highwayState, Array.isArray(manual) ? manual : []);
+ // The virtual diagram only draws from the pavement account for the matched control section.
+ const allSegs = selectAssetDiagramPavement(activeAsset?.controlSection ? hwContext : null, highwayState);
  const diagramSegs = allSegs.filter((s, i, list) => s.withLaneCounts && !list.some((other, j) =>
   j !== i && other.withLaneCounts && s.startKm < other.endKm && s.endKm > other.startKm
   && (!s.roadClass || s.roadClass === 'ทางหลัก') && (!other.roadClass || other.roadClass === 'ทางหลัก')));
- const sourceLabel = seg => seg.source === 'registry' ? 'ทะเบียนทางหลวง' : seg.source === 'asset' ? 'บัญชี Asset' : 'ทะเบียนทางหลวง + บัญชี Asset';
  const metres = value => value == null || value === '' || value === '-' ? 'ไม่ระบุ' : value + ' ม.';
  const widthLabel = seg => [
   seg.widthM == null ? '' : 'รวม ' + metres(seg.widthM),
@@ -1773,7 +1770,7 @@ PN_PAGES.assetHistory = ctx => {
 
  const renderEngineeringHighwayCard = () => {
   if (!activeAsset) {
-   return `<section class="card ah-diagram-card"><p class="empty">กรุณาเลือกทางหลวงและตอนควบคุม หรือนำเข้าไฟล์ RoadNet CSV เพื่อแสดงแผนภาพสายทาง</p></section>`;
+   return `<section class="card ah-diagram-card"><p class="empty">กรุณาเลือกทางหลวงและตอนควบคุมเพื่อดูข้อมูลจากบัญชีผิวทาง</p></section>`;
   }
   const zoom = Math.max(1, Math.min(5, Number(historyZoom) || 1));
   const isDetail = zoom >= 2;
@@ -2057,7 +2054,7 @@ PN_PAGES.assetHistory = ctx => {
    <div class="ah-diagram-head">
     <div>
      <h2>แผนภาพสายทางเสมือนจริง · ทล.${esc(activeAsset.routeNumber)} <small>ตอน ${esc(activeAsset.controlSection)} ${esc(activeAsset.sectionName || '')}</small></h2>
-     <p class="sub">แสดงจำนวนช่องซ้าย–ขวาตามข้อมูลรายช่วง กม. หากไม่ระบุจำนวนช่อง จะแสดงข้อมูลในตารางโดยไม่วาดช่องเพิ่ม</p>
+     <p class="sub">ใช้ข้อมูลจากบัญชีผิวทางตามช่วง กม. หากไม่ระบุจำนวนช่องซ้าย–ขวา จะแสดงในตารางโดยไม่วาดช่องเพิ่ม</p>
     </div>
     <div class="ah-zoom-bar">
      <div class="ah-zoom-slider-group">
@@ -2127,12 +2124,14 @@ PN_PAGES.assetHistory = ctx => {
     </svg>
    </div>
 
+   ${!allSegs.length ? '<p class="hint">ไม่พบข้อมูลบัญชีผิวทางสำหรับตอนควบคุมนี้</p>' : ''}
+
    <div class="ah-disclosure-row">
     <button type="button" class="text-link ah-disclosure-btn" id="toggle-ah-segments">${historyShowSegments ? '▼' : '▶'} ดูตารางบัญชีลักษณะผิวทาง (${allSegs.length} ช่วง)</button>
     <button type="button" class="text-link ah-disclosure-btn" id="toggle-ah-all-km">${historyShowAllKm ? '▼' : '▶'} อ่านเลขสัญญาและช่วงกิโลเมตรทั้งหมด (${shown.length} รายการ)</button>
    </div>
 
-   ${historyShowSegments ? `<div class="table-scroll ah-subtable-wrap"><table><thead><tr><th>ช่วง กม.</th><th>ประเภททาง</th><th>ช่อง (ซ้าย/ขวา)</th><th>ความกว้างผิวทาง</th><th>ฉนวนกั้นกลาง</th><th>ชนิดผิวทาง</th><th>ตำบล / อำเภอ / จังหวัด</th><th>ที่มา</th></tr></thead><tbody>${allSegs.map(seg => `<tr><td class="tabular-nums">${esc(seg.startStr)} – ${esc(seg.endStr)}</td><td>${esc(seg.roadFeature || seg.roadClass || 'ไม่ระบุ')}</td><td class="tabular-nums">${esc(seg.lanes ?? 'ไม่ระบุ')} (${esc(seg.leftLanes ?? '–')}/${esc(seg.rightLanes ?? '–')})</td><td>${esc(widthLabel(seg))}</td><td>${esc(seg.medianType || 'ไม่ระบุ')} · ${esc(metres(seg.medianWidth))}</td><td>${esc(seg.surface || 'ไม่ระบุ')}${seg.leftLaneSurfaces?.length || seg.rightLaneSurfaces?.length ? ' · L:[' + esc((seg.leftLaneSurfaces || []).join(',')) + '] R:[' + esc((seg.rightLaneSurfaces || []).join(',')) + ']' : ''}</td><td>${esc(cleanAdminLabel(seg.tambon))} / ${esc(cleanAdminLabel(seg.amphoe))} / ${esc(cleanAdminLabel(seg.province))}</td><td>${esc(sourceLabel(seg))}</td></tr>`).join('')}</tbody></table></div>` : ''}
+   ${historyShowSegments ? `<div class="table-scroll ah-subtable-wrap"><table><thead><tr><th>ช่วง กม.</th><th>ประเภททาง</th><th>ช่อง (ซ้าย/ขวา)</th><th>ความกว้างผิวทาง</th><th>ฉนวนกั้นกลาง</th><th>ชนิดผิวทาง</th><th>ตำบล / อำเภอ / จังหวัด</th><th>ที่มา</th></tr></thead><tbody>${allSegs.map(seg => `<tr><td class="tabular-nums">${esc(seg.startStr)} – ${esc(seg.endStr)}</td><td>${esc(seg.roadFeature || seg.roadClass || 'ไม่ระบุ')}</td><td class="tabular-nums">${esc(seg.lanes ?? 'ไม่ระบุ')} (${esc(seg.leftLanes ?? '–')}/${esc(seg.rightLanes ?? '–')})</td><td>${esc(widthLabel(seg))}</td><td>${esc(seg.medianType || 'ไม่ระบุ')} · ${esc(metres(seg.medianWidth))}</td><td>${esc(seg.surface || 'ไม่ระบุ')}${seg.leftLaneSurfaces?.length || seg.rightLaneSurfaces?.length ? ' · L:[' + esc((seg.leftLaneSurfaces || []).join(',')) + '] R:[' + esc((seg.rightLaneSurfaces || []).join(',')) + ']' : ''}</td><td>${esc(cleanAdminLabel(seg.tambon))} / ${esc(cleanAdminLabel(seg.amphoe))} / ${esc(cleanAdminLabel(seg.province))}</td><td>บัญชีผิวทาง</td></tr>`).join('')}</tbody></table></div>` : ''}
 
    ${historyShowAllKm ? `<div class="highway-readable-list ah-km-grid">${shown.map(r => `<div class="ah-km-item tabular-nums"><strong>${esc(r.contract)}</strong> · ปี ${r.year} · <em>${esc(r.side)}</em> · ${esc(r.segments.map(s => 'กม.' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(', '))}</div>`).join('') || '<p class="hint">ไม่มีรายการ</p>'}</div>` : ''}
   </section>`;
