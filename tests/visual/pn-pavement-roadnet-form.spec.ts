@@ -6,7 +6,7 @@ const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projec
 const route={id:'rr',route_code:'0042',official_name:'ทางหลวงตัวอย่าง',is_active:true};
 const section={id:'ss',route_id:'rr',section_code:'0201',section_name:'นาจวก–ดอนยาง',km_start_m:69000,km_end_m:90000,is_active:true};
 const row={id:'pav',section_id:'ss',route_code:'0042',section_code:'0201',section_name:'นาจวก–ดอนยาง',side:'both',lane:'all',km_start_m:89919,km_end_m:90000,survey_year:2569,
- surface_type:'AC.',lanes_left:2,lanes_right:2,width_m:7,median_type:'ไม่มี',median_width_m:0,tambon_name:'บางเขา',amphoe_name:'หนองจิก',province_name:'ปัตตานี',
+ surface_type:'AC.',lanes_left:2,lanes_right:2,width_m:7,median_type:'ไม่มีเกาะกลาง',median_width_m:0,road_type:'ทางหลัก',road_form:'ทางหลัก',tambon_name:'บางเขา',amphoe_name:'หนองจิก',province_name:'ปัตตานี',
  distance_km:.081,two_lane_distance_km:.162,lane_details:[{lane:'L1',surface_type:'AC.',shoulder_type:'ลาดยาง'},{lane:'R1',surface_type:'Conc.'}]};
 test('pavement details are read-only and the owner can review native add/edit with exactly two calculated outputs', async ({page})=>{
  const preview:any[]=[],commits:any[]=[], errors:string[]=[];
@@ -68,17 +68,31 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await form.getByLabel('กม. เริ่มต้น').fill('70+100');
  await form.getByLabel('กม. สิ้นสุด').fill('70+181');
  await form.getByLabel('ปีสำรวจ').fill('2569');
- await form.getByLabel('ช่องซ้าย',{exact:true}).fill('1');
- await form.getByLabel('ช่องขวา',{exact:true}).fill('0');
- await form.getByLabel('ชนิดผิวทางรวม').fill('Conc.');
+ await form.getByLabel('ช่องซ้าย',{exact:true}).selectOption({label:'1'});
+ await form.getByLabel('ช่องขวา',{exact:true}).selectOption({label:'0'});
+ await form.getByLabel('ชนิดผิวทางรวม',{exact:true}).selectOption({label:'CONC.'});
  await expect(form.locator('output')).toHaveText(['0.081','0.041']);
+ await form.getByLabel('ประเภททาง',{exact:true}).selectOption({label:'ทางหลัก'});
+ await form.getByLabel('ลักษณะทาง',{exact:true}).selectOption({label:'ทางหลัก'});
+ await form.getByLabel('ประเภทฉนวนกั้นกลาง',{exact:true}).selectOption({label:'ไม่มีเกาะกลาง'});
+ await expect(form.getByLabel('ตำบล',{exact:true}).locator('option',{hasText:'บางเขา'})).toHaveCount(0);
+ await form.getByLabel('จังหวัด',{exact:true}).selectOption({label:'ปัตตานี'});
+ await form.getByLabel('อำเภอ',{exact:true}).selectOption({label:'หนองจิก'});
+ await form.getByLabel('ตำบล',{exact:true}).selectOption({label:'บางเขา'});
+ await form.getByLabel('จังหวัด',{exact:true}).selectOption({label:'อื่น ๆ (ระบุเอง)'});
+ await expect(form.getByLabel('จังหวัด (ระบุเอง)',{exact:true})).toBeVisible();
+ await expect(form.getByLabel('ตำบล',{exact:true})).toHaveValue('');
+ await form.getByLabel('จังหวัด',{exact:true}).selectOption({label:'ปัตตานี'});
+ await form.getByLabel('อำเภอ',{exact:true}).selectOption({label:'หนองจิก'});
+ await form.getByLabel('ตำบล',{exact:true}).selectOption({label:'บางเขา'});
  await form.getByText('รายละเอียดผิวทางและไหล่ทางรายช่อง',{exact:true}).click();
- await form.getByLabel('ผิวทาง L1',{exact:true}).fill('Conc.');
+ await form.getByLabel('ผิวทาง L1',{exact:true}).selectOption({label:'CONC.'});
  await expect(form.getByLabel('ไหล่ทาง L1',{exact:true})).toBeVisible();
  await form.getByRole('button',{name:'ตรวจข้อมูลก่อนบันทึก'}).click();
  await expect(form.locator('[data-hw-action="confirm-csv-review"]')).toBeVisible();
  expect(commits).toHaveLength(0);
  expect(preview[0].patch.values).not.toHaveProperty('distance_km');
+ expect(preview[0].patch.values).toMatchObject({road_type:'ทางหลัก',road_form:'ทางหลัก',median_type:'ไม่มีเกาะกลาง',province_name:'ปัตตานี',amphoe_name:'หนองจิก',tambon_name:'บางเขา',lane_details:[{lane:'L1',surface_type:'CONC.'}]});
  await form.locator('[data-hw-action="confirm-csv-review"]').click();
  await expect(form).toBeHidden();expect(commits).toEqual([{reviewToken:'fixture-review'}]);
  await page.locator('[data-pn-owner-edit-pavement]').click();
