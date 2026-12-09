@@ -56,6 +56,7 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  });
  await page.goto('/asset-history');
  const diagram = page.locator('.ah-diagram-card');
+ await expect(page.locator('#roadnet-csv-trigger,#open-surface-ledger')).toHaveCount(0);
  await expect(diagram.getByText('สูงสุด 1 ช่อง', {exact:true})).toBeVisible();
  await expect(diagram.getByText('สูงสุด 3 ช่อง', {exact:true})).toBeVisible();
  const showRows = diagram.locator('#toggle-ah-segments');

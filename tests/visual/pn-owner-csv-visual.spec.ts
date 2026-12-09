@@ -93,6 +93,7 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
  await expect(ownerForm.getByLabel('ชุดข้อมูล').locator('option')).toHaveCount(2);
  await expect(ownerForm.getByRole('option',{name:'ทะเบียนสายทางและตอนควบคุม'})).toHaveCount(0);
  await ownerForm.getByLabel('ชุดข้อมูล').selectOption('row');
+ await ownerForm.getByRole('combobox',{name:'ทางหลวง',exact:true}).selectOption(route.id);
  await ownerForm.getByLabel('ตอนควบคุม').selectOption(section.id);
  await page.locator('#pn-owner-csv-form input[type=file]').setInputFiles({
   name:'fixture.csv',mimeType:'text/csv',buffer:Buffer.from('เริ่ม,สิ้นสุด,เขตทางซ้าย,เขตทางขวา,สถานะ\n70+000,70+100,8,12,ตัวอย่าง')
@@ -221,4 +222,53 @@ test('owner fills the same registered pavement and ROW segments, stale rechecks,
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  await info.attach('manual-row-saved-'+width,{body:await page.screenshot(),contentType:'image/png'});
  expect(errors).toEqual([]);
+});
+
+test('pavement import previews only the explicitly selected route and control section', async ({page})=>{
+ const otherRoute={...route,id:'other-route',route_code:'0043'};
+ const otherSection={...section,id:'other-section',route_id:otherRoute.id};
+ const secret='R'.repeat(43);
+ const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;');
+ const reads=[]; let confirms=0;
+ await page.route('**/*',async rt=>{
+  const u=new URL(rt.request().url()), cmd=u.pathname.split('/').at(-1);
+  if(['127.0.0.1','localhost'].includes(u.hostname)){
+   if(u.pathname.endsWith('/app.js'))return rt.fulfill({body:source,contentType:'text/javascript'});
+   return rt.continue();
+  }
+  if(u.host!=='iiuearxdsbilcpsfzhyp.supabase.co')return rt.abort();
+  if(cmd==='pn2_load_screen')return rt.fulfill({json:state});
+  if(cmd==='pn2_highway_list_registry')return rt.fulfill({json:{routes:[route,otherRoute],sections:[section,otherSection],audit:[]}});
+  if(cmd==='pn2_highway_list_segments')return rt.fulfill({json:{segments:[]}});
+  if(!u.pathname.includes('/pn-owner-csv-intake/'))return rt.fulfill({status:404,json:{}});
+  if(rt.request().method()==='OPTIONS')return rt.fulfill({status:204,headers:{
+   'access-control-allow-origin':'*','access-control-allow-methods':'POST','access-control-allow-headers':'authorization,content-type'
+  }});
+  if(cmd==='confirm'){confirms++;return rt.fulfill({status:500,json:{message:'No confirm expected'}});}
+  reads.push(rt.request().postDataJSON());
+  return rt.fulfill({json:{rows:[],reviewToken:null}});
+ });
+ await page.goto('/highways#pn-import='+secret);
+ await page.locator('[data-hw-tab="pavement"]').click();
+ await page.getByRole('button',{name:'นำเข้าบัญชีผิวทาง',exact:true}).click();
+ const form=page.locator('#pn-owner-csv-form');
+ const chooseRoute=form.getByRole('combobox',{name:'ทางหลวง',exact:true});
+ const chooseSection=form.getByRole('combobox',{name:'ตอนควบคุม',exact:true});
+ const preview=form.getByRole('button',{name:'ตรวจข้อมูลก่อนนำเข้า',exact:true});
+ await expect(chooseSection).toBeDisabled();
+ await expect(preview).toBeDisabled();
+ await chooseRoute.selectOption(route.id);
+ await expect(chooseSection.locator('option')).toHaveCount(2);
+ await expect(chooseSection.locator('option[value="other-section"]')).toHaveCount(0);
+ await chooseSection.selectOption(section.id);
+ await expect(form.getByRole('status')).toContainText('ทล.0042');
+ await form.locator('input[type=file]').setInputFiles({name:'test.csv',mimeType:'text/csv',buffer:Buffer.from('เริ่ม,สิ้นสุด,ผิว\n70+000,70+100,AC')});
+ await preview.click();
+ await expect.poll(()=>reads.length).toBe(1);
+ expect(reads[0]).toMatchObject({kind:'pavement',sectionId:section.id,fileName:'test.csv'});
+ expect(reads[0]).not.toHaveProperty('routeId');
+ await chooseRoute.selectOption(otherRoute.id);
+ await expect(chooseSection).toHaveValue('');
+ await expect(preview).toBeDisabled();
+ expect(confirms).toBe(0);
 });

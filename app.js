@@ -2143,9 +2143,7 @@ PN_PAGES.assetHistory = ctx => {
  return header(
   'ประวัติทรัพย์สิน',
   'แผนภาพสายทางเสมือนจริงอ้างอิงบัญชีลักษณะผิวทางตามตอนควบคุมและช่วง กม.',
-  `<button class="btn primary" id="open-surface-ledger" data-ref-visible="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> บัญชีลักษณะผิวทาง</button>`
-  + `<label class="btn" id="roadnet-csv-trigger" data-ref-visible="true" for="roadnet-csv-file"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> นำเข้า RoadNet CSV<input id="roadnet-csv-file" type="file" accept=".csv" hidden></label>`
-  + `<button class="btn" id="history-preview" data-ref-visible="true" ${activeAsset ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> พิมพ์ / รายงาน</button>`
+  `<button class="btn" id="history-preview" data-ref-visible="true" ${activeAsset ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> พิมพ์ / รายงาน</button>`
   + `<button class="btn" id="history-refresh">โหลดข้อมูลล่าสุด</button>`
   + `<button class="btn" id="history-back">ทะเบียนคุมทรัพย์สิน</button>`
  )
@@ -8950,7 +8948,7 @@ const pnOwnerCsvSecret=(()=>{
  return part[1];
 })();
 function pnOwnerCsvPanel(){
- return pnOwnerCsvSecret?`<span data-hw-owner-csv-slot><button type="button" class="btn primary" data-pn-owner-csv>นำเข้า CSV</button> <button type="button" class="btn" data-pn-owner-manual>กรอกข้อมูลช่วงทาง</button></span>`:'';
+ return pnOwnerCsvSecret?`<span data-hw-owner-csv-slot><button type="button" class="btn primary" data-pn-owner-csv>${highwayState.tab==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV'}</button> <button type="button" class="btn" data-pn-owner-manual>กรอกข้อมูลช่วงทาง</button></span>`:'';
 }
 async function pnOwnerCsvRequest(action,payload){
   const address='https://iiuearxdsbilcpsfzhyp.supabase.co/functions/v1/pn-owner-csv-intake/roadnet/csv/'+action;
@@ -9093,19 +9091,20 @@ async function openPnOwnerManualDialog(selectedSegment=null, selectedDataset=nul
 
 function openPnOwnerCsvDialog(){
  if(!pnOwnerCsvSecret)return;
+ const activeKind=highwayState.tab==='pavement'?'pavement':highwayState.tab==='row'?'row':'';
  const sections=(highwayState.registryData?.sections??[]).filter(s=>s.is_active!==false&&s.isActive!==false);
- const routes=highwayState.registryData?.routes??[];
- const opts=sections.map(s=>{
-  const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
-  return `<option value="${esc(s.id)}">ทล.${esc(r?.routeCode??r?.route_code??'')} ตอน ${esc(s.sectionCode??s.section_code)} · ${esc(s.sectionName??s.section_name)}</option>`;
- }).join('');
- modal('นำเข้า CSV ผิวทางและเขตทาง',`<form id="pn-owner-csv-form">
+ const routes=(highwayState.registryData?.routes??[]).filter(r=>r.is_active!==false&&r.isActive!==false&&sections.some(s=>String(s.routeId??s.route_id)===String(r.id)));
+ const options=routes.map(r=>`<option value="${esc(r.id)}">ทล.${esc(r.routeCode??r.route_code)} · ${esc(r.officialName??r.official_name??'')}</option>`).join('');
+ const preselected=sections.find(s=>String(s.id)===String((activeKind==='pavement'?highwayState.pavementFilters:activeKind==='row'?highwayState.rowFilters:null)?.sectionId??''));
+ modal(activeKind==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV ผิวทางและเขตทาง',`<form id="pn-owner-csv-form">
   <div class="form-grid">
-   <label class="field">ชุดข้อมูล<select name="kind"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
-   <label class="field" data-owner-section>ตอนควบคุม<select name="sectionId"><option value="">เลือกตอนควบคุม</option>${opts}</select></label>
+   <label class="field">ชุดข้อมูล<select name="kind" ${activeKind?'disabled':''}><option value="pavement">บัญชีผิวทาง</option><option value="row" ${activeKind==='row'?'selected':''}>บัญชีเขตทาง</option></select></label>
+   <label class="field">ทางหลวง<select name="routeId"><option value="">เลือกหมายเลขทางหลวง</option>${options}</select></label>
+   <label class="field" data-owner-section>ตอนควบคุม<select name="sectionId" disabled><option value="">เลือกทางหลวงก่อน</option></select></label>
    <label class="field" data-owner-year>ปีสำรวจ<input name="surveyYear" type="number" min="1900" max="2700" value="${esc(year)}"></label>
    <label class="field">ไฟล์ CSV<input name="file" type="file" accept=".csv,text/csv" required></label>
   </div>
+  <p role="status" data-owner-csv-target></p>
   <p role="alert" data-owner-csv-message></p>
   <div data-owner-csv-review></div>
   <div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-owner-csv-prepare>ตรวจข้อมูลก่อนนำเข้า</button></div>
@@ -9115,11 +9114,34 @@ function openPnOwnerCsvDialog(){
 
  const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
  const clear=()=>{session.clear();panel.replaceChildren();note.textContent='';};
+ const describeScope=()=>{
+  const selected=sections.find(s=>String(s.id)===form.elements.sectionId.value);
+  const route=routes.find(r=>String(r.id)===form.elements.routeId.value);
+  if(!selected||!route||String(selected.routeId??selected.route_id)!==String(route.id))return '';
+  return `ปลายทาง: ทล.${route.routeCode??route.route_code} ตอน ${selected.sectionCode??selected.section_code} · ${selected.sectionName??selected.section_name??''} (${selected.kmStartLabel??formatKmPlusFromMetres(selected.kmStartM??selected.km_start_m)}–${selected.kmEndLabel??formatKmPlusFromMetres(selected.kmEndM??selected.km_end_m)})${form.elements.kind.value==='pavement'?' · ปีสำรวจ '+form.elements.surveyYear.value:''}`;
+ };
+ const filterSections=()=>{
+  const next=sections.filter(s=>String(s.routeId??s.route_id)===form.elements.routeId.value);
+  const control=form.elements.sectionId;
+  control.replaceChildren(new Option(next.length?'เลือกตอนควบคุม':'เลือกทางหลวงก่อน',''));
+  for(const s of next){
+   const start=s.kmStartLabel??formatKmPlusFromMetres(s.kmStartM??s.km_start_m),end=s.kmEndLabel??formatKmPlusFromMetres(s.kmEndM??s.km_end_m);
+   control.add(new Option(`${s.sectionCode??s.section_code} · ${s.sectionName??s.section_name??''} (${start}–${end})`,String(s.id)));
+  }
+  control.disabled=!next.length;
+ };
  const toggle=()=>{
   form.querySelector('[data-owner-year]').hidden=form.elements.kind.value!=='pavement';
+  const scope=describeScope();
+  form.querySelector('[data-owner-csv-target]').textContent=scope;
+  prepare.disabled=!scope||!form.elements.file.files?.length;
  };
  form.addEventListener('submit',e=>e.preventDefault());
- form.addEventListener('change',()=>{clear();toggle();});
+ form.addEventListener('change',e=>{clear();if(e.target===form.elements.routeId)filterSections();toggle();});
+ if(preselected)form.elements.routeId.value=String(preselected.routeId??preselected.route_id);
+ filterSections();
+ if(preselected)form.elements.sectionId.value=String(preselected.id);
+ form.querySelector('[data-close]').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')form.closest('dialog')?.close();};
  const show=state=>{
   if(!state||!form.isConnected)return;
   if(state.showUpdatedPopup){
@@ -9161,7 +9183,7 @@ function openPnOwnerCsvDialog(){
   const file=form.elements.file.files[0];if(!file)throw Error('กรุณาเลือกไฟล์ CSV');
   if(file.size>400000)throw Error('ไฟล์ใหญ่เกินไป กรุณาแบ่งเป็นไฟล์ย่อย');
   const kind=form.elements.kind.value,sectionId=form.elements.sectionId.value;
-  if(!sectionId)throw Error('กรุณาเลือกตอนควบคุม');
+  if(!sectionId||!describeScope())throw Error('กรุณาเลือกทางหลวงและตอนควบคุมในทะเบียน');
   const csv=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
   show(await session.preview({kind,sectionId,surveyYear:form.elements.surveyYear.value,fileName:file.name,csv}));
  },e=>{note.textContent=e.message;});
@@ -9485,40 +9507,12 @@ function assetHistory(){return PN_PAGES.assetHistory(getPageContext());}
 function historySelectedRows(){const table=$('.asset-history-table'),rows=historyRows();if(!table)return rows;const ids=selectionFor(table.dataset.selectionKey,JSON.parse(table.dataset.selectionIds));if(!ids.length)throw Error('กรุณาเลือกรายการที่จะออกรายงาน');return rows.filter(r=>ids.includes(r.id));}
 function historyPreviewDialog(){const asset=activeHistoryAsset(),rows=historySelectedRows(),scope={...state.settings.p301,layout:state.settings.p301.historyLayouts?.[historyFunding]||{},year:historyYear==='all'?null:Number(historyYear)};if(!asset)throw Error('กรุณาเลือกสายทางก่อนดูตัวอย่างรายงาน');modal('ตัวอย่างประวัติการซ่อมบำรุงรักษาทรัพย์สิน',`<div class="p301-preview-actions"><button class="btn primary" id="history-print" disabled>พิมพ์ / บันทึก PDF</button><button class="btn" id="history-image">ดาวน์โหลดภาพ</button><button class="btn" id="history-excel">ดาวน์โหลด Excel</button><button class="btn" id="history-layout">ปรับรูปแบบตาราง</button></div><iframe class="p301-preview" title="ตัวอย่างประวัติทรัพย์สิน"></iframe>`);$('#modal').style.width='1320px';const frame=$('.p301-preview');frame.onload=()=>{$('#history-print').disabled=false;};frame.srcdoc=p301PreviewHTML(assetHistoryReportHTML(asset,rows,scope));const safe=(id,fn)=>{$(id).onclick=()=>withButtonLock($(id),fn,e=>toast(e.message,true));};safe('#history-layout',async()=>historyLayoutDialog());safe('#history-print',async()=>{await frame.contentDocument.fonts.ready;frame.contentWindow.print();});safe('#history-excel',async()=>{await document.fonts.load('16px "TH SarabunPSK"');download(assetHistoryXlsxBlob(asset,rows,scope),'ประวัติ-ทล.'+asset.routeNumber+'-'+asset.controlSection+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');});safe('#history-image',async()=>{const images=await assetHistoryImageBlobs(asset,rows,scope);if(images.length===1)return download(images[0],'ประวัติทรัพย์สิน.png','image/png');const files={};for(const [i,b]of images.entries())files['ประวัติทรัพย์สิน-หน้า-'+(i+1)+'.png']=new Uint8Array(await b.arrayBuffer());download(zip(files),'ประวัติทรัพย์สิน.zip','application/zip');});}
 function historyLayoutDialog(){const asset=activeHistoryAsset(),preset=state.settings.p301.historyLayouts?.[historyFunding]?.widths||[52,104,485,130,271];modal('ปรับรูปแบบประวัติทรัพย์สิน',`<form id="history-layout-form" novalidate><p class="hint">ปรับสัดส่วนทั้ง 5 คอลัมน์ ระบบคงความกว้างรวมให้พอดีกระดาษ A4 แนวนอน ใช้ร่วมกับ PDF ภาพ และ Excel ในกลุ่มงบที่เลือก</p><div class="form-grid">${ASSET_HISTORY_COLUMNS.map((c,i)=>field(c,'historyWidth'+i,preset[i],'number','min="35" max="1000"')).join('')}</div><div class="actions"><button class="btn" type="button" id="history-layout-test">แสดงตัวอย่าง</button><button class="btn primary" type="submit">บันทึกและใช้รูปแบบ</button></div><iframe class="p301-preview" title="ตัวอย่างสัดส่วนประวัติทรัพย์สิน"></iframe></form>`,async values=>withButtonLock($('#history-layout-form [type=submit]'),async()=>{const layout={widths:ASSET_HISTORY_COLUMNS.map((_,i)=>Number(values.get('historyWidth'+i)))};assetHistoryDocument(asset,historySelectedRows(),{layout});await mutate('ปรับรูปแบบประวัติทรัพย์สิน',s=>{s.settings.p301.historyLayouts={...s.settings.p301.historyLayouts,[historyFunding]:layout};});}));$('#modal').style.width='1200px';const form=$('#history-layout-form'),read=()=>({widths:ASSET_HISTORY_COLUMNS.map((_,i)=>Number(form.elements['historyWidth'+i].value))}),preview=()=>{const scope={...state.settings.p301,year:historyYear==='all'?null:Number(historyYear),layout:read()};$('.p301-preview').srcdoc=p301PreviewHTML(assetHistoryReportHTML(asset,historySelectedRows(),scope));};$('#history-layout-test').onclick=()=>withButtonLock($('#history-layout-test'),async()=>preview(),e=>toast(e.message,true));preview();}
-function openSurfaceLedgerModal(){
- const asset=activeHistoryAsset();
- if(!asset)return toast('กรุณาเลือกทางหลวง / ตอนควบคุมก่อนแก้ไขบัญชีลักษณะผิวทาง',true);
- const ledgerKey=highwayLedgerKey(asset.routeNumber,asset.controlSection);
- let workingSegs=resolveAssetSurfaceSegments(state,asset,historyRows()).map(seg=>ensureLaneSurfaces(clone(seg)));
- const recalcSeg=(seg)=>{const sKm=parseKmText(seg.startStr),eKm=parseKmText(seg.endStr),len=+(Math.max(0,eKm-sKm)).toFixed(3);seg.startKm=sKm;seg.endKm=eKm;seg.length=len;seg.lanes=Math.max(0,parseInt(seg.leftLanes,10)||0)+Math.max(0,parseInt(seg.rightLanes,10)||0);seg.eq2Lane=+(len*((seg.lanes||1)/2)).toFixed(3);ensureLaneSurfaces(seg);seg.surface=summarizeLaneSurfaces(seg);return seg;};
- modal('บัญชีลักษณะผิวทาง · ทล.'+asset.routeNumber+' ตอน '+asset.controlSection+(asset.sectionName?' ('+asset.sectionName+')':''),`<form id="surface-ledger-form" novalidate><div class="ah-ledger-modal-head"><p class="hint">แก้ไขผิวทางแยกตามช่องจราจร (L1..Ln / R1..Rn), ชนิดเกาะกลาง 6 ประเภท และทางขนาน/จุดกลับรถ · บันทึกลงฐานข้อมูลของสายทางนี้โดยตรง</p><div class="actions"><button type="button" class="btn" id="ledger-reset-rows">ดึงค่าเริ่มต้นจากสายทาง</button><button type="button" class="btn primary" id="ledger-add-row">＋ เพิ่มช่วงผิวทาง</button></div></div><div class="table-scroll ah-ledger-modal-scroll"><table class="ah-ledger-edit-table"><thead><tr><th>ช่วง กม. (เริ่ม – สิ้นสุด)</th><th>ประเภททาง / ลักษณะ</th><th>ช่องซ้าย (L1..Ln)</th><th>ช่องขวา (R1..Rn)</th><th>ฉนวนกั้นกลาง / กว้าง (ม.)</th><th>ตำบล / อำเภอ</th><th class="num">กม. / 2 ช่อง</th><th>ลบ</th></tr></thead><tbody id="ledger-edit-body"></tbody></table></div><div class="ah-ledger-modal-foot"><span id="ledger-modal-summary" class="hint"></span><div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="submit" class="btn primary">บันทึกบัญชีลักษณะผิวทาง</button></div></div></form>`);
- $('#modal').style.width='1280px';
- const tbody=$('#ledger-edit-body'),summaryEl=$('#ledger-modal-summary'),paintSummary=()=>{const tLen=workingSegs.reduce((s,x)=>s+(Number(x.length)||0),0),tEq2=workingSegs.reduce((s,x)=>s+(Number(x.eq2Lane)||0),0);if(summaryEl)summaryEl.textContent=`รวม ${workingSegs.length} ช่วง · ระยะทางจริง ${tLen.toFixed(3)} กม. · เทียบ 2 ช่องจราจร ${tEq2.toFixed(3)} กม.`;};
- const renderRows=()=>{tbody.innerHTML=workingSegs.map((seg,i)=>{recalcSeg(seg);const lanePick=(arr,side)=>arr.map((surf,li)=>`<label class="ah-lane-chip"><span>${side}${li+1}</span><select data-ledger-lane="${i}:${side}:${li}">${DOH_SURFACE_TYPES.map(st=>`<option value="${st}" ${surf===st?'selected':''}>${st}</option>`).join('')}</select></label>`).join('');return `<tr data-ledger-row="${i}"><td><div class="ah-km-pair"><input type="text" data-ledger-field="${i}:startStr" value="${esc(seg.startStr)}" aria-label="กม.เริ่ม แถว ${i+1}"><span>–</span><input type="text" data-ledger-field="${i}:endStr" value="${esc(seg.endStr)}" aria-label="กม.สิ้นสุด แถว ${i+1}"></div></td><td><select data-ledger-field="${i}:roadClass">${DOH_ROAD_TYPES.map(rt=>`<option value="${rt}" ${seg.roadClass===rt?'selected':''}>${rt}</option>`).join('')}</select><input type="text" data-ledger-field="${i}:roadFeature" value="${esc(seg.roadFeature||'')}" placeholder="เช่น คอนกรีต / แอสฟัลต์"></td><td><div class="ah-lane-box"><input type="number" min="0" max="6" step="1" data-ledger-field="${i}:leftLanes" value="${seg.leftLanes}" aria-label="จำนวนช่องซ้าย แถว ${i+1}"><div class="ah-lane-selects">${lanePick(seg.leftLaneSurfaces,'L')}</div></div></td><td><div class="ah-lane-box"><input type="number" min="0" max="6" step="1" data-ledger-field="${i}:rightLanes" value="${seg.rightLanes}" aria-label="จำนวนช่องขวา แถว ${i+1}"><div class="ah-lane-selects">${lanePick(seg.rightLaneSurfaces,'R')}</div></div></td><td><select data-ledger-field="${i}:medianType">${DOH_MEDIAN_TYPES.map(mt=>`<option value="${mt}" ${seg.medianType===mt?'selected':''}>${mt}</option>`).join('')}</select><input type="text" data-ledger-field="${i}:medianWidth" value="${esc(seg.medianWidth||'-')}" placeholder="กว้าง (ม.)"></td><td><input type="text" data-ledger-field="${i}:tambon" value="${esc(seg.tambon||'-')}" placeholder="ตำบล"><input type="text" data-ledger-field="${i}:amphoe" value="${esc(seg.amphoe||'-')}" placeholder="อำเภอ"></td><td class="num tabular-nums"><strong>${Number(seg.length).toFixed(3)}</strong><small>${Number(seg.eq2Lane).toFixed(3)}</small></td><td><button type="button" class="btn danger" data-ledger-del="${i}" ${workingSegs.length<=1?'disabled':''} aria-label="ลบแถว ${i+1}">✕</button></td></tr>`;}).join('');paintSummary();};
- tbody.addEventListener('change',e=>{const lf=e.target.dataset.ledgerField,ll=e.target.dataset.ledgerLane;if(lf){const [idx,key]=lf.split(':'),seg=workingSegs[+idx];if(!seg)return;if(key==='leftLanes'||key==='rightLanes'){seg[key]=Math.max(0,Math.min(6,parseInt(e.target.value,10)||0));ensureLaneSurfaces(seg);renderRows();}else{seg[key]=e.target.value;recalcSeg(seg);if(key==='startStr'||key==='endStr')renderRows();else paintSummary();}}else if(ll){const [idx,side,li]=ll.split(':'),seg=workingSegs[+idx];if(!seg)return;if(side==='L')seg.leftLaneSurfaces[+li]=e.target.value;else seg.rightLaneSurfaces[+li]=e.target.value;seg.surface=summarizeLaneSurfaces(seg);paintSummary();}});
- tbody.addEventListener('click',e=>{const del=e.target.closest('[data-ledger-del]');if(!del||workingSegs.length<=1)return;workingSegs.splice(+del.dataset.ledgerDel,1);renderRows();});
- $('#ledger-add-row').onclick=()=>{const prev=workingSegs.at(-1),sKm=prev?prev.endKm:0,eKm=+(sKm+1).toFixed(3);workingSegs.push(ensureLaneSurfaces({startStr:fmtKmPlus(sKm),endStr:fmtKmPlus(eKm),startKm:sKm,endKm:eKm,length:1,eq2Lane:2,lanes:4,leftLanes:2,rightLanes:2,medianType:prev?.medianType||'เกาะกลางแบบดินถมยกขึ้น',medianWidth:prev?.medianWidth||'1.6',roadClass:'ทางหลัก',roadFeature:'ทางหลัก',surface:'AC.',tambon:prev?.tambon||'-',amphoe:prev?.amphoe||'-',province:prev?.province||'ปัตตานี',note:''}));renderRows();};
- $('#ledger-reset-rows').onclick=()=>{workingSegs=resolveAssetSurfaceSegments({...state,settings:{...state.settings,surfaceLedgers:{}}},asset,historyRows()).map(seg=>ensureLaneSurfaces(clone(seg)));renderRows();};
- $('#surface-ledger-form').onsubmit=async e=>{e.preventDefault();const submit=$('#surface-ledger-form [type=submit]');await withButtonLock(submit,async()=>{workingSegs.forEach(recalcSeg);for(const [i,seg]of workingSegs.entries()){if(seg.endKm<=seg.startKm)throw Error(`แถวที่ ${i+1}: กม.สิ้นสุดต้องมากกว่า กม.เริ่มต้น`);if(seg.leftLanes+seg.rightLanes<1)throw Error(`แถวที่ ${i+1}: ต้องมีอย่างน้อย 1 ช่องจราจร`);}await mutate('บันทึกบัญชีลักษณะผิวทาง ทล.'+asset.routeNumber+' ตอน '+asset.controlSection,s=>{s.settings.surfaceLedgers={...(s.settings.surfaceLedgers||{}),[ledgerKey]:workingSegs.map(x=>clone(x))};});historyCache.clear();$('#modal').close();historyShowSegments=true;render();toast('บันทึกบัญชีลักษณะผิวทางลงฐานข้อมูลแล้ว');},err=>toast(err.message,true));};
- renderRows();
-}
-async function handleRoadNetCSVFile(file){
- if(!file)return;
- const text=await file.text(),parsed=parseRoadNetCSV(text),fallback=activeHistoryAsset();
- const routeNumber=(parsed.routeNumber||fallback?.routeNumber||'').trim(),controlSection=(parsed.controlSection||fallback?.controlSection||'').trim();
- if(!routeNumber||!controlSection)throw Error('ไม่พบหมายเลขทางหลวงและตอนควบคุม กรุณาเลือกสายทางก่อนนำเข้า CSV');
- const ledgerKey=highwayLedgerKey(routeNumber,controlSection);
- await mutate('นำเข้า RoadNet CSV · ทล.'+routeNumber+' ตอน '+controlSection,s=>{s.settings.surfaceLedgers={...(s.settings.surfaceLedgers||{}),[ledgerKey]:parsed.segments};},{fileName:file.name,format:'CSV'});
- historyRoute=routeNumber;historyControl=controlSection;historyPayload=null;historyCache.clear();historyShowSegments=true;toast(`นำเข้าบัญชีลักษณะผิวทาง ${parsed.segments.length} ช่วง (ทล.${routeNumber} ตอน ${controlSection}) แล้ว`);await loadAssetHistory();
-}
 function bindAssetHistory(){
  if(view!=='assetHistory')return;
  const safe=(id,fn)=>{if($(id))$(id).onclick=()=>withButtonLock($(id),fn,e=>toast(e.message,true));};
  safe('#history-back',async()=>{view='p301';page=1;render();});
  safe('#history-refresh',loadAssetHistory);
  safe('#history-preview',async()=>{await document.fonts.load('16px "TH SarabunPSK"');historyPreviewDialog();});
- $('#open-surface-ledger')?.addEventListener('click',()=>openSurfaceLedgerModal());
- $('#roadnet-csv-file')?.addEventListener('change',e=>{const file=e.target.files?.[0];e.target.value='';if(file)void withButtonLock($('#roadnet-csv-trigger'),()=>handleRoadNetCSVFile(file),err=>toast(err.message,true));});
  $('#toggle-ah-segments')?.addEventListener('click',()=>{historyShowSegments=!historyShowSegments;render();});
  $('#toggle-ah-all-km')?.addEventListener('click',()=>{historyShowAllKm=!historyShowAllKm;render();});
  for(const key of ['historyYear','historyFunding','historyAsset','historySide']){const input=$('[name='+key+']');if(input)input.onchange=()=>{if(key==='historyYear')historyYear=input.value;if(key==='historyFunding')historyFunding=input.value;if(key==='historySide'){historySide=input.value;page=1;render();return;}if(key==='historyAsset')[historyRoute,historyControl]=JSON.parse(input.value);page=1;historyScrollLeft=0;void loadAssetHistory();};}
