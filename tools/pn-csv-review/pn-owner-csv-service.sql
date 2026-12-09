@@ -38,7 +38,10 @@ DECLARE a pn_csv_review_draft.invite%ROWTYPE;
 BEGIN
  SELECT * INTO a FROM pn_csv_review_draft.invite i WHERE i.digest=p_digest AND NOT i.revoked AND i.expires_at>clock_timestamp() FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'not_authorized'; END IF;
- IF jsonb_typeof(p_payload) IS DISTINCT FROM 'array' OR jsonb_array_length(p_payload) NOT BETWEEN 1 AND 500 THEN RAISE EXCEPTION 'invalid_plan'; END IF;
+ IF p_kind IS NULL OR p_kind NOT IN ('pavement','row') OR p_section IS NULL OR btrim(p_section)=''
+ OR jsonb_typeof(p_payload) IS DISTINCT FROM 'array' OR jsonb_array_length(p_payload) NOT BETWEEN 1 AND 500
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_payload) x WHERE x#>>'{normalized,section_id}' IS DISTINCT FROM p_section)
+ THEN RAISE EXCEPTION 'invalid_plan'; END IF;
  INSERT INTO pn_csv_review_draft.review_plan(digest,actor,kind,section_id,file_name,file_hash,payload,expires_at)
  VALUES(p_review_digest,a.id::text,p_kind,p_section,p_file_name,p_file_hash,p_payload,least(a.expires_at,clock_timestamp()+interval '10 minutes'));
 END $$;
@@ -49,6 +52,11 @@ DECLARE a pn_csv_review_draft.invite%ROWTYPE;
 BEGIN
  SELECT * INTO a FROM pn_csv_review_draft.invite i WHERE i.digest=p_digest AND NOT i.revoked AND i.expires_at>clock_timestamp() FOR SHARE;
  IF NOT FOUND THEN RETURN jsonb_build_object('status','review_not_available'); END IF;
+ -- Recheck the stored scope under lock, including plans created before this narrowed release.
+ IF NOT EXISTS(SELECT 1 FROM pn_csv_review_draft.review_plan p WHERE p.digest=p_review_digest
+  AND p.actor=a.id::text AND p.kind IN ('pavement','row') AND p.section_id IS NOT NULL
+  AND p.used_at IS NULL AND p.expires_at>clock_timestamp() FOR UPDATE)
+ THEN RETURN jsonb_build_object('status','review_not_available'); END IF;
  RETURN pn_csv_review_draft.confirm(p_review_digest,a.id::text);
 END $$;
 REVOKE ALL ON FUNCTION public.pn2_owner_csv_authorize(text) FROM PUBLIC, anon, authenticated;
