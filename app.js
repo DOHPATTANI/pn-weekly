@@ -4793,6 +4793,23 @@ export function buildSegmentsCsv(rows, columns = SEGMENT_EXPORT_COLUMNS) {
  return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
 
+/** Public registry exchange CSV: one row per visible control section; no hidden IDs, notes, source payload or geometry. */
+export function buildVisibleHighwayRegistryCsv(routes, sections) {
+ const real=row=>row&&!row.isReadOnlySample&&(row.source_system??row.sourceSystem)!=='synthetic_phase1_sample';
+ const codes=new Map((routes??[]).filter(real).map(route=>[String(route.id??''),_hwiNorm(_hwiPick(route,'route_code','routeCode'))]).filter(([id,code])=>id&&code));
+ const lines=['Road No.,CS No.,Description,Start,End,Length'];
+ for(const section of (sections??[]).filter(real)){
+  const routeCode=codes.get(String(_hwiPick(section,'route_id','routeId')??''));
+  const sectionCode=_hwiNorm(_hwiPick(section,'section_code','sectionCode'));
+  const name=_hwiNorm(_hwiPick(section,'section_name','sectionName'));
+  const start=_hwiPick(section,'km_start_m','kmStartM'),end=_hwiPick(section,'km_end_m','kmEndM');
+  if(!routeCode||!sectionCode||!name||start==null||end==null||!Number.isInteger(Number(start))||!Number.isInteger(Number(end))||Number(start)<0||Number(end)<=Number(start))continue;
+  const length=((Number(end)-Number(start))/1000).toFixed(3);
+  lines.push([routeCode,sectionCode,name,_hwiFmtKm(start),_hwiFmtKm(end),length].map(_hwiCsvCell).join(','));
+ }
+ return {csv:'\uFEFF'+lines.join('\r\n')+'\r\n',count:lines.length-1};
+}
+
 // Only the displayed fields from published ledger rows; never from import staging.
 export function buildVisibleHighwaySegmentsCsv(rows, kind) {
  const common = ['route_code', 'section_code', 'km_start', 'km_end', 'length_m', 'side'];
@@ -7932,6 +7949,7 @@ PN_PAGES.highways = ctx => {
      </select>
     </label>
     <div class="actions">
+     <button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic || !rawRoutes.length || !rawSections.length ? 'disabled' : ''}>ส่งออก CSV</button>
      ${PN_ROADNET_READ_ONLY ? '' : `<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
     </div>
    </div>
@@ -11070,6 +11088,15 @@ async function openHighwayImportBatch(batchId){
  }
 }
 function exportHighwaySegments(target){
+ if(target==='registry-csv'){
+  if(highwayState.isSyntheticFallback)return toast('ไม่มีข้อมูลทะเบียนจริงสำหรับส่งออก',true);
+  const model=hwViewModel();
+  const {csv,count}=buildVisibleHighwayRegistryCsv(model.filteredRoutes,model.filteredSections);
+  if(!count)return toast('ไม่มีตอนควบคุมตามตัวกรองสำหรับส่งออก',true);
+  download(csv,'ทะเบียนสายทาง.csv','text/csv;charset=utf-8');
+  toast(`ส่งออกทะเบียนสายทาง.csv แล้ว (${count} ตอนควบคุม)`);
+  return;
+ }
  const visibleLedgerCsv=target==='pavement-csv'||target==='row-csv';
  if(PN_ROADNET_READ_ONLY&&!visibleLedgerCsv)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  let rows=[];

@@ -75,7 +75,7 @@ test('read-only registry renders all safe tabs but not import or mutation contro
   assert.match(html, /ดูข้อมูลเท่านั้น/);
   assert.doesNotMatch(html, noWrites);
   const exportTargets = [...html.matchAll(/data-hw-export="([^"]+)"/g)].map(([, kind]) => kind);
-  assert.deepEqual(exportTargets, tab === 'pavement' ? ['pavement-csv'] : tab === 'row' ? ['row-csv'] : []);
+  assert.deepEqual(exportTargets, tab === 'routes' ? ['registry-csv'] : tab === 'pavement' ? ['pavement-csv'] : tab === 'row' ? ['row-csv'] : []);
   assert.doesNotMatch(html, /data-hw-action="stage-import"/);
  }
  assert.match(src, /function ensureHighwayRegistrySeed\(forceSynthetic=false\)\{\n if\(PN_ROADNET_READ_ONLY\)/);
@@ -94,11 +94,11 @@ test('Roadnet binds without read-only import controls and preserves both normal 
  verify(src, assert);
 });
 
-test('read-only download uses canonical filtered rows for the two CSVs; all other targets stay blocked', async () => {
+test('read-only download uses canonical filtered rows for the three CSVs; all other targets stay blocked', async () => {
  const start = src.indexOf('function exportHighwaySegments('), end = src.indexOf('\nfunction bindHighways(', start);
  assert.ok(start >= 0 && end > start);
  const downloads = [], notices = [];
- const {buildVisibleHighwaySegmentsCsv} = await import('../src/highway-import.js');
+ const {buildVisibleHighwaySegmentsCsv,buildVisibleHighwayRegistryCsv,parseRegistryCsv} = await import('../src/highway-import.js');
  const live = {
   routeCode:'0042', sectionCode:'0201', kmStartM:69759, kmEndM:90000, lengthM:20241, side:'both',
   id:'private-id', sectionId:'private-section', direction:'private-direction', note:'private-note',
@@ -109,13 +109,22 @@ test('read-only download uses canonical filtered rows for the two CSVs; all othe
  const fail = () => assert.fail('an import, GeoJSON, or unrestricted exporter ran');
  const exportFromReadOnly = new Function(
   'PN_ROADNET_READ_ONLY','PN_ROADNET_READ_ONLY_NOTICE','hwPavementViewModel','hwRowViewModel',
-  'highwayState','buildSegmentsCsv','buildVisibleHighwaySegmentsCsv','buildSegmentsGeoJson','download','toast',
+  'highwayState','buildSegmentsCsv','buildVisibleHighwaySegmentsCsv','buildSegmentsGeoJson','download','toast','hwViewModel','buildVisibleHighwayRegistryCsv',
   src.slice(start,end)+'\nreturn exportHighwaySegments;'
  )(true,'blocked',model,model,{get importState(){return fail();}},fail,buildVisibleHighwaySegmentsCsv,fail,
-   (...args)=>downloads.push(args),(...args)=>notices.push(args));
- for (const k of ['pavement-csv','row-csv','import-csv','import-geojson','pavement-geojson','row-geojson','unexpected-csv']) exportFromReadOnly(k);
- assert.deepEqual(downloads.map(([,name])=>name),['บัญชีผิวทาง.csv','เขตทาง.csv']);
- for (const [csv] of downloads) {
+   (...args)=>downloads.push(args),(...args)=>notices.push(args),
+   ()=>({filteredRoutes:[{id:'r',route_code:'0042'},{id:'synthetic',route_code:'9999',source_system:'synthetic_phase1_sample'}],
+    filteredSections:[{route_id:'r',section_code:'0201',section_name:'นาจวก - ดอนยาง',km_start_m:69759,km_end_m:90000,note:'private-note'}, {route_id:'synthetic',section_code:'9999'}]}),
+   buildVisibleHighwayRegistryCsv);
+ for (const k of ['registry-csv','pavement-csv','row-csv','import-csv','import-geojson','pavement-geojson','row-geojson','unexpected-csv']) exportFromReadOnly(k);
+ assert.deepEqual(downloads.map(([,name])=>name),['ทะเบียนสายทาง.csv','บัญชีผิวทาง.csv','เขตทาง.csv']);
+ const csv=downloads[0][0];
+ assert.ok(csv.startsWith('\uFEFF'));
+ assert.doesNotMatch(csv,/private-|9999/);
+ const parsed=parseRegistryCsv(csv.trimEnd()+'\r\n0042,0202,ตัวอย่างเพิ่ม,90+000,90+125,0.125\r\n');
+ assert.deepEqual(parsed.errors,[]);
+ assert.deepEqual(parsed.records.map(row=>[row.section_code,row.km_start_m,row.km_end_m,row.errors]),[['0201',69759,90000,[]],['0202',90000,90125,[]]]);
+ for (const [csv] of downloads.slice(1)) {
   assert.match(csv,/0042,0201,69\+759,90\+000,20241,both/);
   assert.doesNotMatch(csv,/private-|sample-code|geometry|section_id|direction|note|original|source_batch/);
  }
