@@ -895,7 +895,7 @@ PN_PAGES.highways = ctx => {
          <td>
           <div class="hw-cell-stack">
            <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
-           <div class="row-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-pavement="${hwEsc(seg.id)}">ดูบนแผนที่</button>
+           <div class="row-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-pavement="${hwEsc(seg.id)}">ดูบนแผนที่</button><button type="button" class="btn hw-btn-sm" data-hw-detail-pavement="${hwEsc(seg.id)}">ดูรายละเอียด</button>
             ${ctx.canOwnerEditHighwaySegments && !isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-pavement="${hwEsc(seg.id)}">แก้ไข</button>` : ''}
            </div>
           </div>

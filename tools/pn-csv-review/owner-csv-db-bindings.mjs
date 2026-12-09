@@ -1,3 +1,4 @@
+import { PN_PAVEMENT_FORM_PROFILE, PN_PAVEMENT_FORM_FIELDS, pnValidatePavementForm, pnPavementDistances } from '../../src/pavement-roadnet-form.js';
 // Expects a private database adapter behind the independently authorized owner transport.
 import {parseRowCsv,tokenizeCsv,normalizeImportBatch} from '../../src/highway-import.js';
 import {summarizeCsvProjection} from './csv-projection-notice.mjs';
@@ -16,6 +17,54 @@ export function createPnCsvDbBindings({db,projectRef}){
  return {
   async buildReview(actor,input){
    scoped(actor.projectRef);
+   if(input.kind==='manual'&&['form-load','form-review','form-remove'].includes(input.action)){
+    const {dataset, sectionId, segmentId, action}=input;
+    if(dataset!=='pavement'||typeof sectionId!=='string'||!sectionId||sectionId.length>200||
+     typeof segmentId!=='string'||segmentId.length>200)return parseBlocked('กรุณาเลือกตอนควบคุม');
+    const sections=await fetchDocs("select to_jsonb(s)||jsonb_build_object('route_code',r.route_code) doc from public.doh_highway_control_sections s join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id where s.workspace_id=$1 and s.id=$2 and s.is_active and r.is_active and r.network_owner_code='DOH'",[workspace,sectionId]);
+    if(sections.length!==1)return parseBlocked('ไม่พบตอนควบคุมที่เปิดใช้งาน');
+    const section=sections[0];
+    const docs=segmentId||action==='form-review'?await fetchDocs("select to_jsonb(t)||jsonb_build_object('roadnet_source',pn_csv_review_draft.pavement_form_source(to_jsonb(t))) doc from public.doh_highway_pavement_segments t where t.workspace_id=$1 and t.section_id=$2 and t.is_active",[workspace,sectionId]):[];
+    const existing=segmentId?docs.find(row=>row.id===segmentId&&row.section_id===sectionId&&row.is_active):null;
+    if(segmentId&&!existing)return parseBlocked('ไม่พบช่วงทางในตอนควบคุมที่เลือก');
+    const expected=existing?{updated_at:existing.updated_at,geometry_revision:existing.geometry_revision}:null;
+    const core=new Set(['km_start_m','km_end_m','survey_year','surface_type','width_m']);
+    const metadata=existing?.roadnet_source??{};
+    const values=Object.fromEntries(PN_PAVEMENT_FORM_FIELDS.map(([key])=>[key,(core.has(key)?existing?.[key]:metadata[key])??null]));
+    values.lane_details=Array.isArray(metadata.lane_details)?metadata.lane_details:[];
+    const record={segmentId,sectionId,expected,fields:values,bounds:{km_start_m:section.km_start_m,km_end_m:section.km_end_m},preserveGeometry:Boolean(existing?.geometry)};
+    if(action==='form-load')return {manualRecord:record,publicRows:[],actionable:false};
+    if(action==='form-remove'){
+     if(!existing||!input.patch||Object.keys(input.patch).length!==1||input.patch.expected?.updated_at!==expected.updated_at||
+      input.patch.expected?.geometry_revision!==expected.geometry_revision)return parseBlocked('ข้อมูลเปลี่ยนแล้ว กรุณาเปิดรายการใหม่ก่อนลบ');
+     const plan={manual:true,form:'roadnet-pavement-remove-v1',segment_id:segmentId,expected,fields:{}};
+     return {publicRows:[{status:'changed',label:'นำออกจากบัญชีผิวทาง · '+section.route_code+' '+section.section_code+
+      ' · '+existing.km_start_m+'–'+existing.km_end_m+' ม.',changes:[{field:'is_active',label:'การแสดงรายการ',before:'แสดงในบัญชีและแผนที่',after:'นำออกจากรายการที่ใช้งาน เก็บข้อมูลและประวัติเดิมไว้'}]}],actionable:true,
+      confirmedPlan:{kind:'pavement',sectionId,fileName:'manual-pavement-remove',fileHash:await hash(JSON.stringify(plan)),rows:[plan]}};
+    }
+
+    if(!input.patch||Object.keys(input.patch).length!==2||!Object.hasOwn(input.patch,'values')||
+     !Object.hasOwn(input.patch,'expected')||(expected===null?input.patch.expected!==null:
+     input.patch.expected?.updated_at!==expected.updated_at||input.patch.expected?.geometry_revision!==expected.geometry_revision))
+     return parseBlocked('ข้อมูลเปลี่ยนหลังเปิดฟอร์ม กรุณาโหลดล่าสุดก่อนแก้ไข');
+    try{
+     const fields=pnValidatePavementForm(input.patch.values,section);
+     if(existing?.geometry&&(fields.km_start_m!==existing.km_start_m||fields.km_end_m!==existing.km_end_m))
+      return parseBlocked('ช่วงนี้มีแนวเส้นที่บันทึกไว้ จึงยังเปลี่ยนช่วง กม. ในฟอร์มนี้ไม่ได้');
+     const side=existing?.side??'both',lane=existing?.lane??'all';
+     if(docs.some(row=>row.id!==segmentId&&Number(row.survey_year)===fields.survey_year&&Number(row.km_start_m)<fields.km_end_m&&fields.km_start_m<Number(row.km_end_m)&&
+      (row.side===side||[row.side,side].includes('both'))&&(row.lane===lane||[row.lane,lane].includes('all'))))
+      return parseBlocked('ช่วง กม. ซ้อนกับรายการในปีสำรวจเดียวกัน');
+     const plan={manual:true,form:PN_PAVEMENT_FORM_PROFILE,segment_id:segmentId||null,expected,fields};
+     const compare=(v)=>v==null?'':typeof v==='object'?JSON.stringify(v):String(v);
+     const changes=PN_PAVEMENT_FORM_FIELDS.map(([key,label])=>({field:key,label,before:values[key],after:fields[key]}))
+      .filter(item=>compare(item.before)!==compare(item.after));
+     if(JSON.stringify(values.lane_details)!==JSON.stringify(fields.lane_details))changes.push({field:'lane_details',label:'รายละเอียดช่องจราจร',before:values.lane_details.length+' ช่อง',after:fields.lane_details.length+' ช่อง'});
+     const distance=pnPavementDistances(fields.km_start_m,fields.km_end_m,fields.lanes_left,fields.lanes_right);
+     return {manualRecord:record,publicRows:[{status:changes.length?(segmentId?'changed':'new'):'unchanged',label:`กม. ${fields.km_start_m} – ${fields.km_end_m} · ${distance.distanceKm.toFixed(3)} กม.`,changes}],actionable:changes.length>0,
+      confirmedPlan:{kind:'pavement',sectionId,fileName:'manual-pavement-form',fileHash:await hash(JSON.stringify(plan)),rows:[plan]}};
+    }catch(err){return parseBlocked(err.message);}
+   }
    if(input.kind==='manual'){
     const {dataset,sectionId,segmentId,action}=input;
     if(!manualSchema(dataset)||!['load','review'].includes(action)||typeof sectionId!=='string'||!sectionId||sectionId.length>200||

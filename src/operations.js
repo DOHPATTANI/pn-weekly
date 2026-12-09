@@ -242,7 +242,7 @@ const pnOwnerCsvSecret=(()=>{
  return part[1];
 })();
 function pnOwnerCsvPanel(){
- return pnOwnerCsvSecret?`<span data-hw-owner-csv-slot><button type="button" class="btn primary" data-pn-owner-csv>${highwayState.tab==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV'}</button> <button type="button" class="btn" data-pn-owner-manual>กรอกข้อมูลช่วงทาง</button></span>`:'';
+ return pnOwnerCsvSecret?`<span data-hw-owner-csv-slot><button type="button" class="btn primary" data-pn-owner-csv>${highwayState.tab==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV'}</button> <button type="button" class="btn" data-pn-owner-manual>${PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?'เพิ่มช่วงผิวทาง':'กรอกข้อมูลช่วงทาง'}</button></span>`:'';
 }
 async function pnOwnerCsvRequest(action,payload){
   const address='https://iiuearxdsbilcpsfzhyp.supabase.co/functions/v1/pn-owner-csv-intake/roadnet/csv/'+action;
@@ -250,6 +250,10 @@ async function pnOwnerCsvRequest(action,payload){
   if(r.status===403)throw Error('ลิงก์นี้ใช้ไม่ได้แล้ว กรุณาใช้ลิงก์ที่ยังไม่หมดอายุ');
   if(!r.ok)throw Error('ยังบันทึกไม่ได้ กรุณากดตรวจข้อมูลใหม่ก่อนยืนยัน');
   return r.json();
+}
+function pnPavementDialogs(){
+ return createPnPavementDialogs({pnOwnerCsvSecret,getView:()=>view,getHighwayState:()=>highwayState,loadHighwayRegistry,modal,esc,$,toast,
+  pnOwnerCsvRequest,makeCsvReviewSession,renderCsvReviewPanel,withButtonLock});
 }
 // Private entry on existing /highways; no unauthenticated controls or alternate data stores.
 async function openPnOwnerManualDialog(selectedSegment=null, selectedDataset=null){
@@ -1846,7 +1850,7 @@ function exportHighwaySegments(target){
 }
 function bindHighways(){
  const ownerButton=$('[data-pn-owner-csv]');if(ownerButton)ownerButton.onclick=openPnOwnerCsvDialog;
- const ownerManual=$('[data-pn-owner-manual]');if(ownerManual)ownerManual.onclick=()=>openPnOwnerManualDialog();
+ const ownerManual=$('[data-pn-owner-manual]');if(ownerManual)ownerManual.onclick=()=>PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?pnPavementDialogs().openPnPavementForm():openPnOwnerManualDialog();
  const mapTabs=new Set(['search','routes','sections','pavement','row']);
  if(view!=='highways'||!mapTabs.has(highwayState.tab)){
   destroyHighwayMap(highwayMapHandle);
@@ -2139,9 +2143,12 @@ function bindHighways(){
    e.stopPropagation();
    if(!pnOwnerCsvSecret||highwayState.isSyntheticFallback)return;
    const match=readView().filteredSegments.find(item=>item.id===btn.dataset[dataKey]&&!item.isReadOnlySample);
-   if(match)void openPnOwnerManualDialog(match,dataset);
+   if(match)void (PN_PAVEMENT_FORM_ENABLED&&dataset==='pavement'?pnPavementDialogs().openPnPavementForm(match):openPnOwnerManualDialog(match,dataset));
   });
  }
+ $$('[data-hw-detail-pavement]').forEach(btn=>btn.onclick=e=>{
+  e.stopPropagation();pnPavementDialogs().openPnPavementDetail(btn.dataset.hwDetailPavement);
+ });
  $$('[data-hw-map-pavement]').forEach(btn=>btn.onclick=e=>{
   if(highwayState.pavementMapCollapsed)setHighwayMapCollapsed(false);
   e.stopPropagation();
