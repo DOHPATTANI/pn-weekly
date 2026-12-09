@@ -1,6 +1,7 @@
 // Expects a private database adapter behind the independently authorized owner transport.
-import {parseRegistryCsv,parseRowCsv,normalizeImportBatch} from '../../src/highway-import.js';
+import {parseRegistryCsv,parseRowCsv,tokenizeCsv,normalizeImportBatch} from '../../src/highway-import.js';
 import {planPnRegistryCsv} from './registry-diff.mjs';
+import {summarizeCsvProjection} from './csv-projection-notice.mjs';
 import {diffPhase2Csv} from './phase2-diff.mjs';
 import {mapCsvDiffForReview} from './csv-review-session.mjs';
 const workspace='00000000-0000-0000-0000-000000000001';
@@ -36,6 +37,12 @@ export function createPnCsvDbBindings({db,projectRef}){
    if(input.kind==='pavement'&&(!Number.isInteger(year)||year<1900||year>2700))return parseBlocked('กรุณาระบุปีสำรวจ');
    const raw=parseRowCsv(input.csv,undefined,o);
    if(raw.errors.length||!raw.records.length)return parseBlocked('หัวคอลัมน์ CSV ไม่ครบหรือรูปแบบไม่ถูกต้อง');
+   if(raw.records.length>500||raw.headers.length>100)return parseBlocked('รับไม่เกิน 500 แถวและ 100 คอลัมน์ต่อไฟล์');
+   if(new Set(raw.headers.map(h=>h.normalize('NFKC').toLowerCase())).size!==raw.headers.length||
+    raw.headers.some(h=>!h||['__proto__','constructor','prototype'].includes(h)))return parseBlocked('พบชื่อคอลัมน์ว่าง ซ้ำ หรือไม่รองรับ');
+   const data=tokenizeCsv(input.csv,raw.delimiter).rows.slice(1);
+   if(data.some(r=>r.length<raw.headers.length||r.slice(raw.headers.length).some(x=>x.trim())))
+    return parseBlocked('จำนวนช่องข้อมูลไม่ตรงกับหัวตาราง CSV');
    const mapped=normalizeImportBatch(raw,{sections:matches,routes:[{id:section.route_id,route_code:section.route_code}],surveyYear:year||2569,defaultSurveyYear:year||2569,defaultSide:'both',...o});
    const fields=input.kind==='row'?['row_width_left_m','row_width_right_m','legal_reference']:['surface_type','width_m'];
    const checked=mapped.map((item,i)=>{
@@ -45,8 +52,12 @@ export function createPnCsvDbBindings({db,projectRef}){
      const value=String(src[key]??'').trim();
      return value&&!/^[-–—]$/.test(value);
     });
+    for(const k of supplied.filter(k=>['width_m','row_width_left_m','row_width_right_m'].includes(k))){
+     if(!/^\d{1,6}(\.\d{1,2})?$/.test(String(src[k]).trim()))
+      return {...item,errors:[k+': ความกว้างเป็นเมตร ทศนิยมไม่เกิน 2 ตำแหน่ง']};
+    }
     const rowTotal=String(src.row_width_m??'').trim();
-    if(input.kind==='row'&&rowTotal&&!/^[-–—]$/.test(rowTotal)&&(!supplied.includes('row_width_left_m')||!supplied.includes('row_width_right_m')||
+    if(input.kind==='row'&&rowTotal&&!/^[-–—]$/.test(rowTotal)&&(!/^\d{1,6}(\.\d{1,2})?$/.test(rowTotal)||!supplied.includes('row_width_left_m')||!supplied.includes('row_width_right_m')||
       Math.round(Number(rowTotal)*100)!==Math.round((Number(n.row_width_left_m)+Number(n.row_width_right_m))*100)))return {...item,errors:['width_total_mismatch']};
     return {...item,warnings:(item.warnings??[]).filter(w=>w!=='geometry_missing'),normalized:{...n,lane:src.lane&&String(src.lane).trim()!=='-'?String(src.lane).trim():'all'},providedFields:supplied};
    });
@@ -54,10 +65,13 @@ export function createPnCsvDbBindings({db,projectRef}){
    const previous=await fetchDocs('select to_jsonb(t) doc from public.'+table+' t where workspace_id=$1 and section_id=$2',[workspace,section.id]);
    const plan=diffPhase2Csv(input.kind,checked,previous);
    const publicRows=mapCsvDiffForReview(input.kind,{...plan,rows:plan.rows.map(r=>({...r,changes:r.changes?.map(d=>({...d,label:labels[d.field]??d.field}))}))});
-   const omitted=['lanes_total','lanes_left','lanes_right','median_type','median_width_m','road_type','tambon_name','amphoe_name','province_name'].filter(k=>raw.records.some(r=>{const q=String(r.fields[k]??'').trim();return q&&!/^[-–—]$/.test(q)}));
-   // Do not lose values by silently claiming the current production projection supports them.
-   if(omitted.length)return parseBlocked('ไฟล์มีคอลัมน์ที่ทะเบียนยังเก็บไม่ได้ เช่น จำนวนช่องจราจร เกาะกลาง หรือพื้นที่');
-   return {publicRows,actionable:plan.actionable.length>0,confirmedPlan:{kind:input.kind,sectionId:section.id,fileName,fileHash:await hash(input.csv),rows:plan.actionable}};
+   const pavementLengthValidated=input.kind==='pavement'&&raw.records.every(({fields},i)=>{
+    const d=String(fields.distance_km??'').trim(), n=checked[i].normalized;
+    return !d||/^[-–—]$/.test(d)||(!!n&&/^\d{1,6}(\.\d{1,3})?$/.test(d)&&Math.round(Number(d)*1000)===n.km_end_m-n.km_start_m);
+   });
+   const omittedColumns=summarizeCsvProjection(input.kind,raw,pavementLengthValidated);
+   const blankWidthCount=input.kind==='pavement'?plan.actionable.filter(r=>r.status==='new'&&r.normalized.width_m===null).length:0;
+   return {publicRows,omittedColumns,blankWidthCount,actionable:plan.actionable.length>0,confirmedPlan:{kind:input.kind,sectionId:section.id,fileName,fileHash:await hash(input.csv),rows:plan.actionable}};
   },
   planStore:{
    async issue({actorId,projectRef:given,confirmedPlan:p}){
