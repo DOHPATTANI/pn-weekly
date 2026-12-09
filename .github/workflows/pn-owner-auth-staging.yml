@@ -18,3 +18,33 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline
       - run: node --test tools/pn-single-owner/*.test.mjs
+
+  native-local-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v3
+        with:
+          version: '3.5.0'
+      - name: Verify native owner against a disposable Supabase stack
+        env:
+          PN_OWNER_LOCAL_STACK: '1'
+        run: |
+          set -eu
+          root="$PWD"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          cd "$scratch"
+          supabase init
+          supabase start
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q postgresql-client
+          fi
+          umask 077
+          supabase status --output json > local-status.json
+          node "$root/tools/pn-single-owner/native-local-auth.mjs" local-status.json
