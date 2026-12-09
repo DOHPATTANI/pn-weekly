@@ -7814,7 +7814,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
    min-height: 40px !important;
    font-variant-numeric: tabular-nums;
   }
-  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .mobile-cell-value > .weekly-input:not([readonly]) {
+  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .mobile-cell-value > .weekly-input {
    min-height: 44px !important;
   }
   #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .mobile-cell-value > .weekly-select {
