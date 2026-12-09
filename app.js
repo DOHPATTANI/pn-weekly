@@ -5531,7 +5531,10 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
    kmStartM,
    kmEndM,
    kmRangeLabel,
-   isActive: (s.isActive ?? s.is_active ?? true) !== false
+   isActive: (s.isActive ?? s.is_active ?? true) !== false,
+   isReadOnlySample: Boolean(s.isReadOnlySample || (s.sourceSystem ?? s.source_system) === 'synthetic_phase1_sample'),
+   kmDirectionStatus: s.kmDirectionStatus ?? s.km_direction_status ?? 'unconfirmed',
+   registryLine: s.referenceGeom ?? s.reference_geom ?? null
   };
   sectionById.set(joined.id, joined);
   sectionOptions.push({
@@ -5552,6 +5555,72 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
   (a.kmStartM ?? 0) - (b.kmStartM ?? 0)
  );
  return { sectionById, sectionOptions };
+}
+
+// Public map view only. Station slices are approximate along the registry centreline,
+// not surveyed pavement/ROW boundaries. Never infer direction from coordinate order.
+function _hwSelRegistrySlices(sectionById, rules, segments) {
+ const distance = (a,b) => {
+  const k=Math.PI/180, dy=(b[1]-a[1])*k, dx=(b[0]-a[0])*k;
+  const h=Math.sin(dy/2)**2+Math.cos(a[1]*k)*Math.cos(b[1]*k)*Math.sin(dx/2)**2;
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,h)));
+ };
+ const info=new Map(), byRoute=new Map(), maxGap=30;
+ const routeIds=new Set((Array.isArray(segments)?segments:[]).filter(Boolean)
+  .map(seg=>sectionById.get(String(seg.sectionId??seg.section_id??''))?.routeId).filter(Boolean));
+ for(const sec of sectionById.values()){
+  if(!sec.isActive||sec.isReadOnlySample||!routeIds.has(sec.routeId))continue;
+  const {valid,geom}=rules.validateGeoJsonLineGeometry(sec.registryLine);
+  // Reject multipart until its topology and station direction can be verified.
+  if(!valid||geom?.type!=='LineString'||!(sec.kmEndM>sec.kmStartM))continue;
+  const points=geom.coordinates, stations=[0];
+  for(let i=1;i<points.length;i++) stations.push(stations[i-1]+distance(points[i-1],points[i]));
+  const metres=stations.at(-1);
+  if(!Number.isFinite(metres)||metres<=0)continue;
+  const entry={sec,points,stations,metres};
+  info.set(sec.id,entry);
+  if(!byRoute.has(sec.routeId))byRoute.set(sec.routeId,[]);
+  byRoute.get(sec.routeId).push(entry);
+ }
+ const reverseBySection=new Map();
+ for(const {sec,points} of info.values()){
+  const start=points[0],end=points.at(-1), signs=new Set();
+  for(const n of byRoute.get(sec.routeId)){
+   if(n.sec.id===sec.id)continue;
+   const previous=n.sec.kmEndM===sec.kmStartM, next=n.sec.kmStartM===sec.kmEndM;
+   if(previous===next)continue;
+   const edge=[n.points[0],n.points.at(-1)];
+   const nearStart=Math.min(...edge.map(p=>distance(start,p)))<=maxGap;
+   const nearEnd=Math.min(...edge.map(p=>distance(end,p)))<=maxGap;
+   if(nearStart!==nearEnd)signs.add(previous?nearEnd:nearStart);
+  }
+  const verified=sec.kmDirectionStatus==='reversed'?true:sec.kmDirectionStatus==='ascending'?false:null;
+  if(verified!==null)signs.add(verified);
+  if(signs.size===1)reverseBySection.set(sec.id,[...signs][0]);
+ }
+ return (id,kmStartM,kmEndM)=>{
+  const entry=info.get(id);
+  if(!entry||kmStartM===null||kmEndM===null||kmEndM<=kmStartM)return null;
+  const {sec,points,stations,metres}=entry;
+  if(kmStartM<sec.kmStartM||kmEndM>sec.kmEndM)return null;
+  if(kmStartM===sec.kmStartM&&kmEndM===sec.kmEndM)
+   return {geom:{type:'LineString',coordinates:points},source:'registry'};
+  if(!reverseBySection.has(id))return null;
+  const officialLength=sec.kmEndM-sec.kmStartM;
+  // Avoid slicing a simplified, truncated or otherwise incompatible reference line.
+  if(Math.abs(metres-officialLength)>Math.max(50,officialLength*.12))return null;
+  let a=(kmStartM-sec.kmStartM)*metres/officialLength, b=(kmEndM-sec.kmStartM)*metres/officialLength;
+  if(reverseBySection.get(id))[a,b]=[metres-b,metres-a];
+  const at=d=>{
+   if(d<=0)return points[0]; if(d>=metres)return points.at(-1);
+   const i=stations.findIndex(s=>s>=d);
+   if(stations[i]===d)return points[i];
+   const p=points[i-1], q=points[i], f=(d-stations[i-1])/(stations[i]-stations[i-1]);
+   return [p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f];
+  };
+  const coordinates=[at(a),...points.filter((_,i)=>stations[i]>a&&stations[i]<b),at(b)];
+  return {geom:{type:'LineString',coordinates},source:'registry-estimate'};
+ };
 }
 
 function _hwSelSideLabel(side) {
@@ -5582,6 +5651,7 @@ export function selectPavementViewModel({
  const rules = _resolveHwRules();
  const resolvedConfig = rules.validateHighwayConfig(config);
  const { sectionById, sectionOptions } = _hwSelBuildSectionJoinMap(registryData, rules);
+ const registrySlice = _hwSelRegistrySlices(sectionById, rules, pavementSegments);
 
  const normalizedSegments = (Array.isArray(pavementSegments) ? pavementSegments : [])
   .filter(Boolean)
@@ -5610,9 +5680,12 @@ export function selectPavementViewModel({
    const surfaceInfo = classifySurfaceTone(surfaceType);
    const widthM = _hwSelNumOrNull(seg.widthM ?? seg.width_m);
    const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
+   const reference = !seg.isReadOnlySample && (seg.sourceSystem ?? seg.source_system) !== 'synthetic_phase2_sample'
+    ? registrySlice(sectionId,kmStartM,kmEndM) : null;
    const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
-   const hasGeometry = Boolean(geomCheck.valid && geomCheck.hasGeometry && geomCheck.geom);
-   const bounds = hasGeometry ? rules.extractGeoJsonBounds(geomCheck.geom) : null;
+   const geom = reference?.geom || (geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null);
+   const hasGeometry = Boolean(geom);
+   const bounds = hasGeometry ? rules.extractGeoJsonBounds(geom) : null;
    const id = String(seg.id || `PAV-${sectionId}-${kmStartM ?? idx}-${idx}`);
    return {
     id,
@@ -5654,8 +5727,10 @@ export function selectPavementViewModel({
     lengthM,
     length_m: lengthM,
     lengthKm: +(lengthM / 1000).toFixed(3),
-    geometry: hasGeometry ? geomCheck.geom : null,
-    referenceGeom: hasGeometry ? geomCheck.geom : null,
+    geometry: geom,
+    referenceGeom: geom,
+    geometrySource: reference?.source ?? (hasGeometry ? 'segment' : null),
+    recordedGeometry: geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null,
     hasGeometry,
     bounds,
     geometryRevision: Number(seg.geometryRevision ?? seg.geometry_revision) || 1,
@@ -5734,7 +5809,7 @@ export function selectPavementViewModel({
    tone: 'amber',
    label: 'แนวเส้นแผนที่ผิวทาง',
    value: `${withGeometryCount} / ${filteredSegments.length}`,
-   detail: withGeometryCount === filteredSegments.length ? 'มีแนวเส้น GeoJSON ครบ' : `ไม่มีแนวเส้น ${filteredSegments.length - withGeometryCount} ช่วง`
+   detail: `${filteredSegments.filter(s => s.geometrySource?.startsWith('registry')).length} ช่วงอ้างอิงทะเบียน · ไม่พบแนวเส้น ${filteredSegments.length - withGeometryCount} ช่วง`
   }
  ];
 
@@ -5779,6 +5854,7 @@ export function selectRowViewModel({
  const rules = _resolveHwRules();
  const resolvedConfig = rules.validateHighwayConfig(config);
  const { sectionById, sectionOptions } = _hwSelBuildSectionJoinMap(registryData, rules);
+ const registrySlice = _hwSelRegistrySlices(sectionById, rules, rowSegments);
 
  const normalizedSegments = (Array.isArray(rowSegments) ? rowSegments : [])
   .filter(Boolean)
@@ -5805,9 +5881,12 @@ export function selectRowViewModel({
    const sourceStatus = rules.normalizeHighwayCodeInput(seg.sourceStatus ?? seg.source_status);
    const note = rules.normalizeHighwayCodeInput(seg.note);
    const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
+   const reference = !seg.isReadOnlySample && (seg.sourceSystem ?? seg.source_system) !== 'synthetic_phase2_sample'
+    ? registrySlice(sectionId,kmStartM,kmEndM) : null;
    const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
-   const hasGeometry = Boolean(geomCheck.valid && geomCheck.hasGeometry && geomCheck.geom);
-   const bounds = hasGeometry ? rules.extractGeoJsonBounds(geomCheck.geom) : null;
+   const geom = reference?.geom || (geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null);
+   const hasGeometry = Boolean(geom);
+   const bounds = hasGeometry ? rules.extractGeoJsonBounds(geom) : null;
    const id = String(seg.id || `ROW-${sectionId}-${kmStartM ?? idx}-${idx}`);
    const colorTokenVar = side === 'left' ? '--hw-row-left-fg' : side === 'right' ? '--hw-row-right-fg' : '--hw-row-both-fg';
    return {
@@ -5845,8 +5924,10 @@ export function selectRowViewModel({
     lengthM,
     length_m: lengthM,
     lengthKm: +(lengthM / 1000).toFixed(3),
-    geometry: hasGeometry ? geomCheck.geom : null,
-    referenceGeom: hasGeometry ? geomCheck.geom : null,
+    geometry: geom,
+    referenceGeom: geom,
+    geometrySource: reference?.source ?? (hasGeometry ? 'segment' : null),
+    recordedGeometry: geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null,
     hasGeometry,
     bounds,
     geometryRevision: Number(seg.geometryRevision ?? seg.geometry_revision) || 1,
@@ -5927,7 +6008,7 @@ export function selectRowViewModel({
    tone: 'amber',
    label: 'แนวเส้นแผนที่เขตทาง',
    value: `${withGeometryCount} / ${filteredSegments.length}`,
-   detail: withGeometryCount === filteredSegments.length ? 'มีแนวเส้น GeoJSON ครบ' : `ไม่มีแนวเส้น ${filteredSegments.length - withGeometryCount} ช่วง`
+   detail: `${filteredSegments.filter(s => s.geometrySource?.startsWith('registry')).length} ช่วงอ้างอิงทะเบียน · ไม่พบแนวเส้น ${filteredSegments.length - withGeometryCount} ช่วง`
   }
  ];
 
@@ -7924,7 +8005,7 @@ PN_PAGES.highways = ctx => {
          <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม. · กว้าง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : '–'}</div></td>
          <td>
           <div class="hw-cell-stack">
-           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
+           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
            <div class="row-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-pavement="${hwEsc(seg.id)}">ดูบนแผนที่</button>
             ${ctx.canOwnerEditPavement && !isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-pn-owner-edit-pavement="${hwEsc(seg.id)}">แก้ไข</button>` : ''}
            </div>
@@ -7975,6 +8056,7 @@ PN_PAGES.highways = ctx => {
 
  const renderRowTab = () => {
   const rf = hs.rowFilters || {};
+  const mapCollapsed = Boolean(hs.rowMapCollapsed);
   const mobilePane = hs.mobilePane === 'map' ? 'map' : 'table';
   const rowGeomCount = (rowVm.mapFeatures || []).length;
   const selRow = rowVm.selectedSegment;
@@ -8030,8 +8112,9 @@ PN_PAGES.highways = ctx => {
     <div class="hw-pane-head">
      <div>
       <h2>ทะเบียนเขตทาง (Right of Way)</h2>
-      <p class="sub">${rowSegs.length} ช่วง · คลิกแถวเพื่อดูขอบเขตทางบนแผนที่</p>
+      <p class="sub">${rowSegs.length} ช่วง · สีเส้นตามฝั่งทาง · คลิกแถวเพื่อดูแนวทะเบียน (ไม่ใช่เส้นขอบเขต)</p>
      </div>
+     <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-row-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
     </div>
     <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-row">
@@ -8056,7 +8139,7 @@ PN_PAGES.highways = ctx => {
          <td>${hwEsc(seg.legalReference || '–')}${seg.sourceStatus ? `<div class="sub">สถานะ: ${hwEsc(seg.sourceStatus)}</div>` : ''}</td>
          <td>
           <div class="hw-cell-stack">
-           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
+           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
            <button type="button" class="btn hw-btn-sm" data-hw-map-row="${hwEsc(seg.id)}">ดูบนแผนที่</button>
           </div>
          </td>
@@ -8076,7 +8159,7 @@ PN_PAGES.highways = ctx => {
   `;
 
   const mapPane = `
-   <section class="card hw-map-pane" aria-label="แผนที่ชั้นข้อมูลเขตทาง">
+   <section id="hw-row-map-pane" class="card hw-map-pane" aria-label="แผนที่ชั้นข้อมูลเขตทาง">
     <div class="hw-pane-head">
      <div>
       <h2>แผนที่ชั้นข้อมูลเขตทาง (ROW Layer)</h2>
@@ -8099,7 +8182,7 @@ PN_PAGES.highways = ctx => {
    </section>
   `;
 
-  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'}">${tablePane}${mapPane}</div>`;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-row-layout>${tablePane}${mapPane}</div>`;
  };
 
  const renderImportTab = () => {
@@ -9850,10 +9933,10 @@ function syncHighwayLineStylePanel(section){
 }
 
 function setHighwayMapCollapsed(collapsed){
- const isPav=highwayState.tab==='pavement';
- const layout=$(isPav?'[data-hw-pavement-layout]':'[data-hw-search-layout]');
+ const isPav=highwayState.tab==='pavement',isRow=highwayState.tab==='row';
+ const layout=$(isPav?'[data-hw-pavement-layout]':isRow?'[data-hw-row-layout]':'[data-hw-search-layout]');
  if(!layout)return;
- highwayState[isPav?'pavementMapCollapsed':'searchMapCollapsed']=collapsed;
+ highwayState[isPav?'pavementMapCollapsed':isRow?'rowMapCollapsed':'searchMapCollapsed']=collapsed;
  layout.classList.toggle('is-map-collapsed',collapsed);
  const button=layout.querySelector('[data-hw-map-collapse]');
  if(button){
@@ -10461,7 +10544,8 @@ function exportHighwaySegments(target){
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){
-  const fc=buildSegmentsGeoJson(rows);
+  const fc=buildSegmentsGeoJson(rows.map(row=>Object.hasOwn(row,'recordedGeometry')
+   ? {...row,geometry:row.recordedGeometry,referenceGeom:row.recordedGeometry} : row));
   download(JSON.stringify(fc,null,2),`${baseName}.geojson`,'application/geo+json;charset=utf-8');
   toast(`ส่งออก ${baseName}.geojson แล้ว (${rows.length} ฟีเจอร์)`);
  }
@@ -10559,6 +10643,7 @@ function bindHighways(){
    highwayState.rowPage=1;
    render();
   }else if(act==='focus-row-map'){
+   if(highwayState.rowMapCollapsed)setHighwayMapCollapsed(false);
    const rowVm=hwRowViewModel();
    const target=rowVm.selectedSegment||rowVm.mapFeatures[0]||rowVm.filteredSegments[0];
    if(!target)return toast('ไม่มีช่วงเขตทางในรายการ',true);
@@ -10775,6 +10860,7 @@ function bindHighways(){
   };
  });
  $$('[data-hw-map-row]').forEach(btn=>btn.onclick=e=>{
+  if(highwayState.rowMapCollapsed)setHighwayMapCollapsed(false);
   e.stopPropagation();
   focusHighwayPhase2FeatureOnMap('row',btn.dataset.hwMapRow,window.innerWidth<=900);
  });
