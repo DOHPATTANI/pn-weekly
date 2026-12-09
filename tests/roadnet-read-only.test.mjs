@@ -48,7 +48,7 @@ test('direct handler entry and alternative import tab route are disabled in read
  for (const name of [
   'openHighwayRouteDialog', 'openHighwaySectionDialog', 'toggleHighwayActiveRecord',
   'stageCurrentHighwayImport', 'commitRegistryBundleImport', 'commitHighwayImportBatch',
-  'discardHighwayImportBatch', 'openHighwayImportBatch', 'exportHighwaySegments',
+  'discardHighwayImportBatch', 'openHighwayImportBatch',
  ]) {
   const entry = src.slice(src.indexOf('function '+name+'(')).split('\n').slice(0, 2).join('\n');
   assert.match(entry, /if\(PN_ROADNET_READ_ONLY\)return toast/);
@@ -69,11 +69,13 @@ test('read-only registry renders all safe tabs but not import or mutation contro
  const header = (title, desc, actions) => title + desc + actions;
  const state = {};
  const highwayState = { registryData: { routes: [], sections: [], audit: [] } };
- const noWrites = /data-hw-(?:go-import|tab="import"|edit-|toggle-active|export=|action="add-)/;
+ const noWrites = /data-hw-(?:go-import|tab="import"|edit-|toggle-active|action="add-)/;
  for (const tab of ['search', 'routes', 'sections', 'pavement', 'row', 'import']) {
   const html = renderRoadnetForTest({ state, highwayState: {...highwayState, tab}, header });
   assert.match(html, /ดูข้อมูลเท่านั้น/);
   assert.doesNotMatch(html, noWrites);
+  const exportTargets = [...html.matchAll(/data-hw-export="([^"]+)"/g)].map(([, kind]) => kind);
+  assert.deepEqual(exportTargets, tab === 'pavement' ? ['pavement-csv'] : tab === 'row' ? ['row-csv'] : []);
   assert.doesNotMatch(html, /data-hw-action="stage-import"/);
  }
  assert.match(src, /function ensureHighwayRegistrySeed\(forceSynthetic=false\)\{\n if\(PN_ROADNET_READ_ONLY\)/);
@@ -90,4 +92,32 @@ test('Roadnet binds without read-only import controls and preserves both normal 
   const state=run(false,[first,second]);first.onclick();assert.equal(state.tab,'import');assert.equal(state.importState.kind,'registry_bundle');second.onclick();assert.equal(state.importState.kind,'pavement_xml');
  }
  verify(src, assert);
+});
+
+test('read-only download uses canonical filtered rows for the two CSVs; all other targets stay blocked', async () => {
+ const start = src.indexOf('function exportHighwaySegments('), end = src.indexOf('\nfunction bindHighways(', start);
+ assert.ok(start >= 0 && end > start);
+ const downloads = [], notices = [];
+ const {buildVisibleHighwaySegmentsCsv} = await import('../src/highway-import.js');
+ const live = {
+  routeCode:'0042', sectionCode:'0201', kmStartM:69759, kmEndM:90000, lengthM:20241, side:'both',
+  id:'private-id', sectionId:'private-section', direction:'private-direction', note:'private-note',
+  name:'private-name', sourceBatchId:'private-batch', originalPayload:'private-original',
+  geometry:{type:'LineString',coordinates:[[101,7],[101.1,7.1]]}
+ };
+ const model = () => ({filteredSegments:[live,{routeCode:'sample-code',isReadOnlySample:true}]});
+ const fail = () => assert.fail('an import, GeoJSON, or unrestricted exporter ran');
+ const exportFromReadOnly = new Function(
+  'PN_ROADNET_READ_ONLY','PN_ROADNET_READ_ONLY_NOTICE','hwPavementViewModel','hwRowViewModel',
+  'highwayState','buildSegmentsCsv','buildVisibleHighwaySegmentsCsv','buildSegmentsGeoJson','download','toast',
+  src.slice(start,end)+'\nreturn exportHighwaySegments;'
+ )(true,'blocked',model,model,{get importState(){return fail();}},fail,buildVisibleHighwaySegmentsCsv,fail,
+   (...args)=>downloads.push(args),(...args)=>notices.push(args));
+ for (const k of ['pavement-csv','row-csv','import-csv','import-geojson','pavement-geojson','row-geojson','unexpected-csv']) exportFromReadOnly(k);
+ assert.deepEqual(downloads.map(([,name])=>name),['บัญชีผิวทาง.csv','เขตทาง.csv']);
+ for (const [csv] of downloads) {
+  assert.match(csv,/0042,0201,69\+759,90\+000,20241,both/);
+  assert.doesNotMatch(csv,/private-|sample-code|geometry|section_id|direction|note|original|source_batch/);
+ }
+ assert.equal(notices.filter(([message, isError]) => message === 'blocked' && isError).length,5);
 });
