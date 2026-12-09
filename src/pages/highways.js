@@ -514,16 +514,23 @@ PN_PAGES.highways = ctx => {
 
   const mapPane = `
    <section class="card hw-map-pane" aria-label="แผนที่แนวเส้นทางหลวง">
-    <div class="hw-pane-head">
+    <div class="hw-pane-head hw-map-titlebar">
      <div>
       <h2>แผนที่แนวเส้นทางหลวง</h2>
       <p class="sub">${selectedSection ? `ทล. ${hwEsc(selectedSection.routeCode)} ตอน ${hwEsc(selectedSection.sectionCode)} · ${hwEsc(selectedSection.sectionName)} (${hwEsc(selectedSection.kmStartLabel)} – ${hwEsc(selectedSection.kmEndLabel)})` : 'เลือกตอนควบคุมจากตารางเพื่อซูมแนวเส้น'}</p>
      </div>
-     <div class="actions">
-      <span class="pill">${uiMode === 'dark' ? 'โหมดกลางคืน' : 'โหมดสว่าง'}</span>
-      <button type="button" class="btn hw-btn-sm" data-hw-action="focus-map" ${selectedSection ? '' : 'disabled'}>ซูมแนวเส้น</button>
-     </div>
+     <button type="button" class="btn hw-map-focus-icon" data-hw-action="focus-map" aria-label="ซูมแนวเส้น" title="ซูมแนวเส้น" ${sections.length ? '' : 'disabled'}>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/><circle cx="12" cy="12" r="2.5"/></svg>
+     </button>
     </div>
+    <div class="hw-map-stage">
+     <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
+     <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
+    </div>
+   </section>
+  `;
+
+  const managerTools = `
     ${!hs.isSyntheticFallback ? `<details class="card" ${hs.showConstructionOverlays ? 'open' : ''}>
       <summary>พื้นที่ก่อสร้าง</summary>
       <div class="actions">
@@ -581,11 +588,6 @@ PN_PAGES.highways = ctx => {
      </div>
      <p class="sub" role="status"></p>
     </details>
-    <div class="hw-map-stage">
-     <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
-     <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
-    </div>
-   </section>
   `;
 
   const roadManager = `<dialog class="hw-road-manager" id="hw-road-manager" aria-labelledby="hw-road-manager-title" aria-describedby="hw-road-manager-description">
@@ -607,7 +609,7 @@ PN_PAGES.highways = ctx => {
       <button type="button" class="btn" data-hw-manager-existing="edit" disabled>แก้ไขตอนควบคุม</button>
       <button type="button" class="btn" data-hw-manager-existing="active" disabled>ปิดใช้งานตอนควบคุม</button>
      </div>` : ''}
-     <div data-hw-manager-tools></div>
+     <div data-hw-manager-tools>${managerTools}</div>
      <a class="btn hw-road-manager-contracts" href="${hwEsc(viewToPath('projects'))}">เปิดทะเบียนสัญญา</a>
     </aside>
     <div class="hw-road-manager-map" data-hw-manager-map></div>

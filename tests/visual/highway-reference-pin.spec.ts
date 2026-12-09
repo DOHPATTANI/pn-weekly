@@ -132,7 +132,8 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
    const button=record.locator(selector);
    await expect(button).toBeVisible();
    await expect(button).toHaveCSS('font-size','13px');
-   expect((await button.boundingBox())?.height).toBe(36);
+   expect((await button.boundingBox())?.height).toBe(44);
+   expect(await button.evaluate(el=>getComputedStyle(el,'::before').height)).toBe('34px');
   }
   const mapBtn=await record.locator('[data-hw-map-section]').boundingBox();
   const historyBtn=await record.locator('[data-hw-audit-entity]').boundingBox();
@@ -154,6 +155,21 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await expect(pad).toHaveAttribute('data-qa-basemap','normal');
  await themeSwitch.click();
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');
+ const mapPane=page.getByRole('region',{name:'แผนที่แนวเส้นทางหลวง',exact:true});
+ const zoom=mapPane.getByRole('button',{name:'ซูมแนวเส้น',exact:true});
+ await expect(zoom.locator('svg')).toHaveCount(1);
+ const title=await mapPane.getByRole('heading').boundingBox(), zoomBox=await zoom.boundingBox();
+ expect(zoomBox!.x).toBeGreaterThan(title!.x);
+ expect(Math.abs(zoomBox!.y-title!.y)).toBeLessThan(8);
+ await expect(mapPane.locator('.hw-pane-head .pill, :scope > details')).toHaveCount(0);
+ await expect(panel).toBeHidden();
+ await zoom.click();
+ await expect(pad).toBeVisible();
+ const launch=page.getByRole('button',{name:'จัดการเส้นถนนและพื้นที่ก่อสร้าง',exact:true});
+ const manager=page.getByRole('dialog',{name:'จัดการเส้นถนนและพื้นที่ก่อสร้าง'});
+ await launch.click();
+ await expect(manager).toBeVisible();
+ await expect(manager.locator('[data-hw-manager-tools] > details')).toHaveCount(4);
  await expect(panel).toBeVisible();
  const layer=page.locator('details').filter({has:page.locator('[data-hw-construction-enabled]')});
  await layer.locator('summary').click();
@@ -240,10 +256,6 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await action('calculate').click();await expect(edit.locator('[role=status]')).toContainText('แนวทดลอง 3 จุด');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  await info.attach('reference-editor-'+width,{body:await page.screenshot(),contentType:'image/png'});
- const launch=page.getByRole('button',{name:'จัดการเส้นถนนและพื้นที่ก่อสร้าง',exact:true});
- await launch.click();
- const manager=page.getByRole('dialog',{name:'จัดการเส้นถนนและพื้นที่ก่อสร้าง'});
- await expect(manager).toBeVisible();
  await expect(page.locator('#hw-longdo-map')).toHaveCount(1);
  await expect(manager.locator('#hw-longdo-map')).toHaveCount(1);
  await expect(manager.getByRole('combobox',{name:'ตอนควบคุม',exact:true})).toHaveValue('qa-sec');
@@ -259,6 +271,7 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await expect(manager).toHaveCount(0);
  await expect(launch).toBeFocused();
  await expect(page.locator('.hw-split-layout #hw-longdo-map')).toHaveCount(1);
+ await expect(panel).toBeHidden();
  await page.locator('[data-hw-tab="pavement"]').click();
  await expect(panel).toHaveCount(0);
  await launch.click();

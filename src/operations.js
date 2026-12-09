@@ -1266,7 +1266,6 @@ function bindHighwayRoadManager(){
   if(dialog.open||!mapPane||!panel||!host)return;
   highwayState.roadManagerOpen=true;
   place(mapPane,host);
-  for(const tool of [...mapPane.querySelectorAll(':scope > details')])place(tool,panel);
   sync();
   dialog.showModal();
   resize();
@@ -1275,6 +1274,7 @@ function bindHighwayRoadManager(){
  let openExisting=null;
  dialog.addEventListener('close',()=>{
   highwayState.roadManagerOpen=false;
+  for(const tool of panel.querySelectorAll('#hw-reference-preview, #hw-reference-editor'))tool.open=false;
   for(const [node,placeholder] of moved.splice(0).reverse()) if(placeholder.isConnected)placeholder.replaceWith(node);
   resize();
   const prior=highwayState.roadManagerReturnTab;

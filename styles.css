@@ -7054,6 +7054,18 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   font-size: 16px;
   color: var(--text-primary);
  }
+ #app.highways-ui[data-screen="highways"] .hw-pane-head.hw-map-titlebar {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: start;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-map-titlebar .hw-map-focus-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+ }
  #app.highways-ui[data-screen="highways"] .hw-pane-head .sub {
   margin: 3px 0 0;
  }
@@ -7481,14 +7493,37 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
    height: auto !important;
    min-height: 44px !important;
   }
-  /* Compact row-only actions; keep navigation, pagination and other registries unchanged. */
+  /* Smaller-looking row controls with the same 44px touch hit area. */
+  #app.highways-ui[data-screen="highways"] .hw-table[data-table-owner="highways-search"].mobile-records {
+   --hw-row-control-inset: 4px;
+  }
   #app.highways-ui[data-screen="highways"] .hw-table[data-table-owner="highways-search"].mobile-records
    .btn:is([data-row-details], [data-hw-map-section], [data-hw-audit-entity]) {
-   min-height: 36px !important;
-   min-width: 36px;
+   position: relative;
+   isolation: isolate;
+   min-height: 44px !important;
+   min-width: 44px;
    padding: 4px 8px !important;
    font-size: 13px !important;
    line-height: 1.4;
+   background: transparent !important;
+   border-color: transparent !important;
+   box-shadow: none !important;
+  }
+  #app.highways-ui[data-screen="highways"] .hw-table[data-table-owner="highways-search"].mobile-records
+   .btn:is([data-row-details], [data-hw-map-section], [data-hw-audit-entity])::before {
+   content: "";
+   position: absolute;
+   inset: var(--hw-row-control-inset) 0;
+   z-index: -1;
+   pointer-events: none;
+   border: 1px solid var(--border-strong);
+   border-radius: inherit;
+   background: var(--bg-surface);
+  }
+  #app.highways-ui[data-screen="highways"] .hw-table[data-table-owner="highways-search"].mobile-records
+   .btn:is([data-row-details], [data-hw-map-section], [data-hw-audit-entity]):hover::before {
+   background: var(--bg-elevated);
   }
   #app.highways-ui .table-foot .btn, #app.highways-ui .chips .chip,
   html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets { min-height: 44px !important; }
