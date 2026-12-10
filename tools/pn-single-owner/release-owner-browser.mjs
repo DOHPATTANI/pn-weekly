@@ -128,19 +128,30 @@ try{
    await form.getByRole('button',{name:'เพิ่มสายทาง',exact:true}).click();
    await page.locator('[data-table-owner="highways-routes"]').getByText('Release browser fixture',{exact:true}).first().waitFor();
    assert.equal(writes.length,1);
-   await page.locator('[data-hw-edit-route="fixture-created"]').click();
+   const fixtureRow=()=>list.locator('tbody tr').filter({hasText:'9999'});
+   const modal=page.locator('#modal');
+   const details=()=>fixtureRow().locator('[data-row-details]');
+   const mobile=viewport.width<500;
+   if(mobile){
+    await details().click();
+    await modal.locator('[data-row-detail-edit]').click();
+   }else await fixtureRow().locator('[data-hw-edit-route="fixture-created"]').click();
    await form.locator('[name=officialName]').fill('Release browser edited');
    await form.getByRole('button',{name:'บันทึกการแก้ไขสายทาง',exact:true}).click();
    const edited=list.getByText('Release browser edited',{exact:true}).first();
    await edited.waitFor();
    assert.equal(writes.length,2);
-   const archive=page.locator('[data-hw-toggle-active="route:fixture-created:false"]');
-   const modal=page.locator('#modal');
-   await archive.click();
+   const openArchive=async()=>{
+    if(mobile){
+     await details().click();
+     await modal.locator('[data-row-detail-delete]').click();
+    }else await fixtureRow().locator('[data-hw-toggle-active="route:fixture-created:false"]').click();
+   };
+   await openArchive();
    await modal.getByRole('button',{name:'ยกเลิก',exact:true}).click();
    await edited.waitFor();
    assert.equal(writes.length,2);
-   await archive.click();
+   await openArchive();
    await modal.getByRole('button',{name:'ยืนยัน',exact:true}).click();
    await edited.waitFor({state:'detached'});
    assert.equal(writes.length,3);
