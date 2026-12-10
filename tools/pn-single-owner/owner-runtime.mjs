@@ -1,4 +1,6 @@
 import {createPnOwnerSession} from './session-client.mjs';
+import {createPnOwnerProfileClient} from './owner-profile-client.mjs';
+import {mountPnOwnerProfilePane} from './owner-profile-pane.mjs';
 import {mountPnOwnerPanel,bindPnOwnerLoginDialog} from './owner-panel.mjs';
 import {createPnOwnerTransport,isPnCanonicalOwnerWrite,registryOwnerCommand} from './owner-transport.mjs';
 
@@ -39,7 +41,7 @@ function isPnOwnerCallback(location){
 
 // Unmounted until the staged site and scoped backend are qualified together.
 // This module owns one SDK session and all owner paths reuse that session.
-export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,loginTrigger,loginDialog,verifiedLineProvider=null,network=fetch}){
+export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,loginTrigger,loginDialog,profileRoot,verifiedLineProvider=null,network=fetch}){
  if(enabled!==true)return {active:false,request:legacyRequest,registryRequest:null,ledgerRequest:null,dispose(){}};
  if(projectUrl!==SUPABASE_URL||!publicKey(projectKey)||typeof createClient!=='function'||!root||!storage)
   throw Error('Invalid PN owner runtime configuration');
@@ -49,10 +51,18 @@ export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createC
  const send=createPnOwnerTransport({enabled:true,client,legacyRequest});
  let allowed=false, disposed=false;
  const chooser=loginTrigger&&loginDialog?bindPnOwnerLoginDialog({trigger:loginTrigger,dialog:loginDialog,openOnStart:callback}):null;
+ const displayProfile=profileRoot?mountPnOwnerProfilePane({root:profileRoot,profileClient:createPnOwnerProfileClient({client}),
+  async readVerifiedEmail(){
+   if(!allowed||disposed||typeof client.auth.getUser!=='function')return '';
+   const verified=await client.auth.getUser();const user=verified?.data?.user;
+   return !verified?.error&&typeof user?.email==='string'&&user.email_confirmed_at?user.email:'';
+  },
+  onName(name){chooser?.showProfileName(name);},
+ }):null;
  const panel=mountPnOwnerPanel({
   root,session,callback,
   watchAuth(fn){const {data}=client.auth.onAuthStateChange(fn);return ()=>data.subscription.unsubscribe();},
-  onOwnerState(ok){allowed=ok===true;chooser?.showOwnerState(allowed);onOwnerState?.(allowed);},
+  onOwnerState(ok){allowed=ok===true;chooser?.showOwnerState(allowed);void displayProfile?.setAuthorized(allowed);onOwnerState?.(allowed);},
  });
  function requireOwner(){
   if(disposed||!allowed)throw Error('ยืนยันสิทธิ์เจ้าของก่อนบันทึก');
@@ -81,6 +91,6 @@ export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createC
  return {
   get active(){return allowed&&!disposed;},
   request,registryRequest,ledgerRequest,
-  dispose(){disposed=true;allowed=false;chooser?.dispose();panel.dispose();},
+  dispose(){disposed=true;allowed=false;displayProfile?.dispose();chooser?.dispose();panel.dispose();},
  };
 }

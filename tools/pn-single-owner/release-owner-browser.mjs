@@ -28,7 +28,7 @@ const fixtureEmail='owner@example.invalid';
 const lineFixture=process.env.PN_TEST_VERIFIED_LINE==='1';
 const evidenceDir=process.env.PN_OWNER_SIGNIN_EVIDENCE_DIR;
 if(evidenceDir)await mkdir(evidenceDir,{recursive:true});
-const user={id:'10000000-0000-4000-8000-000000000001',email:fixtureEmail,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
+const user={id:'10000000-0000-4000-8000-000000000001',email:fixtureEmail,email_confirmed_at:'2026-12-01T00:00:00Z',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
 const part=object=>Buffer.from(JSON.stringify(object)).toString('base64url');
 const tokenFor=person=>part({alg:'HS256',typ:'JWT'})+'.'+part({sub:person.id,exp:Math.floor(Date.now()/1000)+3600,role:person.role})+'.fixture';
 const token=tokenFor(user),nonOwner={...user,id:'10000000-0000-4000-8000-000000000002',email:'non-owner@example.invalid'};
@@ -39,7 +39,8 @@ try{
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
   const context=await browser.newContext({viewport,hasTouch:viewport.width<500,serviceWorkers:'block'});
   try{
-   let challenge, writes=[], issued=false, legacyWrite=0, socialEnabled=false;
+   let challenge, writes=[], issued=false, legacyWrite=0, socialEnabled=false,profileRecord=null,profileReads=0;
+   const profileWrites=[];
    const requests=[];
    const base={id:'fixture-baseline',route_code:'9998',official_name:'Baseline fixture',network_owner_code:'DOH',is_active:true};
    const routes=[base];
@@ -78,9 +79,16 @@ try{
       issued=true;
       const viaSocial=body.auth_code!=='release-fixture';
       return respond({access_token:viaSocial?nonOwnerToken:token,refresh_token:'local-release-fixture',expires_in:3600,token_type:'bearer',user:viaSocial?nonOwner:user});
+     case '/auth/v1/user':return auth?respond(user):respond({message:'fixture non-owner'},401);
      case '/auth/v1/logout':
       assert.equal(auth,true);issued=false;return route.fulfill({status:204,headers:cors});
      case '/rest/v1/rpc/pn2_site_owner_access':return respond(issued&&auth);
+     case '/rest/v1/rpc/pn2_owner_display_profile':
+      profileReads++;return auth?respond(profileRecord):respond({code:'42501',message:'owner_required'},403);
+     case '/rest/v1/rpc/pn2_save_owner_display_profile':
+      if(!auth)return respond({code:'42501',message:'owner_required'},403);
+      profileWrites.push(body);profileRecord={displayName:body.p_display_name,about:body.p_about,avatarBase64:body.p_avatar_update?body.p_avatar_base64:profileRecord?.avatarBase64??null,updatedAt:'2026-12-10T12:00:00Z'};
+      return respond(profileRecord);
      case '/rest/v1/rpc/pn2_load_scope':
      case '/rest/v1/rpc/pn2_load_screen':return respond(workspace);
      case '/rest/v1/rpc/pn2_highway_list_registry':return respond({routes,sections:[section],audit:[]});
@@ -160,6 +168,7 @@ try{
     await openLogin();await signIn.waitFor();assert.equal(await signOut.isVisible(),false);
     assert.equal(await page.locator('html').getAttribute('data-pn-site-owner-active'),null);
     assert.equal(writes.length,0);assert.equal(legacyWrite,0);
+    assert.equal(profileReads,0);assert.equal(profileWrites.length,0);assert.equal(await page.locator('#pn-site-owner-profile').isVisible(),false);
     assert.equal(new URL(page.url()).searchParams.has('code'),false);
    }
    await owner.getByRole('textbox').fill(fixtureEmail);
@@ -168,6 +177,28 @@ try{
    await page.goto(url+'/pn-weekly/?code=release-fixture');await openLogin();
    await signOut.waitFor();
    assert.equal(new URL(page.url()).searchParams.has('code'),false);
+   const profilePane=page.locator('#pn-site-owner-profile');
+   const editProfile=profilePane.getByRole('button',{name:'แก้ไขโปรไฟล์',exact:true});await editProfile.waitFor();
+   assert.equal(await profilePane.locator('[data-pn-profile-identity]').innerText(),'อีเมลยืนยัน: '+fixtureEmail);
+   assert.equal(await profilePane.locator('input[type=email],input[name=email]').count(),0);
+   await editProfile.click();
+   const displayedName=profilePane.getByRole('textbox',{name:'ชื่อที่แสดง',exact:true});
+   assert.equal(await displayedName.evaluate(el=>document.activeElement===el),true);
+   await displayedName.fill('เปลี่ยนแล้วไม่บันทึก');await profilePane.getByRole('button',{name:'ยกเลิกการแก้ไข',exact:true}).click();
+   assert.equal(profileWrites.length,0);assert.equal(await editProfile.evaluate(el=>document.activeElement===el),true);
+   await editProfile.click();await displayedName.fill('เจ้าของตัวอย่าง');
+   await profilePane.getByRole('textbox',{name:'แนะนำตัว',exact:true}).fill('ข้อมูลทดสอบแยกจากบัญชีเข้าสู่ระบบ');
+   await profilePane.locator('input[type=file]').setInputFiles({name:'synthetic-avatar.png',mimeType:'image/png',buffer:await readFile(resolve(root,'icons/icon-192.png'))});
+   await profilePane.getByText('พร้อมบันทึกรูปใหม่',{exact:true}).waitFor();
+   await profilePane.getByRole('button',{name:'บันทึกโปรไฟล์',exact:true}).click();
+   await profilePane.getByText('บันทึกโปรไฟล์แล้ว',{exact:true}).waitFor();
+   assert.equal(profileWrites.length,1);assert.equal(profileRecord.displayName,'เจ้าของตัวอย่าง');assert(profileRecord.avatarBase64);
+   assert.match(await profilePane.getByRole('img',{name:'รูปโปรไฟล์'}).getAttribute('src'),/^blob:/);
+   assert.match(await sidebarLogin.getAttribute('aria-label'),/เจ้าของตัวอย่าง/);
+   if(evidenceDir)await page.screenshot({path:resolve(evidenceDir,'profile-saved-'+(lineFixture?'qualified-line':'core')+'-'+viewport.width+'.png')});
+   await editProfile.click();await profilePane.getByRole('button',{name:'นำรูปออก',exact:true}).click();
+   await profilePane.getByRole('button',{name:'ยกเลิกการแก้ไข',exact:true}).click();
+   assert.equal(profileWrites.length,1);assert.match(await profilePane.getByRole('img',{name:'รูปโปรไฟล์'}).getAttribute('src'),/^blob:/);
    await page.goto(url+'/pn-weekly/highways');await openLogin();
    await signOut.waitFor();
    await loginDialog.getByRole('button',{name:'ปิด',exact:true}).click();await loginDialog.waitFor({state:'hidden'});
@@ -221,6 +252,7 @@ try{
    assert.equal(routes[0],base);
    await openLogin();await signOut.click();
    await signIn.waitFor();assert.equal(await page.locator('html').getAttribute('data-pn-site-owner-active'),null);
+   assert.equal(await profilePane.isVisible(),false);assert.equal(await profilePane.locator('img[src]').count(),0);
    assert.deepEqual(errors,[]);
    console.log('PN release artifact: real form and signed write/readback passed at '+viewport.width+' pixels (isolated API)');
   }finally{await context.close();}
