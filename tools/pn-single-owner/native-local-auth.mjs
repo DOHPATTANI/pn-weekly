@@ -53,12 +53,12 @@ CREATE TABLE pn_csv_review_draft.invite(digest text PRIMARY KEY,expires_at times
 CREATE SCHEMA pn_local_fixture;
 CREATE TABLE pn_local_fixture.entries(id text PRIMARY KEY, value jsonb NOT NULL);
 CREATE FUNCTION public.pn2_save_entry(text,text,jsonb,jsonb,bigint,text) RETURNS jsonb
-LANGUAGE plpgsql SET search_path TO '' AS $
+LANGUAGE plpgsql SET search_path TO '' AS $fixture$
 BEGIN
  INSERT INTO pn_local_fixture.entries VALUES ($2,$3)
  ON CONFLICT (id) DO UPDATE SET value=EXCLUDED.value;
  RETURN (SELECT value FROM pn_local_fixture.entries WHERE id=$2);
-END; $;
+END; $fixture$;
 REVOKE ALL ON FUNCTION public.pn2_save_entry(text,text,jsonb,jsonb,bigint,text) FROM PUBLIC,anon,authenticated;`);
 sql(ddl('mutation-router-v1.sql'));
 sql(ddl('ledger-lease-v1.sql'));
@@ -86,9 +86,9 @@ sql("UPDATE pn_site_owner_private.owner_account SET revoked_at=now() WHERE user_
 assert.deepEqual(await status(owner.token),{status:200,json:false});
 expectDenied(await save(owner.token,99));
 assert.deepEqual(await lease(owner,digest),{status:200,json:false});
-sql(`DO $ BEGIN
+sql(`DO $verify$ BEGIN
  IF (SELECT count(*) FROM pn_local_fixture.entries)<>1 OR
     (SELECT value FROM pn_local_fixture.entries WHERE id='test-item') IS DISTINCT FROM '{"v":2}'::jsonb
  THEN RAISE EXCEPTION 'Signed rehearsal data did not survive exactly as saved'; END IF;
- END; $;`);
+ END; $verify$;`);
 console.log('Disposable native Supabase passed: JWT owner status, fixture add/edit/readback, scoped ledger lease, and anonymous/other/revoked denial.');
