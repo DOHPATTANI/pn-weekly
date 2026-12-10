@@ -1,5 +1,10 @@
 # Decision log
 
+## 2026-12-10 — Executive paper preview remains readable on narrow screens
+
+- Preserve the renderer’s default 1100px executive paper width inside a labeled, focusable screen-only pan region instead of compressing twelve columns into the mobile viewport. Existing custom or automatically sized reports keep their width. The printable table, PDF/Excel/JPG renderer and data lifecycle remain unchanged.
+- Browser QA inspects the real fixture renderer at 320/375/768px, checks that only the paper area overflows, uses Arrow Right to pan, and records screenshots. Live release requires separately verified web deployment.
+
 ## 2026-12-10 — Separate report preview from weekly work
 
 - Live UX audit: the archive's “ดูรายงาน” redirected to weekly work. The archive now directly previews the exact stored week and gives weekly work its own labeled button. The preview uses existing scoped reads and skips automatic membership writes; official PDF/XLSX renderers and normal weekly synchronization are unchanged.
