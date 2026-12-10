@@ -625,7 +625,7 @@ PN_PAGES.highways = ctx => {
       ${sections.map(sec => `<option value="${hwEsc(sec.id)}"${selectedSection?.id === sec.id ? ' selected' : ''}>ทล. ${hwEsc(sec.routeCode)} · ${hwEsc(sec.sectionCode)} ${hwEsc(sec.sectionName)}${sec.hasGeometry ? '' : ' (ไม่มีแนวเส้น)'}</option>`).join('')}
      </select>
      <p class="sub" data-hw-manager-selection aria-live="polite"></p>
-     ${!PN_ROADNET_READ_ONLY && !isSynthetic ? `<div class="actions hw-road-manager-actions" role="group" aria-label="จัดการตอนควบคุม">
+     ${canManageHighwayRoadManager({readOnly:PN_ROADNET_READ_ONLY,ownerAuthorized:ctx.canOwnerManageRegistry,synthetic:isSynthetic}) ? `<div class="actions hw-road-manager-actions" role="group" aria-label="จัดการตอนควบคุม">
       <button type="button" class="btn" data-hw-manager-existing="add">เพิ่มตอนควบคุม</button>
       <button type="button" class="btn" data-hw-manager-existing="edit" disabled>แก้ไขตอนควบคุม</button>
       <button type="button" class="btn" data-hw-manager-existing="active" disabled>ปิดใช้งานตอนควบคุม</button>

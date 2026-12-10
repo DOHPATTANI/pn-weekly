@@ -1369,7 +1369,10 @@ function bindHighwayRoadManager(){
  });
  dialog.querySelector('[data-hw-manager-close]').onclick=()=>dialog.close();
  for(const button of dialog.querySelectorAll('[data-hw-manager-existing]'))button.onclick=()=>{
-  if(PN_ROADNET_READ_ONLY||highwayState.isSyntheticFallback)return;
+  if(!canManageHighwayRoadManager({readOnly:PN_ROADNET_READ_ONLY,ownerAuthorized:Boolean(pnDeviceToken()),synthetic:highwayState.isSyntheticFallback})){
+   toast(highwayState.isSyntheticFallback?'ยังไม่สามารถโหลดตอนควบคุมจากทะเบียนจริงได้':PN_ROADNET_READ_ONLY_NOTICE,true);
+   return;
+  }
   const action=button.dataset.hwManagerExisting,current=section();
   if(action!=='add'&&!current)return;
   openExisting=action==='add'?()=>openHighwaySectionDialog()
