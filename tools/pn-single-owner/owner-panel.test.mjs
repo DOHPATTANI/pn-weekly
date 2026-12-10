@@ -14,7 +14,7 @@ test('owner panel requests mailbox verification and keeps one signed-in state',a
  const session={async status(){return owner;},async requestSignIn(email){requests.push(email);},async signOut(){owner=false;}};
  const m=mountPnOwnerPanel({root,session,watchAuth(fn){subscription=fn;return()=>{unsubscribed=true;};},onOwnerState:s=>states.push(s)});
  await m.refresh();
- const [panel]=root.children,[form,group,signOut,status]=panel.children;
+ const [panel]=root.children,[form,signOut,status,group]=panel.children;
  assert.equal(group.children[0].children[0].disabled,true);
  assert.equal(form.hidden,false);assert.equal(signOut.hidden,true);
  const [label]=form.children,[input]=label.children;
@@ -40,11 +40,11 @@ test('Google stays disabled until verified; pending avoids overwriting PKCE; fai
   async requestSignIn(){calls.push('email');},
  };
  mountPnOwnerPanel({root,session,watchAuth(){},callback:true});
- const [panel]=root.children,[form,group,,status]=panel.children,[google,hint]=group.children[0].children,[facebook]=group.children[1].children,[line,lineHint]=group.children[2].children,[label,send]=form.children;
- assert.equal(line.disabled,true);assert.equal(line.handlers.click,undefined);assert.match(lineHint.textContent,/LINE ยังไม่พร้อม/);
+ const [panel]=root.children,[form,,status,group]=panel.children,[google,hint]=group.children[0].children,[facebook]=group.children[1].children,[line,lineHint]=group.children[2].children,[label,send]=form.children;
+ assert.equal(line.disabled,true);await line.handlers.click();assert.deepEqual(calls,[]);assert.match(lineHint.textContent,/LINE ยังไม่พร้อม/);
  assert.equal(google.disabled,true);assert.equal(send.disabled,false);
  await google.handlers.click();assert.deepEqual(calls,[]);
- probeResult({google:true,facebook:false,line:true});await new Promise(resolve=>setTimeout(resolve,0));
+ probeResult({google:true,facebook:false,line:false});await new Promise(resolve=>setTimeout(resolve,0));
  assert.equal(google.disabled,false);assert.equal(hint.hidden,true);
  assert.equal(facebook.disabled,true);assert.equal(line.disabled,true);
  assert.match(status.textContent,/ยังยืนยันบัญชีเจ้าของไม่ได้/);

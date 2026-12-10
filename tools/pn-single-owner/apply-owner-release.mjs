@@ -19,15 +19,21 @@ function replaceRange(text,start,end,replacement){
  return text.slice(0,from)+replacement+text.slice(to);
 }
 
-export function wireOwnerRelease(app,profile){
+export function wireOwnerRelease(app,profile,{verifiedLineProvider=null}={}){
+ if(verifiedLineProvider!==null&&verifiedLineProvider!=='custom:line')throw Error('Unverified PN LINE provider');
  if(!['panel','core','bridge'].includes(profile))throw Error('Unknown PN owner release profile');
  const prefix=`import {startPnOwnerRuntime} from './_site-owner/owner-runtime.mjs';
 import {isPnCanonicalOwnerWrite} from './_site-owner/owner-transport.mjs';
 const PN_SITE_OWNER_RELEASE_PROFILE = "${profile}";
+const PN_SITE_OWNER_VERIFIED_LINE_PROVIDER = ${JSON.stringify(verifiedLineProvider)};
 let pnSiteOwnerReleaseRuntime, pnSiteOwnerReleaseSelected=false;
 const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSiteOwnerReleaseRuntime?.active===true;
 `;
  const ready='await synchronizeReport();render();if(navigator.onLine&&outbox.length)';
+ app=once(app,"$('#sidebar-profile-btn')?.addEventListener('click',outboxDialog);",`document.getElementById('pn-site-owner-system')?.addEventListener('click',()=>{
+ const chooser=document.getElementById('pn-site-owner-box');
+ if(chooser?.open){chooser.addEventListener('close',outboxDialog,{once:true});chooser.close();}else outboxDialog();
+});`);
  app=once(app,ready,`await synchronizeReport();
  const ownerHost=document.getElementById('pn-site-owner-release');
  if(ownerHost){
@@ -36,7 +42,8 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
    if(!current)throw Error('Unexpected PN project');
    pnSiteOwnerReleaseRuntime=startPnOwnerRuntime({
     enabled:true,projectUrl:current.url,projectKey:current.key,root:ownerHost,storage:sessionStorage,
-    loginTrigger:document.getElementById('pn-site-owner-trigger'),loginDialog:document.getElementById('pn-site-owner-box'),
+    loginTrigger:document.getElementById('sidebar-profile-btn'),loginDialog:document.getElementById('pn-site-owner-box'),
+    verifiedLineProvider:PN_SITE_OWNER_VERIFIED_LINE_PROVIDER,
     createClient:globalThis.supabase?.createClient,
     legacyRequest(){throw Error('ไม่รองรับคำสั่งนี้ในโหมดเจ้าของ');},
     onOwnerState(active){
@@ -90,7 +97,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
  return prefix+app;
 }
 
-export async function applyOwnerRelease({buildPath,profile,sdkPath}){
+export async function applyOwnerRelease({buildPath,profile,sdkPath,verifiedLineProvider=null}){
  if(!profile||profile==='off')return false;
  if(!['panel','core','bridge'].includes(profile)||!sdkPath)throw Error('Invalid PN owner release selection or missing pinned SDK');
  const target=await realpath(buildPath);
@@ -99,17 +106,19 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath}){
  const appPath=join(target,'app.js'),index=join(target,'index.html');
  const original=await readFile(index,'utf8');
  if(original.includes(component))throw Error('PN owner profile already applied');
- const app=wireOwnerRelease(await readFile(appPath,'utf8'),profile);
+ const app=wireOwnerRelease(await readFile(appPath,'utf8'),profile,{verifiedLineProvider});
  const hash=createHash('sha256').update(app).digest('hex').slice(0,16);
- const profileButton='<button type="button" class="profile-button" id="sidebar-profile-btn"';
- const loginButton='<button type="button" class="profile-button" id="pn-site-owner-trigger" aria-label="เข้าสู่ระบบ" aria-haspopup="dialog" aria-controls="pn-site-owner-box" aria-expanded="false" disabled><span class="profile-avatar" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="sidebar-label profile-text" data-pn-owner-trigger-label>เข้าสู่ระบบ</span></button>';
- const loginDialog='<dialog id="pn-site-owner-box" aria-labelledby="pn-site-owner-title"><div class="dialog-head"><h2 id="pn-site-owner-title">เข้าสู่ระบบ</h2><button type="button" data-pn-owner-dialog-close aria-label="ปิด" autofocus>×</button></div><div class="dialog-body"><div id="pn-site-owner-release"></div></div></dialog>';
+ const profileButton='<button type="button" class="profile-button" id="sidebar-profile-btn" aria-label="ข้อมูลการเชื่อมต่อและระบบ">';
+ const loginButton='<button type="button" class="profile-button" id="sidebar-profile-btn" aria-label="เข้าสู่ระบบ" aria-haspopup="dialog" aria-controls="pn-site-owner-box" aria-expanded="false" disabled>';
+ const loginDialog='<dialog id="pn-site-owner-box" aria-labelledby="pn-site-owner-title"><div class="dialog-head"><h2 id="pn-site-owner-title">เข้าสู่ระบบ</h2><button type="button" data-pn-owner-dialog-close aria-label="ปิด" autofocus>×</button></div><div class="dialog-body"><div id="pn-site-owner-release"></div><div class="dialog-actions"><button type="button" class="btn" id="pn-site-owner-system">ข้อมูลการเชื่อมต่อและงานรอส่ง</button></div></div></dialog>';
  let html=once(original,marker,component+loginDialog+marker);
- html=once(html,profileButton,loginButton+profileButton);
+ html=once(html,profileButton,loginButton);
+ html=once(html,'<span class="sidebar-label profile-text"><strong id="sidebar-connection-state"','<span class="sidebar-label profile-text"><strong data-pn-owner-trigger-label>เข้าสู่ระบบ</strong><strong id="sidebar-connection-state"');
  // The shared mobile layout hides generic selection/management cells. Keep
  // the existing authorized registry actions visible without changing other tables.
  const mobileOwnerStyle=profile!=='panel'?'<style>@media screen and (max-width:640px){html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records>tbody>tr>td.management-column:has(.row-actions){display:flex!important;justify-content:flex-end;grid-column:1/-1}html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records .row-actions>.btn{min-height:44px}}</style>':'';
- html=once(html,'</head>',mobileOwnerStyle+'<script src="./_site-owner/supabase-pinned.js"></script></head>');
+ const chooserStyle='<style>#pn-site-owner-box{width:min(540px,calc(100vw - 24px));max-height:90dvh;background:var(--bg-elevated,#fff);color:var(--text-primary,#213b37);border-color:var(--border,#e6ece8)}#pn-site-owner-release form{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-block:0 14px}#pn-site-owner-release form label{display:grid;gap:4px;flex:1 1 240px}#pn-site-owner-release input{width:100%;min-width:0;font-size:16px}#pn-site-owner-box button{min-height:44px}#pn-site-owner-box [data-pn-owner-dialog-close]{min-width:44px}#pn-site-owner-box .hint{color:var(--text-secondary,#4a635b)}#pn-site-owner-box .hint:empty{display:none}</style>';
+ html=once(html,'</head>',mobileOwnerStyle+chooserStyle+'<script src="./_site-owner/supabase-pinned.js"></script></head>');
  if([...html.matchAll(/src="app\.js\?v=[^"]+"/g)].length!==1)throw Error('Unexpected PN app reference');
  html=html.replace(/src="app\.js\?v=[^"]+"/,()=>`src="app.js?v=${hash}"`);
  const assets=join(target,'_site-owner');
@@ -121,5 +130,5 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath}){
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  const [buildPath,profile,sdkPath]=process.argv.slice(2);
- if(await applyOwnerRelease({buildPath,profile,sdkPath}))console.log('PN owner release profile built: '+profile);
+ if(await applyOwnerRelease({buildPath,profile,sdkPath,verifiedLineProvider:process.env.PN_OWNER_VERIFIED_LINE_PROVIDER||null}))console.log('PN owner release profile built: '+profile);
 }

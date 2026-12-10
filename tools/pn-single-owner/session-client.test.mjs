@@ -44,12 +44,12 @@ test('Google and Facebook use the existing client, exact redirect and a fresh no
   async signInWithOtp(value){calls.push(value);return {};},
   async getSession(){return {data:{session:{access_token:'fixture-non-owner'}}};},
  },async rpc(name){assert.equal(name,'pn2_site_owner_access');return {data:false};}}});
- assert.deepEqual(await owner.availableProviders(),{google:false,facebook:false});
+ assert.deepEqual(await owner.availableProviders(),{google:false,facebook:false,line:false});
  await assert.rejects(()=>owner.requestOAuthSignIn('google'),/ยังไม่เปิด/);
  await assert.rejects(()=>owner.requestOAuthSignIn('custom:line'),/ยังไม่เปิด/);
  await assert.rejects(()=>owner.requestOAuthSignIn('line'),/ยังไม่เปิด/);
  assert.equal(calls.length,0);
- available=true;assert.deepEqual(await owner.availableProviders(),{google:true,facebook:true});
+ available=true;assert.deepEqual(await owner.availableProviders(),{google:true,facebook:true,line:false});
  await owner.requestOAuthSignIn('google');
  await owner.requestOAuthSignIn('facebook');
  assert.deepEqual(calls[1],{provider:'facebook',options:{redirectTo}});
@@ -60,4 +60,17 @@ test('Google and Facebook use the existing client, exact redirect and a fresh no
  assert.equal(calls.length,3,'the disabled provider must not start OAuth');
  await owner.requestSignIn('owner@example.invalid');
  assert.deepEqual(calls.at(-1),{email:'owner@example.invalid',options:{shouldCreateUser:false,emailRedirectTo:redirectTo}});
+});
+
+test('LINE uses only the explicitly qualified fixed custom provider and same PKCE client',async ()=>{
+ const calls=[];let available=true;
+ const client={auth:{async signInWithOAuth(value){calls.push(value);return {data:{url:'https://example.invalid/auth'}};}},rpc(){}};
+ const adapter=verifiedLineProvider=>createPnOwnerSession({client,redirectTo,verifiedLineProvider,checkOAuthProviders:async()=>({line:available})});
+ await assert.rejects(()=>adapter(null).requestOAuthSignIn('line'),/ยังไม่เปิด/);
+ await assert.rejects(()=>adapter('custom:not-line').requestOAuthSignIn('line'),/ยังไม่เปิด/);
+ await assert.rejects(()=>adapter('custom:line').requestOAuthSignIn('custom:line'),/ยังไม่เปิด/);
+ await adapter('custom:line').requestOAuthSignIn('line');
+ assert.deepEqual(calls,[{provider:'custom:line',options:{redirectTo}}]);
+ available=false;await assert.rejects(()=>adapter('custom:line').requestOAuthSignIn('line'),/ยังไม่เปิด/);
+ assert.equal(calls.length,1);
 });

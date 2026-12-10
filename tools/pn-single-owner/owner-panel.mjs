@@ -37,13 +37,13 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
   hint.className='hint';hint.id='pn-owner-'+id+'-availability';button.setAttribute('aria-describedby',hint.id);
   row.append(button,hint);choiceGroup.append(row);return{id,name,button,hint};
  });
- form.append(label,send);wrap.append(form,choiceGroup,signOut,status);root.append(wrap);
+ form.append(label,send);wrap.append(form,signOut,status,choiceGroup);root.append(wrap);
  let disposed=false,serial=0,allowed=false,busy='',available={},capabilityChecked=false,redirectTimer;
  const syncControls=()=>{
   form.hidden=allowed;choiceGroup.hidden=allowed;signOut.hidden=!allowed;
   send.disabled=Boolean(busy);
   for(const {id,name,button,hint} of socialOptions){
-   const enabled=id!=='line'&&available[id]===true;
+   const enabled=available[id]===true;
    button.disabled=Boolean(busy)||!enabled;
    button.setAttribute('aria-busy',String(busy===id));
    hint.hidden=enabled;
@@ -67,7 +67,7 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
   onOwnerState(allowed);
  }
  const unsubscribe=watchAuth(()=>{setTimeout(()=>{if(!disposed)void refresh();},0);});
- for(const {id,name,button} of socialOptions.filter(o=>o.id!=='line'))button.addEventListener('click',async ()=>{
+ for(const {id,name,button} of socialOptions)button.addEventListener('click',async ()=>{
   if(disposed||allowed||busy||available[id]!==true)return;
   busy=id;syncControls();status.textContent='กำลังเปิด '+name+' เพื่อเลือกบัญชีเจ้าของ…';
   try{await session.requestOAuthSignIn(id);if(!disposed)redirectTimer=setTimeout(recoverOAuth,10000);}
@@ -88,7 +88,7 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
   finally{if(!disposed)signOut.disabled=false;}
  });
  function recoverOAuth(){
-  if(disposed||!['google','facebook'].includes(busy))return;
+  if(disposed||!['google','facebook','line'].includes(busy))return;
   clearTimeout(redirectTimer);busy='';available={};capabilityChecked=false;
   status.textContent='ยังไม่ได้ยืนยันบัญชี ลองใหม่หรือใช้ลิงก์ยืนยันทางอีเมล';syncControls();void refreshProviders();
  }

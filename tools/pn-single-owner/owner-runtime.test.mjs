@@ -57,13 +57,13 @@ test('one native session routes original writers and ledger review, but off mode
 });
 
 test('public settings gate each built-in provider independently and require signup disabled',async ()=>{
- const disabled={google:false,facebook:false};
+ const disabled={google:false,facebook:false,line:false};
  for(const [body,expected] of [
-  [{external:{google:true,facebook:false},disable_signup:true},{google:true,facebook:false}],
-  [{external:{google:false,facebook:true},disable_signup:true},{google:false,facebook:true}],
-  [{external:{google:true,facebook:true},disable_signup:true},{google:true,facebook:true}],
-  [{external:{google:true,facebook:true},disable_signup:false},disabled],
-  [{external:{google:true,facebook:true}},disabled],
+  [{external:{google:true,facebook:false,line:false},disable_signup:true},{google:true,facebook:false,line:false}],
+  [{external:{google:false,facebook:true,line:false},disable_signup:true},{google:false,facebook:true,line:false}],
+  [{external:{google:true,facebook:true,line:false},disable_signup:true},{google:true,facebook:true,line:false}],
+  [{external:{google:true,facebook:true,line:false},disable_signup:false},disabled],
+  [{external:{google:true,facebook:true,line:false}},disabled],
   [{external:{google:'true','custom:line':true},disable_signup:true},disabled],
   [null,disabled],
  ]){
@@ -98,5 +98,17 @@ test('signed-out and signed-in non-owner cannot write after Google is offered',a
   await assert.rejects(()=>active.ledgerRequest('review',{}),/ยืนยันสิทธิ์/);
   assert.deepEqual(calls,token?['pn2_site_owner_access']:[]);
   active.dispose();
+ }
+});
+
+test('certified custom LINE plus live no-signup stays fail closed on contradictory provider state',async ()=>{
+ for(const [flag,settings,expected] of [
+  ['custom:line',{external:{},disable_signup:true},true],
+  ['custom:line',{external:{'custom:line':false},disable_signup:true},false],
+  ['custom:line',{external:{},disable_signup:false},false],
+  [null,{external:{'custom:line':true},disable_signup:true},false],
+ ]){
+  const status=await verifyPnOAuthProviders({projectKey:'sb_publishable_fixture',verifiedLineProvider:flag,network:async()=>Response.json(settings)});
+  assert.equal(status.line,expected);
  }
 });

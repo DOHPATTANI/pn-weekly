@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
-import {readFile,realpath} from 'node:fs/promises';
+import {mkdir,readFile,realpath} from 'node:fs/promises';
 import {extname,resolve,sep} from 'node:path';
 import {chromium} from 'playwright';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
@@ -25,6 +25,9 @@ await new Promise((ok,fail)=>server.listen(0,'127.0.0.1',ok).once('error',fail))
 const url='http://127.0.0.1:'+server.address().port;
 const fixtureOrigin='https://iiuearxdsbilcpsfzhyp.supabase.co';
 const fixtureEmail='owner@example.invalid';
+const lineFixture=process.env.PN_TEST_VERIFIED_LINE==='1';
+const evidenceDir=process.env.PN_OWNER_SIGNIN_EVIDENCE_DIR;
+if(evidenceDir)await mkdir(evidenceDir,{recursive:true});
 const user={id:'10000000-0000-4000-8000-000000000001',email:fixtureEmail,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
 const part=object=>Buffer.from(JSON.stringify(object)).toString('base64url');
 const tokenFor=person=>part({alg:'HS256',typ:'JWT'})+'.'+part({sub:person.id,exp:Math.floor(Date.now()/1000)+3600,role:person.role})+'.fixture';
@@ -55,13 +58,13 @@ try{
     switch(at.pathname){
      case '/auth/v1/settings':
       assert.equal(req.method(),'GET');assert.equal(req.headers().authorization,undefined);
-      return respond({external:{google:socialEnabled,facebook:socialEnabled},disable_signup:true});
+      return respond({external:{google:socialEnabled,facebook:socialEnabled},disable_signup:socialEnabled});
      case '/auth/v1/authorize':
-      assert.equal(socialEnabled,true);const provider=at.searchParams.get('provider');assert(['google','facebook'].includes(provider));
+      assert.equal(socialEnabled,true);const provider=at.searchParams.get('provider');assert((lineFixture?['google','facebook','custom:line']:['google','facebook']).includes(provider));
       assert.equal(at.searchParams.get('redirect_to'),'https://dohpattani.github.io/pn-weekly/');
       assert.equal(at.searchParams.get('code_challenge_method'),'s256');
       challenge=at.searchParams.get('code_challenge');assert(challenge);
-      return route.fulfill({status:302,headers:{location:url+'/pn-weekly/?code='+provider+'-non-owner-fixture'}});
+      return route.fulfill({status:302,headers:{location:url+'/pn-weekly/?code='+encodeURIComponent(provider+'-non-owner-fixture')}});
      case '/auth/v1/otp':
       assert.equal(at.searchParams.get('redirect_to'),'https://dohpattani.github.io/pn-weekly/');
       assert.equal(body.email,fixtureEmail);
@@ -70,7 +73,7 @@ try{
       challenge=body.code_challenge;return respond({});
      case '/auth/v1/token':
       assert.equal(at.searchParams.get('grant_type'),'pkce');
-      assert(['release-fixture','google-non-owner-fixture','facebook-non-owner-fixture'].includes(body.auth_code));
+      assert(['release-fixture','google-non-owner-fixture','facebook-non-owner-fixture','custom:line-non-owner-fixture'].includes(body.auth_code));
       assert.equal(createHash('sha256').update(body.code_verifier).digest('base64url'),challenge);
       issued=true;
       const viaSocial=body.auth_code!=='release-fixture';
@@ -114,9 +117,10 @@ try{
    await page.goto(url+'/pn-weekly/highways');
    const owner=page.locator('#pn-site-owner-release');
    const loginDialog=page.getByRole('dialog',{name:/เข้าสู่ระบบ|บัญชีเจ้าของ/});
-   const sidebarLogin=page.locator('#pn-site-owner-trigger');
+   const sidebarLogin=page.locator('#sidebar-profile-btn');
    const openLogin=async()=>{
     if(await loginDialog.isVisible())return;
+    await page.waitForFunction(()=>document.querySelector('#sidebar-profile-btn')?.disabled===false);
     if(viewport.width<500&&!await page.locator('#app-sidebar').evaluate(el=>el.classList.contains('open')))await page.locator('#mobile-menu').click();
     if(viewport.width<500)await sidebarLogin.click();else await sidebarLogin.press('Enter');
     await loginDialog.waitFor();
@@ -135,9 +139,15 @@ try{
    await page.keyboard.press('Tab');
    assert.equal(await loginDialog.evaluate(el=>el.contains(document.activeElement)),true);
    await page.keyboard.press('Escape');await loginDialog.waitFor({state:'hidden'});
-   await page.waitForFunction(()=>document.activeElement?.id==='pn-site-owner-trigger');
+   await page.waitForFunction(()=>document.activeElement?.id==='sidebar-profile-btn');
    socialEnabled=true;await page.reload();await openLogin();
-   for(const [provider,button] of [['google',google],['facebook',facebook]]){
+   assert.equal(await sidebarLogin.count(),1);
+   const providers=[['google',google],['facebook',facebook]];
+   if(lineFixture)providers.push(['custom:line',line]);
+   else assert.equal(await line.isEnabled(),false);
+   await page.waitForFunction(expectLine=>{const box=document.getElementById('pn-site-owner-box');const choices=[...box.querySelectorAll('[role=group] button')];return choices.length===3&&!choices[0].disabled&&!choices[1].disabled&&(choices[2].disabled!==expectLine);},lineFixture);
+   if(evidenceDir)await page.screenshot({path:resolve(evidenceDir,'login-'+(lineFixture?'verified-channel-fixture':'unverified-line-fixture')+'-'+viewport.width+'.png')});
+   for(const [provider,button] of providers){
     const tokenExchange=page.waitForResponse(resp=>resp.url().includes('/auth/v1/token')&&resp.request().postDataJSON()?.auth_code===provider+'-non-owner-fixture');
     const observedNonOwner=page.waitForResponse(resp=>resp.url().endsWith('/rest/v1/rpc/pn2_site_owner_access')&&resp.request().headers().authorization==='Bearer '+nonOwnerToken);
     await button.click();assert.equal((await tokenExchange).ok(),true);assert.equal(await (await observedNonOwner).json(),false);
