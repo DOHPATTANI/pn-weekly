@@ -550,6 +550,7 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  await nav('reports');await p.locator('.archive-table tbody tr[data-select-id]').first().waitFor();
  const archiveRow=p.locator('.archive-table tbody tr[data-select-id]').nth(1),reportId=await archiveRow.getAttribute('data-select-id'),archiveBefore=await full(),callsBefore=calls.length;
  const archivePreview=archiveRow.getByRole('button',{name:'ดูตัวอย่างรายงาน',exact:true});
+ await archivePreview.scrollIntoViewIfNeeded();await p.screenshot({path:'work/master/ux-report-archive-'+width+'.png'});
  if(width<=640)await archivePreview.tap();else await archivePreview.press('Enter');
  await p.getByRole('heading',{name:'ตัวอย่างรายงานผู้บริหาร',exact:true}).waitFor();
  assert(new URL(p.url()).pathname.endsWith('/reports'));
@@ -559,11 +560,11 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  assert((await p.locator('.report-preview').innerText()).includes(A.fmt(expectedReport.end)));
  assert.deepEqual((await full()).reports,archiveBefore.reports);
  assert(!calls.slice(callsBefore).some(x=>/pn2_(import_changes|patch_workspace|save_entry|amend_report_delta)/.test(x)));
- await checkSurface('archive preview');
+ await checkSurface('archive preview');await p.screenshot({path:'work/master/ux-report-preview-'+width+'.png'});
  await p.locator('#modal .dialog-head button').click();
  await archiveRow.getByRole('button',{name:'เปิดข้อมูลรายสัปดาห์',exact:true}).click();await p.waitForURL('**/weekly');
  await nav('projects');const visibleRegistryView=p.locator('.registry-table button.btn[data-registry-view]').first();
- await visibleRegistryView.waitFor();if(width<=640)await visibleRegistryView.tap();else await visibleRegistryView.press('Enter');
+ await visibleRegistryView.waitFor();await visibleRegistryView.scrollIntoViewIfNeeded();await p.screenshot({path:'work/master/ux-registry-view-'+width+'.png'});if(width<=640)await visibleRegistryView.tap();else await visibleRegistryView.press('Enter');
  await p.getByRole('heading',{name:'รายละเอียดสัญญา',exact:true}).waitFor();
  await p.locator('#modal .dialog-head button').click();
  await checkSurface('registry visible view action');await nav('catalog');
