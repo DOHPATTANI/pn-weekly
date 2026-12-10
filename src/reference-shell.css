@@ -3398,3 +3398,37 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   overflow-wrap: anywhere;
  }
 }
+
+/* Align compact table actions with the right edge without moving search or selection handlers. */
+#app.highways-ui .table-density:has(>label>select[data-table-size]){
+ justify-content:flex-end!important;align-items:center!important;
+}
+#app.highways-ui .table-density:has(>label>select[data-table-size])>.filter-toggle{
+ margin-inline-end:auto!important;
+}
+#app.highways-ui .table-density>label:has(>select[data-table-size]){
+ margin-inline-start:0!important;justify-content:flex-end;
+}
+@media screen and (max-width:850px){
+ #app.highways-ui .table-density:has(>label>select[data-table-size]){
+  display:grid!important;grid-template-columns:minmax(0,1fr) max-content max-content;
+ }
+ #app.highways-ui .table-density:has(>label>select[data-table-size])>:is(.search-field,input.search,.weekly-control-tools,.selection-toolbar.is-selecting,.filter-toggle){
+  grid-column:1/-1;
+ }
+ #app.highways-ui .table-density:has(>label>select[data-table-size])>.selection-toolbar:not(.is-selecting){
+  grid-column:2;justify-self:end;
+ }
+ #app.highways-ui .table-density>label:has(>select[data-table-size]){
+  grid-column:3;justify-self:end;
+ }
+}
+#app.highways-ui .table-density>label>select[data-table-size]{
+ box-sizing:border-box;min-inline-size:3.75rem;
+ padding-inline:8px!important;text-align:center;text-align-last:center;
+}
+@media screen and (min-width:375px) and (max-width:850px){
+ #app.highways-ui .table-density:has(>label>select[data-table-size])>.filter-toggle{
+  grid-column:1;justify-self:start;
+ }
+}
