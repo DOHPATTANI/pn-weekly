@@ -29,6 +29,15 @@ jobs:
           sha256sum dist/index.html dist/app.js > "$sdk/original"
           node tools/pn-single-owner/prepare-preview.mjs dist "$sdk/site" "$PN_OWNER_SDK_FILE"
           sha256sum -c "$sdk/original"
+          for profile in panel bridge; do
+            cp -a dist "$sdk/$profile"
+            node tools/pn-single-owner/apply-owner-release.mjs "$sdk/$profile" "$profile" "$PN_OWNER_SDK_FILE"
+            node --check "$sdk/$profile/app.js"
+            grep -Fq "const PN_SITE_OWNER_RELEASE_PROFILE = \"$profile\";" "$sdk/$profile/app.js"
+            ! grep -Fq 'owner-pkce-preview-bridge' "$sdk/$profile/app.js"
+            test -s "$sdk/$profile/_site-owner/supabase-pinned.js"
+          done
+          sha256sum -c "$sdk/original"
           npx playwright install --with-deps chromium
           node tools/pn-single-owner/preview-owner-browser.mjs "$sdk/site"
 
