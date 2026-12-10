@@ -51,6 +51,10 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
    ['async function pnDeviceSaveRegistry(kind,value){','async function pnDeviceSaveRegistry(kind,value){\n if(pnSiteOwnerReleaseSelected){\n  if(!navigator.onLine)throw Error(\'ยังไม่ได้บันทึกลงฐานข้อมูล กรุณาเชื่อมต่ออินเทอร์เน็ต\');\n  return pnSiteOwnerReleaseRuntime.registryRequest(kind,value);\n }'],
    ['canOwnerEditHighwaySegments:Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:Boolean(pnDeviceToken())',`canOwnerEditHighwaySegments:${profile==='bridge'?'pnSiteOwnerReleaseActive()||':''}Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:pnSiteOwnerReleaseActive()||Boolean(pnDeviceToken())`],
   ];
+  // Match the new restricted road-manager click guard to the registry render context.
+  const managerOwnerGuard='ownerAuthorized:Boolean(pnDeviceToken()),synthetic:highwayState.isSyntheticFallback';
+  app=once(app,managerOwnerGuard,
+   'ownerAuthorized:pnSiteOwnerReleaseActive()||Boolean(pnDeviceToken()),synthetic:highwayState.isSyntheticFallback');
   if(profile==='bridge')seams.push(
    ['async function pnOwnerCsvRequest(action,payload){','async function pnOwnerCsvRequest(action,payload){\n if(pnSiteOwnerReleaseSelected)return pnSiteOwnerReleaseRuntime.ledgerRequest(action,payload);'],
    ['return pnCurrentOwnerToken()?`<span data-hw-owner-csv-slot','return (pnSiteOwnerReleaseActive()||pnCurrentOwnerToken())?`<span data-hw-owner-csv-slot'],
