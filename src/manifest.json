@@ -35,9 +35,9 @@
     "src/pavement-roadnet-form.js",
     "src/ledger-review.js",
     "src/pavement-roadnet-dialog.js",
+    "src/compact-filter-layout.js",
     "src/owner-device.js",
     "src/owner-device-client.js",
-    "src/compact-filter-layout.js",
     "src/operations.js",
     "src/registry-dialogs.js"
   ],
