@@ -134,6 +134,8 @@ table[data-selection-key]:not(.selection-active)>thead>tr>th:first-child,table[d
 #modal .dialog-body>.table-scroll{max-width:100%}
 .archive-table .amended-indicator{font-size:11px;margin:2px 0 0}
 .archive-table .archive-open{text-align:end}
+.archive-table .archive-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-2,8px)}
+@media(max-width:700px){.archive-table .archive-open{grid-column:1/-1!important;grid-row:4!important}.archive-table .archive-actions{justify-content:flex-start}}
 .archive-table .mobile-unit{display:inline}
 .page-heading>.actions:empty{display:none}
 @media(max-width:700px){

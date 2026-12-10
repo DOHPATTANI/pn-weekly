@@ -1,5 +1,11 @@
 # Decision log
 
+## 2026-12-10 — Separate report preview from weekly work
+
+- Live UX audit: the archive's “ดูรายงาน” redirected to weekly work. The archive now directly previews the exact stored week and gives weekly work its own labeled button. The preview uses existing scoped reads and skips automatic membership writes; official PDF/XLSX renderers and normal weekly synchronization are unchanged.
+- Contract registry: provide a visible view action in the always-visible contract number cell on both pointer and touch. Existing edit/delete handlers remain in management mode and the contract dossier; no change to write authorization.
+- Regression coverage: isolated browser QA checks archive URL, exact report date, print/Excel actions, lack of report mutations, weekly navigation, and opening contract detail by touch/keyboard. CI and visual review are required before release.
+
 ## 2026-12-08 — Sync Highway Registry (`doh_highway_*`) as Single Source of Truth for Catalog `ทางหลวงและตอนควบคุม`
 
 **Context**
