@@ -888,7 +888,7 @@ PN_PAGES.highways = ctx => {
         <th>ปีสำรวจ</th>
         <th>ฝั่ง / ช่อง</th>
         <th>ชนิดผิวทาง</th>
-        <th>ช่วง กม. (กว้าง)</th>
+        <th>ช่วง กม.</th>
         <th>แนวเส้น</th>
        </tr>
       </thead>
@@ -908,7 +908,7 @@ PN_PAGES.highways = ctx => {
          <td class="tabular-nums hw-pav-year"><strong class="hw-pav-year-badge"><span>ปีสำรวจ </span>${seg.surveyYear ? hwEsc(seg.surveyYear) : 'ไม่ระบุ'}</strong></td>
          <td class="hw-pav-lanes">${hwEsc(seg.sideLabel)}<div class="sub">${hwEsc(laneInfo)}${roadInfo ? ` · ${hwEsc(roadInfo)}` : ''}</div></td>
          <td class="hw-pav-surface"><span class="hw-surface-pill is-${hwEsc(seg.surfaceTone)}">${hwEsc(seg.surfaceType || 'ไม่ระบุ')}</span><div class="sub hw-pav-location">${hwEsc(area || 'ไม่ระบุพื้นที่')}</div></td>
-         <td class="tabular-nums hw-pav-chain"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม. · กว้าง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : 'ไม่ระบุ'}</div></td>
+         <td class="tabular-nums hw-pav-chain"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">ระยะทาง ${hwEsc(seg.lengthKm.toFixed(3))} กม.</div><div class="sub">ความกว้างผิวทาง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : 'ไม่ระบุ'}</div></td>
          <td class="hw-pav-commands">
           <div class="hw-cell-stack">
            <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>

@@ -74,6 +74,8 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await expect(summary.locator('[data-row-details]')).toHaveCount(0);
  await expect(summary).toContainText('ต.บางเขา · อ.หนองจิก · จ.ปัตตานี');
  await expect(summary).toContainText('89+919');
+ await expect(summary.locator('.hw-pav-chain')).toContainText('ระยะทาง 0.081 กม.');
+ await expect(summary.locator('.hw-pav-chain')).toContainText('ความกว้างผิวทาง 7 ม.');
  const summaryOverflow=await summary.evaluate(el=>el.scrollWidth-el.clientWidth);
  expect(summaryOverflow).toBeLessThanOrEqual(2);
  await expect(page.locator('[data-pn-owner-edit-pavement],[data-pn-owner-remove-pavement]')).toHaveCount(0);
@@ -81,7 +83,7 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await expect(page.getByRole('dialog').getByRole('heading',{name:/0042 0201 ตอน นาจวก–ดอนยาง$/})).toBeVisible();
  const detail=page.locator('#pn-pavement-detail');
  const actions=detail.locator('.actions').first();
- await expect(actions).toHaveCSS('justify-content','flex-end');
+ await expect(actions).toHaveCSS('justify-content',/^(flex|flow)-end$/);
  const rightGap=await actions.evaluate(group=>group.getBoundingClientRect().right-group.lastElementChild!.getBoundingClientRect().right);
  expect(Math.abs(rightGap)).toBeLessThanOrEqual(2);
  await detail.getByRole('button',{name:'ปิด',exact:true}).click();
@@ -112,6 +114,9 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await form.getByLabel('ตอนควบคุม').selectOption('ss');
  await form.getByLabel('กม. เริ่มต้น').fill('70+100');
  await form.getByLabel('กม. สิ้นสุด').fill('70+181');
+ await expect(form.getByLabel('กม. เริ่มต้น')).toHaveAccessibleDescription('กรอกหลัก กม. เช่น 69+759 (กม. 69 และ 759 เมตร)');
+ await expect(form.getByLabel('กม. สิ้นสุด')).toHaveAccessibleDescription('กรอกหลัก กม. เช่น 69+759 (กม. 69 และ 759 เมตร)');
+ await expect(form.locator('#pn-pav-km-format')).toBeVisible();
  await form.getByLabel('ปีสำรวจ').fill('2569');
  await form.getByLabel('ช่องซ้าย',{exact:true}).selectOption({label:'2'});
  await form.getByLabel('ช่องขวา',{exact:true}).selectOption({label:'2'});
@@ -163,7 +168,7 @@ test('pavement details are read-only and the owner can review native add/edit wi
  await expect(form).toBeHidden();expect(commits).toEqual([{reviewToken:'fixture-review'}]);
  const created=page.locator('[data-hw-select-pavement="pav-created"]');
  await expect(created).toContainText('70+100 – 70+181');
- await expect(summary).toContainText('กว้าง 7 ม.');
+ await expect(summary).toContainText('ความกว้างผิวทาง 7 ม.');
  await created.getByRole('button',{name:'แก้ไข',exact:true}).click();
  await expect(form.getByLabel('กม. เริ่มต้น')).toHaveValue('70+100');
  await expect(form.getByLabel('หมายเหตุ',{exact:true})).toHaveValue('ทดสอบเพิ่มผ่านฟอร์ม');
@@ -179,7 +184,7 @@ test('pavement details are read-only and the owner can review native add/edit wi
  expect(commits).toEqual([{reviewToken:'fixture-review'}]);
  await form.locator('[data-hw-action="confirm-csv-review"]').click();
  await expect(form).toBeHidden();
- await expect(created).toContainText('กว้าง 8 ม.');
+ await expect(created).toContainText('ความกว้างผิวทาง 8 ม.');
  expect(pavementReads).toBeGreaterThan(readsBeforeEdit);
  await created.getByRole('button',{name:'ลบ',exact:true}).click();
  await expect(detail.getByRole('button',{name:'แก้ไข',exact:true})).toBeVisible();
@@ -188,13 +193,13 @@ test('pavement details are read-only and the owner can review native add/edit wi
  expect(commits).toEqual([{reviewToken:'fixture-review'},{reviewToken:'fixture-edit'}]);
  await detail.getByRole('button',{name:'ยกเลิกการลบ',exact:true}).click();
  expect(commits).toEqual([{reviewToken:'fixture-review'},{reviewToken:'fixture-edit'}]);
- await expect(created).toContainText('กว้าง 8 ม.');
+ await expect(created).toContainText('ความกว้างผิวทาง 8 ม.');
  await expect(detail.getByRole('button',{name:'ยืนยันลบออกจากบัญชี',exact:true})).toHaveCount(0);
  await detail.getByRole('button',{name:'ลบ',exact:true}).click();
  await detail.getByRole('button',{name:'ยืนยันลบออกจากบัญชี',exact:true}).click();
  await expect(detail).toBeHidden();
  await expect(created).toHaveCount(0);
- await expect(summary).toContainText('กว้าง 7 ม.');
+ await expect(summary).toContainText('ความกว้างผิวทาง 7 ม.');
  expect(commits).toEqual([{reviewToken:'fixture-review'},{reviewToken:'fixture-edit'},{reviewToken:'fixture-archive'}]);
 
  expect(errors).toEqual([]);

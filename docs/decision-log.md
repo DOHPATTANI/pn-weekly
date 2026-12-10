@@ -569,3 +569,11 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 - ตารางนี้เป็นข้อมูลอ่านอย่างเดียว ไม่ใช้ตัวขยายความกว้างตามเนื้อหาของตารางปฏิบัติงาน จึงให้สถานะและปุ่มเฉพาะรายการมาก่อน และย่อข้อความค่าเดิม/ค่าปัจจุบันในตาราง
 - ใช้หน้าต่างรายละเอียดเดิมสำหรับค่าเต็ม แยกหัวข้อก่อน/หลัง ดึงรายละเอียดจากคำสั่งอ่านเดิมเฉพาะเมื่อเซิร์ฟเวอร์ส่งข้อมูลย่อ ไม่เปลี่ยนสิทธิ์ การค้นหา การส่งออก หรือการจัดเก็บข้อมูล
 - หากต้องย้อน ให้ย้อนชุดแก้นี้และสร้างไฟล์จากต้นฉบับอีกครั้ง ไม่ต้องแก้ฐานข้อมูล
+
+## 2026-12-10 — PN Weekly operational copy and connection panel
+
+**Context:** The live UX audit reproduced an Escape failure in the connection panel, an ambiguous contract end-date label, and a combined kilometer/width pavement header.
+
+**Decision:** Keep the shared dialog cancellation guard. Only idle top-level “งานรอส่งฐานข้อมูล” uses Escape to activate its own close button and return focus; busy retry, replacement confirmations, and all editor forms keep the existing behavior. The contract date remains `end` and finance labels/exports are untouched. Pavement separates period, length and width in the same cell and links persistent chainage guidance to both form inputs. No schema, access policy, action, CSS or persisted field changes.
+
+**Verification and rollback:** Browser regressions run on isolated fixtures (no real writes). Roll back by reverting this change and running `node tools.mjs source`; no data rollback is needed.
