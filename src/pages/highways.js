@@ -643,7 +643,7 @@ PN_PAGES.highways = ctx => {
   const name = tab === 'routes' ? 'ทะเบียนสายทาง' : 'ตอนควบคุม';
   const mapCollapsed = Boolean(hs[tab + 'MapCollapsed']);
   const mobilePane = !mapCollapsed && hs.mobilePane === 'map' ? 'map' : 'table';
-  const showHide = `<button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-browse-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>`;
+  const showHide = `<button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-browse-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ขยายตาราง (ซ่อนแผนที่)'}</button>`;
   return `<div class="hw-pane-head"><h2>แผนที่${name}</h2>${showHide}</div>
    <div class="hw-mobile-view-toggle" role="group" aria-label="มุมมอง${name}">
     <button type="button" class="btn ${mobilePane==='table'?'primary':''}" data-hw-mobile-pane="table" aria-pressed="${mobilePane==='table'}">ตาราง</button>
