@@ -552,7 +552,7 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  const archivePreview=archiveRow.getByRole('button',{name:'ดูตัวอย่างรายงาน',exact:true});
  await archivePreview.scrollIntoViewIfNeeded();await p.screenshot({path:'work/master/ux-report-archive-'+width+'.png'});
  if(width<=640)await archivePreview.tap();else await archivePreview.press('Enter');
- await p.getByRole('heading',{name:'ตัวอย่างรายงานผู้บริหาร',exact:true}).waitFor();
+ await p.getByRole('heading',{name:'ตัวอย่างรายงานผู้บริหาร',exact:true}).waitFor({timeout:12000}).catch(async error=>{console.error('Archive preview diagnostic:',width,await p.locator('#toast').textContent(),calls.slice(callsBefore));throw error;});
  assert(new URL(p.url()).pathname.endsWith('/reports'));
  assert.equal(await p.locator('#print-report').isVisible(),true);assert.equal(await p.locator('#xlsx-report').isVisible(),true);assert.equal(await p.locator('#edit-report-layout').count(),0);
  assert.match(await p.locator('.report-scope-note').textContent(),/ทั้งรายงาน/);
