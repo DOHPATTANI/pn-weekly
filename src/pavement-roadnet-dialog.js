@@ -70,21 +70,21 @@ async function openPnPavementForm(segment=null){
  }).join('');
  const catalog=Array.isArray(highwayState.pavementSegments)?highwayState.pavementSegments:[];
  const choice=(name,label,key=name,max=80,current='')=>`<div class="field" data-pav-choice="${key}"><label><span>${esc(label)}</span><select aria-label="${esc(label)}" data-pav-select></select></label><input name="${name}" aria-label="${esc(label)} (ระบุเอง)" maxlength="${max}" value="${esc(current)}" data-pav-choice-value hidden></div>`;
- const segId=String(segment?.id??''), hasEdit=Boolean(segId), group=(title,keys)=>`<section class="card pn-pav-form-section"><h3>${title}</h3><div class="form-grid">${keys.map(key=>{
+ const segId=String(segment?.id??''), hasEdit=Boolean(segId), group=(title,keys,hint='')=>`<section class="card pn-pav-form-section"><h3>${title}</h3>${hint}<div class="form-grid">${keys.map(key=>{
   const [name,label,type]=PN_PAVEMENT_FORM_FIELDS.find(f=>f[0]===key);
   if(PN_PAVEMENT_CHOICES.has(name))return choice(name,label);
   if(name==='eq')return `<div class="field"><span>ค่า EQ</span><div class="form-grid">
    <input aria-label="ค่า EQ 1" name="eq_first" inputmode="decimal" maxlength="21" placeholder="ค่า 1">
    <input aria-label="ค่า EQ 2" name="eq_second" inputmode="decimal" maxlength="21" placeholder="ค่า 2">
   </div><input type="hidden" name="eq"><small class="hint" data-pav-eq-legacy hidden></small></div>`;
-  return `<label class="field">${esc(label)}<input name="${name}" ${type==='count'?'inputmode="numeric"':type==='decimal'?'inputmode="decimal"':type==='km'?'placeholder="เช่น 69+759"':''} maxlength="${name==='note'?300:80}"></label>`;
+  return `<label class="field">${esc(label)}<input name="${name}" ${type==='count'?'inputmode="numeric"':type==='decimal'?'inputmode="decimal"':type==='km'?'placeholder="เช่น 69+759" aria-describedby="pn-pav-km-format"':''} maxlength="${name==='note'?300:80}"></label>`;
  }).join('')}</div></section>`;
  modal(hasEdit?'แก้ไขบัญชีผิวทาง':'เพิ่มช่วงบัญชีผิวทาง',`<form id="pn-roadnet-pavement-form">
   <label class="field">ตอนควบคุม<select name="sectionId" ${hasEdit?'disabled':''}><option value="">เลือกตอนควบคุม</option>${options}</select></label>
   <p class="hint" data-pav-bounds></p>
   <p role="status" data-pav-status></p><p role="alert" data-pav-error></p>
   <div data-pav-content hidden>
-   ${group('1 · ช่วงทางและช่องจราจร',['km_start_m','km_end_m','survey_year','lanes_left','lanes_right'])}
+   ${group('1 · ช่วงทางและช่องจราจร',['km_start_m','km_end_m','survey_year','lanes_left','lanes_right'],'<p class="hint" id="pn-pav-km-format">กรอกหลัก กม. เช่น 69+759 (กม. 69 และ 759 เมตร)</p>')}
    <div class="form-grid pn-pav-totals" aria-live="polite">
     <div class="card"><span class="sub">ระยะทาง (กม.)</span><br><output data-pav-calc="distanceKm">–</output></div>
     <div class="card"><span class="sub">ระยะทางเทียบ 2 ช่อง (กม.)</span><br><output data-pav-calc="twoLaneDistanceKm">–</output></div>
