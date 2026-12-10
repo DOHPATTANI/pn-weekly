@@ -577,3 +577,8 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 **Decision:** Keep the shared dialog cancellation guard. Only idle top-level “งานรอส่งฐานข้อมูล” uses Escape to activate its own close button and return focus; busy retry, replacement confirmations, and all editor forms keep the existing behavior. The contract date remains `end` and finance labels/exports are untouched. Pavement separates period, length and width in the same cell and links persistent chainage guidance to both form inputs. No schema, access policy, action, CSS or persisted field changes.
 
 **Verification and rollback:** Browser regressions run on isolated fixtures (no real writes). Roll back by reverting this change and running `node tools.mjs source`; no data rollback is needed.
+
+## PN Weekly — Shared contract filters
+- The owner approved the compact three-page preview and later explicitly limited the production release to that confirmed bundle. Use a pure contract-filter module and one in-session scope for overview, weekly, and register. Other UX redesigns and demo sign-in remain preview-only.
+- The report owns its selected week, historical snapshot and as-of date. Funding/fiscal year stay in the institutional header. Each source's table and summaries consume the same narrowed rows without writing to the registry or reports; unrelated filters remain local.
+- Keep existing production CSV and print available in the dashboard's project table rather than the shared filter panel. No database, authentication, map, report PDF layout or deployment permission changes. Rollback: revert this change and regenerate runtime bundles.

@@ -13,6 +13,7 @@
     "src/application-shell.js",
     "src/router.js",
     "src/linked-masters.js",
+    "src/contract-filters.js",
     "src/dashboard-selectors.js",
     "src/reference-layout.js",
     "src/pages/dashboard.js",
@@ -50,6 +51,7 @@
     "src/cascade-06.css",
     "src/highways-ui.css",
     "src/theme-tokens.css",
-    "src/reference-shell.css"
+    "src/reference-shell.css",
+    "src/contract-filters.css"
   ]
 }

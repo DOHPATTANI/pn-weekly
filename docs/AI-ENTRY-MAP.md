@@ -42,3 +42,5 @@
 1. เปิด `docs/AI-ENTRY-MAP.md` นี้เพื่อหาไฟล์เป้าหมายของงาน
 2. อ่านเฉพาะช่วงบรรทัดที่ต้องแก้ (ไม่โหลดไฟล์ที่ไม่เกี่ยวข้องหรือข้อมูลพิมพ์ราชการเดิม)
 3. หลังแก้ `src/*` รัน `node tools.mjs source` แล้วรัน targeted test ก่อนจบด้วย `npm test && npm run qa:audit && npm run qa && npm run build`
+
+Shared contract filter scope (overview, weekly, contract register): `src/contract-filters.js`, `src/dashboard-selectors.js`, `src/contract-filters.css`. Tests: `node tests/contract-filters.test.mjs` and `npm run qa:audit`. No SQL migrations.

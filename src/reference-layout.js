@@ -36,11 +36,11 @@ function renderReferenceMetrics(metrics,owner){
 /** Refresh reference metrics after canonical inline autosave without replacing active inputs.
  * @returns {void} Replaces the metric section only.
  */
-function refreshReferenceMetrics({$,state,report,year,rowsFor}){
+function refreshReferenceMetrics({$,rows}){
  const current=$('[data-reference-metrics=weekly]');
  if(current){
   const template=document.createElement('template');
-  template.innerHTML=renderReferenceMetrics(selectWeeklyReferenceMetrics(rowsFor(state,report(),year)),'weekly');
+  template.innerHTML=renderReferenceMetrics(selectWeeklyReferenceMetrics(rows),'weekly');
   current.replaceWith(template.content.firstElementChild);
  }
 }
@@ -48,7 +48,7 @@ function refreshReferenceMetrics({$,state,report,year,rowsFor}){
 /** Place existing bound fragments cleanly matching plannet_doh_(2).html hierarchy.
  * @returns {void} Moves original nodes; leaves CRUD, filter and export handlers intact.
  */
-function mountReferenceLayout({$,view,state,year,report,rowsFor,registryVisibleRecords}){
+function mountReferenceLayout({$,view,state,report,weeklyRows,sharedRegistryRows}){
  const app=$('#app'),context=$('.topbar .page-context');
  if(view==='dashboard'){
   const tools=app.querySelector('.dash-reference-tools'),bar=app.querySelector('.dash-v25-filter');
@@ -61,7 +61,7 @@ function mountReferenceLayout({$,view,state,year,report,rowsFor,registryVisibleR
    const empty=app.querySelector('.weekly-controls');
    if(empty&&!empty.querySelector('input,select,button,details'))empty.remove();
   }
-  const metricsHtml=renderReferenceMetrics(view==='weekly'?selectWeeklyReferenceMetrics(rowsFor(state,report(),year)):selectRegistryReferenceMetrics(state,registryVisibleRecords()),view);
+  const metricsHtml=renderReferenceMetrics(view==='weekly'?selectWeeklyReferenceMetrics(weeklyRows()):selectRegistryReferenceMetrics(state,sharedRegistryRows()),view);
   const template=document.createElement('template');
   template.innerHTML=metricsHtml;
   const dock=app.querySelector('.operational-dock');

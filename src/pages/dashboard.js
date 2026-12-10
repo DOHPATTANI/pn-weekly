@@ -1,22 +1,15 @@
 // Page module: /dashboard (/pn-weekly/dashboard)
 PN_PAGES.dashboard = ctx => {
  const {
-  state, year, funding, query, category, budgetFilter, dashboardRoute,
-  dashboardSupervisor, dashboardStage, dashboardPendingQuery, dashboardPendingMode,
+  state, year, funding, query, category,
+  dashboardStage, dashboardPendingQuery, dashboardPendingMode, sharedContractFilters,
   activeRows, latestScopeReport, renderReferenceDashboardTools,
   renderDashboardVisualPanels, renderReferenceDashboardTable, weekLabel, archiveDateRange
  } = ctx;
  const m = selectDashboardViewModel({
   state,
   rows: activeRows(),
-  filters: {
-   query,
-   category,
-   budget: budgetFilter,
-   route: dashboardRoute,
-   supervisor: dashboardSupervisor,
-   status: dashboardStage
-  },
+  filters: sharedContractFilters(),
   pendingQuery: dashboardPendingQuery,
   pendingMode: dashboardPendingMode,
   year,
@@ -57,11 +50,11 @@ PN_PAGES.dashboard = ctx => {
  const stagePill = (item, index) => `<button type="button" class="pill-box p${[2, 1, 3, 4, 5][index]}" data-dashboard-status="${item.key}" title="${esc(item.label)}"><span>${esc(item.label)}</span><b>${item.count} สัญญา</b><div class="pill-foot"><span class="pill-bar"><i style="width:${item.percent}%;background:${item.color}"></i></span><em class="pill-tag">${item.percent.toFixed(2)}%</em></div></button>`;
 
  return `<div class="dashboard-shell dash-reference-dashboard">
-  <div class="dash-v25-filter card">
+  <div class="dash-v25-filter pn-contract-controls card">
    <select class="sel input-ctrl" id="category-filter" aria-label="ประเภทงาน"><option value="">ทุกประเภทงาน</option><option value="__none__" ${category === '__none__' ? 'selected' : ''}>ยังไม่ระบุประเภทงาน</option>${types.map(item => `<option value="${esc(item.id)}" ${category === item.id ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select>
-   <label class="dash-v25-search search-field"><svg class="search-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="search" class="search" aria-label="ค้นหาโครงการ" type="search" placeholder="ค้นหาเลขสัญญา ชื่องาน หรือผู้รับจ้าง... (กด /)" value="${esc(query)}"></label>
-   <button type="button" class="btn-primary dash-create-btn" data-action="new-report">＋ สร้างสัปดาห์รายงาน</button>
-   ${renderReferenceDashboardTools(m)}
+   <label class="dash-v25-search search-field"><svg class="search-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="search" class="search" aria-label="ค้นหาโครงการ" type="search" placeholder="เลขสัญญา ชื่องาน หรือผู้รับจ้าง" value="${esc(query)}"></label>
+   <button type="button" class="btn-primary dash-create-btn" data-action="new-report" aria-label="สร้างสัปดาห์รายงาน"><span aria-hidden="true">＋</span><span class="pn-label-wide">สร้างสัปดาห์รายงาน</span><span class="pn-label-narrow">สร้างรอบรายงาน</span></button>
+   ${renderReferenceDashboardTools()}
   </div>
   <div class="dash-kpis v282-kpi-grid dash-executive-metrics">${dashboardCards.map(metric).join('')}</div>
   ${renderDashboardVisualPanels(layout, { stages, m, stagePill, weekLabel })}
