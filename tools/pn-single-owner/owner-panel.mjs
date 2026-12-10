@@ -3,19 +3,23 @@
 export function bindPnOwnerLoginDialog({trigger,dialog,openOnStart=false}){
  const title=dialog.querySelector('[data-pn-owner-dialog-title-label]'),close=dialog.querySelector('[data-pn-owner-dialog-close]');
  const label=trigger.querySelector('[data-pn-owner-trigger-label]');
- let restoreFocus=false;
+ let restoreFocus=false,currentOwner=false,displayName='';
+ const renderName=()=>{const titleText=currentOwner?'บัญชีเจ้าของ':'เข้าสู่ระบบ';const labelText=currentOwner&&displayName?displayName:titleText;trigger.setAttribute('aria-label',currentOwner&&displayName?titleText+' '+displayName:titleText);if(label)label.textContent=labelText;if(title)title.textContent=titleText;};
+ const saving=()=>dialog.hasAttribute('data-pn-profile-saving');
  const open=()=>{if(!dialog.open)dialog.showModal();trigger.setAttribute('aria-expanded','true');};
  const onTrigger=()=>{restoreFocus=true;open();};
- const onCloseButton=()=>dialog.close();
- const onDialogKey=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dialog.close();}};
+ const onCloseButton=()=>{if(!saving())dialog.close();};
+ const onDialogKey=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();onCloseButton();}};
+ const onCancel=event=>{if(saving())event.preventDefault();};
  const onClose=()=>{trigger.setAttribute('aria-expanded','false');if(restoreFocus){restoreFocus=false;trigger.focus({preventScroll:true});}};
- trigger.addEventListener('click',onTrigger);close?.addEventListener('click',onCloseButton);dialog.addEventListener('close',onClose);dialog.addEventListener('keydown',onDialogKey);
+ trigger.addEventListener('click',onTrigger);close?.addEventListener('click',onCloseButton);dialog.addEventListener('close',onClose);dialog.addEventListener('keydown',onDialogKey);dialog.addEventListener('cancel',onCancel);
  trigger.disabled=false;if(openOnStart)open();
  return {
-  showOwnerState(allowed){const text=allowed?'บัญชีเจ้าของ':'เข้าสู่ระบบ';trigger.setAttribute('aria-label',text);if(label)label.textContent=text;if(title)title.textContent=text;},
+  showOwnerState(allowed){currentOwner=allowed;if(!allowed)displayName='';renderName();},
+  showProfileName(value){displayName=currentOwner&&typeof value==='string'?value:'';renderName();},
   dispose(){
    trigger.removeEventListener('click',onTrigger);close?.removeEventListener('click',onCloseButton);
-   dialog.removeEventListener('close',onClose);dialog.removeEventListener('keydown',onDialogKey);if(dialog.open)dialog.close();
+   dialog.removeEventListener('close',onClose);dialog.removeEventListener('keydown',onDialogKey);dialog.removeEventListener('cancel',onCancel);if(dialog.open)dialog.close();
    trigger.setAttribute('aria-expanded','false');trigger.disabled=true;
   },
  };
@@ -84,7 +88,7 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
   finally{if(!disposed){busy='';syncControls();}}
  });
  signOut.addEventListener('click',async ()=>{
-  if(signOut.disabled||disposed)return;
+  if(signOut.disabled||disposed||wrap.closest?.('dialog')?.hasAttribute('data-pn-profile-saving'))return;
   signOut.disabled=true;serial++;busy='';
   try{await session.signOut();if(!disposed){status.textContent='ออกจากโหมดเจ้าของแล้ว';await refresh();}}
   catch{if(!disposed)status.textContent='ออกจากโหมดเจ้าของไม่สำเร็จ กรุณาลองใหม่';}
