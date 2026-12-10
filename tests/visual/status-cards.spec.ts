@@ -45,13 +45,13 @@ for (const mode of ['dark', 'light']) {
    if (path === '/asset-history') await expect(cards.getByText(/10\+000.*12\+000/)).toBeVisible();
    if (path === '/dashboard') {
     await expect(cards.locator('button .v282-ring')).toHaveCount(0);
-    await expect(cards.locator('button .dash-exec-icon svg')).toHaveCount(4);
-    await expect(cards.locator('button[data-view=weekly]')).toHaveAccessibleName(/ความคืบหน้าสะสม/);
-    await expect(cards.locator('button[data-go-pending]')).toContainText('ไม่มีรายการที่ต้องติดตาม');
+    await expect(cards.locator('button .dash-exec-icon svg')).toHaveCount(3);
+    await expect(cards.locator('button[data-view=weekly]')).toHaveAccessibleName(/รายงานรายสัปดาห์/);
+    await expect(page.locator('button[data-go-pending]')).toContainText('0 ต้องติดตาม');
     const measures=await cards.locator('button').evaluateAll(nodes=>nodes.map(el=>({
      top:Math.round(el.getBoundingClientRect().top), height:Math.round(el.getBoundingClientRect().height)
     })));
-    expect(new Set(measures.map(x=>x.height)).size).toBe(1);
+    if(width>640)expect(new Set(measures.map(x=>x.height)).size).toBe(1);
     await expect(cards.locator('.dash-kpi-spark')).toHaveCount(1);
    }
    await page.evaluate(() => document.fonts.ready);
@@ -72,7 +72,7 @@ for (const mode of ['dark', 'light']) {
      ringTrailing: !ring || ring.x >= l.x,
     };
    }));
-   expect(new Set(layout.map(card => Math.round(card.x))).size).toBe(width === 1440 ? 4 : 2);
+   expect(new Set(layout.map(card => Math.round(card.x))).size).toBe(width === 1440 ? (path==='/dashboard'?3:4) : 2);
    for (const card of layout) {
     expect(card).toMatchObject({ ordered: true, align: 'start', clipping: false, ringTrailing: true });
     expect(card.x).toBeGreaterThanOrEqual(0);

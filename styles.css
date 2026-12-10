@@ -8153,3 +8153,57 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 @media(max-width:640px),(pointer:coarse){
  #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions>.btn{min-height:44px;min-width:44px}
 }
+
+/* Overview only: portfolio and cumulative comparison. Official reports are untouched. */
+@media screen {
+ #app[data-screen="dashboard"] .dash-executive-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-block:16px}
+ #app[data-screen="dashboard"] .dash-executive-panel{
+  --overview-mint:#9ff0ca;--overview-gold:#f6d481;
+  display:flex;flex-direction:column;min-width:0;padding:clamp(14px,2vw,24px);gap:10px;
+  text-align:right;color:#f2fbf5;background:linear-gradient(135deg,var(--doh-forest,#0f3e2f),#102a26);
+  border:1px solid #527667;border-radius:var(--doh-panel-radius,14px);font-family:inherit;font-variant-numeric:tabular-nums;
+ }
+ #app[data-screen="dashboard"] .dash-executive-panel:focus-visible,#app[data-screen="dashboard"] #dashboard-pending-table:focus-visible{outline:2px solid var(--focus-ring,#e4b84a);outline-offset:3px}
+ #app[data-screen="dashboard"] .dash-portfolio{cursor:pointer;min-block-size:44px}
+ #app[data-screen="dashboard"] .dash-portfolio:hover{border-color:var(--overview-gold)}
+ #app[data-screen="dashboard"] #dash-portfolio-action{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ #app[data-screen="dashboard"] .dash-executive-eyebrow{font-size:12px;font-weight:650;color:var(--overview-gold)}
+ #app[data-screen="dashboard"] .dash-executive-title{font-size:clamp(19px,2.1vw,27px);font-weight:700;line-height:1.35;margin:0;color:inherit}
+ #app[data-screen="dashboard"] .dash-portfolio-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,148px);align-items:center;gap:clamp(11px,2vw,22px);width:100%}
+ #app[data-screen="dashboard"] .dash-portfolio-stats{display:grid;gap:6px}
+ #app[data-screen="dashboard"] .dash-portfolio-stat{display:flex;flex-direction:row-reverse;justify-content:flex-start;align-items:center;gap:7px;color:#edf9f0;font-size:14px;overflow-wrap:anywhere}
+ #app[data-screen="dashboard"] .dash-portfolio-stat b{font-weight:750;font-size:16px}
+ #app[data-screen="dashboard"] .dash-portfolio-stat small{color:#cfdfd7;font-size:11px;white-space:nowrap}
+ #app[data-screen="dashboard"] .dash-portfolio-stat svg{width:18px;height:18px;flex:none;color:var(--overview-mint)}
+ #app[data-screen="dashboard"] .dash-portfolio-stat.is-remaining svg,#app[data-screen="dashboard"] .dash-portfolio-stat.is-attention svg{color:var(--overview-gold)}
+ #app[data-screen="dashboard"] .dash-portfolio-stat.is-expired svg{color:#ffb5a8}
+ #app[data-screen="dashboard"] .dash-portfolio-ring{display:grid;place-items:center;position:relative;aspect-ratio:1;max-width:100%}
+ #app[data-screen="dashboard"] .dash-portfolio-ring svg{width:100%;height:100%;position:absolute;inset:0;transform:rotate(-90deg)}
+ #app[data-screen="dashboard"] .dash-portfolio-ring svg circle{stroke:#507468}
+ #app[data-screen="dashboard"] .dash-portfolio-ring svg .dash-portfolio-ring-done{stroke:var(--overview-gold)}
+ #app[data-screen="dashboard"] .dash-portfolio-ring > span{position:relative;display:grid;place-items:center;text-align:center;width:76%;line-height:1.3}
+ #app[data-screen="dashboard"] .dash-portfolio-ring b{font-size:clamp(23px,3.1vw,35px);color:var(--overview-gold)}
+ #app[data-screen="dashboard"] .dash-portfolio-ring small{font-size:11px;color:#d7eae0}
+ #app[data-screen="dashboard"] .dash-comparison-values{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+ #app[data-screen="dashboard"] .dash-comparison-value{display:grid;gap:3px}
+ #app[data-screen="dashboard"] .dash-comparison-value b{font-size:clamp(22px,3vw,32px);line-height:1.2}
+ #app[data-screen="dashboard"] .dash-comparison-value.is-actual{color:var(--overview-mint)}
+ #app[data-screen="dashboard"] .dash-comparison-value.is-plan{color:var(--overview-gold)}
+ #app[data-screen="dashboard"] .dash-comparison-scale{display:grid;gap:6px}
+ #app[data-screen="dashboard"] .dash-comparison-track{display:block;height:7px;background:#507468;border-radius:9px;overflow:hidden}
+ #app[data-screen="dashboard"] .dash-comparison-track i{display:block;height:100%;inline-size:var(--overview-pct);background:var(--overview-mint);border-radius:inherit}
+ #app[data-screen="dashboard"] .dash-comparison-track.is-plan i{background:var(--overview-gold)}
+ #app[data-screen="dashboard"] .dash-comparison-ticks{display:flex;justify-content:space-between;font-size:11px;color:#d7eae0}
+ #app[data-screen="dashboard"] .dash-comparison-gap{font-size:13px;color:#edf9f0;margin:0}
+ #app[data-screen="dashboard"] .dash-comparison-gap b{color:var(--overview-gold)}
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-secondary{grid-template-columns:repeat(3,minmax(0,1fr))}
+ @media (max-width: 640px) {
+  #app[data-screen="dashboard"] .dash-executive-pair{grid-template-columns:minmax(0,1fr);gap:10px}
+  html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-secondary > :last-child{grid-column:1 / -1}
+ }
+ @media (prefers-reduced-motion:no-preference) {
+  #app[data-screen="dashboard"] [data-portfolio-animate] .dash-portfolio-ring-done{animation:dash-portfolio-indicate 740ms cubic-bezier(.22,.68,.18,1) both}
+ }
+ @keyframes dash-portfolio-indicate {from{stroke-dasharray:0 100}}
+}
