@@ -147,6 +147,11 @@ try{
    else assert.equal(await line.isEnabled(),false);
    await page.waitForFunction(expectLine=>{const box=document.getElementById('pn-site-owner-box');const choices=[...box.querySelectorAll('[role=group] button')];return choices.length===3&&!choices[0].disabled&&!choices[1].disabled&&(choices[2].disabled!==expectLine);},lineFixture);
    await page.waitForFunction(()=>{const images=[...document.querySelectorAll('#pn-site-owner-title img,#pn-site-owner-box .pn-owner-provider-mark img')];return images.length===4&&images.every(img=>img.complete&&img.naturalWidth>0);});
+   const contrast=await loginDialog.evaluate(el=>{
+    const light=rgb=>String(rgb).match(/[0-9.]+/g)?.slice(0,3).map((n,i)=>{const h=Number(n)/255;return (h<=0.04045?h/12.92:((h+0.055)/1.055)**2.4)*[0.2126,0.7152,0.0722][i];}).reduce((a,b)=>a+b,0);
+    return [...el.querySelectorAll('.btn:not(:disabled),input')].map(node=>{const css=getComputedStyle(node),colors=[light(css.color),light(css.backgroundColor)].sort((a,b)=>a-b);return [node.textContent.trim()||node.name,(colors[1]+.05)/(colors[0]+.05)];});
+   });
+   assert(contrast.every(([,ratio])=>ratio>=4.5),'owner dialog button / field contrast: '+JSON.stringify(contrast));
    if(evidenceDir)await page.screenshot({path:resolve(evidenceDir,'login-'+(lineFixture?'verified-channel-fixture':'unverified-line-fixture')+'-'+viewport.width+'.png')});
    for(const [provider,button] of providers){
     const tokenExchange=page.waitForResponse(resp=>resp.url().includes('/auth/v1/token')&&resp.request().postDataJSON()?.auth_code===provider+'-non-owner-fixture');
