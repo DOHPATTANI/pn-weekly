@@ -68,12 +68,9 @@ export function dashboardLayoutPreset(name='operational'){
  * @param {Array} workCodes Loaded work-code masters.
  * @returns {Array} Matching projections; never mutates data or accesses DOM.
  */
-export function filterDashboardRows(rows=[],filters={},registry=[],date=today(),workCodes=[]){
- const byId=new Map();for(const r of registry){byId.set(r.id,r);if(r.projectId)byId.set(r.projectId,r);}
- const codeById=new Map(workCodes.map(code=>[code.id,code]));
- const needle=String(filters.query||'').trim().toLocaleLowerCase('th');
- return rows.filter(row=>{const p=row.p||{},e=row.e||{},r=byId.get(p.registryId)||byId.get(p.id)||{},segments=r.segments||[],type=p.workTypeId||r.workTypeId||'';
- return (!filters.route||segments.some(s=>s.routeNumber===filters.route))&&(!filters.supervisor||p.supervisor===filters.supervisor)&&(!filters.category||(filters.category==='__none__'?!type:type===filters.category))&&(!filters.budget||r.budgetAccount===filters.budget)&&(!filters.status||filters.status==='all'||deriveContractStage(row,date)===filters.status)&&(!needle||[p.contract,p.title,p.contractor,p.supervisor,r.budgetAccount,r.workCodeId,codeById.get(r.workCodeId)?.code,codeById.get(r.workCodeId)?.name,...segments.flatMap(s=>[s.routeNumber,s.controlSection,s.sectionName])].join(' ').toLocaleLowerCase('th').includes(needle));});
+export function filterDashboardRows(rows=[],filters={},registry=[],date=today(),workCodes=[],masters={}){
+ const index=createContractFilterIndex({registry,workCodes,supervisors:masters.supervisors,contractors:masters.contractors,stage:row=>deriveContractStage(row,date)});
+ return rows.filter(row=>index.matches(row,filters));
 }
 /** Derive one display stage from a report projection without changing its entry.
  * @param {{p:object,e:object}} row Report snapshot and entry.
@@ -121,12 +118,12 @@ export function computeKpiMetrics(rows=[],registry=[]){const ids=new Set(rows.ma
  */
 export function selectDashboardViewModel({state,rows=[],filters={},pendingQuery='',pendingMode='all',year,funding,asOfDate=today()}){
  const registry=state.contractRegistry||[];
- rows=filterDashboardRows(rows,filters,registry,asOfDate,state.workCodes||[]);
+ rows=filterDashboardRows(rows,filters,registry,asOfDate,state.workCodes||[],state);
  const scopedRegistry=registry.filter(r=>!r.deletedAt&&(r.funding||'DOH')===funding&&r.year===year);
  const average=(items,key)=>items.length?items.reduce((sum,row)=>sum+Number(row.e?.[key]||0),0)/items.length:0;
  const actual=average(rows,'actual'),plan=average(rows,'plan');
  const history=(state.reports||[]).filter(r=>reportMatchesScope(state,r,year,funding)&&Object.keys(r.entries||{}).length).sort((a,b)=>(b.end||b.reference||'').localeCompare(a.end||a.reference||'')).slice(0,6).reverse().map(report=>{
-  const reportRows=filterDashboardRows(rowsFor({...state,activeFunding:funding},report,year),filters,registry,asOfDate,state.workCodes||[]);
+  const reportRows=filterDashboardRows(rowsFor({...state,activeFunding:funding},report,year),filters,registry,report.reference||report.end||asOfDate,state.workCodes||[],state);
   return {report,rows:reportRows,actual:average(reportRows,'actual'),plan:average(reportRows,'plan'),pendingCount:selectPendingActionRows(reportRows,report.end||asOfDate).length,entryCount:Object.keys(report.entries||{}).length};
  });
  const previous=history.length>1?history[history.length-2]:null;

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node tools.mjs serve",
-    "test": "node --test tests/test-runtime.mjs tests/asset-diagram-pavement.test.mjs && node tools.mjs test",
+    "test": "node --test tests/test-runtime.mjs tests/asset-diagram-pavement.test.mjs tests/contract-filters.test.mjs && node tools.mjs test",
     "test:runtime": "node --test tests/test-runtime.mjs",
     "build": "node tools.mjs build",
     "qa": "node tools.mjs qa",
