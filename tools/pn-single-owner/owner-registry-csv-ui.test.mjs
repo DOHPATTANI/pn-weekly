@@ -10,8 +10,9 @@ test('shared registry CSV dialog reviews before owner-confirm and never submits 
  const base=app.replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;');
  const panel=wireOwnerRelease(base,'panel'), core=wireOwnerRelease(base,'core');
  assert.match(panel,/function pnOwnerRegistryCsvReady\(\)\{return false;\}/);
- assert.match(core,/function pnOwnerRegistryCsvReady\(\)\{return pnSiteOwnerReleaseActive\(\);\}/);
- assert.match(core,/importRoads:\(\)=>\{if\(pnOwnerRegistryCsvReady\(\)\|\|PN_ROADNET_READ_ONLY\)\{openOwnerHighwayRegistryCsv/);
+ assert.match(core,/function pnOwnerRegistryCsvReady\(\)\{return pnSiteOwnerReleaseActive\(\)&&pnSiteOwnerReleaseRuntime\?\.registryCsvReady===true;\}/);
+ assert.match(core,/importRoads:\(\)=>\{if\(pnOwnerRegistryCsvScoped\(\)\|\|PN_ROADNET_READ_ONLY\)\{openOwnerHighwayRegistryCsv/);
+ assert.match(core,/if\(pnOwnerRegistryCsvScoped\(\)\)return openOwnerHighwayRegistryCsv\(\)/);
  assert.match(core,/if\(registryCsv\)registryCsv\.onclick=openOwnerHighwayRegistryCsv/);
  assert.match(core,/request\('pn2_highway_review_registry_csv',\{rows\}\)/);
  const source=core.split('function pnOwnerRegistryCsvReady')[1].split('function bindHighways')[0];
@@ -23,7 +24,7 @@ test('shared registry CSV dialog reviews before owner-confirm and never submits 
  const preview={review_id:'synthetic-review-id',duplicates:0,rows:[{route_code:'0042',section_code:'0100',status:'changed',km_start_m:1000,km_end_m:2000,
     before:{section_name:'Old'},after:{section_name:'<New>'}}]};
  const open=runInNewContext('function pnOwnerRegistryCsvReady'+source+';openOwnerHighwayRegistryCsv',{
-  AbortController,pnSiteOwnerReleaseActive:()=>authorized,navigator:{onLine:true},
+  AbortController,pnSiteOwnerReleaseActive:()=>authorized,pnSiteOwnerReleaseRuntime:{registryCsvReady:true},navigator:{onLine:true},
   modal:(title,html,cb)=>{dialog.open=true;form.isConnected=true;onSubmit=cb;},
   $:key=>key==='#modal'?dialog:form,
   parseRegistryCsv,formatKmPlusFromMetres:String,esc:s=>String(s).replaceAll('<','&lt;'),

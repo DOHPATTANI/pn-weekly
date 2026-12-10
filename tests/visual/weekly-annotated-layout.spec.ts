@@ -169,3 +169,40 @@ for (const mode of ['light', 'dark']) {
   expect(otherRpcs.filter(name => /save|update|delete|archive|apply/i.test(name))).toEqual([]);
  });
 }
+
+test('weekly table discloses horizontal scrolling only when needed', async ({ page }, info) => {
+ test.skip(info.project.name !== 'desktop-reference', 'Uses one browser context to cross the 640px layout boundary.');
+ await page.route('**/*', request => {
+  const url = new URL(request.request().url());
+  if (['localhost', '127.0.0.1'].includes(url.hostname)) return request.continue();
+  if (url.hostname.endsWith('.supabase.co') && url.pathname.endsWith('/pn2_load_screen')) return request.fulfill({json: workspace});
+  return request.abort();
+ });
+ await page.setViewportSize({width: 640, height: 800});
+ await page.goto('/weekly');
+ const panel = page.locator('.weekly-table-panel');
+ const scroll = panel.locator('.table-scroll');
+ const hint = panel.locator('#weekly-table-scroll-guide');
+ await expect(panel.getByText('ทดสอบ 01/2569', {exact: true}).first()).toBeVisible();
+ await expect(hint).toHaveCount(1);
+ await expect(hint).toBeHidden();
+ await expect(scroll).not.toHaveAttribute('tabindex', '0');
+ await page.setViewportSize({width: 641, height: 800});
+ await expect(hint).toBeVisible();
+ await expect(scroll).toHaveAccessibleName('ตารางรายสัปดาห์');
+ await expect(scroll).toHaveAccessibleDescription(/ปุ่มลูกศร/);
+ await expect(scroll).toHaveAttribute('tabindex', '0');
+ const pinned = scroll.locator('.identity-column').first();
+ const before = await pinned.evaluate(cell => cell.getBoundingClientRect().left);
+ await scroll.focus();
+ await expect(scroll).toBeFocused();
+ await page.keyboard.press('ArrowRight');
+ await expect.poll(() => scroll.evaluate(region => region.scrollLeft)).toBeGreaterThan(0);
+ const after = await pinned.evaluate(cell => cell.getBoundingClientRect().left);
+ expect(Math.abs(after-before)).toBeLessThanOrEqual(1);
+ expect(await page.evaluate(() => document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+ await page.setViewportSize({width: 640, height: 800});
+ await expect(hint).toBeHidden();
+ await expect(scroll).not.toHaveAttribute('tabindex', '0');
+ await expect(scroll).not.toHaveAttribute('role', 'region');
+});

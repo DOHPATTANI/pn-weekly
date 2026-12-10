@@ -212,6 +212,12 @@ BEGIN
    RETURN public.pn2_highway_commit_import(p_arguments->>'requested_batch_id');
   WHEN 'pn2_highway_discard_import' THEN
    RETURN public.pn2_highway_discard_import(p_arguments->>'requested_batch_id');
+  WHEN 'pn2_highway_registry_csv_status' THEN
+   IF p_arguments <> '{}'::jsonb THEN RAISE EXCEPTION 'invalid_registry_csv_args'; END IF;
+   RETURN jsonb_build_object('contract','pn_registry_csv_v1','ready',
+    to_regclass('pn_site_owner_private.registry_csv_review') is not null
+    and to_regprocedure('pn_site_owner_private.review_registry_csv(jsonb)') is not null
+    and to_regprocedure('pn_site_owner_private.confirm_registry_csv(uuid)') is not null);
   WHEN 'pn2_highway_review_registry_csv' THEN
    IF p_arguments-ARRAY['rows'] <> '{}'::jsonb THEN RAISE EXCEPTION 'invalid_registry_csv_args'; END IF;
    RETURN pn_site_owner_private.review_registry_csv(p_arguments->'rows');

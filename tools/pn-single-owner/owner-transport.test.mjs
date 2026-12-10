@@ -39,6 +39,7 @@ test('registry CSV actions use the same authenticated writer and never fall back
  const client={async rpc(...args){calls.push(args);return {error:{code:'42501',message:'owner_required'}};}};
  const send=createPnOwnerTransport({enabled:true,client,legacyRequest:async()=>assert.fail('unexpected legacy fallback')});
  for(const [action,args] of [
+  ['pn2_highway_registry_csv_status',{}],
   ['pn2_highway_review_registry_csv',{rows:[{route_code:'0042'}]}],
   ['pn2_highway_confirm_registry_csv',{review_id:'sample'}],
  ]){

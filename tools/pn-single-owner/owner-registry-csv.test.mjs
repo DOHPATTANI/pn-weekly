@@ -16,6 +16,7 @@ test('owner-only registry CSV is reviewed then atomic, preserves omitted data, a
  for(const name of migrations)await db.exec(await readFile(new URL('../../supabase/migrations/'+name,import.meta.url),'utf8'));
  const as=async(role,id='')=>{await db.exec('reset role');await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[id]);if(role)await db.exec('set role '+role);};
  const call=async(action,args)=>(await db.query('select public.pn2_site_owner_write($1,$2::jsonb) as result',[action,JSON.stringify(args)])).rows[0].result;
+ const status=()=>call('pn2_highway_registry_csv_status',{});
  const review=(...rows)=>call('pn2_highway_review_registry_csv',{rows});
  const confirm=review_id=>call('pn2_highway_confirm_registry_csv',{review_id});
  await db.query('insert into auth.users(id,email_confirmed_at) values ($1,now()),($2,now())',fixtures);
@@ -25,9 +26,10 @@ test('owner-only registry CSV is reviewed then atomic, preserves omitted data, a
  values('s100','r42','0100','Existing',1000,2000,'Origin','District','Tambon','Province',
  '{"type":"LineString","coordinates":[[101,7],[101.1,7.1]]}',3,'reversed',false)`);
  const audits=async()=>(await db.query('select count(*)::int as count from doh_highway_audit_log')).rows[0].count;
- await as('anon',fixtures[0]);await assert.rejects(()=>review(row()),/permission denied/);
- await as('authenticated',fixtures[1]);await assert.rejects(()=>review(row()),/owner_required/);
+ await as('anon',fixtures[0]);await assert.rejects(()=>review(row()),/permission denied/);await assert.rejects(status,/permission denied/);
+ await as('authenticated',fixtures[1]);await assert.rejects(()=>review(row()),/owner_required/);await assert.rejects(status,/owner_required/);
  await as('authenticated',fixtures[0]);
+ assert.deepEqual(await status(),{contract:'pn_registry_csv_v1',ready:true});
  await assert.rejects(()=>db.query('select * from pn_site_owner_private.registry_csv_review'),/permission denied/);
  await assert.rejects(()=>review(row('0100','new',{is_active:true})),/invalid_row/);
  await assert.rejects(()=>review(row('0100','one'),row('0100','two')),/conflicting_duplicate/);

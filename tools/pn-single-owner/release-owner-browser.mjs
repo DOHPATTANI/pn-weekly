@@ -36,6 +36,7 @@ try{
   try{
    let challenge, writes=[], issued=false, legacyWrite=0;
    const requests=[];
+   let registryCapability=false, confirmMode='ok', reviews=0, confirmations=0;
    const base={id:'fixture-baseline',route_code:'9998',official_name:'Baseline fixture',network_owner_code:'DOH',is_active:true};
    const routes=[base];
    const section={id:'fixture-section',route_id:base.id,section_code:'0100',section_name:'Baseline section fixture',province_name:'ปัตตานี',km_start_m:0,km_end_m:100,is_active:true,km_direction_status:'ascending'};
@@ -70,11 +71,33 @@ try{
      case '/rest/v1/rpc/pn2_load_screen':return respond(workspace);
      case '/rest/v1/rpc/pn2_highway_list_registry':return respond({routes,sections:[section],audit:[]});
      case '/rest/v1/rpc/pn2_highway_list_segments':return respond({segments:[]});
+     case '/rest/v1/rpc/pn2_highway_registry_csv_status':
+     case '/rest/v1/rpc/pn2_highway_review_registry_csv':
+     case '/rest/v1/rpc/pn2_highway_confirm_registry_csv':
      case '/rest/v1/rpc/pn2_highway_upsert_route':
      case '/functions/v1/pn-owner-device/roadnet/device/registry':
       legacyWrite++;return respond({message:'legacy fixture writer not expected'},409);
      case '/rest/v1/rpc/pn2_site_owner_write':{
       if(!issued||!auth)return respond({code:'42501',message:'owner_required'},403);
+      if(body.p_action==='pn2_highway_registry_csv_status'){
+       assert.deepEqual(body.p_arguments,{});
+       return registryCapability?respond({contract:'pn_registry_csv_v1',ready:true}):respond({code:'22023',message:'unsupported_owner_action'},400);
+      }
+      if(body.p_action==='pn2_highway_review_registry_csv'){
+       assert.equal(registryCapability,true);
+       const [row]=body.p_arguments.rows;
+       assert.deepEqual(row,{route_code:'9998',section_code:'0100',section_name:'CSV fixture revised',km_start_m:0,km_end_m:100,district_code:null,valid_from:null});
+       reviews++;
+       return respond({review_id:'registry-review-'+reviews,duplicates:0,rows:[{...row,status:'changed',before:{section_name:section.section_name},after:{section_name:row.section_name}}]});
+      }
+      if(body.p_action==='pn2_highway_confirm_registry_csv'){
+       assert.deepEqual(body.p_arguments,{review_id:'registry-review-'+reviews});
+       confirmations++;
+       if(confirmMode==='denied')return respond({code:'42501',message:'owner_required'},403);
+       if(confirmMode==='stale')return respond({code:'P0001',message:'registry_csv_review_stale'},400);
+       section.section_name='CSV fixture revised';
+       return respond({added:0,changed:1,unchanged:0,duplicates:0});
+      }
       writes.push(body);
       if(body.p_action==='pn2_highway_toggle_active'){
        assert.deepEqual(body.p_arguments,{entity_kind:'route',target_id:'fixture-created',next_active:false});
@@ -160,8 +183,47 @@ try{
    assert.equal(routes[1].is_active,false);
    assert.equal(legacyWrite,0);
    assert.equal(routes[0],base);
+   const csv=page.locator('[data-pn-registry-csv]');
+   assert.equal(await csv.count(),0,'owner alone must not expose an unqualified CSV writer');
+   registryCapability=true;
+   await page.locator('[data-hw-tab="sections"]').click();
+   await page.locator('[data-hw-tab="routes"]').click();
+   await csv.waitFor({timeout:10000});
+   const file={name:'registry-fixture.csv',mimeType:'text/csv',buffer:Buffer.from('road_no,section_code,section_name,km_start,km_end\n9998,0100,CSV fixture revised,0+000,0+100')};
+   const reviewCsv=async()=>{
+    await csv.click();
+    const form=modal.locator('#pn-registry-csv');
+    await form.locator('input[type=file]').setInputFiles(file);
+    const commit=form.getByRole('button',{name:'ยืนยันและบันทึก'});
+    assert.equal(await commit.isEnabled(),false);
+    await form.getByRole('button',{name:'ตรวจข้อมูล'}).click();
+    await form.getByText('ชื่อตอน: Baseline section fixture → CSV fixture revised',{exact:true}).waitFor();
+    assert.equal(await commit.isEnabled(),true);
+    return {form,commit};
+   };
+   let registry=await reviewCsv();
+   await registry.form.getByRole('button',{name:'ยกเลิก'}).click();
+   await modal.waitFor({state:'hidden'});
+   assert.equal(confirmations,0);
+   assert.equal(section.section_name,'Baseline section fixture');
+   confirmMode='denied';registry=await reviewCsv();await registry.commit.click();
+   await registry.form.getByRole('alert').filter({hasText:'ยืนยันสิทธิ์เจ้าของก่อนบันทึก'}).waitFor();
+   assert.equal(section.section_name,'Baseline section fixture');
+   await registry.form.getByRole('button',{name:'ยกเลิก'}).click();
+   confirmMode='stale';registry=await reviewCsv();await registry.commit.click();
+   await registry.form.getByRole('alert').filter({hasText:'ข้อมูลทะเบียนเปลี่ยนหรือหมดเวลายืนยัน'}.waitFor();
+   assert.equal(section.section_name,'Baseline section fixture');
+   await registry.form.getByRole('button',{name:'ยกเลิก'}).click();
+   confirmMode='ok';registry=await reviewCsv();await registry.commit.click();
+   await modal.waitFor({state:'hidden'});
+   assert.equal(reviews,4);assert.equal(confirmations,3);
+   await page.locator('[data-hw-tab="sections"]').click();
+   await page.locator('[data-table-owner="highways-sections"]').getByText('CSV fixture revised',{exact:true}).first().waitFor();
+   assert.equal(legacyWrite,0);
    await signOut.click();
    await signIn.waitFor();
+   await page.locator('[data-hw-tab="routes"]').click();
+   assert.equal(await csv.count(),0);
    assert.deepEqual(errors,[]);
    console.log('PN release artifact: real form and signed write/readback passed at '+viewport.width+' pixels (isolated API)');
   }finally{await context.close();}

@@ -4303,6 +4303,11 @@ body:has(> main > #app) {
  #app .global-scope-bar .btn.primary{background:var(--doh-forest);border-color:var(--doh-forest)}
  #app .global-scope-bar .btn.primary:hover{filter:brightness(1.12)}
 }
+
+@media screen{
+ #app[data-screen=weekly] .weekly-table-panel .weekly-table-scroll-hint{font-size:13px}
+ #app[data-screen=weekly] .weekly-table-panel .table-scroll[aria-describedby="weekly-table-scroll-guide"]:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+}
 /* Highways: shared operational surfaces. Official report/P301 renderers excluded. */
 @media screen{
  html[data-ui-theme]{--highways-brand:var(--bg-sidebar);--highways-accent:var(--hero-accent);--highways-paper:var(--bg-surface);--highways-page:var(--bg-page);--highways-rule:var(--border);--highways-shadow:var(--card-shadow-css)}
