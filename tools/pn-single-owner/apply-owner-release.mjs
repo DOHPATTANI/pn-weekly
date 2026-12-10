@@ -34,6 +34,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE==='bridge'&&pnS
     onOwnerState(active){
      if(PN_SITE_OWNER_RELEASE_PROFILE!=='bridge')return;
      if(active)pnSiteOwnerReleaseSelected=true;
+     document.documentElement.toggleAttribute('data-pn-site-owner-active',active);
      render();
     },
    });
@@ -79,7 +80,10 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath}){
  const app=wireOwnerRelease(await readFile(appPath,'utf8'),profile);
  const hash=createHash('sha256').update(app).digest('hex').slice(0,16);
  let html=once(original,marker,component+'<details class="card" id="pn-site-owner-box" open><summary>ยืนยันบัญชีเจ้าของ</summary><div id="pn-site-owner-release"></div></details>'+marker);
- html=once(html,'</head>','<script src="./_site-owner/supabase-pinned.js"></script></head>');
+ // The shared mobile layout hides generic selection/management cells. Keep
+ // the existing authorized registry actions visible without changing other tables.
+ const mobileOwnerStyle=profile==='bridge'?'<style>@media screen and (max-width:640px){html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records>tbody>tr>td.management-column:has(.row-actions){display:flex!important;justify-content:flex-end;grid-column:1/-1}html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records .row-actions>.btn{min-height:44px}}</style>':'';
+ html=once(html,'</head>',mobileOwnerStyle+'<script src="./_site-owner/supabase-pinned.js"></script></head>');
  if([...html.matchAll(/src="app\.js\?v=[^"]+"/g)].length!==1)throw Error('Unexpected PN app reference');
  html=html.replace(/src="app\.js\?v=[^"]+"/,()=>`src="app.js?v=${hash}"`);
  const assets=join(target,'_site-owner');

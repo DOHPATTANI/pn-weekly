@@ -133,6 +133,8 @@ try{
    const details=()=>fixtureRow().locator('[data-row-details]');
    const mobile=viewport.width<500;
    if(mobile){
+    await fixtureRow().locator('[data-hw-edit-route="fixture-created"]').waitFor();
+    await fixtureRow().locator('[data-hw-toggle-active="route:fixture-created:false"]').waitFor();
     await details().click();
     await modal.locator('[data-row-detail-edit]').click();
    }else await fixtureRow().locator('[data-hw-edit-route="fixture-created"]').click();
