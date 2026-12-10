@@ -582,3 +582,11 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 - The owner approved the compact three-page preview and later explicitly limited the production release to that confirmed bundle. Use a pure contract-filter module and one in-session scope for overview, weekly, and register. Other UX redesigns and demo sign-in remain preview-only.
 - The report owns its selected week, historical snapshot and as-of date. Funding/fiscal year stay in the institutional header. Each source's table and summaries consume the same narrowed rows without writing to the registry or reports; unrelated filters remain local.
 - Keep existing production CSV and print available in the dashboard's project table rather than the shared filter panel. No database, authentication, map, report PDF layout or deployment permission changes. Rollback: revert this change and regenerate runtime bundles.
+
+### 2026-12-10 · Weekly desktop controls
+Hide only the weekly presentation KPI section on desktop (1024 px and wider), not the
+status filters, underlying calculations, or report data. Give the existing weekly
+commands a shared desktop control size and constrain the sidebar/owner controls
+to their frames. Mobile/tablet behavior and existing login, batch, save and archive
+handlers are unchanged. Coverage: desktop and smaller fixture widths, visible status
+filters and measured dock height parity. Rollback: revert the UI change only.

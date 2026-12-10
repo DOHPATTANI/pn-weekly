@@ -67,6 +67,9 @@ for (const mode of ['light', 'dark']) {
   await expect(page.locator('#report-select')).toHaveCount(1);
   const metrics = page.locator('[data-reference-metrics="weekly"]');
   await expect(metrics.locator('.reference-metric')).toHaveCount(4);
+  const desktop = widths[info.project.name] >= 1024;
+  if (desktop) await expect(metrics).toBeHidden();
+  else await expect(metrics).toBeVisible();
   await expect(metrics.locator('.v282-ring')).toHaveCount(0);
   await expect(metrics.locator('.reference-metric').first()).toContainText('+0.31%');
   await expect(metrics.locator('.reference-metric').first().locator('.v282-progress-track')).toHaveCount(0);
@@ -80,6 +83,22 @@ for (const mode of ['light', 'dark']) {
   await expect(dock.locator('#save-weekly-drafts')).toBeDisabled();
   const archiveAction = dock.getByRole('button', { name: /ตรวจสอบและเก็บรายงาน/ });
   await expect(archiveAction).toBeVisible();
+  if (desktop) {
+   const buttons = [
+    batch.locator('.batch-mode-label'), dock.locator('#save-weekly-drafts'),
+    archiveAction, dock.locator(':scope > details > summary.btn'),
+   ];
+   const heights = await Promise.all(buttons.map(button =>
+    button.evaluate(node => node.getBoundingClientRect().height)));
+   expect(Math.max(...heights) - Math.min(...heights), heights.join(', ')).toBeLessThanOrEqual(1);
+   expect(heights[0]).toBeGreaterThanOrEqual(40);
+   const profile = page.locator('#sidebar-profile-btn');
+   await expect(profile).toBeVisible();
+   expect(await profile.evaluate(button => {
+    const frame = button.parentElement!.getBoundingClientRect(), box = button.getBoundingClientRect();
+    return box.left >= frame.left && box.right <= frame.right;
+   })).toBe(true);
+  }
   if (mode === 'dark') {
    for (const button of [archiveAction, dock.locator('#save-weekly-drafts')]) {
     await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)');
@@ -91,6 +110,7 @@ for (const mode of ['light', 'dark']) {
   expect(await dock.evaluate(node => node.previousElementSibling?.matches('[data-reference-metrics="weekly"]'))).toBe(true);
   const stages = page.locator('.weekly-bento-card');
   await expect(stages).toHaveCount(6);
+  await expect(stages.first()).toBeVisible();
   expect(await stages.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth))).toBe(true);
   const rightInsets = await stages.evaluateAll(nodes => nodes.map(node =>
    Math.round(node.getBoundingClientRect().right - node.querySelector('.bento-number')!.getBoundingClientRect().right)));
