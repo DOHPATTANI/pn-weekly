@@ -3367,3 +3367,34 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 @media(max-width:640px),(pointer:coarse){
  #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions>.btn{min-height:44px;min-width:44px}
 }
+
+/* Keep the weekly data and stage filters intact; streamline desktop presentation only. */
+@media screen and (min-width: 851px) {
+ #app.highways-ui[data-screen="weekly"] > [data-reference-metrics="weekly"] {
+  display: none !important;
+ }
+ #app.highways-ui[data-screen="weekly"] > .operational-dock {
+  --pn-weekly-command-height: 40px;
+ }
+ #app.highways-ui[data-screen="weekly"] > .operational-dock > button.btn,
+ #app.highways-ui[data-screen="weekly"] > .operational-dock > details > summary.btn,
+ #app.highways-ui[data-screen="weekly"] .operational-dock > .weekly-batch-tools > :is(.batch-mode-label,#save-weekly-drafts) {
+  box-sizing: border-box;
+  min-height: var(--pn-weekly-command-height) !important;
+  padding-block: 4px !important;
+  line-height: 1.25 !important;
+ }
+ #app-sidebar .profile-footer,
+ #app-sidebar .profile-footer > #sidebar-profile-btn,
+ #pn-site-owner-box,
+ #pn-site-owner-box :is(button,input,summary) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+ }
+ #app-sidebar #sidebar-profile-btn > :not(.profile-avatar),
+ #pn-site-owner-box :is(button,summary) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+ }
+}
