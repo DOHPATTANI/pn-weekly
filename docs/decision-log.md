@@ -600,3 +600,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-11 — Compact operating filters
 - Place the existing search input, its leading icon, and the filter toggle in separate slots. Hide only superseded duplicate controls and use their established state and handlers.
 - Keep expanded filters keyboard-operable, including Escape, accessible names, and real scope options. No authorization, persistence, or database changes.
+
+### 2026-12-11 — Preserve compact filters in the owner-profile build
+- Production smoke found that the owner release strips a fixed legacy-device source range. The unrelated shared filter helper had been ordered within that range although the untransformed bundle passed.
+- Order the shared presentation helper outside that range, reject a release if it is stripped, and test the generated panel/core/bridge variants. Keep credential stripping, owner checks, save behavior and Supabase unchanged.

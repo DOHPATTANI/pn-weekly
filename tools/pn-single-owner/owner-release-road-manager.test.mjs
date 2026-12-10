@@ -37,3 +37,12 @@ test('all owner profiles remove browser enrollment and old invite access from th
   assert.match(live,profile==='bridge'?/function pnCurrentOwnerToken\(\)\{return pnSiteOwnerReleaseActive\(\);\}/:/function pnCurrentOwnerToken\(\)\{return false;\}/);
  }
 });
+
+test('owner release preserves the shared compact-filter module while stripping legacy device code', async () => {
+ const app=await readFile(new URL('../../app.js',import.meta.url),'utf8');
+ for(const profile of ['panel','core','bridge']){
+  const live=wireOwnerRelease(app,profile);
+  assert.match(live,/^const mountPNCompactFilters\s*=\(\(\)=>\{/m,`${profile} keeps the initialized filter module`);
+  assert.match(live,/mountPNCompactFilters\(app,view\);/,`${profile} keeps the render integration`);
+ }
+});

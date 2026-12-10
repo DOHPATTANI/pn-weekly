@@ -21,6 +21,8 @@ function replaceRange(text,start,end,replacement){
 
 export function wireOwnerRelease(app,profile){
  if(!['panel','core','bridge'].includes(profile))throw Error('Unknown PN owner release profile');
+ const filterDeclaration=/^const mountPNCompactFilters\s*=/m;
+ const hadCompactFilters=filterDeclaration.test(app);
  const prefix=`import {startPnOwnerRuntime} from './_site-owner/owner-runtime.mjs';
 import {isPnCanonicalOwnerWrite} from './_site-owner/owner-transport.mjs';
 const PN_SITE_OWNER_RELEASE_PROFILE = "${profile}";
@@ -86,6 +88,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
   if([...app.matchAll(registrySave)].length!==3)throw Error('Unexpected PN registry cloud save seams');
   app=app.replace(registrySave,(_,tail)=>'if(PN_ROADNET_READ_ONLY||pnSiteOwnerReleaseSelected){'+tail);
  }
+ if(hadCompactFilters&&!filterDeclaration.test(app))throw Error('Owner release removed shared compact filters');
  return prefix+app;
 }
 

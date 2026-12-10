@@ -9521,103 +9521,6 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
 
 return {openPnPavementForm,openPnPavementDetail};
 }
-// Shared representation for PN Weekly device proofs. No private keys leave this browser.
-const PN_OWNER_DEVICE_SCOPE='PN Weekly owner device v1';
-function pnDeviceB64(bytes){
- return btoa(Array.from(bytes,x=>String.fromCharCode(x)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-}
-function pnDeviceBytes(value,n){
- if(typeof value!=='string'||!/^[A-Za-z0-9_-]+$/.test(value)||value.length!==Math.ceil(n*8/6))throw Error('invalid_device_proof');
- const data=Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),x=>x.charCodeAt(0));
- if(data.length!==n||pnDeviceB64(data)!==value)throw Error('invalid_device_proof');
- return data;
-}
-export async function pnOwnerDeviceKeyHash(publicKey){
- const raw=pnDeviceBytes(publicKey,65);
- if(raw[0]!==4)throw Error('invalid_device_key');
- return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
-}
-function pnDeviceMessage(project,keyHash,nonce){
- if(!/^[a-z0-9]{20}$/.test(project)||!/^[a-f0-9]{64}$/.test(keyHash))throw Error('invalid_device_scope');
- pnDeviceBytes(nonce,32);
- return new TextEncoder().encode([PN_OWNER_DEVICE_SCOPE,project,keyHash,nonce].join('\n'));
-}
-export function pnOwnerDeviceNonce(){
- return pnDeviceB64(crypto.getRandomValues(new Uint8Array(32)));
-}
-export async function pnOwnerDeviceSign(privateKey,project,keyHash,nonce){
- if(!privateKey||privateKey.type!=='private'||privateKey.extractable)throw Error('invalid_browser_key');
- return pnDeviceB64(new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},privateKey,pnDeviceMessage(project,keyHash,nonce))));
-}
-export async function pnOwnerDeviceVerify({publicKey,project,keyHash,nonce,signature}){
- try{
-  if(await pnOwnerDeviceKeyHash(publicKey)!==keyHash)return false;
-  const key=await crypto.subtle.importKey('raw',pnDeviceBytes(publicKey,65),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
-  return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,pnDeviceBytes(signature,64),pnDeviceMessage(project,keyHash,nonce));
- }catch{return false;}
-}
-export async function pnOwnerDeviceNewKey(){
- const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
- const publicKey=pnDeviceB64(new Uint8Array(await crypto.subtle.exportKey('raw',keys.publicKey)));
- return {privateKey:keys.privateKey,publicKey,keyHash:await pnOwnerDeviceKeyHash(publicKey)};
-}
-export async function pnOwnerDeviceDigest(value){
- return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),x=>x.toString(16).padStart(2,'0')).join('');
-}
-const PN_OWNER_DEVICE_ENABLED=true; // Release the matching, separately verified SQL and Edge first.
-const PN_DEVICE_PROJECT='iiuearxdsbilcpsfzhyp';
-let pnDeviceSession=null,pnDeviceAttempt=null,pnDeviceRestored=false;
-function pnDeviceToken(){return pnDeviceSession?.until>Date.now()?pnDeviceSession.token:'';}
-async function pnDeviceStorage(mode,operation){
- const db=await new Promise((resolve,reject)=>{
-  const request=indexedDB.open('pn-weekly-owner-device-v1',1);
-  request.onupgradeneeded=()=>request.result.createObjectStore('keys');
-  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
- });
- try{return await new Promise((resolve,reject)=>{
-  const tx=db.transaction('keys',mode),request=operation(tx.objectStore('keys'));
-  tx.oncomplete=()=>resolve(request.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
- });}finally{db.close();}
-}
-async function pnDeviceHttp(path,value,token=''){
- const headers={'Content-Type':'application/json'};
- if(token)headers.Authorization='Bearer '+token;
- const r=await fetch('https://'+PN_DEVICE_PROJECT+'.supabase.co/functions/v1/pn-owner-device/roadnet/device/'+path,{method:'POST',headers,body:JSON.stringify(value),cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
- const data=await r.json().catch(()=>({}));
- if(!r.ok){if(token&&r.status===403)pnDeviceSession=null;throw Error(r.status===403?(path==='challenge'?'เบราว์เซอร์นี้ยังไม่เชื่อมกับสิทธิ์เจ้าของ':'สิทธิ์เจ้าของหมดอายุหรือยังไม่พร้อม'):'บันทึกไม่ได้ กรุณาตรวจการเชื่อมต่อ');}
- return data;
-}
-async function pnDeviceConnect(keys){
- if(!keys||!PN_OWNER_DEVICE_ENABLED)return false;
- if(pnDeviceAttempt)return pnDeviceAttempt;
- const action=(async()=>{
-  const {nonce}=await pnDeviceHttp('challenge',{keyHash:keys.keyHash});
-  const signature=await pnOwnerDeviceSign(keys.privateKey,PN_DEVICE_PROJECT,keys.keyHash,nonce);
-  const ready=await pnDeviceHttp('session',{keyHash:keys.keyHash,nonce,signature});
-  if(typeof ready.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(ready.token)||ready.expiresIn!==600)throw Error('สิทธิ์ที่ได้รับไม่ถูกต้อง');
-  pnDeviceSession={token:ready.token,until:Date.now()+590000};
-  return true;
- })();
- pnDeviceAttempt=action;
- try{return await action;}finally{if(pnDeviceAttempt===action)pnDeviceAttempt=null;}
-}
-async function pnDeviceResumeOnce(){
- if(!PN_OWNER_DEVICE_ENABLED||pnDeviceRestored)return false;
- pnDeviceRestored=true;
- try{return await pnDeviceConnect(await pnDeviceStorage('readonly',store=>store.get('owner')));}catch{return false;}
-}
-async function pnDeviceRefreshToken(){
- if(!PN_OWNER_DEVICE_ENABLED)return '';
- if(pnDeviceToken())return pnDeviceToken();
- const saved=await pnDeviceStorage('readonly',s=>s.get('owner'));
- if(!saved)return '';
- await pnDeviceConnect(saved);return pnDeviceToken();
-}
-async function pnDeviceSaveRegistry(kind,value){
- const token=await pnDeviceRefreshToken();
- if(!token)throw Error('สิทธิ์เจ้าของยังไม่พร้อม กรุณาโหลดหน้าเดิมอีกครั้ง');
- return pnDeviceHttp('registry',{kind,value},token);
-}
 // Presentation wrapper for existing filters. All search and filter handlers remain on their original controls.
 const mountPNCompactFilters=(()=>{
  const elt=(tag,cls)=>{const node=document.createElement(tag);if(cls)node.className=cls;return node;};
@@ -9747,6 +9650,103 @@ const mountPNCompactFilters=(()=>{
   }
  };
 })();
+// Shared representation for PN Weekly device proofs. No private keys leave this browser.
+const PN_OWNER_DEVICE_SCOPE='PN Weekly owner device v1';
+function pnDeviceB64(bytes){
+ return btoa(Array.from(bytes,x=>String.fromCharCode(x)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
+function pnDeviceBytes(value,n){
+ if(typeof value!=='string'||!/^[A-Za-z0-9_-]+$/.test(value)||value.length!==Math.ceil(n*8/6))throw Error('invalid_device_proof');
+ const data=Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),x=>x.charCodeAt(0));
+ if(data.length!==n||pnDeviceB64(data)!==value)throw Error('invalid_device_proof');
+ return data;
+}
+export async function pnOwnerDeviceKeyHash(publicKey){
+ const raw=pnDeviceBytes(publicKey,65);
+ if(raw[0]!==4)throw Error('invalid_device_key');
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
+}
+function pnDeviceMessage(project,keyHash,nonce){
+ if(!/^[a-z0-9]{20}$/.test(project)||!/^[a-f0-9]{64}$/.test(keyHash))throw Error('invalid_device_scope');
+ pnDeviceBytes(nonce,32);
+ return new TextEncoder().encode([PN_OWNER_DEVICE_SCOPE,project,keyHash,nonce].join('\n'));
+}
+export function pnOwnerDeviceNonce(){
+ return pnDeviceB64(crypto.getRandomValues(new Uint8Array(32)));
+}
+export async function pnOwnerDeviceSign(privateKey,project,keyHash,nonce){
+ if(!privateKey||privateKey.type!=='private'||privateKey.extractable)throw Error('invalid_browser_key');
+ return pnDeviceB64(new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},privateKey,pnDeviceMessage(project,keyHash,nonce))));
+}
+export async function pnOwnerDeviceVerify({publicKey,project,keyHash,nonce,signature}){
+ try{
+  if(await pnOwnerDeviceKeyHash(publicKey)!==keyHash)return false;
+  const key=await crypto.subtle.importKey('raw',pnDeviceBytes(publicKey,65),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,pnDeviceBytes(signature,64),pnDeviceMessage(project,keyHash,nonce));
+ }catch{return false;}
+}
+export async function pnOwnerDeviceNewKey(){
+ const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+ const publicKey=pnDeviceB64(new Uint8Array(await crypto.subtle.exportKey('raw',keys.publicKey)));
+ return {privateKey:keys.privateKey,publicKey,keyHash:await pnOwnerDeviceKeyHash(publicKey)};
+}
+export async function pnOwnerDeviceDigest(value){
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),x=>x.toString(16).padStart(2,'0')).join('');
+}
+const PN_OWNER_DEVICE_ENABLED=true; // Release the matching, separately verified SQL and Edge first.
+const PN_DEVICE_PROJECT='iiuearxdsbilcpsfzhyp';
+let pnDeviceSession=null,pnDeviceAttempt=null,pnDeviceRestored=false;
+function pnDeviceToken(){return pnDeviceSession?.until>Date.now()?pnDeviceSession.token:'';}
+async function pnDeviceStorage(mode,operation){
+ const db=await new Promise((resolve,reject)=>{
+  const request=indexedDB.open('pn-weekly-owner-device-v1',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('keys');
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+ });
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction('keys',mode),request=operation(tx.objectStore('keys'));
+  tx.oncomplete=()=>resolve(request.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });}finally{db.close();}
+}
+async function pnDeviceHttp(path,value,token=''){
+ const headers={'Content-Type':'application/json'};
+ if(token)headers.Authorization='Bearer '+token;
+ const r=await fetch('https://'+PN_DEVICE_PROJECT+'.supabase.co/functions/v1/pn-owner-device/roadnet/device/'+path,{method:'POST',headers,body:JSON.stringify(value),cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok){if(token&&r.status===403)pnDeviceSession=null;throw Error(r.status===403?(path==='challenge'?'เบราว์เซอร์นี้ยังไม่เชื่อมกับสิทธิ์เจ้าของ':'สิทธิ์เจ้าของหมดอายุหรือยังไม่พร้อม'):'บันทึกไม่ได้ กรุณาตรวจการเชื่อมต่อ');}
+ return data;
+}
+async function pnDeviceConnect(keys){
+ if(!keys||!PN_OWNER_DEVICE_ENABLED)return false;
+ if(pnDeviceAttempt)return pnDeviceAttempt;
+ const action=(async()=>{
+  const {nonce}=await pnDeviceHttp('challenge',{keyHash:keys.keyHash});
+  const signature=await pnOwnerDeviceSign(keys.privateKey,PN_DEVICE_PROJECT,keys.keyHash,nonce);
+  const ready=await pnDeviceHttp('session',{keyHash:keys.keyHash,nonce,signature});
+  if(typeof ready.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(ready.token)||ready.expiresIn!==600)throw Error('สิทธิ์ที่ได้รับไม่ถูกต้อง');
+  pnDeviceSession={token:ready.token,until:Date.now()+590000};
+  return true;
+ })();
+ pnDeviceAttempt=action;
+ try{return await action;}finally{if(pnDeviceAttempt===action)pnDeviceAttempt=null;}
+}
+async function pnDeviceResumeOnce(){
+ if(!PN_OWNER_DEVICE_ENABLED||pnDeviceRestored)return false;
+ pnDeviceRestored=true;
+ try{return await pnDeviceConnect(await pnDeviceStorage('readonly',store=>store.get('owner')));}catch{return false;}
+}
+async function pnDeviceRefreshToken(){
+ if(!PN_OWNER_DEVICE_ENABLED)return '';
+ if(pnDeviceToken())return pnDeviceToken();
+ const saved=await pnDeviceStorage('readonly',s=>s.get('owner'));
+ if(!saved)return '';
+ await pnDeviceConnect(saved);return pnDeviceToken();
+}
+async function pnDeviceSaveRegistry(kind,value){
+ const token=await pnDeviceRefreshToken();
+ if(!token)throw Error('สิทธิ์เจ้าของยังไม่พร้อม กรุณาโหลดหน้าเดิมอีกครั้ง');
+ return pnDeviceHttp('registry',{kind,value},token);
+}
 // ==================== 10. MASTER CSV / STABLE SIX-DIGIT CODES ====================
 export const masterLabels={contractors:'ผู้รับจ้าง',supervisors:'บุคลากร',workTypes:'ประเภทงาน',workNames:'ชื่องาน',workCodes:'รหัสงาน',budgetAccounts:'บัญชีงบประมาณ',years:'ปีงบประมาณ'};
 export const masterPrefixes={contractors:'C',supervisors:'S',workTypes:'T',workNames:'J',workCodes:'W',budgetAccounts:'B',years:'Y'};
