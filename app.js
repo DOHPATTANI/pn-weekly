@@ -1235,7 +1235,8 @@ export const CONTRACT_VIEWS=Object.freeze(['dashboard','weekly','projects']);
 export const contractFilterDefaults=()=>({budget:'',plan:'',workCode:'',route:'',contractor:'',supervisor:'',category:'',status:'all',query:''});
 const contractFacet_clean=value=>String(value??'').trim();
 const contractFacet_lower=value=>contractFacet_clean(value).toLocaleLowerCase('th');
-const contractFacet_normRoute=value=>contractFacet_clean(value).replace(/^0+(?=\d)/,'');
+// Route numbers are identifiers, not quantities; keep their registered leading zeros.
+const contractFacet_normRoute=contractFacet_clean;
 const contractFacet_normSection=value=>/^\d+$/.test(contractFacet_clean(value))?contractFacet_clean(value).padStart(4,'0'):contractFacet_clean(value);
 const contractFacet_NO_VALUE='__not_recorded__';
 const contractFacet_pair=(id,label=id)=>({value:id,label});
@@ -1243,14 +1244,14 @@ const contractFacet_distinct=list=>[...new Map(list.filter(x=>x.value).map(x=>[x
 /** All entry/status timestamps are supplied by the view; the mapping remains identical. */
 export function createContractFilterIndex({registry=[],workCodes=[],supervisors=[],contractors=[],stage=()=>''}={}){
  const byId=new Map();
- for(const r of registry){byId.set(r.id,r);if(r.projectId)byId.set(r.projectId,r);}
+ for(const r of registry){if(r.id)byId.set(r.id,r);if(r.projectId)byId.set(r.projectId,r);}
  const codesById=new Map(workCodes.map(c=>[c.id,c]));
  const codes=new Map(workCodes.map(c=>[contractFacet_clean(c.codeNumber||c.name),c]));
  const people=new Map(supervisors.map(p=>[p.id,p.name]));
  const firms=new Map(contractors.map(p=>[p.id,p.name]));
  function profile(row){
   const p=row.p||row.r||row,r=row.r||byId.get(p.registryId)||byId.get(p.id)||p;
-  const registered=contractFacet_clean(r.workCode||p.workCode), master=codesById.get(r.workCodeId||p.workCodeId)||codes.get(registered);
+  const registered=contractFacet_clean(r.workCode||p.workCode), master=codesById.get(r.workCodeId||p.workCodeId)||(registered?codes.get(registered):null);
   const code=contractFacet_clean(master?.codeNumber||master?.name||registered);
   let plan='', planLabel='';
   if(master){
@@ -1264,7 +1265,7 @@ export function createContractFilterIndex({registry=[],workCodes=[],supervisors=
   const ids=r.supervisorIds?.length?r.supervisorIds:[r.supervisorId||p.supervisorId].filter(Boolean);
   const personnel=ids.map(id=>contractFacet_pair(id,people.get(id)||(id===(r.supervisorId||p.supervisorId)?r.supervisor||p.supervisor:'')||id));
   if(!personnel.length&&(p.supervisor||r.supervisor)){const name=contractFacet_clean(p.supervisor||r.supervisor);personnel.push(contractFacet_pair(name));}
-  return {budget:contractFacet_clean(r.budgetAccount||p.budgetAccount),plan,planLabel,code,codeLabel:contractFacet_clean(master?.officialName||''),routes,firm,firmLabel,personnel,category:contractFacet_clean(p.workTypeId||r.workTypeId),p,r};
+  return {budget:contractFacet_clean(r.budgetAccount||p.budgetAccount),plan,planLabel,code,codeRef:r.workCodeId||p.workCodeId,masterCode:master?.code,codeLabel:contractFacet_clean(master?.officialName||''),routes,firm,firmLabel,personnel,category:contractFacet_clean(p.workTypeId||r.workTypeId),p,r};
  }
  function matches(row,f={}){
   const x=profile(row),{p,r}=x;
@@ -1277,7 +1278,7 @@ export function createContractFilterIndex({registry=[],workCodes=[],supervisors=
   if(f.category&&(f.category==='__none__'?Boolean(x.category):x.category!==f.category))return false;
   if(f.status&&f.status!=='all'&&stage(row)!==f.status)return false;
   const q=contractFacet_lower(f.query);
-  return !q||contractFacet_lower([p.contract,p.title,p.id,r.sourceId,x.firmLabel,x.budget,x.planLabel,x.code,x.codeLabel,...x.personnel.map(y=>y.label),...x.routes.flatMap(y=>[y.route,y.section,y.title])].join(' ')).includes(q);
+  return !q||contractFacet_lower([p.contract,p.title,p.id,r.sourceId,x.firmLabel,x.budget,x.planLabel,x.code,x.codeRef,x.masterCode,x.codeLabel,...x.personnel.map(y=>y.label),...x.routes.flatMap(y=>[y.route,y.section,y.title])].join(' ')).includes(q);
  }
  function options(rows,plan=''){
   const profiles=rows.map(profile);

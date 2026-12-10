@@ -3,11 +3,13 @@ import {createContractFilterIndex,contractFilterDefaults} from '../src/contract-
 const state={registry:[{id:'r1',projectId:'p1',workCodeId:'c2',budgetAccount:'สป.',segments:[{routeNumber:'0042',controlSection:'201'}],supervisorIds:['s1'],committeeIds:['s2'],contractorId:'a'},{id:'r2',projectId:'p2',workCodeId:'c1',segments:[{routeNumber:'42',controlSection:'0202'}],supervisorIds:['s2']}],workCodes:[{id:'c0',name:'30000',officialName:'งานอำนวยความปลอดภัย'},{id:'c1',name:'32000',parentCode:'30000'},{id:'c2',name:'32010',parentCode:'32000'}],supervisors:[{id:'s1',name:'ผู้ควบคุมงาน ก'},{id:'s2',name:'ผู้ควบคุมงาน ข'}],contractors:[{id:'a',name:'ผู้รับจ้าง ก'}],stage:x=>x.e?.status||'ongoing'};
 const index=createContractFilterIndex(state),p1={p:{id:'p1'},e:{status:'ongoing'}},r1={r:state.registry[0]},p2={p:{id:'p2'},e:{status:'expired'}},scope=[p1,p2];
 assert.equal(index.options(scope).plan[0].value,'30000');
-assert.deepEqual(index.options(scope).route.map(x=>x.value),['42/0201','42/0202']);
-const chosen={budget:'สป.',plan:'30000',workCode:'32010',route:'42/0201',contractor:'a',supervisor:'s1',status:'ongoing'};
+assert.deepEqual(index.options(scope).route.map(x=>x.value),['0042/0201','42/0202']);
+const chosen={budget:'สป.',plan:'30000',workCode:'32010',route:'0042/0201',contractor:'a',supervisor:'s1',status:'ongoing'};
 assert.equal(index.matches(p1,chosen),true);
 assert.equal(index.matches(r1,chosen),true);
 assert.equal(index.matches(p2,chosen),false);
+assert.equal(index.matches(p1,{route:'42/0201'}),false);
+assert.equal(index.matches(p1,{route:'0042'}),true);
 assert.equal(index.matches(p1,{supervisor:'s2'}),false);
 assert.equal(index.matches(p2,{status:'ongoing'}),false);
 assert.equal(index.matches(p2,{status:'expired'}),true);
