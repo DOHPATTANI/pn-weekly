@@ -31,5 +31,5 @@ AS $fn$
 $fn$;
 REVOKE ALL ON FUNCTION public.pn2_site_owner_access() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.pn2_site_owner_access() TO authenticated;
-NOTIFY pgrst, 'reload schema';
-COMMIT;
+notify pgrst, 'reload schema';
+commit;

@@ -160,3 +160,58 @@ test('Roadnet pavement vocabulary and Pattani names are available without existi
  assert.equal(value('ไม่มี','0','2',true),'0 / 2');
  assert.throws(()=>value('','0','',true),/ทั้งสองช่อง/);
 });
+
+function registryBundleUiFixture({state, importApi, parseRegistryCsv, mergeRegistrySources}) {
+ const read = src.slice(src.indexOf('function hwRecomputeRegistryBundle(){'), src.indexOf('function hwReparseCurrentImport(){'));
+ const commit = src.slice(src.indexOf('async function commitRegistryBundleImport(){'), src.indexOf('async function commitHighwayImportBatch('));
+ return new Function(
+  'highwayState', 'cloud', 'parseRegistryCsv', 'mergeRegistrySources',
+  `const render=()=>{},toast=()=>{},PN_ROADNET_READ_ONLY=false,cloudMode=true,navigator={onLine:true},
+   ensureHighwayRegistrySeed=()=>{},loadHighwayRegistry=async()=>{},DEFAULT_HIGHWAY_CONFIG={defaultProvince:'ปัตตานี'},isSameNetworkRoute=()=>false;
+   ${read}\n${commit}
+   return {read:hwReadRegistryImportFile,clear:hwClearCurrentImport,commit:commitRegistryBundleImport};`
+ )(state,importApi,parseRegistryCsv,mergeRegistrySources);
+}
+
+const registryCsvFixture = (route, section) =>
+ 'Road No.,CS No.,Description,Start,End,Length\n'+route+','+section+',ตอนทดสอบ,69+759,70+000,0.241\n';
+
+test('clearing an in-flight registry CSV prevents an obsolete file from recreating the preview', async () => {
+ const {parseRegistryCsv,mergeRegistrySources}=await import('../src/highway-import.js');
+ const state={importState:{kind:'registry_bundle'},registryData:{routes:[],sections:[]}};
+ const ui=registryBundleUiFixture({state,parseRegistryCsv,mergeRegistrySources});
+ let resolveFile;
+ const pending=ui.read('csv',{name:'A.csv',text:()=>new Promise(resolve=>{resolveFile=resolve;})});
+ assert.equal(state.importState.bundleReading,true);
+ ui.clear();
+ resolveFile(registryCsvFixture('0042','0201'));
+ await pending;
+ assert.equal(state.importState.bundleReading,false);
+ assert.equal(state.importState.bundleCsvFileName,'');
+ assert.equal(state.importState.bundleMerged,null);
+ await ui.read('csv',{name:'B.csv',text:async()=>registryCsvFixture('0043','0301')});
+ assert.equal(state.importState.bundleMerged.sections[0].section_code,'0301');
+});
+
+test('registry CSV confirmation pins the reviewed file and dataset version while a route call is pending', async () => {
+ const {parseRegistryCsv,mergeRegistrySources}=await import('../src/highway-import.js');
+ const state={importState:{kind:'registry_bundle',sourceDatasetVersion:'reviewed-A'},registryData:{routes:[],sections:[]}};
+ const sent=[];
+ let resolveRoute;
+ const ui=registryBundleUiFixture({state,parseRegistryCsv,mergeRegistrySources,importApi:{
+  upsertHighwayRouteCloud(p){sent.push(['route',p.route_code,p.source_dataset_version]);return new Promise(resolve=>{resolveRoute=resolve;});},
+  async upsertHighwaySectionCloud(p){sent.push(['section',p.section_code,p.source_dataset_version]);}
+ }});
+ await ui.read('csv',{name:'A.csv',text:async()=>registryCsvFixture('0042','0201')});
+ const pending=ui.commit();
+ assert.equal(state.importState.busy,true);
+ // Even direct mutation cannot change the request already confirmed.
+ state.importState.sourceDatasetVersion='late-unreviewed';
+ ui.clear();
+ await ui.read('csv',{name:'B.csv',text:async()=>assert.fail('busy import should not read a new file')});
+ assert.equal(state.importState.bundleCsvFileName,'A.csv');
+ resolveRoute({route:{id:'synthetic-route'}});
+ await pending;
+ assert.deepEqual(sent,[['route','0042','reviewed-A'],['section','0201','reviewed-A']]);
+ assert.equal(state.importState.busy,false);
+});
