@@ -3,7 +3,7 @@ import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
 
 const p = {
  id: 'QA-WEEKLY-PROJECT', year: 2569, funding: 'DOH', contract: 'ทดสอบ 01/2569', title: 'ปรับปรุงผิวทางทดสอบ',
- start: '2026-01-01', end: '2026-12-31', amount: 1000000, duration: 365, category: 'UNCATEGORIZED', extensions: [], contractor: 'ผู้รับจ้างทดสอบ',
+ start: '2026-01-01', end: '2026-12-31', amount: 1000000, duration: 365, category: 'UNCATEGORIZED', extensions: [], contractor: 'ผู้รับจ้างทดสอบ', supervisor:'ผู้ควบคุมงานทดสอบ',
 };
 const entries = {
  [p.id]: { plan: 97.78, actual: 93.43, weekly: 0.31, confirmed: false, payment: 'รอส่งมอบงาน', note: '' }
@@ -53,29 +53,26 @@ for (const mode of ['light', 'dark']) {
   });
   await page.goto('/weekly');
   const scope = page.locator('#institutional-scope .period-control');
-  const week = scope.locator('#report-select');
+  const week = page.locator('#executiveHeader .pn-week-under-reference #report-select');
   await expect(week.locator('option[value="qa-draft"]')).toHaveCount(1);
   await week.selectOption('qa-draft');
   await expect(week).toHaveValue('qa-draft');
   await expect(page.getByText('บันทึกไม่สำเร็จ', { exact:true })).toHaveCount(0);
-  expect(await scope.locator('select').evaluateAll(nodes => nodes.map(node => node.id))).toEqual(['year','funding-select','report-select']);
+  expect(await scope.locator('select').evaluateAll(nodes => nodes.map(node => node.id))).toEqual(['year','funding-select']);
   await expect(week).toHaveAccessibleName('สัปดาห์รายงาน');
-  if (widths[info.project.name] >= 1090) {
-   const positions = await scope.locator('select').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
-   expect(Math.abs(positions[1] - positions[2])).toBeLessThan(6);
-  }
+  await expect(page.locator('#executiveHeader .weekly-archive-status,#executiveHeader .week-management')).toHaveCount(0);
+  const paintedScope=await scope.locator('.pn-scope-label').evaluateAll(labels =>
+   labels.every(el => el.scrollWidth <= el.clientWidth + 1));
+  expect(paintedScope).toBe(true);
+
+  expect(await week.evaluate(node => {
+   const description = document.querySelector('#page-description')!.getBoundingClientRect();
+   return node.getBoundingClientRect().top >= description.bottom - 1;
+  })).toBe(true);
   await expect(page.locator('#report-select')).toHaveCount(1);
   const metrics = page.locator('[data-reference-metrics="weekly"]');
-  await expect(metrics.locator('.reference-metric')).toHaveCount(4);
+  await expect(metrics).toHaveCount(0);
   const desktop = widths[info.project.name] >= 851;
-  if (desktop) await expect(metrics).toBeHidden();
-  else await expect(metrics).toBeVisible();
-  await expect(metrics.locator('.v282-ring')).toHaveCount(0);
-  await expect(metrics.locator('.reference-metric').first()).toContainText('+0.31%');
-  await expect(metrics.locator('.reference-metric').first().locator('.v282-progress-track')).toHaveCount(0);
-  await expect(metrics.locator('.weekly-metric-target')).toHaveCount(1);
-  expect(await metrics.locator('.reference-metric-copy').evaluateAll(nodes =>
-   nodes.every(node => getComputedStyle(node).textAlign === 'right'))).toBe(true);
   const dock = page.locator('#app .operational-dock');
   const batch = dock.locator(':scope > .weekly-batch-tools:first-child');
   await expect(batch.getByText('โหมดกรอกต่อเนื่อง', { exact: true })).toBeVisible();
@@ -107,16 +104,32 @@ for (const mode of ['light', 'dark']) {
   }
 
   await expect(page.locator('#executiveHeader .weekly-batch-tools')).toHaveCount(0);
-  expect(await dock.evaluate(node => node.previousElementSibling?.matches('[data-reference-metrics="weekly"]'))).toBe(true);
+  expect(await dock.evaluate(node => node.previousElementSibling?.matches('.weekly-summary'))).toBe(true);
   const stages = page.locator('.weekly-bento-card');
   await expect(stages).toHaveCount(6);
   await expect(stages.first()).toBeVisible();
+  await expect(stages.locator('.pn-week-ring')).toHaveCount(6);
+  await expect(stages.locator('.pn-week-status-icon')).toHaveCount(6);
+  await expect(stages.first().locator('.pn-week-ring-number')).toHaveText('100%');
+  expect(await stages.evaluateAll(nodes => nodes.every(node => {
+   const ring = node.querySelector('.pn-week-ring')!.getBoundingClientRect();
+   const percent = node.querySelector('.pn-week-ring-number')!.getBoundingClientRect();
+   const count = node.querySelector('.bento-number')!.getBoundingClientRect();
+   const title = node.querySelector('.bento-title')!;
+   return title.scrollWidth <= title.clientWidth + 1 && ring.right <= count.left && percent.right <= ring.right && percent.left >= ring.left;
+  }))).toBe(true);
   expect(await stages.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth))).toBe(true);
   const rightInsets = await stages.evaluateAll(nodes => nodes.map(node =>
    Math.round(node.getBoundingClientRect().right - node.querySelector('.bento-number')!.getBoundingClientRect().right)));
   expect(rightInsets.every(inset => inset >= 0 && inset < 30), rightInsets.join(', ')).toBe(true);
   if (widths[info.project.name] <= 640) {
    const row = page.locator('.weekly-table.mobile-records tbody tr').filter({ has: page.locator('.weekly-dates-action') }).first();
+   const people = row.locator('.pn-weekly-person-prefix');
+   await expect(people).toHaveText(['ผู้รับจ้าง:', 'ผู้ควบคุมงาน:']);
+   await expect(people.locator('svg')).toHaveCount(2);
+   expect(await people.evaluateAll(nodes => nodes.every(el => el.getBoundingClientRect().width > 0))).toBe(true);
+   await expect(row.locator('[data-name-kind="contractor"]')).toHaveText('ผู้รับจ้างทดสอบ');
+   await expect(row.locator('[data-name-kind="supervisor"]')).toContainText('ผู้ควบคุมงานทดสอบ');
    const dates = row.getByRole('button', { name: 'บันทึกวันที่ส่งมอบ ตรวจรับ และเบิกจ่าย' });
    await expect(dates.getByText('วันที่ส่งมอบ–เบิกจ่าย', { exact: true })).toBeVisible();
    await expect(dates.locator('svg')).toHaveCount(1);
@@ -132,13 +145,22 @@ for (const mode of ['light', 'dark']) {
   const backgrounds = await stages.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
   expect(backgrounds.every(s => s.startsWith('linear-gradient('))).toBe(true);
   expect(new Set(backgrounds).size).toBe(6);
-  const metricBackgrounds = await metrics.locator('.reference-metric').evaluateAll(nodes =>
-   nodes.map(node => getComputedStyle(node).backgroundImage));
-  expect(metricBackgrounds.every(s => s.includes('linear-gradient(90deg'))).toBe(true);
-  expect(new Set(metricBackgrounds).size).toBeGreaterThanOrEqual(3);
+  const expired = stages.filter({ hasText: 'หมดอายุสัญญา' }).first();
+  await expired.click();
+  await expect(expired).toHaveClass(/selected/);
+  await expect(stages.first().locator('.pn-week-ring-number')).toHaveText('100%');
+  await expect(stages.filter({ hasText: 'กำลังดำเนินการ' }).locator('.pn-week-ring-number')).toHaveText('100%');
+  await stages.first().click();
+  const manage = page.locator('.selection-toolbar[data-selection-for^="weekly:"]');
+  await manage.getByRole('button', { name:'จัดการ',exact:true }).click();
+  expect(await manage.locator(':scope > :is(label,button)').allTextContents()).toEqual([
+   ' เลือกทั้งหมด', 'ส่งออกที่เลือก', 'แก้ไขรายการที่เลือก', 'ยืนยันที่เลือก', 'ยกเลิกการเลือก'
+  ]);
+  await manage.getByRole('button', { name:'ยกเลิกการเลือก',exact:true }).click();
   const running = stages.filter({ hasText: 'กำลังดำเนินการ' }).first();
   await running.click();
   await expect(running).toHaveClass(/selected/);
+  await expect(stages.first().locator('.pn-week-ring-number')).toHaveText('100%');
   const assertNoOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) + 1);
   await assertNoOverflow();
   await page.evaluate(() => { window.scrollTo(0,0); return document.fonts.ready; });
@@ -150,10 +172,8 @@ for (const mode of ['light', 'dark']) {
   const switchedBackgrounds = await stages.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
   expect(switchedBackgrounds).not.toEqual(backgrounds);
   expect(new Set(switchedBackgrounds).size).toBe(6);
-  expect(await metrics.locator('.reference-metric').evaluateAll(nodes =>
-   nodes.map(node => getComputedStyle(node).backgroundImage))).not.toEqual(metricBackgrounds);
   await expect(running).toHaveClass(/selected/);
-  await expect(metrics.locator('.reference-metric').first()).toContainText('+0.31%');
+  await expect(stages.first().locator('.pn-week-ring-number')).toHaveText('100%');
   await page.locator('#executiveTheme').click();
   await batch.locator('#weekly-batch-toggle').check();
   await week.selectOption('qa-archived');
@@ -208,7 +228,7 @@ test('weekly table discloses horizontal scrolling only when needed', async ({ pa
  await expect(hint).toBeHidden();
  await expect(scroll).not.toHaveAttribute('tabindex', '0');
  await page.setViewportSize({width: 641, height: 800});
- await expect(hint).toBeVisible();
+ await expect(hint).toHaveCSS('clip-path','inset(50%)');
  await expect(scroll).toHaveAccessibleName('ตารางรายสัปดาห์');
  await expect(scroll).toHaveAccessibleDescription(/ปุ่มลูกศร/);
  await expect(scroll).toHaveAttribute('tabindex', '0');
@@ -225,4 +245,29 @@ test('weekly table discloses horizontal scrolling only when needed', async ({ pa
  await expect(hint).toBeHidden();
  await expect(scroll).not.toHaveAttribute('tabindex', '0');
  await expect(scroll).not.toHaveAttribute('role', 'region');
+});
+
+test('overview completion and cumulative comparison use the scoped report in both themes', async ({ page }, info) => {
+ const complete = { ...entries[p.id], actual:100, plan:100, payment:'เบิกจ่ายแล้ว' };
+ const overviewFixture = structuredClone(workspace);
+ for (const report of overviewFixture.reports) report.entries[p.id] = complete;
+ await page.route('**/*', request => {
+  const url = new URL(request.request().url());
+  if (['localhost','127.0.0.1'].includes(url.hostname)) return request.continue();
+  if (url.hostname.endsWith('.supabase.co') && url.pathname.endsWith('/pn2_load_screen')) return request.fulfill({json:overviewFixture});
+  return request.abort();
+ });
+ await page.goto('/dashboard');
+ await expect(page.locator('.dash-v25-filter [data-action="new-report"]')).toHaveCount(0);
+ await expect(page.locator('.pn-overview-stage .pn-stage-icon')).toHaveCount(5);
+ await expect(page.locator('.pn-overview-panel').first()).toBeVisible();
+ await expect(page.locator('.pn-overview-ring-center b')).toHaveText('100%');
+ await expect(page.locator('.pn-overview-ring svg circle')).toHaveCount(3);
+ await expect(page.getByRole('heading',{name:'ผลงานจริงเทียบแผนสะสม'})).toBeVisible();
+ const mode = await page.locator('html').getAttribute('data-ui-effective-mode');
+ await expect(page.locator('.pn-overview-ring-center b')).toHaveCSS('color', mode==='light'?'rgb(0, 0, 0)':'rgb(255, 255, 255)');
+ await page.locator('#executiveTheme').click();
+ await expect(page.locator('.pn-overview-ring-center b')).toHaveCSS('color', mode==='light'?'rgb(255, 255, 255)':'rgb(0, 0, 0)');
+ expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+ await info.attach('overview-status-and-comparison',{body:await page.locator('.pn-overview-pair').screenshot({animations:'disabled'}),contentType:'image/png'});
 });

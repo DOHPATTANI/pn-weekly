@@ -53,6 +53,7 @@
     "src/theme-tokens.css",
     "src/reference-shell.css",
     "src/contract-filters.css",
-    "src/records-review.css"
+    "src/records-review.css",
+    "src/weekly-overview.css"
   ]
 }

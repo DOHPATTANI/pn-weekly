@@ -1,3 +1,17 @@
+const PN_STATUS_ART=Object.freeze({
+ all:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+ ongoing:'<path d="M4 20h16M6 20 10 4h4l4 16M8.5 10h7M7.3 15h9.4"/>',
+ deliver:'<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 13 2 2 4-4M9 18h6"/>',
+ pay:'<path d="M20 8H6a3 3 0 0 1 0-6h11v3M3 5v12a2 2 0 0 0 2 2h6M20 8v3m-11 1h2"/><circle cx="17.5" cy="17" r="4.5"/><path d="M17.5 14.8V17l1.3 1"/>',
+ paid:'<path d="M3 8h18v6H3zM5 5h14M5 17h6M6 20h5m3-2 2 2 4-4"/><circle cx="12" cy="11" r="1.3"/>',
+ expired:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-8 3v2m0 3h.01"/>'
+});
+
+/** Presentation-only status artwork shared by overview and weekly views. */
+function renderPnStatusIcon(key, className){
+ const path=PN_STATUS_ART[key];
+ return path?`<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`:'';
+}
 const REFERENCE_TONE_COLORS={forest:'#0f766e',green:'#42b997',blue:'#56aee0',amber:'#d6a653',violet:'#a855f7',red:'#e47882',slate:'#94a3b8'};
 /** Render crisp SVG progress ring matching plannet_doh_(2).html .v282-ring without external libraries. */
 function kpiRingSVG(ratio,color='#42b997'){
@@ -33,22 +47,10 @@ function renderReferenceMetrics(metrics,owner){
  }).join('')}</section>`;
 }
 
-/** Refresh reference metrics after canonical inline autosave without replacing active inputs.
- * @returns {void} Replaces the metric section only.
- */
-function refreshReferenceMetrics({$,rows}){
- const current=$('[data-reference-metrics=weekly]');
- if(current){
-  const template=document.createElement('template');
-  template.innerHTML=renderReferenceMetrics(selectWeeklyReferenceMetrics(rows),'weekly');
-  current.replaceWith(template.content.firstElementChild);
- }
-}
-
 /** Place existing bound fragments cleanly matching plannet_doh_(2).html hierarchy.
  * @returns {void} Moves original nodes; leaves CRUD, filter and export handlers intact.
  */
-function mountReferenceLayout({$,view,state,report,weeklyRows,sharedRegistryRows}){
+function mountReferenceLayout({$,view,state,report,sharedRegistryRows}){
  const app=$('#app'),context=$('.topbar .page-context');
  if(view==='dashboard'){
   const tools=app.querySelector('.dash-reference-tools'),bar=app.querySelector('.dash-v25-filter');
@@ -61,22 +63,15 @@ function mountReferenceLayout({$,view,state,report,weeklyRows,sharedRegistryRows
    const empty=app.querySelector('.weekly-controls');
    if(empty&&!empty.querySelector('input,select,button,details'))empty.remove();
   }
-  const metricsHtml=renderReferenceMetrics(view==='weekly'?selectWeeklyReferenceMetrics(weeklyRows()):selectRegistryReferenceMetrics(state,sharedRegistryRows()),view);
-  const template=document.createElement('template');
-  template.innerHTML=metricsHtml;
   const dock=app.querySelector('.operational-dock');
   if(view==='weekly'){
-   if(dock)dock.before(template.content);else app.prepend(template.content);
-  }else if(dock){
-   dock.after(template.content);
+   // Place status summary first, leaving the existing actions and archive controls in place.
+   const summary=app.querySelector('.weekly-summary');
+   if(dock&&summary)dock.before(summary);
   }else{
-   app.prepend(template.content);
-  }
-  const status=app.querySelector('.weekly-archive-status');
-  if(view==='weekly'&&status){
-   status.classList.add('reference-week-status');
-   context.prepend(status);
-   context.hidden=false;
+   const template=document.createElement('template');
+   template.innerHTML=renderReferenceMetrics(selectRegistryReferenceMetrics(state,sharedRegistryRows()),view);
+   if(dock)dock.after(template.content);else app.prepend(template.content);
   }
  }
  if(view==='p301'){

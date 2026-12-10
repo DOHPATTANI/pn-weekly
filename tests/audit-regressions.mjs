@@ -39,11 +39,11 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
    if(opened)await menu.click();
   }
   if(view==='dashboard'){
-   assert.equal(await p.locator('.pipe .pills .pill-box').count(),5);
-   const percentages=await p.locator('.pipe .pill-tag').allTextContents();assert(Math.abs(percentages.reduce((sum,text)=>sum+parseFloat(text),0)-100)<.03);
+   assert.equal(await p.locator('.pn-overview-stages button[data-dashboard-status]').count(),5);
+   const percentages=await p.locator('.pn-stage-meter [data-status-percent]').evaluateAll(nodes=>nodes.map(node=>node.dataset.statusPercent));assert(Math.abs(percentages.reduce((sum,text)=>sum+parseFloat(text),0)-100)<.03);
    assert.equal(await p.locator('.dash-pipeline-title .sub').count(),0);
    assert(await p.locator('.dash-pending').innerText().then(text=>text.includes('รอส่งมอบงาน')),'completed handover is pending');
-   await p.locator('.pill-box[data-dashboard-status=deliver]').click();assert.equal(await p.locator('#dashboard-stage').inputValue(),'deliver');assert.equal(await p.locator('#app').getAttribute('data-screen'),'dashboard');await p.getByRole('button',{name:'ตัวกรอง',exact:true}).click();await p.getByRole('button',{name:'ล้างตัวกรอง',exact:true}).click();
+   await p.locator('.pn-overview-stages [data-dashboard-status=deliver]').click();assert.equal(await p.locator('#dashboard-stage').inputValue(),'deliver');assert.equal(await p.locator('#app').getAttribute('data-screen'),'dashboard');await p.getByRole('button',{name:'ตัวกรอง',exact:true}).click();await p.getByRole('button',{name:'ล้างตัวกรอง',exact:true}).click();
    const sharedPanel=p.locator('#dashboard-tools-panel');assert.equal(await sharedPanel.getByText('คำสั่งอื่น',{exact:true}).count(),0);assert.equal(await sharedPanel.getByRole('button',{name:'ส่งออก CSV',exact:true}).count(),0);
    const route=p.locator('#dashboard-route'),firstRoute=await route.locator('option').nth(1).getAttribute('value',{timeout:5000}).catch(async error=>{console.log('ROUTE DIAGNOSTIC',width,errors,calls,await p.locator('#app').innerText());throw error;});await route.selectOption(firstRoute);assert.equal(await p.locator('#dashboard-route').inputValue(),firstRoute);assert(await p.locator('.dash-table-grid .table-card tbody tr[data-route-sections]').evaluateAll((rows,route)=>rows.length>0&&rows.every(row=>row.dataset.routeSections.split('|').some(key=>key===route||(!route.includes('/')&&key.startsWith(route+'/')))),firstRoute));
    await p.getByRole('button',{name:'ล้างตัวกรอง',exact:true}).click();
@@ -54,7 +54,7 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
   if(view==='weekly'){
    assert.equal(await p.locator('.weekly-bento-card').count(),6);
    const boxes=await p.locator('.weekly-bento-card').evaluateAll(items=>items.map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,overflow:el.scrollWidth>el.clientWidth})));
-   assert(boxes.every(b=>b.width>=120&&!b.overflow),JSON.stringify({width,boxes}));
+   assert(boxes.every(b=>b.width>=((width<=640)?92:120)&&!b.overflow),JSON.stringify({width,boxes}));
    const search=p.locator('#search');await search.evaluate(el=>window.__savedSearch=el);await search.fill('ทดสอบ');await p.waitForTimeout(250);assert.equal(await search.evaluate(el=>el===window.__savedSearch&&document.activeElement===el),true,'search node/focus preserved');await search.fill('');await p.waitForTimeout(80);
    const before=await p.locator('.weekly-table tbody tr[data-id]').count();await p.locator('[data-filter-unconfirmed]').click();assert(await p.locator('[data-filter-unconfirmed]').evaluate(el=>el.classList.contains('active')));const confirmed=await p.locator('.weekly-table tbody tr[data-id]').evaluateAll(rows=>rows.map(r=>r.dataset.id));assert(confirmed.length>0);await p.locator('[data-filter-unconfirmed]').click();
    if(width===1500){
@@ -73,7 +73,7 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
    const geometry=await shared.evaluate(e=>{const b=e.getBoundingClientRect(),s=getComputedStyle(e),buttons=[...e.querySelectorAll('.pn-review-filter-actions button')].map(x=>x.getBoundingClientRect());return {left:b.left,right:b.right,viewport:document.documentElement.clientWidth,columnGap:parseFloat(s.columnGap),rowGap:parseFloat(s.rowGap),buttonGap:buttons[1].left-buttons[0].right,sameHeight:buttons[0].height===buttons[1].height};});
    assert(geometry.left>=0&&geometry.right<=geometry.viewport+1&&geometry.rowGap>=12&&geometry.columnGap>=12&&geometry.buttonGap>=12&&geometry.sameHeight,JSON.stringify(geometry));
    const budget=shared.locator('#dashboard-budget'),value=await budget.locator('option').nth(1).getAttribute('value');await budget.selectOption(value);assert.equal(await budget.inputValue(),value);
-   if(view==='weekly'){const table=p.locator('.weekly-table'),count=JSON.parse(await table.getAttribute('data-selection-ids')).length;assert.match(await p.locator('.weekly-summary [data-filter=all]').getAttribute('aria-label'),new RegExp('^ทั้งหมด '+count+' สัญญา$'));assert.match(await p.locator('[data-reference-metrics=weekly]').innerText(),new RegExp('/ '+count+'(?:\\D|$)'));}else{const count=JSON.parse(await p.locator('.registry-table').getAttribute('data-selection-ids')).length;assert.match(await p.locator('[data-reference-metrics=projects]').innerText(),new RegExp(count+' สัญญาในขอบเขตที่เลือก'));}
+   if(view==='weekly'){const table=p.locator('.weekly-table'),count=JSON.parse(await table.getAttribute('data-selection-ids')).length;assert.match(await p.locator('.weekly-summary [data-filter=all]').getAttribute('aria-label'),new RegExp('^ทั้งหมด '+count+' สัญญา '+(count?'100':'0')+'% ของทั้งหมด$'));assert.equal(await p.locator('.weekly-summary [data-filter=all] .bento-number').innerText(),count.toLocaleString('th-TH'));assert.equal(await p.locator('[data-reference-metrics=weekly]').count(),0);}else{const count=JSON.parse(await p.locator('.registry-table').getAttribute('data-selection-ids')).length;assert.match(await p.locator('[data-reference-metrics=projects]').innerText(),new RegExp(count+' สัญญาในขอบเขตที่เลือก'));}
    await p.getByRole('button',{name:'ล้างตัวกรอง',exact:true}).click();assert.equal(await budget.inputValue(),'');await toggle.click();
   }
   if(view==='p301'){
