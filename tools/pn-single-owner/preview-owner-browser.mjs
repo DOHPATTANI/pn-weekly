@@ -26,18 +26,22 @@ try{
   try{
    await context.route('**/*',route=>new URL(route.request().url()).origin===url?route.continue():route.abort());
    const page=await context.newPage();
+   const exceptions=[];page.on('pageerror',error=>exceptions.push(error.message));
    await page.goto(url+'/highways');
    const owner=page.locator('#pn-owner-preview-link');
    await owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'}).waitFor();
    // mountOperationalDock removes the temporary slot and moves the actual buttons.
    const actions=page.locator('#app [data-pn-owner-csv]');
+   await page.locator('#app[data-screen=highways]').waitFor();
    assert.equal(await actions.count(),0);
    const before=page.locator('main').getByText('ทะเบียนทางหลวง',{exact:true});
    assert.ok(await before.count()>0);
    await owner.getByRole('textbox').fill('owner@example.invalid');
    await owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'}).click();
    await owner.getByRole('button',{name:'จำลองเปิดลิงก์อีเมล'}).click();
-   await actions.first().waitFor({state:'visible'});
+   await owner.getByText('ยืนยันบัญชีสมมุติแล้ว',{exact:true}).waitFor();
+   try{await actions.first().waitFor({state:'visible',timeout:10000});}
+   catch(error){assert.deepEqual(exceptions,[]);throw error;}
    assert.equal(await actions.count(),1);
    assert.equal(await actions.first().isEnabled(),true);
    await owner.getByRole('button',{name:'ทดสอบบันทึกรายสัปดาห์'}).click();
@@ -47,6 +51,7 @@ try{
    await owner.getByRole('button',{name:'ออกจากโหมดเจ้าของ'}).click();
    await actions.first().waitFor({state:'detached'});
    assert.equal(await owner.getByRole('button',{name:'ทดสอบบันทึกรายสัปดาห์'}).isDisabled(),true);
+   assert.deepEqual(exceptions,[]);
    console.log('PN owner preview passed at '+viewport.width+' pixels');
   }finally{await context.close();}
  }

@@ -43,17 +43,23 @@ export function injectPreviewApplication(app){
  const cloud='function request(name,body){';
  const ledger='async function pnOwnerCsvRequest(action,payload){';
  if(app.split(cloud).length!==2||app.split(ledger).length!==2)throw Error('Unexpected PN app transport');
+ const ready='await synchronizeReport();render();if(navigator.onLine&&outbox.length)';
+ if(app.split(ready).length!==2)throw Error('Unexpected PN UI initialization');
  const prefix=`import {createOwnerPreviewBridge} from "./_owner-preview/owner-preview-bridge.mjs";
-const previewOwner=createOwnerPreviewBridge({hostname:location.hostname,root:document.getElementById("pn-owner-preview-link"),storage:sessionStorage,onOwnerState:()=>render()});
+let rerenderPreviewOwner=()=>{};
+const previewOwner=createOwnerPreviewBridge({hostname:location.hostname,root:document.getElementById("pn-owner-preview-link"),storage:sessionStorage,onOwnerState:()=>rerenderPreviewOwner()});
 `;
- return prefix+app.replace(cloud,cloud+"\n const rehearsal=previewOwner.route(name,body);if(rehearsal)return rehearsal;")
-  .replace(ledger,ledger+"\n return previewOwner.ledger(action,payload);")+`
+ const bindPreview=`
+rerenderPreviewOwner=render;
 previewOwner.setSampleActions([
  ["ทดสอบบันทึกรายสัปดาห์",()=>cloud.saveEntryCloud("preview-report","preview-contract",{},[],1,"preview")],
  ["ทดสอบบันทึกทะเบียนสายทาง",()=>cloud.upsertHighwayRouteCloud({route_code:"0042",name:"ข้อมูลสมมุติ"})],
  ["ทดสอบตรวจบัญชีผิวทาง",()=>pnOwnerCsvRequest("review",{id:"preview-pavement"})],
 ]);
 `;
+ return prefix+app.replace(cloud,cloud+"\n const rehearsal=previewOwner.route(name,body);if(rehearsal)return rehearsal;")
+  .replace(ledger,ledger+"\n return previewOwner.ledger(action,payload);")
+  .replace(ready,'await synchronizeReport();'+bindPreview+'render();if(navigator.onLine&&outbox.length)');
 }
 
 export async function preparePreview({buildPath,outputPath,sdkPath}){
