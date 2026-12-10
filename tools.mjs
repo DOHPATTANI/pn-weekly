@@ -634,10 +634,12 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  const {createHash}=await import('node:crypto');
  const deployedApp=await fs.readFile(path.join(dist,'app.js'));
  const appHash=createHash('sha256').update(deployedApp).digest('hex').slice(0,16);
+ const stylesheetHash=createHash('sha256').update(await fs.readFile(path.join(dist,'styles.css'))).digest('hex').slice(0,16);
  const distIndex=path.join(dist,'index.html');
- const html=await fs.readFile(distIndex,'utf8'), appRef=/src="app\.js\?v=[^"]+"/g;
+ const html=await fs.readFile(distIndex,'utf8'), appRef=/src="app\.js\?v=[^"]+"/g, styleRef=/href="styles\.css\?v=[^"]+"/g;
  if([...html.matchAll(appRef)].length!==1)throw Error('Expected one versioned app.js entry in dist/index.html');
- await fs.writeFile(distIndex,html.replace(appRef,()=>`src="app.js?v=${appHash}"`));
+ if([...html.matchAll(styleRef)].length!==1)throw Error('Expected one versioned styles.css entry in dist/index.html');
+ await fs.writeFile(distIndex,html.replace(appRef,()=>`src="app.js?v=${appHash}"`).replace(styleRef,()=>`href="styles.css?v=${stylesheetHash}"`));
  await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});await fs.cp(path.join(root,'design-preview'),path.join(dist,'design-preview'),{recursive:true});console.log('Built dist: one JavaScript bundle, PWA manifest/icons, 404 fallback; no real contract data');
 }else if(mode==='serve'){
  const{default:http}=await import('node:http');const port=Number(process.env.PORT||4173);const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'};
