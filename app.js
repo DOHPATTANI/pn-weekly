@@ -9618,6 +9618,135 @@ async function pnDeviceSaveRegistry(kind,value){
  if(!token)throw Error('สิทธิ์เจ้าของยังไม่พร้อม กรุณาโหลดหน้าเดิมอีกครั้ง');
  return pnDeviceHttp('registry',{kind,value},token);
 }
+// Presentation wrapper for existing filters. All search and filter handlers remain on their original controls.
+const mountPNCompactFilters=(()=>{
+ const elt=(tag,cls)=>{const node=document.createElement(tag);if(cls)node.className=cls;return node;};
+ const firstText=el=>[...el?.childNodes||[]].filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).filter(Boolean).join(' ');
+ const foldOpen=new Map();
+ function filterIcon(){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  for(const [key,value] of Object.entries({viewBox:'0 0 24 24',width:'21',height:'21',fill:'none',stroke:'currentColor','stroke-width':'1.8','aria-hidden':'true'}))svg.setAttribute(key,value);
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('d','M4 7h16M7 12h10m-7 5h4');path.setAttribute('stroke-linecap','round');
+  svg.append(path);return svg;
+ }
+ function moveSearch(host,selector){
+  const input=host.closest('#app')?.querySelector(selector);if(!input)return;
+  const existing=input.closest('.search-field');
+  const source=existing?.contains(input)?existing:input;
+  if(source.parentElement===host&&source.classList.contains('pn-filter-search'))return;
+  const focused=input===document.activeElement;
+  if(!input.hasAttribute('aria-label')){
+   const title=firstText(input.closest('label'));
+   input.setAttribute('aria-label',title||'ค้นหา');
+  }
+  const field=existing||elt('div','search-field');
+  if(!existing){
+   const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   for(const [key,val] of Object.entries({viewBox:'0 0 24 24',width:'16',height:'16',fill:'none',stroke:'currentColor','stroke-width':'1.8','aria-hidden':'true'}))icon.setAttribute(key,val);
+   const shape=document.createElementNS(icon.namespaceURI,'path');
+   shape.setAttribute('d','M16 16l5 5m-3-10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z');icon.append(shape);field.append(icon,input);
+  }
+  field.classList.add('pn-filter-search');host.prepend(field);
+  if(focused)input.focus({preventScroll:true});
+ }
+ function compactFacets(panel){
+  for(const select of panel.querySelectorAll('label>select')){
+   const wrap=select.parentElement;
+   if(!wrap.hasAttribute('data-pn-facet-value')){
+    const title=select.getAttribute('aria-label')||firstText(wrap);
+    if(!title)continue;
+    select.setAttribute('aria-label',title);
+    for(const node of [...wrap.childNodes])if(node.nodeType===3&&node.textContent.trim())node.remove();
+    const defaultOption=[...select.options].find(o=>/^(?:|all)$/.test(o.value));
+    if(defaultOption&&/^\s*(ทุก|ทั้งหมด)/.test(defaultOption.textContent))defaultOption.textContent=title+' (ทั้งหมด)';
+    select.addEventListener('change',()=>sync());
+   }
+   function sync(){const visible=select.selectedOptions[0]?.textContent.trim()||'';if(wrap.dataset.pnFacetValue!==visible)wrap.dataset.pnFacetValue=visible;}
+   sync();
+  }
+ }
+ function setupFilterHost(host,panel,key,search){
+  if(!host||!panel)return;
+  host.classList.add('pn-filter-host');
+  if(search)moveSearch(host,search);
+  if(!panel.hasAttribute('data-pn-fold-panel')){
+   const control=elt('button','btn pn-filter-icon');
+   control.type='button';control.dataset.pnFoldToggle='';control.append(filterIcon());control.setAttribute('aria-label','ตัวกรอง');
+   panel.id||='pn-fold-'+key.replace(/[^a-z0-9-]/gi,'-');
+   control.setAttribute('aria-controls',panel.id);
+   panel.setAttribute('data-pn-fold-panel','');
+   const set=open=>{foldOpen.set(key,open);panel.hidden=!open;control.setAttribute('aria-expanded',String(open));};
+   control.addEventListener('click',()=>set(panel.hidden));
+   panel.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();set(false);control.focus();}});
+   host.append(control,panel);set(foldOpen.get(key)??false);
+  }
+  compactFacets(panel);
+ }
+ return function mountPNCompactFilters(app,view){
+  if(!app)return;
+  if(['dashboard','weekly','projects'].includes(view)){
+   const host=app.querySelector('.pn-contract-controls'),toggle=host?.querySelector('#dashboard-tools-toggle');
+   if(!toggle)return;
+   host.classList.add('pn-filter-host','pn-filter-shared');
+   toggle.classList.add('pn-filter-icon');toggle.setAttribute('aria-label','ตัวกรอง');
+   moveSearch(host,view==='projects'?'#registry-search':'#search');
+  }
+  if(view==='highways'){
+   const host=app.querySelector('.hw-filter-bar');
+   if(!host)return;
+   let panel=host.querySelector('[data-pn-fold-panel]');
+   const grid=host.querySelector('.hw-filter-grid,.hw-list-toolbar');
+   if(!grid)return;
+   const field=grid.querySelector('.hw-filter-search,.hw-toolbar-search');
+   const input=field?.querySelector('input.search');
+   const selector=input?.id?'#'+input.id:host.querySelector('.pn-filter-search input')?.id?'#'+host.querySelector('.pn-filter-search input').id:null;
+   if(!panel){
+    if(input&&selector){moveSearch(host,selector);field.remove();}
+    panel=elt('div','pn-filter-road-panel');panel.append(grid);
+    const actions=host.querySelector('.hw-filter-actions');if(actions)panel.append(actions);
+    grid.classList.add('pn-filter-grid');
+   }
+   setupFilterHost(host,panel,host.getAttribute('aria-label')||'highways',selector);
+  }
+  if(view==='assetHistory'){
+   const host=app.querySelector('.ah-filter-card'),panel=host?.querySelector('.history-filters');
+   if(panel)panel.classList.add('pn-filter-grid');
+   setupFilterHost(host,panel,'asset-history','#history-search');
+  }
+  if(view==='reports'){
+   const host=app.querySelector('.archive-period.filter-bar-inline'),panel=host?.querySelector('.period-control');
+   if(panel)panel.classList.add('pn-filter-grid');
+   setupFilterHost(host,panel,'reports','#archive-search');
+  }
+  if(view==='audit'){
+   const host=app.querySelector('.audit-toolbar'),panel=host?.querySelector('.audit-filter-tabs');
+   if(panel)panel.classList.add('pn-filter-grid');
+   setupFilterHost(host,panel,'audit','#audit-search');
+  }
+  if(view==='quality'){
+   const panel=app.querySelector('.quality-panel>.tabs');
+   if(panel){
+    let host=panel.closest('.pn-filter-host');
+    if(!host){host=elt('div','pn-quality-filter');panel.before(host);}
+    panel.classList.add('pn-filter-grid');
+    setupFilterHost(host,panel,'quality');
+   }
+  }
+  if(view==='p301'){
+   const host=app.querySelector('.p301-table-tools'),details=host?.querySelector('.advanced-filter-menu'),control=details?.querySelector('summary'),panel=details?.querySelector('.advanced-filter-panel');
+   if(!panel||!control)return;
+   host.classList.add('pn-filter-host','pn-filter-asset');
+   moveSearch(host,'#p301-search');
+   if(!control.classList.contains('pn-filter-icon')){
+    control.classList.add('pn-filter-icon');control.replaceChildren(filterIcon());
+    panel.id='pn-fold-p301';control.setAttribute('aria-controls',panel.id);
+   }
+   details.querySelector('.advanced-filter-grid')?.classList.add('pn-filter-grid');
+   compactFacets(panel);
+  }
+ };
+})();
 // ==================== 10. MASTER CSV / STABLE SIX-DIGIT CODES ====================
 export const masterLabels={contractors:'ผู้รับจ้าง',supervisors:'บุคลากร',workTypes:'ประเภทงาน',workNames:'ชื่องาน',workCodes:'รหัสงาน',budgetAccounts:'บัญชีงบประมาณ',years:'ปีงบประมาณ'};
 export const masterPrefixes={contractors:'C',supervisors:'S',workTypes:'T',workNames:'J',workCodes:'W',budgetAccounts:'B',years:'Y'};
@@ -12175,14 +12304,14 @@ function renderReferenceDashboardTools(){
  const opts=sharedIndex().options(rows,f.plan),stages=DASHBOARD_STAGES.map(x=>({value:x.key,label:x.label}));
  const field=(key,label,options,value='',empty='',extra='')=>{
   const fallback=value&&value!==empty&&!options.some(o=>o.value===value)?[{value,label:'ค่าที่เลือกไว้ · ไม่พบในหน้านี้'}]:[];
-  return `<label ${extra}><span>${label}</span><select id="dashboard-${key}"><option value="${empty}">ทั้งหมด</option>${[...options,...fallback].map(o=>`<option value="${esc(o.value)}" ${o.value===value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
+  return `<label ${extra}><select id="dashboard-${key}" aria-label="${esc(label)}"><option value="${empty}">${esc(label)} (ทั้งหมด)</option>${[...options,...fallback].map(o=>`<option value="${esc(o.value)}" ${o.value===value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
  };
  const optional=[f.contractor,f.supervisor].some(Boolean);
- const active=[f.budget,f.plan,f.workCode,f.route,f.contractor,f.supervisor,f.category,f.status!=='all',f.query].filter(Boolean).length;
- return `<button type="button" class="btn pn-review-filter-toggle" id="dashboard-tools-toggle" aria-expanded="${dashboardToolsOpen}" aria-controls="dashboard-tools-panel"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4" stroke-linecap="round"/></svg><span>ตัวกรอง</span></button><span class="pn-shared-count" role="status" ${active?'':'hidden'}>${active?esc('ใช้ '+active+' เงื่อนไขร่วมกัน') : ''}</span>
+ return `<button type="button" class="btn pn-review-filter-toggle" id="dashboard-tools-toggle" aria-expanded="${dashboardToolsOpen}" aria-controls="dashboard-tools-panel"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4" stroke-linecap="round"/></svg><span>ตัวกรอง</span></button>
  <div id="dashboard-tools-panel" class="dash-reference-tools-panel pn-facet-panel" ${dashboardToolsOpen?'':'hidden'}>
  ${field('budget','บัญชีงบประมาณ',opts.budget,f.budget)}
  ${field('plan','หมวดแผนงาน',opts.plan,f.plan)}
+ ${['weekly','dashboard'].includes(view)?field('category','ประเภทงาน',[{value:'__none__',label:'ยังไม่ระบุประเภทงาน'},...state.workTypes.filter(x=>!x.deletedAt).map(x=>({value:x.id,label:x.name}))],f.category):''}
  ${field('stage','สถานะสัญญา',stages,f.status,'all')}
  ${field('route','ทางหลวง / ตอนควบคุม',opts.route,f.route)}
  ${(f.plan||f.workCode)?field('work-code','รหัสงาน',opts.workCode,f.workCode,'','class="pn-filter-wide"'):''}
@@ -12209,7 +12338,7 @@ function bindSharedContractTools(){
   setOpen(false);toggle.focus({preventScroll:true});
  };
  const rerenderFilter=id=>{const focused=document.activeElement?.id===id;page=dashboardPendingPage=1;render();if(focused)$('#'+id)?.focus({preventScroll:true});};
- const controls={'budget':v=>budgetFilter=v,'plan':v=>{sharedPlan=v;sharedWorkCode='';},'work-code':v=>sharedWorkCode=v,'stage':v=>dashboardStage=v,'route':v=>dashboardRoute=v,'contractor':v=>sharedContractor=v,'supervisor':v=>dashboardSupervisor=v};
+ const controls={'category':v=>category=v,'budget':v=>budgetFilter=v,'plan':v=>{sharedPlan=v;sharedWorkCode='';},'work-code':v=>sharedWorkCode=v,'stage':v=>dashboardStage=v,'route':v=>dashboardRoute=v,'contractor':v=>sharedContractor=v,'supervisor':v=>dashboardSupervisor=v};
  for(const [key,set] of Object.entries(controls)){const id='dashboard-'+key,control=$('#'+id);if(control)control.onchange=()=>{set(control.value);rerenderFilter(id);};}
  $('#dashboard-clear').onclick=()=>{query=category=budgetFilter=dashboardPendingQuery='';dashboardPendingMode='all';filter='all';filterUnconfirmed=false;registryFilter='';sharedPeopleOpen=false;resetSharedContracts();rerenderFilter('dashboard-clear');};
 }
@@ -12351,7 +12480,7 @@ function bindListSearches(){
 }
 function refreshListResults(id){
  const focused=document.getElementById(id),caret=focused?.selectionStart,end=focused?.selectionEnd;
- if(view==='dashboard'){const markup=document.createElement('template');markup.innerHTML=dashboard();const current=$('#app .dashboard-shell'),fresh=markup.content.querySelector('.dashboard-shell');if(current&&fresh){if($('#institutional-scope #funding-select'))fresh.querySelector('#funding-select')?.remove();if($('#institutional-scope #year'))fresh.querySelector('#year')?.remove();const tools=fresh.querySelector('.dash-reference-tools'),bar=fresh.querySelector('.dash-v25-filter');if(tools&&bar)bar.append(tools);const retainedSearch=current.querySelector('#search'),freshSearch=fresh.querySelector('#search');if(retainedSearch&&freshSearch)freshSearch.replaceWith(retainedSearch.closest('.search-field')||retainedSearch);current.replaceWith(fresh);bind();bindReferenceDashboardControls();mountSelections();mountTablePresentation();bindListSearches();if(focused?.isConnected){focused.focus({preventScroll:true});focused.setSelectionRange(caret,end);}scheduleOperationalLayout();}return;}
+ if(view==='dashboard'){const markup=document.createElement('template');markup.innerHTML=dashboard();const current=$('#app .dashboard-shell'),fresh=markup.content.querySelector('.dashboard-shell');if(current&&fresh){if($('#institutional-scope #funding-select'))fresh.querySelector('#funding-select')?.remove();if($('#institutional-scope #year'))fresh.querySelector('#year')?.remove();const tools=fresh.querySelector('.dash-reference-tools'),bar=fresh.querySelector('.dash-v25-filter');if(tools&&bar)bar.append(tools);const retainedSearch=current.querySelector('#search'),freshSearch=fresh.querySelector('#search');if(retainedSearch&&freshSearch)freshSearch.replaceWith(retainedSearch.closest('.search-field')||retainedSearch);current.replaceWith(fresh);bind();bindReferenceDashboardControls();mountSelections();mountTablePresentation();mountPNCompactFilters($('#app'),view);bindListSearches();if(focused?.isConnected){focused.focus({preventScroll:true});focused.setSelectionRange(caret,end);}scheduleOperationalLayout();}return;}
  const template=document.createElement('template');template.innerHTML=id==='audit-search'?audit():view==='projects'?registryTable():view==='reports'?reports():view==='p301'?p301():projectTable(activeRows(),view==='weekly',view==='dashboard');
  const current=id==='audit-search'?$('#app .import-history-table')?.closest('.table-scroll'):$('#app table[data-table-owner="'+(view==='projects'?'registry':view==='weekly'?'weekly':view==='reports'?'archive':view==='p301'?'p301':'projects')+'"]')?.closest('.table-scroll');
  const fresh=template.content.querySelector('.table-scroll');
@@ -12364,9 +12493,8 @@ function refreshListResults(id){
   const target=$('#app .registry-summary');if(target)target.outerHTML=registrySummary(sharedRegistryRows(registryVisibleRecords()));
  }
  if(view==='projects'){const metrics=$('[data-reference-metrics=projects]');if(metrics)metrics.outerHTML=renderReferenceMetrics(selectRegistryReferenceMetrics(state,sharedRegistryRows(registryVisibleRecords())),'projects');}
- const active=$('#app .pn-shared-count');if(active){const next=document.createElement('template');next.innerHTML=renderReferenceDashboardTools();const count=next.content.querySelector('.pn-shared-count');if(count)active.replaceWith(count);}
  bindSortHeaders();bindRegistry();for(const b of $$('[data-page]'))b.onclick=()=>{page=+b.dataset.page;render();};for(const b of $$('[data-import-history-page]'))b.onclick=()=>withButtonLock(b,async()=>{await loadHistoryPage(+b.dataset.importHistoryPage);render();},e=>toast(e.message,true));for(const b of $$('[data-edit]'))b.onclick=()=>projectDialog(b.dataset.edit);for(const b of $$('[data-linked-contract]'))b.onclick=()=>{const reg=findRegistryRecord(b.dataset.linkedContract);if(reg)registryDetailDialog(reg.id);};for(const b of $$('[data-contract-dates]'))b.onclick=()=>contractDatesDialog(b.dataset.contractDates);
- bindArchive();bindP301();bindListSearches();bindResultReportButtons();mountSelections();mountTablePresentation();if(view==='weekly'){const tools=$('#app .weekly-control-tools'),density=$('#app .weekly-table-panel .table-density');if(tools&&density)density.append(tools);}mountRegistryColumns();bindInlineReportNames();bindWeeklyEntryInputs();bindInlineEntries();restoreEdits();if(focused?.isConnected){focused.focus({preventScroll:true});if(caret!==null&&caret!==undefined)focused.setSelectionRange(caret,end);}scheduleOperationalLayout();
+ bindArchive();bindP301();bindListSearches();bindResultReportButtons();mountSelections();mountTablePresentation();mountPNCompactFilters($('#app'),view);if(view==='weekly'){const tools=$('#app .weekly-control-tools'),density=$('#app .weekly-table-panel .table-density');if(tools&&density)density.append(tools);}mountRegistryColumns();bindInlineReportNames();bindWeeklyEntryInputs();bindInlineEntries();restoreEdits();if(focused?.isConnected){focused.focus({preventScroll:true});if(caret!==null&&caret!==undefined)focused.setSelectionRange(caret,end);}scheduleOperationalLayout();
 }
 function bindResultReportButtons(){for(const b of $$('[data-preview-archive-report]'))b.onclick=()=>withButtonLock(b,()=>previewArchiveReport(b.dataset.previewArchiveReport),e=>toast(e.message,true));for(const b of $$('[data-open-report]'))b.onclick=()=>withButtonLock(b,async()=>{const r=state.reports.find(r=>r.id===b.dataset.openReport);if(!r)throw Error('ไม่พบรายงาน กรุณาโหลดล่าสุด');funding=r.funding||'DOH';year=r.year||year;await ensureScope(r.id);selected=r.id;view='weekly';filter='all';page=1;render();},e=>{toast(e.message,true);render();});}
 function refreshCatalogResults(markup){
@@ -12505,6 +12633,7 @@ function compactOperationalLayout(){
  const unconfirmed=app.querySelector('[data-filter-unconfirmed]');if(unconfirmed&&/\(0\)/.test(unconfirmed.textContent))unconfirmed.hidden=true;
  updateExecutiveNotifications();
  mountReferenceLayout({$,view,state,report,weeklyRows:()=>reportRowsMatching(activeRows()),sharedRegistryRows:()=>sharedRegistryRows(registryVisibleRecords())});
+ mountPNCompactFilters(app,view);
  scheduleOperationalLayout();
 }
 let lastNormalizedState,navigatingPopstate=false,routeInitialized=false;
