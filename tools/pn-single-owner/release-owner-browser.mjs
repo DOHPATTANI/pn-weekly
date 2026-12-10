@@ -40,7 +40,9 @@ try{
     if(at.origin===url)return route.continue();
     if(at.origin!==fixtureOrigin)return route.abort();
     // Intercept every request to the configured project. Never forward a request.
-    const respond=(value,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(value)});
+    const cors={'access-control-allow-origin':url,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'};
+    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+    const respond=(value,status=200)=>route.fulfill({status,headers:cors,contentType:'application/json',body:JSON.stringify(value)});
     const auth=req.headers().authorization==='Bearer '+token;
     const body=req.method()==='POST'?req.postDataJSON():null;
     switch(at.pathname){
@@ -57,7 +59,7 @@ try{
       issued=true;
       return respond({access_token:token,refresh_token:'local-release-fixture',expires_in:3600,token_type:'bearer',user});
      case '/auth/v1/logout':
-      assert.equal(auth,true);issued=false;return route.fulfill({status:204});
+      assert.equal(auth,true);issued=false;return route.fulfill({status:204,headers:cors});
      case '/rest/v1/rpc/pn2_site_owner_access':return respond(issued&&auth);
      case '/rest/v1/rpc/pn2_load_screen':return respond(null);
      case '/rest/v1/rpc/pn2_highway_list_registry':return respond({routes,sections:[],audit:[]});
@@ -84,7 +86,8 @@ try{
    const owner=page.locator('#pn-site-owner-release');
    const signIn=owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'});
    const signOut=owner.getByRole('button',{name:'ออกจากโหมดเจ้าของ'});
-   await signIn.waitFor();
+   try{await signIn.waitFor({timeout:10000});}
+   catch(error){throw Error('Release owner panel did not start: '+(await owner.textContent().catch(()=>''))+'; '+errors.join(' | '),{cause:error});}
    await owner.getByRole('textbox').fill(fixtureEmail);
    await signIn.click();
    await owner.getByText('ตรวจอีเมล แล้วเปิดลิงก์ยืนยันในเบราว์เซอร์นี้',{exact:true}).waitFor();

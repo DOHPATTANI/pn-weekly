@@ -25,11 +25,12 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE==='bridge'&&pnS
  const ownerHost=document.getElementById('pn-site-owner-release');
  if(ownerHost){
   try{
-   const current=cloud.config();
-   if(current?.url!==DEFAULT_CONFIG.url||current.key!==DEFAULT_CONFIG.key)throw Error('Unexpected PN project');
+   const current=cloud.siteOwnerProjectConfig();
+   if(!current)throw Error('Unexpected PN project');
    pnSiteOwnerReleaseRuntime=startPnOwnerRuntime({
     enabled:true,projectUrl:current.url,projectKey:current.key,root:ownerHost,storage:sessionStorage,
-    createClient:globalThis.supabase?.createClient,legacyRequest:requestOnce,
+    createClient:globalThis.supabase?.createClient,
+    legacyRequest(){throw Error('ไม่รองรับคำสั่งนี้ในโหมดเจ้าของ');},
     onOwnerState(active){
      if(PN_SITE_OWNER_RELEASE_PROFILE!=='bridge')return;
      if(active)pnSiteOwnerReleaseSelected=true;
@@ -41,6 +42,8 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE==='bridge'&&pnS
   }
  }
  render();if(navigator.onLine&&outbox.length)`);
+ const exports='return {loadP301ExportCloud,loadAssetHistoryCloud,';
+ app=once(app,exports,'return {siteOwnerProjectConfig:()=>config()===DEFAULT_CONFIG?DEFAULT_CONFIG:null,loadP301ExportCloud,loadAssetHistoryCloud,');
  if(profile==='bridge'){
   const seams=[
    ['function request(name,body){','function request(name,body){\n if(pnSiteOwnerReleaseSelected&&isPnCanonicalOwnerWrite(name))return pnSiteOwnerReleaseRuntime.request(name,body);'],
