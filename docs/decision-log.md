@@ -590,3 +590,9 @@ commands a shared desktop control size and constrain the sidebar/owner controls
 to their frames. Mobile/tablet behavior and existing login, batch, save and archive
 handlers are unchanged. Coverage: desktop and smaller fixture widths, visible status
 filters and measured dock height parity. Rollback: revert the UI change only.
+
+### 2026-12-11 — Production presentation parity with PN Weekly review
+- Scope: shared responsive title and institutional selectors, compact notification and mobile navigation, live overview progress and weekly status rings, and weekly card labels.
+- Real report projections and the existing weekly save/lock/archival commands remain the source of truth. Week selection binds to the newly rendered native control before it is moved into the header. No review fixtures, mock persistence, authentication rules, or database changes are included.
+- Weekly ring denominators respect the current scope and non-status filters, not the currently selected status chip. Filters and summary/detail actions remain operable from the underlying production controls.
+- Rollback is web-only: revert this presentation change and rebuild/deploy the same GitHub Pages workflow.

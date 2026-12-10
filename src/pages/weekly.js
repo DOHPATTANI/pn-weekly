@@ -2,7 +2,7 @@
 PN_PAGES.weekly = ctx => {
  const {
   year, funding, header, periodBar, weeklyArchiveStatus,
-  weeklySummary, projectTable, report, activeRows, missingPaymentDates, miniIcon, sharedFilterSection, reportRowsMatching
+  weeklySummary, projectTable, report, activeRows, missingPaymentDates, miniIcon, sharedFilterSection
  } = ctx;
  const r = report();
  if (r.id === 'EMPTY' || (r.funding || 'DOH') !== funding || (r.year && r.year !== year)) {
@@ -17,7 +17,7 @@ PN_PAGES.weekly = ctx => {
   + weeklyArchiveStatus()
   + (!r.locked ? `<div class="week-management"><button class="btn" data-action="edit-week">${miniIcon('edit')} แก้ไขช่วงสัปดาห์</button><button class="btn danger" data-action="cancel-week">${miniIcon('delete')} ยกเลิกสัปดาห์</button></div>` : '')
   + (!r.locked && missingPaymentDates(r).length ? `<div class="notice" role="status">ข้อมูลเดิมมีสถานะเบิกจ่ายแล้วแต่ยังไม่ระบุวันที่ ${missingPaymentDates(r).length} สัญญา สร้างและแก้ไขฉบับร่างได้ กรุณากดบันทึกวันที่ให้ครบก่อนปิดรายงาน <button class="text-link" data-filter="paid">ดูสัญญาที่เบิกจ่ายแล้ว</button></div>` : '')
-  + weeklySummary(reportRowsMatching(rows))
+  + weeklySummary(rows)
   + sharedFilterSection()
   + projectTable(rows, true);
 };
