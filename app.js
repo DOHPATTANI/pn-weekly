@@ -2229,6 +2229,10 @@ PN_PAGES.quality = ctx => {
 // GeoJSON Thailand-bounds validation, and synthetic read-only fixtures.
 // Zero DOM access, zero network calls, zero parameter mutation.
 
+export function canManageHighwayRoadManager({readOnly,ownerAuthorized,synthetic}) {
+ return !synthetic && (!readOnly || ownerAuthorized === true);
+}
+
 export const DEFAULT_HIGHWAY_CONFIG = Object.freeze({
  defaultProvince: 'ปัตตานี',
  defaultOwnerCode: 'DOH',
@@ -7902,7 +7906,7 @@ PN_PAGES.highways = ctx => {
       ${sections.map(sec => `<option value="${hwEsc(sec.id)}"${selectedSection?.id === sec.id ? ' selected' : ''}>ทล. ${hwEsc(sec.routeCode)} · ${hwEsc(sec.sectionCode)} ${hwEsc(sec.sectionName)}${sec.hasGeometry ? '' : ' (ไม่มีแนวเส้น)'}</option>`).join('')}
      </select>
      <p class="sub" data-hw-manager-selection aria-live="polite"></p>
-     ${!PN_ROADNET_READ_ONLY && !isSynthetic ? `<div class="actions hw-road-manager-actions" role="group" aria-label="จัดการตอนควบคุม">
+     ${canManageHighwayRoadManager({readOnly:PN_ROADNET_READ_ONLY,ownerAuthorized:ctx.canOwnerManageRegistry,synthetic:isSynthetic}) ? `<div class="actions hw-road-manager-actions" role="group" aria-label="จัดการตอนควบคุม">
       <button type="button" class="btn" data-hw-manager-existing="add">เพิ่มตอนควบคุม</button>
       <button type="button" class="btn" data-hw-manager-existing="edit" disabled>แก้ไขตอนควบคุม</button>
       <button type="button" class="btn" data-hw-manager-existing="active" disabled>ปิดใช้งานตอนควบคุม</button>
@@ -10870,7 +10874,10 @@ function bindHighwayRoadManager(){
  });
  dialog.querySelector('[data-hw-manager-close]').onclick=()=>dialog.close();
  for(const button of dialog.querySelectorAll('[data-hw-manager-existing]'))button.onclick=()=>{
-  if(PN_ROADNET_READ_ONLY||highwayState.isSyntheticFallback)return;
+  if(!canManageHighwayRoadManager({readOnly:PN_ROADNET_READ_ONLY,ownerAuthorized:Boolean(pnDeviceToken()),synthetic:highwayState.isSyntheticFallback})){
+   toast(highwayState.isSyntheticFallback?'ยังไม่สามารถโหลดตอนควบคุมจากทะเบียนจริงได้':PN_ROADNET_READ_ONLY_NOTICE,true);
+   return;
+  }
   const action=button.dataset.hwManagerExisting,current=section();
   if(action!=='add'&&!current)return;
   openExisting=action==='add'?()=>openHighwaySectionDialog()
