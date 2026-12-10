@@ -1,0 +1,31 @@
+name: PN live UX audit (read-only)
+on:
+  push:
+    branches: [audit/pn-live-ux-matrix]
+    paths:
+      - '.github/workflows/audit-pn-live-ux.yml'
+      - 'tests/audit-pn-live-matrix.mjs'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_AUDIT_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node tests/audit-pn-live-matrix.mjs
