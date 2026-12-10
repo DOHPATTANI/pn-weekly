@@ -561,6 +561,20 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  assert.deepEqual((await full()).reports,archiveBefore.reports);
  assert(!calls.slice(callsBefore).some(x=>/pn2_(import_changes|patch_workspace|save_entry|amend_report_delta)/.test(x)));
  await checkSurface('archive preview');await p.screenshot({path:'work/master/ux-report-preview-'+width+'.png'});
+ if(width===375){
+  const paperRegion=p.getByRole('region',{name:'ตารางรายงาน',exact:true}),originalSize=p.viewportSize();
+  for(const smallWidth of [320,375,768]){
+   await p.setViewportSize({width:smallWidth,height:originalSize.height});
+   await p.locator('#report-preview-pan-hint').waitFor({state:'visible'});
+   await paperRegion.evaluate(el=>el.scrollLeft=0);
+   const size=await paperRegion.evaluate(el=>({paper:el.querySelector('.main-report').getBoundingClientRect().width,viewport:el.clientWidth,scroll:el.scrollWidth,page:document.documentElement.scrollWidth,window:innerWidth}));
+   assert.equal(size.paper,1100,'default paper width must stay readable');assert(size.scroll>size.viewport&&size.page<=size.window+1,'pan independently of the page');
+   await p.screenshot({path:'work/master/ux-paper-readable-'+smallWidth+'.png'});
+   await paperRegion.press('ArrowRight');await p.waitForFunction(()=>document.querySelector('.report-preview--document').scrollLeft>0);
+   console.log('QA executive paper pan',smallWidth,size);
+  }
+  await p.setViewportSize(originalSize);
+ }
  await p.locator('#modal .dialog-head button').click();
  await archiveRow.getByRole('button',{name:'เปิดข้อมูลรายสัปดาห์',exact:true}).click();await p.waitForURL('**/weekly');
  await nav('projects');const visibleRegistryView=p.locator('.registry-table button.btn[data-registry-view]').first();
