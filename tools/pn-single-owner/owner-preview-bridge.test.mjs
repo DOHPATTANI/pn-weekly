@@ -17,9 +17,13 @@ test('mounted rehearsal runs the app write boundary only for a confirmed synthet
  assert.equal(bridge.route('pn2_load_entry',{}),undefined);
  await assert.rejects(bridge.route('pn2_save_entry',{}),/ยืนยันสิทธิ์/);
  await assert.rejects(bridge.ledger('review',{}),/ยืนยันสิทธิ์/);
+ await assert.rejects(bridge.registry('route',{routeCode:'0042'}),/ยืนยันสิทธิ์/);
+ assert.throws(()=>bridge.registry('not-supported',{}),/Unexpected registry action/);
  bridge.setSampleActions([
   ['รายสัปดาห์',()=>bridge.route('pn2_save_entry',{})],
-  ['ทะเบียน',()=>bridge.route('pn2_highway_upsert_route',{})],
+  ['ทะเบียน',()=>bridge.registry('route',{routeCode:'0042'})],
+  ['ตอน',()=>bridge.registry('section',{sectionCode:'0201'})],
+  ['ปิดใช้งาน',()=>bridge.registry('active',{entity_kind:'route',target_id:'preview-route',next_active:false})],
   ['ผิวทาง',()=>bridge.ledger('review',{})],
  ]);
  const [confirm,actions,output,auth]=root.children;
@@ -32,7 +36,7 @@ test('mounted rehearsal runs the app write boundary only for a confirmed synthet
  assert.ok(actions.children.every(x=>!x.disabled));
  assert.equal(bridge.canManage(),true);
  assert.deepEqual(stateChanges,[true]);
- for(const [idx,expected] of ['pn2_save_entry','pn2_highway_upsert_route','บัญชีผิวทาง: ตรวจตัวอย่างแล้ว'].entries()){
+ for(const [idx,expected] of ['pn2_save_entry','pn2_highway_upsert_route','pn2_highway_upsert_control_section','pn2_highway_toggle_active','บัญชีผิวทาง: ตรวจตัวอย่างแล้ว'].entries()){
   await actions.children[idx].go('click');
   assert.equal(output.textContent,expected);
  }

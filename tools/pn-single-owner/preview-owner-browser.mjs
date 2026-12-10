@@ -46,6 +46,14 @@ try{
    assert.equal(await actions.first().isEnabled(),true);
    await owner.getByRole('button',{name:'ทดสอบบันทึกรายสัปดาห์'}).click();
    await owner.getByText('pn2_save_entry',{exact:true}).waitFor();
+   for(const [label,action] of [
+    ['ทดสอบบันทึกทะเบียนสายทาง','pn2_highway_upsert_route'],
+    ['ทดสอบบันทึกตอนควบคุม','pn2_highway_upsert_control_section'],
+    ['ทดสอบปิดใช้งานสายทาง','pn2_highway_toggle_active']
+   ]){
+    await owner.getByRole('button',{name:label,exact:true}).click();
+    await owner.getByText(action,{exact:true}).waitFor();
+   }
    await owner.getByRole('button',{name:'ทดสอบตรวจบัญชีผิวทาง'}).click();
    await owner.getByText('บัญชีผิวทาง: ตรวจตัวอย่างแล้ว',{exact:true}).waitFor();
    await owner.getByRole('button',{name:'ออกจากโหมดเจ้าของ'}).click();

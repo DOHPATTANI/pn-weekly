@@ -11,10 +11,11 @@ test('separate preview marks its shell and blocks remote writes; original shell 
  assert.match(generated,/connect-src 'none'/);
  assert.match(generated,/<main><section id="pn-owner-preview-link"/);
  assert.throws(()=>injectPreviewMarkup(generated),/Unexpected/);
- const preview=injectPreviewApplication("function request(name,body){} async function initializeUI(){async function pnOwnerCsvRequest(action,payload){} await synchronizeReport();render();if(navigator.onLine&&outbox.length)void flushOutbox();}");
+ const preview=injectPreviewApplication("function request(name,body){} async function initializeUI(){async function pnOwnerCsvRequest(action,payload){} async function pnDeviceSaveRegistry(kind,value){} await synchronizeReport();render();if(navigator.onLine&&outbox.length)void flushOutbox();}");
  assert.match(preview,/previewOwner.route\(name,body\)/);
  assert.match(preview,/return previewOwner.ledger\(action,payload\)/);
  assert.match(preview,/cloud.saveEntryCloud/);
+ assert.match(preview,/return previewOwner.registry\(kind,value\)/);
  assert.match(preview,/async function initializeUI\(\)\{[\s\S]+rerenderPreviewOwner=render;[\s\S]+previewOwner.setSampleActions[\s\S]+render\(\);if\(navigator.onLine/);
  assert.throws(()=>injectPreviewApplication("unexpected source"),/Unexpected/);
  const dir=await mkdtemp(join(tmpdir(),'pn-preview-'));

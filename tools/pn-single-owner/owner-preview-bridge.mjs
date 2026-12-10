@@ -3,7 +3,8 @@ import {isPnCanonicalOwnerWrite} from './owner-transport.mjs';
 
 const projectUrl='https://iiuearxdsbilcpsfzhyp.supabase.co';
 const token='preview-owner-session';
-const approved=new Set(['pn2_save_entry','pn2_highway_upsert_route']);
+const registryActions=Object.freeze({route:'pn2_highway_upsert_route',section:'pn2_highway_upsert_control_section',active:'pn2_highway_toggle_active'});
+const approved=new Set(['pn2_save_entry',...Object.values(registryActions)]);
 
 /** The ONLY SDK available to this preview is a synthetic stand-in. */
 export function createOwnerPreviewBridge({hostname,root,storage,onOwnerState}){
@@ -32,6 +33,10 @@ export function createOwnerPreviewBridge({hostname,root,storage,onOwnerState}){
     async rpc(name,payload){
      if(name==='pn2_site_owner_access')return {data:signed};
      if(!signed||name!=='pn2_site_owner_write'||!approved.has(payload.p_action))throw Error('Unexpected preview write');
+     const args=payload.p_arguments;
+     if(payload.p_action===registryActions.route&&args?.payload?.routeCode!=='0042' ||
+        payload.p_action===registryActions.section&&args?.payload?.sectionCode!=='0201' ||
+        payload.p_action===registryActions.active&&(args?.entity_kind!=='route'||args?.target_id!=='preview-route'||args?.next_active!==false)) throw Error('Unexpected registry sample payload');
      return {data:{saved:payload.p_action}};
     }
    };
@@ -51,6 +56,10 @@ export function createOwnerPreviewBridge({hostname,root,storage,onOwnerState}){
   canManage(){return runtime.active;},
   route(name,body){return isPnCanonicalOwnerWrite(name)?runtime.request(name,body):undefined;},
   ledger(action,body){return runtime.ledgerRequest(action,body);},
+  registry(kind,value){
+   if(!Object.hasOwn(registryActions,kind))throw Error('Unexpected registry action');
+   return runtime.request(registryActions[kind],kind==='active'?value:{payload:value});
+  },
   setSampleActions(entries){
    if(actions.length)throw Error('Preview samples already bound');
    for(const [label,execute] of entries){
