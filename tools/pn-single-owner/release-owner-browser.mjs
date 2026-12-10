@@ -75,11 +75,22 @@ try{
       legacyWrite++;return respond({message:'legacy fixture writer not expected'},409);
      case '/rest/v1/rpc/pn2_site_owner_write':{
       if(!issued||!auth)return respond({code:'42501',message:'owner_required'},403);
-      assert.equal(body.p_action,'pn2_highway_upsert_route');
-      const {routeCode,officialName}=body.p_arguments.payload;
-      assert.equal(routeCode,'9999');
-      assert.equal(officialName,'Release browser fixture');
       writes.push(body);
+      if(body.p_action==='pn2_highway_toggle_active'){
+       assert.deepEqual(body.p_arguments,{entity_kind:'route',target_id:'fixture-created',next_active:false});
+       routes[1].is_active=false;
+       return respond({action:'deactivate',route:routes[1]});
+      }
+      assert.equal(body.p_action,'pn2_highway_upsert_route');
+      const {id,routeCode,officialName}=body.p_arguments.payload;
+      assert.equal(routeCode,'9999');
+      if(id){
+       assert.equal(id,'fixture-created');
+       assert.equal(officialName,'Release browser edited');
+       routes[1].official_name=officialName;
+       return respond({action:'update',route:routes[1]});
+      }
+      assert.equal(officialName,'Release browser fixture');
       const saved={...base,id:'fixture-created',route_code:routeCode,official_name:officialName};
       routes.push(saved);return respond({action:'create',route:saved});
      }
@@ -117,6 +128,23 @@ try{
    await form.getByRole('button',{name:'เพิ่มสายทาง',exact:true}).click();
    await page.locator('[data-table-owner="highways-routes"]').getByText('Release browser fixture',{exact:true}).first().waitFor();
    assert.equal(writes.length,1);
+   await page.locator('[data-hw-edit-route="fixture-created"]').click();
+   await form.locator('[name=officialName]').fill('Release browser edited');
+   await form.getByRole('button',{name:'บันทึกการแก้ไขสายทาง',exact:true}).click();
+   const edited=list.getByText('Release browser edited',{exact:true}).first();
+   await edited.waitFor();
+   assert.equal(writes.length,2);
+   const archive=page.locator('[data-hw-toggle-active="route:fixture-created:false"]');
+   const modal=page.locator('#modal');
+   await archive.click();
+   await modal.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+   await edited.waitFor();
+   assert.equal(writes.length,2);
+   await archive.click();
+   await modal.getByRole('button',{name:'ยืนยัน',exact:true}).click();
+   await edited.waitFor({state:'detached'});
+   assert.equal(writes.length,3);
+   assert.equal(routes[1].is_active,false);
    assert.equal(legacyWrite,0);
    assert.equal(routes[0],base);
    await signOut.click();

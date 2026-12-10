@@ -47,7 +47,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE==='bridge'&&pnS
  if(profile==='bridge'){
   const seams=[
    ['function request(name,body){','function request(name,body){\n if(pnSiteOwnerReleaseSelected&&isPnCanonicalOwnerWrite(name))return pnSiteOwnerReleaseRuntime.request(name,body);'],
-   ['async function pnDeviceSaveRegistry(kind,value){','async function pnDeviceSaveRegistry(kind,value){\n if(pnSiteOwnerReleaseSelected)return pnSiteOwnerReleaseRuntime.registryRequest(kind,value);'],
+   ['async function pnDeviceSaveRegistry(kind,value){','async function pnDeviceSaveRegistry(kind,value){\n if(pnSiteOwnerReleaseSelected){\n  if(!navigator.onLine)throw Error(\'ยังไม่ได้บันทึกลงฐานข้อมูล กรุณาเชื่อมต่ออินเทอร์เน็ต\');\n  return pnSiteOwnerReleaseRuntime.registryRequest(kind,value);\n }'],
    ['async function pnOwnerCsvRequest(action,payload){','async function pnOwnerCsvRequest(action,payload){\n if(pnSiteOwnerReleaseSelected)return pnSiteOwnerReleaseRuntime.ledgerRequest(action,payload);'],
    ['return pnCurrentOwnerToken()?`<span data-hw-owner-csv-slot','return (pnSiteOwnerReleaseActive()||pnCurrentOwnerToken())?`<span data-hw-owner-csv-slot'],
    ['pnOwnerCsvSecret:pnCurrentOwnerToken(),getView:', 'pnOwnerCsvSecret:pnSiteOwnerReleaseActive()||pnCurrentOwnerToken(),getView:'],
@@ -56,6 +56,9 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE==='bridge'&&pnS
    ['if(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()||highwayState.isSyntheticFallback','if((!pnSiteOwnerReleaseActive()&&(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()))||highwayState.isSyntheticFallback'],
   ];
   for(const [before,after] of seams)app=once(app,before,after);
+  const registrySave=/if\(PN_ROADNET_READ_ONLY\)\{(\s*if\(highwayState\.isSyntheticFallback\)throw Error\('ยังไม่เชื่อมต่อทะเบียนจริง'\);\s*await pnDeviceSaveRegistry\()/g;
+  if([...app.matchAll(registrySave)].length!==3)throw Error('Unexpected PN registry cloud save seams');
+  app=app.replace(registrySave,(_,tail)=>'if(PN_ROADNET_READ_ONLY||pnSiteOwnerReleaseSelected){'+tail);
   app=app.replaceAll('!pnCurrentOwnerToken()', '(!pnSiteOwnerReleaseActive()&&!pnCurrentOwnerToken())')
     .replaceAll('pnCurrentOwnerToken()&&!highwayState.isSyntheticFallback','(pnSiteOwnerReleaseActive()||pnCurrentOwnerToken())&&!highwayState.isSyntheticFallback')
     .replaceAll('!PN_ROADNET_READ_ONLY||pnDeviceToken()', '!PN_ROADNET_READ_ONLY||pnSiteOwnerReleaseActive()||pnDeviceToken()')

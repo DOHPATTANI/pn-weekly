@@ -40,3 +40,24 @@ authorizes every write. Public reads and background jobs remain separate.
 2. Mount one same-URL owner session via the approved Supabase SDK. The read-only owner-status RPC is not a write grant. Route each production writer through a server-checked exact owner session, keeping existing action validation, affected-row IDs, and audit. Do not allow arbitrary RPCs, workspaces, or payload role overrides.
 3. Migrate the existing write paths gradually. Prove scoped Add→Edit→readback→cancel delete→archive for each domain in isolated data; verify wrong and revoked users fail closed and public reads do not change. Check mobile and desktop, session refresh, link behavior and offline queue semantics. Keep the existing verified owner path until the replacement is proven.
 4. Cut over the legacy writers only after the owner can use the exact build on the real URL. Review the legacy write exposures and revoke only superseded grants with a scoped rollback. Owner-only revocation must not become anonymous writes or an irreversible bulk delete. Document exact revisions, test results, and rollback separately.
+
+## Release sequence while preserving the existing path
+
+- In the production project, confirm the precise same-site callback is
+  explicitly allow-listed. Do not add a wildcard or change the default Site
+  URL. Use the supported Auth user invitation/enrollment controls; do not
+  insert into Auth's internal tables.
+- The Pages profile defaults off. Deploy `panel` only once the additive
+  read-only status probe and exact owner binding are ready. Verify the
+  callback on the original URL without writing a business record. The
+  `panel` profile does not reroute any buttons.
+- Install only the reviewed additive API functions and ledger lease in their
+  dependency order before `bridge`. Verify the current canonical signatures
+  without opening business rows. Keep all existing policies and grants intact.
+  `bridge` routes a verified owner selection through the existing commands,
+  never reports an offline registry change as saved, and does not retry an
+  owner rejection via the old writer.
+- Record matching Pages and server versions. If needed, roll Pages back to
+  the previously verified owner profile and leave existing grants untouched.
+  Do not remove the additive server API until no active artifact calls it.
+  Stop and restore the UI if the approved owner loses their old path.
