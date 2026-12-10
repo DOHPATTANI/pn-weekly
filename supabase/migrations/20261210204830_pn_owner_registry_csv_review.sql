@@ -1,6 +1,6 @@
 -- Additive private owner-reviewed highway registry CSV; independent of ledger imports.
 begin;
-create table pn_site_owner_private.registry_csv_review (
+create table if not exists pn_site_owner_private.registry_csv_review (
  id uuid primary key default gen_random_uuid(),
  owner_id uuid not null references auth.users(id) on delete cascade,
  created_at timestamptz not null default now(),
@@ -10,7 +10,7 @@ create table pn_site_owner_private.registry_csv_review (
 alter table pn_site_owner_private.registry_csv_review enable row level security;
 revoke all on pn_site_owner_private.registry_csv_review from public, anon, authenticated;
 
-create function pn_site_owner_private.registry_csv_current(p_row jsonb)
+create or replace function pn_site_owner_private.registry_csv_current(p_row jsonb)
 returns jsonb language plpgsql stable set search_path='' as $f$
 declare
  w constant uuid := '00000000-0000-0000-0000-000000000001';
@@ -49,7 +49,7 @@ end;
 $f$;
 revoke all on function pn_site_owner_private.registry_csv_current(jsonb) from public, anon, authenticated;
 
-create function pn_site_owner_private.review_registry_csv(p_rows jsonb)
+create or replace function pn_site_owner_private.review_registry_csv(p_rows jsonb)
 returns jsonb language plpgsql set search_path='' as $f$
 declare
  w constant uuid := '00000000-0000-0000-0000-000000000001';
@@ -121,7 +121,7 @@ end;
 $f$;
 revoke all on function pn_site_owner_private.review_registry_csv(jsonb) from public, anon, authenticated;
 
-create function pn_site_owner_private.confirm_registry_csv(p_id uuid)
+create or replace function pn_site_owner_private.confirm_registry_csv(p_id uuid)
 returns jsonb language plpgsql set search_path='' as $f$
 declare
  w constant uuid := '00000000-0000-0000-0000-000000000001';
