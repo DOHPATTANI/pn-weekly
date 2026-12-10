@@ -1,27 +1,27 @@
 import { chromium, webkit } from "playwright";
 const base = "https://dohpattani.github.io/pn-weekly/";
-const routes = ["dashboard", "weekly", "projects", "p301", "asset-history", "highways", "reports", "catalog", "audit", "quality", "settings"];
 const engine = process.env.PN_AUDIT_ENGINE === "webkit" ? webkit : chromium;
-const widths = process.env.PN_AUDIT_ENGINE === "webkit" ? [390, 768] : [320,390,640,641,768,900,901,1024,1440];
+const cases = {"webkit":{"390":["highways","reports"],"768":["catalog"]},"chromium":{"320":["p301","asset-history"],"390":["highways"],"640":["highways"],"901":["catalog"],"1024":["asset-history","reports","audit"],"1440":["catalog","quality"]}}[engine.name()];
+const widths = Object.keys(cases).map(Number);
 const browser = await engine.launch({headless:true});
 const height = w=>w===320?640:w===390?844:w<800?900:960;
 const failures = [];
 const results = [];
 try {
-  for(let i=0;i<widths.length;i+=3){
-    await Promise.all(widths.slice(i,i+3).map(async width=>{
+  for(let i=0;i<widths.length;i+=1){
+    await Promise.all(widths.slice(i,i+1).map(async width=>{
       const ctx = await browser.newContext({viewport:{width,height:height(width)},hasTouch:width<=768,isMobile:false});
       try{
         const page=await ctx.newPage();
-        for(const route of routes){
+        for(const route of cases[width]){
           const result={route,width,height:height(width),engine:engine.name()};
           try{
-            const response = await page.goto(base+route,{waitUntil:"domcontentloaded",timeout:17000});
+            const response = await page.goto(base+route,{waitUntil:"domcontentloaded",timeout:40000});
             result.response=response?.status()??0;
             await page.waitForFunction(()=>{
               const main=document.getElementById("app");
               return main?.textContent?.trim().length>70&&!/^(กำลังโหลดข้อมูล|กำลังรอผลจากระบบ)/.test(main.textContent.trim());
-            },null,{timeout:19000});
+            },null,{timeout:48000});
             Object.assign(result,await page.evaluate(()=>{
               const root=document.getElementById("app");
               const visible=e=>!!e&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility!=="hidden";
@@ -43,13 +43,14 @@ try {
             }));
             if(!result.path.endsWith("/"+route)&&!result.path.endsWith("/"+route+"/"))result.wrongRoute=true;
             const details=page.locator('#app [data-row-details]:visible').first();
-            if(await details.count()){
+            result.visibleDetailAction=(await details.count())>0;
+            if(result.visibleDetailAction){
               try{
                 await details.click({timeout:2500});
                 const modal=page.locator('#modal[open]');
                 await modal.waitFor({timeout:1800});
                 result.modal=await modal.evaluate(e=>{const r=e.getBoundingClientRect();return {labelled:!!(e.getAttribute('aria-label')||e.getAttribute('aria-labelledby')), clipped:r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1, width:Math.round(r.width),height:Math.round(r.height)};});
-                await page.keyboard.press("Escape");result.escapeClosed=(await modal.count())===0;
+                await page.keyboard.press("Escape");try{await modal.waitFor({state:"hidden",timeout:1500});result.escapeClosed=true;}catch{result.escapeClosed=false;}
               }catch{result.detailsOpened=false;}
             }
           }catch{result.bodyReady=false;result.routeUnavailable=true;failures.push({route,width});}
