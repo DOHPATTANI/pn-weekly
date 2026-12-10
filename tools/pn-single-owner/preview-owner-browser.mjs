@@ -9,7 +9,9 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://127.0.0.1').pathname;
-  const candidate=await realpath(resolve(root,'.'+(path==='/highways'?'/index.html':path)));
+  if(!path.startsWith('/pn-weekly/'))throw Error('Outside deployed path');
+  const asset=path.slice('/pn-weekly'.length);
+  const candidate=await realpath(resolve(root,'.'+(['/', '/highways'].includes(asset)?'/index.html':asset)));
   if(!candidate.startsWith(root+sep))throw Error('Outside preview');
   const data=await readFile(candidate);
   res.writeHead(200,{'Content-Type':mime[extname(candidate)]??'application/octet-stream','Cache-Control':'no-store'});
@@ -27,7 +29,7 @@ try{
    await context.route('**/*',route=>new URL(route.request().url()).origin===url?route.continue():route.abort());
    const page=await context.newPage();
    const exceptions=[];page.on('pageerror',error=>exceptions.push(error.message));
-   await page.goto(url+'/highways');
+   await page.goto(url+'/pn-weekly/highways');
    const owner=page.locator('#pn-owner-preview-link');
    await owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'}).waitFor();
    // mountOperationalDock removes the temporary slot and moves the actual buttons.
@@ -38,7 +40,13 @@ try{
    assert.ok(await before.count()>0);
    await owner.getByRole('textbox').fill('owner@example.invalid');
    await owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'}).click();
-   await owner.getByRole('button',{name:'จำลองเปิดลิงก์อีเมล'}).click();
+   await Promise.all([
+    page.waitForURL(u=>u.pathname==='/pn-weekly/'),
+    owner.getByRole('button',{name:'จำลองเปิดลิงก์อีเมล'}).click(),
+   ]);
+   await owner.getByText('ยืนยันบัญชีสมมุติแล้ว',{exact:true}).waitFor();
+   assert.equal(new URL(page.url()).searchParams.has('code'),false);
+   await page.goto(url+'/pn-weekly/highways');
    await owner.getByText('ยืนยันบัญชีสมมุติแล้ว',{exact:true}).waitFor();
    try{await actions.first().waitFor({state:'visible',timeout:10000});}
    catch(error){assert.deepEqual(exceptions,[]);throw error;}

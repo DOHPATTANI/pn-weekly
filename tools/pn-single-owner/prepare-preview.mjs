@@ -8,14 +8,15 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 export const sdkVersion='2.119.2';
 export const sdkSha256='8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263';
 const here=dirname(fileURLToPath(import.meta.url));
-const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs','owner-staging.html','owner-staging.mjs','owner-preview-bridge.mjs'];
+const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs','owner-staging.html','owner-staging.mjs','owner-preview-bridge.mjs','owner-pkce-preview-bridge.mjs'];
 const button='<section id="pn-owner-preview-link" aria-label="ทดสอบบัญชีเจ้าของ"><p>ข้อมูลสมมุติ • ใช้ owner@example.invalid • ไม่ส่งอีเมลจริง</p></section>';
 const marker='<main>';
+const sdkTag='<script src="./_owner-preview/supabase-pinned.js"></script>';
 const deny='<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'">';
 
 export function injectPreviewMarkup(html){
  if(html.split(marker).length!==2||html.includes('pn-owner-preview-link'))throw Error('Unexpected PN page template');
- return html.replace('</head>',deny+'</head>').replace(marker,marker+button);
+ return html.replace('</head>',deny+sdkTag+'</head>').replace(marker,marker+button);
 }
 
 
@@ -46,7 +47,7 @@ export function injectPreviewApplication(app){
  if(app.split(cloud).length!==2||app.split(ledger).length!==2||app.split(registry).length!==2)throw Error('Unexpected PN app transport');
  const ready='await synchronizeReport();render();if(navigator.onLine&&outbox.length)';
  if(app.split(ready).length!==2)throw Error('Unexpected PN UI initialization');
- const prefix=`import {createOwnerPreviewBridge} from "./_owner-preview/owner-preview-bridge.mjs";
+ const prefix=`import {createOwnerPreviewBridge} from "./_owner-preview/owner-pkce-preview-bridge.mjs";
 let rerenderPreviewOwner=()=>{};
 const previewOwner=createOwnerPreviewBridge({hostname:location.hostname,root:document.getElementById("pn-owner-preview-link"),storage:sessionStorage,onOwnerState:()=>rerenderPreviewOwner()});
 `;
