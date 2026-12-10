@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
+import {registryOwnerCommand} from './owner-transport.mjs';
 
 if (process.env.PN_OWNER_LOCAL_STACK !== '1' || process.argv.length !== 3)
  throw Error('Run only with the dedicated disposable local stack');
@@ -45,6 +46,15 @@ function expectDenied(result){
  assert.ok(result.status===401||result.status===403,'owner operation was not denied');
 }
 const ddl=(name)=>readFileSync(new URL('./'+name,import.meta.url),'utf8');
+sql(readFileSync(new URL('../../supabase/migrations/20261208112158_highway_registry.sql',import.meta.url),'utf8'));
+// Disposable stack cutover model: only the exact owner router may call these
+// canonical writes. No change to live grants; keep the existing list reader.
+sql(`REVOKE EXECUTE ON FUNCTION public.pn2_highway_upsert_route(jsonb),
+ public.pn2_highway_upsert_control_section(jsonb), public.pn2_highway_toggle_active(text,text,boolean)
+ FROM PUBLIC, anon, authenticated;
+ INSERT INTO public.doh_highway_routes(id,route_code,official_name) VALUES('keep-route','9998','Keep baseline');
+ INSERT INTO public.doh_highway_control_sections(id,route_id,section_code,section_name,km_start_m,km_end_m)
+ VALUES('keep-section','keep-route','0100','Keep baseline',0,100);`);
 sql(ddl('access-v1.sql'));
 // Isolated fixture targets: exercise the real owner SQL gate and signed
 // JWT, not a claim that the canonical workspace/ledger writer ran here.
@@ -76,6 +86,45 @@ expectDenied(await save(outsider.token,99));
 expectDenied(await save(anon,99));
 assert.deepEqual(await save(owner.token,1),{status:200,json:{v:1}});
 assert.deepEqual(await save(owner.token,2),{status:200,json:{v:2}});
+const registry=(bearer,kind,value)=>writer(bearer,...registryOwnerCommand(kind,value));
+const routeName={routeCode:'9999',officialName:'Synthetic route'};
+expectDenied(await registry(outsider.token,'route',routeName));
+expectDenied(await registry(anon,'route',routeName));
+const createRoute=await registry(owner.token,'route',routeName);
+assert.equal(createRoute.status,200,JSON.stringify(createRoute.json));
+const routeId=createRoute.json.route.id;
+assert.equal(createRoute.json.action,'create');
+const editRoute=await registry(owner.token,'route',{...routeName,id:routeId,officialName:'Synthetic route updated'});
+assert.equal(editRoute.status,200,JSON.stringify(editRoute.json));
+assert.equal(editRoute.json.action,'update');
+const section={routeId,sectionCode:'0100',sectionName:'Synthetic section',kmStartM:0,kmEndM:100};
+const createSection=await registry(owner.token,'section',section);
+assert.equal(createSection.status,200,JSON.stringify(createSection.json));
+const sectionId=createSection.json.section.id;
+const editSection=await registry(owner.token,'section',{...section,id:sectionId,kmEndM:125});
+assert.equal(editSection.status,200,JSON.stringify(editSection.json));
+async function readRegistry(includeInactive=false){
+ const res=await call('/rest/v1/rpc/pn2_highway_list_registry',{bearer:owner.token,body:{requested_include_inactive:includeInactive}});
+ assert.equal(res.status,200,JSON.stringify(res.json));
+ return res.json;
+}
+const updated=await readRegistry();
+assert.equal(updated.routes.find(r=>r.id===routeId)?.official_name,'Synthetic route updated');
+assert.equal(updated.sections.find(r=>r.id===sectionId)?.km_end_m,125);
+for(const [kind,id] of [['section',sectionId],['route',routeId]]){
+ const deactivate={entity_kind:kind,target_id:id,next_active:false};
+ expectDenied(await registry(outsider.token,'active',deactivate));
+ const done=await registry(owner.token,'active',deactivate);
+ assert.equal(done.status,200,JSON.stringify(done.json));
+ assert.equal(done.json[kind].id,id);
+ assert.equal(done.json[kind].is_active,false);
+}
+const activeRegistry=await readRegistry(), fullRegistry=await readRegistry(true);
+assert.deepEqual(activeRegistry.routes.map(r=>r.id),['keep-route']);
+assert.deepEqual(activeRegistry.sections.map(r=>r.id),['keep-section']);
+assert.equal(fullRegistry.routes.find(r=>r.id===routeId)?.is_active,false);
+assert.equal(fullRegistry.sections.find(r=>r.id===sectionId)?.is_active,false);
+assert.equal(fullRegistry.sections.find(r=>r.id==='keep-section')?.section_name,'Keep baseline');
 expectDenied(await lease(owner,digest,owner.token,anon));
 assert.deepEqual(await lease(outsider,digest),{status:200,json:false});
 assert.deepEqual(await lease({...owner,session:outsider.session},digest),{status:200,json:false});
@@ -85,10 +134,11 @@ assert.deepEqual(await lease(owner,'b'.repeat(64)),{status:200,json:false});
 sql("UPDATE pn_site_owner_private.owner_account SET revoked_at=now() WHERE user_id='"+owner.id+"';");
 assert.deepEqual(await status(owner.token),{status:200,json:false});
 expectDenied(await save(owner.token,99));
+expectDenied(await registry(owner.token,'route',routeName));
 assert.deepEqual(await lease(owner,digest),{status:200,json:false});
 sql(`DO $verify$ BEGIN
  IF (SELECT count(*) FROM pn_local_fixture.entries)<>1 OR
     (SELECT value FROM pn_local_fixture.entries WHERE id='test-item') IS DISTINCT FROM '{"v":2}'::jsonb
  THEN RAISE EXCEPTION 'Signed rehearsal data did not survive exactly as saved'; END IF;
  END; $verify$;`);
-console.log('Disposable native Supabase passed: JWT owner status, fixture add/edit/readback, scoped ledger lease, and anonymous/other/revoked denial.');
+console.log('Disposable native Supabase passed: JWT owner status, fixture add/edit/readback, canonical registry route and section CRUD/soft deactivate, scoped ledger lease, and anonymous/other/revoked denial.');
