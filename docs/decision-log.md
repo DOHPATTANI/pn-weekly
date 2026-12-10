@@ -563,3 +563,9 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 ### 2026-12-09 · PN Weekly editing sandbox on one chosen reference
 - Keep existing read-only A/B view. Add a separate preview-only navigator/edit panel for active online registered LineStrings: use same selected-section clipping, keep manual point edits in scoped undo/redo history, and clean overlays on tab/selection changes. No side or chainage claims, new route/network computation, cross-road linking, nor database writes.
 - Longdo v3 documented draggable marker/OverlayDrop plus map-crosshair keyboard fallback. Keep one draggable interior marker to avoid rendering hundreds of markers; original endpoints and registry geometry remain immutable. Pilot with simulated browser controls at 3 widths and verify real Longdo before release; reverting this preview commit is the rollback.
+
+### ประวัติการเปลี่ยนแปลง: ดูสรุปในตาราง เปิดค่าเต็มตามรายการ
+
+- ตารางนี้เป็นข้อมูลอ่านอย่างเดียว ไม่ใช้ตัวขยายความกว้างตามเนื้อหาของตารางปฏิบัติงาน จึงให้สถานะและปุ่มเฉพาะรายการมาก่อน และย่อข้อความค่าเดิม/ค่าปัจจุบันในตาราง
+- ใช้หน้าต่างรายละเอียดเดิมสำหรับค่าเต็ม แยกหัวข้อก่อน/หลัง ดึงรายละเอียดจากคำสั่งอ่านเดิมเฉพาะเมื่อเซิร์ฟเวอร์ส่งข้อมูลย่อ ไม่เปลี่ยนสิทธิ์ การค้นหา การส่งออก หรือการจัดเก็บข้อมูล
+- หากต้องย้อน ให้ย้อนชุดแก้นี้และสร้างไฟล์จากต้นฉบับอีกครั้ง ไม่ต้องแก้ฐานข้อมูล

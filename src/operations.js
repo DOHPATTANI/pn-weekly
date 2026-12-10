@@ -743,7 +743,7 @@ function mountWeeklyTableScroll(){
 }
 function mountTablePresentation(){
  for(const table of $$('#app table')){
-  if(table.closest('.report-preview')||table.matches('.dash-v25-clean-table')||!table.tHead||table.dataset.presentationMounted)continue;
+  if(table.closest('.report-preview')||table.matches('.dash-v25-clean-table,.import-history-table')||!table.tHead||table.dataset.presentationMounted)continue;
   table.dataset.presentationMounted='true';table.classList.add('operational-table');
   const headers=[...table.tHead.rows[0].cells];const manage=headers.find(h=>/^(จัดการ|ดำเนินการ)$/.test(h.textContent.trim()));
   if(manage){const index=manage.cellIndex;for(const row of [table.tHead.rows[0],...table.tBodies[0].rows]){if(row.cells.length!==headers.length)continue;const cell=row.cells[index];cell.classList.add('management-column');row.append(cell);}manage.classList.add('management-column');}
@@ -2592,6 +2592,23 @@ function bindArchive(){const f=$('[name=archiveFunding]'),y=$('[name=archiveYear
 
 let importHistoryPage=1,historyPageData,historyRequest=0;
 async function loadHistoryPage(page=1){if(!cloudMode){historyPageData=null;importHistoryPage=page;return;}const token=++historyRequest;const result=await cloud.loadHistoryPageCloud(page,auditQuery,auditFilter);if(!Array.isArray(result?.rows)||!Number.isInteger(result.page))throw Error('รูปแบบประวัติไม่ถูกต้อง กรุณาอัปเดตฐานข้อมูลและโหลดหน้าใหม่');if(token!==historyRequest)return;historyPageData=result;importHistoryPage=result.page;}
+async function openAuditHistoryDetail(trigger){
+ const id=trigger.dataset.historyDetail,index=Number(trigger.dataset.historyIndex);
+ if(trigger.getAttribute('aria-busy')==='true')return;
+ const scoped=historyPageData?.rows.find(row=>row.run.id===id&&row.changeIndex===index);
+ const run=scoped?.run||(state.importHistory||[]).find(item=>item.id===id);
+ let change=scoped?.change||run?.changes?.[index];
+ if(!run||!change)throw Error('ไม่พบรายการประวัติ กรุณาโหลดหน้าใหม่');
+ if(change.before?._historyPreview||change.after?._historyPreview){
+  trigger.setAttribute('aria-busy','true');
+  try{change=(await cloud.loadHistoryChangeCloud(id,index))?.change;}
+  finally{trigger.removeAttribute('aria-busy');}
+  if(!change)throw Error('ไม่พบรายละเอียดของรายการนี้');
+ }
+ if(!trigger.isConnected||view!=='audit'||$('#modal').open)return;
+ trigger.focus({preventScroll:true});
+ modal('รายละเอียดการเปลี่ยนแปลง',importHistoryDetailHTML(run,change));
+}
 /** Render audit from the current validated scope. @returns {string} HTML; does not save business records. */
 function audit(){return PN_PAGES.audit(getPageContext());}
 

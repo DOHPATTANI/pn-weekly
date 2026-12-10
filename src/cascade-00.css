@@ -345,3 +345,13 @@ button[data-loading="true"]::after,.btn[aria-busy="true"]::after{content:"";disp
 @media(max-width:700px){.p301-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.p301-stat{padding:13px}.p301-stat span{font-size:12px}.p301-stat strong{font-size:26px}.p301-table-tools input{width:100%}.p301-preview-actions .btn{flex:1}.p301-table-tools{align-items:stretch}.p301-scope .period-control{width:100%}}
 @media print{@page{size:A4 landscape;margin:8mm}.p301-print-body{padding:0}.p301-paper{min-width:0;width:100%;font-size:16px}.p301-paper th,.p301-paper td{font-size:16px;line-height:1.15;padding:2px 5px;position:static}.p301-paper h1{font-size:24px;margin-block:0 6px}.p301-paper p{margin-block:4px}.p301-form-code{line-height:1.1}.p301-paper td.p301-col-2{min-width:0}.p301-signatures{break-inside:avoid;padding-block:12px}}
 .p301-paper td.p301-col-0,.p301-paper td.p301-col-1{white-space:nowrap}
+
+/* Audit history is a bounded read table, not a max-content operational table. */
+#app .audit-history-scroll .import-history-table{min-width:640px}
+#app .audit-history-scroll .import-history-table :is(td,th){white-space:normal}
+#app .audit-history-scroll .import-history-table th:first-child{width:132px}
+#app .audit-history-scroll .import-history-table th:nth-child(2){width:22%}
+#app .audit-history-scroll .import-history-table th:nth-child(3){width:24%}
+#app .audit-history-scroll .import-history-table td:nth-child(3){color:inherit}
+#app .audit-history-scroll .import-history-table [data-history-detail]{display:block;min-height:36px;margin-top:4px;text-align:start}
+#app .audit-history-scroll:focus-visible{outline-offset:-2px}
