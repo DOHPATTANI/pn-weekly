@@ -17,7 +17,13 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --prefer-offline
-      - run: node --test tools/pn-single-owner/*.test.mjs
+      - name: Rehearse the pinned Supabase SDK without network access from the test
+        run: |
+          set -eu
+          sdk="$(mktemp -d)"
+          trap 'rm -rf "$sdk"' EXIT
+          npm install --prefix "$sdk" --ignore-scripts --no-package-lock @supabase/supabase-js@2.119.2
+          PN_OWNER_SDK_FILE="$sdk/node_modules/@supabase/supabase-js/dist/umd/supabase.js" node --test tools/pn-single-owner/*.test.mjs
 
   native-local-auth:
     runs-on: ubuntu-latest
