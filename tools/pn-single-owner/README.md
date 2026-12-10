@@ -51,6 +51,7 @@ authorizes every write. Public reads and background jobs remain separate.
   read-only status probe and exact owner binding are ready. Verify the
   callback on the original URL without writing a business record. The
   `panel` profile does not reroute any buttons.
+- After verified sign-in, `core` activates only the guarded workspace/weekly and registry writer. Pavement and right of way retain their existing authorization and handler; the new ledger receiver is not called in `core`.
 - Install only the reviewed additive API functions and ledger lease in their
   dependency order before `bridge`. Verify the current canonical signatures
   without opening business rows. Keep all existing policies and grants intact.

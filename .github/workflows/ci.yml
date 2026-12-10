@@ -78,7 +78,7 @@ jobs:
             grep -Fq 'const PN_ROADNET_READ_ONLY = false;' dist/app.js
           fi
       - name: Apply authorized PN owner release profile
-        if: github.ref == 'refs/heads/main' && (vars.PN_SITE_OWNER_WEB_ROLLOUT == 'panel' || vars.PN_SITE_OWNER_WEB_ROLLOUT == 'bridge')
+        if: github.ref == 'refs/heads/main' && (vars.PN_SITE_OWNER_WEB_ROLLOUT == 'panel' || vars.PN_SITE_OWNER_WEB_ROLLOUT == 'core' || vars.PN_SITE_OWNER_WEB_ROLLOUT == 'bridge')
         env:
           PN_OWNER_PROFILE: ${{ vars.PN_SITE_OWNER_WEB_ROLLOUT }}
         run: |
@@ -221,7 +221,7 @@ jobs:
           PN_OWNER_PROFILE: ${{ vars.PN_SITE_OWNER_WEB_ROLLOUT }}
         run: |
           case "$PN_OWNER_PROFILE" in
-            panel|bridge)
+            panel|core|bridge)
               grep -Fq "const PN_SITE_OWNER_RELEASE_PROFILE = \"$PN_OWNER_PROFILE\";" dist/app.js
               test -f dist/_site-owner/owner-runtime.mjs
               test -f dist/_site-owner/supabase-pinned.js
