@@ -9,7 +9,7 @@ permissions:
 jobs:
   isolated:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -23,7 +23,14 @@ jobs:
           sdk="$(mktemp -d)"
           trap 'rm -rf "$sdk"' EXIT
           npm install --prefix "$sdk" --ignore-scripts --no-package-lock @supabase/supabase-js@2.119.2
-          PN_OWNER_SDK_FILE="$sdk/node_modules/@supabase/supabase-js/dist/umd/supabase.js" node --test tools/pn-single-owner/*.test.mjs
+          export PN_OWNER_SDK_FILE="$sdk/node_modules/@supabase/supabase-js/dist/umd/supabase.js"
+          node --test tools/pn-single-owner/*.test.mjs
+          npm run build
+          sha256sum dist/index.html dist/app.js > "$sdk/original"
+          node tools/pn-single-owner/prepare-preview.mjs dist "$sdk/site" "$PN_OWNER_SDK_FILE"
+          sha256sum -c "$sdk/original"
+          npx playwright install --with-deps chromium
+          node tools/pn-single-owner/preview-owner-browser.mjs "$sdk/site"
 
   native-local-auth:
     runs-on: ubuntu-latest

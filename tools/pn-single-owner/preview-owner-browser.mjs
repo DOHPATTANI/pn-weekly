@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile,realpath} from 'node:fs/promises';
+import {extname,resolve,sep} from 'node:path';
+import {chromium} from 'playwright';
+
+const root=await realpath(process.argv[2]);
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
+const server=createServer(async(req,res)=>{
+ try{
+  const path=new URL(req.url,'http://127.0.0.1').pathname;
+  const candidate=await realpath(resolve(root,'.'+(path==='/highways'?'/index.html':path)));
+  if(!candidate.startsWith(root+sep))throw Error('Outside preview');
+  const data=await readFile(candidate);
+  res.writeHead(200,{'Content-Type':mime[extname(candidate)]??'application/octet-stream','Cache-Control':'no-store'});
+  res.end(data);
+ }catch{res.writeHead(404).end();}
+});
+await new Promise((ok,fail)=>server.listen(0,'127.0.0.1',ok).once('error',fail));
+const url='http://127.0.0.1:'+server.address().port;
+let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.PN_CHROMIUM_PATH||undefined,headless:true});
+ for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+  const context=await browser.newContext({viewport,hasTouch:viewport.width<500,serviceWorkers:'block'});
+  try{
+   await context.route('**/*',route=>new URL(route.request().url()).origin===url?route.continue():route.abort());
+   const page=await context.newPage();
+   await page.goto(url+'/highways');
+   const owner=page.locator('#pn-owner-preview-link');
+   await owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'}).waitFor();
+   const actions=page.locator('[data-hw-owner-csv-slot]');
+   assert.equal(await actions.count(),0);
+   const before=page.locator('main').getByText('ทะเบียนทางหลวง',{exact:true});
+   assert.ok(await before.count()>0);
+   await owner.getByRole('textbox').fill('owner@example.invalid');
+   await owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'}).click();
+   await owner.getByRole('button',{name:'จำลองเปิดลิงก์อีเมล'}).click();
+   await actions.first().waitFor({state:'visible'});
+   assert.equal(await actions.first().locator('[data-pn-owner-csv]').isEnabled(),true);
+   await owner.getByRole('button',{name:'ทดสอบบันทึกรายสัปดาห์'}).click();
+   await owner.getByText('pn2_save_entry',{exact:true}).waitFor();
+   await owner.getByRole('button',{name:'ทดสอบตรวจบัญชีผิวทาง'}).click();
+   await owner.getByText('บัญชีผิวทาง: ตรวจตัวอย่างแล้ว',{exact:true}).waitFor();
+   await owner.getByRole('button',{name:'ออกจากโหมดเจ้าของ'}).click();
+   await actions.first().waitFor({state:'hidden'});
+   assert.equal(await owner.getByRole('button',{name:'ทดสอบบันทึกรายสัปดาห์'}).isDisabled(),true);
+   console.log('PN owner preview passed at '+viewport.width+' pixels');
+  }finally{await context.close();}
+ }
+}finally{
+ await browser?.close();
+ await new Promise(resolve=>server.close(resolve));
+}

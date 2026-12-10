@@ -19,12 +19,32 @@ export function injectPreviewMarkup(html){
 }
 
 
+// Bind only existing render/action seams in the loopback copy, never a token
+// value. A layout or signature change must stop this rehearsal build.
+export function injectPreviewOwnerControls(app){
+ const edits=[
+  ['return pnCurrentOwnerToken()?`<span data-hw-owner-csv-slot','return previewOwner.canManage()?`<span data-hw-owner-csv-slot'],
+  ['pnOwnerCsvSecret:pnCurrentOwnerToken(),getView:', 'pnOwnerCsvSecret:previewOwner.canManage(),getView:'],
+  ['const device=PN_OWNER_DEVICE_ENABLED&&!pnDeviceToken()?','const device=false?'],
+  ['canOwnerEditHighwaySegments:Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:Boolean(pnDeviceToken())','canOwnerEditHighwaySegments:previewOwner.canManage(),canOwnerManageRegistry:previewOwner.canManage()'],
+  ['if(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()||highwayState.isSyntheticFallback', 'if(!previewOwner.canManage()||highwayState.isSyntheticFallback'],
+ ];
+ for(const [before,after] of edits){
+  if(app.split(before).length!==2)throw Error('Unexpected PN owner controls');
+  app=app.replace(before,after);
+ }
+ return app.replaceAll('!pnCurrentOwnerToken()', '!previewOwner.canManage()')
+  .replaceAll('pnCurrentOwnerToken()&&!highwayState.isSyntheticFallback','previewOwner.canManage()&&!highwayState.isSyntheticFallback')
+  .replaceAll('!PN_ROADNET_READ_ONLY||pnDeviceToken()', '!PN_ROADNET_READ_ONLY||previewOwner.canManage()')
+  .replaceAll('PN_ROADNET_READ_ONLY&&!pnDeviceToken()', 'PN_ROADNET_READ_ONLY&&!previewOwner.canManage()');
+}
+
 export function injectPreviewApplication(app){
  const cloud='function request(name,body){';
  const ledger='async function pnOwnerCsvRequest(action,payload){';
  if(app.split(cloud).length!==2||app.split(ledger).length!==2)throw Error('Unexpected PN app transport');
  const prefix=`import {createOwnerPreviewBridge} from "./_owner-preview/owner-preview-bridge.mjs";
-const previewOwner=createOwnerPreviewBridge({hostname:location.hostname,root:document.getElementById("pn-owner-preview-link"),storage:sessionStorage});
+const previewOwner=createOwnerPreviewBridge({hostname:location.hostname,root:document.getElementById("pn-owner-preview-link"),storage:sessionStorage,onOwnerState:()=>render()});
 `;
  return prefix+app.replace(cloud,cloud+"\n const rehearsal=previewOwner.route(name,body);if(rehearsal)return rehearsal;")
   .replace(ledger,ledger+"\n return previewOwner.ledger(action,payload);")+`
@@ -44,7 +64,7 @@ export async function preparePreview({buildPath,outputPath,sdkPath}){
  const sdk=await readFile(sdkPath);
  if(createHash('sha256').update(sdk).digest('hex')!==sdkSha256)throw Error('Unreviewed Supabase SDK browser asset');
  const patchedHtml=injectPreviewMarkup(await readFile(join(base,'index.html'),'utf8'));
- const patchedApp=injectPreviewApplication(await readFile(join(base,'app.js'),'utf8'));
+ const patchedApp=injectPreviewApplication(injectPreviewOwnerControls(await readFile(join(base,'app.js'),'utf8')));
  await mkdir(target);
  await cp(base,target,{recursive:true,verbatimSymlinks:true});
  const privatePreview=join(target,'_owner-preview');

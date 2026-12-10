@@ -6,7 +6,7 @@ const token='preview-owner-session';
 const approved=new Set(['pn2_save_entry','pn2_highway_upsert_route']);
 
 /** The ONLY SDK available to this preview is a synthetic stand-in. */
-export function createOwnerPreviewBridge({hostname,root,storage}){
+export function createOwnerPreviewBridge({hostname,root,storage,onOwnerState}){
  if(!['127.0.0.1','localhost'].includes(hostname)||!root)
   throw Error('Owner preview only runs on loopback');
  const doc=root.ownerDocument;
@@ -14,7 +14,7 @@ export function createOwnerPreviewBridge({hostname,root,storage}){
  const confirm=doc.createElement('button');confirm.type='button';confirm.textContent='จำลองเปิดลิงก์อีเมล';confirm.disabled=true;
  const actionBar=doc.createElement('div');
  root.append(confirm,actionBar,status);
- let signed=false, sent=false, authChanged=()=>{};
+ let signed=false, sent=false, authChanged=()=>{}, lastOwner=false;
  const actions=[];
  const runtime=startPnOwnerRuntime({
   enabled:true,projectUrl,projectKey:'sb_publishable_fixture',root,storage,
@@ -42,12 +42,13 @@ export function createOwnerPreviewBridge({hostname,root,storage}){
     return new Response(null,{status:403});
    return Response.json({saved:'บัญชีผิวทาง: ตรวจตัวอย่างแล้ว'});
   },
-  onOwnerState(ok){status.textContent=ok?'ยืนยันบัญชีสมมุติแล้ว':'ยังไม่ยืนยันบัญชี';for(const button of actions)button.disabled=!ok;}
+  onOwnerState(ok){status.textContent=ok?'ยืนยันบัญชีสมมุติแล้ว':'ยังไม่ยืนยันบัญชี';for(const button of actions)button.disabled=!ok;if(ok!==lastOwner){lastOwner=ok;onOwnerState?.(ok);}}
  });
  confirm.addEventListener('click',()=>{
   if(!sent)return;sent=false;signed=true;confirm.disabled=true;authChanged('SIGNED_IN',{access_token:token});
  });
  return {
+  canManage(){return runtime.active;},
   route(name,body){return isPnCanonicalOwnerWrite(name)?runtime.request(name,body):undefined;},
   ledger(action,body){return runtime.ledgerRequest(action,body);},
   setSampleActions(entries){

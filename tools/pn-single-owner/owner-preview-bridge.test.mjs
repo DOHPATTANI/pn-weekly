@@ -11,7 +11,9 @@ test('mounted rehearsal runs the app write boundary only for a confirmed synthet
  }};
  const root=doc.createElement('section');
  assert.throws(()=>createOwnerPreviewBridge({hostname:'dohpattani.github.io',root}),/loopback/);
- const bridge=createOwnerPreviewBridge({hostname:'localhost',root,storage:{}});
+ const stateChanges=[];
+ const bridge=createOwnerPreviewBridge({hostname:'localhost',root,storage:{},onOwnerState:ok=>stateChanges.push(ok)});
+ assert.equal(bridge.canManage(),false);
  assert.equal(bridge.route('pn2_load_entry',{}),undefined);
  await assert.rejects(bridge.route('pn2_save_entry',{}),/ยืนยันสิทธิ์/);
  await assert.rejects(bridge.ledger('review',{}),/ยืนยันสิทธิ์/);
@@ -28,11 +30,15 @@ test('mounted rehearsal runs the app write boundary only for a confirmed synthet
  await confirm.go('click');
  await pause(10);
  assert.ok(actions.children.every(x=>!x.disabled));
+ assert.equal(bridge.canManage(),true);
+ assert.deepEqual(stateChanges,[true]);
  for(const [idx,expected] of ['pn2_save_entry','pn2_highway_upsert_route','บัญชีผิวทาง: ตรวจตัวอย่างแล้ว'].entries()){
   await actions.children[idx].go('click');
   assert.equal(output.textContent,expected);
  }
  await signOut.go('click');
+ assert.equal(bridge.canManage(),false);
+ assert.deepEqual(stateChanges,[true,false]);
  assert.ok(actions.children.every(x=>x.disabled));
  await assert.rejects(bridge.route('pn2_save_entry',{}),/ยืนยันสิทธิ์/);
 });
