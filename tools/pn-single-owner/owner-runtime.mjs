@@ -1,6 +1,6 @@
 import {createPnOwnerSession} from './session-client.mjs';
 import {mountPnOwnerPanel} from './owner-panel.mjs';
-import {createPnOwnerTransport,isPnCanonicalOwnerWrite} from './owner-transport.mjs';
+import {createPnOwnerTransport,isPnCanonicalOwnerWrite,registryOwnerCommand} from './owner-transport.mjs';
 
 const SUPABASE_URL='https://iiuearxdsbilcpsfzhyp.supabase.co';
 const REDIRECT='https://dohpattani.github.io/pn-weekly/';
@@ -14,7 +14,7 @@ function publicKey(key){
 // Unmounted until the staged site and scoped backend are qualified together.
 // This module owns one SDK session and all owner paths reuse that session.
 export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,network=fetch}){
- if(enabled!==true)return {active:false,request:legacyRequest,ledgerRequest:null,dispose(){}};
+ if(enabled!==true)return {active:false,request:legacyRequest,registryRequest:null,ledgerRequest:null,dispose(){}};
  if(projectUrl!==SUPABASE_URL||!publicKey(projectKey)||typeof createClient!=='function'||!root||!storage)
   throw Error('Invalid PN owner runtime configuration');
  const client=createClient(SUPABASE_URL,projectKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage,storageKey:'pn-weekly-site-owner'}});
@@ -26,12 +26,19 @@ export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createC
   watchAuth(fn){const {data}=client.auth.onAuthStateChange(fn);return ()=>data.subscription.unsubscribe();},
   onOwnerState(ok){allowed=ok===true;onOwnerState?.(allowed);},
  });
+ function requireOwner(){
+  if(disposed||!allowed)throw Error('ยืนยันสิทธิ์เจ้าของก่อนบันทึก');
+ }
  async function request(action,args){
-  if(isPnCanonicalOwnerWrite(action)&&(disposed||!allowed))throw Error('ยืนยันสิทธิ์เจ้าของก่อนบันทึก');
+  if(isPnCanonicalOwnerWrite(action))requireOwner();
   return send(action,args);
  }
+ async function registryRequest(kind,value){
+  return request(...registryOwnerCommand(kind,value));
+ }
  async function ledgerRequest(action,body){
-  if(!['review','confirm'].includes(action)||disposed||!allowed)throw Error('ยืนยันสิทธิ์เจ้าของก่อนจัดการบัญชีผิวทางหรือเขตทาง');
+  requireOwner();
+  if(!['review','confirm'].includes(action))throw Error('ยืนยันสิทธิ์เจ้าของก่อนจัดการบัญชีผิวทางหรือเขตทาง');
   const status=await client.auth.getSession();
   const token=status.data?.session?.access_token;
   if(disposed||!allowed||status.error||!token)throw Error('ยืนยันสิทธิ์เจ้าของก่อนจัดการบัญชีผิวทางหรือเขตทาง');
@@ -45,7 +52,7 @@ export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createC
  }
  return {
   get active(){return allowed&&!disposed;},
-  request,ledgerRequest,
+  request,registryRequest,ledgerRequest,
   dispose(){disposed=true;allowed=false;panel.dispose();},
  };
 }

@@ -12,6 +12,7 @@ test('one native session routes original writers and ledger review, but off mode
  const legacyRequest=async(...args)=>{hits.push(['legacy',...args]);return 'legacy';};
  const dormant=startPnOwnerRuntime({legacyRequest,createClient(){throw Error('unexpected boot');}});
  assert.equal(dormant.active,false);
+ assert.equal(dormant.registryRequest,null);
  assert.equal(await dormant.request('pn2_save_entry',{}),'legacy');
  const root=rootNode(),storage={};
  const opts={enabled:true,projectUrl,projectKey:'sb_publishable_fixture',root,storage,legacyRequest};
@@ -34,6 +35,15 @@ test('one native session routes original writers and ledger review, but off mode
  assert.equal(clientSettings.auth.flowType,'pkce');
  assert.equal(await active.request('pn2_load_screen',{}),'legacy');
  assert.deepEqual(await active.request('pn2_save_entry',{report_id:'fixture'}),{saved:true});
+ assert.deepEqual(await active.registryRequest('route',{id:'sample'}),{saved:true});
+ assert.deepEqual(await active.registryRequest('section',{id:'sample-section'}),{saved:true});
+ assert.deepEqual(await active.registryRequest('active',{entity_kind:'route',target_id:'sample',next_active:false}),{saved:true});
+ await assert.rejects(()=>active.registryRequest('toString',{}),/ไม่รองรับ/);
+ assert.deepEqual(hits.filter(i=>i[0]==='rpc'&&i[2]?.p_action?.startsWith('pn2_highway')).map(i=>i[2]),[
+  {p_action:'pn2_highway_upsert_route',p_arguments:{payload:{id:'sample'}}},
+  {p_action:'pn2_highway_upsert_control_section',p_arguments:{payload:{id:'sample-section'}}},
+  {p_action:'pn2_highway_toggle_active',p_arguments:{entity_kind:'route',target_id:'sample',next_active:false}},
+ ]);
  assert.deepEqual(await active.ledgerRequest('confirm',{reviewToken:'fixture'}),{status:'saved'});
  const network=hits.find(x=>x[0]==='ledger');
  assert.match(network[1],/pn-owner-site-ledger\/roadnet\/csv\/confirm$/);
@@ -43,4 +53,5 @@ test('one native session routes original writers and ledger review, but off mode
  assert.equal(active.active,false);assert.equal(unsubscribe,true);
  await assert.rejects(()=>active.ledgerRequest('review',{}),/ยืนยันสิทธิ์/);
  await assert.rejects(()=>active.request('pn2_save_entry',{}),/ยืนยันสิทธิ์/);
+ await assert.rejects(()=>active.registryRequest('route',{id:'sample'}),/ยืนยันสิทธิ์/);
 });

@@ -21,6 +21,19 @@ This stage adds an isolated ownership check, a same-site verification panel, an 
 - `ledger-bridge.mjs` and `ledger-lease-v1.sql`: keep review/confirmation, verify live Auth session before a short lease, never send the internal bearer to the browser.
 - Isolated fixtures are runnable with `node --test tools/pn-single-owner/*.test.mjs`; the draft CI does not access a production project.
 
+## Central module for management buttons
+
+Bind buttons and row forms to the existing controller, then call
+`owner-runtime.mjs`: use `registryRequest` for routes/sections and their
+existing soft-deactivate action, `request` for the named workspace
+commands, and `ledgerRequest` for the existing review/confirm workflow.
+Do not add button-local login checks, a new data writer, or a direct table
+fallback after denial. Import paths that mutate records have the same
+requirement. New actions must map to a fixed server-side operation with
+their current validation and a representative add/edit/readback/remove
+test. Browser state controls presentation; Supabase independently
+authorizes every write. Public reads and background jobs remain separate.
+
 ## Commissioning checklist
 
 1. Verify owner chooses the mailbox, invite only that account, confirm it, and bind its immutable Auth UUID to the single owner record. Do not store secret keys or trust user-editable profile fields. Sign-in must not auto-register users.

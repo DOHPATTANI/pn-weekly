@@ -1,9 +1,9 @@
 import {startPnOwnerRuntime} from './owner-runtime.mjs';
-import {isPnCanonicalOwnerWrite} from './owner-transport.mjs';
+import {isPnCanonicalOwnerWrite,registryOwnerCommand} from './owner-transport.mjs';
 
 const projectUrl='https://iiuearxdsbilcpsfzhyp.supabase.co';
 const token='preview-owner-session';
-const registryActions=Object.freeze({route:'pn2_highway_upsert_route',section:'pn2_highway_upsert_control_section',active:'pn2_highway_toggle_active'});
+const registryActions=Object.fromEntries(['route','section','active'].map(kind=>[kind,registryOwnerCommand(kind,{})[0]]));
 const approved=new Set(['pn2_save_entry',...Object.values(registryActions)]);
 
 /** The ONLY SDK available to this preview is a synthetic stand-in. */
@@ -56,10 +56,7 @@ export function createOwnerPreviewBridge({hostname,root,storage,onOwnerState}){
   canManage(){return runtime.active;},
   route(name,body){return isPnCanonicalOwnerWrite(name)?runtime.request(name,body):undefined;},
   ledger(action,body){return runtime.ledgerRequest(action,body);},
-  registry(kind,value){
-   if(!Object.hasOwn(registryActions,kind))throw Error('Unexpected registry action');
-   return runtime.request(registryActions[kind],kind==='active'?value:{payload:value});
-  },
+  registry(kind,value){return runtime.registryRequest(kind,value);},
   setSampleActions(entries){
    if(actions.length)throw Error('Preview samples already bound');
    for(const [label,execute] of entries){

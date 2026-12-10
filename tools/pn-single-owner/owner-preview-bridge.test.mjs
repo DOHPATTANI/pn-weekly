@@ -18,7 +18,7 @@ test('mounted rehearsal runs the app write boundary only for a confirmed synthet
  await assert.rejects(bridge.route('pn2_save_entry',{}),/ยืนยันสิทธิ์/);
  await assert.rejects(bridge.ledger('review',{}),/ยืนยันสิทธิ์/);
  await assert.rejects(bridge.registry('route',{routeCode:'0042'}),/ยืนยันสิทธิ์/);
- assert.throws(()=>bridge.registry('not-supported',{}),/Unexpected registry action/);
+ await assert.rejects(bridge.registry('not-supported',{}),/ไม่รองรับ/);
  bridge.setSampleActions([
   ['รายสัปดาห์',()=>bridge.route('pn2_save_entry',{})],
   ['ทะเบียน',()=>bridge.registry('route',{routeCode:'0042'})],
