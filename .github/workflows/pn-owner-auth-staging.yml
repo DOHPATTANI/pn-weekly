@@ -40,6 +40,7 @@ jobs:
           sha256sum -c "$sdk/original"
           npx playwright install --with-deps chromium
           node tools/pn-single-owner/preview-owner-browser.mjs "$sdk/site"
+          node tools/pn-single-owner/release-owner-browser.mjs "$sdk/bridge"
 
   native-local-auth:
     runs-on: ubuntu-latest

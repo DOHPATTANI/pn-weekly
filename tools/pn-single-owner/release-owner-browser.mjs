@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createServer} from 'node:http';
+import {readFile,realpath} from 'node:fs/promises';
+import {extname,resolve,sep} from 'node:path';
+import {chromium} from 'playwright';
+
+const root=await realpath(process.argv[2]);
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
+const server=createServer(async(req,res)=>{
+ try{
+  const path=new URL(req.url,'http://127.0.0.1').pathname;
+  if(!path.startsWith('/pn-weekly/'))throw Error('Outside deployed path');
+  const asset=path.slice('/pn-weekly'.length);
+  const candidate=await realpath(resolve(root,'.'+(['/', '/highways'].includes(asset)?'/index.html':asset)));
+  if(!candidate.startsWith(root+sep))throw Error('Outside preview');
+  const data=await readFile(candidate);
+  res.writeHead(200,{'Content-Type':mime[extname(candidate)]??'application/octet-stream','Cache-Control':'no-store'});
+  res.end(data);
+ }catch{res.writeHead(404).end();}
+});
+await new Promise((ok,fail)=>server.listen(0,'127.0.0.1',ok).once('error',fail));
+const url='http://127.0.0.1:'+server.address().port;
+const fixtureOrigin='https://iiuearxdsbilcpsfzhyp.supabase.co';
+const fixtureEmail='owner@example.invalid';
+const user={id:'10000000-0000-4000-8000-000000000001',email:fixtureEmail,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
+const part=object=>Buffer.from(JSON.stringify(object)).toString('base64url');
+const token=part({alg:'HS256',typ:'JWT'})+'.'+part({sub:user.id,exp:Math.floor(Date.now()/1000)+3600,role:user.role})+'.fixture';
+let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.PN_CHROMIUM_PATH||undefined,headless:true});
+ for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+  const context=await browser.newContext({viewport,hasTouch:viewport.width<500,serviceWorkers:'block'});
+  try{
+   let challenge, writes=[], issued=false, legacyWrite=0;
+   const base={id:'fixture-baseline',route_code:'9998',official_name:'Baseline fixture',network_owner_code:'DOH',is_active:true};
+   const routes=[base];
+   await context.route('**/*',async route=>{
+    const req=route.request(), at=new URL(req.url());
+    if(at.origin===url)return route.continue();
+    if(at.origin!==fixtureOrigin)return route.abort();
+    // Intercept every request to the configured project. Never forward a request.
+    const respond=(value,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(value)});
+    const auth=req.headers().authorization==='Bearer '+token;
+    const body=req.method()==='POST'?req.postDataJSON():null;
+    switch(at.pathname){
+     case '/auth/v1/otp':
+      assert.equal(at.searchParams.get('redirect_to'),'https://dohpattani.github.io/pn-weekly/');
+      assert.equal(body.email,fixtureEmail);
+      assert.equal(body.create_user,false);
+      assert.equal(body.code_challenge_method,'s256');
+      challenge=body.code_challenge;return respond({});
+     case '/auth/v1/token':
+      assert.equal(at.searchParams.get('grant_type'),'pkce');
+      assert.equal(body.auth_code,'release-fixture');
+      assert.equal(createHash('sha256').update(body.code_verifier).digest('base64url'),challenge);
+      issued=true;
+      return respond({access_token:token,refresh_token:'local-release-fixture',expires_in:3600,token_type:'bearer',user});
+     case '/auth/v1/logout':
+      assert.equal(auth,true);issued=false;return route.fulfill({status:204});
+     case '/rest/v1/rpc/pn2_site_owner_access':return respond(issued&&auth);
+     case '/rest/v1/rpc/pn2_load_screen':return respond(null);
+     case '/rest/v1/rpc/pn2_highway_list_registry':return respond({routes,sections:[],audit:[]});
+     case '/rest/v1/rpc/pn2_highway_list_segments':return respond({segments:[]});
+     case '/rest/v1/rpc/pn2_highway_upsert_route':
+     case '/functions/v1/pn-owner-device/roadnet/device/registry':
+      legacyWrite++;return respond({message:'legacy fixture writer not expected'},409);
+     case '/rest/v1/rpc/pn2_site_owner_write':{
+      if(!issued||!auth)return respond({code:'42501',message:'owner_required'},403);
+      assert.equal(body.p_action,'pn2_highway_upsert_route');
+      const {routeCode,officialName}=body.p_arguments.payload;
+      assert.equal(routeCode,'9999');
+      assert.equal(officialName,'Release browser fixture');
+      writes.push(body);
+      const saved={...base,id:'fixture-created',route_code:routeCode,official_name:officialName};
+      routes.push(saved);return respond({action:'create',route:saved});
+     }
+     default:return route.abort();
+    }
+   });
+   const page=await context.newPage();
+   const errors=[];page.on('pageerror',error=>errors.push(error.message));
+   await page.goto(url+'/pn-weekly/highways');
+   const owner=page.locator('#pn-site-owner-release');
+   const signIn=owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'});
+   const signOut=owner.getByRole('button',{name:'ออกจากโหมดเจ้าของ'});
+   await signIn.waitFor();
+   await owner.getByRole('textbox').fill(fixtureEmail);
+   await signIn.click();
+   await owner.getByText('ตรวจอีเมล แล้วเปิดลิงก์ยืนยันในเบราว์เซอร์นี้',{exact:true}).waitFor();
+   await page.goto(url+'/pn-weekly/?code=release-fixture');
+   await signOut.waitFor();
+   assert.equal(new URL(page.url()).searchParams.has('code'),false);
+   await page.goto(url+'/pn-weekly/highways');
+   await signOut.waitFor();
+   await page.locator('[data-hw-tab="routes"]').click();
+   await page.locator('[data-table-owner="highways-routes"]').getByText('Baseline fixture',{exact:true}).first().waitFor();
+   await page.locator('[data-hw-action="add-route"]:visible').first().click();
+   const form=page.locator('#hw-route-form');
+   await form.locator('[name=routeCode]').fill('9999');
+   await form.locator('[name=officialName]').fill('Release browser fixture');
+   await form.getByRole('button',{name:'เพิ่มสายทาง',exact:true}).click();
+   await page.locator('[data-table-owner="highways-routes"]').getByText('Release browser fixture',{exact:true}).first().waitFor();
+   assert.equal(writes.length,1);
+   assert.equal(legacyWrite,0);
+   assert.equal(routes[0],base);
+   await signOut.click();
+   await signIn.waitFor();
+   assert.deepEqual(errors,[]);
+   console.log('PN release artifact: real form and signed write/readback passed at '+viewport.width+' pixels (isolated API)');
+  }finally{await context.close();}
+ }
+}finally{
+ await browser?.close();
+ await new Promise(resolve=>server.close(resolve));
+}
