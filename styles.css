@@ -8341,3 +8341,151 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  #app.highways-ui .pn-contract-controls .pn-label-wide {display:none}
  #app.highways-ui .pn-contract-controls .pn-label-narrow {display:inline}
 }
+/* Records and weekly action polish; existing data ownership remains in operations. */
+html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-action svg{display:none}
+html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-main-actions{
+ display:flex;align-items:center;justify-content:flex-end;gap:8px;
+}
+html body.highways-shell #modal .dialog-head button.pn-weekly-head-close{
+ flex:0 0 auto!important;inline-size:auto!important;min-inline-size:0!important;
+ padding-inline:9px!important;white-space:nowrap!important;font-size:.73rem!important;
+}
+html body.highways-shell #modal .dialog-head:has(.pn-weekly-head-close) h2{min-width:0;overflow-wrap:anywhere}
+@media screen and (max-width:767px){
+ html body.highways-shell #modal .pn-weekly-detail-actions{
+  display:grid!important;grid-template-columns:max-content minmax(0,1fr);
+  align-items:center;gap:8px!important;
+ }
+ html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-main-actions{
+  min-width:0;gap:8px;
+ }
+ html body.highways-shell #modal article.row-detail .dialog-actions.pn-weekly-detail-actions button.btn.pn-dialog-action{
+  box-sizing:border-box;display:grid!important;place-items:center;flex:0 0 44px;
+  inline-size:44px!important;min-inline-size:44px!important;
+  min-block-size:44px!important;block-size:44px!important;max-block-size:none!important;
+  min-height:44px!important;height:44px!important;max-height:none!important;
+  margin:0!important;padding:0!important;border-radius:13px!important;
+ }
+ html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-action span{display:none}
+ html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-action svg{
+  display:block;width:17px;height:17px;pointer-events:none;
+ }
+ html body.highways-shell #modal .pn-weekly-detail-actions [data-row-detail-close]{
+  background:transparent!important;box-shadow:none!important;
+ }
+ html body.highways-shell #modal .pn-weekly-detail-actions [data-row-detail-delete]:disabled{
+  background:transparent!important;box-shadow:none!important;border-color:transparent!important;
+  opacity:.48;cursor:not-allowed;
+ }
+ html body.highways-shell #modal .pn-weekly-detail-actions [data-row-detail-edit]:not(:disabled){
+  box-shadow:inset 0 1px 0 #fff5,0 3px 10px #0002!important;
+ }
+ html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-action:focus-visible{
+  outline:2px solid var(--primary);outline-offset:2px;
+ }
+}
+@media screen and (max-width:767px){
+html body.highways-shell #modal article.row-detail .dialog-actions.pn-weekly-detail-actions button[data-row-detail-delete]{
+  --pn-trash-ink:#080708;--pn-trash-fill:#ff6373;--pn-trash-edge:#ff8791;
+  border:1px solid var(--pn-trash-edge)!important;background:var(--pn-trash-fill)!important;
+  color:var(--pn-trash-ink)!important;opacity:1!important;box-shadow:inset 0 1px 0 #fff3!important;
+ }
+html[data-ui-effective-mode="light"] body.highways-shell #modal article.row-detail .dialog-actions.pn-weekly-detail-actions button[data-row-detail-delete]{
+  --pn-trash-ink:#fff;--pn-trash-fill:#b3233d;--pn-trash-edge:#85172d;
+ }
+html body.highways-shell #modal article.row-detail .dialog-actions.pn-weekly-detail-actions button[data-row-detail-delete] svg{
+  color:var(--pn-trash-ink)!important;stroke:currentColor!important;
+ }
+html body.highways-shell #modal article.row-detail .dialog-actions.pn-weekly-detail-actions button.btn.pn-dialog-action.pn-weekly-close-text[data-row-detail-close]{
+  justify-self:start;inline-size:max-content!important;min-inline-size:44px!important;max-inline-size:none!important;
+  padding:0 10px!important;font-size:.70rem!important;white-space:nowrap!important;
+ }
+html body.highways-shell #modal .pn-weekly-detail-actions button.pn-weekly-close-text span{
+  display:inline!important;font-size:inherit!important;
+ }
+}
+
+/* Contract dossier: two compact, consistently aligned read-only card lists on phones. */
+@media screen and (max-width:640px){
+ html body.highways-shell #modal .contract-dossier .table-scroll:has(> :is(.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"])){
+  box-sizing:border-box;inline-size:100%!important;max-inline-size:100%!important;
+  padding:0!important;margin:0 0 8px!important;overflow:visible!important;
+ }
+ html body.highways-shell #modal .contract-dossier table.record-routes>caption{
+  display:block!important;box-sizing:border-box;inline-size:100%!important;min-inline-size:0!important;
+  max-inline-size:100%!important;margin:0 0 6px!important;padding:0!important;
+  white-space:normal!important;text-align:start!important;font-size:.75rem!important;line-height:1.35;
+ }
+ html body.highways-shell #modal .contract-dossier table:is(.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]).mobile-records>tbody{
+  gap:8px;padding:0;
+ }
+ html body.highways-shell #modal .contract-dossier table:is(.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]).mobile-records>tbody>tr{
+  box-sizing:border-box;display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  gap:0!important;min-width:0!important;padding:8px 10px!important;margin:0!important;
+  border:1px solid var(--border)!important;border-radius:14px!important;background:var(--bg-elevated)!important;
+ }
+ html body.highways-shell #modal .contract-dossier table:is(.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]).mobile-records>tbody>tr>td:not(.record-card-identity):not([hidden]):not(.management-column){
+  grid-column:1/-1!important;display:grid!important;
+  grid-template-columns:minmax(0,40%) minmax(0,1fr)!important;align-items:start!important;
+  gap:8px!important;padding:5px 0!important;
+  border:0!important;border-block-start:1px solid var(--border)!important;
+  line-height:1.35!important;text-align:start!important;box-shadow:none!important;
+ }
+ html body.highways-shell #modal .contract-dossier table:is(.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]).mobile-records>tbody>tr>td.record-card-identity{
+  grid-column:1/-1!important;grid-row:auto!important;display:block!important;
+  padding:2px 0 6px!important;border:0!important;box-shadow:none!important;
+ }
+ html body.highways-shell #modal .contract-dossier table:is(.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]).mobile-records>tbody>tr>td.record-card-identity>.mobile-cell-value{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;
+  flex-wrap:wrap;min-width:0;line-height:1.35;
+ }
+ html body.highways-shell #modal .contract-dossier table:is(.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]).mobile-records .row-details-button{
+  flex:none;margin:0 0 0 auto!important;padding:3px 9px!important;
+  min-height:32px!important;min-block-size:32px!important;border-radius:14px!important;
+  font-size:.72rem!important;white-space:nowrap!important;
+ }
+ html body.highways-shell #modal .contract-dossier table.record-routes.mobile-records>tbody>tr>th[scope="row"]{
+  grid-column:1/-1!important;grid-row:1!important;display:block!important;
+  padding:0 0 2px!important;margin:0!important;border:0!important;
+  background:transparent!important;box-shadow:none!important;color:var(--primary)!important;
+  text-align:start!important;font-size:.75rem!important;line-height:1.35!important;
+ }
+ html body.highways-shell #modal .contract-dossier table.record-routes.mobile-records .record-card-identity .mobile-cell-value::before{
+  content:"ทางหลวง";color:var(--text-secondary);font-size:.75rem;font-weight:550;
+ }
+ html body.highways-shell #modal .contract-dossier table.record-routes.mobile-records .record-card-identity .mobile-cell-value{
+  justify-content:flex-start!important;
+ }
+ html body.highways-shell #modal .contract-dossier table.personnel-read-table[data-pn-personnel-group="supervision"].mobile-records>tbody>tr>td.record-card-identity{
+  grid-row:1!important;
+ }
+}
+
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting{
+ align-items:center!important;gap:8px!important;
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting>[role="status"]{
+ flex:1 0 100%!important;margin:0!important;
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting>.select-all-label{
+ box-sizing:border-box;min-block-size:32px;display:inline-flex!important;align-items:center!important;margin:0!important;
+}
+@media screen and (max-width:767px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%;min-width:0;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting>[role="status"]{
+  grid-column:1/-1;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting>:is(label,button){
+  justify-content:center;white-space:normal;width:100%;min-width:0;
+ }
+}
+
+
+/* Keep the compact card control reliably tappable on touch screens. */
+@media screen and (max-width:640px) and (pointer:coarse){
+ html body.highways-shell #modal .contract-dossier table:is(.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]).mobile-records .row-details-button{
+  min-height:44px!important;min-block-size:44px!important;
+ }
+}
