@@ -67,7 +67,7 @@ for (const mode of ['light', 'dark']) {
   await expect(page.locator('#report-select')).toHaveCount(1);
   const metrics = page.locator('[data-reference-metrics="weekly"]');
   await expect(metrics.locator('.reference-metric')).toHaveCount(4);
-  const desktop = widths[info.project.name] >= 1024;
+  const desktop = widths[info.project.name] >= 851;
   if (desktop) await expect(metrics).toBeHidden();
   else await expect(metrics).toBeVisible();
   await expect(metrics.locator('.v282-ring')).toHaveCount(0);

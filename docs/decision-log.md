@@ -584,7 +584,7 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 - Keep existing production CSV and print available in the dashboard's project table rather than the shared filter panel. No database, authentication, map, report PDF layout or deployment permission changes. Rollback: revert this change and regenerate runtime bundles.
 
 ### 2026-12-10 · Weekly desktop controls
-Hide only the weekly presentation KPI section on desktop (1024 px and wider), not the
+Hide only the weekly presentation KPI section in the desktop shell (851 px and wider), not the
 status filters, underlying calculations, or report data. Give the existing weekly
 commands a shared desktop control size and constrain the sidebar/owner controls
 to their frames. Mobile/tablet behavior and existing login, batch, save and archive

@@ -8155,7 +8155,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 }
 
 /* Keep the weekly data and stage filters intact; streamline desktop presentation only. */
-@media screen and (min-width: 1024px) {
+@media screen and (min-width: 851px) {
  #app.highways-ui[data-screen="weekly"] > [data-reference-metrics="weekly"] {
   display: none !important;
  }
