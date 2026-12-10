@@ -554,7 +554,7 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  if(width<=640)await archivePreview.tap();else await archivePreview.press('Enter');
  await p.getByRole('heading',{name:'ตัวอย่างรายงานผู้บริหาร',exact:true}).waitFor();
  assert(new URL(p.url()).pathname.endsWith('/reports'));
- assert.equal(await p.locator('#print-report').isVisible(),true);assert.equal(await p.locator('#xlsx-report').isVisible(),true);
+ assert.equal(await p.locator('#print-report').isVisible(),true);assert.equal(await p.locator('#xlsx-report').isVisible(),true);assert.equal(await p.locator('#edit-report-layout').count(),0);
  assert.match(await p.locator('.report-scope-note').textContent(),/ทั้งรายงาน/);
  const expectedReport=archiveBefore.reports.find(r=>r.id===reportId);
  assert((await p.locator('.report-preview').innerText()).includes(A.fmt(expectedReport.end)));
