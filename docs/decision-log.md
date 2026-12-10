@@ -596,3 +596,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Real report projections and the existing weekly save/lock/archival commands remain the source of truth. Week selection binds to the newly rendered native control before it is moved into the header. No review fixtures, mock persistence, authentication rules, or database changes are included.
 - Weekly ring denominators respect the current scope and non-status filters, not the currently selected status chip. Filters and summary/detail actions remain operable from the underlying production controls.
 - Rollback is web-only: revert this presentation change and rebuild/deploy the same GitHub Pages workflow.
+
+### 2026-12-11 — Compact operating filters
+- Place the existing search input, its leading icon, and the filter toggle in separate slots. Hide only superseded duplicate controls and use their established state and handlers.
+- Keep expanded filters keyboard-operable, including Escape, accessible names, and real scope options. No authorization, persistence, or database changes.

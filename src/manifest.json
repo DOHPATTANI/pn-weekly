@@ -37,6 +37,7 @@
     "src/pavement-roadnet-dialog.js",
     "src/owner-device.js",
     "src/owner-device-client.js",
+    "src/compact-filter-layout.js",
     "src/operations.js",
     "src/registry-dialogs.js"
   ],
@@ -54,6 +55,7 @@
     "src/reference-shell.css",
     "src/contract-filters.css",
     "src/records-review.css",
-    "src/weekly-overview.css"
+    "src/weekly-overview.css",
+    "src/compact-filter-layout.css"
   ]
 }

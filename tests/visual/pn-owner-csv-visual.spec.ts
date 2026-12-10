@@ -67,7 +67,14 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
   }
   await expect(page.locator('[data-hw-owner-csv-slot]')).toHaveCount(0);
   const liveResize=info.project.name==='desktop-reference';
-  const columns:number[]=[];
+  const compactSearch=page.locator('#app .hw-filter-bar.pn-filter-host>.pn-filter-search');
+  await expect(compactSearch).toBeVisible();
+  const filterToggle=page.locator('#app .hw-filter-bar.pn-filter-host>.pn-filter-icon');
+  if((await filterToggle.getAttribute('aria-expanded'))==='true')await filterToggle.click();
+  const foldPanel=page.locator('#app .hw-filter-bar>[data-pn-fold-panel]');
+  await expect(foldPanel).toBeHidden();
+  await filterToggle.click();
+  await expect(foldPanel).toBeVisible();
   for(const w of liveResize?[375,1280,1440,375]:widths[info.project.name]??[width]){
    await page.setViewportSize({width:w,height:900});
    if(contextual){
@@ -76,16 +83,17 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
     expect(Math.max(...tops)-Math.min(...tops),`CSV and Add stay on one row at ${w}px`).toBeLessThanOrEqual(2);
    }
    const geometry=await page.evaluate(()=>{
-    const search=document.querySelector('#app :is(.hw-filter-grid,.hw-list-toolbar) .field > .search-field');
+    const search=document.querySelector('#app .hw-filter-bar.pn-filter-host>.pn-filter-search');
     const filter=document.querySelector('#app .hw-filter-bar');
     const summary=document.querySelector('#app .hw-kpi-grid');
     const tabs=document.querySelector('#app .hw-tabs');
     const owner=document.querySelector('#app [data-pn-owner-csv]');
     const toolbar=document.querySelector('#app :is(.hw-filter-grid,.hw-list-toolbar)');
     const controls=[...document.querySelectorAll('#app :is(.hw-filter-grid,.hw-filter-actions,.hw-list-toolbar) :is(input,select,button)')].filter(node=>node.getBoundingClientRect().height>0);
-    const rect=toolbar?.getBoundingClientRect();
-    const grid=toolbar?.classList.contains('hw-filter-grid');
-    return {columns:grid?new Set(Array.from(toolbar!.children,node=>Math.round(node.getBoundingClientRect().left))).size:0,fit:!!rect&&controls.every(node=>{const r=node.getBoundingClientRect();return r.height>=43&&r.left>=rect.left-1&&r.right<=rect.right+1;}),searchHeight:search?.getBoundingClientRect().height??0,ownerHeight:owner?.getBoundingClientRect().height??0,filterBeforeSummary:!!(filter&&summary&&(filter.compareDocumentPosition(summary)&Node.DOCUMENT_POSITION_FOLLOWING)),tabsBeforeFilter:!!(tabs&&filter&&(tabs.compareDocumentPosition(filter)&Node.DOCUMENT_POSITION_FOLLOWING)),over:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+    const rect=filter?.getBoundingClientRect();
+    const columns=toolbar ? getComputedStyle(toolbar).gridTemplateColumns.split(' ').length : 0;
+    const minHeight=matchMedia('(pointer:coarse)').matches?43.5:34;
+    return {columns,fit:!!rect&&controls.length>0&&controls.every(node=>{const r=node.getBoundingClientRect();return r.height>=minHeight&&r.left>=rect.left-1&&r.right<=rect.right+1;}),searchHeight:search?.getBoundingClientRect().height??0,ownerHeight:owner?.getBoundingClientRect().height??0,filterBeforeSummary:!!(filter&&summary&&(filter.compareDocumentPosition(summary)&Node.DOCUMENT_POSITION_FOLLOWING)),tabsBeforeFilter:!!(tabs&&filter&&(tabs.compareDocumentPosition(filter)&Node.DOCUMENT_POSITION_FOLLOWING)),over:document.documentElement.scrollWidth-document.documentElement.clientWidth};
    });
    expect(geometry.searchHeight,`search height ${w} ${name}`).toBeGreaterThan(0);
    expect(geometry.searchHeight,`search height ${w} ${name}`).toBeLessThanOrEqual(60);
@@ -93,14 +101,12 @@ test('owner CSV is absent publicly; private review and latest-value confirmation
    expect(geometry.tabsBeforeFilter).toBeTruthy();
    expect(geometry.over).toBeLessThanOrEqual(1);
    expect(geometry.fit,`controls fit and keep touch targets ${w} ${name}`).toBeTruthy();
-   if(liveResize)columns.push(geometry.columns);
+   expect(geometry.columns,'expanded options keep the approved two-column grid').toBe(2);
    expect(geometry.ownerHeight,`owner action stays single-line ${w} ${name}`).toBeLessThanOrEqual(60);
    if(w===840&&name.source.includes('เขตทาง'))await info.attach('highways-layout-annotated-840',{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
   }
-  if(liveResize&&columns[1]>0){
-   expect(columns[2],`more columns as the same toolbar grows ${name}`).toBeGreaterThan(columns[0]);
-   expect(columns[3],`wraps back as it shrinks ${name}`).toBe(columns[0]);
-  }
+  await filterToggle.click();
+  await expect(foldPanel).toBeHidden();
   if(name.source.includes('เขตทาง'))await info.attach('highways-layout-'+info.project.name,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
  }
  await page.setViewportSize({width,height:900});

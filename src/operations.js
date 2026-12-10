@@ -2555,14 +2555,14 @@ function renderReferenceDashboardTools(){
  const opts=sharedIndex().options(rows,f.plan),stages=DASHBOARD_STAGES.map(x=>({value:x.key,label:x.label}));
  const field=(key,label,options,value='',empty='',extra='')=>{
   const fallback=value&&value!==empty&&!options.some(o=>o.value===value)?[{value,label:'ค่าที่เลือกไว้ · ไม่พบในหน้านี้'}]:[];
-  return `<label ${extra}><span>${label}</span><select id="dashboard-${key}"><option value="${empty}">ทั้งหมด</option>${[...options,...fallback].map(o=>`<option value="${esc(o.value)}" ${o.value===value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
+  return `<label ${extra}><select id="dashboard-${key}" aria-label="${esc(label)}"><option value="${empty}">${esc(label)} (ทั้งหมด)</option>${[...options,...fallback].map(o=>`<option value="${esc(o.value)}" ${o.value===value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
  };
  const optional=[f.contractor,f.supervisor].some(Boolean);
- const active=[f.budget,f.plan,f.workCode,f.route,f.contractor,f.supervisor,f.category,f.status!=='all',f.query].filter(Boolean).length;
- return `<button type="button" class="btn pn-review-filter-toggle" id="dashboard-tools-toggle" aria-expanded="${dashboardToolsOpen}" aria-controls="dashboard-tools-panel"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4" stroke-linecap="round"/></svg><span>ตัวกรอง</span></button><span class="pn-shared-count" role="status" ${active?'':'hidden'}>${active?esc('ใช้ '+active+' เงื่อนไขร่วมกัน') : ''}</span>
+ return `<button type="button" class="btn pn-review-filter-toggle" id="dashboard-tools-toggle" aria-expanded="${dashboardToolsOpen}" aria-controls="dashboard-tools-panel"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4" stroke-linecap="round"/></svg><span>ตัวกรอง</span></button>
  <div id="dashboard-tools-panel" class="dash-reference-tools-panel pn-facet-panel" ${dashboardToolsOpen?'':'hidden'}>
  ${field('budget','บัญชีงบประมาณ',opts.budget,f.budget)}
  ${field('plan','หมวดแผนงาน',opts.plan,f.plan)}
+ ${['weekly','dashboard'].includes(view)?field('category','ประเภทงาน',[{value:'__none__',label:'ยังไม่ระบุประเภทงาน'},...state.workTypes.filter(x=>!x.deletedAt).map(x=>({value:x.id,label:x.name}))],f.category):''}
  ${field('stage','สถานะสัญญา',stages,f.status,'all')}
  ${field('route','ทางหลวง / ตอนควบคุม',opts.route,f.route)}
  ${(f.plan||f.workCode)?field('work-code','รหัสงาน',opts.workCode,f.workCode,'','class="pn-filter-wide"'):''}
@@ -2589,7 +2589,7 @@ function bindSharedContractTools(){
   setOpen(false);toggle.focus({preventScroll:true});
  };
  const rerenderFilter=id=>{const focused=document.activeElement?.id===id;page=dashboardPendingPage=1;render();if(focused)$('#'+id)?.focus({preventScroll:true});};
- const controls={'budget':v=>budgetFilter=v,'plan':v=>{sharedPlan=v;sharedWorkCode='';},'work-code':v=>sharedWorkCode=v,'stage':v=>dashboardStage=v,'route':v=>dashboardRoute=v,'contractor':v=>sharedContractor=v,'supervisor':v=>dashboardSupervisor=v};
+ const controls={'category':v=>category=v,'budget':v=>budgetFilter=v,'plan':v=>{sharedPlan=v;sharedWorkCode='';},'work-code':v=>sharedWorkCode=v,'stage':v=>dashboardStage=v,'route':v=>dashboardRoute=v,'contractor':v=>sharedContractor=v,'supervisor':v=>dashboardSupervisor=v};
  for(const [key,set] of Object.entries(controls)){const id='dashboard-'+key,control=$('#'+id);if(control)control.onchange=()=>{set(control.value);rerenderFilter(id);};}
  $('#dashboard-clear').onclick=()=>{query=category=budgetFilter=dashboardPendingQuery='';dashboardPendingMode='all';filter='all';filterUnconfirmed=false;registryFilter='';sharedPeopleOpen=false;resetSharedContracts();rerenderFilter('dashboard-clear');};
 }
@@ -2731,7 +2731,7 @@ function bindListSearches(){
 }
 function refreshListResults(id){
  const focused=document.getElementById(id),caret=focused?.selectionStart,end=focused?.selectionEnd;
- if(view==='dashboard'){const markup=document.createElement('template');markup.innerHTML=dashboard();const current=$('#app .dashboard-shell'),fresh=markup.content.querySelector('.dashboard-shell');if(current&&fresh){if($('#institutional-scope #funding-select'))fresh.querySelector('#funding-select')?.remove();if($('#institutional-scope #year'))fresh.querySelector('#year')?.remove();const tools=fresh.querySelector('.dash-reference-tools'),bar=fresh.querySelector('.dash-v25-filter');if(tools&&bar)bar.append(tools);const retainedSearch=current.querySelector('#search'),freshSearch=fresh.querySelector('#search');if(retainedSearch&&freshSearch)freshSearch.replaceWith(retainedSearch.closest('.search-field')||retainedSearch);current.replaceWith(fresh);bind();bindReferenceDashboardControls();mountSelections();mountTablePresentation();bindListSearches();if(focused?.isConnected){focused.focus({preventScroll:true});focused.setSelectionRange(caret,end);}scheduleOperationalLayout();}return;}
+ if(view==='dashboard'){const markup=document.createElement('template');markup.innerHTML=dashboard();const current=$('#app .dashboard-shell'),fresh=markup.content.querySelector('.dashboard-shell');if(current&&fresh){if($('#institutional-scope #funding-select'))fresh.querySelector('#funding-select')?.remove();if($('#institutional-scope #year'))fresh.querySelector('#year')?.remove();const tools=fresh.querySelector('.dash-reference-tools'),bar=fresh.querySelector('.dash-v25-filter');if(tools&&bar)bar.append(tools);const retainedSearch=current.querySelector('#search'),freshSearch=fresh.querySelector('#search');if(retainedSearch&&freshSearch)freshSearch.replaceWith(retainedSearch.closest('.search-field')||retainedSearch);current.replaceWith(fresh);bind();bindReferenceDashboardControls();mountSelections();mountTablePresentation();mountPNCompactFilters($('#app'),view);bindListSearches();if(focused?.isConnected){focused.focus({preventScroll:true});focused.setSelectionRange(caret,end);}scheduleOperationalLayout();}return;}
  const template=document.createElement('template');template.innerHTML=id==='audit-search'?audit():view==='projects'?registryTable():view==='reports'?reports():view==='p301'?p301():projectTable(activeRows(),view==='weekly',view==='dashboard');
  const current=id==='audit-search'?$('#app .import-history-table')?.closest('.table-scroll'):$('#app table[data-table-owner="'+(view==='projects'?'registry':view==='weekly'?'weekly':view==='reports'?'archive':view==='p301'?'p301':'projects')+'"]')?.closest('.table-scroll');
  const fresh=template.content.querySelector('.table-scroll');
@@ -2744,9 +2744,8 @@ function refreshListResults(id){
   const target=$('#app .registry-summary');if(target)target.outerHTML=registrySummary(sharedRegistryRows(registryVisibleRecords()));
  }
  if(view==='projects'){const metrics=$('[data-reference-metrics=projects]');if(metrics)metrics.outerHTML=renderReferenceMetrics(selectRegistryReferenceMetrics(state,sharedRegistryRows(registryVisibleRecords())),'projects');}
- const active=$('#app .pn-shared-count');if(active){const next=document.createElement('template');next.innerHTML=renderReferenceDashboardTools();const count=next.content.querySelector('.pn-shared-count');if(count)active.replaceWith(count);}
  bindSortHeaders();bindRegistry();for(const b of $$('[data-page]'))b.onclick=()=>{page=+b.dataset.page;render();};for(const b of $$('[data-import-history-page]'))b.onclick=()=>withButtonLock(b,async()=>{await loadHistoryPage(+b.dataset.importHistoryPage);render();},e=>toast(e.message,true));for(const b of $$('[data-edit]'))b.onclick=()=>projectDialog(b.dataset.edit);for(const b of $$('[data-linked-contract]'))b.onclick=()=>{const reg=findRegistryRecord(b.dataset.linkedContract);if(reg)registryDetailDialog(reg.id);};for(const b of $$('[data-contract-dates]'))b.onclick=()=>contractDatesDialog(b.dataset.contractDates);
- bindArchive();bindP301();bindListSearches();bindResultReportButtons();mountSelections();mountTablePresentation();if(view==='weekly'){const tools=$('#app .weekly-control-tools'),density=$('#app .weekly-table-panel .table-density');if(tools&&density)density.append(tools);}mountRegistryColumns();bindInlineReportNames();bindWeeklyEntryInputs();bindInlineEntries();restoreEdits();if(focused?.isConnected){focused.focus({preventScroll:true});if(caret!==null&&caret!==undefined)focused.setSelectionRange(caret,end);}scheduleOperationalLayout();
+ bindArchive();bindP301();bindListSearches();bindResultReportButtons();mountSelections();mountTablePresentation();mountPNCompactFilters($('#app'),view);if(view==='weekly'){const tools=$('#app .weekly-control-tools'),density=$('#app .weekly-table-panel .table-density');if(tools&&density)density.append(tools);}mountRegistryColumns();bindInlineReportNames();bindWeeklyEntryInputs();bindInlineEntries();restoreEdits();if(focused?.isConnected){focused.focus({preventScroll:true});if(caret!==null&&caret!==undefined)focused.setSelectionRange(caret,end);}scheduleOperationalLayout();
 }
 function bindResultReportButtons(){for(const b of $$('[data-preview-archive-report]'))b.onclick=()=>withButtonLock(b,()=>previewArchiveReport(b.dataset.previewArchiveReport),e=>toast(e.message,true));for(const b of $$('[data-open-report]'))b.onclick=()=>withButtonLock(b,async()=>{const r=state.reports.find(r=>r.id===b.dataset.openReport);if(!r)throw Error('ไม่พบรายงาน กรุณาโหลดล่าสุด');funding=r.funding||'DOH';year=r.year||year;await ensureScope(r.id);selected=r.id;view='weekly';filter='all';page=1;render();},e=>{toast(e.message,true);render();});}
 function refreshCatalogResults(markup){
@@ -2885,6 +2884,7 @@ function compactOperationalLayout(){
  const unconfirmed=app.querySelector('[data-filter-unconfirmed]');if(unconfirmed&&/\(0\)/.test(unconfirmed.textContent))unconfirmed.hidden=true;
  updateExecutiveNotifications();
  mountReferenceLayout({$,view,state,report,weeklyRows:()=>reportRowsMatching(activeRows()),sharedRegistryRows:()=>sharedRegistryRows(registryVisibleRecords())});
+ mountPNCompactFilters(app,view);
  scheduleOperationalLayout();
 }
 let lastNormalizedState,navigatingPopstate=false,routeInitialized=false;
