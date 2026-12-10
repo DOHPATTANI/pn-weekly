@@ -31,6 +31,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
     enabled:true,projectUrl:current.url,projectKey:current.key,root:ownerHost,storage:sessionStorage,
     createClient:globalThis.supabase?.createClient,
     legacyRequest(){throw Error('ไม่รองรับคำสั่งนี้ในโหมดเจ้าของ');},
+    onRegistryCsvState(){if(['catalog','highways'].includes(view))render();},
     onOwnerState(active){
      if(PN_SITE_OWNER_RELEASE_PROFILE==='panel')return;
      if(active)pnSiteOwnerReleaseSelected=true;
@@ -47,6 +48,9 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
  app=once(app,exports,'return {siteOwnerProjectConfig:()=>config()===DEFAULT_CONFIG?DEFAULT_CONFIG:null,loadP301ExportCloud,loadAssetHistoryCloud,');
  if(profile!=='panel'){
   const seams=[
+   ['function pnOwnerRegistryCsvReady(){return false;}','function pnOwnerRegistryCsvReady(){return pnSiteOwnerReleaseActive()&&pnSiteOwnerReleaseRuntime?.registryCsvReady===true;}'],
+   ['function pnOwnerRegistryCsvScoped(){return false;}','function pnOwnerRegistryCsvScoped(){return true;}'],
+   ['function pnOwnerRegistryCsvRefresh(){}','function pnOwnerRegistryCsvRefresh(){if(pnSiteOwnerReleaseActive()&&!pnSiteOwnerReleaseRuntime.registryCsvReady)void pnSiteOwnerReleaseRuntime.refreshRegistryCsv();}'],
    ['function request(name,body){','function request(name,body){\n if(pnSiteOwnerReleaseSelected&&isPnCanonicalOwnerWrite(name))return pnSiteOwnerReleaseRuntime.request(name,body);'],
    ['async function pnDeviceSaveRegistry(kind,value){','async function pnDeviceSaveRegistry(kind,value){\n if(pnSiteOwnerReleaseSelected){\n  if(!navigator.onLine)throw Error(\'ยังไม่ได้บันทึกลงฐานข้อมูล กรุณาเชื่อมต่ออินเทอร์เน็ต\');\n  return pnSiteOwnerReleaseRuntime.registryRequest(kind,value);\n }'],
    ['canOwnerEditHighwaySegments:Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:Boolean(pnDeviceToken())',`canOwnerEditHighwaySegments:${profile==='bridge'?'pnSiteOwnerReleaseActive()||':''}Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:pnSiteOwnerReleaseActive()||Boolean(pnDeviceToken())`],

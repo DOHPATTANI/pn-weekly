@@ -9,6 +9,7 @@ const PN_CANONICAL_OWNER_WRITES=new Set([
  'pn2_patch_workspace','pn2_save_workspace','pn2_save_entry','pn2_amend_report_delta',
  'pn2_import_workspace','pn2_import_changes',...Object.values(PN_REGISTRY_OWNER_WRITES),
  'pn2_highway_stage_import','pn2_highway_commit_import','pn2_highway_discard_import',
+ 'pn2_highway_registry_csv_status','pn2_highway_review_registry_csv','pn2_highway_confirm_registry_csv',
 ]);
 export function registryOwnerCommand(kind,value){
  if(typeof kind!=='string'||!Object.hasOwn(PN_REGISTRY_OWNER_WRITES,kind))throw Error('ไม่รองรับคำสั่งทะเบียนนี้');

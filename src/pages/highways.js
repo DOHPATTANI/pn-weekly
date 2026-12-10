@@ -683,7 +683,7 @@ PN_PAGES.highways = ctx => {
    ${kpiHTML}
    ${browseMap("routes", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนสายทาง">
     <div class="hw-pane-head"><div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการรายการทะเบียนสายทาง">
-     ${PN_ROADNET_READ_ONLY ? hwPendingControl('นำเข้า CSV') : ''}
+     ${ctx.canOwnerImportRegistryCsv ? '<button type="button" class="btn" data-pn-registry-csv>นำเข้า CSV</button>' : (PN_ROADNET_READ_ONLY||ctx.ownerRegistryCsvScoped) ? hwPendingControl('นำเข้า CSV') : ''}
      <button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic || !rawRoutes.length || !rawSections.length ? 'disabled' : ''}>ส่งออก CSV</button>
      ${(PN_ROADNET_READ_ONLY&&!ctx.canOwnerManageRegistry) ? hwPendingControl('＋ เพิ่มสายทาง', 'primary') : `<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
     </div></div>
