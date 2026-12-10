@@ -11,18 +11,29 @@ test('restricted road manager click guard matches the owner registry controls in
  const core=wireOwnerRelease(input,'core');
  const panel=wireOwnerRelease(input,'panel');
  const guardText=/canManageHighwayRoadManager\(\{readOnly:PN_ROADNET_READ_ONLY,ownerAuthorized:([^,]+),synthetic:highwayState\.isSyntheticFallback\}\)/;
- assert.match(core,/canOwnerManageRegistry:pnSiteOwnerReleaseActive\(\)\|\|Boolean\(pnDeviceToken\(\)\)/);
+ assert.match(core,/canOwnerManageRegistry:pnSiteOwnerReleaseActive\(\)/);
  assert.match(core,/return pnSiteOwnerReleaseRuntime\.registryRequest\(kind,value\)/);
  const coreSource=core.match(guardText)?.[1];
  const panelSource=panel.match(guardText)?.[1];
- assert.equal(coreSource,'pnSiteOwnerReleaseActive()||Boolean(pnDeviceToken())');
- assert.equal(panelSource,'Boolean(pnDeviceToken())');
- const coreAuthorized=new Function('pnSiteOwnerReleaseActive','pnDeviceToken','return '+coreSource);
+ assert.equal(coreSource,'pnSiteOwnerReleaseActive()');
+ assert.equal(panelSource,'pnSiteOwnerReleaseActive()');
+ const coreAuthorized=new Function('pnSiteOwnerReleaseActive','return '+coreSource);
  for (const [siteActive, pairedToken, synthetic, expected] of [
-  [true,'',false,true], [false,'existing-device-token',false,true],
+  [true,'',false,true], [false,'existing-device-token',false,false],
   [false,'',false,false], [true,'',true,false], [false,'existing-device-token',true,false],
  ]) {
-  const ownerAuthorized=coreAuthorized(()=>siteActive,()=>pairedToken);
+  const ownerAuthorized=coreAuthorized(()=>siteActive);
   assert.equal(canManageHighwayRoadManager({readOnly:true,ownerAuthorized,synthetic}),expected);
+ }
+});
+
+test('all owner profiles remove browser enrollment and old invite access from the served app', async () => {
+ const app=await readFile(new URL('../../app.js',import.meta.url),'utf8');
+ for(const profile of ['panel','core','bridge']){
+  const live=wireOwnerRelease(app,profile);
+  assert.doesNotMatch(live,/data-pn-pair-device|ผูกเบราว์เซอร์เครื่องนี้|pn-weekly-owner-device-v1|\bpnDeviceToken\b|pn-owner-device\/roadnet|#pn-import=/);
+  assert.match(live,/if\(!pnSiteOwnerReleaseActive\(\)\)throw Error\('กรุณาลงชื่อเข้าใช้บัญชีเจ้าของ'\)/);
+  assert.match(live,/return pnSiteOwnerReleaseRuntime\.ledgerRequest\(action,payload\)/);
+  assert.match(live,profile==='bridge'?/function pnCurrentOwnerToken\(\)\{return pnSiteOwnerReleaseActive\(\);\}/:/function pnCurrentOwnerToken\(\)\{return false;\}/);
  }
 });
