@@ -29,7 +29,7 @@ jobs:
           sha256sum dist/index.html dist/app.js > "$sdk/original"
           node tools/pn-single-owner/prepare-preview.mjs dist "$sdk/site" "$PN_OWNER_SDK_FILE"
           sha256sum -c "$sdk/original"
-          for profile in panel bridge; do
+          for profile in panel core bridge; do
             cp -a dist "$sdk/$profile"
             node tools/pn-single-owner/apply-owner-release.mjs "$sdk/$profile" "$profile" "$PN_OWNER_SDK_FILE"
             node --check "$sdk/$profile/app.js"
@@ -40,6 +40,8 @@ jobs:
           sha256sum -c "$sdk/original"
           npx playwright install --with-deps chromium
           node tools/pn-single-owner/preview-owner-browser.mjs "$sdk/site"
+          ! grep -Fq "pnSiteOwnerReleaseRuntime.ledgerRequest(action,payload)" "$sdk/core/app.js"
+          node tools/pn-single-owner/release-owner-browser.mjs "$sdk/core"
           node tools/pn-single-owner/release-owner-browser.mjs "$sdk/bridge"
 
   native-local-auth:

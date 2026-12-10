@@ -13,12 +13,12 @@ function once(text,before,after){
 }
 
 export function wireOwnerRelease(app,profile){
- if(!['panel','bridge'].includes(profile))throw Error('Unknown PN owner release profile');
+ if(!['panel','core','bridge'].includes(profile))throw Error('Unknown PN owner release profile');
  const prefix=`import {startPnOwnerRuntime} from './_site-owner/owner-runtime.mjs';
 import {isPnCanonicalOwnerWrite} from './_site-owner/owner-transport.mjs';
 const PN_SITE_OWNER_RELEASE_PROFILE = "${profile}";
 let pnSiteOwnerReleaseRuntime, pnSiteOwnerReleaseSelected=false;
-const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE==='bridge'&&pnSiteOwnerReleaseRuntime?.active===true;
+const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSiteOwnerReleaseRuntime?.active===true;
 `;
  const ready='await synchronizeReport();render();if(navigator.onLine&&outbox.length)';
  app=once(app,ready,`await synchronizeReport();
@@ -32,7 +32,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE==='bridge'&&pnS
     createClient:globalThis.supabase?.createClient,
     legacyRequest(){throw Error('ไม่รองรับคำสั่งนี้ในโหมดเจ้าของ');},
     onOwnerState(active){
-     if(PN_SITE_OWNER_RELEASE_PROFILE!=='bridge')return;
+     if(PN_SITE_OWNER_RELEASE_PROFILE==='panel')return;
      if(active)pnSiteOwnerReleaseSelected=true;
      document.documentElement.toggleAttribute('data-pn-site-owner-active',active);
      render();
@@ -45,24 +45,26 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE==='bridge'&&pnS
  render();if(navigator.onLine&&outbox.length)`);
  const exports='return {loadP301ExportCloud,loadAssetHistoryCloud,';
  app=once(app,exports,'return {siteOwnerProjectConfig:()=>config()===DEFAULT_CONFIG?DEFAULT_CONFIG:null,loadP301ExportCloud,loadAssetHistoryCloud,');
- if(profile==='bridge'){
+ if(profile!=='panel'){
   const seams=[
    ['function request(name,body){','function request(name,body){\n if(pnSiteOwnerReleaseSelected&&isPnCanonicalOwnerWrite(name))return pnSiteOwnerReleaseRuntime.request(name,body);'],
    ['async function pnDeviceSaveRegistry(kind,value){','async function pnDeviceSaveRegistry(kind,value){\n if(pnSiteOwnerReleaseSelected){\n  if(!navigator.onLine)throw Error(\'ยังไม่ได้บันทึกลงฐานข้อมูล กรุณาเชื่อมต่ออินเทอร์เน็ต\');\n  return pnSiteOwnerReleaseRuntime.registryRequest(kind,value);\n }'],
+   ['canOwnerEditHighwaySegments:Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:Boolean(pnDeviceToken())',`canOwnerEditHighwaySegments:${profile==='bridge'?'pnSiteOwnerReleaseActive()||':''}Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:pnSiteOwnerReleaseActive()||Boolean(pnDeviceToken())`],
+  ];
+  if(profile==='bridge')seams.push(
    ['async function pnOwnerCsvRequest(action,payload){','async function pnOwnerCsvRequest(action,payload){\n if(pnSiteOwnerReleaseSelected)return pnSiteOwnerReleaseRuntime.ledgerRequest(action,payload);'],
    ['return pnCurrentOwnerToken()?`<span data-hw-owner-csv-slot','return (pnSiteOwnerReleaseActive()||pnCurrentOwnerToken())?`<span data-hw-owner-csv-slot'],
    ['pnOwnerCsvSecret:pnCurrentOwnerToken(),getView:', 'pnOwnerCsvSecret:pnSiteOwnerReleaseActive()||pnCurrentOwnerToken(),getView:'],
    ['const device=PN_OWNER_DEVICE_ENABLED&&!pnDeviceToken()?', 'const device=PN_OWNER_DEVICE_ENABLED&&!pnSiteOwnerReleaseActive()&&!pnDeviceToken()?'],
-   ['canOwnerEditHighwaySegments:Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:Boolean(pnDeviceToken())','canOwnerEditHighwaySegments:pnSiteOwnerReleaseActive()||Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:pnSiteOwnerReleaseActive()||Boolean(pnDeviceToken())'],
-   ['if(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()||highwayState.isSyntheticFallback','if((!pnSiteOwnerReleaseActive()&&(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()))||highwayState.isSyntheticFallback'],
-  ];
+   ['if(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()||highwayState.isSyntheticFallback','if((!pnSiteOwnerReleaseActive()&&(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()))||highwayState.isSyntheticFallback']
+  );
   for(const [before,after] of seams)app=once(app,before,after);
   const registrySave=/if\(PN_ROADNET_READ_ONLY\)\{(\s*if\(highwayState\.isSyntheticFallback\)throw Error\('ยังไม่เชื่อมต่อทะเบียนจริง'\);\s*await pnDeviceSaveRegistry\()/g;
   if([...app.matchAll(registrySave)].length!==3)throw Error('Unexpected PN registry cloud save seams');
   app=app.replace(registrySave,(_,tail)=>'if(PN_ROADNET_READ_ONLY||pnSiteOwnerReleaseSelected){'+tail);
-  app=app.replaceAll('!pnCurrentOwnerToken()', '(!pnSiteOwnerReleaseActive()&&!pnCurrentOwnerToken())')
-    .replaceAll('pnCurrentOwnerToken()&&!highwayState.isSyntheticFallback','(pnSiteOwnerReleaseActive()||pnCurrentOwnerToken())&&!highwayState.isSyntheticFallback')
-    .replaceAll('!PN_ROADNET_READ_ONLY||pnDeviceToken()', '!PN_ROADNET_READ_ONLY||pnSiteOwnerReleaseActive()||pnDeviceToken()')
+  if(profile==='bridge')app=app.replaceAll('!pnCurrentOwnerToken()', '(!pnSiteOwnerReleaseActive()&&!pnCurrentOwnerToken())')
+    .replaceAll('pnCurrentOwnerToken()&&!highwayState.isSyntheticFallback','(pnSiteOwnerReleaseActive()||pnCurrentOwnerToken())&&!highwayState.isSyntheticFallback');
+  app=app.replaceAll('!PN_ROADNET_READ_ONLY||pnDeviceToken()', '!PN_ROADNET_READ_ONLY||pnSiteOwnerReleaseActive()||pnDeviceToken()')
     .replaceAll('PN_ROADNET_READ_ONLY&&!pnDeviceToken()', 'PN_ROADNET_READ_ONLY&&!pnSiteOwnerReleaseActive()&&!pnDeviceToken()');
  }
  return prefix+app;
@@ -70,7 +72,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE==='bridge'&&pnS
 
 export async function applyOwnerRelease({buildPath,profile,sdkPath}){
  if(!profile||profile==='off')return false;
- if(!['panel','bridge'].includes(profile)||!sdkPath)throw Error('Invalid PN owner release selection or missing pinned SDK');
+ if(!['panel','core','bridge'].includes(profile)||!sdkPath)throw Error('Invalid PN owner release selection or missing pinned SDK');
  const target=await realpath(buildPath);
  const sdk=await readFile(sdkPath);
  if(createHash('sha256').update(sdk).digest('hex')!==sdkSha256)throw Error('Unreviewed PN owner SDK');
@@ -82,7 +84,7 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath}){
  let html=once(original,marker,component+'<details class="card" id="pn-site-owner-box" open><summary>ยืนยันบัญชีเจ้าของ</summary><div id="pn-site-owner-release"></div></details>'+marker);
  // The shared mobile layout hides generic selection/management cells. Keep
  // the existing authorized registry actions visible without changing other tables.
- const mobileOwnerStyle=profile==='bridge'?'<style>@media screen and (max-width:640px){html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records>tbody>tr>td.management-column:has(.row-actions){display:flex!important;justify-content:flex-end;grid-column:1/-1}html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records .row-actions>.btn{min-height:44px}}</style>':'';
+ const mobileOwnerStyle=profile!=='panel'?'<style>@media screen and (max-width:640px){html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records>tbody>tr>td.management-column:has(.row-actions){display:flex!important;justify-content:flex-end;grid-column:1/-1}html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records .row-actions>.btn{min-height:44px}}</style>':'';
  html=once(html,'</head>',mobileOwnerStyle+'<script src="./_site-owner/supabase-pinned.js"></script></head>');
  if([...html.matchAll(/src="app\.js\?v=[^"]+"/g)].length!==1)throw Error('Unexpected PN app reference');
  html=html.replace(/src="app\.js\?v=[^"]+"/,()=>`src="app.js?v=${hash}"`);
