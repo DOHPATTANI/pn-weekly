@@ -134,6 +134,8 @@ table[data-selection-key]:not(.selection-active)>thead>tr>th:first-child,table[d
 #modal .dialog-body>.table-scroll{max-width:100%}
 .archive-table .amended-indicator{font-size:11px;margin:2px 0 0}
 .archive-table .archive-open{text-align:end}
+.archive-table .archive-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-2,8px)}
+@media(max-width:700px){.archive-table .archive-open{grid-column:1/-1!important;grid-row:4!important}.archive-table .archive-actions{justify-content:flex-start}}
 .archive-table .mobile-unit{display:inline}
 .page-heading>.actions:empty{display:none}
 @media(max-width:700px){
@@ -222,6 +224,12 @@ table[data-selection-key]:not(.selection-active)>thead>tr>th:first-child,table[d
 .link-audit-summary{padding:14px;background:#edf4ef;border-radius:8px;font-weight:600}
 @media(max-width:600px){#app .command-search-row>.search-field,#app .registry-control-tools>.search-field{flex:1 1 180px;min-width:0}#app .command-search-row>.actions,#app .registry-control-tools>.actions{justify-content:flex-end;flex-wrap:wrap;width:100%}#app .filter-disclosure .period-control{width:100%}#app .table-density{gap:8px}}
 .report-preview{overflow:auto}
+.report-preview-pan-hint{display:none}
+@media screen and (max-width:1024px){
+ .report-preview-pan-hint{display:block;margin-block:0.5rem}
+ .report-preview--document{max-inline-size:100%;overscroll-behavior-inline:contain;--report-preview-paper-width:1100px}
+ .report-preview--document > .main-report:not(.auto-report){min-inline-size:var(--report-preview-paper-width)}
+}
 .report-preview .auto-report th,.report-preview .auto-report td{white-space:normal;overflow-wrap:anywhere}
 .report-preview .auto-report:not(.custom-report)>tbody>tr:not(.summary-container)>td:nth-child(2),.print-report .auto-report:not(.custom-report)>tbody>tr:not(.summary-container)>td:nth-child(2){white-space:nowrap;overflow-wrap:normal}
 @media print{.print-report .auto-report>thead th,.print-report .auto-report>tbody>tr:not(.summary-container)>td{font-size:var(--province-print-font,12px)!important}}

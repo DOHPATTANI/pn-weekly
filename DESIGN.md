@@ -106,7 +106,7 @@ Search filters the already loaded workspace locally. Archive search is transient
 
 ## Do's and Don'ts
 
-- Keep one Open action on archive rows; edit/export is inside the report.
+- Keep one primary preview action on archive rows. If weekly work is offered separately, label it explicitly; edit/export remains behind the existing UI.
 - Keep report titles separate by funding source and fiscal year derived from contract selection.
 - Do not put internal IDs into executive exports.
 - Do not introduce login, new approval gates or mandatory amendment reasons.

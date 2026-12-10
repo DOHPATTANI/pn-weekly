@@ -71,14 +71,17 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
   }
   if(view==='reports'){
    const archive=p.locator('.archive-table');
-   assert.equal(await archive.locator('thead [data-table-action-header]').textContent(),'ดูรายงาน');
+   assert.equal(await archive.locator('thead [data-table-action-header]').textContent(),'รายงาน');
    assert.equal(await archive.locator('thead [data-table-action-header] .sort-head').count(),0);
    assert.equal(await archive.locator('thead .sort-head').count(),4,'only data columns are sortable');
    const sort=archive.getByRole('button',{name:'เรียงตามสัปดาห์',exact:true});
    if(await sort.isVisible()){await sort.click();assert.equal(await sort.locator('xpath=..').getAttribute('aria-sort'),'ascending');}
-   const open=archive.locator('tr:has(.archive-locked) [data-open-report]').first();
-   assert.equal((await open.textContent()).trim(),'ดูรายงาน');
-   await open.click();await p.locator('#app[data-screen="weekly"]').waitFor();
+   const lockedRow=archive.locator('tr:has(.archive-locked)').first();
+   const preview=lockedRow.getByRole('button',{name:'ดูตัวอย่างรายงาน',exact:true});
+   await preview.click();await p.getByRole('heading',{name:'ตัวอย่างรายงานผู้บริหาร',exact:true}).waitFor();
+   assert.equal(await p.locator('#app[data-screen="reports"]').count(),1,'Preview must leave the archive in place');
+   await p.locator('#modal [data-close]').click();
+   await lockedRow.getByRole('button',{name:'เปิดข้อมูลรายสัปดาห์',exact:true}).click();await p.locator('#app[data-screen="weekly"]').waitFor();
    const create=p.locator('[data-action="new-report"]:visible').first();
    assert.match(await create.textContent(),/สร้างสัปดาห์ถัดไป/);
    await create.click();await p.getByRole('heading',{name:'สร้างสัปดาห์รายงาน',exact:true}).waitFor();
