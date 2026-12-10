@@ -714,19 +714,21 @@ function mountMobileInputs(){for(const input of $$('#app input,#modal input,#app
 }}
 let resizeFrame;window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{sizeOperationalColumns();pinIdentityColumns();});});
 function labelOperationalCards(){mountResponsiveRows();}
-let weeklyTableScrollObserver;
-function mountWeeklyTableScroll(){
- weeklyTableScrollObserver?.disconnect();
- weeklyTableScrollObserver=null;
- const table=$('#app[data-screen="weekly"] .weekly-table-panel .weekly-table');
+let operationalTableScrollObserver;
+function mountOperationalTableScroll(){
+ operationalTableScrollObserver?.disconnect();
+ operationalTableScrollObserver=null;
+ const weekly=$('#app[data-screen="weekly"] .weekly-table-panel .weekly-table');
+ const browse=$('#app[data-screen="highways"] [data-hw-browse-layout] .hw-table');
+ const table=weekly||browse;
  const scroll=table?.closest('.table-scroll');
  if(!scroll)return;
- const hintId='weekly-table-scroll-guide';
+ const hintId=weekly?'weekly-table-scroll-guide':'highway-browse-table-scroll-guide';
  let hint=scroll.parentElement?.querySelector(':scope > #'+hintId);
  if(!hint){
   hint=document.createElement('p');
   hint.id=hintId;
-  hint.className='mobile-scroll-hint weekly-table-scroll-hint';
+  hint.className='mobile-scroll-hint '+(weekly?'weekly-table-scroll-hint':'hw-browse-scroll-hint');
   hint.textContent='เลื่อนซ้าย–ขวาเพื่อดูคอลัมน์ที่เหลือ หรือเลือกกรอบตารางแล้วกดปุ่มลูกศร';
   hint.hidden=true;
   const density=scroll.previousElementSibling;
@@ -734,21 +736,21 @@ function mountWeeklyTableScroll(){
   else scroll.after(hint);
  }
  const update=()=>{
-  const overflow=scroll.scrollWidth>scroll.clientWidth+1;
+  const overflow=scroll.clientWidth>0&&scroll.scrollWidth>scroll.clientWidth+1;
   hint.hidden=!overflow;
   if(overflow){
    scroll.tabIndex=0;
    scroll.setAttribute('role','region');
-   scroll.setAttribute('aria-label','ตารางรายสัปดาห์');
+   scroll.setAttribute('aria-label',weekly?'ตารางรายสัปดาห์':table.dataset.tableOwner==='highways-sections'?'ตารางตอนควบคุม':'ตารางทะเบียนสายทาง');
    scroll.setAttribute('aria-describedby',hintId);
   }else{
    for(const attr of ['tabindex','role','aria-label','aria-describedby'])scroll.removeAttribute(attr);
   }
  };
  update();
- weeklyTableScrollObserver=new ResizeObserver(update);
- weeklyTableScrollObserver.observe(scroll);
- weeklyTableScrollObserver.observe(table);
+ operationalTableScrollObserver=new ResizeObserver(update);
+ operationalTableScrollObserver.observe(scroll);
+ operationalTableScrollObserver.observe(table);
 }
 function mountTablePresentation(){
  for(const table of $$('#app table')){
@@ -766,7 +768,7 @@ function mountTablePresentation(){
   const density=table.closest('.table-scroll')?.previousElementSibling;
   if(toolbar&&density?.classList.contains('table-density')){const size=density.querySelector(':scope > label');density.insertBefore(toolbar,size);const owner=table.dataset.tableOwner;const search=owner==='registry'?$('#registry-search'):owner==='weekly'||owner==='projects'?$('#search'):owner==='catalog'?$('#catalog-search'):owner==='archive'?$('#archive-search'):owner==='p301'?$('#p301-search'):owner==='assetHistory'?$('#history-search'):null;const field=search?(search.closest('.search-field')||search):null;if(field)density.prepend(field);if(owner==='weekly'){const toggle=$('#app .filter-toggle');if(toggle&&field)field.after(toggle);else if(toggle)density.prepend(toggle);const tools=$('#app .command-search-row');if(tools&&!tools.querySelector('input,button,select'))tools.remove();}toolbar.classList.remove('beside-search');}
  }
- $$('#app .period-bar').forEach(p=>{p.classList.add('scope-command-bar','tw-scope-command-bar');const control=p.querySelector('.period-control');control?.classList.add('tw-period-control');p.querySelectorAll('.period-control > label').forEach(l=>l.classList.add('inline-period-field','tw-inline-period-field'));});sizeOperationalColumns();pinIdentityColumns();document.fonts?.ready.then(()=>{sizeOperationalColumns();pinIdentityColumns();});finishCommandLayout();labelOperationalCards();mountWeeklyTableScroll();
+ $$('#app .period-bar').forEach(p=>{p.classList.add('scope-command-bar','tw-scope-command-bar');const control=p.querySelector('.period-control');control?.classList.add('tw-period-control');p.querySelectorAll('.period-control > label').forEach(l=>l.classList.add('inline-period-field','tw-inline-period-field'));});sizeOperationalColumns();pinIdentityColumns();document.fonts?.ready.then(()=>{sizeOperationalColumns();pinIdentityColumns();});finishCommandLayout();labelOperationalCards();mountOperationalTableScroll();
 
 }
 
@@ -1329,7 +1331,7 @@ function setHighwayMapCollapsed(collapsed){
  layout.classList.toggle('is-map-collapsed',collapsed);
  const button=isBrowse?$('[data-hw-map-collapse]'):layout.querySelector('[data-hw-map-collapse]');
  if(button){
-  button.textContent=collapsed?'แสดงแผนที่':'ซ่อนแผนที่';
+  button.textContent=collapsed?'แสดงแผนที่':isBrowse?'ขยายตาราง (ซ่อนแผนที่)':'ซ่อนแผนที่';
   button.setAttribute('aria-expanded',String(!collapsed));
  }
  if(!collapsed)requestAnimationFrame(()=>{

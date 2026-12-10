@@ -2388,6 +2388,11 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  #app.highways-ui[data-screen="highways"] .hw-pane-head .sub {
   margin: 3px 0 0;
  }
+ #app.highways-ui[data-screen="highways"] [data-hw-browse-layout] .hw-browse-scroll-hint { font-size: 13px; }
+ #app.highways-ui[data-screen="highways"] [data-hw-browse-layout] .table-scroll[aria-describedby="highway-browse-table-scroll-guide"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+ }
  #app.highways-ui[data-screen="highways"] .hw-map-collapse { display: none; }
  #app.highways-ui[data-screen="highways"] .hw-route-group th {
   padding: 8px 12px;
