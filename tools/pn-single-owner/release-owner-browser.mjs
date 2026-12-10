@@ -4,6 +4,8 @@ import {createServer} from 'node:http';
 import {readFile,realpath} from 'node:fs/promises';
 import {extname,resolve,sep} from 'node:path';
 import {chromium} from 'playwright';
+import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],reports:[],contractRegistry:[],contractors:[],settings:{}}));
 
 const root=await realpath(process.argv[2]);
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
@@ -33,8 +35,10 @@ try{
   const context=await browser.newContext({viewport,hasTouch:viewport.width<500,serviceWorkers:'block'});
   try{
    let challenge, writes=[], issued=false, legacyWrite=0;
+   const requests=[];
    const base={id:'fixture-baseline',route_code:'9998',official_name:'Baseline fixture',network_owner_code:'DOH',is_active:true};
    const routes=[base];
+   const section={id:'fixture-section',route_id:base.id,section_code:'0100',section_name:'Baseline section fixture',province_name:'ปัตตานี',km_start_m:0,km_end_m:100,is_active:true,km_direction_status:'ascending'};
    await context.route('**/*',async route=>{
     const req=route.request(), at=new URL(req.url());
     if(at.origin===url)return route.continue();
@@ -45,6 +49,7 @@ try{
     const respond=(value,status=200)=>route.fulfill({status,headers:cors,contentType:'application/json',body:JSON.stringify(value)});
     const auth=req.headers().authorization==='Bearer '+token;
     const body=req.method()==='POST'?req.postDataJSON():null;
+    requests.push(at.pathname);
     switch(at.pathname){
      case '/auth/v1/otp':
       assert.equal(at.searchParams.get('redirect_to'),'https://dohpattani.github.io/pn-weekly/');
@@ -61,8 +66,9 @@ try{
      case '/auth/v1/logout':
       assert.equal(auth,true);issued=false;return route.fulfill({status:204,headers:cors});
      case '/rest/v1/rpc/pn2_site_owner_access':return respond(issued&&auth);
-     case '/rest/v1/rpc/pn2_load_screen':return respond(null);
-     case '/rest/v1/rpc/pn2_highway_list_registry':return respond({routes,sections:[],audit:[]});
+     case '/rest/v1/rpc/pn2_load_scope':
+     case '/rest/v1/rpc/pn2_load_screen':return respond(workspace);
+     case '/rest/v1/rpc/pn2_highway_list_registry':return respond({routes,sections:[section],audit:[]});
      case '/rest/v1/rpc/pn2_highway_list_segments':return respond({segments:[]});
      case '/rest/v1/rpc/pn2_highway_upsert_route':
      case '/functions/v1/pn-owner-device/roadnet/device/registry':
@@ -97,7 +103,13 @@ try{
    await page.goto(url+'/pn-weekly/highways');
    await signOut.waitFor();
    await page.locator('[data-hw-tab="routes"]').click();
-   await page.locator('[data-table-owner="highways-routes"]').getByText('Baseline fixture',{exact:true}).first().waitFor();
+   const list=page.locator('[data-table-owner="highways-routes"]');
+   try{await list.getByText('Baseline fixture',{exact:true}).first().waitFor({timeout:10000});}
+   catch(error){
+    const table=await list.textContent({timeout:500}).catch(()=>'table not rendered');
+    const connection=await page.locator('#sidebar-connection-state').textContent({timeout:500}).catch(()=>'');
+    throw Error('Fixture registry did not open: '+JSON.stringify({requests,table:table?.slice(0,250),connection,errors}),{cause:error});
+   }
    await page.locator('[data-hw-action="add-route"]:visible').first().click();
    const form=page.locator('#hw-route-form');
    await form.locator('[name=routeCode]').fill('9999');
