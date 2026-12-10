@@ -29,10 +29,40 @@ async function nativeAccount(email){
  const signed=await call('/auth/v1/token?grant_type=password',{body:{email,password}});
  assert.equal(signed.status,200);
  assert.ok(signed.json?.access_token);
- return {id,token:signed.json.access_token};
+ const session=JSON.parse(Buffer.from(signed.json.access_token.split('.')[1],'base64url')).session_id;
+ assert.match(session,/^[0-9a-f-]{36}$/);
+ return {id,session,token:signed.json.access_token};
 }
 const status = bearer=>call('/rest/v1/rpc/pn2_site_owner_access',{bearer});
-sql(readFileSync(new URL('./access-v1.sql',import.meta.url),'utf8'));
+const lease=({id,session},digest,bearer=service,key=service)=>call('/rest/v1/rpc/pn2_site_owner_ledger_lease',{
+ key,bearer,body:{p_owner:id,p_session:session,p_digest:digest}
+});
+const digest='a'.repeat(64);
+const writer=(bearer,name,changes)=>call('/rest/v1/rpc/pn2_site_owner_write',{
+ bearer,body:{p_action:name,p_arguments:changes}
+});
+function expectDenied(result){
+ assert.ok(result.status===401||result.status===403,'owner operation was not denied');
+}
+const ddl=(name)=>readFileSync(new URL('./'+name,import.meta.url),'utf8');
+sql(ddl('access-v1.sql'));
+// Isolated fixture targets: exercise the real owner SQL gate and signed
+// JWT, not a claim that the canonical workspace/ledger writer ran here.
+sql(`CREATE SCHEMA pn_csv_review_draft;
+CREATE TABLE pn_csv_review_draft.invite(digest text PRIMARY KEY,expires_at timestamptz NOT NULL,revoked boolean NOT NULL DEFAULT false);
+CREATE SCHEMA pn_local_fixture;
+CREATE TABLE pn_local_fixture.entries(id text PRIMARY KEY, value jsonb NOT NULL);
+CREATE FUNCTION public.pn2_save_entry(text,text,jsonb,jsonb,bigint,text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path TO '' AS $
+BEGIN
+ INSERT INTO pn_local_fixture.entries VALUES ($2,$3)
+ ON CONFLICT (id) DO UPDATE SET value=EXCLUDED.value;
+ RETURN (SELECT value FROM pn_local_fixture.entries WHERE id=$2);
+END; $;
+REVOKE ALL ON FUNCTION public.pn2_save_entry(text,text,jsonb,jsonb,bigint,text) FROM PUBLIC,anon,authenticated;`);
+sql(ddl('mutation-router-v1.sql'));
+sql(ddl('ledger-lease-v1.sql'));
+sql("NOTIFY pgrst,'reload schema';");
 const owner=await nativeAccount('synthetic-owner@example.invalid');
 const outsider=await nativeAccount('synthetic-other@example.invalid');
 assert.deepEqual(await status(owner.token),{status:200,json:false});
@@ -41,6 +71,24 @@ assert.deepEqual(await status(owner.token),{status:200,json:true});
 assert.deepEqual(await status(outsider.token),{status:200,json:false});
 const anonymous=await status();
 assert.ok(anonymous.status>=400&&anonymous.json!==true,'public client is denied');
+const save=(bearer,v)=>writer(bearer,'pn2_save_entry',{report_id:'test-report',contract_id:'test-item',entry:{v},changes:{},expected_revision:0,action:'test'});
+expectDenied(await save(outsider.token,99));
+expectDenied(await save(anon,99));
+assert.deepEqual(await save(owner.token,1),{status:200,json:{v:1}});
+assert.deepEqual(await save(owner.token,2),{status:200,json:{v:2}});
+expectDenied(await lease(owner,digest,owner.token,anon));
+assert.deepEqual(await lease(outsider,digest),{status:200,json:false});
+assert.deepEqual(await lease({...owner,session:outsider.session},digest),{status:200,json:false});
+assert.deepEqual(await lease(owner,digest),{status:200,json:true});
+assert.deepEqual(await lease(owner,digest),{status:200,json:true});
+assert.deepEqual(await lease(owner,'b'.repeat(64)),{status:200,json:false});
 sql("UPDATE pn_site_owner_private.owner_account SET revoked_at=now() WHERE user_id='"+owner.id+"';");
 assert.deepEqual(await status(owner.token),{status:200,json:false});
-console.log('Disposable native Supabase JWT contract passed: unregistered, owner, other, anonymous, revoked.');
+expectDenied(await save(owner.token,99));
+assert.deepEqual(await lease(owner,digest),{status:200,json:false});
+sql(`DO $ BEGIN
+ IF (SELECT count(*) FROM pn_local_fixture.entries)<>1 OR
+    (SELECT value FROM pn_local_fixture.entries WHERE id='test-item') IS DISTINCT FROM '{"v":2}'::jsonb
+ THEN RAISE EXCEPTION 'Signed rehearsal data did not survive exactly as saved'; END IF;
+ END; $;`);
+console.log('Disposable native Supabase passed: JWT owner status, fixture add/edit/readback, scoped ledger lease, and anonymous/other/revoked denial.');
