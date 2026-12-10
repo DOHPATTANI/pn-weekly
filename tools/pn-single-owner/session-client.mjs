@@ -1,11 +1,27 @@
 // Staging adapter for the Supabase SDK configured for the exact PN Weekly project.
 // Do not mount or grant writers until the integration checklist is complete.
-export function createPnOwnerSession({client, redirectTo}) {
+export function createPnOwnerSession({client, redirectTo, checkOAuthProviders=()=>({})}) {
  const target=new URL(redirectTo);
  if(target.href!=='https://dohpattani.github.io/pn-weekly/'||!client?.auth||typeof client.rpc!=='function')
   throw Error('Invalid PN owner-client configuration');
  let epoch=0;
+ const knownProvider=provider=>provider==='google'||provider==='facebook';
+ const availableProviders=async()=>{
+  let configured;
+  if(typeof client.auth.signInWithOAuth==='function'){
+   try{configured=await checkOAuthProviders();}catch{}
+  }
+  return {google:configured?.google===true,facebook:configured?.facebook===true};
+ };
  return Object.freeze({
+  availableProviders,
+  async requestOAuthSignIn(provider){
+   if(!knownProvider(provider)||!(await availableProviders())[provider])throw Error('ยังไม่เปิดการยืนยันผ่านช่องทางนี้สำหรับบัญชีเดิม');
+   const options={redirectTo:target.href};
+   if(provider==='google')options.queryParams={prompt:'select_account'};
+   const res=await client.auth.signInWithOAuth({provider,options});
+   if(res?.error||typeof res?.data?.url!=='string'||!res.data.url)throw Error('เปิดหน้าลงชื่อเข้าใช้ไม่สำเร็จ');
+  },
   async requestSignIn(email){
    if(typeof email!=='string'||!email.trim()||email.length>254)throw Error('กรุณาระบุอีเมลบัญชีเจ้าของ');
    const res=await client.auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:false,emailRedirectTo:target.href}});

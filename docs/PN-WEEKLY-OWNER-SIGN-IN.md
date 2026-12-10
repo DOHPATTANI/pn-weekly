@@ -1,0 +1,13 @@
+# PN Weekly: existing-owner sign-in options
+
+**Sidebar → เข้าสู่ระบบ** opens one keyboard-accessible dialog. Email verification, Google, and Facebook use the same pinned Supabase PKCE client and fixed return URL. These sign-in options do not create or grant an owner, assume matching email proves ownership, or store provider credentials outside the existing Supabase session. The immutable owner ID check and restricted write gateway are unchanged.
+
+## Provider setup checklist (for an authorized administrator; no settings were changed here)
+
+1. Go to **Supabase Dashboard → Authentication → Sign In / Providers**. Configure the intended [Google](https://supabase.com/docs/guides/auth/social-login/auth-google) or [Facebook](https://supabase.com/docs/guides/auth/social-sign-in/auth-facebook) app on its provider page. Enter the client secret only in Supabase. In the provider console, use the Supabase callback URL shown on that dashboard page.
+2. In **Supabase Dashboard → Authentication → URL Configuration**, allow the precise app return URL `https://dohpattani.github.io/pn-weekly/`, without a wildcard. It is different from the provider console’s Supabase callback.
+3. Keep **Allow new users to sign up** off and preserve the existing verified owner identity. [Supabase Auth public settings](https://github.com/supabase/auth/blob/master/openapi.yaml) must confirm the individual built-in provider and disabled signups before the option becomes interactive. Rechecked again on click; uncertain/offline means disabled and the email link is still available.
+4. **LINE** stays visibly unavailable and cannot initiate a redirect. The pinned [SDK accepts custom provider IDs](https://github.com/supabase/supabase-js/blob/v2.119.2/packages/core/auth-js/src/lib/types.ts) and [Supabase supports Custom OIDC](https://supabase.com/docs/guides/auth/custom-oauth-providers), but the current public settings endpoint does not report custom readiness. An approved LINE Login channel with [email permission](https://developers.line.biz/en/docs/line-login/integrate-line-login/), a verified active custom provider capability and confirmation of how the existing owner identity is resolved are still required. Never assume a LINE email string is a verified owner claim.
+5. The owner exercises a live sign-in personally in the same browser, using their already verified identity. No account enrollment, manual linkage, change to the owner ID, or provider setup is performed by this release.
+
+The hosted browser staging workflow intercepts all configured-auth requests using disposable fixtures. It does not sign into Google or Facebook or send real email.

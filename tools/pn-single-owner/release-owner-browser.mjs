@@ -27,14 +27,16 @@ const fixtureOrigin='https://iiuearxdsbilcpsfzhyp.supabase.co';
 const fixtureEmail='owner@example.invalid';
 const user={id:'10000000-0000-4000-8000-000000000001',email:fixtureEmail,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
 const part=object=>Buffer.from(JSON.stringify(object)).toString('base64url');
-const token=part({alg:'HS256',typ:'JWT'})+'.'+part({sub:user.id,exp:Math.floor(Date.now()/1000)+3600,role:user.role})+'.fixture';
+const tokenFor=person=>part({alg:'HS256',typ:'JWT'})+'.'+part({sub:person.id,exp:Math.floor(Date.now()/1000)+3600,role:person.role})+'.fixture';
+const token=tokenFor(user),nonOwner={...user,id:'10000000-0000-4000-8000-000000000002',email:'non-owner@example.invalid'};
+const nonOwnerToken=tokenFor(nonOwner);
 let browser;
 try{
  browser=await chromium.launch({executablePath:process.env.PN_CHROMIUM_PATH||undefined,headless:true});
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
   const context=await browser.newContext({viewport,hasTouch:viewport.width<500,serviceWorkers:'block'});
   try{
-   let challenge, writes=[], issued=false, legacyWrite=0;
+   let challenge, writes=[], issued=false, legacyWrite=0, socialEnabled=false;
    const requests=[];
    const base={id:'fixture-baseline',route_code:'9998',official_name:'Baseline fixture',network_owner_code:'DOH',is_active:true};
    const routes=[base];
@@ -51,6 +53,15 @@ try{
     const body=req.method()==='POST'?req.postDataJSON():null;
     requests.push(at.pathname);
     switch(at.pathname){
+     case '/auth/v1/settings':
+      assert.equal(req.method(),'GET');assert.equal(req.headers().authorization,undefined);
+      return respond({external:{google:socialEnabled,facebook:socialEnabled},disable_signup:true});
+     case '/auth/v1/authorize':
+      assert.equal(socialEnabled,true);const provider=at.searchParams.get('provider');assert(['google','facebook'].includes(provider));
+      assert.equal(at.searchParams.get('redirect_to'),'https://dohpattani.github.io/pn-weekly/');
+      assert.equal(at.searchParams.get('code_challenge_method'),'s256');
+      challenge=at.searchParams.get('code_challenge');assert(challenge);
+      return route.fulfill({status:302,headers:{location:url+'/pn-weekly/?code='+provider+'-non-owner-fixture'}});
      case '/auth/v1/otp':
       assert.equal(at.searchParams.get('redirect_to'),'https://dohpattani.github.io/pn-weekly/');
       assert.equal(body.email,fixtureEmail);
@@ -59,10 +70,11 @@ try{
       challenge=body.code_challenge;return respond({});
      case '/auth/v1/token':
       assert.equal(at.searchParams.get('grant_type'),'pkce');
-      assert.equal(body.auth_code,'release-fixture');
+      assert(['release-fixture','google-non-owner-fixture','facebook-non-owner-fixture'].includes(body.auth_code));
       assert.equal(createHash('sha256').update(body.code_verifier).digest('base64url'),challenge);
       issued=true;
-      return respond({access_token:token,refresh_token:'local-release-fixture',expires_in:3600,token_type:'bearer',user});
+      const viaSocial=body.auth_code!=='release-fixture';
+      return respond({access_token:viaSocial?nonOwnerToken:token,refresh_token:'local-release-fixture',expires_in:3600,token_type:'bearer',user:viaSocial?nonOwner:user});
      case '/auth/v1/logout':
       assert.equal(auth,true);issued=false;return route.fulfill({status:204,headers:cors});
      case '/rest/v1/rpc/pn2_site_owner_access':return respond(issued&&auth);
@@ -101,18 +113,49 @@ try{
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
    await page.goto(url+'/pn-weekly/highways');
    const owner=page.locator('#pn-site-owner-release');
+   const loginDialog=page.getByRole('dialog',{name:/เข้าสู่ระบบ|บัญชีเจ้าของ/});
+   const sidebarLogin=page.locator('#pn-site-owner-trigger');
+   const openLogin=async()=>{
+    if(await loginDialog.isVisible())return;
+    if(viewport.width<500&&!await page.locator('#app-sidebar').evaluate(el=>el.classList.contains('open')))await page.locator('#mobile-menu').click();
+    if(viewport.width<500)await sidebarLogin.click();else await sidebarLogin.press('Enter');
+    await loginDialog.waitFor();
+   };
    const signIn=owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'});
    const signOut=owner.getByRole('button',{name:'ออกจากโหมดเจ้าของ'});
-   try{await signIn.waitFor({timeout:10000});}
-   catch(error){throw Error('Release owner panel did not start: '+(await owner.textContent().catch(()=>''))+'; '+errors.join(' | '),{cause:error});}
+   await openLogin();assert.equal(await sidebarLogin.count(),1);
+   const google=owner.getByRole('button',{name:'ลงชื่อเข้าใช้ด้วย Google',exact:true});
+   const facebook=owner.getByRole('button',{name:'ลงชื่อเข้าใช้ด้วย Facebook',exact:true});
+   const line=owner.getByRole('button',{name:'ลงชื่อเข้าใช้ด้วย LINE',exact:true});
+   await owner.getByText('Google ยังไม่พร้อม ใช้ลิงก์ยืนยันทางอีเมลได้',{exact:true}).waitFor();
+   assert.equal(await google.isEnabled(),false);assert.equal(await facebook.isEnabled(),false);
+   assert.equal(await line.isEnabled(),false);assert.equal(await signIn.isEnabled(),true);
+   await owner.getByText('LINE ยังไม่พร้อมสำหรับบัญชีเจ้าของ',{exact:true}).waitFor();
+   assert.equal(await page.locator('html').getAttribute('data-pn-site-owner-active'),null);
+   await page.keyboard.press('Tab');
+   assert.equal(await loginDialog.evaluate(el=>el.contains(document.activeElement)),true);
+   await page.keyboard.press('Escape');await loginDialog.waitFor({state:'hidden'});
+   await page.waitForFunction(()=>document.activeElement?.id==='pn-site-owner-trigger');
+   socialEnabled=true;await page.reload();await openLogin();
+   for(const [provider,button] of [['google',google],['facebook',facebook]]){
+    const tokenExchange=page.waitForResponse(resp=>resp.url().includes('/auth/v1/token')&&resp.request().postDataJSON()?.auth_code===provider+'-non-owner-fixture');
+    const observedNonOwner=page.waitForResponse(resp=>resp.url().endsWith('/rest/v1/rpc/pn2_site_owner_access')&&resp.request().headers().authorization==='Bearer '+nonOwnerToken);
+    await button.click();assert.equal((await tokenExchange).ok(),true);assert.equal(await (await observedNonOwner).json(),false);
+    await openLogin();await signIn.waitFor();assert.equal(await signOut.isVisible(),false);
+    assert.equal(await page.locator('html').getAttribute('data-pn-site-owner-active'),null);
+    assert.equal(writes.length,0);assert.equal(legacyWrite,0);
+    assert.equal(new URL(page.url()).searchParams.has('code'),false);
+   }
    await owner.getByRole('textbox').fill(fixtureEmail);
    await signIn.click();
    await owner.getByText('ตรวจอีเมล แล้วเปิดลิงก์ยืนยันในเบราว์เซอร์นี้',{exact:true}).waitFor();
-   await page.goto(url+'/pn-weekly/?code=release-fixture');
+   await page.goto(url+'/pn-weekly/?code=release-fixture');await openLogin();
    await signOut.waitFor();
    assert.equal(new URL(page.url()).searchParams.has('code'),false);
-   await page.goto(url+'/pn-weekly/highways');
+   await page.goto(url+'/pn-weekly/highways');await openLogin();
    await signOut.waitFor();
+   await loginDialog.getByRole('button',{name:'ปิด',exact:true}).click();await loginDialog.waitFor({state:'hidden'});
+   if(viewport.width<500&&await page.locator('#app-sidebar').evaluate(el=>el.classList.contains('open')))await page.locator('#mobile-menu').click();
    await page.locator('[data-hw-tab="routes"]').click();
    const list=page.locator('[data-table-owner="highways-routes"]');
    try{await list.getByText('Baseline fixture',{exact:true}).first().waitFor({timeout:10000});}
@@ -160,8 +203,8 @@ try{
    assert.equal(routes[1].is_active,false);
    assert.equal(legacyWrite,0);
    assert.equal(routes[0],base);
-   await signOut.click();
-   await signIn.waitFor();
+   await openLogin();await signOut.click();
+   await signIn.waitFor();assert.equal(await page.locator('html').getAttribute('data-pn-site-owner-active'),null);
    assert.deepEqual(errors,[]);
    console.log('PN release artifact: real form and signed write/readback passed at '+viewport.width+' pixels (isolated API)');
   }finally{await context.close();}

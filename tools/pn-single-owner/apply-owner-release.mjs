@@ -36,6 +36,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
    if(!current)throw Error('Unexpected PN project');
    pnSiteOwnerReleaseRuntime=startPnOwnerRuntime({
     enabled:true,projectUrl:current.url,projectKey:current.key,root:ownerHost,storage:sessionStorage,
+    loginTrigger:document.getElementById('pn-site-owner-trigger'),loginDialog:document.getElementById('pn-site-owner-box'),
     createClient:globalThis.supabase?.createClient,
     legacyRequest(){throw Error('ไม่รองรับคำสั่งนี้ในโหมดเจ้าของ');},
     onOwnerState(active){
@@ -100,7 +101,11 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath}){
  if(original.includes(component))throw Error('PN owner profile already applied');
  const app=wireOwnerRelease(await readFile(appPath,'utf8'),profile);
  const hash=createHash('sha256').update(app).digest('hex').slice(0,16);
- let html=once(original,marker,component+'<details class="card" id="pn-site-owner-box" open><summary>ยืนยันบัญชีเจ้าของ</summary><div id="pn-site-owner-release"></div></details>'+marker);
+ const profileButton='<button type="button" class="profile-button" id="sidebar-profile-btn"';
+ const loginButton='<button type="button" class="profile-button" id="pn-site-owner-trigger" aria-label="เข้าสู่ระบบ" aria-haspopup="dialog" aria-controls="pn-site-owner-box" aria-expanded="false" disabled><span class="profile-avatar" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="sidebar-label profile-text" data-pn-owner-trigger-label>เข้าสู่ระบบ</span></button>';
+ const loginDialog='<dialog id="pn-site-owner-box" aria-labelledby="pn-site-owner-title"><div class="dialog-head"><h2 id="pn-site-owner-title">เข้าสู่ระบบ</h2><button type="button" data-pn-owner-dialog-close aria-label="ปิด" autofocus>×</button></div><div class="dialog-body"><div id="pn-site-owner-release"></div></div></dialog>';
+ let html=once(original,marker,component+loginDialog+marker);
+ html=once(html,profileButton,loginButton+profileButton);
  // The shared mobile layout hides generic selection/management cells. Keep
  // the existing authorized registry actions visible without changing other tables.
  const mobileOwnerStyle=profile!=='panel'?'<style>@media screen and (max-width:640px){html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records>tbody>tr>td.management-column:has(.row-actions){display:flex!important;justify-content:flex-end;grid-column:1/-1}html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records .row-actions>.btn{min-height:44px}}</style>':'';

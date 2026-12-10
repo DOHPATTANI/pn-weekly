@@ -1,5 +1,5 @@
 import {createPnOwnerSession} from './session-client.mjs';
-import {mountPnOwnerPanel} from './owner-panel.mjs';
+import {mountPnOwnerPanel,bindPnOwnerLoginDialog} from './owner-panel.mjs';
 import {createPnOwnerTransport,isPnCanonicalOwnerWrite,registryOwnerCommand} from './owner-transport.mjs';
 
 const SUPABASE_URL='https://iiuearxdsbilcpsfzhyp.supabase.co';
@@ -11,20 +11,47 @@ function publicKey(key){
  catch{return false;}
 }
 
+/** Use only the public Auth capability; social sign-in must not be able to create a new user. */
+export async function verifyPnOAuthProviders({network,projectKey}){
+ const disabled=()=>({google:false,facebook:false});
+ if(typeof network!=='function'||!publicKey(projectKey))return disabled();
+ try{
+  const response=await network(SUPABASE_URL+'/auth/v1/settings',{
+   method:'GET',headers:{apikey:projectKey,accept:'application/json'},cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(5000),
+  });
+  if(!response?.ok)return disabled();
+  const settings=await response.json();
+  if(settings?.disable_signup!==true)return disabled();
+  return {google:settings.external?.google===true,facebook:settings.external?.facebook===true};
+ }catch{return disabled();}
+}
+
+/** Treat a callback as a UI hint only; it never grants access. */
+function isPnOwnerCallback(location){
+ try{
+  const current=new URL(location.href),target=new URL(REDIRECT);
+  if(current.origin!==target.origin||current.pathname!==target.pathname)return false;
+  const fragment=new URLSearchParams(current.hash.slice(1));
+  return ['code','error','error_code'].some(key=>current.searchParams.has(key)||fragment.has(key));
+ }catch{return false;}
+}
+
 // Unmounted until the staged site and scoped backend are qualified together.
 // This module owns one SDK session and all owner paths reuse that session.
-export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,network=fetch}){
+export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,loginTrigger,loginDialog,network=fetch}){
  if(enabled!==true)return {active:false,request:legacyRequest,registryRequest:null,ledgerRequest:null,dispose(){}};
  if(projectUrl!==SUPABASE_URL||!publicKey(projectKey)||typeof createClient!=='function'||!root||!storage)
   throw Error('Invalid PN owner runtime configuration');
+ const callback=isPnOwnerCallback(root.ownerDocument.defaultView?.location);
  const client=createClient(SUPABASE_URL,projectKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage,storageKey:'pn-weekly-site-owner'}});
- const session=createPnOwnerSession({client,redirectTo:REDIRECT});
+ const session=createPnOwnerSession({client,redirectTo:REDIRECT,checkOAuthProviders:()=>verifyPnOAuthProviders({network,projectKey})});
  const send=createPnOwnerTransport({enabled:true,client,legacyRequest});
  let allowed=false, disposed=false;
+ const chooser=loginTrigger&&loginDialog?bindPnOwnerLoginDialog({trigger:loginTrigger,dialog:loginDialog,openOnStart:callback}):null;
  const panel=mountPnOwnerPanel({
-  root,session,
+  root,session,callback,
   watchAuth(fn){const {data}=client.auth.onAuthStateChange(fn);return ()=>data.subscription.unsubscribe();},
-  onOwnerState(ok){allowed=ok===true;onOwnerState?.(allowed);},
+  onOwnerState(ok){allowed=ok===true;chooser?.showOwnerState(allowed);onOwnerState?.(allowed);},
  });
  function requireOwner(){
   if(disposed||!allowed)throw Error('ยืนยันสิทธิ์เจ้าของก่อนบันทึก');
@@ -53,6 +80,6 @@ export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createC
  return {
   get active(){return allowed&&!disposed;},
   request,registryRequest,ledgerRequest,
-  dispose(){disposed=true;allowed=false;panel.dispose();},
+  dispose(){disposed=true;allowed=false;chooser?.dispose();panel.dispose();},
  };
 }

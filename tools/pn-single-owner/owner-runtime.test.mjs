@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {startPnOwnerRuntime} from './owner-runtime.mjs';
+import {startPnOwnerRuntime,verifyPnOAuthProviders} from './owner-runtime.mjs';
 
 const projectUrl='https://iiuearxdsbilcpsfzhyp.supabase.co';
 function rootNode(){
- const d={createElement(){return {ownerDocument:d,append(){},setAttribute(){},addEventListener(){},remove(){}};}};
+ const d={createElement(){return {ownerDocument:d,append(){},prepend(){},setAttribute(){},addEventListener(){},remove(){}};}};
  return d.createElement();
 }
 test('one native session routes original writers and ledger review, but off mode is inert',async ()=>{
@@ -54,4 +54,49 @@ test('one native session routes original writers and ledger review, but off mode
  await assert.rejects(()=>active.ledgerRequest('review',{}),/ยืนยันสิทธิ์/);
  await assert.rejects(()=>active.request('pn2_save_entry',{}),/ยืนยันสิทธิ์/);
  await assert.rejects(()=>active.registryRequest('route',{id:'sample'}),/ยืนยันสิทธิ์/);
+});
+
+test('public settings gate each built-in provider independently and require signup disabled',async ()=>{
+ const disabled={google:false,facebook:false};
+ for(const [body,expected] of [
+  [{external:{google:true,facebook:false},disable_signup:true},{google:true,facebook:false}],
+  [{external:{google:false,facebook:true},disable_signup:true},{google:false,facebook:true}],
+  [{external:{google:true,facebook:true},disable_signup:true},{google:true,facebook:true}],
+  [{external:{google:true,facebook:true},disable_signup:false},disabled],
+  [{external:{google:true,facebook:true}},disabled],
+  [{external:{google:'true','custom:line':true},disable_signup:true},disabled],
+  [null,disabled],
+ ]){
+  assert.deepEqual(await verifyPnOAuthProviders({projectKey:'sb_publishable_fixture',async network(url,opts){
+   assert.equal(url,projectUrl+'/auth/v1/settings');assert.equal(opts.method,'GET');
+   assert.deepEqual(opts.headers,{apikey:'sb_publishable_fixture',accept:'application/json'});
+   assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');
+   return Response.json(body);
+  }}),expected);
+ }
+ for(const network of [async()=>{throw Error('offline');},async()=>new Response('bad json'),async()=>Response.json({external:{google:true},disable_signup:true},{status:503})]){
+  assert.deepEqual(await verifyPnOAuthProviders({network,projectKey:'sb_publishable_fixture'}),disabled);
+ }
+});
+test('signed-out and signed-in non-owner cannot write after Google is offered',async ()=>{
+ for(const token of ['', 'fixture-google-non-owner']){
+  const calls=[];let ready;
+  const notified=new Promise(resolve=>{ready=resolve;});
+  const active=startPnOwnerRuntime({
+   enabled:true,projectUrl,projectKey:'sb_publishable_fixture',root:rootNode(),storage:{},onOwnerState:ready,
+   legacyRequest(){throw Error('must not use a legacy writer');},
+   async network(url){assert.match(url,/auth\/v1\/settings$/);return Response.json({external:{google:true},disable_signup:true});},
+   createClient(){return {auth:{
+    async signInWithOAuth(){throw Error('no browser sign-in from boot');},
+    async getSession(){return {data:{session:token?{access_token:token}:null}};},
+    onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}};},
+   },async rpc(name){calls.push(name);return {data:false};}};},
+  });
+  assert.equal(await notified,false);assert.equal(active.active,false);
+  await assert.rejects(()=>active.request('pn2_save_entry',{}),/ยืนยันสิทธิ์/);
+  await assert.rejects(()=>active.registryRequest('route',{id:'sample'}),/ยืนยันสิทธิ์/);
+  await assert.rejects(()=>active.ledgerRequest('review',{}),/ยืนยันสิทธิ์/);
+  assert.deepEqual(calls,token?['pn2_site_owner_access']:[]);
+  active.dispose();
+ }
 });
