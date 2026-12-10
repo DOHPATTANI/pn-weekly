@@ -1,20 +1,21 @@
 // Same-site UI for one owner session. Authentication never grants writer access on its own.
 /** Bind the existing release profile's one sidebar trigger to a native modal dialog. */
 export function bindPnOwnerLoginDialog({trigger,dialog,openOnStart=false}){
- const title=dialog.querySelector('#pn-site-owner-title'),close=dialog.querySelector('[data-pn-owner-dialog-close]');
+ const title=dialog.querySelector('[data-pn-owner-dialog-title-label]'),close=dialog.querySelector('[data-pn-owner-dialog-close]');
  const label=trigger.querySelector('[data-pn-owner-trigger-label]');
  let restoreFocus=false;
  const open=()=>{if(!dialog.open)dialog.showModal();trigger.setAttribute('aria-expanded','true');};
  const onTrigger=()=>{restoreFocus=true;open();};
  const onCloseButton=()=>dialog.close();
+ const onDialogKey=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dialog.close();}};
  const onClose=()=>{trigger.setAttribute('aria-expanded','false');if(restoreFocus){restoreFocus=false;trigger.focus({preventScroll:true});}};
- trigger.addEventListener('click',onTrigger);close?.addEventListener('click',onCloseButton);dialog.addEventListener('close',onClose);
+ trigger.addEventListener('click',onTrigger);close?.addEventListener('click',onCloseButton);dialog.addEventListener('close',onClose);dialog.addEventListener('keydown',onDialogKey);
  trigger.disabled=false;if(openOnStart)open();
  return {
   showOwnerState(allowed){const text=allowed?'บัญชีเจ้าของ':'เข้าสู่ระบบ';trigger.setAttribute('aria-label',text);if(label)label.textContent=text;if(title)title.textContent=text;},
   dispose(){
    trigger.removeEventListener('click',onTrigger);close?.removeEventListener('click',onCloseButton);
-   dialog.removeEventListener('close',onClose);if(dialog.open)dialog.close();
+   dialog.removeEventListener('close',onClose);dialog.removeEventListener('keydown',onDialogKey);if(dialog.open)dialog.close();
    trigger.setAttribute('aria-expanded','false');trigger.disabled=true;
   },
  };
