@@ -31,12 +31,14 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
  const send=make('button','ส่งลิงก์ยืนยัน');send.type='submit';send.className='btn';
  const signOut=make('button','ออกจากโหมดเจ้าของ');signOut.type='button';signOut.className='btn';signOut.hidden=true;
  const status=make('p');status.setAttribute('role','status');status.className='hint';
- const choiceGroup=make('div');choiceGroup.className='actions';choiceGroup.setAttribute('role','group');choiceGroup.setAttribute('aria-label','ช่องทางเข้าสู่ระบบ');
+ const choiceGroup=make('div');choiceGroup.className='pn-owner-provider-choices';choiceGroup.setAttribute('role','group');choiceGroup.setAttribute('aria-label','ช่องทางเข้าสู่ระบบ');
  const socialOptions=[['google','Google'],['facebook','Facebook'],['line','LINE']].map(([id,name])=>{
-  const row=make('div'),button=make('button','ลงชื่อเข้าใช้ด้วย '+name),hint=make('p');
+  const row=make('div'),mark=make('span'),icon=make('img'),button=make('button','ลงชื่อเข้าใช้ด้วย '+name),hint=make('p');
+  row.className='pn-owner-provider-choice';mark.className='pn-owner-provider-mark pn-owner-mark-'+id;mark.setAttribute('aria-hidden','true');
+  icon.alt='';icon.src=new URL('./owner-brand-'+id+'.png',import.meta.url).href;mark.append(icon);
   button.type='button';button.className='btn';button.disabled=true;
   hint.className='hint';hint.id='pn-owner-'+id+'-availability';button.setAttribute('aria-describedby',hint.id);
-  row.append(button,hint);choiceGroup.append(row);return{id,name,button,hint};
+  row.append(button,hint,mark);choiceGroup.append(row);return{id,name,button,hint};
  });
  form.append(label,send);wrap.append(form,signOut,status,choiceGroup);root.append(wrap);
  let disposed=false,serial=0,allowed=false,busy='',available={},capabilityChecked=false,redirectTimer;

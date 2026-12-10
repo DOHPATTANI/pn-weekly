@@ -8,7 +8,7 @@ import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],reports:[],contractRegistry:[],contractors:[],settings:{}}));
 
 const root=await realpath(process.argv[2]);
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://127.0.0.1').pathname;
@@ -146,6 +146,7 @@ try{
    if(lineFixture)providers.push(['custom:line',line]);
    else assert.equal(await line.isEnabled(),false);
    await page.waitForFunction(expectLine=>{const box=document.getElementById('pn-site-owner-box');const choices=[...box.querySelectorAll('[role=group] button')];return choices.length===3&&!choices[0].disabled&&!choices[1].disabled&&(choices[2].disabled!==expectLine);},lineFixture);
+   await page.waitForFunction(()=>{const images=[...document.querySelectorAll('#pn-site-owner-title img,#pn-site-owner-box .pn-owner-provider-mark img')];return images.length===4&&images.every(img=>img.complete&&img.naturalWidth>0);});
    if(evidenceDir)await page.screenshot({path:resolve(evidenceDir,'login-'+(lineFixture?'verified-channel-fixture':'unverified-line-fixture')+'-'+viewport.width+'.png')});
    for(const [provider,button] of providers){
     const tokenExchange=page.waitForResponse(resp=>resp.url().includes('/auth/v1/token')&&resp.request().postDataJSON()?.auth_code===provider+'-non-owner-fixture');
@@ -165,7 +166,7 @@ try{
    await page.goto(url+'/pn-weekly/highways');await openLogin();
    await signOut.waitFor();
    await loginDialog.getByRole('button',{name:'ปิด',exact:true}).click();await loginDialog.waitFor({state:'hidden'});
-   if(viewport.width<500&&await page.locator('#app-sidebar').evaluate(el=>el.classList.contains('open')))await page.locator('#mobile-menu').click();
+   if(viewport.width<500&&await page.locator('#app-sidebar').evaluate(el=>el.classList.contains('open')))await page.locator('#sidebar-toggle').click();
    await page.locator('[data-hw-tab="routes"]').click();
    const list=page.locator('[data-table-owner="highways-routes"]');
    try{await list.getByText('Baseline fixture',{exact:true}).first().waitFor({timeout:10000});}

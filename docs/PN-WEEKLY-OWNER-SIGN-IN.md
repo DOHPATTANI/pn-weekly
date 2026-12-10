@@ -11,3 +11,7 @@
 5. The owner exercises a live sign-in personally in the same browser, using their already verified identity. No account enrollment, manual linkage, change to the owner ID, or provider setup is performed by this release.
 
 The hosted browser staging workflow intercepts all configured-auth requests using disposable fixtures, including a release-certified mock LINE capability. It does not sign into Google, Facebook, or LINE or send real email.
+
+### Logo provenance
+
+The small provider marks are local decorative images, with a separate accessible login label and no third-party CDN call. The Google gradient artwork is unchanged from [Google's official sign-in SDK asset](https://github.com/google/GoogleSignIn-iOS/blob/7cfe862/GoogleSignIn/Sources/Resources/google%403x.png) and is shown on white. The Facebook Blue disk and white mark are from the [Meta brand guide’s primary on-white specimen](https://www.meta.com/brand/resources/facebook/logo/); only the surrounding white presentation canvas was cropped (still over the required clear space). LINE’s unmodified PNG is from the [official LINE Brand Icon pack](https://www.line.me/en/logo) and is displayed at 40 px. The dialog header uses PN Weekly’s existing app icon.
