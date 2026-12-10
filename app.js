@@ -11476,6 +11476,9 @@ function openOwnerHighwayRegistryCsv(){
    // Confirmation result comes from canonical storage; refresh is a distinct operation.
    void loadHighwayRegistry({force:true,silent:true,renderAfter:true}).then(()=>{if(highwayState.error||highwayState.isSyntheticFallback)toast(message+' · กรุณาโหลดทะเบียนล่าสุดอีกครั้ง',true);},()=>toast(message+' · กรุณาโหลดทะเบียนล่าสุดอีกครั้ง',true));
  });
+ const dialog=$('#modal'), listeners=new AbortController();
+ dialog.addEventListener('cancel',e=>{if(dialog.querySelector('#pn-registry-csv')?.getAttribute('aria-busy')==='true')e.preventDefault();},{signal:listeners.signal});
+ dialog.addEventListener('close',()=>listeners.abort(),{once:true,signal:listeners.signal});
  const form=$('#pn-registry-csv'), fileInput=form.elements.file, report=form.querySelector('[data-registry-preview]');
  const verify=form.querySelector('[data-registry-review]'), confirm=form.querySelector('button[type=submit]'), err=form.querySelector('.form-error');
  let review=null;
@@ -11489,7 +11492,7 @@ function openOwnerHighwayRegistryCsv(){
   try{
    if(!pnOwnerRegistryCsvReady()||!navigator.onLine)throw Error('กรุณายืนยันสิทธิ์เจ้าของและเชื่อมต่ออินเทอร์เน็ต');
    const parsed=parseRegistryCsv(await file.text());
-   if(parsed.errors.length||parsed.records.some(row=>row.errors.length)||!parsed.records.length||parsed.records.length>250){
+   if(parsed.errors.length||new Set(parsed.headers.filter(Boolean)).size!==parsed.headers.filter(Boolean).length||parsed.records.some(row=>row.errors.length)||!parsed.records.length||parsed.records.length>250){
     throw Error('ตรวจหัวคอลัมน์ รหัสสายทาง ตอนควบคุม ชื่อตอน และช่วง กม. ไฟล์ต้องมี 1–250 แถวที่ถูกต้อง');
    }
    const proposal=parsed.records.map(({route_code,section_code,section_name,km_start_m,km_end_m,district_code,proclaim_date})=>

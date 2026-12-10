@@ -34,15 +34,15 @@ test('owner-only registry CSV is reviewed then atomic, preserves omitted data, a
  await assert.rejects(()=>review(row('0100','overlap',{km_start_m:1100,km_end_m:1500})),/overlapping_section/);
  const existing=await review(row());assert.equal(existing.rows[0].status,'unchanged');
  const batch=await review(row('0100','Updated'),row('0200','New'),row('0200','New'),
-   row('0201','New route',{route_code:'43'}));
- assert.equal(batch.duplicates,1);assert.deepEqual(batch.rows.map(r=>r.status),['changed','new','new']);
+   row('0201','New route',{route_code:'43'}),row('0202','Same new route',{route_code:'0043'}));
+ assert.equal(batch.duplicates,1);assert.deepEqual(batch.rows.map(r=>r.status),['changed','new','new','new']);
  assert.equal(batch.rows[0].before.section_name,'Existing');
  assert.equal(await audits(),0); // no canonical mutation from review alone
  await as('authenticated',fixtures[1]);await assert.rejects(()=>confirm(batch.review_id),/owner_required/);
  await as('authenticated',fixtures[0]);
  const result=await confirm(batch.review_id);
- assert.deepEqual([result.added,result.changed,result.duplicates,result.routes_added],[2,1,1,1]);
- assert.deepEqual(await confirm(batch.review_id),result);assert.equal(await audits(),4);
+ assert.deepEqual([result.added,result.changed,result.duplicates,result.routes_added],[3,1,1,1]);
+ assert.deepEqual(await confirm(batch.review_id),result);assert.equal(await audits(),5);
  const saved=(await db.query("select section_name, origin_name,amphoe_name,tambon_name,province_name,geometry_revision,is_active,import_batch_id,reference_geom from doh_highway_control_sections where id='s100'")).rows[0];
  assert.deepEqual([saved.section_name,saved.origin_name,saved.amphoe_name,saved.tambon_name,saved.province_name,saved.geometry_revision,saved.is_active,saved.import_batch_id,saved.reference_geom.type],
   ['Updated','Origin','District','Tambon','Province',3,false,batch.review_id,'LineString']);
@@ -52,7 +52,7 @@ test('owner-only registry CSV is reviewed then atomic, preserves omitted data, a
  await db.exec("alter table doh_highway_control_sections add constraint csv_fixture_force_failure check (section_name<>'Forced failure')");
  await as('authenticated',fixtures[0]);
  await assert.rejects(()=>confirm(atomic.review_id),/csv_fixture_force_failure/);
- assert.equal(await audits(),4);
+ assert.equal(await audits(),5);
  assert.equal((await db.query("select count(*)::int n from doh_highway_routes where route_code in ('0044','0045')")).rows[0].n,0);
  await as();
  await db.query("update pn_site_owner_private.registry_csv_review set created_at=now()-interval '30 minutes' where id=$1",[atomic.review_id]);
