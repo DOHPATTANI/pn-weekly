@@ -12,6 +12,13 @@ function once(text,before,after){
  return text.replace(before,()=>after);
 }
 
+function replaceRange(text,start,end,replacement){
+ const from=text.indexOf(start);
+ const to=text.indexOf(end,from+start.length);
+ if(from<0||to<0||text.indexOf(start,from+start.length)!==-1)throw Error('Unexpected PN release range: '+start);
+ return text.slice(0,from)+replacement+text.slice(to);
+}
+
 export function wireOwnerRelease(app,profile){
  if(!['panel','core','bridge'].includes(profile))throw Error('Unknown PN owner release profile');
  const prefix=`import {startPnOwnerRuntime} from './_site-owner/owner-runtime.mjs';
@@ -39,37 +46,45 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
     },
    });
   }catch{
-   ownerHost.textContent='ยังเปิดการยืนยันบัญชีใหม่ไม่ได้ ใช้ช่องทางเดิมได้ตามปกติ';
+   ownerHost.textContent='ยังเปิดการยืนยันบัญชีเจ้าของไม่ได้ กรุณาโหลดหน้าใหม่';
   }
  }
  render();if(navigator.onLine&&outbox.length)`);
  const exports='return {loadP301ExportCloud,loadAssetHistoryCloud,';
  app=once(app,exports,'return {siteOwnerProjectConfig:()=>config()===DEFAULT_CONFIG?DEFAULT_CONFIG:null,loadP301ExportCloud,loadAssetHistoryCloud,');
+
+ // Retire device enrollment, IndexedDB keys, device refresh, and old bearer
+ // links from every owner release bundle. The base/dev bundle remains a fixture
+ // for legacy compatibility tests, not a credential source for this release.
+ app=replaceRange(app,'// Shared representation for PN Weekly device proofs.', '// ==================== 10. MASTER CSV',`async function pnReleaseSaveRegistry(kind,value){
+ if(!pnSiteOwnerReleaseActive())throw Error('กรุณาลงชื่อเข้าใช้บัญชีเจ้าของ');
+ if(!navigator.onLine)throw Error('ยังไม่ได้บันทึกลงฐานข้อมูล กรุณาเชื่อมต่ออินเทอร์เน็ต');
+ return pnSiteOwnerReleaseRuntime.registryRequest(kind,value);
+}
+`);
+ app=replaceRange(app,'const pnOwnerCsvSecret=(()=>{','function pnOwnerCsvPanel(){',`function pnCurrentOwnerToken(){return ${profile==='bridge'?'pnSiteOwnerReleaseActive()':'false'};}
+`);
+ app=replaceRange(app,'async function pnOwnerCsvRequest(action,payload){','function pnPavementDialogs(){',`async function pnOwnerCsvRequest(action,payload){
+ if(!pnCurrentOwnerToken())throw Error('ยังเปิดใช้การบันทึกบัญชีผิวทางและเขตทางไม่ได้');
+ return pnSiteOwnerReleaseRuntime.ledgerRequest(action,payload);
+}
+`);
+ app=replaceRange(app,' const device=PN_OWNER_DEVICE_ENABLED&&!pnDeviceToken()?',' return device+pnOwnerCsvPanel()', '');
+ app=once(app,'return device+pnOwnerCsvPanel()', 'return pnOwnerCsvPanel()');
+ app=replaceRange(app," const pair=$('[data-pn-pair-device]');"," const ownerButton=$('[data-pn-owner-csv]');",'');
+ app=once(app,'!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()||highwayState.isSyntheticFallback','!pnCurrentOwnerToken()||highwayState.isSyntheticFallback');
+ app=once(app,'PN_OWNER_DEVICE_ENABLED&&ctx.canOwnerManageRegistry','ctx.canOwnerEditHighwaySegments&&ctx.canOwnerManageRegistry');
+ app=app.replaceAll('Boolean(pnDeviceToken())','pnSiteOwnerReleaseActive()')
+    .replaceAll('!PN_ROADNET_READ_ONLY||pnDeviceToken()', 'pnSiteOwnerReleaseActive()')
+    .replaceAll('PN_ROADNET_READ_ONLY&&!pnDeviceToken()', '!pnSiteOwnerReleaseActive()')
+    .replaceAll('pnDeviceSaveRegistry(', 'pnReleaseSaveRegistry(');
+ if(/\b(?:PN_OWNER_DEVICE_ENABLED|pnDevice[A-Z]\w*|openPnOwnerDevice)\b|data-pn-pair-device|#pn-import=/u.test(app))
+  throw Error('Unexpected device credential remains in PN owner release');
  if(profile!=='panel'){
-  const seams=[
-   ['function request(name,body){','function request(name,body){\n if(pnSiteOwnerReleaseSelected&&isPnCanonicalOwnerWrite(name))return pnSiteOwnerReleaseRuntime.request(name,body);'],
-   ['async function pnDeviceSaveRegistry(kind,value){','async function pnDeviceSaveRegistry(kind,value){\n if(pnSiteOwnerReleaseSelected){\n  if(!navigator.onLine)throw Error(\'ยังไม่ได้บันทึกลงฐานข้อมูล กรุณาเชื่อมต่ออินเทอร์เน็ต\');\n  return pnSiteOwnerReleaseRuntime.registryRequest(kind,value);\n }'],
-   ['canOwnerEditHighwaySegments:Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:Boolean(pnDeviceToken())',`canOwnerEditHighwaySegments:${profile==='bridge'?'pnSiteOwnerReleaseActive()||':''}Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:pnSiteOwnerReleaseActive()||Boolean(pnDeviceToken())`],
-  ];
-  // Match the new restricted road-manager click guard to the registry render context.
-  const managerOwnerGuard='ownerAuthorized:Boolean(pnDeviceToken()),synthetic:highwayState.isSyntheticFallback';
-  app=once(app,managerOwnerGuard,
-   'ownerAuthorized:pnSiteOwnerReleaseActive()||Boolean(pnDeviceToken()),synthetic:highwayState.isSyntheticFallback');
-  if(profile==='bridge')seams.push(
-   ['async function pnOwnerCsvRequest(action,payload){','async function pnOwnerCsvRequest(action,payload){\n if(pnSiteOwnerReleaseSelected)return pnSiteOwnerReleaseRuntime.ledgerRequest(action,payload);'],
-   ['return pnCurrentOwnerToken()?`<span data-hw-owner-csv-slot','return (pnSiteOwnerReleaseActive()||pnCurrentOwnerToken())?`<span data-hw-owner-csv-slot'],
-   ['pnOwnerCsvSecret:pnCurrentOwnerToken(),getView:', 'pnOwnerCsvSecret:pnSiteOwnerReleaseActive()||pnCurrentOwnerToken(),getView:'],
-   ['const device=PN_OWNER_DEVICE_ENABLED&&!pnDeviceToken()?', 'const device=PN_OWNER_DEVICE_ENABLED&&!pnSiteOwnerReleaseActive()&&!pnDeviceToken()?'],
-   ['if(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()||highwayState.isSyntheticFallback','if((!pnSiteOwnerReleaseActive()&&(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()))||highwayState.isSyntheticFallback']
-  );
-  for(const [before,after] of seams)app=once(app,before,after);
-  const registrySave=/if\(PN_ROADNET_READ_ONLY\)\{(\s*if\(highwayState\.isSyntheticFallback\)throw Error\('ยังไม่เชื่อมต่อทะเบียนจริง'\);\s*await pnDeviceSaveRegistry\()/g;
+  app=once(app,'function request(name,body){','function request(name,body){\n if(pnSiteOwnerReleaseSelected&&isPnCanonicalOwnerWrite(name))return pnSiteOwnerReleaseRuntime.request(name,body);');
+  const registrySave=/if\(PN_ROADNET_READ_ONLY\)\{(\s*if\(highwayState\.isSyntheticFallback\)throw Error\('ยังไม่เชื่อมต่อทะเบียนจริง'\);\s*await pnReleaseSaveRegistry\()/g;
   if([...app.matchAll(registrySave)].length!==3)throw Error('Unexpected PN registry cloud save seams');
   app=app.replace(registrySave,(_,tail)=>'if(PN_ROADNET_READ_ONLY||pnSiteOwnerReleaseSelected){'+tail);
-  if(profile==='bridge')app=app.replaceAll('!pnCurrentOwnerToken()', '(!pnSiteOwnerReleaseActive()&&!pnCurrentOwnerToken())')
-    .replaceAll('pnCurrentOwnerToken()&&!highwayState.isSyntheticFallback','(pnSiteOwnerReleaseActive()||pnCurrentOwnerToken())&&!highwayState.isSyntheticFallback');
-  app=app.replaceAll('!PN_ROADNET_READ_ONLY||pnDeviceToken()', '!PN_ROADNET_READ_ONLY||pnSiteOwnerReleaseActive()||pnDeviceToken()')
-    .replaceAll('PN_ROADNET_READ_ONLY&&!pnDeviceToken()', 'PN_ROADNET_READ_ONLY&&!pnSiteOwnerReleaseActive()&&!pnDeviceToken()');
  }
  return prefix+app;
 }
