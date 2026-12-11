@@ -366,3 +366,10 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   row-gap:6px!important;padding-block:3px!important;
  }
 }
+
+/* Let vertical input continue into the page when the weekly table cannot scroll. */
+@media screen{
+ #app.highways-ui[data-screen="weekly"] .table-scroll:has(>.weekly-table){
+  overscroll-behavior-y:auto;
+ }
+}
