@@ -3437,9 +3437,9 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 /* Compact executive header keeps all routed pages on the same accessible grid. */
 @media screen {
  html body.highways-shell header#executiveHeader.executive-header{
-  --pn-hero-trigger:38px;--pn-hero-inset:14px;
+  --pn-hero-trigger:38px;--pn-hero-inset:12px;--pn-hero-menu-width:36px;--pn-hero-menu-height:36px;--pn-hero-copy-end:62px;
   min-height:0!important;height:auto!important;
-  padding:var(--pn-hero-inset) calc(var(--pn-hero-inset) + var(--pn-hero-trigger) + 8px) var(--pn-hero-inset) var(--pn-hero-inset)!important;
+  padding:var(--pn-hero-inset) var(--pn-hero-copy-end) 14px var(--pn-hero-inset)!important;
  }
  html body.highways-shell header#executiveHeader.executive-header>.executive-copy{
   width:100%!important;max-width:none!important;min-width:0;
@@ -3452,7 +3452,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  html body.highways-shell #executiveHeader .executive-eyebrow #executive-kicker{display:none!important}
  html body.highways-shell #executiveHeader .executive-eyebrow #mobile-menu{
   box-sizing:border-box;display:grid!important;place-items:center;
-  width:var(--pn-hero-trigger)!important;height:var(--pn-hero-trigger)!important;
+  width:var(--pn-hero-menu-width)!important;height:var(--pn-hero-menu-height)!important;
   min-height:0!important;margin:0!important;padding:0!important;
  }
  html body.highways-shell #executiveHeader .executive-copy>#crumb{
@@ -3507,8 +3507,9 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   display:inline-flex;align-items:center;min-width:0;font-size:0!important;
  }
  html body.highways-shell #executiveHeader[data-screen="weekly"] .pn-week-under-reference #report-select{
-  box-sizing:border-box;min-height:32px!important;max-width:100%!important;
-  padding:3px 10px!important;border-radius:12px!important;font-size:12px!important;
+  box-sizing:border-box;min-height:36px!important;min-block-size:36px!important;max-width:100%!important;
+  padding:3px 20px!important;border-radius:15px!important;font-size:12px!important;
+  text-align:center!important;text-align-last:center!important;font-weight:650;
   color:var(--hero-text)!important;background-color:var(--hero-bg)!important;
  }
  html[data-ui-effective-mode="dark"] body.highways-shell #executiveHeader[data-screen="weekly"] .pn-week-under-reference #report-select{
@@ -3547,14 +3548,14 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  html body.highways-shell #notificationPanel .notice-detail{padding:6px 8px;margin:4px 0;font-size:.75rem}
 }
 @media screen and (max-width:600px){
- html body.highways-shell header#executiveHeader.executive-header{--pn-hero-trigger:34px;--pn-hero-inset:9px}
+ html body.highways-shell header#executiveHeader.executive-header{--pn-hero-trigger:34px;--pn-hero-inset:9px;--pn-hero-menu-width:29px;--pn-hero-menu-height:34px;--pn-hero-copy-end:47px}
  html body.highways-shell #executiveHeader .executive-copy{column-gap:6px!important}
  html body.highways-shell #executiveHeader .executive-copy>#crumb{font-size:clamp(13px,4vw,20px)!important}
  html body.highways-shell #executiveHeader #institutional-scope :is(#year,#funding-select){
-  min-width:0!important;width:clamp(60px,19.3vw,86px)!important;max-width:none;padding-inline:4px!important;
+  min-width:0!important;width:clamp(55px,16vw,82px)!important;max-width:none;padding-inline:7px!important;
   font-size:clamp(.61rem,2.45vw,.75rem)!important;
  }
- html body.highways-shell #executiveHeader #institutional-scope #funding-select{width:clamp(65px,19.9vw,92px)!important}
+ html body.highways-shell #executiveHeader #institutional-scope #funding-select{width:clamp(63px,17.3vw,90px)!important}
  html body.highways-shell #executiveHeader #institutional-scope .pn-scope-label{inset-inline:3px;font-size:clamp(.61rem,2.45vw,.75rem)!important}
  html body.highways-shell #notificationPanel:not([hidden]){
   width:min(288px,calc(100vw - 20px))!important;
@@ -3624,5 +3625,12 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  @media (prefers-reduced-motion:reduce){
   html body.highways-shell nav#mobile-bottom-nav.mobile-dock::after,
   html body.highways-shell nav#mobile-bottom-nav.mobile-dock>button>svg{transition:none!important}
+ }
+}
+
+/* The reviewed phone week selector has a taller touch preset than desktop. */
+@media screen and (max-width:600px) and (pointer:coarse){
+ html body.highways-shell #executiveHeader[data-screen="weekly"] .pn-week-under-reference #report-select{
+  min-height:52px!important;min-block-size:52px!important;
  }
 }

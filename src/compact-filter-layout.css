@@ -203,3 +203,25 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   min-height:44px!important;min-block-size:44px!important;
  }
 }
+
+/* Match measured search geometry from the approved three-page reference. */
+@media screen{
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-filter-host.pn-filter-shared{--pn-search-painted:38px;--pn-search-pad:1px}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-filter-host.pn-filter-shared{--pn-search-painted:36px;--pn-search-pad:5px}
+ html body.highways-shell #app.highways-ui[data-screen="projects"] .pn-filter-host.pn-filter-shared{--pn-search-painted:36px;--pn-search-pad:1px}
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"],[data-screen="weekly"],[data-screen="projects"]) .pn-filter-host.pn-filter-shared{
+  padding-block:var(--pn-search-pad)!important;
+ }
+}
+@media screen and (pointer:fine){
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"],[data-screen="weekly"],[data-screen="projects"]) .pn-filter-host.pn-filter-shared>.search-field.pn-filter-search{
+  height:var(--pn-search-painted)!important;block-size:var(--pn-search-painted)!important;
+  min-height:var(--pn-search-painted)!important;min-block-size:var(--pn-search-painted)!important;
+ }
+}
+@media screen and (pointer:coarse){
+ /* Keep the actual 44px input; remove the redundant weekly inset on touch. */
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-filter-host.pn-filter-shared{
+  --pn-search-pad:1px;
+ }
+}
