@@ -3634,3 +3634,37 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   min-height:52px!important;min-block-size:52px!important;
  }
 }
+
+/* Style the real owner panel with the same scoped surface and controls, without changing sign-in. */
+@media screen{
+ html body.highways-shell #pn-site-owner-box{
+  box-sizing:border-box;max-inline-size:calc(100% - 24px);min-inline-size:0;
+  margin-inline:12px;padding:8px 12px;
+  color:var(--text-primary);background:var(--bg-elevated)!important;
+  border:1px solid var(--border);border-radius:16px;
+ }
+ html body.highways-shell #pn-site-owner-box>summary{
+  color:var(--text-primary);min-block-size:32px;padding-block:5px;cursor:pointer;
+ }
+ html body.highways-shell #pn-site-owner-box form:not([hidden]){
+  display:flex;align-items:end;flex-wrap:wrap;gap:6px 10px;
+ }
+ html body.highways-shell #pn-site-owner-box form label{
+  display:grid;flex:1 1 12rem;min-inline-size:0;gap:4px;color:var(--text-secondary);
+ }
+ html body.highways-shell #pn-site-owner-box :is(input,button){
+  box-sizing:border-box;max-inline-size:100%;min-inline-size:0;
+  min-block-size:40px;padding:4px 10px;border-radius:12px;
+  color:var(--text-primary);background:var(--bg-input,var(--bg-elevated));border:1px solid var(--border-control);
+ }
+ html body.highways-shell #pn-site-owner-box form input{
+  inline-size:100%;font-size:16px;
+ }
+ html body.highways-shell #pn-site-owner-box button:not([disabled]):hover{
+  border-color:var(--primary);color:var(--primary);
+ }
+ html body.highways-shell #pn-site-owner-box [role="status"]:empty{display:none}
+}
+@media screen and (pointer:coarse){
+ html body.highways-shell #pn-site-owner-box :is(input,button,summary){min-block-size:44px}
+}
