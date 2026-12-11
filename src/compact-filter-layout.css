@@ -364,3 +364,66 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   border-block-width:0!important;box-shadow:inset 0 0 0 1px var(--border-control,var(--border));
  }
 }
+
+/* Contractor names take priority; keep the original record-review action. */
+#app[data-screen="catalog"] .pn-contractor-identity{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+ gap:6px 12px;min-inline-size:0;
+}
+#app[data-screen="catalog"] .pn-contractor-name{
+ display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-inline-size:0;
+}
+#app[data-screen="catalog"] .pn-contractor-name strong{overflow-wrap:anywhere}
+#app[data-screen="catalog"] :is(.pn-contractor-review:empty,.pn-contractor-review:not(:has(>*))){display:none}
+#app[data-screen="catalog"] .pn-contractor-identity .pill{margin:0;max-inline-size:100%}
+@media(max-width:640px){
+ #app[data-screen="catalog"] .pn-contractor-identity{align-items:flex-start;flex-direction:column;gap:6px}
+}
+
+/* A single swipeable row for mobile catalog categories. Reuse the existing arrows. */
+@media(max-width:600px){
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .catalog-nav{
+  gap:var(--pn-control-gap,8px);min-inline-size:0;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .catalog-tabs{
+  display:flex!important;flex-wrap:nowrap!important;flex:1 1 0;min-inline-size:0;
+  overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;overscroll-behavior-y:auto;
+  margin:0!important;padding:2px 2px 5px!important;border-bottom:0!important;
+  scrollbar-width:thin;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .catalog-tabs button{
+  flex:0 0 auto!important;white-space:nowrap;
+  min-block-size:var(--pn-control-touch-size,44px);
+  border-radius:var(--pn-control-compact-radius,999px)!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .catalog-tabs #depreciation-reference{
+  margin-inline-start:0;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .catalog-arrow{
+  flex:0 0 var(--pn-control-touch-size,44px);
+  min-block-size:var(--pn-control-touch-size,44px);
+  border-radius:var(--pn-control-compact-radius,999px);
+ }
+}
+
+/* The catalog search occupies its own row; related controls share the next row. */
+@media(max-width:600px){
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density{
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  gap:var(--pn-control-gap,8px);padding:6px 10px!important;min-inline-size:0;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>:is(.search-field,#catalog-search,[role="status"]){
+  grid-column:1/-1;inline-size:100%;min-inline-size:0;margin:0!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar:not(.is-selecting){
+  justify-self:start;margin:0!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting{grid-column:1/-1}
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>label:has(>select[data-table-size]){
+  display:flex;align-items:center;gap:5px;justify-self:end;margin-inline-end:40px;
+  min-block-size:var(--pn-control-touch-size,44px);white-space:nowrap;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density :is(button[data-selection-mode],select[data-table-size]){
+  min-block-size:var(--pn-control-touch-size,44px);border-radius:var(--pn-control-compact-radius,999px)!important;
+ }
+}
