@@ -4,9 +4,10 @@ import { createHash } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import * as Import from '../src/highway-import.js';
 import * as Rules from '../src/highway-rules.js';
+import { createPhase1SyntheticFixtures } from './fixtures/roadnet-synthetic.mjs';
 
 const makeContext = () => {
- const fixtures = Rules.createPhase1SyntheticFixtures();
+ const fixtures = createPhase1SyntheticFixtures();
  return {
   routes: fixtures.routes,
   sections: fixtures.sections,
