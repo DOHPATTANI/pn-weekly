@@ -71,6 +71,16 @@ const mountPNCompactFilters=(()=>{
    host.classList.add('pn-filter-host','pn-filter-shared');
    toggle.classList.add('pn-filter-icon');toggle.setAttribute('aria-label','ตัวกรอง');
    moveSearch(host,view==='projects'?'#registry-search':'#search');
+   if(view==='weekly'){
+    const pending=app.querySelector('[data-filter-unconfirmed]');
+    const panel=host.querySelector('#dashboard-tools-panel');
+    const actions=panel?.querySelector('.pn-review-filter-actions');
+    if(pending&&actions&&!panel.contains(pending)){
+     pending.classList.add('pn-weekly-unconfirmed-facet');
+     pending.setAttribute('aria-pressed',String(pending.classList.contains('active')));
+     panel.insertBefore(pending,actions);
+    }
+   }
   }
   if(view==='highways'){
    const host=app.querySelector('.hw-filter-bar');

@@ -154,7 +154,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
 /* Match the reviewed density bar without reducing either control's hit area. */
 @media screen {
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density {
-  padding-block:5px!important;
+  padding-block:0!important;
   row-gap:4px!important;
   min-block-size:0!important;
  }
@@ -162,5 +162,12 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   padding-block:0!important;
   margin-block:0!important;
   min-block-size:0!important;
+ }
+}
+
+@media screen {
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] #dashboard-tools-panel .pn-weekly-unconfirmed-facet{
+  grid-column:1/-1;
+  min-block-size:44px;
  }
 }
