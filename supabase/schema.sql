@@ -6496,5 +6496,5 @@ revoke all on function public.pn2_my_display_profile() from public,anon,authenti
 revoke all on function public.pn2_save_my_display_profile(uuid,text,boolean,text) from public,anon,authenticated,service_role;
 grant execute on function public.pn2_my_display_profile() to authenticated;
 grant execute on function public.pn2_save_my_display_profile(uuid,text,boolean,text) to authenticated;
-notify pgrst,'reload schema';
+notify pgrst, 'reload schema';
 commit;
