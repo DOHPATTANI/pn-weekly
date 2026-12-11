@@ -39,9 +39,52 @@ export function reportLayout(s,r,year){
  return {auto:province,widths:province?pixels.map(w=>100*w/total):[...widths],pixels,total:province?total:1100};
 }
 
-export function reportHTML(s,r,year){const rows=rowsFor(s,r,year),cfg=r.settingsSnapshot||s.settings,layout=reportLayout(s,r,year);return `<table class="main-report ${layout.auto?'auto-report':''} ${layout.custom?'custom-report':''}" ${layout.auto?'style="width:'+Math.ceil(layout.total)+'px;--province-print-font:'+Math.min(12,18000/layout.total)+'px"':''}><colgroup>${layout.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead><tr class="report-title"><th colspan="12">${esc(reportTitle(s,r,year))} (รายสัปดาห์)<br>ระหว่างวันที่ ${fmt(r.start)} – ${fmt(r.end)}</th></tr><tr><th rowspan="2">สัญญาที่<br>ปน.</th><th rowspan="2">งานจ้างเหมา</th><th colspan="3">ระยะเวลาดำเนินการ (วัน)</th><th rowspan="2">ดำเนินการ<br>ไปแล้ว<br>(วัน)</th><th rowspan="2">ผู้รับจ้าง</th><th rowspan="2">ผู้ควบคุมงาน</th><th colspan="3">ผลงานรายสัปดาห์</th><th rowspan="2">หมายเหตุ</th></tr><tr><th>เริ่มต้นสัญญา</th><th>สิ้นสุดสัญญา</th><th>ระยะเวลา<br>ดำเนินการ</th><th>แผนงาน<br>สะสม (%)</th><th>ผลงานราย<br>สัปดาห์ (%)</th><th>ผลงาน<br>สะสม (%)</th></tr></thead><tbody>${rows.map(({p,e})=>`<tr class="${e.payment==='เบิกจ่ายแล้ว'?'paid':e.payment==='รอเบิกจ่าย'?'waiting-payment':complete(e)&&e.payment==='รอส่งมอบงาน'?'waiting-delivery':''}">${reportValues(p,e,r).map((v,i)=>`<td>${esc([8,9,10].includes(i)?Number(v).toFixed(2):v)}</td>`).join('')}</tr>`).join('')}<tr class="summary-container"><td colspan="12"><table class="report-summary"><tr><th colspan="2">สรุปความก้าวหน้างาน ${esc(cfg.organization)}</th></tr>${summaryRows(rows).map(([label,n,c])=>`<tr class="summary-${c}"><td>${label}</td><td>${n}</td></tr>`).join('')}</table></td></tr></tbody></table>`;}
-export function exportFilename(name){const clean=String(name||'export').replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim();const dot=clean.lastIndexOf('.'),base=dot>0?clean.slice(0,dot):clean,ext=dot>0?clean.slice(dot):'';const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).reduce((out,x)=>({...out,[x.type]:x.value}),{});return `${base}_${parts.year}${parts.month}${parts.day}-${parts.hour}${parts.minute}${parts.second}${ext}`;}
-export function download(data,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=exportFilename(name);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+export function reportHTML(s,r,year,options){const rows=rowsFor(s,r,year),cfg=r.settingsSnapshot||s.settings,layout=reportLayout(s,r,year);return `<table class="main-report ${layout.auto?'auto-report':''} ${layout.custom?'custom-report':''}" ${layout.auto?'style="width:'+Math.ceil(layout.total)+'px;--province-print-font:'+Math.min(12,18000/layout.total)+'px"':''}><colgroup>${layout.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead><tr class="report-title"><th colspan="12">${esc(reportTitle(s,r,year,options))} (รายสัปดาห์)<br>ระหว่างวันที่ ${fmt(r.start)} – ${fmt(r.end)}</th></tr><tr><th rowspan="2">สัญญาที่<br>ปน.</th><th rowspan="2">งานจ้างเหมา</th><th colspan="3">ระยะเวลาดำเนินการ (วัน)</th><th rowspan="2">ดำเนินการ<br>ไปแล้ว<br>(วัน)</th><th rowspan="2">ผู้รับจ้าง</th><th rowspan="2">ผู้ควบคุมงาน</th><th colspan="3">ผลงานรายสัปดาห์</th><th rowspan="2">หมายเหตุ</th></tr><tr><th>เริ่มต้นสัญญา</th><th>สิ้นสุดสัญญา</th><th>ระยะเวลา<br>ดำเนินการ</th><th>แผนงาน<br>สะสม (%)</th><th>ผลงานราย<br>สัปดาห์ (%)</th><th>ผลงาน<br>สะสม (%)</th></tr></thead><tbody>${rows.map(({p,e})=>`<tr class="${e.payment==='เบิกจ่ายแล้ว'?'paid':e.payment==='รอเบิกจ่าย'?'waiting-payment':complete(e)&&e.payment==='รอส่งมอบงาน'?'waiting-delivery':''}">${reportValues(p,e,r).map((v,i)=>`<td>${esc([8,9,10].includes(i)?Number(v).toFixed(2):v)}</td>`).join('')}</tr>`).join('')}<tr class="summary-container"><td colspan="12"><table class="report-summary"><tr><th colspan="2">สรุปความก้าวหน้างาน ${esc(cfg.organization)}</th></tr>${summaryRows(rows).map(([label,n,c])=>`<tr class="summary-${c}"><td>${label}</td><td>${n}</td></tr>`).join('')}</table></td></tr></tbody></table>`;}
+const thaiDay = new Intl.DateTimeFormat('th-TH-u-ca-buddhist-nu-latn',{
+ timeZone:'UTC', day:'numeric',month:'long',year:'numeric'
+});
+function isoDate(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+ const date=new Date(value+'T00:00:00Z');
+ return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value?date:null;
+}
+export function weeklyExportStem(report){
+ const begin=isoDate(report?.start),end=isoDate(report?.end);
+ if(!begin||!end||begin>end)throw Error('ไม่พบช่วงวันที่รายงานที่ถูกต้อง');
+ return ['รายงานประจำสัปดาห์ ระหว่างวันที่',thaiDay.format(begin),'ถึงวันที่',thaiDay.format(end)].join(' ');
+}
+export function weeklyImageFilename(report,page,total){
+ if(!Number.isInteger(page)||!Number.isInteger(total)||page<1||page>total)throw Error('หน้ารายงานไม่ถูกต้อง');
+ return weeklyExportStem(report)+(total>1?' หน้า '+page:'')+'.jpg';
+}
+
+export function datasetExportStem(label,rows=[]){
+ const readCode=(row,keys)=>String(keys.map(key=>row?.[key]).find(value=>value!=null&&value!=='')??'').trim();
+ const codes=rows.map(row=>[readCode(row,['routeNumber','routeCode','route_code','route_number']),readCode(row,['controlSection','sectionCode','section_code','control_section'])]);
+ let scope='';
+ const route=codes[0]?.[0],section=codes[0]?.[1];
+ if(route&&codes.every(c=>c[0]===route)){
+  scope=' ทางหลวงหมายเลข '+(route.replace(/^0+(?=\d)/,''));
+  if(section&&codes.every(c=>c[1]===section))scope+=' ตอนควบคุม '+section;
+ }
+ return label+scope;
+}
+export function p301PdfStem(records,{allYears=false}={}){
+ const contracts=[...new Set(records.map(row=>String(row?.contractNo??'').trim()).filter(Boolean))];
+ const label='ทะเบียนคุมทรัพย์สิน';
+ if(!contracts.length)return allYears?label+' ทุกปี':label;
+ const candidate=exportFilename(label+' '+contracts.join(', '),{timestamp:false});
+ return candidate.length<=150?candidate:label+' '+contracts.length+' สัญญา'+(allYears?' ทุกปี':'');
+}
+export function printWeeklyReport(target,report){
+ const doc=target.document,previous=doc.title,name=weeklyExportStem(report);
+ const restore=()=>{if(doc.title===name)doc.title=previous;};
+ target.addEventListener('afterprint',restore,{once:true});
+ doc.title=name;
+ try{target.print();}catch(error){target.removeEventListener('afterprint',restore);restore();throw error;}
+}
+export function exportFilename(name,{timestamp=true,now=new Date()}={}){const clean=String(name||'export').replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim();if(!timestamp)return clean;const dot=clean.lastIndexOf('.'),base=dot>0?clean.slice(0,dot):clean,ext=dot>0?clean.slice(dot):'';const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(now).reduce((out,x)=>({...out,[x.type]:x.value}),{});return `${base}_${parts.year}${parts.month}${parts.day}-${parts.hour}${parts.minute}${parts.second}${ext}`;}
+export function download(data,name,type,options){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=exportFilename(name,options);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 // OOXML workbook, stored ZIP entries; no network or runtime dependency required.
 const colName=i=>{let out='';for(i++;i>0;i=Math.floor((i-1)/26))out=String.fromCharCode(65+(i-1)%26)+out;return out;};
 const enc=new TextEncoder();const crcTable=Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
