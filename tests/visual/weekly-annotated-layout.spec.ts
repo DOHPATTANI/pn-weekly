@@ -331,6 +331,22 @@ test('overview completion and cumulative comparison use the scoped report in bot
  await expect(page.locator('.pn-overview-panel').first()).toBeVisible();
  await expect(page.locator('.pn-overview-ring-center b')).toHaveText('100%');
  await expect(page.locator('.pn-overview-ring svg circle')).toHaveCount(3);
+ const ring = page.locator('.pn-overview-ring');
+ await ring.scrollIntoViewIfNeeded();
+ const rect = await ring.boundingBox();
+ expect(rect).not.toBeNull();
+ const point={x:rect!.x+rect!.width/2,y:rect!.y+rect!.height*11/120};
+ const tip=page.getByRole('tooltip');
+ if(info.project.name==='desktop-reference'){
+  await page.mouse.move(point.x,point.y);
+ }else{
+  await page.touchscreen.tap(point.x,point.y);
+ }
+ await expect(tip).toHaveText('แล้วเสร็จ 100%');
+ await expect(tip).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(tip).toBeHidden();
+
  await expect(page.getByRole('heading',{name:'ผลงานจริงเทียบแผนสะสม'})).toBeVisible();
  const mode = await page.locator('html').getAttribute('data-ui-effective-mode');
  await expect(page.locator('.pn-overview-ring-center b')).toHaveCSS('color', mode==='light'?'rgb(0, 0, 0)':'rgb(255, 255, 255)');
