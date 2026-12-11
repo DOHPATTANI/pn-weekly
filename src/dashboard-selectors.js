@@ -14,12 +14,13 @@ export const DASHBOARD_VIEW_CONFIG=Object.freeze({pageSize:8,recentPageSize:2,pe
  */
 export function selectWeeklyReferenceMetrics(rows=[]){
  const count=rows.length,average=key=>count?rows.reduce((sum,x)=>sum+(Number(x.e?.[key])||0),0)/count:0;
+ const avgWeekly=average('weekly'),avgActual=average('actual'),avgPlan=average('plan');
  const confirmed=rows.filter(x=>x.e?.confirmed).length,paid=rows.filter(x=>x.e?.payment==='เบิกจ่ายแล้ว').length;
  return [
-  {tone:'green',label:'ผลงานเฉลี่ยสัปดาห์นี้',value:(average('weekly')>=0?'+':'')+average('weekly').toFixed(2)+'%',detail:'จากผลงานรายสัปดาห์ของสัญญาในรอบนี้'},
-  {tone:'blue',label:'ผลงานสะสมจริง',value:average('actual').toFixed(2)+'%',detail:'เป้าหมายแผนสะสม '+average('plan').toFixed(2)+'%'},
-  {tone:'amber',label:'ตรวจยืนยันความถูกต้อง',value:confirmed+' / '+count,detail:'เหลืออีก '+(count-confirmed)+' งานรอตรวจยืนยัน'},
-  {tone:'violet',label:'การเบิกจ่ายงวดงาน',value:paid+' สัญญา',detail:'เบิกจ่ายแล้วตามรายงานรอบนี้'}
+  {tone:'green',label:'ผลงานเฉลี่ยสัปดาห์นี้',value:(avgWeekly>=0?'+':'')+avgWeekly.toFixed(2)+'%',detail:'จากผลงานรายสัปดาห์ของสัญญาในรอบนี้'},
+  {tone:avgActual>=avgPlan?'blue':'amber',label:'ผลงานสะสมจริง',value:avgActual.toFixed(2)+'%',detail:'เป้าหมายแผนสะสม '+avgPlan.toFixed(2)+'%',progress:avgActual,target:avgPlan},
+  {tone:'amber',label:'ตรวจยืนยันความถูกต้อง',value:confirmed+' / '+count,detail:'เหลืออีก '+(count-confirmed)+' งานรอตรวจยืนยัน',progress:count?confirmed/count*100:0},
+  {tone:'violet',label:'การเบิกจ่ายงวดงาน',value:paid+' สัญญา',detail:'เบิกจ่ายแล้วตามรายงานรอบนี้',progress:count?paid/count*100:0}
  ];
 }
 /** Project registry summary cards using canonical finance/progress/expiry owners.
@@ -29,11 +30,13 @@ export function selectWeeklyReferenceMetrics(rows=[]){
 export function selectRegistryReferenceMetrics(state,records=[]){
  const finance=financialSummary(records),finished=records.filter(r=>registryCurrent(state,r).physicalComplete||registryCurrent(state,r).currentPayment==='เบิกจ่ายแล้ว').length;
  const extended=records.filter(r=>(r.extensions||[]).some(x=>x.approved!==false&&Number(x.days)>0)).length;
+ const expiredCount=records.filter(r=>registryExpired(state,r)).length;
+ const disburseRatio=finance.contractValue>0?Math.min(100,finance.actualCost/finance.contractValue*100):0;
  return [
-  {tone:'forest',label:'วงเงินสัญญารวมทั้งหมด',value:(finance.contractValue/1000000).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+' ลบ.',detail:records.length+' สัญญาในขอบเขตที่เลือก'},
-  {tone:'green',label:'สัญญาที่แล้วเสร็จ / ส่งมอบ',value:finished+' สัญญา',detail:'คิดเป็น '+(records.length?finished/records.length*100:0).toFixed(1)+'% ของสัญญาทั้งหมด'},
-  {tone:'amber',label:'สัญญาที่ได้รับอนุมัติขยายเวลา',value:extended+' สัญญา',detail:'ตามบันทึกการขยายอายุสัญญา'},
-  {tone:'red',label:'สัญญาที่เลยกำหนดสิ้นสุด',value:records.filter(r=>registryExpired(state,r)).length+' สัญญา',detail:'ยังไม่แล้วเสร็จและยังไม่เบิกจ่ายครบ'}
+  {tone:'blue',label:'วงเงินสัญญารวมทั้งหมด',value:(finance.contractValue/1000000).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+' ลบ.',detail:records.length+' สัญญาในขอบเขตที่เลือก',ratio:disburseRatio},
+  {tone:'green',label:'สัญญาที่แล้วเสร็จ / ส่งมอบ',value:finished+' สัญญา',detail:'คิดเป็น '+(records.length?finished/records.length*100:0).toFixed(0)+'% ของสัญญาทั้งหมด',ratio:records.length?finished/records.length*100:0},
+  {tone:'amber',label:'สัญญาที่ได้รับอนุมัติขยายเวลา',value:extended+' สัญญา',detail:'ตามบันทึกการขยายอายุสัญญา',ratio:records.length?extended/records.length*100:0},
+  {tone:'red',label:'สัญญาที่เลยกำหนดสิ้นสุด',value:expiredCount+' สัญญา',detail:'ยังไม่แล้วเสร็จและยังไม่เบิกจ่ายครบ',ratio:records.length?expiredCount/records.length*100:0}
  ];
 }
 /** Map real highway segments to non-overlapping year lanes on a shared distance axis.
@@ -65,12 +68,9 @@ export function dashboardLayoutPreset(name='operational'){
  * @param {Array} workCodes Loaded work-code masters.
  * @returns {Array} Matching projections; never mutates data or accesses DOM.
  */
-export function filterDashboardRows(rows=[],filters={},registry=[],date=today(),workCodes=[]){
- const byId=new Map();for(const r of registry){byId.set(r.id,r);if(r.projectId)byId.set(r.projectId,r);}
- const codeById=new Map(workCodes.map(code=>[code.id,code]));
- const needle=String(filters.query||'').trim().toLocaleLowerCase('th');
- return rows.filter(row=>{const p=row.p||{},e=row.e||{},r=byId.get(p.registryId)||byId.get(p.id)||{},segments=r.segments||[],type=p.workTypeId||r.workTypeId||'';
- return (!filters.route||segments.some(s=>s.routeNumber===filters.route))&&(!filters.supervisor||p.supervisor===filters.supervisor)&&(!filters.category||(filters.category==='__none__'?!type:type===filters.category))&&(!filters.budget||r.budgetAccount===filters.budget)&&(!filters.status||filters.status==='all'||deriveContractStage(row,date)===filters.status)&&(!needle||[p.contract,p.title,p.contractor,p.supervisor,r.budgetAccount,r.workCodeId,codeById.get(r.workCodeId)?.code,codeById.get(r.workCodeId)?.name,...segments.flatMap(s=>[s.routeNumber,s.controlSection,s.sectionName])].join(' ').toLocaleLowerCase('th').includes(needle));});
+export function filterDashboardRows(rows=[],filters={},registry=[],date=today(),workCodes=[],masters={}){
+ const index=createContractFilterIndex({registry,workCodes,supervisors:masters.supervisors,contractors:masters.contractors,stage:row=>deriveContractStage(row,date)});
+ return rows.filter(row=>index.matches(row,filters));
 }
 /** Derive one display stage from a report projection without changing its entry.
  * @param {{p:object,e:object}} row Report snapshot and entry.
@@ -118,12 +118,12 @@ export function computeKpiMetrics(rows=[],registry=[]){const ids=new Set(rows.ma
  */
 export function selectDashboardViewModel({state,rows=[],filters={},pendingQuery='',pendingMode='all',year,funding,asOfDate=today()}){
  const registry=state.contractRegistry||[];
- rows=filterDashboardRows(rows,filters,registry,asOfDate,state.workCodes||[]);
+ rows=filterDashboardRows(rows,filters,registry,asOfDate,state.workCodes||[],state);
  const scopedRegistry=registry.filter(r=>!r.deletedAt&&(r.funding||'DOH')===funding&&r.year===year);
  const average=(items,key)=>items.length?items.reduce((sum,row)=>sum+Number(row.e?.[key]||0),0)/items.length:0;
  const actual=average(rows,'actual'),plan=average(rows,'plan');
  const history=(state.reports||[]).filter(r=>reportMatchesScope(state,r,year,funding)&&Object.keys(r.entries||{}).length).sort((a,b)=>(b.end||b.reference||'').localeCompare(a.end||a.reference||'')).slice(0,6).reverse().map(report=>{
-  const reportRows=filterDashboardRows(rowsFor({...state,activeFunding:funding},report,year),filters,registry,asOfDate,state.workCodes||[]);
+  const reportRows=filterDashboardRows(rowsFor({...state,activeFunding:funding},report,year),filters,registry,report.reference||report.end||asOfDate,state.workCodes||[],state);
   return {report,rows:reportRows,actual:average(reportRows,'actual'),plan:average(reportRows,'plan'),pendingCount:selectPendingActionRows(reportRows,report.end||asOfDate).length,entryCount:Object.keys(report.entries||{}).length};
  });
  const previous=history.length>1?history[history.length-2]:null;
@@ -143,5 +143,98 @@ export function selectDashboardViewModel({state,rows=[],filters={},pendingQuery=
  const pendingCounts={all:pendingAll.length,incomplete:pendingAll.filter(item=>!complete(item.e)).length,expired:pendingAll.filter(item=>item.stage==='expired').length,followup:pendingAll.filter(item=>['deliver','pay'].includes(item.stage)).length};
  const needle=String(pendingQuery||'').trim().toLocaleLowerCase('th');
  const pendingProjectRows=pendingAll.filter(item=>(pendingMode==='all'||pendingMode==='incomplete'&&!complete(item.e)||pendingMode==='expired'&&item.stage==='expired'||pendingMode==='followup'&&['deliver','pay'].includes(item.stage))&&(!needle||[item.p.contract,item.p.title,item.p.contractor].join(' ').toLocaleLowerCase('th').includes(needle))).map(item=>projectById.get(item.p.id)).filter(Boolean);
- return {routeOptions:[...new Set(scopedRegistry.flatMap(record=>(record.segments||[]).map(segment=>segment.routeNumber)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th',{numeric:true})),supervisorOptions:[...new Set(rows.map(item=>item.p.supervisor).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th')),rows,pendingCounts,pendingProjectRows,incompleteCount:rows.filter(item=>!complete(item.e)).length,actual,plan,overallDiff:actual-plan,done:rows.filter(({e})=>complete(e)).length,metrics,finance,disbursedMB:finance.actualCost/1000000,disbursedPct:finance.percent===null?null:+finance.percent.toFixed(1),diffActual,delayedDiff,history,attention,statusDistribution:computeStatusDistribution(rows,asOfDate),pendingRows:selectPendingActionRows(rows,asOfDate),budgetGroups:aggregateProgressByBudgetAccount(rows,registry),workTypes,projectRows};
+ return {routeOptions:[...new Set(scopedRegistry.flatMap(record=>(record.segments||[]).map(segment=>segment.routeNumber)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th',{numeric:true})),supervisorOptions:[...new Set(rows.map(item=>item.p.supervisor).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th')),rows,pendingCounts,pendingProjectRows,incompleteCount:rows.filter(item=>!complete(item.e)).length,actual,plan,overallDiff:actual-plan,done:rows.filter(({e})=>complete(e)).length,metrics,finance,budgetSummary:selectScopeBudgetSummary(state,scopedRegistry,rows),disbursedMB:finance.actualCost/1000000,disbursedPct:finance.percent===null?null:+finance.percent.toFixed(1),diffActual,delayedDiff,history,attention,statusDistribution:computeStatusDistribution(rows,asOfDate),pendingRows:selectPendingActionRows(rows,asOfDate),budgetGroups:aggregateProgressByBudgetAccount(rows,registry),workTypes,projectRows};
 }
+const formatMillionsTH=amount=>(Number(amount||0)/1000000).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+' ลบ.';
+/** Summarize contract value and disbursement from live registry and report rows. No mock values.
+ * @param {object} state Live workspace. @param {Array} records Scoped registry records. @param {Array} rows Report rows.
+ * @returns {object} Display-ready budget totals and ratios.
+ */
+export function selectScopeBudgetSummary(state,records=[],rows=[]){
+ const finance=financialSummary(records),totalValue=Number(finance.contractValue||0),actualCost=Number(finance.actualCost||0);
+ const remaining=Math.max(0,totalValue-actualCost),disbursePct=totalValue>0?+(actualCost/totalValue*100).toFixed(1):null;
+ const count=rows.length,avgActual=count?rows.reduce((sum,x)=>sum+(Number(x.e?.actual)||0),0)/count:0,avgPlan=count?rows.reduce((sum,x)=>sum+(Number(x.e?.plan)||0),0)/count:0;
+ const completed=records.filter(r=>registryCurrent(state,r).physicalComplete||registryCurrent(state,r).currentPayment==='เบิกจ่ายแล้ว').length;
+ const expiredCount=records.filter(r=>registryExpired(state,r)).length;
+ return {contractCount:records.length,known:finance.known,totalValue,actualCost,remaining,disbursePct,disbursedMB:formatMillionsTH(actualCost),totalValueMB:formatMillionsTH(totalValue),remainingMB:formatMillionsTH(remaining),avgActual,avgPlan,completed,expiredCount,percentCompleted:records.length?+(completed/records.length*100).toFixed(1):0};
+}
+/** Project P.3-01 asset value and readiness cards from live registry records. No writes.
+ * @param {Array} items Evaluated P.3-01 records `{r,data}`.
+ * @returns {Array<object>} 4 executive KPI cards with live values and ratios.
+ */
+export function selectP301ReferenceMetrics(items=[]){
+ const total=items.length;
+ const readyCount=items.filter(x=>p301WorkflowStatus(x.data)==='ready').length;
+ const doneCount=items.filter(x=>p301WorkflowStatus(x.data)==='done').length;
+ const pendingCount=items.filter(x=>p301WorkflowStatus(x.data)==='pending').length;
+ const exemptCount=items.filter(x=>p301WorkflowStatus(x.data)==='exempt').length;
+ return [
+  {filterKey:'ready',tone:'blue',label:'พร้อมจัดทำ',value:String(readyCount),detail:'สัญญาพร้อมพิมพ์ พ.3-01',ratio:total?readyCount/total*100:0},
+  {filterKey:'done',tone:'green',label:'จัดทำแล้ว',value:String(doneCount),detail:'ยืนยันทะเบียนทรัพย์สินแล้ว',ratio:total?doneCount/total*100:0},
+  {filterKey:'pending',tone:'amber',label:'รอคิดค่าเสื่อม',value:String(pendingCount),detail:'รอวันตรวจรับหรือยอดเบิกจ่าย',ratio:total?pendingCount/total*100:0},
+  {filterKey:'exempt',tone:'slate',label:'รับรู้เป็นค่าใช้จ่าย',value:String(exemptCount),detail:'งานบำรุง/ซ่อมที่ไม่คิดค่าเสื่อม',ratio:total?exemptCount/total*100:0}
+ ];
+}
+/** Project Highway Asset History KPI cards from live filtered asset rows. No writes.
+ * @param {Array} rows Filtered asset history rows. @param {object|null} payload Loaded route catalog payload.
+ * @returns {Array<object>} 4 summary cards grounded in actual road-segment records.
+ */
+export function selectAssetHistoryReferenceMetrics(rows=[],payload=null){
+ const total=rows.length,totalKm=rows.reduce((sum,r)=>sum+(Number.isFinite(r.distanceKm)?r.distanceKm:0),0);
+ const totalValue=rows.reduce((sum,r)=>sum+(Number.isFinite(r.amount)?r.amount:0),0);
+ const yearsCount=new Set(rows.map(r=>r.year).filter(Boolean)).size;
+ return [
+  {tone:'forest',label:'ประวัติงานบนสายทาง',value:total+' สัญญา',detail:payload?.asset?'ทล. '+payload.asset.routeNumber+' ตอน '+payload.asset.controlSection:'เลือกสายทางเพื่อดูรายละเอียด',ratio:total?100:0},
+  {tone:'green',label:'ระยะทางซ่อมบำรุงรวม',value:totalKm.toLocaleString('th-TH',{maximumFractionDigits:2})+' กม.',detail:'คำนวณจากช่วง กม. ที่บันทึกครบถ้วน',ratio:rows.some(r=>r.distanceKm>0)?100:0},
+  {tone:'blue',label:'งบประมาณตามประวัติสายทาง',value:formatMillionsTH(totalValue),detail:'รวมจากยอดเบิกจ่าย / วงเงินสัญญาจริง',ratio:totalValue>0?100:0},
+  {tone:'amber',label:'ความครอบคลุมรายปีงบฯ',value:yearsCount+' ปีงบ',detail:payload?.unlinkedContracts?'ยังมี '+payload.unlinkedContracts+' สัญญายังไม่ผูกตอน':'เชื่อมตอนควบคุมครบถ้วน',ratio:yearsCount?Math.min(100,yearsCount*20):0}
+ ];
+}
+/** Project Report Archive KPI cards from live weekly reports in scope. No writes.
+ * @param {Array} reports Scoped reports list.
+ * @returns {Array<object>} 4 archive summary cards.
+ */
+export function selectReportsReferenceMetrics(reports=[]){
+ const realReports=reports.filter(r=>r.id!=='EMPTY'),total=realReports.length;
+ const locked=realReports.filter(r=>r.locked).length,drafts=total-locked,amended=realReports.filter(r=>r.modifiedAt).length;
+ return [
+  {tone:'forest',label:'สัปดาห์รายงานทั้งหมด',value:total+' รอบ',detail:'เฉพาะกลุ่มงบและปีงบประมาณที่เลือก',ratio:total?100:0},
+  {tone:'green',label:'ปิดและเก็บเข้าคลังแล้ว',value:locked+' รอบ',detail:'ล็อกข้อมูลอ้างอิงรายงานราชการ',ratio:total?locked/total*100:0},
+  {tone:'amber',label:'ฉบับร่างกำลังอัปเดต',value:drafts+' รอบ',detail:'แก้ไขและตรวจยืนยันก่อนเก็บเข้าคลัง',ratio:total?drafts/total*100:0},
+  {tone:'blue',label:'รอบที่มีแก้ไขย้อนหลัง',value:amended+' รอบ',detail:'บันทึกประวัติผู้แก้ไขและเหตุผลครบถ้วน',ratio:total?amended/total*100:0}
+ ];
+}
+/** Project Master Data & Management KPI cards from live state and highway registry. No writes.
+ * @param {object} [state] Live workspace.
+ * @param {object|null} [registryData] Highway registry `{ routes, sections }`; falls back to `state.settings?.roadSections` only when null/omitted.
+ * @returns {Array<object>} 4 catalog summary cards.
+ */
+export function selectCatalogReferenceMetrics(state={},registryData=null){
+ const contractors=(state.contractors||[]).filter(x=>!x.deletedAt).length;
+ const supervisors=(state.supervisors||[]).filter(x=>!x.deletedAt).length;
+ const hasRegistry=registryData!==null&&registryData!==undefined;
+ const inactiveRouteIds=hasRegistry&&Array.isArray(registryData.routes)?new Set(registryData.routes.filter(r=>r&&(r.isActive??r.is_active??true)===false).map(r=>String(r.id??''))):new Set();
+ const roads=hasRegistry?(Array.isArray(registryData.sections)?registryData.sections.filter(s=>s&&(s.isActive??s.is_active??true)!==false&&!inactiveRouteIds.has(String(s.routeId??s.route_id??''))).length:0):(state.settings?.roadSections||[]).length;
+ const workCodes=(state.workCodes||[]).filter(x=>!x.deletedAt).length;
+ const budgets=(state.budgetAccounts||[]).filter(x=>!x.deletedAt).length;
+ return [
+  {tone:'forest',label:'ผู้รับจ้างในระบบ',value:contractors+' ราย',detail:'เชื่อมโยงกับรหัสหลัก 6 หลักอัตโนมัติ',ratio:contractors?100:0},
+  {tone:'green',label:'บุคลากรผู้ควบคุม/ตรวจรับ',value:supervisors+' คน',detail:'พร้อมระบุตำแหน่งและบทบาทใน ก-4',ratio:supervisors?100:0},
+  {tone:'blue',label:'ตอนควบคุมทางหลวง',value:roads+' ตอน',detail:'ใช้เชื่อมโยงประวัติทรัพย์สินสายทาง',ratio:roads?100:0},
+  {tone:'amber',label:'รหัสงานและบัญชีงบ',value:workCodes+' / '+budgets,detail:'รหัสงานมาตรฐาน / บัญชีงบประมาณ',ratio:workCodes?100:0}
+ ];
+}
+/** Project Data Quality & Audit summary metrics from live counts. No writes.
+ * @param {object} counts Counts derived from live quality/audit collections.
+ * @returns {Array<object>} 4 summary cards.
+ */
+export function selectManagementReferenceMetrics({openIssues=0,reviewedIssues=0,importCount=0,auditCount=0}={}){
+ const totalIssues=openIssues+reviewedIssues,resolvedPct=totalIssues?reviewedIssues/totalIssues*100:100;
+ return [
+  {tone:'amber',label:'ประเด็นรอตรวจสอบ',value:openIssues+' รายการ',detail:'รายการที่ควรตรวจแก้ในทะเบียนสัญญา',ratio:totalIssues?openIssues/totalIssues*100:0},
+  {tone:'green',label:'ตรวจสอบแล้ว / ผ่าน',value:reviewedIssues+' รายการ',detail:'บันทึกการตรวจยืนยันความถูกต้องแล้ว',ratio:resolvedPct},
+  {tone:'blue',label:'ประวัตินำเข้าและแก้ไข',value:importCount+' ครั้ง',detail:'ติดตามความเปลี่ยนแปลงรายฟิลด์ได้ครบ',ratio:importCount?100:0},
+  {tone:'forest',label:'กิจกรรมในระบบล่าสุด',value:auditCount+' รายการ',detail:'Audit Trail พร้อมเวลาอ้างอิงประเทศไทย',ratio:auditCount?100:0}
+ ];
+}
+

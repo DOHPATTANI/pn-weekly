@@ -35,3 +35,41 @@ test('date and workspace guards reject malformed data before replacement',()=>{
  assert(A.isValidISODate('2028-02-29'));assert.throws(()=>A.validateLoadedWorkspace({loadedScope:{}}),/โครงสร้าง/);assert.throws(()=>A.validateBackup(null),/รูปแบบ/);
  assert.throws(()=>A.validateFinancialAmounts({contractValue:100,actualCost:101}),/ไม่เกิน/);assert.throws(()=>A.validateFinancialAmounts({actualCost:-1}),/ไม่ติดลบ/);assert.doesNotThrow(()=>A.validateFinancialAmounts({contractValue:100,actualCost:100}));assert.doesNotThrow(()=>A.validateFinancialAmounts({contractValue:'',actualCost:''}));
 });
+test('clean path router resolves GitHub Pages subpath and root paths deterministically',()=>{
+ assert.equal(A.detectBasePath('/pn-weekly/dashboard'),'/pn-weekly');
+ assert.equal(A.detectBasePath('/weekly'), '');
+ assert.equal(A.viewToPath('assetHistory','/pn-weekly'),'/pn-weekly/asset-history');
+ assert.equal(A.viewToPath('projects',''),'/projects');
+ assert.equal(A.pathToView('/pn-weekly/p301','/pn-weekly'),'p301');
+ assert.equal(A.pathToView('/pn-weekly/asset-history/','/pn-weekly'),'assetHistory');
+ assert.equal(A.pathToView('/unknown-route',''),'dashboard');
+});
+test('extended live-data selectors summarize budgets and sub-pages without mutation',()=>{
+ const state={contractors:[{id:'c1'}],supervisors:[{id:'s1'}],workCodes:[{id:'wc1'}],budgetAccounts:[{id:'b1'}],settings:{roadSections:[{routeNumber:'42',controlSection:'0100'}]},reports:[],contractRegistry:[]};
+ const records=[{id:'r1',projectId:'p1',year:2569,funding:'DOH',contractValue:5000000,actualCost:3000000,payment:'เบิกจ่ายแล้ว',finalPaymentDate:'2026-08-01'},{id:'r2',projectId:'p2',year:2569,funding:'DOH',contractValue:5000000,actualCost:1000000}];
+ const budget=A.selectScopeBudgetSummary(state,records,[row('p1',100,'เบิกจ่ายแล้ว'),row('p2',40)]);
+ assert.equal(budget.totalValue,10000000);assert.equal(budget.actualCost,4000000);assert.equal(budget.remaining,6000000);assert.equal(budget.disbursePct,40);assert.equal(budget.completed,1);
+ assert.equal(A.selectReportsReferenceMetrics([{id:'r1',locked:true},{id:'r2',locked:false,modifiedAt:'2026-09-01'}])[1].value,'1 รอบ');
+ assert.equal(A.selectCatalogReferenceMetrics(state)[0].value,'1 ราย');
+ assert.equal(A.selectManagementReferenceMetrics({openIssues:3,reviewedIssues:7,importCount:2,auditCount:9})[1].value,'7 รายการ');
+});
+test('DOH surface ledger helpers parse KM, preserve saved ledgers immutably, and parse RoadNet CSV',()=>{
+ assert.equal(A.parseKmText('14+220'),14.22);
+ assert.equal(A.fmtKmPlus(14.22),'14+220');
+ assert.equal(A.inferSegmentDirectionSide([{direction:'LT'}]),'ซ้ายทาง');
+ assert.equal(A.inferSegmentDirectionSide([{direction:'RT'}]),'ขวาทาง');
+ assert.equal(A.inferSegmentDirectionSide([{direction:'LT+RT'}]),'ทั้งสองฝั่ง');
+ const key=A.highwayLedgerKey('42','0100');
+ const state={settings:{surfaceLedgers:{[key]:[{startStr:'0+000',endStr:'1+500',startKm:0,endKm:1.5,length:1.5,leftLanes:2,rightLanes:2,leftLaneSurfaces:['AC.','Conc.'],rightLaneSurfaces:['AC.','DST.'],medianType:'เกาะกลางแบบร่อง',roadClass:'ทางหลัก'}]}}};
+ const snapshot=structuredClone(state);
+ const resolved=A.resolveAssetSurfaceSegments(state,{routeNumber:'42',controlSection:'0100'},[]);
+ assert.equal(resolved.length,1);assert.equal(resolved[0].medianType,'เกาะกลางแบบร่อง');assert.deepEqual(resolved[0].leftLaneSurfaces,['AC.','Conc.']);
+ const fallback=A.resolveAssetSurfaceSegments({settings:{}},{routeNumber:'43',controlSection:'0200',sectionName:'ทดสอบ'},[{title:'งานคอนกรีต',segments:[{kmStart:'5+000',kmEnd:'7+250'}]}]);
+ assert.equal(fallback[0].startKm,5);assert.equal(fallback[0].endKm,7.25);assert.equal(fallback[0].surface,'Conc.');
+ assert.deepEqual(state,snapshot);
+ const csv='\uFEFFหมายเลขทางหลวง,ตอนควบคุม,ชื่อตอน,เริ่ม,สิ้นสุด,ระยะทาง (กม.),ช่อง,ช่องซ้าย,ช่องขวา,ประเภทฉนวนกั้นกลาง,ความกว้างฉนวนกั้นกลาง,ประเภททาง,ลักษณะทาง,ผิว,ตำบล,อำเภอ\n409,0100,นาเกตุ,0+000,2+500,2.500,4,2,2,เกาะกลางแบบร่อง,4.0,ทางหลัก,ลาดยาง,AC.,นาเกตุ,โคกโพธิ์';
+ const parsed=A.parseRoadNetCSV(csv);
+ assert.equal(parsed.routeNumber,'409');assert.equal(parsed.controlSection,'0100');assert.equal(parsed.segments.length,1);assert.equal(parsed.segments[0].medianType,'เกาะกลางแบบร่อง');assert.equal(parsed.segments[0].leftLanes,2);
+ assert.throws(()=>A.parseRoadNetCSV('bad,header\n1,2'),/ไม่พบคอลัมน์/);
+});
+

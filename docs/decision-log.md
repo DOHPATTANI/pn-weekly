@@ -1,5 +1,158 @@
 # Decision log
 
+## 2026-12-10 — Executive paper preview remains readable on narrow screens
+
+- Preserve the renderer’s default 1100px executive paper width inside a labeled, focusable screen-only pan region instead of compressing twelve columns into the mobile viewport. Existing custom or automatically sized reports keep their width. The printable table, PDF/Excel/JPG renderer and data lifecycle remain unchanged.
+- Browser QA inspects the real fixture renderer at 320/375/768px, checks that only the paper area overflows, uses Arrow Right to pan, and records screenshots. Live release requires separately verified web deployment.
+
+## 2026-12-10 — Separate report preview from weekly work
+
+- Live UX audit: the archive's “ดูรายงาน” redirected to weekly work. The archive now directly previews the exact stored week and gives weekly work its own labeled button. The preview uses existing scoped reads and skips automatic membership writes; official PDF/XLSX renderers and normal weekly synchronization are unchanged.
+- Contract registry: provide a visible view action in the always-visible contract number cell on both pointer and touch. Existing edit/delete handlers remain in management mode and the contract dossier; no change to write authorization.
+- Regression coverage: isolated browser QA checks archive URL, exact report date, print/Excel actions, lack of report mutations, weekly navigation, and opening contract detail by touch/keyboard. CI and visual review are required before release.
+
+## 2026-12-08 — Sync Highway Registry (`doh_highway_*`) as Single Source of Truth for Catalog `ทางหลวงและตอนควบคุม`
+
+**Context**
+- Needed `ข้อมูลพื้นฐาน` → `ทางหลวงและตอนควบคุม` (`/catalog`, `tab === 'roadSections'`) and `mergedAssetCatalog()` to read directly from the live Highway Registry (`doh_highway_routes` + `doh_highway_control_sections`) instead of legacy `state.settings.roadSections`, while eliminating legacy `settings.roadSections` regeneration and dead edit/import dialogs.
+
+**Decision**
+- **Pure Selectors & State Normalization (`src/highway-selectors.js`, `src/dashboard-selectors.js`, `src/data-rules.js`):** Added `selectSyncedRoadCatalogRows(registryData)` returning active sections joined with active routes (preserving leading zeros such as `0042` / `0201` and KM range labels), updated `selectCatalogReferenceMetrics(state, registryData)` to count active sections from `registryData` when supplied, and stopped regenerating `s.settings.roadSections` in `normalizeState(s)` (clearing non-empty legacy arrays to `[]`) while keeping `syncRoadMasters(s)` and `reportSettingsSnapshot(settings)` intact for unit contracts.
+- **Catalog & Asset History UI Wiring (`src/master-data.js`, `src/operations.js`, `src/registry-dialogs.js`):** Wired `catalogManager` (`getRoadCatalog`, `editRoad: openHighwaySectionDialog`, `deleteRoad: toggleHighwayActiveRecord('section', id, false)`, `importRoads` -> `/highways` `ตรวจนำเข้า` tab, `exportRoads`) and `exportSelection` / `deleteSelection` / `rowDetailDialog` to `selectSyncedRoadCatalogRows(highwayState.registryData)`. Added leading-zero-tolerant search (`highwayCodeMatches`), KM range hint under `sectionName`, `loadHighwayRegistry({ silent: false })` loading/re-render on `/catalog`, active section sync in `mergedAssetCatalog()`, and removed legacy `roadSections` writes/dialogs (`roadMasterImport`, `roadMasterEdit`, `roadLibraryDialog`, `removeBasicRecords` `roadSections` branch).
+
+**Files**
+- `src/highway-selectors.js`, `src/dashboard-selectors.js`, `src/data-rules.js`, `src/master-data.js`, `src/operations.js`, `src/registry-dialogs.js`, `tests/highway-rules.test.mjs`, `app.js`, `styles.css`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Rollback**
+- Revert commits and rebuild bundles via `node tools.mjs source`; `doh_highway_*` tables and `pn2_*` workspace contracts remain non-destructive.
+
+---
+
+## 2026-12-08 — Real-Format Highway Import UI & Live DB Empty-Ready State (/highways)
+
+**Context**
+- Needed `/highways` to reflect live Supabase state faithfully even when `doh_highway_routes` and `doh_highway_control_sections` contain 0 rows (without falling back to or mixing synthetic sample rows), and to support real Department of Highways agency files (`roadnet_section_(4).csv`, `roadnet_shape*.zip`, real Thai pavement CSV, and real Thai ROW CSV) directly in the `ตรวจนำเข้า` tab.
+
+**Decision**
+- **Live DB Empty-Ready Behavior (`src/operations.js`, `src/highway-selectors.js`, `src/pages/highways.js`):** Updated `loadHighwayRegistry` and `loadHighwayPhase2Cloud` so valid HTTP 200 `{ routes, sections }` responses from Supabase keep `highwayState.isSyntheticFallback = false` and real DB arrays (including `[]`), restricting `createPhase1SyntheticFixtures()` / `createPhase2SyntheticSegments()` strictly to offline/no-cloud/error fallbacks. Added `isSyntheticFallback` to `selectHighwayWorkspaceViewModel` and rendered a tokenized `.hw-empty-ready-card` with shortcuts to `ตรวจนำเข้า` and `+ เพิ่มสายทางหลวง` when live DB has 0 routes and 0 sections.
+- **3-Kind Real-Format Import UI (`src/pages/highways.js`, `src/operations.js`, `src/reference-shell.css`):** Added `'registry_bundle'` (`ทะเบียนสายทางและตอนควบคุม — Roadnet CSV / Shapefile .zip`) wired to `parseRegistryCsv`, `parseShapefileZip`, and `mergeRegistrySources`, previewing merged routes/sections/GeoJSON geometries (explicitly flagging discontinuous sections such as `4157` `0101`) and committing idempotently via `upsertHighwayRouteCloud` and `upsertHighwaySectionCloud` matched on `(route_id, section_code, km_start_m, km_end_m)`. For `'pavement_xml'` and `'row_csv'`, added explicit `ตอนควบคุมเป้าหมาย` (`defaultSectionId`, blank by default, never guessed from filename) and `ปีสำรวจ` (`surveyYear`) selectors passed into `parseRowCsv`, `normalizeImportBatch`, and `stageHighwayImportCloud`, plus clean `width_m` `null` (`–`) and extra metadata column rendering (`ประเภททาง`, `ช่องจราจร`, `สถานะต้นทาง`).
+
+**Files**
+- `src/operations.js`, `src/pages/highways.js`, `src/highway-selectors.js`, `src/reference-shell.css`, `app.js`, `styles.css`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Rollback**
+- Revert commit and rebuild bundles via `node tools.mjs source`; additive UI/import state changes do not alter database schema or existing `pn2_*` contracts.
+
+---
+
+## 2026-12-08 — Phase 3 Read-First HDMS Integration: Non-Destructive Control Section Linking & Asset History Context
+
+**Context**
+- Needed Phase 3 Read-First HDMS integration across contract segments (`#contract-form` Sec 7), contract dossier (`registryDetailHTML`), and highway asset history (`assetHistory`) so users can verify and reversibly link contract segments to `doh_highway_control_sections` without ever overwriting original text fields (`routeNumber`, `controlSection`, `sectionName`, `kmStart`, `kmEnd`), modifying official P.3-01 / Executive reports, altering Straight-Line SVG / `settings.surfaceLedgers`, or touching public pages.
+
+**Decision**
+- **Pure Linking Rules & View Selectors (`src/highway-rules.js`, `src/highway-selectors.js`, `tests/highway-rules.test.mjs`):** Added `HIGHWAY_SEGMENT_LINK_FIELDS`, `suggestControlSectionsForSegment` (leading-zero normalization `43` ↔ `0043` / `0302` ↔ `302`, explicit `ambiguous` multi-candidate prompting, non-blocking `km_outside_section` / `km_reversed_or_invalid` warnings), `computeReversibleSectionLink`, `unlinkReversibleSection`, `formatSegmentLinkSummary`, and `selectAssetHighwayContext`.
+- **Non-Destructive Segment Form & Dossier Badge (`src/local-storage.js`, `src/registry-dialogs.js`):** Preserved optional `highwaySectionId`, `highwayRouteId`, `highwaySectionLabel`, `highwayLinkedAt` in `segmentsFromForm(form)` and hidden inputs `seg_<i>_highway*`; rendered subtle `.hw-link-pill` in `registryDetailHTML` route rows; added read-only `"แนะนำตอนควบคุมจากทะเบียน HDMS"` panel inside `#contract-form` Sec 7 with lazy `loadHighwayRegistry({ silent: true })` fallback, exact/ambiguous radio choices, non-blocking KM warnings, `"ยืนยันเชื่อมตอนควบคุม"` (writes link fields only), separate explicit `"คัดลอกรหัส/ชื่อตอนจากทะเบียน"`, and reversible `"ยกเลิกการเชื่อม"`.
+- **Asset History Context Chip & Theme Tokens (`src/pages/asset-history.js`, `src/operations.js`, `src/reference-shell.css`):** Added read-only `.ah-hdms-context-strip` with jump button (`[data-jump-highways]`) to `/highways` when selected asset matches a control section, silent `loadHighwayRegistry({ silent: true, force })` support, and tokenized Light/Dark × Emerald/Ocean/Slate CSS with mobile `<= 640px` zero-overflow and 44px+ touch targets.
+
+**Files**
+- `src/highway-rules.js`, `src/highway-selectors.js`, `tests/highway-rules.test.mjs`, `src/local-storage.js`, `src/registry-dialogs.js`, `src/pages/asset-history.js`, `src/operations.js`, `src/reference-shell.css`, `app.js`, `styles.css`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Rollback**
+- Revert Phase 3 commits and rebuild bundles via `node tools.mjs source`; optional `highway*` segment properties are additive and ignored by legacy code/reports.
+
+---
+
+## 2026-12-08 — Phase 2 Highway Registry UI (/highways): บัญชีผิวทาง, เขตทาง, ตรวจนำเข้า & ส่งออก CSV/GeoJSON
+
+**Context**
+- Needed to enable the 3 Phase 2 tabs in `/highways` (`บัญชีผิวทาง`, `เขตทาง`, `ตรวจนำเข้า`) backed by `src/highway-import.js` (CSV/GML parser, configurable mapping, SHA-256, CSV/GeoJSON builders) and Phase 2 Postgres RPCs (`pn2_highway_stage_import`, `pn2_highway_list_import_batch`, `pn2_highway_commit_import`, `pn2_highway_discard_import`, `pn2_highway_list_segments`), while preserving offline/no-Supabase synthetic fallback without writing mock data to live DB and keeping 6 theme modes (Light/Dark × Emerald/Ocean/Slate) and zero horizontal overflow.
+
+**Decision**
+- **Pure Phase 2 View Models & Synthetic Fallback (`src/highway-selectors.js`):** Added `classifySurfaceTone`, `createPhase2SyntheticSegments`, `selectPavementViewModel`, and `selectRowViewModel` (supporting filtering by section/survey_year/surface_type/side and ROW side/width range, plus semantic token variable mapping `--hw-surf-*-fg` / `--hw-row-*-fg`).
+- **Semantic Map Layers (`src/highway-map.js`):** Extended `mountHighwayMap` and `updateHighwayMap` with `layerMode` (`'sections' | 'pavement' | 'row'`), runtime `getComputedStyle` token color resolution synced on `data-ui-effective-mode` / `data-ui-theme` changes, halo selection strokes, and `zoomToHighwaySection` support for segment `geometry`.
+- **Phase 2 Tabs, Import Wizard & Exports (`src/pages/highways.js`, `src/operations.js`, `src/manifest.json`, `src/reference-shell.css`):** Registered `src/highway-import.js` before `src/pages/highways.js`, enabled `บัญชีผิวทาง` / `เขตทาง` split table+map views with CSV/GeoJSON export, built the `ตรวจนำเข้า` wizard (file picker -> SHA-256 -> CSV/GML parse -> mapping config & unmapped/error preview -> Stage/Commit/Discard RPCs or local fallback), and added tokenized responsive CSS with `min-width: 0` / `overflow-x: clip` guards for mobile viewports.
+
+**Files**
+- `src/manifest.json`, `src/highway-selectors.js`, `src/highway-map.js`, `src/pages/highways.js`, `src/operations.js`, `src/reference-shell.css`, `app.js`, `styles.css`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Rollback**
+- Revert Phase 2 UI commits and regenerate bundles via `node tools.mjs source`.
+
+---
+
+## 2026-12-08 — Phase 1 Highway Registry (/highways): Routes, Control Sections, Longdo Map & Additive Postgres RPCs
+
+**Context**
+- Needed a dedicated `/highways` (`ทะเบียนทางหลวง`) workspace for Phase 1 supporting route & control-section management, leading-zero-preserving code search (`43` ↔ `0043`, `0302`), strict integer-metre KM intervals `[km_start_m, km_end_m)`, Thailand-bounded GeoJSON LineString/MultiLineString validation, Longdo Map v3 visualization with graceful offline/no-geometry fallback, and soft deactivation with audit history—without altering `pn2_*` workspace tables, P.3-01, or official reports.
+
+**Decision**
+- **Additive Database Layer (`supabase/migrations/20261208112158_highway_registry.sql`, `src/cloud-client.js`):** Added `doh_highway_routes`, `doh_highway_control_sections`, `doh_highway_audit_log` with shared-access read RLS and `SECURITY DEFINER` RPCs (`pn2_highway_list_registry`, `pn2_highway_upsert_route`, `pn2_highway_upsert_control_section`, `pn2_highway_toggle_active`) isolated from `pn2_workspaces.document` (30 MB cap).
+- **Pure Rules & View Model Selectors (`src/highway-rules.js`, `src/highway-selectors.js`, `src/data-rules.js`):** Implemented `DEFAULT_HIGHWAY_CONFIG` + `validateHighwayConfig`, leading-zero code matchers, `parseKmMetresStrict`, `kmIntervalsOverlap`, `validateGeoJsonLineGeometry` (rejecting swapped `[lat, lon]`), `createPhase1SyntheticFixtures`, and `selectHighwayWorkspaceViewModel`; appended `'ทางอื่นๆ'` to `DOH_ROAD_TYPES`.
+- **Longdo Map Adapter & `/highways` UI (`src/highway-map.js`, `src/pages/highways.js`, `src/operations.js`, `src/router.js`, `index.html`, `src/sidebar.js`, `src/manifest.json`, `src/reference-shell.css`):** Added lazy-loaded Longdo Map v3 (`LIGHT`/`NIGHT` theme-synced via `resolveUiMode()`), `overlayClick` row selection, explicit-sized HTML pins (`offset: {x:0,y:0}`), desktop `1fr|1fr` split / mobile table-map toggle, Add/Edit/Soft-Deactivate dialogs, Audit History drawer, disabled `เฟส 2` tab badges, and synthetic/local offline fallback.
+
+**Files**
+- `supabase/migrations/20261208112158_highway_registry.sql`, `supabase/schema.sql`, `src/cloud-client.js`, `src/highway-rules.js`, `src/highway-selectors.js`, `src/highway-map.js`, `src/pages/highways.js`, `src/data-rules.js`, `src/operations.js`, `src/router.js`, `src/sidebar.js`, `src/manifest.json`, `src/reference-shell.css`, `index.html`, `tests/highway-rules.test.mjs`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Rollback**
+- Disable `features.highwayRegistry` or revert Phase 1 commits and rebuild bundles via `node tools.mjs source`; additive `doh_highway_*` tables/RPCs do not modify existing `pn2_*` tables.
+
+---
+
+## 2026-12-08 — 100% 10-Page Light/Dark UX/UI Parity & Engineering Highway Asset History (v27.4.1)
+
+**Context**
+- User instructed exact visual and UX/UI alignment across all 10 application pages (`dashboard`, `weekly`, `projects`, `p301`, `assetHistory`, `reports`, `catalog`, `audit`, `quality`, `settings`) in both Light Mode and Dark Mode against the approved reference (`plannet_doh_(2).html`), while keeping 100% live Supabase/IndexedDB data, clean Path URLs, PWA offline/outbox behavior, and all interactive functionality.
+- In particular, `ประวัติทรัพย์สิน` (`assetHistory`) needed full interactive Department of Highways Straight-Line engineering diagrams, per-lane surface ledger management (`L1..Ln`/`R1..Rn`, 6 DOH medians, frontage roads, U-turns), `RoadNet CSV` import, zoom/pan/side filtering, and clickable SVG contract pills backed by live persisted state (`settings.surfaceLedgers`).
+
+**Decision**
+- **Pure DOH Highway Surface Ledger Helpers (`src/data-rules.js`, `src/registry-import.js`, `tests/dashboard-contract.mjs`):** Added immutable pure functions (`DOH_MEDIAN_TYPES`, `DOH_SURFACE_TYPES`, `DOH_ROAD_TYPES`, `parseKmText`, `fmtKmPlus`, `normalizeSurfaceToken`, `ensureLaneSurfaces`, `summarizeLaneSurfaces`, `highwayLedgerKey`, `inferSegmentDirectionSide`, `resolveAssetSurfaceSegments`, `parseRoadNetCSV`) plus `settings.surfaceLedgers` initialization in `normalizeState` and audit label `surfaceLedgers: 'บัญชีลักษณะผิวทาง'`.
+- **Interactive Asset History Engineering Screen & Modal (`src/pages/asset-history.js`, `src/operations.js`, `src/registry-dialogs.js`):** Rebuilt `assetHistory` with 4-column filters (`funding`, `year`, `highway`, `side`), 4 engineering KPIs, Straight-Line SVG canvas (KM stones, 100m ruler ticks, per-lane `AC.`/`Conc.`/`DST.`, 6 DOH medians, taper transitions, frontage slip-ramps with non-blocking pointer-events, U-turn loops, clickable contract pills `.ah-contract-pill`, admin strip, 1x–5x zoom & drag-pan), live `openSurfaceLedgerModal()` editor persisting to `state.settings.surfaceLedgers[ledgerKey]` via `mutate()`, `handleRoadNetCSVFile()` importer, and synchronous same-scope navigation render for mobile QA reliability.
+- **10-Page Light/Dark Token & Subpage Polish (`src/pages/*.js`, `src/dashboard-selectors.js`, `src/reference-layout.js`, `src/reference-shell.css`):** Aligned Light/Dark CSS variables (keeping deep emerald sidebar & gold primary CTAs while matching crisp `#ffffff` cards + `#047857` active tabs in Light Mode and dark `#131c24` cards + gold active tabs in Dark Mode), added `.v282-top-accent` KPI stripes, `.ref-budget-ribbon`, flat `.catalog-tabs`, single-row `.settings-stack`, and compact dark-themed table headers across all subpages and modals without altering `.main-report`, `.p301-accessible`, or `supabase/schema.sql`.
+
+**Files**
+- `src/data-rules.js`, `src/registry-import.js`, `src/dashboard-selectors.js`, `src/reference-layout.js`, `src/pages/*.js`, `src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css`, `app.js`, `styles.css`, `tests/dashboard-contract.mjs`, `docs/AI-ENTRY-MAP.md`, `docs/decision-log.md`.
+
+**Validation (Local, 2026-12-08)**
+- `node tools.mjs source && npm run build && node tools.mjs verify-source && node tools.mjs verify-schema`: passed.
+- `node tests/p301-export-dto.mjs`, `node tests/ui-layout-contract.mjs`, `node tests/sidebar-interactions.mjs`: all passed.
+- `node --test tests/dashboard-contract.mjs tests/agent-workflow.mjs`: 17/17 passed.
+- `npm test`: 171/171 runtime tests + all unit suites passed.
+- `npm run qa:audit` (`1500px`, `375px`): passed (`errors: []`).
+- `npm run qa` (`1500px`, `900px`, `640px`, `375px`): passed (`errors: []`).
+
+**Rollback**
+- Revert this commit and regenerate runtime bundles via `node tools.mjs source && npm run build`. No SQL migration was added (`settings.surfaceLedgers` stores inside existing `pn2_workspaces.document->'settings'`).
+
+---
+
+## 2026-12-07 — Clean Path URL Router, Page Modularization, PWA Mobile App Shell & Live-Data Executive UI Alignment (v27.4)
+
+**Context**
+- Needed clean Path URL routing (`/dashboard`, `/weekly`, `/projects`, `/p301`, `/asset-history`, `/reports`, `/catalog`, `/audit`, `/settings`, `/quality` and `/pn-weekly/*` subpath on GitHub Pages) without 404 on direct load or refresh, modular per-page files compiled into single `app.js`, AI entry navigation map to reduce token usage, installable PWA + mobile bottom navigation dock, and executive visual alignment (`plannet_doh_(2).html` SVG KPI rings, 4-card live budget overview strip, conic status donut, emerald-gold hero gradient) backed 100% by live database selectors.
+
+**Decision**
+- Add `src/router.js` (`PN_PAGES`, `ROUTE_SLUGS`, `detectBasePath`, `appBaseHref`, `viewToPath`, `pathToView`, `syncBrowserRoute`) + `404.html` GitHub Pages subpath fallback + early `sessionStorage['pn-spa-redirect']` restoration in `index.html`, and update HTTP servers in `tools.mjs` (`qa`, `build`, `serve`) and `tests/audit-regressions.mjs` for clean SPA/PWA serving.
+- Modularize all 10 page templates into `src/pages/{dashboard,weekly,projects,p301,asset-history,reports,catalog,audit,settings,quality}.js` via `src/manifest.json` while keeping `app.js` as a single vanilla JS output bundle.
+- Add `docs/AI-ENTRY-MAP.md` and link it from `AGENTS.md` and `docs/AGENT-EFFICIENCY.md` as the rapid lookup index (`URL → page module → shared core → CSS → targeted test`).
+- Add Installable PWA manifest/assets (`manifest.webmanifest`, `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png`), `#mobile-bottom-nav` (`.mobile-dock` at `<= 640px` with `safe-area-inset-bottom`, `48px` touch targets), and Service Worker `pn-weekly-shell-v27-4-0` navigation fallback (`src/registry-dialogs.js`).
+- Add pure live-data selectors in `src/dashboard-selectors.js` (`selectScopeBudgetSummary`, `selectP301ReferenceMetrics`, `selectAssetHistoryReferenceMetrics`, `selectReportsReferenceMetrics`, `selectCatalogReferenceMetrics`, `selectManagementReferenceMetrics`), render helpers in `src/reference-layout.js` (`kpiRingSVG`, `renderScopeBudgetStrip`), live weekly SVG progress trend panel `renderDashboardTrendPanel` in `src/operations.js`, and `@media screen` tokenized styles in `src/reference-shell.css` Section 12 (dark Emerald default matching `plannet_doh_(2).html` with Emerald/Ocean/Slate + Light/Dark toggle `#executiveTheme`, unified `.executive-header` highway hero, notification drawer `#notificationPanel` with z-index 9995 above header, `.v282-kpi` right-aligned SVG rings, `.k4` warning highlight, vertical budget bars `.v282-vertical-bars`, dark/light themed `.table-density` / `.save-status-bar` / `.batch-mode-label` / `.record-actions-dock`, scroll-guarded sticky table mirror, and responsive 2x2 `.dash-budget-overview`) without modifying official print formats (`.main-report`, `.p301-accessible`) or Supabase schema.
+
+**Files**
+- `src/router.js`, `src/pages/*.js`, `src/manifest.json`, `src/dashboard-selectors.js`, `src/reference-layout.js`, `src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css`, `index.html`, `404.html`, `manifest.webmanifest`, `icons/*`, `tools.mjs`, `tests/audit-regressions.mjs`, `tests/dashboard-contract.mjs`, `docs/AI-ENTRY-MAP.md`, `docs/AGENT-EFFICIENCY.md`, `AGENTS.md`, `docs/decision-log.md`.
+
+**Validation**
+- `node tools.mjs verify-source` & `node tools.mjs verify-schema`: passed.
+- `npm test`: 171 passed, 0 failed.
+- `node --test tests/dashboard-contract.mjs tests/agent-workflow.mjs`: 16 passed, 0 failed (7 + 9).
+- `node tests/ui-layout-contract.mjs`, `node tests/p301-export-dto.mjs`, `node tests/sidebar-interactions.mjs`: all passed.
+- `npm run qa:audit` (1500/375 across all 9 surfaces + light mode & notification center drawer interactions): passed, `errors: []`.
+- `npm run qa` (1500/900/640/375 across 18 surface checks each including 44px mobile touch targets, offline SW reload & replay, conflict resolution, previews): passed, `errors: []`.
+- `npm run build`: generated single `dist/app.js` plus `dist/404.html`, `dist/manifest.webmanifest`, `dist/icons/*`, `dist/styles.css`, `dist/index.html`, `dist/THSarabun.ttf`.
+
+**Rollback**
+- Revert commit and regenerate runtime bundles via `node tools.mjs source && npm run build`; no database rollback required.
+
 ## 2026-11-01 — Remove recurring test-runtime blockers and classify access limits
 
 - User authorized fixing development/access blockers and controlling the connected computer for this project. Read-only device commands established Windows terminal access; no account permission, OS guard, database grant or firewall was changed.
@@ -397,3 +550,57 @@ gates; see docs/WEEKLY-READ-COALESCING.md for scope and rollback.
 **Rollback**
 - Revert changes in `src/operations.js`, `src/registry-dialogs.js`, `src/reference-shell.css` and regenerate runtime bundles via `node tools.mjs source`. No data migration or workspace rollback required.
 
+
+### 2026-12-09 · PN Weekly highway map styling preview
+- Reconcile the route-style controls from #21 against the released A/B reference without changing saved data or routing. Show color, width and border on the selected reference; the separate “แยกสีทุกสาย” switch uses deterministic non-repeated colors from the loaded registry. Existing line styles are unchanged before interaction.
+- Preview state lives in the current page session only. No control-section update, geometry save, provider request, or new authorization. The controls apply only to the registry reference map; widths here are display pixels, not road/right-of-way measurements.
+- Verification: targeted highway-rule tests and existing responsive map visual evidence extended to assert stroke and border; revert this feature commit for rollback.
+
+### 2026-12-09 · PN Weekly construction footprint overlay
+- Reconcile #22 on current main without affecting existing A/B reference. Operator-visible switch overlays only full existing control-section geometry for currently selected budget scope; partial/ambiguous/unlinked projects are counted but not guessed. Cards and marker are map-only presentation, not flood/closure reports or writes.
+- Change only the map rules, map controller and registry view; rollback by reverting the feature commit. Verify scope, no projection mutation, mobile overflow, marker/card and outline in focused tests; simulator evidence is not a live provider check.
+
+### 2026-12-09 · PN Weekly editing sandbox on one chosen reference
+- Keep existing read-only A/B view. Add a separate preview-only navigator/edit panel for active online registered LineStrings: use same selected-section clipping, keep manual point edits in scoped undo/redo history, and clean overlays on tab/selection changes. No side or chainage claims, new route/network computation, cross-road linking, nor database writes.
+- Longdo v3 documented draggable marker/OverlayDrop plus map-crosshair keyboard fallback. Keep one draggable interior marker to avoid rendering hundreds of markers; original endpoints and registry geometry remain immutable. Pilot with simulated browser controls at 3 widths and verify real Longdo before release; reverting this preview commit is the rollback.
+
+### ประวัติการเปลี่ยนแปลง: ดูสรุปในตาราง เปิดค่าเต็มตามรายการ
+
+- ตารางนี้เป็นข้อมูลอ่านอย่างเดียว ไม่ใช้ตัวขยายความกว้างตามเนื้อหาของตารางปฏิบัติงาน จึงให้สถานะและปุ่มเฉพาะรายการมาก่อน และย่อข้อความค่าเดิม/ค่าปัจจุบันในตาราง
+- ใช้หน้าต่างรายละเอียดเดิมสำหรับค่าเต็ม แยกหัวข้อก่อน/หลัง ดึงรายละเอียดจากคำสั่งอ่านเดิมเฉพาะเมื่อเซิร์ฟเวอร์ส่งข้อมูลย่อ ไม่เปลี่ยนสิทธิ์ การค้นหา การส่งออก หรือการจัดเก็บข้อมูล
+- หากต้องย้อน ให้ย้อนชุดแก้นี้และสร้างไฟล์จากต้นฉบับอีกครั้ง ไม่ต้องแก้ฐานข้อมูล
+
+## 2026-12-10 — PN Weekly operational copy and connection panel
+
+**Context:** The live UX audit reproduced an Escape failure in the connection panel, an ambiguous contract end-date label, and a combined kilometer/width pavement header.
+
+**Decision:** Keep the shared dialog cancellation guard. Only idle top-level “งานรอส่งฐานข้อมูล” uses Escape to activate its own close button and return focus; busy retry, replacement confirmations, and all editor forms keep the existing behavior. The contract date remains `end` and finance labels/exports are untouched. Pavement separates period, length and width in the same cell and links persistent chainage guidance to both form inputs. No schema, access policy, action, CSS or persisted field changes.
+
+**Verification and rollback:** Browser regressions run on isolated fixtures (no real writes). Roll back by reverting this change and running `node tools.mjs source`; no data rollback is needed.
+
+## PN Weekly — Shared contract filters
+- The owner approved the compact three-page preview and later explicitly limited the production release to that confirmed bundle. Use a pure contract-filter module and one in-session scope for overview, weekly, and register. Other UX redesigns and demo sign-in remain preview-only.
+- The report owns its selected week, historical snapshot and as-of date. Funding/fiscal year stay in the institutional header. Each source's table and summaries consume the same narrowed rows without writing to the registry or reports; unrelated filters remain local.
+- Keep existing production CSV and print available in the dashboard's project table rather than the shared filter panel. No database, authentication, map, report PDF layout or deployment permission changes. Rollback: revert this change and regenerate runtime bundles.
+
+### 2026-12-10 · Weekly desktop controls
+Hide only the weekly presentation KPI section in the desktop shell (851 px and wider), not the
+status filters, underlying calculations, or report data. Give the existing weekly
+commands a shared desktop control size and constrain the sidebar/owner controls
+to their frames. Mobile/tablet behavior and existing login, batch, save and archive
+handlers are unchanged. Coverage: desktop and smaller fixture widths, visible status
+filters and measured dock height parity. Rollback: revert the UI change only.
+
+### 2026-12-11 — Production presentation parity with PN Weekly review
+- Scope: shared responsive title and institutional selectors, compact notification and mobile navigation, live overview progress and weekly status rings, and weekly card labels.
+- Real report projections and the existing weekly save/lock/archival commands remain the source of truth. Week selection binds to the newly rendered native control before it is moved into the header. No review fixtures, mock persistence, authentication rules, or database changes are included.
+- Weekly ring denominators respect the current scope and non-status filters, not the currently selected status chip. Filters and summary/detail actions remain operable from the underlying production controls.
+- Rollback is web-only: revert this presentation change and rebuild/deploy the same GitHub Pages workflow.
+
+### 2026-12-11 — Compact operating filters
+- Place the existing search input, its leading icon, and the filter toggle in separate slots. Hide only superseded duplicate controls and use their established state and handlers.
+- Keep expanded filters keyboard-operable, including Escape, accessible names, and real scope options. No authorization, persistence, or database changes.
+
+### 2026-12-11 — Preserve compact filters in the owner-profile build
+- Production smoke found that the owner release strips a fixed legacy-device source range. The unrelated shared filter helper had been ordered within that range although the untransformed bundle passed.
+- Order the shared presentation helper outside that range, reject a release if it is stripped, and test the generated panel/core/bridge variants. Keep credential stripping, owner checks, save behavior and Supabase unchanged.
