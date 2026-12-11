@@ -714,3 +714,34 @@ test('phone funding picker and notifications have independent hit areas', async 
   await expect(bell).toBeVisible();
  }
 });
+
+test('mobile search and weekly toolbar match compact density without shrinking touch targets', async ({page},info) => {
+ test.skip(info.project.name!=='mobile-390','coarse pointer');
+ await page.setViewportSize({width:412,height:820});
+ await page.route('**/*', async route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return route.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return route.fulfill({json:workspace});
+  return route.abort();
+ });
+ await page.goto('/dashboard');
+ const search=page.locator('.pn-filter-host.pn-filter-shared').first();
+ const toggle=page.locator('#dashboard-tools-toggle');
+ await expect(search).toBeVisible();
+ const height=(loc:typeof search)=>loc.evaluate(el=>Math.round(el.getBoundingClientRect().height));
+ expect(await height(search)).toBe(44);
+ expect(await height(toggle)).toBeGreaterThanOrEqual(44);
+ await toggle.tap();
+ await expect(page.locator('#dashboard-tools-panel')).toBeVisible();
+ await toggle.tap();
+ await expect(page.locator('#dashboard-tools-panel')).toBeHidden();
+ await page.goto('/weekly');
+ const bar=page.locator('.weekly-table-panel > .table-density');
+ await expect(bar).toBeVisible();
+ expect(await height(bar)).toBe(44);
+ const week=page.locator('#report-select');
+ await week.selectOption('qa-archived');
+ const details=page.locator('.pn-archived-card .pn-archived-open').first();
+ await expect(details).toBeVisible();
+ expect(await height(details)).toBeGreaterThanOrEqual(44);
+});
