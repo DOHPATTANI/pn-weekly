@@ -3728,3 +3728,15 @@ html body.highways-shell #pn-site-owner-login:focus-visible,html body.highways-s
   flex-wrap:wrap!important;justify-content:flex-end;gap:6px;
  }
 }
+
+/* Reviewed v56 week size and gap, without changing the browser's native week control. */
+@media screen and (max-width:600px){
+ html body.highways-shell header#executiveHeader.executive-header[data-screen="weekly"] .executive-copy>.pn-week-under-reference{
+  justify-self:start;box-sizing:border-box;width:min(100%,193px)!important;
+  margin:-6px 0 0!important;padding:0!important;min-width:0!important;
+ }
+ html body.highways-shell header#executiveHeader.executive-header[data-screen="weekly"] .pn-week-under-reference #report-select{
+  box-sizing:border-box;width:100%!important;min-width:0!important;
+  padding-inline:12px!important;text-overflow:ellipsis;
+ }
+}

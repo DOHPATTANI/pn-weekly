@@ -554,3 +554,36 @@ test('carried work type is visible and clears independently of the budget', asyn
  await switchPage('dashboard');
  await expect(page.locator('.pn-overview-ring-center')).toContainText('/ 2 สัญญา');
 });
+
+test('weekly phone colors and painted controls match the reviewed design', async ({ page }, info) => {
+ if(info.project.name==='desktop-reference')test.skip();
+ await page.setViewportSize({width:info.project.name==='mobile-390'?412:320,height:820});
+ await page.route('**/*', async request=>{
+  const url=new URL(request.request().url());
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return request.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return request.fulfill({json:workspace});
+  return request.abort();
+ });
+ await page.goto('/weekly');
+ const select=page.locator('#report-select');
+ await expect(select).toBeVisible();
+ const size=await select.boundingBox();
+ expect(size!.width).toBeGreaterThanOrEqual(info.project.name==='mobile-390'?190:180);
+ expect(size!.width).toBeLessThanOrEqual(194);
+ expect(size!.height).toBeGreaterThanOrEqual(44);
+ const stroke=page.locator('.weekly-bento-card.card-all .pn-week-ring-arc');
+ const mode=await page.locator('html').getAttribute('data-ui-effective-mode');
+ await expect(stroke).toHaveCSS('stroke',mode==='light'?'rgb(49, 92, 131)':'rgb(143, 185, 245)');
+ await page.locator('#executiveTheme').click();
+ await expect(stroke).toHaveCSS('stroke',mode==='light'?'rgb(143, 185, 245)':'rgb(49, 92, 131)');
+ const more=page.locator('.operational-dock>.operational-more>summary');
+ const create=page.locator('.operational-dock>button[data-action="new-report"]');
+ await expect(more).toBeVisible();
+ if(await create.isVisible()){
+  const bb=await more.boundingBox(),cc=await create.boundingBox();
+  expect(Math.abs(bb!.width-cc!.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(bb!.height-cc!.height)).toBeLessThanOrEqual(2);
+  expect(bb!.height).toBeGreaterThanOrEqual(44);
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+});
