@@ -8484,6 +8484,29 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   gap:10px!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;
  }
 }
+
+/* Owner release: copy the centered preview presentation, keeping the real email form. */
+html body.highways-shell #pn-site-owner-box{
+ box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(436px,calc(100% - 24px));
+ max-height:calc(100dvh - 24px);padding:24px;border:1px solid var(--hero-accent);
+ border-radius:20px;background:var(--bg-elevated);color:var(--text-primary);text-align:center;
+ overflow:auto;box-shadow:0 32px 100px #020d0b85;
+}
+html body.highways-shell #pn-site-owner-box:not([open]){display:none!important}
+html body.highways-shell #pn-site-owner-box::backdrop{background:#040e0cbd}
+html body.highways-shell #pn-site-owner-box h2{margin:.35rem 0 .9rem;font-size:clamp(1.28rem,5vw,1.65rem)}
+html body.highways-shell #pn-site-owner-box [data-pn-owner-close]{
+ position:absolute;inset:7px 7px auto auto;border:0!important;background:none!important;box-shadow:none!important;
+ min-width:44px;min-height:44px;font-size:1.35rem;color:var(--text-primary);
+}
+html body.highways-shell #pn-site-owner-box form:not([hidden]){
+ display:grid;gap:8px;max-width:340px;margin-inline:auto;text-align:start;
+}
+html body.highways-shell #pn-site-owner-box form input{display:block;width:100%;min-height:44px}
+html body.highways-shell #pn-site-owner-box form button{min-height:46px}
+html body.highways-shell #pn-site-owner-login{width:100%;max-width:100%;min-height:44px}
+html body.highways-shell #pn-site-owner-login:focus-visible,html body.highways-shell #pn-site-owner-box button:focus-visible{outline:2px solid var(--primary)}
+@media screen and (max-width:700px){html body.highways-shell #pn-site-owner-box{padding:16px}}
 /* Filter pattern confirmed in PN Weekly preview. Scope: dashboard, weekly and contract register. */
 @media screen {
  #app.highways-ui[data-screen="dashboard"] .pn-contract-controls > #category-filter {display:none!important}

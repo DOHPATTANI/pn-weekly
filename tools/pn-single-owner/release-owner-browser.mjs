@@ -101,6 +101,23 @@ try{
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
    await page.goto(url+'/pn-weekly/highways');
    const owner=page.locator('#pn-site-owner-release');
+   const trigger=page.locator('#pn-site-owner-login'),loginDialog=page.locator('#pn-site-owner-box');
+   const openOwner=async()=>{
+    if(await loginDialog.isVisible())return;
+    if(viewport.width<500&&!await page.locator('#app-sidebar').evaluate(e=>e.classList.contains('open'))){
+     await page.locator('#mobile-menu').click();
+     await page.locator('#app-sidebar.open').waitFor();
+    }
+    await trigger.click();
+    await loginDialog.waitFor({state:'visible'});
+   };
+   const closeOwner=()=>loginDialog.getByRole('button',{name:'ปิดหน้าลงชื่อเข้าใช้'}).click();
+   await openOwner();
+   const centered=await loginDialog.evaluate(d=>{const r=d.getBoundingClientRect();return Math.abs(r.left+r.width/2-innerWidth/2)<3&&Math.abs(r.top+r.height/2-innerHeight/2)<3;});
+   assert.equal(centered,true);
+   await closeOwner();
+   assert.equal(await trigger.evaluate(b=>b===document.activeElement),true);
+   await openOwner();
    const signIn=owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'});
    const signOut=owner.getByRole('button',{name:'ออกจากโหมดเจ้าของ'});
    try{await signIn.waitFor({timeout:10000});}
@@ -109,10 +126,11 @@ try{
    await signIn.click();
    await owner.getByText('ตรวจอีเมล แล้วเปิดลิงก์ยืนยันในเบราว์เซอร์นี้',{exact:true}).waitFor();
    await page.goto(url+'/pn-weekly/?code=release-fixture');
-   await signOut.waitFor();
+   await openOwner();await signOut.waitFor();
    assert.equal(new URL(page.url()).searchParams.has('code'),false);
    await page.goto(url+'/pn-weekly/highways');
-   await signOut.waitFor();
+   await openOwner();await signOut.waitFor();await closeOwner();
+   const sidebar=page.locator('#app-sidebar');if(await sidebar.evaluate(e=>e.classList.contains('open')))await page.keyboard.press('Escape');
    await page.locator('[data-hw-tab="routes"]').click();
    const list=page.locator('[data-table-owner="highways-routes"]');
    try{await list.getByText('Baseline fixture',{exact:true}).first().waitFor({timeout:10000});}
@@ -160,7 +178,7 @@ try{
    assert.equal(routes[1].is_active,false);
    assert.equal(legacyWrite,0);
    assert.equal(routes[0],base);
-   await signOut.click();
+   await openOwner();await signOut.click();
    await signIn.waitFor();
    assert.deepEqual(errors,[]);
    console.log('PN release artifact: real form and signed write/readback passed at '+viewport.width+' pixels (isolated API)');
