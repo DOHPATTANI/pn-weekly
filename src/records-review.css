@@ -146,3 +146,28 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolb
   min-height:44px!important;min-block-size:44px!important;
  }
 }
+
+/* Flatpickr can change its internal anchor to type=text; never paint that proxy. */
+input[data-pn-calendar-anchor]{display:none!important}
+
+/* Date picker uses the same contrast and surface as the form containing it. */
+.thai-owned-calendar.flatpickr-calendar{
+ color:var(--text-primary);background:var(--bg-elevated);
+ border:1px solid var(--border-control);box-shadow:0 10px 30px #0005;
+}
+.thai-owned-calendar :is(.flatpickr-month,.flatpickr-weekday,.numInput.cur-year,.flatpickr-day,.calendar-footer button){
+ color:var(--text-primary);
+}
+.thai-owned-calendar .flatpickr-monthDropdown-months{
+ color:var(--text-primary);background:var(--bg-input,var(--bg-elevated));
+ border-color:var(--border-control);
+}
+.thai-owned-calendar :is(.flatpickr-next-month,.flatpickr-prev-month) svg{fill:var(--text-primary)}
+.thai-owned-calendar .flatpickr-day:is(.prevMonthDay,.nextMonthDay,.flatpickr-disabled){color:var(--text-muted,var(--text-secondary))}
+.thai-owned-calendar .flatpickr-day:is(:hover,:focus,.today){background:var(--bg-input,var(--bg-elevated));border-color:var(--border-control)}
+.thai-owned-calendar .flatpickr-day.selected,.thai-owned-calendar .flatpickr-day.selected:hover{color:#fff;background:#17644f;border-color:#17644f}
+.thai-owned-calendar .calendar-footer button{border-color:var(--border-control)}
+.thai-owned-calendar :is(.flatpickr-innerContainer,.flatpickr-rContainer,.flatpickr-days,.dayContainer){
+ inline-size:100%;min-inline-size:0;max-inline-size:100%;
+}
+.thai-owned-calendar .flatpickr-day{flex:0 0 calc(100% / 7);max-inline-size:none}

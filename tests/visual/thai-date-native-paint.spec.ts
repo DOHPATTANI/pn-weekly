@@ -42,6 +42,22 @@ test('shared date displays only Thai BE text while saving ISO CE',async({browser
   await date.press('Enter');
   const picker=page.getByRole('dialog',{name:'เลือกวันที่ พ.ศ.'});
   await expect(picker).toBeVisible();
+  await expect(page.locator('[data-pn-calendar-anchor]')).toHaveCount(1);
+  await expect(page.locator('[data-pn-calendar-anchor]')).toBeHidden();
+  const rightmostDay=picker.locator('.dayContainer .flatpickr-day').nth(6);
+  expect(await rightmostDay.evaluate(el=>{const r=el.getBoundingClientRect(),p=el.closest('.flatpickr-calendar')!.getBoundingClientRect();return r.right<=Math.min(innerWidth,p.right)+1;})).toBe(true);
+
+  await page.setViewportSize({width:320,height:700});
+  await page.evaluate(()=>{document.documentElement.dataset.uiMode='dark';document.documentElement.dataset.uiEffectiveMode='dark';});
+  const paint=await picker.evaluate(el=>{
+   const rgb=(c:string)=>(c.match(/[\d.]+/g)||[]).slice(0,3).map(Number);
+   const lum=(c:string)=>rgb(c).map(v=>{const x=v/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
+   const bg=lum(getComputedStyle(el).backgroundColor),btn=lum(getComputedStyle(el.querySelector('.calendar-footer button')!).color);
+   const bounds=el.getBoundingClientRect(),day=el.querySelectorAll('.dayContainer .flatpickr-day')[6].getBoundingClientRect();
+   return {contrast:(Math.max(bg,btn)+.05)/(Math.min(bg,btn)+.05),dayFits:day.right<=Math.min(innerWidth,bounds.right)+1};
+  });
+  expect(paint.contrast).toBeGreaterThanOrEqual(4.5);
+  expect(paint.dayFits).toBe(true);
   await picker.getByRole('button',{name:'ล้างวันที่'}).click();
   await expect(date).toHaveValue('');
   await expect(display).toHaveText('เลือกวันที่ (พ.ศ.)');
