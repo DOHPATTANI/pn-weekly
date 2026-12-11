@@ -3721,3 +3721,10 @@ html body.highways-shell #pn-site-owner-box form button{min-height:46px}
 html body.highways-shell #pn-site-owner-login{width:100%;max-width:100%;min-height:44px}
 html body.highways-shell #pn-site-owner-login:focus-visible,html body.highways-shell #pn-site-owner-box button:focus-visible{outline:2px solid var(--primary)}
 @media screen and (max-width:700px){html body.highways-shell #pn-site-owner-box{padding:16px}}
+
+/* Keep all record actions tappable on narrow route cards. */
+@media screen and (max-width:700px){
+ #app.highways-ui[data-screen="highways"] table.mobile-records[data-table-owner="highways-routes"] .record-card-actions .hw-pav-actions{
+  flex-wrap:wrap!important;justify-content:flex-end;gap:6px;
+ }
+}

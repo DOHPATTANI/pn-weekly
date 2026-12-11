@@ -9687,8 +9687,14 @@ const mountPNCompactFilters=(()=>{
   }
   if(view==='reports'){
    const host=app.querySelector('.archive-period.filter-bar-inline'),panel=host?.querySelector('.period-control');
-   if(panel)panel.classList.add('pn-filter-grid');
-   setupFilterHost(host,panel,'reports','#archive-search');
+   if(host&&panel){
+    // The existing global year/funding controls already scope this page.
+    // The local archive panel contains only their intentionally hidden duplicates.
+    panel.hidden=true;
+    panel.setAttribute('data-pn-fold-panel','');
+    host.classList.add('pn-filter-host','pn-filter-search-only');
+    moveSearch(host,'#archive-search');
+   }
   }
   if(view==='audit'){
    const host=app.querySelector('.audit-toolbar'),panel=host?.querySelector('.audit-filter-tabs');

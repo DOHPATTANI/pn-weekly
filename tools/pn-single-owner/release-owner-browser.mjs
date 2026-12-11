@@ -31,7 +31,7 @@ const token=part({alg:'HS256',typ:'JWT'})+'.'+part({sub:user.id,exp:Math.floor(D
 let browser;
 try{
  browser=await chromium.launch({executablePath:process.env.PN_CHROMIUM_PATH||undefined,headless:true});
- for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+ for(const viewport of [{width:1280,height:800},{width:390,height:844},{width:320,height:720}]){
   const context=await browser.newContext({viewport,hasTouch:viewport.width<500,serviceWorkers:'block'});
   try{
    let challenge, writes=[], issued=false, legacyWrite=0;

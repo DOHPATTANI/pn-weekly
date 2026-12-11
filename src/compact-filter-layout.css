@@ -242,3 +242,16 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   box-sizing:border-box;min-height:44px!important;min-block-size:44px!important;
  }
 }
+
+/* Older mobile toolbar rules force period controls to display:grid, even while folded. */
+@media screen{
+ html body.highways-shell #app.highways-ui .pn-filter-host>[data-pn-fold-panel][hidden]{
+  display:none!important;
+ }
+}
+
+@media screen{
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-search-only{
+  grid-template-columns:minmax(0,1fr)!important;
+ }
+}
