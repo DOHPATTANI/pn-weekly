@@ -39,7 +39,7 @@ function isPnOwnerCallback(location){
 
 // Unmounted until the staged site and scoped backend are qualified together.
 // This module owns one SDK session and all owner paths reuse that session.
-export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,loginTrigger,loginDialog,verifiedLineProvider=null,network=fetch}){
+export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,loginTrigger,loginDialog,verifiedLineProvider=null,allowIdentityLinking=false,network=fetch}){
  if(enabled!==true)return {active:false,request:legacyRequest,registryRequest:null,ledgerRequest:null,dispose(){}};
  if(projectUrl!==SUPABASE_URL||!publicKey(projectKey)||typeof createClient!=='function'||!root||!storage)
   throw Error('Invalid PN owner runtime configuration');
@@ -50,7 +50,7 @@ export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createC
  let allowed=false, disposed=false;
  const chooser=loginTrigger&&loginDialog?bindPnOwnerLoginDialog({trigger:loginTrigger,dialog:loginDialog,openOnStart:callback}):null;
  const panel=mountPnOwnerPanel({
-  root,session,callback,
+  root,session,callback,allowIdentityLinking:allowIdentityLinking===true,
   watchAuth(fn){const {data}=client.auth.onAuthStateChange(fn);return ()=>data.subscription.unsubscribe();},
   onOwnerState(ok){allowed=ok===true;chooser?.showOwnerState(allowed);onOwnerState?.(allowed);},
  });

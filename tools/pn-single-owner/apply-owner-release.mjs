@@ -19,13 +19,14 @@ function replaceRange(text,start,end,replacement){
  return text.slice(0,from)+replacement+text.slice(to);
 }
 
-export function wireOwnerRelease(app,profile,{verifiedLineProvider=null}={}){
+export function wireOwnerRelease(app,profile,{verifiedLineProvider=null,allowIdentityLinking=false}={}){
  if(verifiedLineProvider!==null&&verifiedLineProvider!=='custom:line')throw Error('Unverified PN LINE provider');
  if(!['panel','core','bridge'].includes(profile))throw Error('Unknown PN owner release profile');
  const prefix=`import {startPnOwnerRuntime} from './_site-owner/owner-runtime.mjs';
 import {isPnCanonicalOwnerWrite} from './_site-owner/owner-transport.mjs';
 const PN_SITE_OWNER_RELEASE_PROFILE = "${profile}";
 const PN_SITE_OWNER_VERIFIED_LINE_PROVIDER = ${JSON.stringify(verifiedLineProvider)};
+const PN_SITE_OWNER_ALLOW_IDENTITY_LINKING = ${JSON.stringify(allowIdentityLinking===true)};
 let pnSiteOwnerReleaseRuntime, pnSiteOwnerReleaseSelected=false;
 const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSiteOwnerReleaseRuntime?.active===true;
 `;
@@ -44,6 +45,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
     enabled:true,projectUrl:current.url,projectKey:current.key,root:ownerHost,storage:sessionStorage,
     loginTrigger:document.getElementById('sidebar-profile-btn'),loginDialog:document.getElementById('pn-site-owner-box'),
     verifiedLineProvider:PN_SITE_OWNER_VERIFIED_LINE_PROVIDER,
+    allowIdentityLinking:PN_SITE_OWNER_ALLOW_IDENTITY_LINKING,
     createClient:globalThis.supabase?.createClient,
     legacyRequest(){throw Error('ไม่รองรับคำสั่งนี้ในโหมดเจ้าของ');},
     onOwnerState(active){
@@ -97,7 +99,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
  return prefix+app;
 }
 
-export async function applyOwnerRelease({buildPath,profile,sdkPath,verifiedLineProvider=null}){
+export async function applyOwnerRelease({buildPath,profile,sdkPath,verifiedLineProvider=null,allowIdentityLinking=false}){
  if(!profile||profile==='off')return false;
  if(!['panel','core','bridge'].includes(profile)||!sdkPath)throw Error('Invalid PN owner release selection or missing pinned SDK');
  const target=await realpath(buildPath);
@@ -106,7 +108,7 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath,verifiedLineP
  const appPath=join(target,'app.js'),index=join(target,'index.html');
  const original=await readFile(index,'utf8');
  if(original.includes(component))throw Error('PN owner profile already applied');
- const app=wireOwnerRelease(await readFile(appPath,'utf8'),profile,{verifiedLineProvider});
+ const app=wireOwnerRelease(await readFile(appPath,'utf8'),profile,{verifiedLineProvider,allowIdentityLinking});
  const hash=createHash('sha256').update(app).digest('hex').slice(0,16);
  const profileButton='<button type="button" class="profile-button" id="sidebar-profile-btn" aria-label="ข้อมูลการเชื่อมต่อและระบบ">';
  const loginButton='<button type="button" class="profile-button" id="sidebar-profile-btn" aria-label="เข้าสู่ระบบ" aria-haspopup="dialog" aria-controls="pn-site-owner-box" aria-expanded="false" disabled>';
@@ -130,5 +132,5 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath,verifiedLineP
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  const [buildPath,profile,sdkPath]=process.argv.slice(2);
- if(await applyOwnerRelease({buildPath,profile,sdkPath,verifiedLineProvider:process.env.PN_OWNER_VERIFIED_LINE_PROVIDER||null}))console.log('PN owner release profile built: '+profile);
+ if(await applyOwnerRelease({buildPath,profile,sdkPath,verifiedLineProvider:process.env.PN_OWNER_VERIFIED_LINE_PROVIDER||null,allowIdentityLinking:process.env.PN_OWNER_VERIFIED_IDENTITY_LINKING==='true'}))console.log('PN owner release profile built: '+profile);
 }

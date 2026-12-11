@@ -16,6 +16,22 @@ export function createPnOwnerSession({client, redirectTo, checkOAuthProviders=()
  };
  return Object.freeze({
   availableProviders,
+  async requestOAuthLink(provider){
+   if(!knownProvider(provider)||typeof client.auth.linkIdentity!=='function'||typeof client.auth.getUser!=='function'||!(await availableProviders())[provider])
+    throw Error('ยังไม่เปิดการเชื่อมบัญชีช่องทางนี้');
+   const start=++epoch;
+   const existing=await client.auth.getUser();
+   const ownerId=existing.data?.user?.id;
+   if(start!==epoch||existing.error||typeof ownerId!=='string')throw Error('ให้เข้าอีเมลเจ้าของก่อนเชื่อมบัญชี');
+   const access=await client.rpc('pn2_site_owner_access');
+   if(start!==epoch||access.error||access.data!==true)throw Error('ให้เข้าอีเมลเจ้าของก่อนเชื่อมบัญชี');
+   const current=await client.auth.getUser();
+   if(start!==epoch||current.error||current.data?.user?.id!==ownerId)throw Error('บัญชีเจ้าของเปลี่ยน กรุณาเริ่มใหม่');
+   const options={redirectTo:target.href};
+   if(provider==='google')options.queryParams={prompt:'select_account'};
+   const res=await client.auth.linkIdentity({provider:provider==='line'?lineProvider:provider,options});
+   if(res?.error||typeof res?.data?.url!=='string'||!res.data.url)throw Error('เปิดการเชื่อมบัญชีไม่สำเร็จ');
+  },
   async requestOAuthSignIn(provider){
    if(!knownProvider(provider)||!(await availableProviders())[provider])throw Error('ยังไม่เปิดการยืนยันผ่านช่องทางนี้สำหรับบัญชีเดิม');
    const options={redirectTo:target.href};

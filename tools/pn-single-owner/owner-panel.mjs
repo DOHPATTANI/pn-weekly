@@ -20,7 +20,7 @@ export function bindPnOwnerLoginDialog({trigger,dialog,openOnStart=false}){
   },
  };
 }
-export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},callback=false}){
+export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},callback=false,allowIdentityLinking=false}){
  if(!root||!session||typeof watchAuth!=='function')throw Error('Missing owner panel wiring');
  const doc=root.ownerDocument;
  const make=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
@@ -43,10 +43,13 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
  form.append(label,send);wrap.append(form,signOut,status,choiceGroup);root.append(wrap);
  let disposed=false,serial=0,allowed=false,busy='',available={},capabilityChecked=false,redirectTimer;
  const syncControls=()=>{
-  form.hidden=allowed;choiceGroup.hidden=allowed;signOut.hidden=!allowed;
+  const link=allowed&&allowIdentityLinking===true;
+  form.hidden=allowed;choiceGroup.hidden=allowed&&!link;signOut.hidden=!allowed;
+  choiceGroup.setAttribute('aria-label',link?'เชื่อมช่องทางกับบัญชีเจ้าของเดิม':'ช่องทางเข้าสู่ระบบ');
   send.disabled=Boolean(busy);
   for(const {id,name,button,hint} of socialOptions){
    const enabled=available[id]===true;
+   button.textContent=(link?'เชื่อมบัญชี ':'ลงชื่อเข้าใช้ด้วย ')+name;
    button.disabled=Boolean(busy)||!enabled;
    button.setAttribute('aria-busy',String(busy===id));
    hint.hidden=enabled;
@@ -71,9 +74,10 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
  }
  const unsubscribe=watchAuth(()=>{setTimeout(()=>{if(!disposed)void refresh();},0);});
  for(const {id,name,button} of socialOptions)button.addEventListener('click',async ()=>{
-  if(disposed||allowed||busy||available[id]!==true)return;
-  busy=id;syncControls();status.textContent='กำลังเปิด '+name+' เพื่อเลือกบัญชีเจ้าของ…';
-  try{await session.requestOAuthSignIn(id);if(!disposed)redirectTimer=setTimeout(recoverOAuth,10000);}
+  const link=allowed&&allowIdentityLinking===true;
+  if(disposed||(allowed&&!link)||busy||available[id]!==true)return;
+  busy=id;syncControls();status.textContent='กำลังเปิด '+name+(link?' เพื่อเชื่อมกับบัญชีเจ้าของเดิม…':' เพื่อเลือกบัญชีเจ้าของ…');
+  try{if(link)await session.requestOAuthLink(id);else await session.requestOAuthSignIn(id);if(!disposed)redirectTimer=setTimeout(recoverOAuth,10000);}
   catch{if(!disposed){busy='';available={};capabilityChecked=false;status.textContent='ลงชื่อเข้าใช้ด้วย '+name+' ไม่สำเร็จ ลองใหม่หรือใช้ลิงก์ยืนยันทางอีเมล';syncControls();void refreshProviders();}}
  });
  form.addEventListener('submit',async e=>{
