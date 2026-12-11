@@ -3668,3 +3668,33 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 @media screen and (pointer:coarse){
  html body.highways-shell #pn-site-owner-box :is(input,button,summary){min-block-size:44px}
 }
+
+/* Keep narrow-screen file disclosures in their own row, inside the page. */
+@media screen and (max-width:640px){
+ html body.highways-shell #app.highways-ui :is(.operational-dock,.scope-command-bar .actions)>.file-menu[open]{
+  flex:1 1 100%;grid-column:1/-1;inline-size:100%;max-inline-size:100%;box-sizing:border-box;
+ }
+ html body.highways-shell #app.highways-ui .file-menu>.file-menu-items{
+  position:static!important;inset:auto!important;margin:8px 0 0;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  max-height:none;box-sizing:border-box;padding:8px;overflow:visible;
+  background:var(--bg-elevated)!important;color:var(--text-primary)!important;border:1px solid var(--border-control);
+ }
+ html body.highways-shell #app.highways-ui .file-menu:not([open])>.file-menu-items,
+ html body.highways-shell #app.highways-ui .file-menu .file-submenu:not([open])>div{
+  display:none!important;
+ }
+ html body.highways-shell #app.highways-ui .file-menu-items :is(.file-submenu,summary,button){
+  min-inline-size:0;max-inline-size:100%;box-sizing:border-box;
+ }
+ html body.highways-shell #app.highways-ui .file-menu-items :is(summary,button){
+  inline-size:100%;min-block-size:44px;white-space:normal;line-height:1.25;
+ }
+ html body.highways-shell #app.highways-ui .file-menu-items .file-submenu>div{padding-inline:8px 0}
+
+ /* Match the review's compact asset table header, retaining full touch targets. */
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .p301-register .table-density{
+  min-height:0!important;margin-block:0 4px!important;padding:0 10px 8px!important;
+  gap:10px!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+ }
+}
