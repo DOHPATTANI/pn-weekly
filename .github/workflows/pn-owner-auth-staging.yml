@@ -40,6 +40,7 @@ jobs:
           done
           sha256sum -c "$sdk/original"
           npx playwright install --with-deps chromium
+          node tools/pn-single-owner/cross-tab-pkce-browser.mjs "$PN_OWNER_SDK_FILE"
           node tools/pn-single-owner/preview-owner-browser.mjs "$sdk/site"
           ! grep -Fq "pnSiteOwnerReleaseRuntime.ledgerRequest(action,payload)" "$sdk/core/app.js"
           export PN_OWNER_SIGNIN_EVIDENCE_DIR=work/pn-owner-signin-evidence

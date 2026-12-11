@@ -4,7 +4,7 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {sdkSha256} from './prepare-preview.mjs';
 
-const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs','owner-brand-google.png','owner-brand-facebook.png','owner-brand-line.png'];
+const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs','pkce-storage.mjs','owner-brand-google.png','owner-brand-facebook.png','owner-brand-line.png'];
 const component='<!-- PN site-owner release profile -->';
 const marker='<div class="save-status-bar">';
 function once(text,before,after){
