@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { chromiumLaunchOptions } from '../test-runtime.mjs';
 
 // One representative smoke after npm run build; no external network requests are allowed.
-const app = await readFile('dist/app.js', 'utf8'), roadnet = await readFile('dist/roadnet.js', 'utf8'), highwayPage = await readFile('dist/highway-page.js', 'utf8');
+const app = await readFile('dist/app.js', 'utf8'), roadnet = await readFile('dist/roadnet.js', 'utf8'), highwayPage = await readFile('dist/highway-page.js', 'utf8'), reports = await readFile('dist/report-output.js', 'utf8');
 const countLines = text => text.split('\n').length - Number(text.endsWith('\n'));
 assert(countLines(app) <= 9_000);
 const base = await import(pathToFileURL('dist/app.js'));
@@ -20,8 +20,8 @@ const server = createServer(async (req, response) => {
  if (!path.startsWith('/pn-weekly/')) { response.writeHead(404).end(); return; }
  const rel = path.slice('/pn-weekly/'.length);
  const filename = rel && rel.includes('.') ? rel : 'index.html';
- if (filename === 'app.js' || filename === 'roadnet.js' || filename === 'highway-page.js') {
-  response.writeHead(200, { 'content-type': 'text/javascript' }).end({ 'app.js': app, 'roadnet.js': roadnet, 'highway-page.js': highwayPage }[filename]);
+ if (filename === 'app.js' || filename === 'roadnet.js' || filename === 'highway-page.js' || filename === 'report-output.js') {
+  response.writeHead(200, { 'content-type': 'text/javascript' }).end({ 'app.js': app, 'roadnet.js': roadnet, 'highway-page.js': highwayPage, 'report-output.js': reports }[filename]);
  } else if (shell.has(filename)) {
   response.writeHead(200, { 'content-type': shell.get(filename) }).end(await readFile(filename));
  } else response.writeHead(404).end();
@@ -47,7 +47,7 @@ try {
  await page.waitForFunction(() => !!navigator.serviceWorker.controller && !!document.querySelector('#app')?.textContent.trim());
  await page.locator('[data-hw-tab=routes]').click();
  await page.getByText('ทะเบียนทดสอบ',{exact:true}).first().waitFor();
- assert(await page.evaluate(async () => (await Promise.all(['./roadnet.js','./highway-page.js'].map(path=>caches.match(path)))).every(Boolean)), 'Offline cache is missing a highway module');
+ assert(await page.evaluate(async () => (await Promise.all(['./roadnet.js','./highway-page.js','./report-output.js'].map(path=>caches.match(path)))).every(Boolean)), 'Offline cache is missing a highway module');
  await context.setOffline(true);
  await page.reload();
  await page.waitForFunction(() => !!document.querySelector('#app')?.textContent.trim());
