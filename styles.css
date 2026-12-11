@@ -3117,7 +3117,7 @@ body:has(> main > #app) {
  #app .table-density{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
  #app .table-density>.search-field{flex:1 1 280px;min-width:180px}
  #app .table-density>.selection-toolbar{margin-inline-start:auto}
- #app .table-scroll{scrollbar-gutter:stable;overscroll-behavior:contain}
+ #app .table-scroll{scrollbar-gutter:stable;overscroll-behavior-x:contain;overscroll-behavior-y:auto}
  #app :is(.command-menu-panel,.file-menu-items,.advanced-filter-panel) :is(button,a,summary,select,input){scroll-margin:8px}
  html{--z-base:0;--z-sticky:80;--z-dropdown:100;--z-dropdown-submenu:120;--z-popover:130;--z-navigation:300;--z-modal-backdrop:1490;--z-modal:1500;--z-toast:1600;--z-tour:1700}
  #toast{z-index:var(--z-toast)}
