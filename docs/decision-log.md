@@ -1,5 +1,11 @@
 # Decision log
 
+## 2026-12-11 — Reuse the existing table-selection module for toolbar markup
+
+- Keep a single toolbar renderer in `src/master-data.js` rather than duplicating the weekly and general button markup in `src/operations.js`. Button order, accessible names, DOM selectors, event handlers, permission checks, and writes stay unchanged. The existing source generator rebuilds `app.js`.
+- The exact-output contract covers 12 toolbar variants, including a locked weekly report. Local source verification, read-only Roadnet regression, schema check, build, and five Chromium mobile checks passed (light/dark and a table-management toggle).
+- This is an isolated draft on the protected review base. No merge, deploy, or database change.
+
 ## 2026-12-10 — Executive paper preview remains readable on narrow screens
 
 - Preserve the renderer’s default 1100px executive paper width inside a labeled, focusable screen-only pan region instead of compressing twelve columns into the mobile viewport. Existing custom or automatically sized reports keep their width. The printable table, PDF/Excel/JPG renderer and data lifecycle remain unchanged.
