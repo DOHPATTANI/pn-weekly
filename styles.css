@@ -8835,6 +8835,20 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] #weekly-table-sc
 html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-grid>.weekly-bento-card:first-child{
  grid-column:auto!important;
 }
+
+/* Match the reviewed density bar without reducing either control's hit area. */
+@media screen {
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density {
+  padding-block:5px!important;
+  row-gap:4px!important;
+  min-block-size:0!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>:is(.weekly-control-tools,.selection-toolbar) {
+  padding-block:0!important;
+  margin-block:0!important;
+  min-block-size:0!important;
+ }
+}
 /* PN Weekly filter layout across previews; existing controls and handlers are retained. */
 @media screen {
  html body.highways-shell #app.highways-ui .pn-filter-host{

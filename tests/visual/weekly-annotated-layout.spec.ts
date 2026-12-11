@@ -105,6 +105,29 @@ for (const mode of ['light', 'dark']) {
 
   await expect(page.locator('#executiveHeader .weekly-batch-tools')).toHaveCount(0);
   expect(await dock.evaluate(node => node.previousElementSibling?.matches('.weekly-summary'))).toBe(true);
+  const density = page.locator('.weekly-table-panel > .table-density').filter({
+   has: page.locator('select[data-table-size="weekly"]'),
+  });
+  await expect(density).toBeVisible();
+  const geometry = await density.evaluate(node => {
+   const row = node.getBoundingClientRect();
+   const select = node.querySelector('select[data-table-size]')!;
+   const label = select.closest('label')!.getBoundingClientRect();
+   const manage = node.querySelector('button[data-selection-mode]')!.getBoundingClientRect();
+   const style = getComputedStyle(node);
+   return {
+    height: row.height, top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom),
+    rightGap: row.right - label.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth),
+    manageHeight: manage.height, gap: label.left - manage.right,
+    midline: Math.abs((manage.top + manage.bottom - label.top - label.bottom) / 2),
+   };
+  });
+  expect(geometry.top + geometry.bottom).toBeLessThanOrEqual(10);
+  expect(Math.abs(geometry.rightGap)).toBeLessThanOrEqual(2);
+  expect(geometry.manageHeight).toBeGreaterThanOrEqual(40);
+  expect(geometry.gap).toBeGreaterThanOrEqual(0);
+  expect(geometry.midline).toBeLessThanOrEqual(2);
+  expect(geometry.height).toBeLessThanOrEqual(desktop ? 60 : 110);
   const stages = page.locator('.weekly-bento-card');
   await expect(stages).toHaveCount(6);
   await expect(stages.first()).toBeVisible();
