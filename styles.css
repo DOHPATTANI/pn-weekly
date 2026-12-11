@@ -9598,3 +9598,24 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   border-block-width:0!important;box-shadow:inset 0 0 0 1px var(--border-control,var(--border));
  }
 }
+
+/* Mobile weekly create: preserve the 44px touch target and existing disabled state. */
+@media screen and (max-width:600px) and (forced-colors:none){
+ html[data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="weekly"] .ref-top-action-strip>button[data-action="new-report"]{
+  --pn-week-create-fill:#166534;
+  --pn-week-create-border:#4ade80;
+  color:#f0fdf4!important;opacity:1!important;
+ }
+ html[data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="weekly"] .ref-top-action-strip>button[data-action="new-report"]:is(:disabled,[aria-disabled="true"]){
+  --pn-week-create-fill:#254c37;
+  --pn-week-create-border:#5a9471;
+  color:#d1fae5!important;
+ }
+ html[data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="weekly"] .ref-top-action-strip>button[data-action="new-report"]:enabled:not([aria-disabled="true"]):is(:hover,:focus-visible){
+  --pn-week-create-fill:#15803d;
+ }
+ html[data-ui-mode="dark"] body.highways-shell #app.highways-ui[data-screen="weekly"] .ref-top-action-strip>button[data-action="new-report"]::before{
+  background:var(--pn-week-create-fill)!important;
+  border-color:var(--pn-week-create-border)!important;
+ }
+}
