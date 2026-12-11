@@ -1,0 +1,366 @@
+/* PN Weekly filter layout across previews; existing controls and handlers are retained. */
+@media screen {
+ html body.highways-shell #app.highways-ui .pn-filter-host{
+  display:grid!important;grid-template-columns:minmax(0,1fr) 44px!important;
+  gap:8px!important;align-items:center;min-width:0;position:relative;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host>.pn-filter-search{
+  grid-area:1/1/2/2!important;width:100%!important;margin:0!important;
+  min-width:0!important;min-height:38px!important;height:auto!important;
+  display:flex!important;align-items:center;gap:8px;padding:3px 10px!important;
+  box-sizing:border-box;border-radius:16px!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-search>input{
+  min-width:0!important;flex:1 1 auto;width:100%!important;padding:0!important;
+  height:auto!important;min-height:30px!important;border:0!important;background:transparent!important;
+  box-shadow:none!important;text-overflow:ellipsis;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-search>svg{flex:none}
+ html body.highways-shell #app.highways-ui .pn-filter-host>.pn-filter-icon,
+ html body.highways-shell #app.highways-ui .pn-filter-asset .advanced-filter-menu>summary.pn-filter-icon{
+  grid-area:1/2/2/3!important;box-sizing:border-box;justify-self:end;display:grid!important;place-items:center;
+  padding:0!important;margin:0!important;inline-size:44px!important;block-size:44px!important;
+  min-inline-size:44px!important;min-block-size:44px!important;cursor:pointer;
+  border:0!important;background:transparent!important;box-shadow:none!important;list-style:none;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-icon::-webkit-details-marker{display:none}
+ html body.highways-shell #app.highways-ui .pn-filter-icon::marker{content:none}
+ html body.highways-shell #app.highways-ui .pn-filter-icon>svg{pointer-events:none}
+ html body.highways-shell #app.highways-ui .pn-filter-icon:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+ html body.highways-shell #app.highways-ui .pn-filter-icon[aria-expanded="true"],
+ html body.highways-shell #app.highways-ui .pn-filter-asset details[open] .pn-filter-icon{color:var(--primary)}
+ html body.highways-shell #app.highways-ui .pn-filter-host>.dash-create-btn{grid-column:1/-1;justify-self:end}
+ html body.highways-shell #app.highways-ui .pn-filter-host>.dash-reference-tools{grid-column:1/-1}
+ html body.highways-shell #app.highways-ui .pn-filter-shared #dashboard-tools-panel{grid-column:1/-1}
+ html body.highways-shell #app.highways-ui .pn-filter-asset>.advanced-filter-menu{
+  display:contents!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-asset .advanced-filter-menu:not([open])>.advanced-filter-panel{
+  display:none!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-asset .advanced-filter-menu[open]>.advanced-filter-panel{
+  display:block!important;grid-column:1/-1;grid-row:2;margin:0!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-asset>.p301-stat{
+  grid-column:1/-1;justify-self:end;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host>[data-pn-fold-panel],
+ html body.highways-shell #app.highways-ui .pn-filter-host>:is(.hw-context-strip,.hint,.notice){
+  grid-column:1/-1;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host>[data-pn-fold-panel]:not([hidden]){
+  box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:0!important;
+  padding:10px!important;border:1px solid var(--border);border-radius:14px;background:var(--bg-elevated);
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host .pn-filter-grid:not([hidden]){
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:8px!important;align-items:center;width:100%;margin:0!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host .pn-filter-grid>label{
+  position:relative;display:block;grid-column:auto!important;width:100%;min-width:0;
+  max-width:100%;margin:0!important;font-size:.75rem;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-grid :is(select,input),
+ html body.highways-shell #app.highways-ui .pn-filter-host>[data-pn-fold-panel] .hw-filter-actions>button{
+  box-sizing:border-box;width:100%;max-width:100%;min-width:0!important;
+  min-height:36px!important;min-block-size:36px!important;height:auto!important;
+  text-align:center!important;text-align-last:center!important;line-height:1.24!important;
+  padding-block:3px!important;border-radius:15px!important;
+  font-size:clamp(.75rem,2.7vw,.875rem)!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host .hw-filter-actions{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;margin:8px 0 0!important;
+ }
+}
+@supports (appearance:base-select) and selector(::picker(select)){
+ @media screen{
+  html body.highways-shell #app.highways-ui .pn-filter-grid label[data-pn-facet-value]::after{
+   content:attr(data-pn-facet-value);position:absolute;inset:0 17px;display:grid;
+   place-items:center;text-align:center;pointer-events:none;color:var(--text-primary);
+   line-height:1.24;font-size:clamp(.75rem,2.7vw,.875rem);font-weight:500;
+   overflow-wrap:anywhere;text-wrap:balance;
+  }
+  html body.highways-shell #app.highways-ui .pn-filter-grid label[data-pn-facet-value]>select{
+   color:transparent!important;display:flex!important;align-items:center!important;justify-content:center!important;
+   padding-block:0!important;
+  }
+  html body.highways-shell #app.highways-ui .pn-filter-grid select option{
+   min-block-size:30px!important;padding-block:0!important;border-radius:9px;
+   color:var(--text-primary)!important;
+  }
+ }
+}
+
+/* Compact shared search row: icons occupy their own flex slots instead of overlaying input text. */
+@media screen {
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-host{
+  box-sizing:border-box;height:auto!important;block-size:auto!important;
+  min-height:0!important;min-block-size:0!important;
+  padding-block:1px!important;row-gap:4px!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host>.search-field.pn-filter-search{
+  display:flex!important;align-items:center!important;gap:7px!important;
+  min-width:0!important;max-width:100%!important;
+  height:34px!important;block-size:34px!important;min-height:34px!important;min-block-size:34px!important;
+  padding:0 8px!important;position:relative;background-image:none!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host>.search-field.pn-filter-search::before{
+  content:none!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host>.search-field.pn-filter-search>:is(svg,.search-icon,.search-shortcut,.search-kbd,.search-key,kbd,.search-clear){
+  position:static!important;inset:auto!important;transform:none!important;translate:none!important;
+  flex:0 0 auto;max-width:100%;margin:0!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host>.search-field.pn-filter-search>:is(svg,.search-icon){
+  width:16px;height:16px;line-height:16px;text-align:center;pointer-events:none;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host>.search-field.pn-filter-search>:is(#search,#registry-search,input).search,
+ html body.highways-shell #app.highways-ui .pn-filter-host>.search-field.pn-filter-search>input[type="search"]{
+  box-sizing:border-box;flex:1 1 0;width:0!important;min-width:0!important;
+  height:30px!important;block-size:30px!important;min-height:0!important;min-block-size:0!important;
+  padding:0!important;background-image:none!important;text-indent:0!important;line-height:normal!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host>:is(#dashboard-tools-toggle,.pn-filter-icon),
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-asset .advanced-filter-menu>summary.pn-filter-icon{
+  height:34px!important;block-size:34px!important;min-height:34px!important;min-block-size:34px!important;
+  padding-block:0!important;
+ }
+}
+
+
+/* The shared disclosure replaces only the duplicate filters; leave independent commands intact. */
+html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel:not([hidden]){
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+}
+html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel>label,
+html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel .pn-filter-people>label{
+ display:block;grid-template-rows:none;
+}
+html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel select{
+ min-height:36px!important;text-align:center;text-align-last:center;
+}
+html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared .pn-review-filter-toggle>span{
+ display:none;
+}
+html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared .pn-review-filter-toggle[aria-expanded="true"]{
+ color:var(--primary);background:transparent!important;
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"]:has(.pn-filter-shared) :is(#filters-weekly,.filter-toggle[aria-controls="filters-weekly"],.weekly-controls #category-filter,.weekly-controls #budget-filter){
+ display:none!important;
+}
+html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel[hidden]{
+ display:none!important;
+}
+html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel select{
+ font-size:clamp(.72rem,2.8vw,.875rem)!important;line-height:1.25;
+ padding-inline:7px 23px!important;
+}
+html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel .pn-review-filter-actions>button{
+ min-height:36px!important;min-block-size:36px!important;padding-block:2px!important;border-radius:14px!important;
+}
+@supports (appearance:base-select) and selector(::picker(select)){
+ html body.highways-shell #app.highways-ui .pn-filter-host :is(#dashboard-tools-panel,.pn-filter-grid) select{
+  position:relative;appearance:base-select;display:flex;align-items:center;justify-content:center;
+  padding-inline:16px!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host :is(#dashboard-tools-panel,.pn-filter-grid) select::picker(select){
+  appearance:base-select;border-radius:15px;padding:4px;background:var(--bg-elevated);color:var(--text-primary);
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host :is(#dashboard-tools-panel,.pn-filter-grid) select::picker-icon{
+  position:absolute;inset-inline-end:6px;inset-block-start:50%;translate:0 -50%;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host :is(#dashboard-tools-panel,.pn-filter-grid) option{
+  display:flex;align-items:center;justify-content:center;position:relative;
+  min-block-size:30px;border-radius:9px;padding:2px 15px;text-align:center;
+ }
+}
+
+/* Keep the painted toolbar compact without reducing the device's touch targets or input font size. */
+@media screen and (pointer:coarse){
+ html body.highways-shell #app.highways-ui .pn-filter-host>.search-field.pn-filter-search{
+  height:44px!important;block-size:44px!important;min-height:44px!important;min-block-size:44px!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host>:is(#dashboard-tools-toggle,.pn-filter-icon),
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-asset .advanced-filter-menu>summary.pn-filter-icon,
+ html body.highways-shell #app.highways-ui .pn-filter-host .pn-filter-search>.search-clear:not([hidden]){
+  height:44px!important;block-size:44px!important;min-height:44px!important;min-block-size:44px!important;min-inline-size:44px!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host .pn-filter-search>input,
+ html body.highways-shell #app.highways-ui .pn-filter-host :is(#dashboard-tools-panel,.pn-filter-grid) :is(input,select){
+  font-size:max(16px,1rem)!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host #dashboard-tools-panel .pn-review-filter-actions>button,
+ html body.highways-shell #app.highways-ui .pn-filter-host>[data-pn-fold-panel] .hw-filter-actions>button{
+  min-height:44px!important;min-block-size:44px!important;
+ }
+}
+@media screen and (pointer:coarse){
+ html body.highways-shell #app.highways-ui .pn-filter-host>.search-field.pn-filter-search>:is(#search,#registry-search,input).search,
+ html body.highways-shell #app.highways-ui .pn-filter-host>.search-field.pn-filter-search>input[type="search"]{
+  height:44px!important;block-size:44px!important;min-height:44px!important;min-block-size:44px!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host :is(#dashboard-tools-panel,.pn-filter-grid) :is(select,input){
+  min-height:44px!important;min-block-size:44px!important;
+ }
+}
+
+/* Match measured search geometry from the approved three-page reference. */
+@media screen{
+ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-filter-host.pn-filter-shared{--pn-search-painted:38px;--pn-search-pad:1px}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-filter-host.pn-filter-shared{--pn-search-painted:36px;--pn-search-pad:5px}
+ html body.highways-shell #app.highways-ui[data-screen="projects"] .pn-filter-host.pn-filter-shared{--pn-search-painted:36px;--pn-search-pad:1px}
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"],[data-screen="weekly"],[data-screen="projects"]) .pn-filter-host.pn-filter-shared{
+  padding-block:var(--pn-search-pad)!important;
+ }
+}
+@media screen and (pointer:fine){
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"],[data-screen="weekly"],[data-screen="projects"]) .pn-filter-host.pn-filter-shared>.search-field.pn-filter-search{
+  height:var(--pn-search-painted)!important;block-size:var(--pn-search-painted)!important;
+  min-height:var(--pn-search-painted)!important;min-block-size:var(--pn-search-painted)!important;
+ }
+}
+@media screen and (pointer:coarse){
+ /* Keep the actual 44px input; remove the redundant weekly inset on touch. */
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-filter-host.pn-filter-shared{
+  --pn-search-pad:1px;
+ }
+}
+
+/* Use the reviewed painted sizes for pointer-based layouts; keep 44px touch inputs. */
+@media screen and (pointer:fine){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-filter-host.pn-filter-shared>#dashboard-tools-toggle{
+  height:44px!important;block-size:44px!important;min-height:44px!important;min-block-size:44px!important;
+  margin-block:-4px!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel select{
+  box-sizing:border-box;height:36px!important;block-size:36px!important;
+  min-height:36px!important;min-block-size:36px!important;text-overflow:ellipsis;
+ }
+}
+@media screen and (pointer:coarse){
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel select{
+  box-sizing:border-box;min-height:44px!important;min-block-size:44px!important;
+ }
+}
+
+/* Older mobile toolbar rules force period controls to display:grid, even while folded. */
+@media screen{
+ html body.highways-shell #app.highways-ui .pn-filter-host>[data-pn-fold-panel][hidden]{
+  display:none!important;
+ }
+}
+
+@media screen{
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-search-only{
+  grid-template-columns:minmax(0,1fr)!important;
+ }
+}
+
+/* Surface a carried-over work type without restoring the duplicate default selector. */
+@media screen{
+ html body.highways-shell #app.highways-ui .pn-filter-shared>.pn-active-work-type{
+  grid-column:1/-1;justify-self:start;max-width:100%;min-width:0;
+  display:inline-flex;align-items:center;gap:.5rem;min-block-size:36px;
+ }
+ html body.highways-shell #app.highways-ui .pn-active-work-type span:first-child{
+  overflow-wrap:anywhere;text-align:start;
+ }
+}
+@media screen and (pointer:coarse){
+ html body.highways-shell #app.highways-ui .pn-filter-shared>.pn-active-work-type{min-block-size:44px}
+}
+
+/* v56's P.3-01 panel expands in the toolbar instead of floating over its edges. */
+@media screen{
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-filter-asset>.advanced-filter-menu[open]>.advanced-filter-panel{
+  position:static!important;inset:auto!important;grid-column:1/2;
+  box-sizing:border-box;width:100%!important;min-width:0!important;max-width:none!important;
+  padding:12px!important;box-shadow:none;
+  border:1px solid var(--border);border-radius:12px;background:var(--bg-elevated)!important;color:var(--text-primary);
+ }
+}
+
+/* Preserve 44px touch geometry, while giving the native picker the full option label. */
+@media screen and (min-width:370px) and (max-width:767px) and (pointer:coarse){
+ html body.highways-shell #app.highways-ui:is([data-screen="p301"],[data-screen="highways"]) .pn-filter-host .pn-filter-grid>label>select{
+  block-size:44px!important;height:44px!important;
+ }
+ @supports (appearance:base-select) and selector(::picker(select)){
+  html body.highways-shell #app.highways-ui:is([data-screen="p301"],[data-screen="highways"]) .pn-filter-host .pn-filter-grid label[data-pn-facet-value]::after{
+   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+   inset-block:50% auto;transform:translateY(-50%);overflow:hidden;
+  }
+ }
+}
+
+/* v56 phone density: keep both search and filter hit targets intact. */
+@media screen and (max-width:600px) and (pointer:coarse){
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"],[data-screen="projects"],[data-screen="reports"]) .pn-filter-host.pn-filter-host{
+  --pn-search-pad:0px;padding-block:0!important;border-block-width:0!important;
+  box-shadow:inset 0 0 0 1px var(--border-control,var(--border));
+ }
+}
+
+/* Weekly reference target 30px painted buttons; interactive mobile controls stay at least 44px.
+   Apply to comparable controls, not filters with multiple lines or generic form actions. */
+@media screen and (max-width:600px) and (forced-colors:none){
+ html body.highways-shell #app.highways-ui :is(
+   button.pn-archived-open,button.row-details-button,button[data-row-details],
+   .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
+   .operational-more>summary.btn,#dashboard-clear
+  ):not([data-loading="true"],[aria-busy="true"]){
+  position:relative;isolation:isolate;min-block-size:44px!important;
+  border-color:transparent!important;background:transparent!important;box-shadow:none!important;
+  --pn-mobile-control-fill:var(--bg-elevated);
+  --pn-mobile-control-border:var(--border-control,var(--border));
+ }
+ html body.highways-shell #app.highways-ui .ref-top-action-strip>button.primary{
+  --pn-mobile-control-fill:var(--primary);
+  --pn-mobile-control-border:var(--primary);
+ }
+ html body.highways-shell #app.highways-ui :is(
+   button.pn-archived-open,button.row-details-button,button[data-row-details],
+   .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
+   .operational-more>summary.btn,#dashboard-clear
+  ):not([data-loading="true"],[aria-busy="true"])::before{
+  content:"";position:absolute;pointer-events:none;z-index:-1;box-sizing:border-box;
+  inset-inline:0;inset-block-start:50%;transform:translateY(-50%);block-size:30px;
+  border:1px solid var(--pn-mobile-control-border);border-radius:inherit;
+  background:var(--pn-mobile-control-fill);
+ }
+ html body.highways-shell #app.highways-ui :is(
+   button.pn-archived-open,button.row-details-button,button[data-row-details],
+   .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
+   .operational-more>summary.btn,#dashboard-clear
+  ):enabled:is(:hover,:active,:focus-visible){
+  --pn-mobile-control-border:var(--primary-focus-ring,var(--primary));
+  --pn-mobile-control-fill:color-mix(in srgb,var(--primary) 18%,var(--bg-elevated));
+ }
+ html body.highways-shell #app.highways-ui .ref-top-action-strip>button.primary:enabled:is(:hover,:active,:focus-visible){
+  --pn-mobile-control-fill:color-mix(in srgb,var(--primary) 89%,var(--bg-elevated));
+ }
+
+ html body.highways-shell #app.highways-ui .pn-filter-host #dashboard-tools-panel #dashboard-clear{
+  min-height:44px!important;min-block-size:44px!important;max-height:none!important;max-block-size:none!important;
+ }
+ /* Inputs retain their touch height and existing dialog/edit handlers. Keep this off native selects and note textareas. */
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records input:is([data-entry="plan"],[data-entry="weekly"],input.weekly-note){
+  min-block-size:44px!important;border-color:transparent!important;background-color:transparent!important;
+  background-image:linear-gradient(var(--bg-input,var(--bg-elevated)),var(--bg-input,var(--bg-elevated)))!important;
+  background-position:center!important;background-repeat:no-repeat!important;background-size:100% 30px!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records input:is([data-entry="plan"],[data-entry="weekly"],input.weekly-note):focus-visible{
+  outline:2px solid var(--primary);outline-offset:1px;
+ }
+}
+@media screen and (max-width:600px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd{
+  min-block-size:30px;
+ }
+
+ /* The controls remain right-aligned; only spare frame padding is reduced. */
+ html body.highways-shell #app.highways-ui :is(.table-density,.p301-register .table-density):has(>label>select[data-table-size]):not(:has(.selection-toolbar.is-selecting)){
+  min-block-size:44px!important;padding-block:0!important;
+  border-block-width:0!important;box-shadow:inset 0 0 0 1px var(--border-control,var(--border));
+ }
+}

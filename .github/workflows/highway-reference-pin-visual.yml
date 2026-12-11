@@ -1,0 +1,33 @@
+name: Highway reference pin visual evidence
+on:
+  pull_request:
+    paths:
+      - 'tests/visual/highway-reference-pin.spec.ts'
+      - 'src/highway-map.js'
+      - 'src/highways-ui.css'
+      - '.github/workflows/highway-reference-pin-visual.yml'
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: node --test tests/highway-rules.test.mjs tests/highway-reference-draft.test.mjs tests/highway-reference-preview.test.mjs
+      - run: npm run test:visual -- highway-reference-pin.spec.ts --retries=0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: highway-reference-pin-visual-evidence
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: warn

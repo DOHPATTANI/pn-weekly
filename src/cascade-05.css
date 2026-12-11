@@ -1,0 +1,445 @@
+/* 1. Global Canvas & Ambient Mesh Background */
+body:has(> main > #app) {
+  background-color: var(--bg-page);
+  background-image:
+    radial-gradient(at 0% 0%, color-mix(in srgb, var(--primary) 8%, transparent) 0px, transparent 45%),
+    radial-gradient(at 100% 0%, color-mix(in srgb, var(--accent) 7%, transparent) 0px, transparent 45%),
+    radial-gradient(at 50% 100%, color-mix(in srgb, var(--primary) 5%, transparent) 0px, transparent 50%);
+  background-attachment: fixed;
+  color: var(--text-primary);
+}
+
+/* 2. Modern Executive Sidebar */
+.sidebar {
+  background: linear-gradient(180deg, var(--bg-sidebar) 0%, var(--bg-sidebar-end) 100%) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 6px 0 28px rgba(2, 44, 34, 0.22);
+  height: 100dvh;
+  max-height: 100dvh;
+}
+.sidebar .brand {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+}
+.sidebar .brand .logo {
+  background: color-mix(in srgb, var(--hero-accent) 18%, transparent) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+  border-radius: 11px;
+}
+.sidebar .brand .logo.uploaded-logo { background: #fff !important; box-shadow: none; }
+.sidebar nav button {
+  border-radius: 10px !important;
+  transition: transform 180ms var(--ease-spring);
+  position: relative;
+}
+.sidebar nav button:hover {
+  background: var(--bg-sidebar-hover) !important;
+  transform: translateX(2px);
+}
+.sidebar nav button.active {
+  background: var(--bg-sidebar-active) !important;
+  color: var(--hero-accent) !important;
+  font-weight: 700 !important;
+  box-shadow: inset 3px 0 0 var(--hero-accent), 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+.sidebar nav button.active .nav-icon {
+  stroke: var(--hero-accent);
+}
+.sidebar #pending-count {
+  background: var(--status-warning-bg) !important;
+  color: var(--status-warning-fg) !important;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.sidebar .nav-caption {
+  color: var(--text-sidebar-muted) !important;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sidebar .release-label {
+  color: var(--text-sidebar-muted);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 12px;
+}
+
+/* 3. Sticky Glassmorphic Topbar & Sync Banner */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 75;
+  background: var(--glass-surface) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border) !important;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+}
+.topbar .breadcrumb b {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  padding: 5px 14px;
+  border-radius: 999px;
+}
+.topbar .breadcrumb b::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.topbar .profile {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+}
+.sync-status {
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+/* 4. Page Headers & Action Buttons across All 9 Pages */
+#app .page-heading {
+  background: var(--glass-surface);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--primary);
+  border-radius: 14px;
+  padding: 16px 22px;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.05);
+}
+#app .page-heading h1 {
+  color: var(--text-primary);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.tw-page-sub {
+  margin: 4px 0 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* Buttons with Elevation & Theme Tokens */
+#app .btn, #modal .btn {
+  border-radius: 9px !important;
+  font-weight: 600 !important;
+  border: 1px solid var(--border-control) !important;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition:
+    transform 160ms var(--ease-spring),
+    opacity 160ms var(--ease-out-quart);
+}
+#app .btn:hover:not(:disabled), #modal .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--primary) !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+.btn.primary {
+  background: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: var(--on-primary) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--primary-hover) !important;
+  border-color: var(--primary-hover) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+.btn.danger {
+  background: var(--status-danger-bg) !important;
+  border-color: color-mix(in srgb, var(--status-danger-fg) 42%, var(--border)) !important;
+  color: var(--status-danger-fg) !important;
+}
+.btn.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-danger-bg) 82%, var(--status-danger-fg) 18%) !important;
+  border-color: var(--status-danger-fg) !important;
+}
+
+/* 5. Cards, Bento Panels & Period Scope Bars (All 9 Pages) */
+#app:not([data-screen="dashboard"]) .card {
+  background: var(--card-bg-css) !important;
+  border: 1px solid var(--card-border-css) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--card-shadow-css) !important;
+}
+#app .period-bar,
+#app .scope-command-bar,
+#app .dashboard-scope-frame {
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  padding: 12px 16px !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* 6. Summary Strips (Weekly, Registry, P301) */
+.register-summary {
+  background: var(--card-bg-css) !important;
+  border: 1px solid var(--card-border-css) !important;
+  border-radius: 14px !important;
+}
+.summary-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+#app .summary-count {
+  border-radius: 12px !important;
+  padding: 14px 18px !important;
+  font-variant-numeric: tabular-nums;
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms var(--ease-spring), opacity 180ms var(--ease-out-quart);
+}
+#app .summary-count strong {
+  white-space: nowrap !important;
+}
+#app .summary-count:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.12);
+}
+#app .summary-count:nth-child(1) {
+  background: var(--brand-soft) !important;
+  border-color: color-mix(in srgb, var(--brand-soft-text) 42%, var(--border)) !important;
+  color: var(--brand-soft-text) !important;
+}
+#app .summary-count:nth-child(2) {
+  background: var(--status-warning-bg) !important;
+  border-color: color-mix(in srgb, var(--status-warning-fg) 42%, var(--border)) !important;
+  color: var(--status-warning-fg) !important;
+}
+#app .summary-count:nth-child(3) {
+  background: var(--status-info-bg) !important;
+  border-color: color-mix(in srgb, var(--status-info-fg) 42%, var(--border)) !important;
+  color: var(--status-info-fg) !important;
+}
+#app .summary-count:nth-child(4) {
+  background: var(--status-success-bg) !important;
+  border-color: color-mix(in srgb, var(--status-success-fg) 42%, var(--border)) !important;
+  color: var(--status-success-fg) !important;
+}
+#app .summary-count:nth-child(5),
+.summary-count.status-expired {
+  background: var(--status-danger-bg) !important;
+  border-color: color-mix(in srgb, var(--status-danger-fg) 42%, var(--border)) !important;
+  color: var(--status-danger-fg) !important;
+}
+.summary-count.selected {
+  box-shadow: 0 0 0 2px currentColor, 0 8px 20px -6px rgba(15, 23, 42, 0.16) !important;
+}
+
+/* P.3-01 Asset Register 4-Card Bento Summary */
+#app .p301-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+#app .p301-stat {
+  border-radius: 14px !important;
+  padding: 18px 20px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  border-top-width: 4px !important;
+}
+#app .p301-stat:nth-child(1) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--status-success-bg) 38%, var(--bg-surface)) 0%, var(--bg-surface) 100%) !important;
+  border-top-color: var(--status-success-fg) !important;
+}
+#app .p301-stat:nth-child(2) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--status-info-bg) 38%, var(--bg-surface)) 0%, var(--bg-surface) 100%) !important;
+  border-top-color: var(--status-info-fg) !important;
+}
+#app .p301-stat:nth-child(3) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--status-warning-bg) 38%, var(--bg-surface)) 0%, var(--bg-surface) 100%) !important;
+  border-top-color: var(--status-warning-fg) !important;
+}
+#app .p301-stat:nth-child(4) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand-soft) 45%, var(--bg-surface)) 0%, var(--bg-surface) 100%) !important;
+  border-top-color: var(--primary) !important;
+}
+#app .p301-stat strong {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.p301-stat.active {
+  box-shadow: 0 0 0 2px var(--focus-ring), 0 10px 24px -8px rgba(0, 0, 0, 0.22) !important;
+}
+
+/* 7. Modern Operational Tables & Status Pills (All Views) */
+#app table.operational-table thead th,
+#app .table-scroll > table:not(.main-report) thead th {
+  background: var(--bg-elevated) !important;
+  color: var(--text-secondary) !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid var(--border) !important;
+  text-transform: none;
+}
+#app table.operational-table tbody tr:hover,
+#app .table-scroll > table:not(.main-report) tbody tr:hover {
+  background-color: color-mix(in srgb, var(--bg-elevated) 55%, transparent) !important;
+}
+#app .pill {
+  border-radius: 999px !important;
+  padding: 4px 11px !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
+  border: 1px solid color-mix(in srgb, var(--status-success-fg) 38%, transparent);
+}
+.pill.warn {
+  background: var(--status-warning-bg) !important;
+  color: var(--status-warning-fg) !important;
+  border: 1px solid color-mix(in srgb, var(--status-warning-fg) 38%, transparent) !important;
+}
+.pill.red {
+  background: var(--status-danger-bg) !important;
+  color: var(--status-danger-fg) !important;
+  border: 1px solid color-mix(in srgb, var(--status-danger-fg) 38%, transparent) !important;
+}
+#app .work-code {
+  display: inline-block;
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
+  border: 1px solid color-mix(in srgb, var(--status-info-fg) 38%, transparent);
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+/* 8. Tabs, Pill Toggles & Notices (Catalog, Quality, Audit, Weekly) */
+#app .tabs {
+  gap: 8px !important;
+  border-bottom: 1px solid var(--border) !important;
+  padding: 8px 16px !important;
+  background: var(--bg-elevated);
+}
+#app .tabs button {
+  border-radius: 8px !important;
+  padding: 8px 14px !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+  transition: transform 150ms ease;
+}
+#app .tabs button.active {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  border-bottom-color: var(--primary) !important;
+}
+#app .tabs button b {
+  background: color-mix(in srgb, var(--border-control) 22%, transparent) !important;
+  color: inherit !important;
+  border-radius: 999px !important;
+  padding: 2px 7px !important;
+  font-weight: 700;
+}
+#app .tabs button.active b {
+  background: color-mix(in srgb, var(--on-primary) 18%, transparent) !important;
+  color: var(--on-primary) !important;
+}
+#app #depreciation-reference,
+#app #work-catalog-reference {
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-surface)) !important;
+  color: var(--accent) !important;
+  border: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent) !important;
+  border-radius: 8px !important;
+  padding: 6px 12px !important;
+  font-weight: 700 !important;
+}
+#app .pill-toggle {
+  border-radius: 999px !important;
+  padding: 7px 14px !important;
+  font-weight: 600 !important;
+  border: 1px solid var(--border-control) !important;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.pill-toggle.active {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  border-color: var(--primary) !important;
+}
+#app .notice {
+  background: var(--status-warning-bg) !important;
+  border: 1px solid color-mix(in srgb, var(--status-warning-fg) 38%, transparent) !important;
+  border-left: 4px solid var(--status-warning-fg) !important;
+  color: var(--status-warning-fg) !important;
+  border-radius: 10px !important;
+  padding: 12px 16px !important;
+  font-weight: 500;
+}
+.notice.success {
+  background: var(--status-success-bg) !important;
+  border-color: color-mix(in srgb, var(--status-success-fg) 38%, transparent) !important;
+  border-left-color: var(--status-success-fg) !important;
+  color: var(--status-success-fg) !important;
+}
+
+
+/* Keep the approved dashboard KPI/pipeline/budget/donut band untouched. */
+.dash-week-trend { padding: 20px; margin-bottom: 20px; }
+.trend-weeks { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 14px; }
+.trend-week { display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.trend-week:hover { background: color-mix(in srgb, var(--primary) 10%, var(--bg-surface)); border-color: var(--primary); }
+.trend-week:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.trend-week strong { font-variant-numeric: tabular-nums; }
+.trend-week small { color: var(--text-muted); line-height: 1.7; }
+.trend-bars { display: flex; align-items: end; justify-content: center; gap: 6px; height: 100px; width: 100%; border-bottom: 1px solid var(--border); }
+.trend-bars i { display: block; width: 24%; max-width: 32px; background: var(--accent); border-radius: 3px 3px 0 0; }
+.trend-bars i+i { background: var(--primary); }
+.trend-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.trend-key i { width: 9px; height: 9px; background: var(--accent); }
+.trend-key i+i { background: var(--primary); }
+#app .page-heading h1, #app .page-heading .sub, #app .kpi-label { white-space: normal; overflow: visible; text-overflow: clip; word-break: normal; overflow-wrap: anywhere; }
+#app .kpi-label > span { flex: 1; min-width: 0; }
+#app .stat-number, #app .p301-stat strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#app .btn:focus-visible, .sidebar button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.sidebar nav button { min-width: 0; }
+.sidebar nav button > span { white-space: normal; overflow-wrap: anywhere; line-height: 1.65; }
+#app .tabs button { white-space: normal; }
+#app .summary-count { white-space: normal; }
+#app .p301-stat span { line-height: 1.7; }
+#app .page-heading { gap: 16px; }
+#app .scope-command-bar .actions .btn.primary, #app .page-heading .actions .btn.primary { background: var(--primary) !important; border-color: var(--primary) !important; color: var(--on-primary) !important; }
+#modal { max-height: 92dvh; }
+#modal .dialog-actions { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 640px) {
+ .trend-weeks { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+ #app .page-heading { padding: 14px; }
+ #app .p301-summary { grid-template-columns: repeat(2, minmax(0,1fr)); }
+ #app .p301-stat { padding: 14px !important; }
+ #app .p301-stat strong, #app .stat-number, #app .bento-number, #app .summary-count strong { font-size: clamp(1.35rem,5.5vw,1.875rem) !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+ .topbar .breadcrumb b { font-size: 13px; padding: 4px 8px; line-height: 1.6; }
+ .topbar .breadcrumb b::before { flex: 0 0 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+ #app *, .sidebar *, .topbar * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+}
+
