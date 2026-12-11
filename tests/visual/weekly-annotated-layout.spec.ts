@@ -859,3 +859,49 @@ for (const mode of ['light', 'dark']) test(`phone weekly compact styling retains
  await expect(menu).toHaveAttribute('open','');
  expect(await dock.evaluate(el=>parseFloat(getComputedStyle(el).paddingBlockStart))).toBeGreaterThan(3);
 });
+
+for (const mode of ['light', 'dark']) test(`comparable mobile controls keep their 44px action with reference-size paint (${mode})`, async ({page},info)=>{
+ test.skip(info.project.name!=='mobile-390','phone visual density');
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(theme=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode:theme,fontSize:16,motion:false})),mode);
+ await page.route('**/*',route=>{
+  const u=new URL(route.request().url());
+  if(u.hostname==='localhost'||u.hostname==='127.0.0.1')return route.continue();
+  if(u.hostname.endsWith('.supabase.co')&&u.pathname.endsWith('/pn2_load_screen'))return route.fulfill({json:workspace});
+  return route.abort();
+ });
+ const measure=(el:Element)=>({target:el.getBoundingClientRect().height,paint:parseFloat(getComputedStyle(el,'::before').height)});
+ for(const slug of ['weekly','projects','reports']){
+  await page.goto('/'+slug);
+  const manage=page.locator('.table-density button[data-selection-mode]:visible').first();
+  await expect(manage).toBeVisible();
+  const geometry=await manage.evaluate(measure);
+  expect(geometry.target).toBeGreaterThanOrEqual(44);
+  expect(geometry.paint).toBe(30);
+  const count=page.locator('.table-density select[data-table-size]:visible').first();
+  await expect(count).toBeVisible();
+  expect(await count.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)).toBe(false);
+ }
+ await page.goto('/weekly');
+ await page.locator('#report-select').selectOption('qa-draft');
+ const command=page.locator('.ref-top-action-strip>button.primary:visible').first();
+ const tools=page.locator('.operational-more>summary.btn:visible').first();
+ for(const item of [command,tools]){
+  await expect(item).toBeVisible();const size=await item.evaluate(measure);
+  expect(size.target).toBeGreaterThanOrEqual(44);expect(size.paint).toBe(30);
+ }
+ await page.locator('#dashboard-tools-toggle').click();
+ const clear=page.locator('#dashboard-clear');
+ await expect(clear).toBeVisible();
+ const clearSize=await clear.evaluate(measure);expect(clearSize.target).toBeGreaterThanOrEqual(44);expect(clearSize.paint).toBe(30);
+ await page.locator('#report-select').selectOption('qa-archived');
+ const detail=page.locator('button.pn-archived-open:visible').first();
+ await expect(detail).toBeVisible();
+ const detailSize=await detail.evaluate(measure);
+ expect(detailSize.target).toBeGreaterThanOrEqual(44);expect(detailSize.paint).toBe(30);
+ await page.setViewportSize({width:768,height:844});
+ const tabletManage=page.locator('.table-density button[data-selection-mode]:visible').first();
+ await expect(tabletManage).toBeVisible();
+ expect(Number.isNaN((await tabletManage.evaluate(measure)).paint)).toBe(true);
+});

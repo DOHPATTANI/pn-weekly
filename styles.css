@@ -9517,3 +9517,67 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   box-shadow:inset 0 0 0 1px var(--border-control,var(--border));
  }
 }
+
+/* Weekly reference target 30px painted buttons; interactive mobile controls stay at least 44px.
+   Apply to comparable controls, not filters with multiple lines or generic form actions. */
+@media screen and (max-width:600px) and (forced-colors:none){
+ html body.highways-shell #app.highways-ui :is(
+   button.pn-archived-open,button.row-details-button,button[data-row-details],
+   .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
+   .operational-more>summary.btn,#dashboard-clear
+  ):not([data-loading="true"],[aria-busy="true"]){
+  position:relative;isolation:isolate;min-block-size:44px!important;
+  border-color:transparent!important;background:transparent!important;box-shadow:none!important;
+  --pn-mobile-control-fill:var(--bg-elevated);
+  --pn-mobile-control-border:var(--border-control,var(--border));
+ }
+ html body.highways-shell #app.highways-ui .ref-top-action-strip>button.primary{
+  --pn-mobile-control-fill:var(--primary);
+  --pn-mobile-control-border:var(--primary);
+ }
+ html body.highways-shell #app.highways-ui :is(
+   button.pn-archived-open,button.row-details-button,button[data-row-details],
+   .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
+   .operational-more>summary.btn,#dashboard-clear
+  ):not([data-loading="true"],[aria-busy="true"])::before{
+  content:"";position:absolute;pointer-events:none;z-index:-1;box-sizing:border-box;
+  inset-inline:0;inset-block-start:50%;transform:translateY(-50%);block-size:30px;
+  border:1px solid var(--pn-mobile-control-border);border-radius:inherit;
+  background:var(--pn-mobile-control-fill);
+ }
+ html body.highways-shell #app.highways-ui :is(
+   button.pn-archived-open,button.row-details-button,button[data-row-details],
+   .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
+   .operational-more>summary.btn,#dashboard-clear
+  ):enabled:is(:hover,:active,:focus-visible){
+  --pn-mobile-control-border:var(--primary-focus-ring,var(--primary));
+  --pn-mobile-control-fill:color-mix(in srgb,var(--primary) 18%,var(--bg-elevated));
+ }
+ html body.highways-shell #app.highways-ui .ref-top-action-strip>button.primary:enabled:is(:hover,:active,:focus-visible){
+  --pn-mobile-control-fill:color-mix(in srgb,var(--primary) 89%,var(--bg-elevated));
+ }
+
+ html body.highways-shell #app.highways-ui .pn-filter-host #dashboard-tools-panel #dashboard-clear{
+  min-height:44px!important;min-block-size:44px!important;max-height:none!important;max-block-size:none!important;
+ }
+ /* Inputs retain their touch height and existing dialog/edit handlers. Keep this off native selects and note textareas. */
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records input:is([data-entry="plan"],[data-entry="weekly"],input.weekly-note){
+  min-block-size:44px!important;border-color:transparent!important;background-color:transparent!important;
+  background-image:linear-gradient(var(--bg-input,var(--bg-elevated)),var(--bg-input,var(--bg-elevated)))!important;
+  background-position:center!important;background-repeat:no-repeat!important;background-size:100% 30px!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records input:is([data-entry="plan"],[data-entry="weekly"],input.weekly-note):focus-visible{
+  outline:2px solid var(--primary);outline-offset:1px;
+ }
+}
+@media screen and (max-width:600px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd{
+  min-block-size:30px;
+ }
+
+ /* The controls remain right-aligned; only spare frame padding is reduced. */
+ html body.highways-shell #app.highways-ui :is(.table-density,.p301-register .table-density):has(>label>select[data-table-size]):not(:has(.selection-toolbar.is-selecting)){
+  min-block-size:44px!important;padding-block:0!important;
+  border-block-width:0!important;box-shadow:inset 0 0 0 1px var(--border-control,var(--border));
+ }
+}
