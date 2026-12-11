@@ -28,7 +28,8 @@ const lineFixture=process.env.PN_TEST_VERIFIED_LINE==='1';
 const evidenceDir=process.env.PN_OWNER_SIGNIN_EVIDENCE_DIR;
 if(evidenceDir)await mkdir(evidenceDir,{recursive:true});
 const fixtureEmail='owner@example.invalid';
-const user={id:'10000000-0000-4000-8000-000000000001',email:fixtureEmail,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
+const fakePNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGN0rN3zn4GBgYGJAQoAJU0CffmLZCsAAAAASUVORK5CYII=','base64');
+const user={id:'10000000-0000-4000-8000-000000000001',email:fixtureEmail,email_confirmed_at:'2026-12-11T00:00:00Z',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
 const part=object=>Buffer.from(JSON.stringify(object)).toString('base64url');
 const tokenFor=person=>part({alg:'HS256',typ:'JWT'})+'.'+part({sub:person.id,exp:Math.floor(Date.now()/1000)+3600,role:person.role})+'.fixture';
 const token=tokenFor(user),nonOwner={...user,id:'10000000-0000-4000-8000-000000000002',email:'non-owner@example.invalid'};
@@ -39,7 +40,7 @@ try{
  for(const viewport of [{width:1280,height:800},{width:390,height:844},{width:320,height:720}]){
   const context=await browser.newContext({viewport,hasTouch:viewport.width<500,serviceWorkers:'block'});
   try{
-   let challenge, writes=[], issued=false, legacyWrite=0, socialEnabled=false;
+   let challenge, writes=[], issued=false, legacyWrite=0, socialEnabled=false, profileSaved=null, socialIdentity=null;
    const requests=[];
    const base={id:'fixture-baseline',route_code:'9998',official_name:'Baseline fixture',network_owner_code:'DOH',is_active:true};
    const routes=[base];
@@ -47,12 +48,13 @@ try{
    await context.route('**/*',async route=>{
     const req=route.request(), at=new URL(req.url());
     if(at.origin===url)return route.continue();
+    if(['lh3.googleusercontent.com','fixture.fbcdn.net','profile.line-scdn.net'].includes(at.hostname))return route.fulfill({status:200,contentType:'image/png',body:fakePNG});
     if(at.origin!==fixtureOrigin)return route.abort();
     // Intercept every request to the configured project. Never forward a request.
     const cors={'access-control-allow-origin':url,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'};
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
     const respond=(value,status=200)=>route.fulfill({status,headers:cors,contentType:'application/json',body:JSON.stringify(value)});
-    const auth=req.headers().authorization==='Bearer '+token;
+    const auth=req.headers().authorization==='Bearer '+token,member=req.headers().authorization==='Bearer '+nonOwnerToken;
     const body=req.method()==='POST'?req.postDataJSON():null;
     requests.push(at.pathname);
     switch(at.pathname){
@@ -77,9 +79,23 @@ try{
       assert.equal(createHash('sha256').update(body.code_verifier).digest('base64url'),challenge);
       issued=true;
       const viaSocial=body.auth_code!=='release-fixture';
-      return respond({access_token:viaSocial?nonOwnerToken:token,refresh_token:'local-release-fixture',expires_in:3600,token_type:'bearer',user:viaSocial?nonOwner:user});
+      if(viaSocial){
+       const provider=body.auth_code.split('-non-owner-')[0], line=provider==='custom:line', google=provider==='google';
+       const label=line?'LINE fixture':google?'Google fixture':'Facebook fixture';
+       const photo='https://'+(line?'profile.line-scdn.net':google?'lh3.googleusercontent.com':'fixture.fbcdn.net')+'/fixture';
+       socialIdentity={provider,label,photo,user:{...nonOwner,email:line?undefined:nonOwner.email,email_confirmed_at:line?undefined:nonOwner.email_confirmed_at,identities:[{provider,last_sign_in_at:'2026-12-11T00:00:00Z',identity_data:line?{displayName:label,pictureUrl:photo}:{full_name:label,avatar_url:photo}}]}};
+       profileSaved=null;
+      }
+      return respond({access_token:viaSocial?nonOwnerToken:token,refresh_token:'local-release-fixture',expires_in:3600,token_type:'bearer',user:viaSocial?socialIdentity.user:user});
+     case '/auth/v1/user': return issued&&member&&socialIdentity?respond(socialIdentity.user):issued&&auth?respond(user):respond({message:'guest'},401);
+     case '/rest/v1/rpc/pn2_my_display_profile':
+      return issued&&member&&socialIdentity?respond(profileSaved||{displayName:socialIdentity.label,email:socialIdentity.user.email??null,provider:socialIdentity.provider,providerAvatarUrl:socialIdentity.photo,avatarBase64:null}):issued&&auth?respond({displayName:null,email:user.email,avatarBase64:null}):respond({message:'profile_session_required'},401);
+     case '/rest/v1/rpc/pn2_save_my_display_profile':
+      assert.equal(member&&issued,true);assert.equal(body.p_expected_user,nonOwner.id);assert.equal(body.p_display_name,'Profile edited fixture');
+      assert.equal(body.p_avatar_update,true);assert.match(body.p_avatar_base64,/^iVBORw0KGgo/);
+      profileSaved={displayName:body.p_display_name,email:socialIdentity.user.email??null,provider:socialIdentity.provider,providerAvatarUrl:socialIdentity.photo,avatarBase64:body.p_avatar_base64};return respond(profileSaved);
      case '/auth/v1/logout':
-      assert.equal(auth,true);issued=false;return route.fulfill({status:204,headers:cors});
+      assert.equal(auth||member,true);issued=false;return route.fulfill({status:204,headers:cors});
      case '/rest/v1/rpc/pn2_site_owner_access':return respond(issued&&auth);
      case '/rest/v1/rpc/pn2_load_scope':
      case '/rest/v1/rpc/pn2_load_screen':return respond(workspace);
@@ -117,12 +133,15 @@ try{
    await page.goto(url+'/pn-weekly/highways');
    const owner=page.locator('#pn-site-owner-release');
    const trigger=page.locator('#pn-site-owner-login'),loginDialog=page.locator('#pn-site-owner-box');
-   const openOwner=async()=>{
-    if(await loginDialog.isVisible())return;
+   const showSidebar=async()=>{
     if(viewport.width<500&&!await page.locator('#app-sidebar').evaluate(e=>e.classList.contains('open'))){
      await page.locator('#mobile-menu').click();
      await page.locator('#app-sidebar.open').waitFor();
     }
+   };
+   const openOwner=async()=>{
+    if(await loginDialog.isVisible())return;
+    await showSidebar();
     await trigger.click();
     await loginDialog.waitFor({state:'visible'});
    };
@@ -134,7 +153,9 @@ try{
    assert.equal(await trigger.evaluate(b=>b===document.activeElement),true);
    await openOwner();
    const signIn=owner.getByRole('button',{name:'ส่งลิงก์ยืนยัน'});
-   const signOut=owner.getByRole('button',{name:'ออกจากโหมดเจ้าของ'});
+   const signOut=page.locator('[data-pn-self-logout]'), profileButton=page.locator('[data-pn-self-open]'), profileDialog=page.locator('#pn-self-profile');
+   const oldConnection=page.locator('#sidebar-profile-btn');
+   assert.equal(await oldConnection.isVisible(),false);
    try{await signIn.waitFor({timeout:10000});}
    catch(error){throw Error('Release owner panel did not start: '+(await owner.textContent().catch(()=>''))+'; '+errors.join(' | '),{cause:error});}
    const google=owner.getByRole('button',{name:'ลงชื่อเข้าใช้ด้วย Google',exact:true});
@@ -151,19 +172,44 @@ try{
     const tokenExchange=page.waitForResponse(resp=>resp.url().includes('/auth/v1/token')&&resp.request().postDataJSON()?.auth_code===provider+'-non-owner-fixture');
     const denied=page.waitForResponse(resp=>resp.url().endsWith('/pn2_site_owner_access')&&resp.request().headers().authorization==='Bearer '+nonOwnerToken);
     await button.click();assert.equal((await tokenExchange).ok(),true);assert.equal(await (await denied).json(),false);
-    await openOwner();await signIn.waitFor();assert.equal(await signOut.isVisible(),false);
+    await showSidebar();await profileButton.waitFor();assert.equal(await trigger.isVisible(),false);assert.equal(await signOut.isVisible(),true);
+    assert.equal((await profileButton.locator('strong').textContent()).trim(),socialIdentity.label);
+    assert.equal(await profileButton.locator('small').isVisible(),provider!=='custom:line');
+    assert.equal(await oldConnection.isVisible(),false);
+    const [profileRect,signOutRect]=await Promise.all([profileButton.boundingBox(),signOut.boundingBox()]);
+    assert(signOutRect.x>=profileRect.x+profileRect.width-1);assert(signOutRect.width>=44);
+    await profileButton.click();await profileDialog.waitFor();
+    assert.equal(await profileDialog.locator('[data-pn-self-email]').isVisible(),provider!=='custom:line');
+    assert.equal(await profileDialog.locator('[name=displayName]').inputValue(),socialIdentity.label);
+    for(const theme of ['dark','light']){
+     await page.locator('html').evaluate((root,mode)=>{root.dataset.uiEffectiveMode=mode;},theme);
+     assert.equal(await profileDialog.evaluate(d=>getComputedStyle(d).backgroundColor),theme==='light'?'rgb(248, 252, 251)':'rgb(16, 45, 43)');
+     assert(await profileDialog.evaluate(d=>d.getBoundingClientRect().width<=innerWidth-20));
+    }
+    if(provider==='google'){
+     await profileDialog.locator('[name=displayName]').fill('Profile edited fixture');
+     await profileDialog.locator('[name=photo]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:fakePNG});
+     await profileDialog.getByText('รูปตัวอย่าง ยังไม่ได้บันทึก',{exact:true}).waitFor();
+     assert.equal(profileSaved,null);
+     await profileDialog.locator('[type=submit]').click();
+     await profileDialog.getByText('บันทึกโปรไฟล์แล้ว',{exact:true}).waitFor();
+     assert.equal(await profileButton.locator('strong').textContent(),'Profile edited fixture');
+    }
+    await profileDialog.locator('[data-pn-self-close]').click();
     assert.equal(await page.locator('html').getAttribute('data-pn-site-owner-active'),null);
     assert.equal(writes.length,0);assert.equal(legacyWrite,0);
     assert.equal(new URL(page.url()).searchParams.has('code'),false);
+    await signOut.click();await trigger.waitFor();assert.equal(await profileButton.isVisible(),false);
+    await openOwner();await signIn.waitFor();
    }
    await owner.getByRole('textbox').fill(fixtureEmail);
    await signIn.click();
    await owner.getByText('ตรวจอีเมล แล้วเปิดลิงก์ยืนยันในเบราว์เซอร์นี้',{exact:true}).waitFor();
    await page.goto(url+'/pn-weekly/?code=release-fixture');
-   await openOwner();await signOut.waitFor();
+   await showSidebar();await signOut.waitFor();
    assert.equal(new URL(page.url()).searchParams.has('code'),false);
    await page.goto(url+'/pn-weekly/highways');
-   await openOwner();await signOut.waitFor();await closeOwner();
+   await showSidebar();await signOut.waitFor();
    const sidebar=page.locator('#app-sidebar');if(await sidebar.evaluate(e=>e.classList.contains('open')))await page.keyboard.press('Escape');
    await page.locator('[data-hw-tab="routes"]').click();
    const list=page.locator('[data-table-owner="highways-routes"]');
@@ -212,8 +258,8 @@ try{
    assert.equal(routes[1].is_active,false);
    assert.equal(legacyWrite,0);
    assert.equal(routes[0],base);
-   await openOwner();await signOut.click();
-   await signIn.waitFor();
+   await showSidebar();await signOut.click();
+   await trigger.waitFor();
    assert.deepEqual(errors,[]);
    console.log('PN release artifact: real form and signed write/readback passed at '+viewport.width+' pixels (isolated API)');
   }finally{await context.close();}

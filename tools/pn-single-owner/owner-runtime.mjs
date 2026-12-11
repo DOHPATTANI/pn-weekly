@@ -1,3 +1,4 @@
+import {mountPnSelfProfile} from './self-profile.mjs';
 import {createPnOwnerSession} from './session-client.mjs';
 import {mountPnOwnerPanel,bindPnOwnerLoginDialog} from './owner-panel.mjs';
 import {createPnOwnerTransport,isPnCanonicalOwnerWrite,registryOwnerCommand} from './owner-transport.mjs';
@@ -42,7 +43,7 @@ function isPnOwnerCallback(location){
 
 // Unmounted until the staged site and scoped backend are qualified together.
 // This module owns one SDK session and all owner paths reuse that session.
-export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,loginTrigger,loginDialog,verifiedLineProvider=null,allowIdentityLinking=false,directSocialSignIn=false,network=fetch}){
+export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,loginTrigger,loginDialog,profileHost,profileLoginTrigger,profileAuthDialog,verifiedLineProvider=null,allowIdentityLinking=false,directSocialSignIn=false,network=fetch}){
  if(enabled!==true)return {active:false,request:legacyRequest,registryRequest:null,ledgerRequest:null,dispose(){}};
  if(projectUrl!==SUPABASE_URL||!publicKey(projectKey)||typeof createClient!=='function'||!root||!storage)
   throw Error('Invalid PN owner runtime configuration');
@@ -57,6 +58,8 @@ export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createC
   watchAuth(fn){const {data}=client.auth.onAuthStateChange(fn);return ()=>data.subscription.unsubscribe();},
   onOwnerState(ok){allowed=ok===true;chooser?.showOwnerState(allowed);onOwnerState?.(allowed);},
  });
+ const profile=profileHost&&profileLoginTrigger?mountPnSelfProfile({client,session,host:profileHost,
+  loginTrigger:profileLoginTrigger,authDialog:profileAuthDialog,canLink:()=>allowed&&allowIdentityLinking===true}):null;
  function requireOwner(){
   if(disposed||!allowed)throw Error('ยืนยันสิทธิ์เจ้าของก่อนบันทึก');
  }
@@ -84,6 +87,6 @@ export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createC
  return {
   get active(){return allowed&&!disposed;},
   request,registryRequest,ledgerRequest,
-  dispose(){disposed=true;allowed=false;chooser?.dispose();panel.dispose();},
+  dispose(){disposed=true;allowed=false;chooser?.dispose();profile?.dispose();panel.dispose();},
  };
 }
