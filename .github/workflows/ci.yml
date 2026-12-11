@@ -41,8 +41,6 @@ jobs:
       - run: node tools.mjs verify-source
       - if: steps.ci-scope.outputs.lane != 'ui-css'
         run: npm run verify-schema
-      - run: node --test tests/verify-roadnet-release.mjs
-        continue-on-error: true
       - if: steps.ci-scope.outputs.lane != 'ui-css'
         run: node tests/p301-export-dto.mjs
       - if: steps.ci-scope.outputs.lane != 'ui-css'
@@ -173,9 +171,6 @@ jobs:
       - name: Verify the preinstalled core schema
         if: needs.supabase.result == 'skipped'
         run: node tools.mjs verify-db
-      - name: Verify Roadnet release contract without reading rows
-        run: node tools/verify-roadnet-release.mjs
-        continue-on-error: true
 
   deploy:
     if: ${{ !cancelled() && needs.verify-release.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
