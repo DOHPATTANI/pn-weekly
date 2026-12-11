@@ -396,5 +396,19 @@ test('reviewed file menus stay on screen and the asset table toolbar stays compa
   expect(geometry.target).toBeGreaterThanOrEqual(44);
   expect(geometry.inset).toBeLessThanOrEqual(12);
   expect(geometry.midline).toBeLessThanOrEqual(2);
+  const assetCard = page.locator('.pn-asset-preview-cards .pn-archived-card').first();
+  await expect(assetCard).toBeVisible();
+  await expect(page.locator('.pn-asset-preview-cards')).toHaveCount(1);
+  expect(await assetCard.evaluate(node=>node.getBoundingClientRect().height)).toBeLessThan(260);
+  await assetCard.getByRole('button',{name:/ดูรายละเอียด/}).click();
+  await expect(page.locator('#modal [data-asset-detail-action=preview]')).toBeVisible();
+  await expect(page.locator('#modal [data-asset-detail-action=export]')).toBeVisible();
+  await page.locator('#modal [data-row-detail-close]').click();
+  const manage=page.locator('.p301-register [data-selection-mode]').first();
+  await manage.click();
+  await expect(assetCard).toHaveCount(0);
+  await expect(page.locator('.p301-table')).toBeVisible();
+  await manage.click();
+  await expect(assetCard).toBeVisible();
  }
 });
