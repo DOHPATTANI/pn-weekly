@@ -8562,7 +8562,8 @@ html body.highways-shell #pn-site-owner-login:focus-visible,html body.highways-s
   display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:4px 8px;
   padding-bottom:max(12px,env(safe-area-inset-bottom));
  }
- html body.highways-shell #app-sidebar .profile-footer #sidebar-profile-btn{grid-column:1/-1;min-inline-size:0}
+ /* The approved mobile drawer does not have a connection-status row. */
+ html body.highways-shell #app-sidebar .profile-footer #sidebar-profile-btn{display:none!important}
  html body.highways-shell #app-sidebar .profile-footer #pn-site-owner-login{
   width:100%;max-inline-size:100%;justify-content:flex-start;padding-inline:6px;
   border:0!important;background:transparent!important;color:var(--text-sidebar)!important;box-shadow:none!important;

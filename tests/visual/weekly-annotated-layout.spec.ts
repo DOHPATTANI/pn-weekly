@@ -795,3 +795,24 @@ test('Escape closes the archived report preview and returns to its row', async (
  await expect(page.locator('#modal')).not.toBeVisible();
  await expect(open).toBeFocused();
 });
+
+test('v56 phone drawer omits the additional connection status row', async ({page},info) => {
+ test.skip(info.project.name!=='mobile-390','phone drawer parity');
+ await page.setViewportSize({width:390,height:820});
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return route.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return route.fulfill({json:workspace});
+  return route.abort();
+ });
+ await page.goto('/weekly');
+ const menu=page.locator('#mobile-menu');
+ await menu.tap();
+ const drawer=page.locator('#app-sidebar.open');
+ await expect(drawer).toBeVisible();
+ await expect(drawer.locator('#sidebar-profile-btn')).toBeHidden();
+ await expect(drawer.getByRole('button',{name:'อัปเดตรายสัปดาห์',exact:true})).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#app-sidebar')).not.toHaveClass(/\bopen\b/);
+ await expect(menu).toBeFocused();
+});
