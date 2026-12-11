@@ -8593,6 +8593,35 @@ html body.highways-shell header#executiveHeader.executive-header #notifications 
   border:1px solid var(--border-control,var(--border));border-radius:10px!important;
  }
 }
+
+/* One mobile glass surface for the drawer and bottom navigation. */
+@media(max-width:850px){
+ html body.highways-shell{
+  --pn-nav-glass-top:#214a45;--pn-nav-glass-base:#102b2a;
+  --pn-nav-glass-edge:#cbb47a8c;--pn-nav-glass-sheen:#f5daa333;
+ }
+ html[data-ui-effective-mode="light"] body.highways-shell{
+  --pn-nav-glass-top:#fcf7e9;--pn-nav-glass-base:#e3eee7;
+  --pn-nav-glass-edge:#81704d73;--pn-nav-glass-sheen:#ffffffba;
+ }
+ html body.highways-shell :is(#app-sidebar.sidebar,nav#mobile-bottom-nav.mobile-dock){
+  background:linear-gradient(155deg,var(--pn-nav-glass-top),var(--pn-nav-glass-base) 78%)!important;
+  border-color:var(--pn-nav-glass-edge)!important;
+ }
+ @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+  @media (prefers-reduced-transparency:no-preference){
+   html body.highways-shell :is(#app-sidebar.sidebar.open,nav#mobile-bottom-nav.mobile-dock){
+    background:radial-gradient(135% 120% at 12% -48%,var(--pn-nav-glass-sheen),transparent 75%),
+     linear-gradient(155deg,color-mix(in srgb,var(--pn-nav-glass-top) 89%,transparent),color-mix(in srgb,var(--pn-nav-glass-base) 95%,transparent) 78%)!important;
+    -webkit-backdrop-filter:blur(16px) saturate(135%);
+    backdrop-filter:blur(16px) saturate(135%);
+   }
+  }
+ }
+ @media (prefers-reduced-transparency:reduce){
+  html body.highways-shell :is(#app-sidebar.sidebar,nav#mobile-bottom-nav.mobile-dock){backdrop-filter:none;-webkit-backdrop-filter:none}
+ }
+}
 /* Filter pattern confirmed in PN Weekly preview. Scope: dashboard, weekly and contract register. */
 @media screen {
  #app.highways-ui[data-screen="dashboard"] .pn-contract-controls > #category-filter {display:none!important}
