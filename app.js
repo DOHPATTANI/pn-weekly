@@ -9252,6 +9252,16 @@ export function makeCsvReviewSession({ getReview, commitReview }) {
   }
  };
 }
+
+// Pavement, right-of-way and the CSV/manual entry points share the existing
+// authenticated ledger adapter. Confirm exchanges only a previously reviewed token.
+export function makeOwnerLedgerSaveSession(request){
+ if(typeof request!=='function')throw TypeError('ไม่พบช่องทางบันทึกบัญชีช่วงทางเดิม');
+ return makeCsvReviewSession({
+  getReview: payload=>request('review',payload),
+  commitReview: payload=>request('confirm',payload),
+ });
+}
 const PN_PAVEMENT_FORM_ENABLED = true;
 // Choice labels read from the Roadnet3 primary/parallel-road editor, 0042/0201.
 const PN_ROADNET_SURFACES=['Conc.','AC.','Mod AC.','Cold Mix','Micro Seal','Slurry Seal','Cape Seal','DST.','SST.','P.M.','Un Std.PM.','SA','Para Seal','Un P.M. Road'];
@@ -9310,7 +9320,7 @@ export function pnPavementChoices(rows,key,parents={}){
 }
 // Owner-only add/edit form; reads and writes via the existing reviewed owner session.
 function createPnPavementDialogs({pnOwnerCsvSecret,getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
- pnOwnerCsvRequest,makeCsvReviewSession,renderCsvReviewPanel,withButtonLock}){
+ pnOwnerCsvRequest,makeOwnerLedgerSaveSession,renderCsvReviewPanel,withButtonLock}){
 async function openPnPavementForm(segment=null){
  const highwayState=getHighwayState();
  if(!pnOwnerCsvSecret||getView()!=='highways'||highwayState.isSyntheticFallback)return;
@@ -9353,7 +9363,7 @@ async function openPnPavementForm(segment=null){
  const form=$('#pn-roadnet-pavement-form');if(!form)return;
  const fields=form.querySelector('[data-pav-content]'), errors=form.querySelector('[data-pav-error]'), status=form.querySelector('[data-pav-status]');
  const panel=form.querySelector('[data-pav-review]'), submit=form.querySelector('[type=submit]'), lanes=form.querySelector('[data-pav-lanes]'), close=form.querySelector('[data-pav-close]');
- const el=form.elements, session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
+ const el=form.elements, session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
  let record=null,seq=0,busy=false,cache=new Map(),keySig='',eqChanged=false;
  const fmt=m=>m==null?'':Math.floor(Number(m)/1000)+'+'+String(Number(m)%1000).padStart(3,'0');
  const scope=()=>({kind:'manual',dataset:'pavement',sectionId:el.sectionId.value,segmentId:segId});
@@ -9588,7 +9598,7 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
    reviewBox.innerHTML='<p role="status" class="hint">กำลังตรวจช่วงทางก่อนนำออก…</p>';
    const reply=await pnOwnerCsvRequest('review',{...scope,action:'form-load'});
    if(!reply.manualRecord?.expected)throw Error(reply.rows?.[0]?.reason||'ยังไม่พบรายการที่ใช้งาน');
-   const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
+   const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
    const state=await session.preview({...scope,action:'form-remove',patch:{expected:reply.manualRecord.expected}});
    if(!detail.isConnected||!state)return;
    reviewBox.innerHTML=`<section class="notice" role="group" aria-label="ตรวจรายการก่อนลบ"><strong>ลบออกจากบัญชีที่ใช้งาน?</strong>
@@ -10087,7 +10097,7 @@ async function pnOwnerCsvRequest(action,payload){
 }
 function pnPavementDialogs(){
  return createPnPavementDialogs({pnOwnerCsvSecret:pnCurrentOwnerToken(),getView:()=>view,getHighwayState:()=>highwayState,loadHighwayRegistry,modal,esc,$,toast,
-  pnOwnerCsvRequest,makeCsvReviewSession,renderCsvReviewPanel,withButtonLock});
+  pnOwnerCsvRequest,makeOwnerLedgerSaveSession,renderCsvReviewPanel,withButtonLock});
 }
 function openPnRowArchiveDialog(row){
  if(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()||highwayState.isSyntheticFallback||row?.isReadOnlySample||!row?.id||!row?.sectionId)return;
@@ -10100,7 +10110,7 @@ function openPnRowArchiveDialog(row){
  </section>`);
  const host=$('#pn-row-archive');if(!host)return;
  const panel=host.querySelector('[data-row-archive-panel]'),error=host.querySelector('[data-row-archive-error]'),dialog=host.closest('dialog');
- const session=makeCsvReviewSession({getReview:payload=>pnOwnerCsvRequest('review',payload),commitReview:payload=>pnOwnerCsvRequest('confirm',payload)});
+ const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
  host.querySelector('[data-row-archive-cancel]').onclick=()=>{session.clear();dialog.close();};
  void (async()=>{
   try{
@@ -10156,7 +10166,7 @@ async function openPnOwnerManualDialog(selectedSegment=null, selectedDataset=nul
  form.querySelector('[data-close]').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')form.closest('dialog')?.close();};
  const els=form.elements,status=form.querySelector('[data-owner-manual-status]'),error=form.querySelector('[data-owner-manual-error]');
  const fields=form.querySelector('[data-owner-manual-fields]'),panel=form.querySelector('[data-owner-manual-review]'),prepare=form.querySelector('[data-owner-manual-prepare]');
- const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
+ const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
  let seq=0,loaded=null,busy=false;
  const ownScope=()=>({kind:'manual',dataset:els.dataset.value,sectionId:els.sectionId.value,segmentId:els.segmentId.value});
  const noValue=v=>v==null?'':String(v);
@@ -10284,7 +10294,7 @@ function openPnOwnerCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={})
  const form=$('#pn-owner-csv-form');if(!form)return;
  const note=form.querySelector('[data-owner-csv-message]'),panel=form.querySelector('[data-owner-csv-review]'),prepare=form.querySelector('[data-owner-csv-prepare]');
 
- const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
+ const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
  const clear=()=>{session.clear();panel.replaceChildren();note.textContent='';};
  const describeScope=()=>{
   const selected=sections.find(s=>String(s.id)===form.elements.sectionId.value);

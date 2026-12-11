@@ -56,7 +56,7 @@ export function pnPavementChoices(rows,key,parents={}){
 }
 // Owner-only add/edit form; reads and writes via the existing reviewed owner session.
 function createPnPavementDialogs({pnOwnerCsvSecret,getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
- pnOwnerCsvRequest,makeCsvReviewSession,renderCsvReviewPanel,withButtonLock}){
+ pnOwnerCsvRequest,makeOwnerLedgerSaveSession,renderCsvReviewPanel,withButtonLock}){
 async function openPnPavementForm(segment=null){
  const highwayState=getHighwayState();
  if(!pnOwnerCsvSecret||getView()!=='highways'||highwayState.isSyntheticFallback)return;
@@ -99,7 +99,7 @@ async function openPnPavementForm(segment=null){
  const form=$('#pn-roadnet-pavement-form');if(!form)return;
  const fields=form.querySelector('[data-pav-content]'), errors=form.querySelector('[data-pav-error]'), status=form.querySelector('[data-pav-status]');
  const panel=form.querySelector('[data-pav-review]'), submit=form.querySelector('[type=submit]'), lanes=form.querySelector('[data-pav-lanes]'), close=form.querySelector('[data-pav-close]');
- const el=form.elements, session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
+ const el=form.elements, session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
  let record=null,seq=0,busy=false,cache=new Map(),keySig='',eqChanged=false;
  const fmt=m=>m==null?'':Math.floor(Number(m)/1000)+'+'+String(Number(m)%1000).padStart(3,'0');
  const scope=()=>({kind:'manual',dataset:'pavement',sectionId:el.sectionId.value,segmentId:segId});
@@ -334,7 +334,7 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
    reviewBox.innerHTML='<p role="status" class="hint">กำลังตรวจช่วงทางก่อนนำออก…</p>';
    const reply=await pnOwnerCsvRequest('review',{...scope,action:'form-load'});
    if(!reply.manualRecord?.expected)throw Error(reply.rows?.[0]?.reason||'ยังไม่พบรายการที่ใช้งาน');
-   const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
+   const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
    const state=await session.preview({...scope,action:'form-remove',patch:{expected:reply.manualRecord.expected}});
    if(!detail.isConnected||!state)return;
    reviewBox.innerHTML=`<section class="notice" role="group" aria-label="ตรวจรายการก่อนลบ"><strong>ลบออกจากบัญชีที่ใช้งาน?</strong>
