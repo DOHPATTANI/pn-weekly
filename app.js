@@ -1602,7 +1602,14 @@ function mountPnOverviewRing(app){
    if(!entries.some(e=>e.isIntersecting&&e.intersectionRatio>=.3))return;
    pnOverviewRingObserver.unobserve(ring);
    if(!motion())return;
-   done.animate([{strokeDasharray:'0 100'},{strokeDasharray:pct+' 100'}],{duration:1100,easing:'cubic-bezier(.22,.62,.35,1)'});
+   // Same 1180ms ease-out sweep as the reviewed project-progress card.
+   const frames=draw=>Array.from({length:21},(_,i)=>draw(1-Math.pow(1-i/20,1.75)));
+   const timing={duration:1180,easing:'linear'};
+   done.animate(frames(n=>({strokeDasharray:(pct*n)+' 100'})),timing);
+   for(const meter of panel.querySelectorAll('.pn-stage-meter i[data-status-percent]')){
+    const target=Math.max(0,Math.min(100,Number(meter.dataset.statusPercent)||0));
+    meter.animate(frames(n=>({width:(target*n)+'%'})),timing);
+   }
   },{threshold:.3});pnOverviewRingObserver.observe(ring);
  }
  const labels=[
@@ -12481,7 +12488,7 @@ function renderReferenceDashboardTools(){
  <div id="dashboard-tools-panel" class="dash-reference-tools-panel pn-facet-panel" ${dashboardToolsOpen?'':'hidden'}>
  ${field('budget','บัญชีงบประมาณ',opts.budget,f.budget)}
  ${field('plan','หมวดแผนงาน',opts.plan,f.plan)}
- ${['weekly','dashboard'].includes(view)?field('category','ประเภทงาน',[{value:'__none__',label:'ยังไม่ระบุประเภทงาน'},...state.workTypes.filter(x=>!x.deletedAt).map(x=>({value:x.id,label:x.name}))],f.category):''}
+ ${view==='weekly'?field('category','ประเภทงาน',[{value:'__none__',label:'ยังไม่ระบุประเภทงาน'},...state.workTypes.filter(x=>!x.deletedAt).map(x=>({value:x.id,label:x.name}))],f.category):''}
  ${field('stage','สถานะสัญญา',stages,f.status,'all')}
  ${field('route','ทางหลวง / ตอนควบคุม',opts.route,f.route)}
  ${(f.plan||f.workCode)?field('work-code','รหัสงาน',opts.workCode,f.workCode,'','class="pn-filter-wide"'):''}

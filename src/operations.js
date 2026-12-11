@@ -2671,7 +2671,7 @@ function renderReferenceDashboardTools(){
  <div id="dashboard-tools-panel" class="dash-reference-tools-panel pn-facet-panel" ${dashboardToolsOpen?'':'hidden'}>
  ${field('budget','บัญชีงบประมาณ',opts.budget,f.budget)}
  ${field('plan','หมวดแผนงาน',opts.plan,f.plan)}
- ${['weekly','dashboard'].includes(view)?field('category','ประเภทงาน',[{value:'__none__',label:'ยังไม่ระบุประเภทงาน'},...state.workTypes.filter(x=>!x.deletedAt).map(x=>({value:x.id,label:x.name}))],f.category):''}
+ ${view==='weekly'?field('category','ประเภทงาน',[{value:'__none__',label:'ยังไม่ระบุประเภทงาน'},...state.workTypes.filter(x=>!x.deletedAt).map(x=>({value:x.id,label:x.name}))],f.category):''}
  ${field('stage','สถานะสัญญา',stages,f.status,'all')}
  ${field('route','ทางหลวง / ตอนควบคุม',opts.route,f.route)}
  ${(f.plan||f.workCode)?field('work-code','รหัสงาน',opts.workCode,f.workCode,'','class="pn-filter-wide"'):''}
