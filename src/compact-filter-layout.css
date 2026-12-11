@@ -292,3 +292,11 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   }
  }
 }
+
+/* v56 phone density: keep both search and filter hit targets intact. */
+@media screen and (max-width:600px) and (pointer:coarse){
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"],[data-screen="projects"],[data-screen="reports"]) .pn-filter-host.pn-filter-host{
+  --pn-search-pad:0px;padding-block:0!important;border-block-width:0!important;
+  box-shadow:inset 0 0 0 1px var(--border-control,var(--border));
+ }
+}

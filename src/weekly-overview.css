@@ -336,3 +336,13 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  #app.highways-ui[data-screen="weekly"] .pn-archived-title{grid-area:2/1/3/2;align-self:center}
  #app.highways-ui[data-screen="weekly"] .pn-archived-open{grid-area:2/2/3/3}
 }
+
+/* Remove spare space from the reviewed mobile toolbar and locked rows. */
+@media screen and (max-width:600px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density:not(:has(.selection-toolbar.is-selecting)){
+  border-block-width:0!important;box-shadow:inset 0 0 0 1px var(--border-control,var(--border));
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-archived-card{
+  gap:3px;padding-block:7px;
+ }
+}
