@@ -346,3 +346,23 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   gap:3px;padding-block:7px;
  }
 }
+@media screen and (max-width:355px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-archived-identity>button.pn-archived-contract{
+  min-height:44px!important;min-block-size:44px!important;
+  padding:2px 6px!important;font-size:.825rem!important;line-height:1.25!important;
+  /* The badge is painted compactly; its separate contract action stays 44px. */
+  background-size:100% 24px;background-position:center;background-repeat:no-repeat;
+  background-image:linear-gradient(color-mix(in srgb,var(--primary) 15%,var(--bg-elevated)),color-mix(in srgb,var(--primary) 15%,var(--bg-elevated)));
+  background-color:transparent;
+ }
+}
+@media screen and (max-width:355px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-archived-card{padding-block:5.5px;}
+}
+/* Match v56's 102px two-row frame without using its mock controls.
+   Scope to the active report and to the phones that fit both real commands. */
+@media screen and (min-width:360px) and (max-width:600px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock:has(>.weekly-batch-tools):not(:has(>.operational-more[open])){
+  row-gap:6px!important;padding-block:3px!important;
+ }
+}

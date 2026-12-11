@@ -816,3 +816,45 @@ test('v56 phone drawer omits the additional connection status row', async ({page
  await expect(page.locator('#app-sidebar')).not.toHaveClass(/\bopen\b/);
  await expect(menu).toBeFocused();
 });
+
+test('phone weekly compact styling retains a full size details control', async ({page},info) => {
+ test.skip(info.project.name!=='mobile-390','small phone layout');
+ await page.setViewportSize({width:320,height:820});
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return route.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return route.fulfill({json:workspace});
+  return route.abort();
+ });
+ await page.goto('/weekly');
+ await page.locator('#report-select').selectOption('qa-archived');
+ const card=page.locator('.pn-archived-card').first();
+ await expect(card).toBeVisible();
+ const compact=await card.evaluate(el=>{
+  const badge=el.querySelector('button.pn-archived-contract');
+  const details=el.querySelector('.pn-archived-open')!;
+  return {padding:parseFloat(getComputedStyle(el).paddingBlockStart),
+   badge:badge?.getBoundingClientRect().height,
+   detail:details.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1};
+ });
+ expect(compact.padding).toBe(5.5);
+ expect(compact.badge).toBeDefined();
+ expect(compact.badge!).toBeGreaterThanOrEqual(44);
+ expect(compact.detail).toBeGreaterThanOrEqual(44);
+ expect(compact.overflow).toBe(false);
+ await page.setViewportSize({width:412,height:820});
+ await page.locator('#report-select').selectOption('qa-draft');
+ const dock=page.locator('.operational-dock');
+ await expect(dock).toBeVisible();
+ const real=dock.locator('.weekly-batch-tools');
+ await expect(real).toBeVisible();
+ await expect(dock.locator('details.operational-more')).not.toHaveAttribute('open','');
+ expect(await dock.evaluate(el=>parseFloat(getComputedStyle(el).paddingBlockStart))).toBe(3);
+ const commandHeights = await dock.locator(':scope > .weekly-batch-tools > :is(label,button), :scope > .operational-more > summary, :scope > button.btn').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+ expect(commandHeights).toHaveLength(4);
+ for(const height of commandHeights)expect(height).toBeGreaterThanOrEqual(44);
+ const menu = dock.locator('details.operational-more');
+ await menu.locator('summary').click();
+ await expect(menu).toHaveAttribute('open','');
+ expect(await dock.evaluate(el=>parseFloat(getComputedStyle(el).paddingBlockStart))).toBeGreaterThan(3);
+});
