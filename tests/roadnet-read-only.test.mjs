@@ -104,6 +104,7 @@ test('read-only download uses canonical filtered rows for the three CSVs; all ot
  const start = src.indexOf('function exportHighwaySegments('), end = src.indexOf('\nfunction bindHighways(', start);
  assert.ok(start >= 0 && end > start);
  const downloads = [], notices = [];
+ const {datasetExportStem} = await import('../app.js');
  const {buildVisibleHighwaySegmentsCsv,buildVisibleHighwayRegistryCsv,parseRegistryCsv} = await import('../src/highway-import.js');
  const live = {
   routeCode:'0042', sectionCode:'0201', kmStartM:69759, kmEndM:90000, lengthM:20241, side:'both',
@@ -115,15 +116,15 @@ test('read-only download uses canonical filtered rows for the three CSVs; all ot
  const fail = () => assert.fail('an import, GeoJSON, or unrestricted exporter ran');
  const exportFromReadOnly = new Function(
   'PN_ROADNET_READ_ONLY','PN_ROADNET_READ_ONLY_NOTICE','hwPavementViewModel','hwRowViewModel',
-  'highwayState','buildSegmentsCsv','buildVisibleHighwaySegmentsCsv','buildSegmentsGeoJson','download','toast','hwViewModel','buildVisibleHighwayRegistryCsv',
+  'highwayState','buildSegmentsCsv','buildVisibleHighwaySegmentsCsv','buildSegmentsGeoJson','download','toast','hwViewModel','buildVisibleHighwayRegistryCsv','datasetExportStem',
   src.slice(start,end)+'\nreturn exportHighwaySegments;'
  )(true,'blocked',model,model,{get importState(){return fail();}},fail,buildVisibleHighwaySegmentsCsv,fail,
    (...args)=>downloads.push(args),(...args)=>notices.push(args),
    ()=>({filteredRoutes:[{id:'r',route_code:'0042'},{id:'synthetic',route_code:'9999',source_system:'synthetic_phase1_sample'}],
     filteredSections:[{route_id:'r',section_code:'0201',section_name:'นาจวก - ดอนยาง',km_start_m:69759,km_end_m:90000,note:'private-note'}, {route_id:'synthetic',section_code:'9999'}]}),
-   buildVisibleHighwayRegistryCsv);
+   buildVisibleHighwayRegistryCsv,datasetExportStem);
  for (const k of ['registry-csv','pavement-csv','row-csv','import-csv','import-geojson','pavement-geojson','row-geojson','unexpected-csv']) exportFromReadOnly(k);
- assert.deepEqual(downloads.map(([,name])=>name),['ทะเบียนสายทาง.csv','บัญชีผิวทาง.csv','เขตทาง.csv']);
+ assert.deepEqual(downloads.map(([,name])=>name),['ฐานข้อมูลทางหลวง.csv','ชุดข้อมูลบัญชีผิวทาง ทางหลวงหมายเลข 42 ตอนควบคุม 0201.csv','ชุดข้อมูลเขตทาง ทางหลวงหมายเลข 42 ตอนควบคุม 0201.csv']);
  const csv=downloads[0][0];
  assert.ok(csv.startsWith('\uFEFF'));
  assert.doesNotMatch(csv,/private-|9999/);
