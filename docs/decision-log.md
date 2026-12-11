@@ -1,5 +1,10 @@
 # Decision log
 
+## 2026-12-11 — Exclude design prototypes from Pages package
+
+- Keep the design explorer and historical preview sources in the repository only. The existing Pages workflow uploads `dist/`; its build no longer copies the preview tree and clears that obsolete generated directory on a rebuild. Live JS, data, permissions and the PWA entry files are unchanged.
+- Reproduce on a protected review commit with `node --test tests/production-build-preview.test.mjs`. The test seeds a stale generated preview, rebuilds, checks it is absent, and confirms the normal app and the source design explorer still exist.
+
 ## 2026-12-10 — Executive paper preview remains readable on narrow screens
 
 - Preserve the renderer’s default 1100px executive paper width inside a labeled, focusable screen-only pan region instead of compressing twelve columns into the mobile viewport. Existing custom or automatically sized reports keep their width. The printable table, PDF/Excel/JPG renderer and data lifecycle remain unchanged.
