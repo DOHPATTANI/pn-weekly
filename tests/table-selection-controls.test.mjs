@@ -21,3 +21,10 @@ test('shared controls preserve exact prior HTML, access labels, classes and DOM 
  assert.equal(render('quality'),normal+review);
  for(const key of ['p301:test','import-registry','import-master','import-personnel'])assert.equal(render(key),normal);
 });
+
+test('shared table attributes preserve ordered IDs and escape the scope and payload',async()=>{
+ const {tableSelectionAttrs}=await import('../app.js');
+ const key='weekly:scope"&';
+ const ids=['b"','a&',2,'a&'];
+ assert.equal(tableSelectionAttrs(key,ids),'data-selection-key="weekly:scope&quot;&amp;" data-selection-ids="[&quot;b\\&quot;&quot;,&quot;a&amp;&quot;,2,&quot;a&amp;&quot;]"');
+});
