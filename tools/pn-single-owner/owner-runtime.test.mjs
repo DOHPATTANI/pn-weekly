@@ -114,6 +114,13 @@ test('certified custom LINE plus live no-signup stays fail closed on contradicto
 });
 
 test('direct social rollout permits only configured Google/Facebook with signups enabled',async()=>{
- const caps=await verifyPnOAuthProviders({projectKey:'sb_publishable_fixture',directSocialSignIn:true,verifiedLineProvider:'custom:line',network:async()=>Response.json({disable_signup:false,external:{google:true,facebook:true,'custom:line':true}})});
- assert.deepEqual(caps,{google:true,facebook:true});
+ const caps=await verifyPnOAuthProviders({projectKey:'sb_publishable_fixture',directSocialSignIn:true,network:async()=>Response.json({disable_signup:false,external:{google:true,facebook:true,'custom:line':true}})});
+ assert.deepEqual(caps,{google:true,facebook:true,line:false});
+});
+
+test('PN Weekly enables LINE only for explicitly verified custom:line and not on provider disable',async()=>{
+ for(const external of [{google:true,facebook:true},{'custom:line':false}]){
+  const caps=await verifyPnOAuthProviders({projectKey:'sb_publishable_fixture',directSocialSignIn:true,verifiedLineProvider:'custom:line',network:async()=>Response.json({disable_signup:false,external})});
+  assert.equal(caps.line,external['custom:line']!==false);
+ }
 });

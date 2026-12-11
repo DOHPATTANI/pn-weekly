@@ -81,7 +81,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && (vars.PN_SITE_OWNER_WEB_ROLLOUT == 'panel' || vars.PN_SITE_OWNER_WEB_ROLLOUT == 'core' || vars.PN_SITE_OWNER_WEB_ROLLOUT == 'bridge')
         env:
           PN_OWNER_PROFILE: ${{ vars.PN_SITE_OWNER_WEB_ROLLOUT }}
-          PN_OWNER_VERIFIED_LINE_PROVIDER: ${{ vars.PN_OWNER_VERIFIED_LINE_PROVIDER }}
+          PN_OWNER_VERIFIED_LINE_PROVIDER: 'custom:line'
           PN_SITE_OWNER_DIRECT_SOCIAL_SIGN_IN: 'true'
         run: |
           set -eu
@@ -221,7 +221,7 @@ jobs:
       - name: Verify the owner profile selected for publication
         env:
           PN_OWNER_PROFILE: ${{ vars.PN_SITE_OWNER_WEB_ROLLOUT }}
-          PN_OWNER_VERIFIED_LINE_PROVIDER: ${{ vars.PN_OWNER_VERIFIED_LINE_PROVIDER }}
+          PN_OWNER_VERIFIED_LINE_PROVIDER: 'custom:line'
         run: |
           case "$PN_OWNER_PROFILE" in
             panel|core|bridge)

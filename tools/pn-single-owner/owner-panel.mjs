@@ -55,7 +55,7 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
    button.disabled=Boolean(busy)||!enabled;
    button.setAttribute('aria-busy',String(busy===id));
    hint.hidden=enabled;
-   hint.textContent=id==='line'?'LINE ยังไม่พร้อมสำหรับบัญชีเจ้าของ':capabilityChecked?name+' ยังไม่พร้อม ใช้ลิงก์ยืนยันทางอีเมลได้':'กำลังตรวจการลงชื่อเข้าใช้ '+name;
+   hint.textContent=id==='line'?'LINE ยังไม่พร้อม ใช้ช่องทางอื่นได้':capabilityChecked?name+' ยังไม่พร้อม ใช้ลิงก์ยืนยันทางอีเมลได้':'กำลังตรวจการลงชื่อเข้าใช้ '+name;
   }
  };
  async function refreshProviders(){
