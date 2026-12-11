@@ -1,9 +1,34 @@
 // Pure Phase 1 Highway Registry rules, configuration validation, KM integer-metre math,
-// GeoJSON Thailand-bounds validation, and synthetic read-only fixtures.
+// GeoJSON Thailand-bounds validation, and legacy sample filtering.
 // Zero DOM access, zero network calls, zero parameter mutation.
 
 export function canManageHighwayRoadManager({readOnly,ownerAuthorized,synthetic}) {
  return !synthetic && (!readOnly || ownerAuthorized === true);
+}
+
+const ROADNET_LEGACY_SAMPLE_SOURCES = new Set(['synthetic_phase1_sample','synthetic_phase2_sample']);
+/** Identify only explicit legacy fixture tags, not names, dates, or IDs. @param {object} row @returns {boolean} */
+function isRoadnetSample(row){
+ return Boolean(row?.isReadOnlySample || ROADNET_LEGACY_SAMPLE_SOURCES.has(row?.sourceSystem) || ROADNET_LEGACY_SAMPLE_SOURCES.has(row?.source_system));
+}
+/** Find known excluded parent IDs without discarding a duplicate canonical ID. @param {object[]} all @param {object[]} kept @returns {Set<string>} */
+function excludedRoadnetIds(all,kept){
+ const ids=new Set(kept.map(row=>String(row?.id??'')));
+ return new Set(all.map(row=>String(row?.id??'')).filter(id=>id&&!ids.has(id)));
+}
+/** Filter fixture routes and sections before use, keeping actual payload metadata and audit history. @param {object} data @returns {{registry:object,excluded:{routeIds:Set<string>,sectionIds:Set<string>}}} */
+export function filterRoadnetSampleRegistry(data){
+ const routes=data.routes.filter(row=>!isRoadnetSample(row));
+ const routeIds=excludedRoadnetIds(data.routes,routes);
+ const sections=data.sections.filter(row=>!isRoadnetSample(row)&&!routeIds.has(String(row?.routeId??row?.route_id??'')));
+ return {registry:{...data,routes,sections,audit:Array.isArray(data.audit)?data.audit:[]},excluded:{routeIds,sectionIds:excludedRoadnetIds(data.sections,sections)}};
+}
+/** Keep real rows and unknown references while rejecting explicit samples and their known dependents. @param {object[]} rows @param {{routeIds:Set<string>,sectionIds:Set<string>}} [excluded] @returns {object[]} */
+export function filterRoadnetSampleSegments(rows,excluded){
+ if(!Array.isArray(rows))return [];
+ return rows.filter(row=>!isRoadnetSample(row)
+  && !excluded?.routeIds.has(String(row?.routeId??row?.route_id??''))
+  && !excluded?.sectionIds.has(String(row?.sectionId??row?.section_id??'')));
 }
 
 export const DEFAULT_HIGHWAY_CONFIG = Object.freeze({

@@ -800,14 +800,71 @@ test('configured Roadnet read paths do not include or fall back to synthetic rec
  ]){
   let calls=0;
   const state={importState:{}};
-  const load=new Function('highwayState','navigator','cloud','view','render','PN_ROADNET_READ_ONLY',
-   'let highwayLoadToken=0,highwayLoadPromise=null;'+src.slice(a,b)+';return loadHighwayRegistry;')(
+  const load=new Function('highwayState','navigator','cloud','view','render','PN_ROADNET_READ_ONLY','filterRoadnetSampleRegistry','filterRoadnetSampleSegments',
+   'let highwayLoadToken=0,highwayLoadPromise=null,highwaySampleExclusions;'+src.slice(a,b)+';return loadHighwayRegistry;')(
    state,{onLine:online},{config:()=>configured,
     async loadHighwayRegistryCloud(){calls++;if(answer==='throw')throw Error('offline');return answer==='ok'?{routes:[{id:'real'}],sections:[]}:answer==='empty'?{routes:[],sections:[]}:null;},
     async loadHighwaySegmentsCloud(){return {segments:[]};}},
-   'elsewhere',()=>{},readOnly);
+   'elsewhere',()=>{},readOnly,Rules.filterRoadnetSampleRegistry,Rules.filterRoadnetSampleSegments);
   await load();
   assert.equal(state.error?'error':state.registryData.routes.length?'real':'empty',expected);
   assert.equal(calls,online&&configured?1:0);
  }
+});
+
+test('Roadnet drops marked legacy samples and their known dependents without losing canonical cache or read access', async () => {
+  const source=readFileSync(new URL('../src/operations.js',import.meta.url),'utf8');
+  const loaderSource=source.slice(source.indexOf('function ensureHighwayRegistrySeed(){'),source.indexOf('/** Render highways from the current registry state.'));
+  for (const readOnly of [true, false]) {
+    const route = { id: 'real-route' };
+    const section = { id: 'real-section', route_id: route.id };
+    const registry = {
+      validity: 'keep metadata',
+      routes: [{ id: 'mock-route', source_system: 'synthetic_phase1_sample' }, route, { id: route.id, isReadOnlySample: true }],
+      sections: [
+        { id: 'mock-parent-section', routeId: 'mock-route' },
+        { id: 'mock-section', route_id: route.id, sourceSystem: 'synthetic_phase1_sample' },
+        section,
+      ],
+      audit: [{ id: 'historic-audit' }],
+    };
+    const realSegment = { id: 'real-segment', section_id: section.id };
+    const otherScope = { id: 'other-scope', section_id: 'not-in-response' };
+    const segments = [realSegment, otherScope, { id: 'mock-route-dependent', route_id: 'mock-route' },
+      { id: 'mock-section-dependent', sectionId: 'mock-section' }, { id: 'mock-parent-dependent', section_id: 'mock-parent-section' },
+      { id: 'mock-segment', sectionId: section.id, sourceSystem: 'synthetic_phase2_sample' },
+      { id: 'mock-tag', isReadOnlySample:true }];
+    const before = structuredClone({ registry, segments });
+    const calls = [];
+    let failSegments = false;
+    const cloud = {
+      config: () => true,
+      async loadHighwayRegistryCloud() { calls.push('registry'); return registry; },
+      async loadHighwaySegmentsCloud({ kind }) { calls.push(kind); if (failSegments) throw Error('unavailable'); return { segments }; },
+      async loadHighwayImportBatchCloud() { calls.push('audit-batches'); return { batches: [{ id: 'canonical-batch' }] }; },
+    };
+    const navigator = { onLine: true };
+    const state = { isSyntheticFallback: false, importState: {} };
+    const { loadHighwayRegistry, loadHighwayPhase2Cloud } = new Function(
+      'highwayState', 'cloud', 'navigator', 'PN_ROADNET_READ_ONLY',
+      'filterRoadnetSampleRegistry', 'filterRoadnetSampleSegments',
+      'let view="catalog", highwayLoadToken=0, highwayLoadPromise=null, highwaySampleExclusions;\n'+loaderSource+'\nreturn {loadHighwayRegistry,loadHighwayPhase2Cloud};'
+    )(state, cloud, navigator, readOnly, Rules.filterRoadnetSampleRegistry, Rules.filterRoadnetSampleSegments);
+    await loadHighwayRegistry({silent:true});
+    assert.deepEqual(state.registryData, { validity: registry.validity, routes: [route], sections: [section], audit: registry.audit });
+    assert.deepEqual(state.pavementSegments, [realSegment, otherScope]);
+    assert.deepEqual(state.rowSegments, [realSegment, otherScope]);
+    assert.deepEqual(calls, readOnly ? ['registry','pavement','row'] : ['registry','pavement','row','audit-batches']);
+    assert.deepEqual({ registry, segments }, before, 'source DTO and fixtures are not mutated');
+
+    failSegments=true;
+    await loadHighwayPhase2Cloud();
+    assert.deepEqual(state.pavementSegments, [realSegment, otherScope], 'failed refresh preserves last known real segment rows');
+    navigator.onLine=false;
+    const readCount=calls.length;
+    await loadHighwayRegistry({silent:true,force:true});
+    assert.equal(calls.length, readCount, 'offline does not call any RPC');
+    assert.deepEqual(state.registryData.routes, [route]);
+    assert.deepEqual(state.rowSegments, [realSegment, otherScope]);
+  }
 });

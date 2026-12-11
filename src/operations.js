@@ -1142,6 +1142,7 @@ const highwayState={
  auditDrawer:{open:false,entityKind:'all',entityId:'',title:''}
 };
 let highwayMapHandle=null,highwayLoadToken=0,highwayLoadPromise=null;
+let highwaySampleExclusions;
 function ensureHighwayRegistrySeed(){
  if(!highwayState.registryData||highwayState.isSyntheticFallback){
   highwayState.registryData={routes:[],sections:[],audit:[]};
@@ -1152,16 +1153,17 @@ function ensureHighwayRegistrySeed(){
 }
 async function loadHighwayPhase2Cloud(){
  if(!(cloud.config()&&navigator.onLine&&!highwayState.isSyntheticFallback))return;
- const stripSynthetic=arr=>Array.isArray(arr)?arr.filter(s=>(s?.source_system??s?.sourceSystem)!=='synthetic_phase2_sample'&&!s?.isReadOnlySample):[];
- highwayState.pavementSegments=stripSynthetic(highwayState.pavementSegments);
- highwayState.rowSegments=stripSynthetic(highwayState.rowSegments);
+ const token=highwayLoadToken,excluded=highwaySampleExclusions;
+ highwayState.pavementSegments=filterRoadnetSampleSegments(highwayState.pavementSegments,excluded);
+ highwayState.rowSegments=filterRoadnetSampleSegments(highwayState.rowSegments,excluded);
  const [pavRes,rowRes,batchRes]=await Promise.allSettled([
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'pavement'}):Promise.resolve(null),
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'row'}):Promise.resolve(null),
   !PN_ROADNET_READ_ONLY&&typeof cloud.loadHighwayImportBatchCloud==='function'?cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
  ]);
- if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments))highwayState.pavementSegments=pavRes.value.segments;
- if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=rowRes.value.segments;
+ if(token!==highwayLoadToken)return;
+ if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments))highwayState.pavementSegments=filterRoadnetSampleSegments(pavRes.value.segments,excluded);
+ if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=filterRoadnetSampleSegments(rowRes.value.segments,excluded);
  if(batchRes.status==='fulfilled'&&Array.isArray(batchRes.value?.batches))highwayState.importState.batches=batchRes.value.batches;
 }
 async function loadHighwayRegistry(optionsOrForce=false){
@@ -1180,7 +1182,9 @@ async function loadHighwayRegistry(optionsOrForce=false){
     const data=await cloud.loadHighwayRegistryCloud({province:null,query:null,includeInactive:true});
     if(token!==highwayLoadToken)return;
     if(data&&Array.isArray(data.routes)&&Array.isArray(data.sections)){
-     highwayState.registryData={...data,audit:Array.isArray(data.audit)?data.audit:[]};
+     const {registry,excluded}=filterRoadnetSampleRegistry(data);
+     highwayState.registryData=registry;
+     highwaySampleExclusions=excluded;
      highwayState.isSyntheticFallback=false;
      highwayState.pavementSegments=[];
      highwayState.rowSegments=[];
