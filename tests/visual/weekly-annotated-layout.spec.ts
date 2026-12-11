@@ -447,3 +447,31 @@ test('reviewed common dropdown sizes and motion respect device preferences', asy
   await expect(panel).toBeHidden();
  }
 });
+
+test('archive uses the header scope and a compact working search without duplicate filters', async ({ page }, info) => {
+ const width = info.project.name === 'mobile-390' ? 320 : info.project.name === 'tablet-768' ? 768 : 1440;
+ await page.setViewportSize({ width, height: 820 });
+ await page.route('**/*', async request => {
+  const url = new URL(request.request().url());
+  if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return request.continue();
+  if (url.hostname.endsWith('.supabase.co') && url.pathname.endsWith('/pn2_load_screen')) {
+   return request.fulfill({ json: workspace });
+  }
+  return request.abort();
+ });
+ await page.goto('/reports');
+ const toolbar = page.locator('#app[data-screen="reports"] .archive-period.pn-filter-host');
+ const panel = toolbar.locator('[data-pn-fold-panel]');
+ const search = toolbar.getByRole('textbox', { name: 'ค้นหารายงาน' });
+ await expect(panel).toHaveCSS('display', 'none');
+ await expect(toolbar.getByRole('button', { name: 'ตัวกรอง', exact: true })).toHaveCount(0);
+ await expect(page.locator('#year')).toBeVisible();
+ await expect(page.locator('#funding-select')).toBeVisible();
+ const closed = await toolbar.evaluate(el => Math.round(el.getBoundingClientRect().height));
+ if (width === 320) expect(closed).toBeLessThanOrEqual(48);
+ await expect(page.getByText(locked.title, { exact: true }).first()).toBeVisible();
+ await search.fill('ไม่พบรายการทดสอบ');
+ await expect(page.getByText(locked.title, { exact: true })).toHaveCount(0);
+ await search.fill('');
+ await expect(page.getByText(locked.title, { exact: true }).first()).toBeVisible();
+});
