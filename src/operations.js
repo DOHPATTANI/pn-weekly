@@ -550,7 +550,8 @@ function handleOperationalModalCancel(event){
  event.preventDefault();
  const dialog=event.currentTarget;
  if(dialog.querySelector('form,button[aria-busy="true"]'))return;
- if(dialog.querySelector('[data-outbox-panel],.row-detail,.contract-dossier,.report-preview--document')){
+ const closeOnEscape=dialog.querySelector('[data-outbox-panel],.pn-weekly-detail-actions,.report-preview--document,.dialog-body > .contract-dossier');
+ if(closeOnEscape){
   // Use the same close button so native dialog focus restoration is retained.
   dialog.querySelector('[data-close]')?.click();
  }
