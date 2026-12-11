@@ -584,7 +584,8 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  const db=new PGlite();await installPGliteSupabaseFixture(db);await db.exec(await fs.readFile(path.join(root,'supabase/schema.sql'),'utf8'));
  const project={id:'P-QA',contract:'1/2569',year:2569,funding:'DOH',title:'งานทดสอบ',category:'CAT-QA',start:'2026-01-01',end:'2026-12-31',originalEnd:'2026-12-31',duration:365,extensions:[],contractor:'ผู้รับจ้างทดสอบ',supervisor:'ผู้ควบคุมทดสอบ',extras:{}};
  const depreciationCatalog=JSON.parse(await fs.readFile(path.join(root,'tests/fixtures/p301-catalog-reference.json'),'utf8'));
- const seed=A.normalizeState({version:1,years:[2569],projects:[project],categories:[{id:'CAT-QA',name:'ทดสอบ'}],settings:{organization:'ทดสอบ',title:'รายงานทดสอบ',depreciationCatalog},reports:[],audit:[],importHistory:[]});
+ const workCodeCatalog=JSON.parse(await fs.readFile(path.join(root,'tests/fixtures/work-code-catalog-reference.json'),'utf8'));
+ const seed=A.normalizeState({version:1,years:[2569],projects:[project],categories:[{id:'CAT-QA',name:'ทดสอบ'}],settings:{organization:'ทดสอบ',title:'รายงานทดสอบ',depreciationCatalog,workCodeCatalog},reports:[],audit:[],importHistory:[]});
  seed.contractRegistry[0].deliveryDate='2026-04-21';seed.contractRegistry[0].acceptanceDate='2026-04-29';
  for(let i=0;i<8;i++){const end=A.addDays('2026-10-12',-7*i);seed.reports.push({id:'QA-R-'+i,year:2569,funding:'DOH',title:'สัปดาห์ '+i,start:A.addDays(end,-6),end,reference:end,locked:true,imported:true,entries:{'P-QA':{plan:50,weekly:1,actual:8-i,note:'',payment:'รอส่งมอบงาน',paymentDate:'',deliveryDate:'',acceptanceDate:'',confirmed:true}},snapshots:{'P-QA':A.clone(project)},settingsSnapshot:A.clone(seed.settings)});}
  seed.reports[0].start='2026-10-07';
