@@ -12516,6 +12516,15 @@ function mountOperationalDock(){
  // Move secondary commands into one disclosure; the existing button nodes/handlers survive.
  const secondary=document.createElement('details');secondary.className='command-menu operational-more';secondary.innerHTML='<summary class="btn">เครื่องมือเพิ่มเติม</summary><div class="command-menu-panel"></div>';const menuView=view;secondary.open=operationalMenuState.get(menuView)||false;secondary.ontoggle=()=>operationalMenuState.set(menuView,secondary.open);
  for(const child of [...dock.children])if(!child.matches('.primary,.weekly-batch-tools,details,[data-ref-visible]')&&!child.querySelector('.primary'))secondary.lastElementChild.append(child);
+ // A preview opens its own dialog. Close its disclosure before rendering to
+ // avoid leaving an invisible-to-keyboard, pointer-blocking menu after close.
+ if(menuView==='weekly')secondary.addEventListener('click',event=>{
+  const trigger=event.target instanceof Element?event.target.closest('button[data-action="preview"]:not(:disabled)'):null;
+  if(trigger&&secondary.contains(trigger)){
+   secondary.open=false;
+   operationalMenuState.set(menuView,false);
+  }
+ },{capture:true});
  if(secondary.lastElementChild.children.length)dock.append(secondary);
  if(view==='highways'){
   const owner=app.querySelector('[data-hw-owner-csv-slot]'),action=owner?.querySelector('[data-pn-owner-csv]');
