@@ -2131,7 +2131,10 @@ function exportHighwaySegments(target){
  }
  if(PN_ROADNET_READ_ONLY)rows=rows.filter(row=>!row.isReadOnlySample);
  if(!rows.length)return toast('ไม่มีข้อมูลสำหรับส่งออก',true);
- baseName=datasetExportStem(baseName,rows);
+ // Preserve the existing public read-only CSV filename contract.
+ baseName=PN_ROADNET_READ_ONLY&&visibleLedgerCsv
+  ? (target==='pavement-csv'?'บัญชีผิวทาง':'เขตทาง')
+  : datasetExportStem(baseName,rows);
  if(target.endsWith('-csv')){
   const csv=PN_ROADNET_READ_ONLY?buildVisibleHighwaySegmentsCsv(rows,target==='pavement-csv'?'pavement':'row'):buildSegmentsCsv(rows);
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
