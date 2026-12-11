@@ -239,6 +239,26 @@ for (const mode of ['light', 'dark']) {
   await info.attach(`weekly-archived-${mode}-${widths[info.project.name]}`, {
    body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png'
   });
+  if (widths[info.project.name] <= 640) {
+   const compact = page.locator('.pn-archived-card').first();
+   const batchToggle = batch.locator('#weekly-batch-toggle');
+   await batchToggle.uncheck();
+   await expect(compact).toBeVisible();
+   await expect(page.locator('.pn-archived-cards')).toHaveCount(1);
+   await expect(compact.locator('.pn-archived-metrics')).toContainText('93.43%');
+   expect(await compact.evaluate(node=>node.getBoundingClientRect().height)).toBeLessThan(260);
+   await compact.getByRole('button', {name:/ดูรายละเอียด/}).click();
+   await expect(page.locator('#modal')).toBeVisible();
+   await page.locator('#modal').getByRole('button', {name:'ปิดหน้าต่าง',exact:true}).first().click();
+   await manage.getByRole('button', {name:'จัดการ',exact:true}).click();
+   await expect(compact).toHaveCount(0);
+   await expect(page.locator('.weekly-table')).toBeVisible();
+   await manage.getByRole('button', {name:'ยกเลิกการเลือก',exact:true}).click();
+   await expect(compact).toBeVisible();
+   await expect(page.locator('.pn-archived-cards')).toHaveCount(1);
+   await batchToggle.check();
+   await expect(compact).toHaveCount(0);
+  }
   const archivedNote = page.locator('.weekly-table input[data-entry="note"]').first();
   await archivedNote.fill('ทดสอบแก้รายงานย้อนหลัง');
   expect(amendments).toHaveLength(0);
