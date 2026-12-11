@@ -9375,3 +9375,26 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
 @media screen and (pointer:coarse){
  html body.highways-shell #app.highways-ui .pn-filter-shared>.pn-active-work-type{min-block-size:44px}
 }
+
+/* v56's P.3-01 panel expands in the toolbar instead of floating over its edges. */
+@media screen{
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-filter-asset>.advanced-filter-menu[open]>.advanced-filter-panel{
+  position:static!important;inset:auto!important;grid-column:1/2;
+  box-sizing:border-box;width:100%!important;min-width:0!important;max-width:none!important;
+  padding:12px!important;box-shadow:none;
+  border:1px solid var(--border);border-radius:12px;background:var(--bg-elevated)!important;color:var(--text-primary);
+ }
+}
+
+/* Preserve 44px touch geometry, while giving the native picker the full option label. */
+@media screen and (min-width:370px) and (max-width:767px) and (pointer:coarse){
+ html body.highways-shell #app.highways-ui:is([data-screen="p301"],[data-screen="highways"]) .pn-filter-host .pn-filter-grid>label>select{
+  block-size:44px!important;height:44px!important;
+ }
+ @supports (appearance:base-select) and selector(::picker(select)){
+  html body.highways-shell #app.highways-ui:is([data-screen="p301"],[data-screen="highways"]) .pn-filter-host .pn-filter-grid label[data-pn-facet-value]::after{
+   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+   inset-block:50% auto;transform:translateY(-50%);overflow:hidden;
+  }
+ }
+}

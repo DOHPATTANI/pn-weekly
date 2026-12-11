@@ -587,3 +587,37 @@ test('weekly phone colors and painted controls match the reviewed design', async
  }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });
+
+test('register filters stay inline, in bounds, and touch-sized as in v56', async ({page},info)=>{
+ const width=info.project.name==='desktop-reference'?1440:info.project.name==='tablet-768'?768:424;
+ await page.setViewportSize({width,height:820});
+ await page.route('**/*',async request=>{
+  const url=new URL(request.request().url());
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return request.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return request.fulfill({json:workspace});
+  return request.abort();
+ });
+ await page.goto('/p301');
+ const menu=page.locator('#app[data-screen="p301"] .p301-table-tools details.advanced-filter-menu');
+ const trigger=menu.locator('summary'),panel=menu.locator('.advanced-filter-panel');
+ await trigger.click();
+ await expect(panel).toBeVisible();
+ await expect(panel).toHaveCSS('position','static');
+ const box=await panel.boundingBox(), summary=await trigger.boundingBox();
+ expect(box!.x).toBeGreaterThanOrEqual(0);
+ expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
+ expect(box!.y).toBeGreaterThanOrEqual(summary!.y+summary!.height-1);
+ const grid=panel.locator('.advanced-filter-grid');
+ expect(await grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(2);
+ const choice=grid.getByRole('combobox',{name:'บัญชีงบประมาณ'});
+ expect(await choice.locator('option').count()).toBeGreaterThan(0);
+ if(width===424){
+  expect((await choice.boundingBox())!.height).toBe(44);
+  await page.goto('/highways');
+  const toolbar=page.locator('#app[data-screen="highways"] .hw-filter-bar.pn-filter-host').first();
+  await toolbar.getByRole('button',{name:'ตัวกรอง',exact:true}).click();
+  const visible=toolbar.locator('[data-pn-fold-panel] select').first();
+  await expect(visible).toBeVisible();
+  expect((await visible.boundingBox())!.height).toBe(44);
+ }
+});
