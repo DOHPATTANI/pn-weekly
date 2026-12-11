@@ -621,3 +621,33 @@ test('register filters stay inline, in bounds, and touch-sized as in v56', async
   expect((await visible.boundingBox())!.height).toBe(44);
  }
 });
+
+test('archived mobile cards keep the approved badges and real detail action', async ({page},info)=>{
+ test.skip(info.project.name==='desktop-reference');
+ const width=info.project.name==='mobile-390'?412:320;
+ await page.setViewportSize({width,height:820});
+ const expired={...p,end:'2026-05-01',duration:120};
+ const old={...locked,snapshots:{[p.id]:expired}};
+ const data=applyWorkCodeCatalog(normalizeState({version:1,years:[2569],projects:[expired],reports:[old],settings:{}}));
+ await page.route('**/*',async request=>{
+  const url=new URL(request.request().url());
+  if(url.hostname==='localhost'||url.hostname==='127.0.0.1')return request.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return request.fulfill({json:data});
+  return request.abort();
+ });
+ await page.goto('/weekly');
+ await page.locator('#report-select').selectOption(old.id);
+ const card=page.locator('.pn-archived-cards>.pn-archived-card').first();
+ await expect(card).toBeVisible();
+ const action=card.locator('.pn-archived-open'),identity=card.locator('.pn-archived-identity');
+ const status=identity.locator('.pn-archived-status');
+ await expect(status).toHaveText('หมดอายุสัญญา');
+ const bb=await identity.locator('.pn-archived-contract').boundingBox(),ss=await status.boundingBox(),aa=await action.boundingBox();
+ expect(Math.abs(bb!.y+bb!.height/2-ss!.y-ss!.height/2)).toBeLessThanOrEqual(2);
+ expect(aa!.height).toBeGreaterThanOrEqual(44);
+ if(width===320)expect(aa!.y).toBeGreaterThanOrEqual(ss!.y+ss!.height);
+ expect(await card.locator('input,textarea').count()).toBe(0);
+ await expect(card.locator('.pn-archived-metrics')).toContainText('93.43%');
+ await action.click();
+ await expect(page.locator('#modal')).toBeVisible();
+});

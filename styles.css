@@ -9104,6 +9104,37 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   display:none!important;
  }
 }
+
+/* v56's compact archived report header, with the real detail button kept touch-sized. */
+@media screen and (max-width:640px){
+ #app.highways-ui[data-screen="weekly"] .pn-archived-identity{gap:4px 6px}
+ #app.highways-ui[data-screen="weekly"] .pn-archived-status{
+  font-size:.75rem!important;line-height:1.25;padding:2px 4px;white-space:nowrap;
+ }
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .pn-archived-status{color:#ffbdc5}
+ html[data-ui-effective-mode="light"] #app.highways-ui[data-screen="weekly"] .pn-archived-status{color:#9b203c}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-archived-open.btn{
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
+  min-inline-size:44px;min-block-size:44px;max-width:100%;
+  padding:4px 9px!important;font-size:clamp(.72rem,2.7vw,.875rem)!important;
+  line-height:1.2!important;border-radius:clamp(.875rem,calc(.72rem + 1vw),1.125rem)!important;
+ }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd{
+  box-sizing:border-box;display:flex;justify-content:flex-end;align-items:center;
+  margin-top:4px;padding:4px 6px;min-block-size:32px;
+ }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric:not(:last-child) dd{
+  border:1px solid var(--border-control);border-radius:8px;
+  background:var(--bg-input,var(--bg-elevated));
+ }
+}
+@media screen and (max-width:355px){
+ #app.highways-ui[data-screen="weekly"] .pn-archived-card{grid-template-columns:minmax(0,1fr) auto}
+ #app.highways-ui[data-screen="weekly"] .pn-archived-card-head{display:contents}
+ #app.highways-ui[data-screen="weekly"] .pn-archived-card :is(.pn-archived-identity,.pn-archived-people,.pn-archived-metrics){grid-column:1/-1}
+ #app.highways-ui[data-screen="weekly"] .pn-archived-title{grid-area:2/1/3/2;align-self:center}
+ #app.highways-ui[data-screen="weekly"] .pn-archived-open{grid-area:2/2/3/3}
+}
 /* PN Weekly filter layout across previews; existing controls and handlers are retained. */
 @media screen {
  html body.highways-shell #app.highways-ui .pn-filter-host{
