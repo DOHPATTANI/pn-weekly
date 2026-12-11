@@ -1,6 +1,6 @@
 // Staging adapter for the Supabase SDK configured for the exact PN Weekly project.
 // Do not mount or grant writers until the integration checklist is complete.
-export function createPnOwnerSession({client, redirectTo, checkOAuthProviders=()=>({}), verifiedLineProvider=null}) {
+export function createPnOwnerSession({client, redirectTo, checkOAuthProviders=()=>({}), checkLinkProviders=()=>({}), verifiedLineProvider=null}) {
  const target=new URL(redirectTo);
  if(target.href!=='https://dohpattani.github.io/pn-weekly/'||!client?.auth||typeof client.rpc!=='function')
   throw Error('Invalid PN owner-client configuration');
@@ -14,10 +14,14 @@ export function createPnOwnerSession({client, redirectTo, checkOAuthProviders=()
   }
   return {google:configured?.google===true,facebook:configured?.facebook===true,line:lineProvider!==null&&configured?.line===true};
  };
+ const availableLinkProviders=async()=>{
+  if(typeof client.auth.linkIdentity!=='function')return {};
+  try{const providers=await checkLinkProviders();return {google:providers?.google===true,facebook:providers?.facebook===true};}catch{return {};}
+ };
  return Object.freeze({
-  availableProviders,
+  availableProviders,availableLinkProviders,
   async requestOAuthLink(provider){
-   if(!knownProvider(provider)||typeof client.auth.linkIdentity!=='function'||typeof client.auth.getUser!=='function'||!(await availableProviders())[provider])
+   if(!['google','facebook'].includes(provider)||typeof client.auth.getUser!=='function'||!(await availableLinkProviders())[provider])
     throw Error('ยังไม่เปิดการเชื่อมบัญชีช่องทางนี้');
    const start=++epoch;
    const existing=await client.auth.getUser();

@@ -12,7 +12,7 @@ function publicKey(key){
 }
 
 /** Use only the public Auth capability; social sign-in must not be able to create a new user. */
-export async function verifyPnOAuthProviders({network,projectKey,verifiedLineProvider=null}){
+export async function verifyPnOAuthProviders({network,projectKey,verifiedLineProvider=null,ownerLinking=false}){
  const disabled=()=>({google:false,facebook:false,line:false});
  if(typeof network!=='function'||!publicKey(projectKey))return disabled();
  try{
@@ -21,6 +21,7 @@ export async function verifyPnOAuthProviders({network,projectKey,verifiedLinePro
   });
   if(!response?.ok)return disabled();
   const settings=await response.json();
+  if(ownerLinking===true)return {google:settings?.external?.google===true,facebook:settings?.external?.facebook===true};
   if(settings?.disable_signup!==true)return disabled();
   return {google:settings.external?.google===true,facebook:settings.external?.facebook===true,
    line:verifiedLineProvider==='custom:line'&&settings.external?.['custom:line']!==false};
@@ -45,7 +46,7 @@ export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createC
   throw Error('Invalid PN owner runtime configuration');
  const callback=isPnOwnerCallback(root.ownerDocument.defaultView?.location);
  const client=createClient(SUPABASE_URL,projectKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage,storageKey:'pn-weekly-site-owner'}});
- const session=createPnOwnerSession({client,redirectTo:REDIRECT,verifiedLineProvider,checkOAuthProviders:()=>verifyPnOAuthProviders({network,projectKey,verifiedLineProvider})});
+ const session=createPnOwnerSession({client,redirectTo:REDIRECT,verifiedLineProvider,checkOAuthProviders:()=>verifyPnOAuthProviders({network,projectKey,verifiedLineProvider}),checkLinkProviders:()=>allowIdentityLinking===true?verifyPnOAuthProviders({network,projectKey,ownerLinking:true}):{}});
  const send=createPnOwnerTransport({enabled:true,client,legacyRequest});
  let allowed=false, disposed=false;
  const chooser=loginTrigger&&loginDialog?bindPnOwnerLoginDialog({trigger:loginTrigger,dialog:loginDialog,openOnStart:callback}):null;

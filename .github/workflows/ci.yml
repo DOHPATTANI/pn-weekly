@@ -82,6 +82,7 @@ jobs:
         env:
           PN_OWNER_PROFILE: ${{ vars.PN_SITE_OWNER_WEB_ROLLOUT }}
           PN_OWNER_VERIFIED_LINE_PROVIDER: ${{ vars.PN_OWNER_VERIFIED_LINE_PROVIDER }}
+          PN_OWNER_VERIFIED_IDENTITY_LINKING: 'true'
         run: |
           set -eu
           sdk="$(mktemp -d)"

@@ -38,17 +38,18 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
   icon.alt='';icon.src=new URL('./owner-brand-'+id+'.png',import.meta.url).href;mark.append(icon);
   button.type='button';button.className='btn';button.disabled=true;
   hint.className='hint';hint.id='pn-owner-'+id+'-availability';button.setAttribute('aria-describedby',hint.id);
-  row.append(button,hint,mark);choiceGroup.append(row);return{id,name,button,hint};
+  row.append(button,hint,mark);choiceGroup.append(row);return{id,name,row,button,hint};
  });
  form.append(label,send);wrap.append(form,signOut,status,choiceGroup);root.append(wrap);
- let disposed=false,serial=0,allowed=false,busy='',available={},capabilityChecked=false,redirectTimer;
+ let disposed=false,serial=0,allowed=false,busy='',available={},linkable={},capabilityChecked=false,redirectTimer;
  const syncControls=()=>{
   const link=allowed&&allowIdentityLinking===true;
   form.hidden=allowed;choiceGroup.hidden=allowed&&!link;signOut.hidden=!allowed;
   choiceGroup.setAttribute('aria-label',link?'เชื่อมช่องทางกับบัญชีเจ้าของเดิม':'ช่องทางเข้าสู่ระบบ');
   send.disabled=Boolean(busy);
-  for(const {id,name,button,hint} of socialOptions){
-   const enabled=available[id]===true;
+  for(const {id,name,row,button,hint} of socialOptions){
+   const enabled=(link?linkable:available)[id]===true;
+   row.hidden=link&&!['google','facebook'].includes(id);
    button.textContent=(link?'เชื่อมบัญชี ':'ลงชื่อเข้าใช้ด้วย ')+name;
    button.disabled=Boolean(busy)||!enabled;
    button.setAttribute('aria-busy',String(busy===id));
@@ -57,10 +58,11 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
   }
  };
  async function refreshProviders(){
-  let configured;
+  let configured,links;
   try{configured=await session.availableProviders?.();}catch{}
+  try{if(allowIdentityLinking)links=await session.availableLinkProviders?.();}catch{}
   if(disposed)return;
-  available=configured||{};capabilityChecked=true;syncControls();
+  available=configured||{};linkable=links||{};capabilityChecked=true;syncControls();
  }
  async function refresh(){
   const run=++serial;
@@ -75,7 +77,7 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
  const unsubscribe=watchAuth(()=>{setTimeout(()=>{if(!disposed)void refresh();},0);});
  for(const {id,name,button} of socialOptions)button.addEventListener('click',async ()=>{
   const link=allowed&&allowIdentityLinking===true;
-  if(disposed||(allowed&&!link)||busy||available[id]!==true)return;
+  if(disposed||(allowed&&!link)||busy||(link?linkable:available)[id]!==true)return;
   busy=id;syncControls();status.textContent='กำลังเปิด '+name+(link?' เพื่อเชื่อมกับบัญชีเจ้าของเดิม…':' เพื่อเลือกบัญชีเจ้าของ…');
   try{if(link)await session.requestOAuthLink(id);else await session.requestOAuthSignIn(id);if(!disposed)redirectTimer=setTimeout(recoverOAuth,10000);}
   catch{if(!disposed){busy='';available={};capabilityChecked=false;status.textContent='ลงชื่อเข้าใช้ด้วย '+name+' ไม่สำเร็จ ลองใหม่หรือใช้ลิงก์ยืนยันทางอีเมล';syncControls();void refreshProviders();}}
