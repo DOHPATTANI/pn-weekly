@@ -9718,6 +9718,12 @@ const mountPNCompactFilters=(()=>{
    if(!control.classList.contains('pn-filter-icon')){
     control.classList.add('pn-filter-icon');control.replaceChildren(filterIcon());
     panel.id='pn-fold-p301';control.setAttribute('aria-controls',panel.id);
+    details.addEventListener('keydown',event=>{
+     if(event.key!=='Escape'||event.defaultPrevented||!details.open)return;
+     event.preventDefault();
+     details.open=false;
+     control.focus();
+    });
    }
    details.querySelector('.advanced-filter-grid')?.classList.add('pn-filter-grid');
    compactFacets(panel);

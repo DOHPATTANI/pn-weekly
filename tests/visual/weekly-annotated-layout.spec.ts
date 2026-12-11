@@ -475,3 +475,30 @@ test('archive uses the header scope and a compact working search without duplica
  await search.fill('');
  await expect(page.getByText(locked.title, { exact: true }).first()).toBeVisible();
 });
+
+test('asset register filter closes on Escape and returns focus', async ({ page }, info) => {
+ const width = info.project.name === 'mobile-390' ? 320 : info.project.name === 'tablet-768' ? 768 : 1440;
+ await page.setViewportSize({ width, height: 820 });
+ await page.route('**/*', async request => {
+  const url = new URL(request.request().url());
+  if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return request.continue();
+  if (url.hostname.endsWith('.supabase.co') && url.pathname.endsWith('/pn2_load_screen')) {
+   return request.fulfill({ json: workspace });
+  }
+  return request.abort();
+ });
+ await page.goto('/p301');
+ const menu = page.locator('#app[data-screen="p301"] .p301-table-tools details.advanced-filter-menu');
+ const trigger = menu.locator('summary');
+ const panel = menu.locator('.advanced-filter-panel');
+ await expect(panel).toBeHidden();
+ await trigger.press('Enter');
+ await expect(panel).toBeVisible();
+ const choice = panel.getByRole('combobox', { name:'บัญชีงบประมาณ' });
+ await expect(choice).toBeVisible();
+ await choice.press('Escape');
+ await expect(panel).toBeHidden();
+ await expect(trigger).toBeFocused();
+ await trigger.press('Enter');
+ await expect(panel).toBeVisible();
+});
