@@ -32,6 +32,13 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
  const ready='await synchronizeReport();render();if(navigator.onLine&&outbox.length)';
  app=once(app,ready,`await synchronizeReport();
  const ownerHost=document.getElementById('pn-site-owner-release');
+ const ownerLogin=document.getElementById('pn-site-owner-box');
+ const ownerTrigger=document.getElementById('pn-site-owner-login');
+ if(ownerLogin&&ownerTrigger){
+  ownerTrigger.addEventListener('click',()=>{if(!ownerLogin.open)ownerLogin.showModal();});
+  ownerLogin.querySelector('[data-pn-owner-close]').addEventListener('click',()=>ownerLogin.close());
+  ownerLogin.addEventListener('close',()=>{if(ownerTrigger.getClientRects().length)ownerTrigger.focus({preventScroll:true});});
+ }
  if(ownerHost){
   try{
    const current=cloud.siteOwnerProjectConfig();
@@ -41,6 +48,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
     createClient:globalThis.supabase?.createClient,
     legacyRequest(){throw Error('ไม่รองรับคำสั่งนี้ในโหมดเจ้าของ');},
     onOwnerState(active){
+     if(ownerTrigger){ownerTrigger.textContent=active?'บัญชีเจ้าของ':'ลงชื่อเข้าใช้';}
      if(PN_SITE_OWNER_RELEASE_PROFILE==='panel')return;
      if(active)pnSiteOwnerReleaseSelected=true;
      document.documentElement.toggleAttribute('data-pn-site-owner-active',active);
@@ -103,9 +111,10 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath}){
  if(original.includes(component))throw Error('PN owner profile already applied');
  const app=wireOwnerRelease(await readFile(appPath,'utf8'),profile);
  const hash=createHash('sha256').update(app).digest('hex').slice(0,16);
- let html=once(original,marker,component+'<details class="card" id="pn-site-owner-box" open><summary>ยืนยันบัญชีเจ้าของ</summary><div id="pn-site-owner-release"></div></details>'+marker);
+ let html=once(original,marker,component+'<dialog id="pn-site-owner-box" aria-labelledby="pn-site-owner-heading"><button type="button" data-pn-owner-close aria-label="ปิดหน้าลงชื่อเข้าใช้">×</button><h2 id="pn-site-owner-heading">ลงชื่อเข้าใช้</h2><div id="pn-site-owner-release"></div></dialog>'+marker);
  // The shared mobile layout hides generic selection/management cells. Keep
  // the existing authorized registry actions visible without changing other tables.
+ html=once(html,'<div class="profile-footer">','<div class="profile-footer"><button type="button" class="btn pn-site-owner-login" id="pn-site-owner-login" aria-haspopup="dialog">ลงชื่อเข้าใช้</button>');
  const mobileOwnerStyle=profile!=='panel'?'<style>@media screen and (max-width:640px){html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records>tbody>tr>td.management-column:has(.row-actions){display:flex!important;justify-content:flex-end;grid-column:1/-1}html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records .row-actions>.btn{min-height:44px}}</style>':'';
  html=once(html,'</head>',mobileOwnerStyle+'<script src="./_site-owner/supabase-pinned.js"></script></head>');
  if([...html.matchAll(/src="app\.js\?v=[^"]+"/g)].length!==1)throw Error('Unexpected PN app reference');
