@@ -172,6 +172,13 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  }
 }
 
+/* The idle toolbar has no second row of actions to separate. */
+@media screen and (max-width:850px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density:not(:has(.selection-toolbar.is-selecting)){
+  row-gap:0!important;
+ }
+}
+
 /* The approved phone layout wraps the six status cards in one inset panel. */
 @media screen and (max-width:767px){
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-summary{
@@ -186,5 +193,43 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-summary .weekly-bento-card{
   border-radius:12px!important;
+ }
+}
+
+/* Keep the command preset shared when its Thai label wraps on the narrowest phones. */
+@media screen and (max-width:359px), screen and (min-width:701px) and (max-width:850px){
+ #app.highways-ui[data-screen="weekly"] .operational-dock{
+  --pn-weekly-intermediate-command:44px;
+ }
+ #app.highways-ui[data-screen="weekly"] .operational-dock > :is(button,details),
+ #app.highways-ui[data-screen="weekly"] .operational-dock > details > summary,
+ #app.highways-ui[data-screen="weekly"] .operational-dock .weekly-batch-tools > :is(label,button){
+  min-height:var(--pn-weekly-intermediate-command)!important;
+ }
+}
+@media screen and (max-width:359px){
+ #app.highways-ui[data-screen="weekly"] .operational-dock{
+  --pn-weekly-intermediate-command:54px;
+ }
+}
+@media screen and (min-width:360px) and (max-width:439px){
+ #app.highways-ui[data-screen="weekly"] .operational-dock:has(>button[data-action="lock"]){
+  --pn-weekly-reviewed-command:48px;
+ }
+ #app.highways-ui[data-screen="weekly"] .operational-dock:has(>button[data-action="lock"]) > :is(button,details),
+ #app.highways-ui[data-screen="weekly"] .operational-dock:has(>button[data-action="lock"]) > details > summary,
+ #app.highways-ui[data-screen="weekly"] .operational-dock:has(>button[data-action="lock"]) .weekly-batch-tools > :is(label,button){
+  min-height:var(--pn-weekly-reviewed-command)!important;
+ }
+}
+
+/* Override the legacy white control in both dark phone and desktop layouts. */
+@media screen{
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .operational-dock .batch-mode-label{
+  background:var(--bg-elevated)!important;color:var(--text-primary)!important;
+  border-color:var(--border-control)!important;
+ }
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .operational-dock .batch-mode-label:hover{
+  background:color-mix(in srgb,var(--primary) 12%,var(--bg-elevated))!important;
  }
 }

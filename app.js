@@ -12560,7 +12560,18 @@ function mountOperationalDock(){
  operationalResizeObserver=new ResizeObserver(scheduleOperationalLayout);for(const el of [operationalDock,$('.topbar'),...app.querySelectorAll('.table-scroll')])if(el)operationalResizeObserver.observe(el);
  scheduleOperationalLayout();
 }
+const weeklyCompactCommands=window.matchMedia('(max-width:700px)');
 function layoutOperationalChrome(){
+ // Match the reviewed left/right positions in DOM order so Tab follows the visible buttons.
+ const weeklyDock=view==='weekly'&&operationalDock?.isConnected?operationalDock:null;
+ const createWeek=weeklyDock?.querySelector(':scope > [data-action="new-report"]');
+ const more=weeklyDock?.querySelector(':scope > .operational-more');
+ if(createWeek&&more){
+  const [first,second]=weeklyCompactCommands.matches?[more,createWeek]:[createWeek,more];
+  if(first.compareDocumentPosition(second)&Node.DOCUMENT_POSITION_PRECEDING){
+   if(weeklyDock.moveBefore)weeklyDock.moveBefore(first,second);else weeklyDock.insertBefore(first,second);
+  }
+ }
  const topbar=$('.institutional-header')||$('.topbar'),shell=Math.max(0,topbar?.getBoundingClientRect().bottom||0);document.documentElement.style.setProperty('--operational-shell-top',shell+'px');
  const dock=operationalDock?.isConnected&&getComputedStyle(operationalDock).position==='sticky'?operationalDock:null,dockBottom=dock?Math.max(shell,dock.getBoundingClientRect().bottom):shell;
  document.documentElement.style.setProperty('--operational-header-top',dockBottom+'px');
