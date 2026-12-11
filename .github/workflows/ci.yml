@@ -75,18 +75,6 @@ jobs:
         run: |
           npm run build
           grep -Fq 'const PN_ROADNET_READ_ONLY = false;' dist/app.js
-      - name: Apply authorized PN owner release profile
-        if: github.ref == 'refs/heads/main' && (vars.PN_SITE_OWNER_WEB_ROLLOUT == 'panel' || vars.PN_SITE_OWNER_WEB_ROLLOUT == 'core' || vars.PN_SITE_OWNER_WEB_ROLLOUT == 'bridge')
-        env:
-          PN_OWNER_PROFILE: ${{ vars.PN_SITE_OWNER_WEB_ROLLOUT }}
-          PN_OWNER_VERIFIED_LINE_PROVIDER: 'custom:line'
-          PN_SITE_OWNER_DIRECT_SOCIAL_SIGN_IN: 'true'
-        run: |
-          set -eu
-          sdk="$(mktemp -d)"
-          trap 'rm -rf "$sdk"' EXIT
-          npm install --prefix "$sdk" --ignore-scripts --no-package-lock @supabase/supabase-js@2.119.2
-          node tools/pn-single-owner/apply-owner-release.mjs dist "$PN_OWNER_PROFILE" "$sdk/node_modules/@supabase/supabase-js/dist/umd/supabase.js"
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
         with:
@@ -201,28 +189,8 @@ jobs:
         run: |
           grep -Fq 'const PN_ROADNET_READ_ONLY = false;' dist/app.js
           ! grep -Fq 'const PN_ROADNET_READ_ONLY = true;' dist/app.js
-      - name: Verify the owner profile selected for publication
-        env:
-          PN_OWNER_PROFILE: ${{ vars.PN_SITE_OWNER_WEB_ROLLOUT }}
-          PN_OWNER_VERIFIED_LINE_PROVIDER: 'custom:line'
-        run: |
-          case "$PN_OWNER_PROFILE" in
-            panel|core|bridge)
-              grep -Fq "const PN_SITE_OWNER_RELEASE_PROFILE = \"$PN_OWNER_PROFILE\";" dist/app.js
-              case "${PN_OWNER_VERIFIED_LINE_PROVIDER:-}" in
-                custom:line) grep -Fq 'const PN_SITE_OWNER_VERIFIED_LINE_PROVIDER = "custom:line";' dist/app.js ;;
-                '') grep -Fq 'const PN_SITE_OWNER_VERIFIED_LINE_PROVIDER = null;' dist/app.js ;;
-                *) exit 1 ;;
-              esac
-              grep -Fq 'const PN_SITE_OWNER_DIRECT_SOCIAL_SIGN_IN = true;' dist/app.js
-              test -f dist/_site-owner/owner-runtime.mjs
-              test -f dist/_site-owner/supabase-pinned.js
-              ;;
-            *)
-              ! grep -Fq 'const PN_SITE_OWNER_RELEASE_PROFILE =' dist/app.js
-              test ! -e dist/_site-owner
-              ;;
-          esac
+          ! grep -Fq 'const PN_SITE_OWNER_RELEASE_PROFILE =' dist/app.js
+          test ! -e dist/_site-owner
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
