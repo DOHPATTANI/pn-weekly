@@ -723,8 +723,8 @@ const archivedCardViewport=matchMedia('(max-width:640px)'),archivedCardSource=ne
 function syncWeeklyArchivedCards(){
  const table=$('#app .weekly-table'),wrap=table?.closest('.table-scroll');
  if(!wrap)return;
- const previous=wrap.previousElementSibling;
- const old=previous?.matches('.pn-archived-cards')?previous:null;
+ const [old,...duplicates]=wrap.parentElement.querySelectorAll(':scope > .pn-archived-cards');
+ duplicates.forEach(list=>list.remove());
  const eligible=view==='weekly'&&archivedCardViewport.matches&&report().locked&&!weeklyBatchModeActive()&&!table.classList.contains('selection-active');
  const rows=eligible?[...table.tBodies[0]?.rows||[]].filter(row=>row.querySelector('[data-row-details]')):[];
  if(!rows.length){
@@ -771,7 +771,7 @@ function syncWeeklyArchivedCards(){
   card.append(head,make('h3','pn-archived-title',value(row,'[data-name-kind="title"]')||'ไม่ระบุชื่องาน'),names,metrics);
   list.append(card);
  }
- if(old)old.replaceWith(list);else wrap.before(list);
+ if(old)old.replaceWith(list);else wrap.after(list);
  wrap.classList.add('pn-archived-original');
 }
 archivedCardViewport.addEventListener('change',syncWeeklyArchivedCards);
