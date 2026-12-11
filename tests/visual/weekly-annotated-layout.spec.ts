@@ -319,3 +319,46 @@ test('overview completion and cumulative comparison use the scoped report in bot
  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
  await info.attach('overview-status-and-comparison',{body:await page.locator('.pn-overview-pair').screenshot({animations:'disabled'}),contentType:'image/png'});
 });
+
+test('reviewed file menus stay on screen and the asset table toolbar stays compact on phones', async ({ page }, info) => {
+ test.skip(info.project.name !== 'mobile-390', 'Phone-only comparison');
+ await page.route('**/*', async request => {
+  const url = new URL(request.request().url());
+  if (['127.0.0.1', 'localhost'].includes(url.hostname)) return request.continue();
+  if (url.hostname.endsWith('.supabase.co') && url.pathname.endsWith('/pn2_load_screen')) return request.fulfill({ json: workspace });
+  return request.abort();
+ });
+ for (const width of [320, 424]) {
+  await page.setViewportSize({ width, height: 844 });
+  for (const pagePath of ['/projects', '/catalog']) {
+   await page.goto(pagePath);
+   const fileMenu = page.locator('.operational-dock > .file-menu').first();
+   const summary = fileMenu.locator(':scope > summary');
+   await summary.click();
+   const items = fileMenu.locator(':scope > .file-menu-items');
+   await expect(items).toBeVisible();
+   const submenu = items.locator('.file-submenu > summary:visible').first();
+   if (await submenu.count()) await submenu.click();
+   const bounds = await fileMenu.evaluate(node => {
+    const boxes = [...node.querySelectorAll('.file-menu-items,.file-submenu[open] > div')].map(el => el.getBoundingClientRect());
+    return boxes.every(rect => rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth);
+   });
+   expect(bounds, `${pagePath} at ${width}px`).toBe(true);
+   await summary.click();
+   await expect(items).toBeHidden();
+  }
+  await page.goto('/p301');
+  const density = page.locator('.p301-register .table-density').first();
+  const geometry = await density.evaluate(node => {
+   const frame = node.getBoundingClientRect();
+   const manage = node.querySelector('[data-selection-mode]')!.getBoundingClientRect();
+   const rows = node.querySelector('label:has([data-table-size])')!.getBoundingClientRect();
+   return { height: frame.height, target: manage.height, inset: frame.right - rows.right,
+    midline: Math.abs((manage.top + manage.bottom - rows.top - rows.bottom) / 2) };
+  });
+  expect(geometry.height).toBeLessThanOrEqual(66);
+  expect(geometry.target).toBeGreaterThanOrEqual(44);
+  expect(geometry.inset).toBeLessThanOrEqual(12);
+  expect(geometry.midline).toBeLessThanOrEqual(2);
+ }
+});
