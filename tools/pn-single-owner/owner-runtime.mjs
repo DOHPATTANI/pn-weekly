@@ -21,7 +21,9 @@ export async function verifyPnOAuthProviders({network,projectKey,verifiedLinePro
   });
   if(!response?.ok)return disabled();
   const settings=await response.json();
-  if(ownerLinking===true||directSocialSignIn===true)return {google:settings?.external?.google===true,facebook:settings?.external?.facebook===true};
+  if(ownerLinking===true)return {google:settings?.external?.google===true,facebook:settings?.external?.facebook===true};
+  if(directSocialSignIn===true)return {google:settings?.external?.google===true,facebook:settings?.external?.facebook===true,
+   line:verifiedLineProvider==='custom:line'&&settings?.external?.['custom:line']!==false};
   if(settings?.disable_signup!==true)return disabled();
   return {google:settings.external?.google===true,facebook:settings.external?.facebook===true,
    line:verifiedLineProvider==='custom:line'&&settings.external?.['custom:line']!==false};
