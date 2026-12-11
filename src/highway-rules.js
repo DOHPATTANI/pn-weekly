@@ -1,9 +1,34 @@
 // Pure Phase 1 Highway Registry rules, configuration validation, KM integer-metre math,
-// GeoJSON Thailand-bounds validation, and synthetic read-only fixtures.
+// GeoJSON Thailand-bounds validation, and legacy sample filtering.
 // Zero DOM access, zero network calls, zero parameter mutation.
 
 export function canManageHighwayRoadManager({readOnly,ownerAuthorized,synthetic}) {
  return !synthetic && (!readOnly || ownerAuthorized === true);
+}
+
+const ROADNET_LEGACY_SAMPLE_SOURCES = new Set(['synthetic_phase1_sample','synthetic_phase2_sample']);
+/** Identify only explicit legacy fixture tags, not names, dates, or IDs. @param {object} row @returns {boolean} */
+function isRoadnetSample(row){
+ return Boolean(row?.isReadOnlySample || ROADNET_LEGACY_SAMPLE_SOURCES.has(row?.sourceSystem) || ROADNET_LEGACY_SAMPLE_SOURCES.has(row?.source_system));
+}
+/** Find known excluded parent IDs without discarding a duplicate canonical ID. @param {object[]} all @param {object[]} kept @returns {Set<string>} */
+function excludedRoadnetIds(all,kept){
+ const ids=new Set(kept.map(row=>String(row?.id??'')));
+ return new Set(all.map(row=>String(row?.id??'')).filter(id=>id&&!ids.has(id)));
+}
+/** Filter fixture routes and sections before use, keeping actual payload metadata and audit history. @param {object} data @returns {{registry:object,excluded:{routeIds:Set<string>,sectionIds:Set<string>}}} */
+export function filterRoadnetSampleRegistry(data){
+ const routes=data.routes.filter(row=>!isRoadnetSample(row));
+ const routeIds=excludedRoadnetIds(data.routes,routes);
+ const sections=data.sections.filter(row=>!isRoadnetSample(row)&&!routeIds.has(String(row?.routeId??row?.route_id??'')));
+ return {registry:{...data,routes,sections,audit:Array.isArray(data.audit)?data.audit:[]},excluded:{routeIds,sectionIds:excludedRoadnetIds(data.sections,sections)}};
+}
+/** Keep real rows and unknown references while rejecting explicit samples and their known dependents. @param {object[]} rows @param {{routeIds:Set<string>,sectionIds:Set<string>}} [excluded] @returns {object[]} */
+export function filterRoadnetSampleSegments(rows,excluded){
+ if(!Array.isArray(rows))return [];
+ return rows.filter(row=>!isRoadnetSample(row)
+  && !excluded?.routeIds.has(String(row?.routeId??row?.route_id??''))
+  && !excluded?.sectionIds.has(String(row?.sectionId??row?.section_id??'')));
 }
 
 export const DEFAULT_HIGHWAY_CONFIG = Object.freeze({
@@ -445,157 +470,6 @@ export function validateControlSectionInput(input, existingRoutes = [], existing
  };
 }
 
-/** Create fresh non-production Phase 1 synthetic & read-only sample dataset for Pattani.
- * Marked with sourceSystem: 'synthetic_phase1_sample'. Always returns a fresh copy.
- * @returns {{routes:Array<object>, sections:Array<object>, audit:Array<object>}} Sample registry payload.
- */
-export function createPhase1SyntheticFixtures() {
- const sourceSystem = 'synthetic_phase1_sample';
- const routes = [
-  {
-   id: 'HWY-R-SAMPLE-0043',
-   networkOwnerCode: 'DOH',
-   routeCode: '0043',
-   officialName: 'ทางหลวงแผ่นดินหมายเลข 43 (สายหาดใหญ่ – ปัตตานี ตัวอย่าง Phase 1)',
-   highwayClass: 'ทางหลวงแผ่นดิน',
-   aliases: ['ทล.43', '43'],
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-R-SAMPLE-0042',
-   networkOwnerCode: 'DOH',
-   routeCode: '0042',
-   officialName: 'ทางหลวงแผ่นดินหมายเลข 42 (สายคลองแงะ – ปัตตานี – นราธิวาส ตัวอย่าง)',
-   highwayClass: 'ทางหลวงแผ่นดิน',
-   aliases: ['ทล.42', '42'],
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-R-SAMPLE-0410',
-   networkOwnerCode: 'DOH',
-   routeCode: '0410',
-   officialName: 'ทางหลวงแผ่นดินหมายเลข 410 (สายปัตตานี – ยะลา ตัวอย่าง)',
-   highwayClass: 'ทางหลวงแผ่นดิน',
-   aliases: ['ทล.410', '410'],
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  }
- ];
-
- const sections = [
-  {
-   id: 'HWY-S-SAMPLE-0043-0302',
-   routeId: 'HWY-R-SAMPLE-0043',
-   sectionCode: '0302',
-   sectionName: 'มะพร้าวต้นเดียว–ปูยุดบารู',
-   originName: 'มะพร้าวต้นเดียว',
-   destinationName: 'ปูยุดบารู',
-   kmStartM: 94952,
-   kmEndM: 98427,
-   bureauCode: 'สทล.18',
-   districtCode: 'ขท.ปัตตานี',
-   subdistrictCode: 'มท.หนองจิก',
-   provinceName: 'ปัตตานี',
-   amphoeName: 'หนองจิก–เมืองปัตตานี',
-   tambonName: 'ลิปะสะโง–ปูยุด',
-   referenceGeom: {
-    type: 'LineString',
-    coordinates: [
-     [101.1824, 6.8421],
-     [101.1965, 6.8468],
-     [101.2112, 6.8519]
-    ]
-   },
-   kmDirectionStatus: 'ascending',
-   geometryRevision: 1,
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-S-SAMPLE-0042-0100',
-   routeId: 'HWY-R-SAMPLE-0042',
-   sectionCode: '0100',
-   sectionName: 'แยกดอนรัก–ยะหริ่ง (ตัวอย่างสังเคราะห์)',
-   originName: 'แยกดอนรัก',
-   destinationName: 'ยะหริ่ง',
-   kmStartM: 0,
-   kmEndM: 4500,
-   bureauCode: 'สทล.18',
-   districtCode: 'ขท.ปัตตานี',
-   subdistrictCode: 'มท.เมืองปัตตานี',
-   provinceName: 'ปัตตานี',
-   amphoeName: 'เมืองปัตตานี',
-   tambonName: 'บานา',
-   referenceGeom: {
-    type: 'LineString',
-    coordinates: [
-     [101.2508, 6.8691],
-     [101.2695, 6.8645],
-     [101.2892, 6.8602]
-    ]
-   },
-   kmDirectionStatus: 'ascending',
-   geometryRevision: 1,
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-S-SAMPLE-0410-0101',
-   routeId: 'HWY-R-SAMPLE-0410',
-   sectionCode: '0101',
-   sectionName: 'ปัตตานี–ยะรัง (ตัวอย่างไม่มีแนวเส้น GeoJSON)',
-   originName: 'ปัตตานี',
-   destinationName: 'ยะรัง',
-   kmStartM: 1000,
-   kmEndM: 6250,
-   bureauCode: 'สทล.18',
-   districtCode: 'ขท.ปัตตานี',
-   subdistrictCode: 'มท.ยะรัง',
-   provinceName: 'ปัตตานี',
-   amphoeName: 'ยะรัง',
-   tambonName: 'ยะรัง',
-   referenceGeom: null,
-   kmDirectionStatus: 'unconfirmed',
-   geometryRevision: 1,
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  }
- ];
-
- const audit = [
-  {
-   id: 'SAMPLE-AUDIT-1',
-   entityKind: 'section',
-   entityId: 'HWY-S-SAMPLE-0043-0302',
-   action: 'sample_fixture_loaded',
-   changedAt: '2026-12-01T00:00:00Z',
-   afterDoc: {
-    routeCode: '0043',
-    sectionCode: '0302',
-    sectionName: 'มะพร้าวต้นเดียว–ปูยุดบารู',
-    kmStartM: 94952,
-    kmEndM: 98427,
-    sourceSystem
-   }
-  }
- ];
-
- return { routes, sections, audit };
-}
 
 export const HIGHWAY_SEGMENT_LINK_FIELDS = Object.freeze([
  'highwaySectionId',
@@ -868,7 +742,6 @@ globalThis.__PN_HIGHWAY_RULES__ = Object.freeze({
  validateGeoJsonLineGeometry,
  extractGeoJsonBounds,
  validateControlSectionInput,
- createPhase1SyntheticFixtures,
  HIGHWAY_SEGMENT_LINK_FIELDS,
  suggestControlSectionsForSegment,
  computeReversibleSectionLink,

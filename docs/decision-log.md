@@ -1,5 +1,16 @@
 # Decision log
 
+## 2026-12-11 — Combined low-risk simplification review
+- Combine independent drafts for canonical Supabase reads (#139, #143, #146), deployment fixture exclusion (#144), table-selection handlers (#145), and rejection of marked legacy Roadnet samples (#147). Resolve overlaps at their original source and rebuild the bundle once, keeping writes, server-side authorization and release gates unchanged.
+- Compared with protected `c80df269`: 13,469 → 13,191 app.js lines, 1,652,335 → 1,508,106 bytes; all dist files total 2,615,428 → 2,213,948 bytes. Transfer time was not measured.
+- npm test, verify-source, verify-schema, build and two existing Chromium mobile checks passed. This draft does not merge to main or deploy.
+
+## 2026-12-11 — Read the official work-code catalog from the workspace
+
+- The active Supabase workspace, screen and scope carry exactly the 194-node official catalog previously embedded in JavaScript. Use that validated catalog, including valid offline workspace data; never generate a replacement for missing or invalid data. Remove the automatic browser seed write and keep manual linking on the authorized path.
+- Match the all-years report revision before attaching only official work-code and depreciation reference objects. Preserve the scoped export DTO, contract code and approved P.3-01 history.
+- Isolated full-bundle comparison verified all 194 hierarchies and matching P.3-01 records, missing/invalid catalog, and mismatched export revision. Removes 46,680 UTF-8 bytes from the bundle. No live migration or deployment.
+
 ## 2026-12-10 — Executive paper preview remains readable on narrow screens
 
 - Preserve the renderer’s default 1100px executive paper width inside a labeled, focusable screen-only pan region instead of compressing twelve columns into the mobile viewport. Existing custom or automatically sized reports keep their width. The printable table, PDF/Excel/JPG renderer and data lifecycle remain unchanged.
