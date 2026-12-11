@@ -8526,6 +8526,26 @@ html body.highways-shell #pn-site-owner-login:focus-visible,html body.highways-s
   padding-inline:12px!important;text-overflow:ellipsis;
  }
 }
+
+/* UI/UX Pro Max: keep normal-size table text legible on each themed row surface. */
+@media screen{
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-table .inline-report-text{
+  color:var(--text-primary);
+ }
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-table .paid .inline-report-text,
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-table tr.paid .inline-report-text{
+  color:#ff9da8!important;
+ }
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="p301"] .p301-table small{
+  color:var(--text-secondary);
+ }
+ html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="reports"] .archive-table .amended-indicator{
+  color:#ffd394;
+ }
+ html[data-ui-effective-mode="light"] #app.highways-ui[data-screen="highways"] table[data-table-owner="highways-sections"] tbody .sub{
+  color:var(--text-primary)!important;
+ }
+}
 /* Filter pattern confirmed in PN Weekly preview. Scope: dashboard, weekly and contract register. */
 @media screen {
  #app.highways-ui[data-screen="dashboard"] .pn-contract-controls > #category-filter {display:none!important}
