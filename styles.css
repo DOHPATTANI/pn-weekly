@@ -9320,3 +9320,17 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   grid-template-columns:minmax(0,1fr)!important;
  }
 }
+
+/* Surface a carried-over work type without restoring the duplicate default selector. */
+@media screen{
+ html body.highways-shell #app.highways-ui .pn-filter-shared>.pn-active-work-type{
+  grid-column:1/-1;justify-self:start;max-width:100%;min-width:0;
+  display:inline-flex;align-items:center;gap:.5rem;min-block-size:36px;
+ }
+ html body.highways-shell #app.highways-ui .pn-active-work-type span:first-child{
+  overflow-wrap:anywhere;text-align:start;
+ }
+}
+@media screen and (pointer:coarse){
+ html body.highways-shell #app.highways-ui .pn-filter-shared>.pn-active-work-type{min-block-size:44px}
+}
