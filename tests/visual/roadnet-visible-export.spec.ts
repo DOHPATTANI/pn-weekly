@@ -46,7 +46,7 @@ test('visible CSV buttons and downloads for both read-only ledgers', async ({pag
   return intercepted.fulfill({status:403,json:{message:'Only fixture reads are allowed'}});
  });
  await page.goto('/highways');
- for (const [kind,name] of [['pavement','บัญชีผิวทาง.csv'],['row','เขตทาง.csv']]) {
+ for (const [kind,label] of [['pavement','ชุดข้อมูลบัญชีผิวทาง'],['row','ชุดข้อมูลเขตทาง']]) {
   await page.locator('[data-hw-tab="'+kind+'"]').click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
@@ -69,7 +69,7 @@ test('visible CSV buttons and downloads for both read-only ledgers', async ({pag
   const waiting = page.waitForEvent('download');
   await button.click();
   const download = await waiting;
-  const suggested = download.suggestedFilename(), prefix = name.slice(0,-4);
+  const suggested = download.suggestedFilename(), prefix = label+' ทางหลวงหมายเลข 42 ตอนควบคุม 0201';
   expect(suggested.startsWith(prefix)).toBe(true);
   expect(suggested.slice(prefix.length)).toMatch(/^_[0-9]{8}-[0-9]{6}\.csv$/);
   const csv = await readFile(await download.path(),'utf8');
