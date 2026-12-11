@@ -8413,6 +8413,13 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   html body.highways-shell nav#mobile-bottom-nav.mobile-dock>button>svg{transition:none!important}
  }
 }
+
+/* The reviewed phone week selector has a taller touch preset than desktop. */
+@media screen and (max-width:600px) and (pointer:coarse){
+ html body.highways-shell #executiveHeader[data-screen="weekly"] .pn-week-under-reference #report-select{
+  min-height:52px!important;min-block-size:52px!important;
+ }
+}
 /* Filter pattern confirmed in PN Weekly preview. Scope: dashboard, weekly and contract register. */
 @media screen {
  #app.highways-ui[data-screen="dashboard"] .pn-contract-controls > #category-filter {display:none!important}
@@ -9076,5 +9083,11 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
  html body.highways-shell #app.highways-ui:is([data-screen="dashboard"],[data-screen="weekly"],[data-screen="projects"]) .pn-filter-host.pn-filter-shared>.search-field.pn-filter-search{
   height:var(--pn-search-painted)!important;block-size:var(--pn-search-painted)!important;
   min-height:var(--pn-search-painted)!important;min-block-size:var(--pn-search-painted)!important;
+ }
+}
+@media screen and (pointer:coarse){
+ /* Keep the actual 44px input; remove the redundant weekly inset on touch. */
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-filter-host.pn-filter-shared{
+  --pn-search-pad:1px;
  }
 }

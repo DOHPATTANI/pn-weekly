@@ -3627,3 +3627,10 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   html body.highways-shell nav#mobile-bottom-nav.mobile-dock>button>svg{transition:none!important}
  }
 }
+
+/* The reviewed phone week selector has a taller touch preset than desktop. */
+@media screen and (max-width:600px) and (pointer:coarse){
+ html body.highways-shell #executiveHeader[data-screen="weekly"] .pn-week-under-reference #report-select{
+  min-height:52px!important;min-block-size:52px!important;
+ }
+}

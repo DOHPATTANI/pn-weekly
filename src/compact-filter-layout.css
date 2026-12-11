@@ -219,3 +219,9 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   min-height:var(--pn-search-painted)!important;min-block-size:var(--pn-search-painted)!important;
  }
 }
+@media screen and (pointer:coarse){
+ /* Keep the actual 44px input; remove the redundant weekly inset on touch. */
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-filter-host.pn-filter-shared{
+  --pn-search-pad:1px;
+ }
+}
