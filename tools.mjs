@@ -16,15 +16,31 @@ async function compileTailwind(required=false){
   throw err;
  }
 }
+const roadnetUiBindings = [
+ 'highwayStylePreviewForRegistry', 'visibleHighwayLineStyles', 'highwayRouteDisplayStyles',
+ 'highwaySectionDisplayColors', 'highwayPavementAdmin', 'highwayPavementDisplayColors', 'parseHighwayLineStyle'
+];
+function bundleSymbolList(names){
+ return names.map((name,i)=>(i%5===0?'\n  ':' ')+name).join(',')+'\n';
+}
 async function sourceBundles(write=false){await compileTailwind(write);
  const manifest=JSON.parse(await fs.readFile(path.join(root,'src/manifest.json'),'utf8'));
- for(const [target,files] of Object.entries(manifest)){
-  const content=(await Promise.all(files.map(file=>fs.readFile(path.join(root,file),'utf8')))).join('');
+ const parts=Object.fromEntries(await Promise.all(Object.entries(manifest).map(async ([target,files])=>
+  [target,(await Promise.all(files.map(file=>fs.readFile(path.join(root,file),'utf8')))).join('')]
+ )));
+ const symbols=Array.from(parts['roadnet.js'].matchAll(/^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+(\w+)/gm),m=>m[1]);
+ if(!symbols.length||new Set([...symbols,...roadnetUiBindings]).size!==symbols.length+roadnetUiBindings.length)
+  throw Error('Check the Roadnet module entry points before generating app.js');
+ parts['roadnet.js']+='export {'+bundleSymbolList(roadnetUiBindings)+'};\n';
+ // Re-export the original public API; the additional UI bindings stay internal to the app.
+ parts['app.js']="import {"+bundleSymbolList([...symbols,...roadnetUiBindings])+"} from './roadnet.js';\n"
+  +'export {'+bundleSymbolList(symbols)+'};\n'+parts['app.js'];
+ for(const [target,content] of Object.entries(parts)){
   if(write)await fs.writeFile(path.join(root,target),content);
   else if(content!==await fs.readFile(path.join(root,target),'utf8'))throw Error('Generated '+target+' differs from src; run node tools.mjs source');
  }
 }
-if(mode==='source'){await sourceBundles(true);console.log('Generated single runtime bundles from ordered source sections');
+if(mode==='source'){await sourceBundles(true);console.log('Generated runtime files from ordered source sections');
 }else if(mode==='verify-source'){await sourceBundles();console.log('Source sections match runtime bundles');
 }else if(mode==='verify-db'){
  const {cloud}=await import('./app.js'),config=cloud.config();
@@ -533,7 +549,7 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  for(let i=0;i<8;i++){const end=A.addDays('2026-10-12',-7*i);seed.reports.push({id:'QA-R-'+i,year:2569,funding:'DOH',title:'สัปดาห์ '+i,start:A.addDays(end,-6),end,reference:end,locked:true,imported:true,entries:{'P-QA':{plan:50,weekly:1,actual:8-i,note:'',payment:'รอส่งมอบงาน',paymentDate:'',deliveryDate:'',acceptanceDate:'',confirmed:true}},snapshots:{'P-QA':A.clone(project)},settingsSnapshot:A.clone(seed.settings)});}
  seed.reports[0].start='2026-10-07';
  await db.exec("select set_config('pn2.importing','yes',false)");await db.query('select pn2_save_workspace($1,0)',[JSON.stringify(seed)]);await db.exec("select set_config('pn2.importing','',false)");const full=async()=>(await db.query('select pn2_load_workspace() d')).rows[0].d;assert.deepEqual((await full()).reports,seed.reports);
- const {default:http}=await import('node:http'),qaMime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'},server=http.createServer(async(req,res)=>{try{let name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name.startsWith('/pn-weekly/'))name=name.slice('/pn-weekly'.length);name=name.replace(/^\/+/,'');const allowed=['index.html','404.html','app.js','styles.css','THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];const target=(!name||!path.extname(name))?'index.html':name;if(!allowed.includes(target)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',qaMime[path.extname(target)]||'application/octet-stream');res.end(await fs.readFile(path.join(root,target)));}catch{res.writeHead(500);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const {default:http}=await import('node:http'),qaMime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'},server=http.createServer(async(req,res)=>{try{let name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name.startsWith('/pn-weekly/'))name=name.slice('/pn-weekly'.length);name=name.replace(/^\/+/,'');const allowed=['index.html','404.html','app.js','roadnet.js','styles.css','THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];const target=(!name||!path.extname(name))?'index.html':name;if(!allowed.includes(target)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',qaMime[path.extname(target)]||'application/octet-stream');res.end(await fs.readFile(path.join(root,target)));}catch{res.writeHead(500);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({headless:true,...chromiumLaunchOptions(chromium)}),results=[];
  try{for(const width of(process.env.PN_QA_WIDTHS||'1500,900,640,375').split(',').map(Number)){const ctx=await browser.newContext({viewport:{width,height:1000},hasTouch:width<=640,isMobile:width<=640}),errors=[],calls=[];let failNext=false,scopeDelay=0;await ctx.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===base)return route.continue();if(!u.hostname.endsWith('.supabase.co'))return route.fulfill({contentType:'text/css',body:''});const b=route.request().postDataJSON(),rpc=u.pathname.split('/').at(-1),params={pn2_load_asset_history:[b.requested_route,b.requested_control,b.requested_year,b.requested_funding],pn2_record_activity:[b.event],pn2_load_workspace:[],pn2_load_active_workspace:[],pn2_load_p301_export:[b.requested_funding],pn2_search_history:[b.requested_page,b.requested_query,b.requested_kind],pn2_load_history_page:[b.requested_page],pn2_load_history_change:[b.requested_run,b.requested_index],pn2_load_import_history:[],pn2_load_branding:[b.known_hash],pn2_load_screen:[b.requested_funding,b.requested_year,b.requested_report],pn2_load_scope:[b.requested_funding,b.requested_year,b.requested_report],pn2_load_report_detail:[b.requested_report],pn2_import_changes:[b.changes,b.expected_revision,b.source],pn2_patch_workspace:[b.changes,b.expected_revision,b.action],pn2_save_entry:[b.report_id,b.contract_id,b.entry,b.changes,b.expected_revision,b.action],pn2_amend_report_delta:[b.report_id,b.entries_patch,b.expected_revision]}[rpc];calls.push(rpc);try{if(!params)throw Error('Unexpected RPC '+rpc);if(scopeDelay&&rpc==='pn2_load_scope')await new Promise(resolve=>setTimeout(resolve,scopeDelay));if(failNext&&rpc==='pn2_import_changes'){failNext=false;return route.fulfill({status:503,json:{message:'QA จำลองบันทึกไม่สำเร็จ'}});}const v=params.map(x=>typeof x==='object'&&x!==null?JSON.stringify(x):x),d=(await db.query(`select ${rpc}(${v.map((_,i)=>'$'+(i+1)).join(',')}) d`,v)).rows[0].d;return route.fulfill({json:d});}catch(e){return route.fulfill({status:400,json:{message:e.message}});}});
  const p=await ctx.newPage();p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});await p.goto(base);await p.locator('.dash-v25-hero-card').waitFor();const nav=async view=>{if(width<700)await p.locator('#mobile-menu').click();await p.locator(`[data-view="${view}"]`).first().click();};await nav('catalog');
@@ -646,7 +662,7 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  }console.log(JSON.stringify({status:'passed',results}));}finally{await browser.close();await new Promise(r=>server.close(r));await db.close();}
 
 }else if(mode==='build'){
- await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css','app.js','THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}}if(process.env.PN_ROADNET_READ_ONLY==='1'){
+ await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css','app.js','roadnet.js','THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}}if(process.env.PN_ROADNET_READ_ONLY==='1'){
   const bundle=path.join(dist,'app.js'), source=await fs.readFile(bundle,'utf8');
   const marker='const PN_ROADNET_READ_ONLY = false;';
   if(source.split(marker).length!==2)throw Error('Expected one Roadnet profile marker');
@@ -663,11 +679,9 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  if([...html.matchAll(appRef)].length!==1)throw Error('Expected one versioned app.js entry in dist/index.html');
  if([...html.matchAll(styleRef)].length!==1)throw Error('Expected one versioned styles.css entry in dist/index.html');
  await fs.writeFile(distIndex,html.replace(appRef,()=>`src="app.js?v=${appHash}"`).replace(styleRef,()=>`href="styles.css?v=${stylesheetHash}"`));
- await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});
- // Keep prototype fixtures in source, including on rebuilds of an old dist/.
- await fs.rm(path.join(dist,'design-preview'),{recursive:true,force:true});console.log('Built dist: one JavaScript bundle, PWA manifest/icons, 404 fallback; no real contract data');
+ await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});await fs.rm(path.join(dist,'design-preview'),{recursive:true,force:true});console.log('Built dist: app and Roadnet JavaScript modules, PWA manifest/icons, 404 fallback; no real contract data');
 }else if(mode==='serve'){
  const{default:http}=await import('node:http');const port=Number(process.env.PORT||4173);const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'};
- const allowed=new Set(['/index.html','/404.html','/manifest.webmanifest','/app.js','/styles.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);
+ const allowed=new Set(['/index.html','/404.html','/manifest.webmanifest','/app.js','/roadnet.js','/styles.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);
  http.createServer(async(req,res)=>{try{let rel=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(rel==='/pn-weekly')rel='/';else if(rel.startsWith('/pn-weekly/'))rel=rel.slice('/pn-weekly'.length);if(!rel||rel==='/'||!path.extname(rel))rel='/index.html';if(!allowed.has(rel)){res.writeHead(404);return res.end('Not found');}const data=await fs.readFile(path.join(root,rel));res.writeHead(200,{'Content-Type':mime[path.extname(rel)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(data);}catch{res.writeHead(404);res.end('Not found');}}).listen(port,'127.0.0.1',()=>console.log('PLANNET DOH: http://127.0.0.1:'+port));
 }else throw Error('Use: node tools.mjs test | build | serve');

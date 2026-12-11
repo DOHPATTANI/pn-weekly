@@ -26,11 +26,7 @@
     "src/pages/audit.js",
     "src/pages/settings.js",
     "src/pages/quality.js",
-    "src/highway-rules.js",
-    "src/highway-import.js",
-    "src/highway-selectors.js",
     "src/highway-reference-draft.js",
-    "src/highway-map.js",
     "src/pages/highways.js",
     "src/pavement-roadnet-form.js",
     "src/ledger-review.js",
@@ -57,5 +53,11 @@
     "src/records-review.css",
     "src/weekly-overview.css",
     "src/compact-filter-layout.css"
+  ],
+  "roadnet.js": [
+    "src/highway-rules.js",
+    "src/highway-import.js",
+    "src/highway-selectors.js",
+    "src/highway-map.js"
   ]
 }
