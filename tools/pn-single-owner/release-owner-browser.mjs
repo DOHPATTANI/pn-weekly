@@ -113,7 +113,7 @@ try{
    };
    const closeOwner=()=>loginDialog.getByRole('button',{name:'ปิดหน้าลงชื่อเข้าใช้'}).click();
    await openOwner();
-   const centered=await loginDialog.evaluate(d=>{const r=d.getBoundingClientRect();return Math.abs(r.left+r.width/2-innerWidth/2)<3&&Math.abs(r.top+r.height/2-innerHeight/2)<3;});
+   const centered=await loginDialog.evaluate(async d=>{await Promise.all(d.getAnimations().map(animation=>animation.finished.catch(()=>{})));const r=d.getBoundingClientRect();return Math.abs(r.left+r.width/2-innerWidth/2)<3&&Math.abs(r.top+r.height/2-innerHeight/2)<3;});
    assert.equal(centered,true);
    await closeOwner();
    assert.equal(await trigger.evaluate(b=>b===document.activeElement),true);
@@ -122,6 +122,15 @@ try{
    const signOut=owner.getByRole('button',{name:'ออกจากโหมดเจ้าของ'});
    try{await signIn.waitFor({timeout:10000});}
    catch(error){throw Error('Release owner panel did not start: '+(await owner.textContent().catch(()=>''))+'; '+errors.join(' | '),{cause:error});}
+   const providers=loginDialog.getByRole('list',{name:'ช่องทางลงชื่อเข้าใช้ที่ยังไม่เปิดใช้งาน'});
+   await providers.waitFor({state:'visible'});
+   assert.deepEqual(await providers.locator('li').evaluateAll(items=>items.map(item=>item.dataset.pnOwnerProviderPreview)),['google','facebook','line']);
+   assert.equal(await providers.getByText('ยังไม่เปิดใช้งาน',{exact:true}).count(),3);
+   assert.equal(await providers.locator('a,button,[tabindex]').count(),0);
+   await providers.locator('img').evaluateAll(async icons=>{
+    await Promise.all(icons.map(icon=>icon.decode()));
+    if(icons.some(icon=>!icon.naturalWidth))throw Error('Missing staged sign-in provider logo');
+   });
    await owner.getByRole('textbox').fill(fixtureEmail);
    await signIn.click();
    await owner.getByText('ตรวจอีเมล แล้วเปิดลิงก์ยืนยันในเบราว์เซอร์นี้',{exact:true}).waitFor();
@@ -129,7 +138,7 @@ try{
    await openOwner();await signOut.waitFor();
    assert.equal(new URL(page.url()).searchParams.has('code'),false);
    await page.goto(url+'/pn-weekly/highways');
-   await openOwner();await signOut.waitFor();await closeOwner();
+   await openOwner();await signOut.waitFor();await providers.waitFor({state:'hidden'});await closeOwner();
    const sidebar=page.locator('#app-sidebar');if(await sidebar.evaluate(e=>e.classList.contains('open')))await page.keyboard.press('Escape');
    await page.locator('[data-hw-tab="routes"]').click();
    const list=page.locator('[data-table-owner="highways-routes"]');

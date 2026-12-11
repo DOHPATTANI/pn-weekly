@@ -4,8 +4,37 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {sdkSha256} from './prepare-preview.mjs';
 
-const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs'];
+const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs','owner-brand-google.png','owner-brand-facebook.png','owner-brand-line.png'];
 const component='<!-- PN site-owner release profile -->';
+// No production caller passes this gate until the Apps Script return and owner session are verified.
+const providerChoices = [['google','Google'],['facebook','Facebook'],['line','LINE']];
+const appsScriptSignIn = 'https://script.google.com/macros/s/AKfycbzopA6mS-fPhYlCVImUJ2ceD6ReHblaV5A2l2lqqCR4oy031OJN1qyUfnI4Zld_A6LI/exec';
+export function renderOwnerProviderChoices(release){
+ const enabled=release?.appsScriptContract==='pn-owner-login-v1' && release?.ownerSessionVerified===true
+  && Array.isArray(release?.verifiedProviders) && release.verifiedProviders.length===3
+  && providerChoices.every(([id])=>release.verifiedProviders.includes(id));
+ const label=enabled?'ช่องทางลงชื่อเข้าใช้':'ช่องทางลงชื่อเข้าใช้ที่ยังไม่เปิดใช้งาน';
+ return '<ul class="pn-owner-provider-availability" aria-label="'+label+'">'+providerChoices.map(([id,name])=>{
+  const mark='<img src="./_site-owner/owner-brand-'+id+'.png" alt="" width="24" height="24"><span>'+name+'</span>';
+  if(!enabled)return '<li data-pn-owner-provider-preview="'+id+'">'+mark+'<small>ยังไม่เปิดใช้งาน</small></li>';
+  return '<li class="pn-owner-provider-active"><a data-pn-owner-provider="'+id+'" href="'+appsScriptSignIn+'?provider='+id+'">'+mark+'</a></li>';
+ }).join('')+'</ul>';
+}
+const ownerVisualStyle = `<style>
+html body.highways-shell #pn-site-owner-box #pn-site-owner-heading img{display:block;width:32px;height:32px;margin:0 auto 8px;border-radius:7px}
+html body.highways-shell #pn-site-owner-box #pn-site-owner-heading{padding-inline:32px;margin-block:0 14px}
+html body.highways-shell #pn-site-owner-box .pn-owner-provider-availability{display:none;list-style:none;padding:0;margin:12px auto 0;max-width:340px}
+html body.highways-shell #pn-site-owner-box:has(#pn-site-owner-release form:not([hidden])) .pn-owner-provider-availability{display:grid;gap:8px}
+html body.highways-shell #pn-site-owner-box .pn-owner-provider-availability li{display:grid;grid-template-columns:24px minmax(0,1fr) max-content;gap:8px;align-items:center;min-height:46px;box-sizing:border-box;padding:6px 10px;color:var(--text-primary);background:var(--bg-surface,var(--bg-elevated));border:1px solid var(--border-control,var(--border));border-radius:10px;text-align:left}
+html body.highways-shell #pn-site-owner-box .pn-owner-provider-availability li.pn-owner-provider-active{display:block;padding:0}
+html body.highways-shell #pn-site-owner-box .pn-owner-provider-active a{display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:center;min-height:44px;padding:6px 10px;color:inherit;text-decoration:none}
+html body.highways-shell #pn-site-owner-box .pn-owner-provider-active a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html body.highways-shell #pn-site-owner-box .pn-owner-provider-availability img{display:block;width:24px;height:24px;object-fit:contain}
+html body.highways-shell #pn-site-owner-box [data-pn-owner-provider-preview="google"] img{background:#fff;border-radius:4px;padding:2px;box-sizing:border-box}
+html body.highways-shell #pn-site-owner-box .pn-owner-provider-availability small{color:var(--text-secondary);font-size:.76rem}
+@media (prefers-reduced-motion:no-preference){html body.highways-shell #pn-site-owner-box[open]{animation:pn-site-owner-visual-in 160ms ease-out both}@keyframes pn-site-owner-visual-in{from{opacity:0;transform:translateY(5px) scale(.985)}to{opacity:1;transform:none}}}
+</style>`;
+
 const marker='<div class="save-status-bar">';
 function once(text,before,after){
  if(text.split(before).length!==2)throw Error('Unexpected PN release seam: '+before);
@@ -117,7 +146,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
  return prefix+app;
 }
 
-export async function applyOwnerRelease({buildPath,profile,sdkPath}){
+export async function applyOwnerRelease({buildPath,profile,sdkPath,socialRelease}){
  if(!profile||profile==='off')return false;
  if(!['panel','core','bridge'].includes(profile)||!sdkPath)throw Error('Invalid PN owner release selection or missing pinned SDK');
  const target=await realpath(buildPath);
@@ -128,12 +157,12 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath}){
  if(original.includes(component))throw Error('PN owner profile already applied');
  const app=wireOwnerRelease(await readFile(appPath,'utf8'),profile);
  const hash=createHash('sha256').update(app).digest('hex').slice(0,16);
- let html=once(original,marker,component+'<dialog id="pn-site-owner-box" aria-labelledby="pn-site-owner-heading"><button type="button" data-pn-owner-close aria-label="ปิดหน้าลงชื่อเข้าใช้">×</button><h2 id="pn-site-owner-heading">ลงชื่อเข้าใช้</h2><div id="pn-site-owner-release"></div></dialog>'+marker);
+ let html=once(original,marker,component+'<dialog id="pn-site-owner-box" aria-labelledby="pn-site-owner-heading"><button type="button" data-pn-owner-close aria-label="ปิดหน้าลงชื่อเข้าใช้">×</button><h2 id="pn-site-owner-heading"><img src="./icons/icon-192.png" alt="" width="32" height="32">ลงชื่อเข้าใช้</h2><div id="pn-site-owner-release"></div>'+renderOwnerProviderChoices(socialRelease)+'</dialog>'+marker);
  // The shared mobile layout hides generic selection/management cells. Keep
  // the existing authorized registry actions visible without changing other tables.
  html=once(html,'<div class="profile-footer">','<div class="profile-footer"><button type="button" class="btn pn-site-owner-login" id="pn-site-owner-login" aria-haspopup="dialog">ลงชื่อเข้าใช้</button>');
  const mobileOwnerStyle=profile!=='panel'?'<style>@media screen and (max-width:640px){html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records>tbody>tr>td.management-column:has(.row-actions){display:flex!important;justify-content:flex-end;grid-column:1/-1}html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records .row-actions>.btn{min-height:44px}}</style>':'';
- html=once(html,'</head>',mobileOwnerStyle+'<script src="./_site-owner/supabase-pinned.js"></script></head>');
+ html=once(html,'</head>',mobileOwnerStyle+ownerVisualStyle+'<script src="./_site-owner/supabase-pinned.js"></script></head>');
  if([...html.matchAll(/src="app\.js\?v=[^"]+"/g)].length!==1)throw Error('Unexpected PN app reference');
  html=html.replace(/src="app\.js\?v=[^"]+"/,()=>`src="app.js?v=${hash}"`);
  const assets=join(target,'_site-owner');
