@@ -196,7 +196,13 @@ function hwBatchStatusMeta(status) {
  return { cls: 'warn', label: 'รอตรวจสอบ/ยืนยัน (staged)' };
 }
 
-PN_PAGES.highways = ctx => {
+export const createHighwayPage = getBindings => ctx => {
+  const {
+    PN_OWNER_DEVICE_ENABLED, PN_PAVEMENT_FORM_ENABLED, PN_ROADNET_READ_ONLY, PN_ROADNET_READ_ONLY_NOTICE,
+    canManageHighwayRoadManager, esc, formatKmPlusFromMetres, highwayPavementAdmin,
+    highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
+    selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles
+  } = getBindings();
  const {
   state, highwayState, uiMode, header
  } = ctx;

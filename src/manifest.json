@@ -4,8 +4,6 @@
     "src/theme-system.js",
     "src/sidebar.js",
     "src/data-rules.js",
-    "src/executive-reports.js",
-    "src/image-export.js",
     "src/master-data.js",
     "src/local-storage.js",
     "src/cloud-client.js",
@@ -27,7 +25,7 @@
     "src/pages/settings.js",
     "src/pages/quality.js",
     "src/highway-reference-draft.js",
-    "src/pages/highways.js",
+    "src/pages/highways-entry.js",
     "src/pavement-roadnet-form.js",
     "src/ledger-review.js",
     "src/pavement-roadnet-dialog.js",
@@ -59,5 +57,12 @@
     "src/highway-import.js",
     "src/highway-selectors.js",
     "src/highway-map.js"
+  ],
+  "highway-page.js": [
+    "src/pages/highways.js"
+  ],
+  "report-output.js": [
+    "src/executive-reports.js",
+    "src/image-export.js"
   ]
 }
