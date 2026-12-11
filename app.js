@@ -12496,7 +12496,10 @@ function renderReferenceDashboardTools(){
   return `<label ${extra}><select id="dashboard-${key}" aria-label="${esc(label)}"><option value="${empty}">${esc(label)} (ทั้งหมด)</option>${[...options,...fallback].map(o=>`<option value="${esc(o.value)}" ${o.value===value?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
  };
  const optional=[f.contractor,f.supervisor].some(Boolean);
+ const activeType=f.category==='__none__'?'ยังไม่ระบุประเภทงาน':state.workTypes.find(x=>x.id===f.category&&!x.deletedAt)?.name||'ค่าที่เลือกไว้';
+ const activeTypeControl=view!=='weekly'&&f.category?`<button type="button" class="btn pn-active-work-type" id="dashboard-clear-category" aria-label="ล้างประเภทงาน: ${esc(activeType)}"><span>ประเภทงาน: ${esc(activeType)}</span><span aria-hidden="true">×</span></button>`:'';
  return `<button type="button" class="btn pn-review-filter-toggle" id="dashboard-tools-toggle" aria-expanded="${dashboardToolsOpen}" aria-controls="dashboard-tools-panel"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4" stroke-linecap="round"/></svg><span>ตัวกรอง</span></button>
+ ${activeTypeControl}
  <div id="dashboard-tools-panel" class="dash-reference-tools-panel pn-facet-panel" ${dashboardToolsOpen?'':'hidden'}>
  ${field('budget','บัญชีงบประมาณ',opts.budget,f.budget)}
  ${field('plan','หมวดแผนงาน',opts.plan,f.plan)}
@@ -12529,6 +12532,8 @@ function bindSharedContractTools(){
  const rerenderFilter=id=>{const focused=document.activeElement?.id===id;page=dashboardPendingPage=1;render();if(focused)$('#'+id)?.focus({preventScroll:true});};
  const controls={'category':v=>category=v,'budget':v=>budgetFilter=v,'plan':v=>{sharedPlan=v;sharedWorkCode='';},'work-code':v=>sharedWorkCode=v,'stage':v=>dashboardStage=v,'route':v=>dashboardRoute=v,'contractor':v=>sharedContractor=v,'supervisor':v=>dashboardSupervisor=v};
  for(const [key,set] of Object.entries(controls)){const id='dashboard-'+key,control=$('#'+id);if(control)control.onchange=()=>{set(control.value);rerenderFilter(id);};}
+ const clearCategory=$('#dashboard-clear-category');
+ if(clearCategory)clearCategory.onclick=()=>{category='';rerenderFilter('dashboard-clear-category');$('#dashboard-tools-toggle')?.focus({preventScroll:true});};
  $('#dashboard-clear').onclick=()=>{query=category=budgetFilter=dashboardPendingQuery='';dashboardPendingMode='all';filter='all';filterUnconfirmed=false;registryFilter='';sharedPeopleOpen=false;resetSharedContracts();rerenderFilter('dashboard-clear');};
 }
 /** Bind reference dashboard filters to the existing read state and export owners.

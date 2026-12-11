@@ -502,3 +502,55 @@ test('asset register filter closes on Escape and returns focus', async ({ page }
  await trigger.press('Enter');
  await expect(panel).toBeVisible();
 });
+
+test('carried work type is visible and clears independently of the budget', async ({ page }, info) => {
+ page.setDefaultTimeout(6000);
+ const width = info.project.name === 'mobile-390' ? 320 : info.project.name === 'tablet-768' ? 768 : 1440;
+ await page.setViewportSize({width,height:820});
+ const workTypes = [{id:'TYPE-ROAD',name:'ถนน'},{id:'TYPE-BRIDGE',name:'สะพาน'}];
+ const projects = [
+  {...p,workTypeId:'TYPE-ROAD',budgetAccount:'งบทดสอบ'},
+  {...p,id:'QA-BRIDGE',contract:'ทดสอบ 02/2569',title:'สะพานในงบเดียวกัน',workTypeId:'TYPE-BRIDGE',budgetAccount:'งบทดสอบ'},
+  {...p,id:'QA-OTHER',contract:'ทดสอบ 03/2569',title:'สะพานอีกบัญชี',workTypeId:'TYPE-BRIDGE',budgetAccount:'งบอื่น'},
+ ];
+ const reports = [draft,locked].map(r=>({...r,entries:Object.fromEntries(projects.map(item=>[item.id,entries[p.id]])),snapshots:Object.fromEntries(projects.map(item=>[item.id,item]))}));
+ const data=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects,reports,workTypes,settings:{}}));
+ await page.route('**/*',async request=>{
+  const url=new URL(request.request().url());
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return request.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return request.fulfill({json:data});
+  return request.abort();
+ });
+ await page.goto('/weekly');
+ const switchPage=async (screen:string)=>{
+  const mobileNav=page.locator('[aria-label="เมนูหลักบนมือถือ"] [data-view="'+screen+'"]');
+  if(await mobileNav.isVisible())await mobileNav.click({timeout:6000});
+  else {
+   const nav=page.locator('#app-sidebar [data-view="'+screen+'"]');
+   const onScreen=await nav.evaluate(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth;});
+   if(!onScreen)await page.locator('#mobile-menu').click({timeout:6000});
+   await nav.click({timeout:6000});
+  }
+  await expect(page.locator('#app')).toHaveAttribute('data-screen',screen);
+ };
+ const reveal=async()=>{
+  const toggle=page.locator('#dashboard-tools-toggle');
+  if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
+ };
+ await reveal();
+ await page.locator('#dashboard-budget').selectOption('งบทดสอบ');
+ await page.locator('#dashboard-category').selectOption('TYPE-ROAD');
+ await switchPage('dashboard');
+ const clear=page.getByRole('button',{name:'ล้างประเภทงาน: ถนน',exact:true});
+ await expect(clear).toBeVisible();
+ await expect(page.locator('.pn-overview-ring-center')).toContainText('/ 1 สัญญา');
+ await switchPage('projects');
+ await expect(clear).toBeVisible();
+ await clear.press('Enter');
+ await expect(clear).toHaveCount(0);
+ await expect(page.locator('#dashboard-tools-toggle')).toBeFocused();
+ await reveal();
+ await expect(page.locator('#dashboard-budget')).toHaveValue('งบทดสอบ');
+ await switchPage('dashboard');
+ await expect(page.locator('.pn-overview-ring-center')).toContainText('/ 2 สัญญา');
+});
