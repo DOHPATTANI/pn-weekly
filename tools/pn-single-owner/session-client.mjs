@@ -37,7 +37,7 @@ export function createPnOwnerSession({client, redirectTo, checkOAuthProviders=()
    if(res?.error||typeof res?.data?.url!=='string'||!res.data.url)throw Error('เปิดการเชื่อมบัญชีไม่สำเร็จ');
   },
   async requestOAuthSignIn(provider){
-   if(!knownProvider(provider)||!(await availableProviders())[provider])throw Error('ยังไม่เปิดการยืนยันผ่านช่องทางนี้สำหรับบัญชีเดิม');
+   if(!knownProvider(provider)||!(await availableProviders())[provider])throw Error('ยังไม่เปิดการยืนยันผ่านช่องทางนี้');
    const options={redirectTo:target.href};
    if(provider==='google')options.queryParams={prompt:'select_account'};
    const res=await client.auth.signInWithOAuth({provider:provider==='line'?lineProvider:provider,options});
@@ -47,6 +47,11 @@ export function createPnOwnerSession({client, redirectTo, checkOAuthProviders=()
    if(typeof email!=='string'||!email.trim()||email.length>254)throw Error('กรุณาระบุอีเมลบัญชีเจ้าของ');
    const res=await client.auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:false,emailRedirectTo:target.href}});
    if(res.error)throw Error('ส่งคำขอยืนยันบัญชีไม่สำเร็จ');
+  },
+  async isSignedIn(){
+   if(typeof client.auth.getUser!=='function')return false;
+   const current=await client.auth.getUser();
+   return !current.error&&typeof current.data?.user?.id==='string';
   },
   async status(){
    const request=++epoch;

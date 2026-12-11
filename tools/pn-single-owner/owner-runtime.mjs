@@ -11,8 +11,8 @@ function publicKey(key){
  catch{return false;}
 }
 
-/** Use only the public Auth capability; social sign-in must not be able to create a new user. */
-export async function verifyPnOAuthProviders({network,projectKey,verifiedLineProvider=null,ownerLinking=false}){
+/** Use only the public Auth capability; new-account sign-in is a separate opt-in from owner access. */
+export async function verifyPnOAuthProviders({network,projectKey,verifiedLineProvider=null,ownerLinking=false,directSocialSignIn=false}){
  const disabled=()=>({google:false,facebook:false,line:false});
  if(typeof network!=='function'||!publicKey(projectKey))return disabled();
  try{
@@ -21,7 +21,7 @@ export async function verifyPnOAuthProviders({network,projectKey,verifiedLinePro
   });
   if(!response?.ok)return disabled();
   const settings=await response.json();
-  if(ownerLinking===true)return {google:settings?.external?.google===true,facebook:settings?.external?.facebook===true};
+  if(ownerLinking===true||directSocialSignIn===true)return {google:settings?.external?.google===true,facebook:settings?.external?.facebook===true};
   if(settings?.disable_signup!==true)return disabled();
   return {google:settings.external?.google===true,facebook:settings.external?.facebook===true,
    line:verifiedLineProvider==='custom:line'&&settings.external?.['custom:line']!==false};
@@ -40,18 +40,18 @@ function isPnOwnerCallback(location){
 
 // Unmounted until the staged site and scoped backend are qualified together.
 // This module owns one SDK session and all owner paths reuse that session.
-export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,loginTrigger,loginDialog,verifiedLineProvider=null,allowIdentityLinking=false,network=fetch}){
+export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createClient,root,storage,legacyRequest,onOwnerState,loginTrigger,loginDialog,verifiedLineProvider=null,allowIdentityLinking=false,directSocialSignIn=false,network=fetch}){
  if(enabled!==true)return {active:false,request:legacyRequest,registryRequest:null,ledgerRequest:null,dispose(){}};
  if(projectUrl!==SUPABASE_URL||!publicKey(projectKey)||typeof createClient!=='function'||!root||!storage)
   throw Error('Invalid PN owner runtime configuration');
  const callback=isPnOwnerCallback(root.ownerDocument.defaultView?.location);
  const client=createClient(SUPABASE_URL,projectKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage,storageKey:'pn-weekly-site-owner'}});
- const session=createPnOwnerSession({client,redirectTo:REDIRECT,verifiedLineProvider,checkOAuthProviders:()=>verifyPnOAuthProviders({network,projectKey,verifiedLineProvider}),checkLinkProviders:()=>allowIdentityLinking===true?verifyPnOAuthProviders({network,projectKey,ownerLinking:true}):{}});
+ const session=createPnOwnerSession({client,redirectTo:REDIRECT,verifiedLineProvider,checkOAuthProviders:()=>verifyPnOAuthProviders({network,projectKey,verifiedLineProvider,directSocialSignIn}),checkLinkProviders:()=>allowIdentityLinking===true?verifyPnOAuthProviders({network,projectKey,ownerLinking:true}):{}});
  const send=createPnOwnerTransport({enabled:true,client,legacyRequest});
  let allowed=false, disposed=false;
  const chooser=loginTrigger&&loginDialog?bindPnOwnerLoginDialog({trigger:loginTrigger,dialog:loginDialog,openOnStart:callback}):null;
  const panel=mountPnOwnerPanel({
-  root,session,callback,allowIdentityLinking:allowIdentityLinking===true,
+  root,session,callback,directSocialSignIn,allowIdentityLinking:allowIdentityLinking===true,
   watchAuth(fn){const {data}=client.auth.onAuthStateChange(fn);return ()=>data.subscription.unsubscribe();},
   onOwnerState(ok){allowed=ok===true;chooser?.showOwnerState(allowed);onOwnerState?.(allowed);},
  });

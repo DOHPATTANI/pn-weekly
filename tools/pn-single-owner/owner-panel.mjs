@@ -20,7 +20,7 @@ export function bindPnOwnerLoginDialog({trigger,dialog,openOnStart=false}){
   },
  };
 }
-export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},callback=false,allowIdentityLinking=false}){
+export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},callback=false,allowIdentityLinking=false,directSocialSignIn=false}){
  if(!root||!session||typeof watchAuth!=='function')throw Error('Missing owner panel wiring');
  const doc=root.ownerDocument;
  const make=(tag,text='')=>{const e=doc.createElement(tag);e.textContent=text;return e;};
@@ -41,10 +41,11 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
   row.append(button,hint,mark);choiceGroup.append(row);return{id,name,row,button,hint};
  });
  form.append(label,send);wrap.append(form,signOut,status,choiceGroup);root.append(wrap);
- let disposed=false,serial=0,allowed=false,busy='',available={},linkable={},capabilityChecked=false,redirectTimer;
+ let disposed=false,serial=0,allowed=false,signedIn=false,busy='',available={},linkable={},capabilityChecked=false,redirectTimer;
  const syncControls=()=>{
   const link=allowed&&allowIdentityLinking===true;
-  form.hidden=allowed;choiceGroup.hidden=allowed&&!link;signOut.hidden=!allowed;
+  form.hidden=allowed||signedIn;choiceGroup.hidden=(allowed||signedIn)&&!link;signOut.hidden=!allowed&&!signedIn;
+  if(directSocialSignIn)signOut.textContent='ออกจากระบบ';
   choiceGroup.setAttribute('aria-label',link?'เชื่อมช่องทางกับบัญชีเจ้าของเดิม':'ช่องทางเข้าสู่ระบบ');
   send.disabled=Boolean(busy);
   for(const {id,name,row,button,hint} of socialOptions){
@@ -68,22 +69,25 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
   const run=++serial;
   let access=false;
   try{access=(await session.status())===true;}catch{}
+  let authenticated=false;
+  if(directSocialSignIn&&!access)try{authenticated=(await session.isSignedIn?.())===true;}catch{}
   if(disposed||run!==serial)return;
-  allowed=access;
-  if(callback&&!allowed&&!status.textContent)status.textContent='ยังยืนยันบัญชีเจ้าของไม่ได้ กรุณาเลือกบัญชีเดิมหรือใช้ลิงก์ยืนยันทางอีเมล';
+  allowed=access;signedIn=access||authenticated;
+  if(authenticated)status.textContent='ลงชื่อเข้าใช้แล้ว สิทธิ์การจัดการขึ้นอยู่กับบัญชีนี้';
+  if(callback&&!signedIn&&!status.textContent)status.textContent=directSocialSignIn?'ยังลงชื่อเข้าใช้ไม่สำเร็จ กรุณาลองอีกครั้ง':'ยังยืนยันบัญชีเจ้าของไม่ได้ กรุณาเลือกบัญชีเดิมหรือใช้ลิงก์ยืนยันทางอีเมล';
   callback=false;syncControls();
   onOwnerState(allowed);
  }
  const unsubscribe=watchAuth(()=>{setTimeout(()=>{if(!disposed)void refresh();},0);});
  for(const {id,name,button} of socialOptions)button.addEventListener('click',async ()=>{
   const link=allowed&&allowIdentityLinking===true;
-  if(disposed||(allowed&&!link)||busy||(link?linkable:available)[id]!==true)return;
-  busy=id;syncControls();status.textContent='กำลังเปิด '+name+(link?' เพื่อเชื่อมกับบัญชีเจ้าของเดิม…':' เพื่อเลือกบัญชีเจ้าของ…');
+  if(disposed||((allowed||signedIn)&&!link)||busy||(link?linkable:available)[id]!==true)return;
+  busy=id;syncControls();status.textContent='กำลังเปิด '+name+(link?' เพื่อเชื่อมกับบัญชีเจ้าของเดิม…':' เพื่อเลือกบัญชี…');
   try{if(link)await session.requestOAuthLink(id);else await session.requestOAuthSignIn(id);if(!disposed)redirectTimer=setTimeout(recoverOAuth,10000);}
   catch{if(!disposed){busy='';available={};capabilityChecked=false;status.textContent='ลงชื่อเข้าใช้ด้วย '+name+' ไม่สำเร็จ ลองใหม่หรือใช้ลิงก์ยืนยันทางอีเมล';syncControls();void refreshProviders();}}
  });
  form.addEventListener('submit',async e=>{
-  e.preventDefault();if(busy||allowed||disposed)return;
+  e.preventDefault();if(busy||allowed||signedIn||disposed)return;
   busy='email';syncControls();
   try{await session.requestSignIn(email.value);if(!disposed)status.textContent='ตรวจอีเมล แล้วเปิดลิงก์ยืนยันในเบราว์เซอร์นี้';}
   catch{if(!disposed)status.textContent='ส่งลิงก์ไม่สำเร็จ กรุณาลองใหม่';}
@@ -92,7 +96,7 @@ export function mountPnOwnerPanel({root,session,watchAuth,onOwnerState=()=>{},ca
  signOut.addEventListener('click',async ()=>{
   if(signOut.disabled||disposed)return;
   signOut.disabled=true;serial++;busy='';
-  try{await session.signOut();if(!disposed){status.textContent='ออกจากโหมดเจ้าของแล้ว';await refresh();}}
+  try{await session.signOut();if(!disposed){status.textContent=directSocialSignIn?'ออกจากระบบแล้ว':'ออกจากโหมดเจ้าของแล้ว';await refresh();}}
   catch{if(!disposed)status.textContent='ออกจากโหมดเจ้าของไม่สำเร็จ กรุณาลองใหม่';}
   finally{if(!disposed)signOut.disabled=false;}
  });
