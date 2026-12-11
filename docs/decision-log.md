@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-11 — Publish the packaging-only change on the verified main
+
+- After confirming protected release `3ff1e7ce` served the expected app, retest only the exclusion of prototype files against current main. Keep the production workflow, offline shell, data, and authorization unchanged. The build still includes all operational assets.
+
 ## 2026-12-11 — Exclude design prototypes from Pages package
 
 - Keep the design explorer and historical preview sources in the repository only. The existing Pages workflow uploads `dist/`; its build no longer copies the preview tree and clears that obsolete generated directory on a rebuild. Live JS, data, permissions and the PWA entry files are unchanged.
