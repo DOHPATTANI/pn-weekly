@@ -4,6 +4,7 @@ const MAX_AGE=15*60*1000;
 
 /** Only the pinned SDK’s short-lived callback verifier cross tabs. All sessions/tokens and other keys stay in the original tab store. */
 export function createPnPkceStorage(tab,shared,{now=Date.now}={}){
+ if(!shared)return tab;
  const cross=key=>shared&&key===VERIFIER_KEY;
  return {
   getItem(key){
