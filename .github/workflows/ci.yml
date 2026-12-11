@@ -81,6 +81,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && (vars.PN_SITE_OWNER_WEB_ROLLOUT == 'panel' || vars.PN_SITE_OWNER_WEB_ROLLOUT == 'core' || vars.PN_SITE_OWNER_WEB_ROLLOUT == 'bridge')
         env:
           PN_OWNER_PROFILE: ${{ vars.PN_SITE_OWNER_WEB_ROLLOUT }}
+          PN_OWNER_VERIFIED_LINE_PROVIDER: ${{ vars.PN_OWNER_VERIFIED_LINE_PROVIDER }}
         run: |
           set -eu
           sdk="$(mktemp -d)"
@@ -219,10 +220,16 @@ jobs:
       - name: Verify the owner profile selected for publication
         env:
           PN_OWNER_PROFILE: ${{ vars.PN_SITE_OWNER_WEB_ROLLOUT }}
+          PN_OWNER_VERIFIED_LINE_PROVIDER: ${{ vars.PN_OWNER_VERIFIED_LINE_PROVIDER }}
         run: |
           case "$PN_OWNER_PROFILE" in
             panel|core|bridge)
               grep -Fq "const PN_SITE_OWNER_RELEASE_PROFILE = \"$PN_OWNER_PROFILE\";" dist/app.js
+              case "${PN_OWNER_VERIFIED_LINE_PROVIDER:-}" in
+                custom:line) grep -Fq 'const PN_SITE_OWNER_VERIFIED_LINE_PROVIDER = "custom:line";' dist/app.js ;;
+                '') grep -Fq 'const PN_SITE_OWNER_VERIFIED_LINE_PROVIDER = null;' dist/app.js ;;
+                *) exit 1 ;;
+              esac
               test -f dist/_site-owner/owner-runtime.mjs
               test -f dist/_site-owner/supabase-pinned.js
               ;;

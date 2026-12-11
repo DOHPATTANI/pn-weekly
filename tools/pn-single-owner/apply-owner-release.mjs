@@ -4,7 +4,7 @@ import {join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {sdkSha256} from './prepare-preview.mjs';
 
-const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs'];
+const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs','owner-brand-google.png','owner-brand-facebook.png','owner-brand-line.png'];
 const component='<!-- PN site-owner release profile -->';
 const marker='<div class="save-status-bar">';
 function once(text,before,after){
@@ -19,13 +19,16 @@ function replaceRange(text,start,end,replacement){
  return text.slice(0,from)+replacement+text.slice(to);
 }
 
-export function wireOwnerRelease(app,profile){
+export function wireOwnerRelease(app,profile,{verifiedLineProvider=null,allowIdentityLinking=false}={}){
+ if(verifiedLineProvider!==null&&verifiedLineProvider!=='custom:line')throw Error('Unverified PN LINE provider');
  if(!['panel','core','bridge'].includes(profile))throw Error('Unknown PN owner release profile');
  const filterDeclaration=/^const mountPNCompactFilters\s*=/m;
  const hadCompactFilters=filterDeclaration.test(app);
  const prefix=`import {startPnOwnerRuntime} from './_site-owner/owner-runtime.mjs';
 import {isPnCanonicalOwnerWrite} from './_site-owner/owner-transport.mjs';
 const PN_SITE_OWNER_RELEASE_PROFILE = "${profile}";
+const PN_SITE_OWNER_VERIFIED_LINE_PROVIDER = ${JSON.stringify(verifiedLineProvider)};
+const PN_SITE_OWNER_ALLOW_IDENTITY_LINKING = ${JSON.stringify(allowIdentityLinking===true)};
 let pnSiteOwnerReleaseRuntime, pnSiteOwnerReleaseSelected=false;
 const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSiteOwnerReleaseRuntime?.active===true;
 `;
@@ -62,6 +65,8 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
    if(!current)throw Error('Unexpected PN project');
    pnSiteOwnerReleaseRuntime=startPnOwnerRuntime({
     enabled:true,projectUrl:current.url,projectKey:current.key,root:ownerHost,storage:sessionStorage,
+    verifiedLineProvider:PN_SITE_OWNER_VERIFIED_LINE_PROVIDER,
+    allowIdentityLinking:PN_SITE_OWNER_ALLOW_IDENTITY_LINKING,
     createClient:globalThis.supabase?.createClient,
     legacyRequest(){throw Error('ไม่รองรับคำสั่งนี้ในโหมดเจ้าของ');},
     onOwnerState(active){
@@ -117,7 +122,7 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
  return prefix+app;
 }
 
-export async function applyOwnerRelease({buildPath,profile,sdkPath}){
+export async function applyOwnerRelease({buildPath,profile,sdkPath,verifiedLineProvider=null,allowIdentityLinking=false}){
  if(!profile||profile==='off')return false;
  if(!['panel','core','bridge'].includes(profile)||!sdkPath)throw Error('Invalid PN owner release selection or missing pinned SDK');
  const target=await realpath(buildPath);
@@ -126,14 +131,15 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath}){
  const appPath=join(target,'app.js'),index=join(target,'index.html');
  const original=await readFile(index,'utf8');
  if(original.includes(component))throw Error('PN owner profile already applied');
- const app=wireOwnerRelease(await readFile(appPath,'utf8'),profile);
+ const app=wireOwnerRelease(await readFile(appPath,'utf8'),profile,{verifiedLineProvider,allowIdentityLinking});
  const hash=createHash('sha256').update(app).digest('hex').slice(0,16);
  let html=once(original,marker,component+'<dialog id="pn-site-owner-box" aria-labelledby="pn-site-owner-heading"><button type="button" data-pn-owner-close aria-label="ปิดหน้าลงชื่อเข้าใช้">×</button><h2 id="pn-site-owner-heading">ลงชื่อเข้าใช้</h2><div id="pn-site-owner-release"></div></dialog>'+marker);
  // The shared mobile layout hides generic selection/management cells. Keep
  // the existing authorized registry actions visible without changing other tables.
  html=once(html,'<div class="profile-footer">','<div class="profile-footer"><button type="button" class="btn pn-site-owner-login" id="pn-site-owner-login" aria-haspopup="dialog">ลงชื่อเข้าใช้</button>');
  const mobileOwnerStyle=profile!=='panel'?'<style>@media screen and (max-width:640px){html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records>tbody>tr>td.management-column:has(.row-actions){display:flex!important;justify-content:flex-end;grid-column:1/-1}html[data-pn-site-owner-active] #app.highways-ui table:is([data-table-owner="highways-routes"],[data-table-owner="highways-sections"]).mobile-records .row-actions>.btn{min-height:44px}}</style>':'';
- html=once(html,'</head>',mobileOwnerStyle+'<script src="./_site-owner/supabase-pinned.js"></script></head>');
+ const providerStyle='<style>#pn-site-owner-box .pn-owner-provider-choices:not([hidden]){display:grid;max-width:340px;gap:8px;margin:12px auto 0}#pn-site-owner-box .pn-owner-provider-choice{position:relative}#pn-site-owner-box .pn-owner-provider-choice .btn{min-height:44px;width:100%;padding-inline-start:40px}#pn-site-owner-box .pn-owner-provider-mark{position:absolute;inset-inline-start:10px;inset-block-start:10px;pointer-events:none}#pn-site-owner-box .pn-owner-provider-mark img{display:block;width:22px;height:22px;object-fit:contain}</style>';
+ html=once(html,'</head>',mobileOwnerStyle+providerStyle+'<script src="./_site-owner/supabase-pinned.js"></script></head>');
  if([...html.matchAll(/src="app\.js\?v=[^"]+"/g)].length!==1)throw Error('Unexpected PN app reference');
  html=html.replace(/src="app\.js\?v=[^"]+"/,()=>`src="app.js?v=${hash}"`);
  const assets=join(target,'_site-owner');
@@ -145,5 +151,5 @@ export async function applyOwnerRelease({buildPath,profile,sdkPath}){
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  const [buildPath,profile,sdkPath]=process.argv.slice(2);
- if(await applyOwnerRelease({buildPath,profile,sdkPath}))console.log('PN owner release profile built: '+profile);
+ if(await applyOwnerRelease({buildPath,profile,sdkPath,verifiedLineProvider:process.env.PN_OWNER_VERIFIED_LINE_PROVIDER||null,allowIdentityLinking:process.env.PN_OWNER_VERIFIED_IDENTITY_LINKING==='true'}))console.log('PN owner release profile built: '+profile);
 }
