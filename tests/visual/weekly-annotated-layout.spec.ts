@@ -80,7 +80,7 @@ for (const mode of ['light', 'dark']) {
   await expect(dock.locator('#save-weekly-drafts')).toBeDisabled();
   const archiveAction = dock.getByRole('button', { name: /ตรวจสอบและเก็บรายงาน/ });
   await expect(archiveAction).toBeVisible();
-  if (desktop) {
+  {
    const buttons = [
     batch.locator('.batch-mode-label'), dock.locator('#save-weekly-drafts'),
     archiveAction, dock.locator(':scope > details > summary.btn'),
@@ -89,6 +89,8 @@ for (const mode of ['light', 'dark']) {
     button.evaluate(node => node.getBoundingClientRect().height)));
    expect(Math.max(...heights) - Math.min(...heights), heights.join(', ')).toBeLessThanOrEqual(1);
    expect(heights[0]).toBeGreaterThanOrEqual(40);
+  }
+  if (desktop) {
    const profile = page.locator('#sidebar-profile-btn');
    await expect(profile).toBeVisible();
    expect(await profile.evaluate(button => {
@@ -97,6 +99,8 @@ for (const mode of ['light', 'dark']) {
    })).toBe(true);
   }
   if (mode === 'dark') {
+   await expect(batch.locator('.batch-mode-label')).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');
+   await expect(batch.locator('.batch-mode-label')).not.toHaveCSS('color', 'rgb(15, 23, 42)');
    for (const button of [archiveAction, dock.locator('#save-weekly-drafts')]) {
     await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(button).toHaveCSS('background-color', 'rgb(15, 103, 95)');
@@ -128,6 +132,16 @@ for (const mode of ['light', 'dark']) {
   expect(geometry.gap).toBeGreaterThanOrEqual(0);
   expect(geometry.midline).toBeLessThanOrEqual(2);
   expect(geometry.height).toBeLessThanOrEqual(desktop ? 60 : 110);
+  if (await page.evaluate(() => innerWidth <= 640)) {
+   const nav = page.locator('#mobile-bottom-nav');
+   const footprint = await nav.evaluate(node => ({
+    height: node.getBoundingClientRect().height,
+    targets: Array.from(node.querySelectorAll('button'), button => button.getBoundingClientRect().height),
+   }));
+   expect(footprint.height).toBe(54);
+   expect(footprint.targets).toHaveLength(5);
+   expect(Math.min(...footprint.targets)).toBeGreaterThanOrEqual(48);
+  }
   const stages = page.locator('.weekly-bento-card');
   await expect(stages).toHaveCount(6);
   await expect(stages.first()).toBeVisible();
@@ -203,6 +217,17 @@ for (const mode of ['light', 'dark']) {
   await expect(week).toHaveValue('qa-archived');
   await expect(page.getByText(/เก็บรายงานเข้าคลังแล้ว/)).toHaveCount(0);
   await expect(dock.getByRole('button', { name: /สร้างสัปดาห์ถัดไป/ })).toBeVisible();
+  const commandOrder = await dock.evaluate(node => {
+   const tools = node.querySelector(':scope > .operational-more')!;
+   const next = node.querySelector(':scope > [data-action="new-report"]')!;
+   const [first, second] = innerWidth <= 700 ? [tools, next] : [next, tools];
+   return {
+    dom: !!(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING),
+    visual: first.getBoundingClientRect().left < second.getBoundingClientRect().left,
+   };
+  });
+  expect(commandOrder).toEqual({ dom: true, visual: true });
+
   await expect(batch).toBeVisible();
   await expect(batch.locator('#weekly-batch-toggle')).toBeEnabled();
   await expect(batch.locator('#weekly-batch-toggle')).toBeChecked();
