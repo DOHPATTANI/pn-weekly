@@ -81,7 +81,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-ca
 #app.highways-ui[data-screen="weekly"] .pn-week-ring circle{fill:none;stroke-width:3}
 #app.highways-ui[data-screen="weekly"] .pn-week-ring-track{stroke:color-mix(in srgb,var(--text-primary) 23%,transparent)}
 #app.highways-ui[data-screen="weekly"] .pn-week-ring-arc{
- stroke:var(--pn-stage-tone);stroke-dasharray:100;stroke-dashoffset:var(--pn-ring-offset);animation:pn-status-ring-in 570ms ease-out both;
+ stroke:var(--weekly-accent,var(--primary));stroke-dasharray:100;stroke-dashoffset:var(--pn-ring-offset);animation:pn-status-ring-in 570ms ease-out both;
 }
 @keyframes pn-status-ring-in{from{stroke-dashoffset:100}to{stroke-dashoffset:var(--pn-ring-offset)}}
 @media(prefers-reduced-motion:reduce){#app.highways-ui[data-screen="weekly"] .pn-week-ring-arc{animation:none}}
@@ -91,7 +91,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-ca
 }
 html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card>:is(.bento-top,.bento-body,.bento-foot){grid-column:2;min-inline-size:0}
 html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card>.bento-top{display:flex!important;justify-content:flex-start!important;align-items:center;gap:4px}
-#app.highways-ui[data-screen="weekly"] .pn-week-status-icon{display:block;flex:none;width:1em;height:1em;color:var(--pn-stage-tone)}
+#app.highways-ui[data-screen="weekly"] .pn-week-status-icon{display:block;flex:none;width:1em;height:1em;color:var(--weekly-accent,var(--primary))}
 html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card>.bento-body{text-align:right}
 @media (max-width:900px){
  #app.highways-ui[data-screen="dashboard"] .pn-overview-pair{grid-template-columns:1fr}
@@ -275,4 +275,33 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  #app.highways-ui .pn-asset-preview-reason{margin:0;min-width:0;color:var(--text-primary)}
  #app.highways-ui .pn-asset-preview-reason>summary{cursor:pointer;min-height:44px;padding:8px 0;font-size:.875rem;box-sizing:border-box}
  #app.highways-ui .pn-asset-preview-reason>p{margin:0 0 4px;color:var(--text-primary);font-size:.9375rem;line-height:1.5}
+}
+
+/* Port the v56 phone styling without replacing real report controls or their tap areas. */
+@media screen and (max-width:600px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card{
+  padding:6px 8px!important;min-block-size:75px!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card>.pn-week-ring{
+  inline-size:31px;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-week-ring circle{stroke-width:2.7}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock{
+  padding:8px!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock>button.btn,
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock>details.operational-more>summary.btn,
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock>.weekly-batch-tools>:is(label,button){
+  border-radius:clamp(.875rem,calc(.72rem + 1vw),1.125rem)!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock:not(:has(>.operational-more[open]))>:is(.operational-more,button[data-action="new-report"]){
+  flex:1 1 calc(50% - 8px)!important;
+  min-inline-size:0;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock:not(:has(>.operational-more[open]))>.operational-more>summary.btn{
+  inline-size:100%;justify-content:center;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-filter-search .search-shortcut{
+  display:none!important;
+ }
 }
