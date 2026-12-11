@@ -817,9 +817,10 @@ test('v56 phone drawer omits the additional connection status row', async ({page
  await expect(menu).toBeFocused();
 });
 
-test('phone weekly compact styling retains a full size details control', async ({page},info) => {
+for (const mode of ['light', 'dark']) test(`phone weekly compact styling retains full size controls (${mode})`, async ({page},info) => {
  test.skip(info.project.name!=='mobile-390','small phone layout');
  await page.setViewportSize({width:320,height:820});
+ await page.addInitScript(theme=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode:theme,fontSize:16,motion:false})),mode);
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return route.continue();
