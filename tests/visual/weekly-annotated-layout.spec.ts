@@ -621,3 +621,69 @@ test('register filters stay inline, in bounds, and touch-sized as in v56', async
   expect((await visible.boundingBox())!.height).toBe(44);
  }
 });
+
+test('archived mobile cards keep the approved badges and real detail action', async ({page},info)=>{
+ test.skip(info.project.name==='desktop-reference');
+ const width=info.project.name==='mobile-390'?412:320;
+ await page.setViewportSize({width,height:820});
+ const expired={...p,end:'2026-05-01',duration:120};
+ const old={...locked,snapshots:{[p.id]:expired}};
+ const data=applyWorkCodeCatalog(normalizeState({version:1,years:[2569],projects:[expired],reports:[old],settings:{}}));
+ await page.route('**/*',async request=>{
+  const url=new URL(request.request().url());
+  if(url.hostname==='localhost'||url.hostname==='127.0.0.1')return request.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return request.fulfill({json:data});
+  return request.abort();
+ });
+ await page.goto('/weekly');
+ await page.locator('#report-select').selectOption(old.id);
+ const card=page.locator('.pn-archived-cards>.pn-archived-card').first();
+ await expect(card).toBeVisible();
+ const action=card.locator('.pn-archived-open'),identity=card.locator('.pn-archived-identity');
+ const status=identity.locator('.pn-archived-status');
+ await expect(status).toHaveText('หมดอายุสัญญา');
+ const bb=await identity.locator('.pn-archived-contract').boundingBox(),ss=await status.boundingBox(),aa=await action.boundingBox();
+ expect(Math.abs(bb!.y+bb!.height/2-ss!.y-ss!.height/2)).toBeLessThanOrEqual(2);
+ expect(aa!.height).toBeGreaterThanOrEqual(44);
+ if(width===320)expect(aa!.y).toBeGreaterThanOrEqual(ss!.y+ss!.height);
+ expect(await card.locator('input,textarea').count()).toBe(0);
+ await expect(card.locator('.pn-archived-metrics')).toContainText('93.43%');
+ await action.click();
+ await expect(page.locator('#modal')).toBeVisible();
+});
+
+test('table color regressions meet the normal-text contrast target', async ({page},info)=>{
+ test.skip(info.project.name!=='desktop-reference');
+ await page.route('**/*',async request=>{
+  const url=new URL(request.request().url());
+  if(url.hostname==='localhost'||url.hostname==='127.0.0.1')return request.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return request.fulfill({json:workspace});
+  return request.abort();
+ });
+ await page.addInitScript(()=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode:location.pathname.endsWith('/highways')?'light':'dark',fontSize:16,motion:false})));
+ for(const [mode,slug,screen,markup] of [
+  ['dark','weekly','weekly','<table class="weekly-table"><tbody><tr><td><span class="name inline-report-text">ชื่องานทดสอบ</span></td><td class="paid"><span class="inline-report-text">ผู้รับจ้างทดสอบ</span></td></tr></tbody></table>'],
+  ['dark','p301','p301','<table class="p301-table"><tbody><tr><td><small>รายละเอียดทรัพย์สินทดสอบ</small></td></tr></tbody></table>'],
+  ['dark','reports','reports','<table class="archive-table"><tbody><tr><td><button class="amended-indicator">แก้ไขย้อนหลัง</button></td></tr></tbody></table>'],
+  ['light','highways','highways','<table data-table-owner="highways-sections"><tbody><tr><td><div class="sub">รายละเอียดตอนควบคุม</div></td></tr></tbody></table>'],
+ ]){
+  await page.goto('/'+slug);
+  await expect(page.locator('#app')).toHaveAttribute('data-screen',screen);
+  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+  const measured=await page.evaluate(({markup,mode})=>{
+   const host=document.createElement('div');host.innerHTML=markup;
+   document.querySelector('#app')!.append(host);
+   const parse=(s:string)=>{
+    const notes=(s.match(/[+-]?(?:\d*\.)?\d+/g)||[]).map(Number).slice(0,3);
+    return s.startsWith('color(srgb')?notes.map(x=>x*255):notes;
+   };
+   const L=(a:number[])=>a.map(n=>{const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+   const background=mode==='dark'?L([18,38,63]):L([218,227,247]);
+   const r=[...host.querySelectorAll('.inline-report-text,small,.amended-indicator,.sub')].map(e=>{const fore=L(parse(getComputedStyle(e).color));return (Math.max(fore,background)+.05)/(Math.min(fore,background)+.05);});
+   host.remove();
+   return r;
+  },{markup,mode});
+  expect(measured.length).toBeGreaterThan(0);
+  for(const ratio of measured)expect(ratio).toBeGreaterThanOrEqual(4.5);
+ }
+});
