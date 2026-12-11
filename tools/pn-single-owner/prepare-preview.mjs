@@ -8,7 +8,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 export const sdkVersion='2.119.2';
 export const sdkSha256='8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263';
 const here=dirname(fileURLToPath(import.meta.url));
-const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs','owner-staging.html','owner-staging.mjs','owner-preview-bridge.mjs','owner-pkce-preview-bridge.mjs','owner-brand-google.png','owner-brand-facebook.png','owner-brand-line.png'];
+const files=['session-client.mjs','owner-panel.mjs','owner-transport.mjs','owner-runtime.mjs','pkce-storage.mjs','owner-staging.html','owner-staging.mjs','owner-preview-bridge.mjs','owner-pkce-preview-bridge.mjs','owner-brand-google.png','owner-brand-facebook.png','owner-brand-line.png'];
 const button='<section id="pn-owner-preview-link" aria-label="ทดสอบบัญชีเจ้าของ"><p>ข้อมูลสมมุติ • ใช้ owner@example.invalid • ไม่ส่งอีเมลจริง</p></section>';
 const marker='<main>';
 const sdkTag='<script src="./_owner-preview/supabase-pinned.js"></script>';

@@ -1,3 +1,4 @@
+import {createPnPkceStorage} from './pkce-storage.mjs';
 import {createPnOwnerSession} from './session-client.mjs';
 import {mountPnOwnerPanel,bindPnOwnerLoginDialog} from './owner-panel.mjs';
 import {createPnOwnerTransport,isPnCanonicalOwnerWrite,registryOwnerCommand} from './owner-transport.mjs';
@@ -47,7 +48,10 @@ export function startPnOwnerRuntime({enabled=false,projectUrl,projectKey,createC
  if(projectUrl!==SUPABASE_URL||!publicKey(projectKey)||typeof createClient!=='function'||!root||!storage)
   throw Error('Invalid PN owner runtime configuration');
  const callback=isPnOwnerCallback(root.ownerDocument.defaultView?.location);
- const client=createClient(SUPABASE_URL,projectKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage,storageKey:'pn-weekly-site-owner'}});
+ let pkceShared;
+ try{pkceShared=root.ownerDocument.defaultView?.localStorage;}catch{}
+ const splitStorage=createPnPkceStorage(storage,pkceShared);
+ const client=createClient(SUPABASE_URL,projectKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:splitStorage,storageKey:'pn-weekly-site-owner'}});
  const session=createPnOwnerSession({client,redirectTo:REDIRECT,verifiedLineProvider,checkOAuthProviders:()=>verifyPnOAuthProviders({network,projectKey,verifiedLineProvider,directSocialSignIn}),checkLinkProviders:()=>allowIdentityLinking===true?verifyPnOAuthProviders({network,projectKey,ownerLinking:true}):{}});
  const send=createPnOwnerTransport({enabled:true,client,legacyRequest});
  let allowed=false, disposed=false;
