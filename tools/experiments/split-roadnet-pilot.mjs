@@ -14,11 +14,15 @@ const original = await readFile('app.js', 'utf8');
 assert.equal(parts.map(([, content]) => content).join(''), original, 'Rebuild app.js before the experiment');
 const picked = parts.filter(([name]) => selected.has(name));
 assert.equal(picked.length, selected.size);
-const roadnet = picked.map(([, content]) => content).join('');
-const symbols = Array.from(roadnet.matchAll(/^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+(\w+)/gm), m => m[1]);
+const roadnetSource = picked.map(([, content]) => content).join('');
+// These existing lexical bindings were called by UI code in the concatenated bundle.
+const bridge = ['highwayStylePreviewForRegistry', 'visibleHighwayLineStyles', 'highwayRouteDisplayStyles',
+ 'highwaySectionDisplayColors', 'highwayPavementAdmin', 'highwayPavementDisplayColors', 'parseHighwayLineStyle'];
+const roadnet = roadnetSource + 'export { ' + bridge.join(', ') + ' };\n';
+const symbols = Array.from(roadnetSource.matchAll(/^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+(\w+)/gm), m => m[1]);
 assert(symbols.length && new Set(symbols).size === symbols.length);
 const lines = symbols.join(', ');
-let app = "import { " + lines + " } from './roadnet.js';\nexport { " + lines + " };\n"
+let app = "import { " + [...symbols, ...bridge].join(', ') + " } from './roadnet.js';\nexport { " + lines + " };\n"
  + parts.filter(([name]) => !selected.has(name)).map(([, content]) => content).join('');
 const cacheEntry = "'app.js?v=27.3.5','styles.css'";
 const cacheVersion = "pn-weekly-shell-v27-4-0";
@@ -42,7 +46,8 @@ const shell = new Map([
 const server = createServer(async (req, response) => {
  const path = new URL(req.url, 'http://localhost').pathname;
  if (!path.startsWith('/pn-weekly/')) { response.writeHead(404).end(); return; }
- const filename = path.slice('/pn-weekly/'.length) || 'index.html';
+ const rel = path.slice('/pn-weekly/'.length);
+ const filename = rel && rel.includes('.') ? rel : 'index.html';
  if (filename === 'app.js' || filename === 'roadnet.js') {
   response.writeHead(200, { 'content-type': 'text/javascript' }).end(filename === 'app.js' ? app : roadnet);
  } else if (shell.has(filename)) {
@@ -57,16 +62,25 @@ try {
   const target = new URL(route.request().url());
   if (target.hostname === '127.0.0.1') return route.continue();
   if (target.pathname.endsWith('/pn2_load_screen')) return route.fulfill({ json: workspace });
+  if (target.pathname.endsWith('/pn2_highway_list_registry')) return route.fulfill({json:{
+   routes:[{id:'test-route',route_code:'0042',official_name:'ทะเบียนทดสอบ',is_active:true}],sections:[],audit:[]
+  }});
+  if (target.pathname.endsWith('/pn2_highway_list_segments')) return route.fulfill({json:{segments:[]}});
+  if (target.pathname.endsWith('/pn2_highway_list_import_batch')) return route.fulfill({json:{batches:[]}});
   return route.abort();
  });
  const page = await context.newPage();
- await page.goto('http://127.0.0.1:' + server.address().port + '/pn-weekly/');
+ const errors=[];page.on('pageerror', error=>errors.push(error.message));
+ await page.goto('http://127.0.0.1:' + server.address().port + '/pn-weekly/highways');
  await page.waitForFunction(() => !!navigator.serviceWorker.controller && !!document.querySelector('#app')?.textContent.trim());
+ await page.locator('[data-hw-tab=routes]').click();
+ await page.getByText('ทะเบียนทดสอบ',{exact:true}).first().waitFor();
  assert(await page.evaluate(async () => !!await caches.match('./roadnet.js')), 'Offline cache is missing roadnet.js');
  await context.setOffline(true);
  await page.reload();
  await page.waitForFunction(() => !!document.querySelector('#app')?.textContent.trim());
  assert.deepEqual(await page.evaluate(async () => typeof (await import('./roadnet.js')).parseRegistryCsv), 'function');
+ assert.deepEqual(errors, []);
  console.log({ appLinesBefore: countLines(original), appLinesAfter: countLines(app), roadnetLines: countLines(roadnet),
   originalBytes: Buffer.byteLength(original), appBytes: Buffer.byteLength(app), roadnetBytes: Buffer.byteLength(roadnet),
   exportsPreserved: true, offlineShell: true });
