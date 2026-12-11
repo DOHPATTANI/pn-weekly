@@ -57,7 +57,7 @@ PN_PAGES.dashboard = ctx => {
      </button></li>`).join('')}
     </ul>
     <div class="pn-overview-ring-group">
-     <div class="pn-overview-ring" aria-label="แล้วเสร็จ ${completedText} จาก ${totalCount} สัญญา">
+     <div class="pn-overview-ring" aria-label="แล้วเสร็จ ${completedText} จาก ${totalCount} สัญญา" data-completion="${completed??''}">
       <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
        <circle cx="60" cy="60" r="49" pathLength="100" class="pn-overview-ring-bed"/>
        ${totalCount ? `<circle cx="60" cy="60" r="49" pathLength="100" class="pn-overview-ring-remaining"><title>ยังไม่แล้วเสร็จ ${remainingText}</title></circle>
@@ -65,6 +65,7 @@ PN_PAGES.dashboard = ctx => {
       </svg>
       <span class="pn-overview-ring-center"><b>${completedText}</b><small>${totalCount ? m.done.toLocaleString('th-TH')+' / '+totalCount.toLocaleString('th-TH')+' สัญญา' : 'ไม่มีข้อมูล'}</small></span>
      </div>
+     <div class="pn-overview-ring-tip" id="pn-overview-ring-tip" role="tooltip" hidden></div>
      <div class="pn-overview-key">
       <button type="button" data-go-pending title="แล้วเสร็จ ${completedText}" aria-label="แล้วเสร็จ ${completedText} · เปิดโครงการที่ต้องติดตาม"><i aria-hidden="true"></i>แล้วเสร็จ</button>
       <button type="button" data-go-pending title="ยังไม่แล้วเสร็จ ${remainingText}" aria-label="ยังไม่แล้วเสร็จ ${remainingText} · เปิดโครงการที่ต้องติดตาม"><i aria-hidden="true"></i>ยังไม่แล้วเสร็จ</button>

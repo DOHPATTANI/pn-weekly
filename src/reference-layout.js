@@ -50,6 +50,54 @@ function renderReferenceMetrics(metrics,owner){
 /** Place existing bound fragments cleanly matching plannet_doh_(2).html hierarchy.
  * @returns {void} Moves original nodes; leaves CRUD, filter and export handlers intact.
  */
+
+/** Match the reviewed first-visible sweep and read-only percentage tooltip. */
+let pnOverviewRingObserver;
+function mountPnOverviewRing(app){
+ pnOverviewRingObserver?.disconnect();
+ pnOverviewRingEvents?.abort();
+ const panel=app.querySelector('.pn-overview-progress'),ring=panel?.querySelector('.pn-overview-ring');
+ const group=ring?.parentElement,tip=group?.querySelector('.pn-overview-ring-tip');
+ if(!ring||!tip||ring.dataset.completion==='')return;
+ const pct=Number(ring.dataset.completion),done=ring.querySelector('.pn-overview-ring-completed');
+ if(!Number.isFinite(pct))return;
+ const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches&&document.documentElement.dataset.uiMotion!=='off';
+ if(done&&motion()&&typeof IntersectionObserver==='function'){
+  pnOverviewRingObserver=new IntersectionObserver(entries=>{
+   if(!entries.some(e=>e.isIntersecting&&e.intersectionRatio>=.3))return;
+   pnOverviewRingObserver.unobserve(ring);
+   if(!motion())return;
+   done.animate([{strokeDasharray:'0 100'},{strokeDasharray:pct+' 100'}],{duration:1100,easing:'cubic-bezier(.22,.62,.35,1)'});
+  },{threshold:.3});pnOverviewRingObserver.observe(ring);
+ }
+ const labels=[
+  ring.querySelector('.pn-overview-ring-completed title')?.textContent||'แล้วเสร็จ 0%',
+  ring.querySelector('.pn-overview-ring-remaining title')?.textContent||'ยังไม่แล้วเสร็จ 0%'
+ ];
+ let pinned=null;
+ const hide=()=>{tip.hidden=true;tip.textContent='';};
+ const show=i=>{tip.textContent=labels[i];tip.hidden=false;};
+ const segment=event=>{
+  const box=ring.getBoundingClientRect();
+  const x=(event.clientX-box.left-box.width/2)*120/box.width;
+  const y=(event.clientY-box.top-box.height/2)*120/box.height;
+  const radius=Math.hypot(x,y);if(radius<39||radius>58)return null;
+  return (Math.atan2(y,x)*180/Math.PI+450)%360/3.6<pct?0:1;
+ };
+ ring.addEventListener('pointermove',event=>{if(event.pointerType==='touch'||pinned!==null)return;const i=segment(event);if(i===null)hide();else show(i);});
+ ring.addEventListener('pointerleave',()=>{if(pinned===null)hide();});
+ ring.addEventListener('click',event=>{const i=segment(event);pinned=pinned===i?null:i;if(pinned===null)hide();else show(pinned);});
+ for(const [i,button] of [...group.querySelectorAll('.pn-overview-key button')].entries()){
+  button.addEventListener('focus',()=>{button.setAttribute('aria-describedby',tip.id);show(i);});
+  button.addEventListener('blur',()=>{button.removeAttribute('aria-describedby');if(pinned===null)hide();});
+ }
+ const close=()=>{pinned=null;hide();};
+ const abort=new AbortController();
+ pnOverviewRingEvents=abort;
+ document.addEventListener('pointerdown',event=>{if(!group.contains(event.target))close();},{capture:true,passive:true,signal:abort.signal});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')close();},{signal:abort.signal});
+}
+let pnOverviewRingEvents;
 function mountReferenceLayout({$,view,state,report,sharedRegistryRows}){
  const app=$('#app'),context=$('.topbar .page-context');
  if(view==='dashboard'){
@@ -84,6 +132,8 @@ function mountReferenceLayout({$,view,state,report,sharedRegistryRows}){
   const tabs=app.querySelector('.catalog-tabs');
   if(tabs&&!tabs.closest('.basic-data')){app.querySelector('.basic-data')?.prepend(tabs);}
  }
+ if(view==='dashboard')mountPnOverviewRing(app);
+ else {pnOverviewRingObserver?.disconnect();pnOverviewRingEvents?.abort();}
  if(view!=='dashboard'){
   const dock=app.querySelector('.operational-dock');
   if(dock){
