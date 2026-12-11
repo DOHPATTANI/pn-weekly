@@ -3761,6 +3761,23 @@ html body.highways-shell #pn-site-owner-login:focus-visible,html body.highways-s
  }
 }
 
+/* A borderless shared menu and dimensional bell, retaining focus and hit areas. */
+html body.highways-shell header#executiveHeader.executive-header :is(#mobile-menu,#notifications),
+html body.highways-shell #app-sidebar #sidebar-toggle,
+html body.highways-shell #mobile-dock-more{
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+}
+html body.highways-shell header#executiveHeader.executive-header :is(#mobile-menu,#notifications):focus-visible,
+html body.highways-shell #app-sidebar #sidebar-toggle:focus-visible,
+html body.highways-shell #mobile-dock-more:focus-visible{
+ outline:2px solid var(--focus-ring,var(--accent,#a3772f));outline-offset:-1px;
+}
+html body.highways-shell header#executiveHeader.executive-header #notifications .pn-bell-3d{
+ overflow:visible;filter:drop-shadow(0 2px 1px #1a0e0861) drop-shadow(0 0 3px #f4bd5152);
+}
+#pn-bell-metal stop:first-child{stop-color:#fff7bc}
+#pn-bell-metal stop:last-child{stop-color:#713811}
+
 /* v56 mobile drawer and scope: preserve each control's independent hit area. */
 @media screen and (max-width:600px){
  html body.highways-shell header#executiveHeader.executive-header{--pn-hero-copy-end:51px}
