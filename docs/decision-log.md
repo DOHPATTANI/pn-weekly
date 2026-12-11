@@ -1,5 +1,10 @@
 # Decision log
 
+## 2026-12-11 — Drop tagged legacy synthetic Roadnet rows at read ingress
+
+- The workspace only drops explicit legacy fixture markers and records linked to known excluded route or section IDs. Canonical IDs, incomplete but unrelated lookups and historic audit metadata remain untouched. The same filtering applies to in-memory phase 2 rows and network refreshes; stale refreshes cannot overwrite a newer registry load.
+- Read-only and owner controls, cloud procedure signatures and server write grants are unchanged. The representative regression uses mixed in-memory data, exercises both read profiles and offline / failed refresh, and does not contact Supabase.
+
 ## 2026-12-10 — Executive paper preview remains readable on narrow screens
 
 - Preserve the renderer’s default 1100px executive paper width inside a labeled, focusable screen-only pan region instead of compressing twelve columns into the mobile viewport. Existing custom or automatically sized reports keep their width. The printable table, PDF/Excel/JPG renderer and data lifecycle remain unchanged.
