@@ -143,7 +143,7 @@ test('depreciation catalog follows workspace values, not the build; missing/inva
  assert.equal(App.applyDepreciationSource(updated).settings.depreciationCatalog.rows.find(r=>r.row===row.row).life,25);
  const cached=structuredClone(updated);assert.equal(App.p301Record(cached,receipt).depreciationRate,4);
  for(const incomplete of [undefined,{rows:[],groups:[],assetCodes:[]}]){
-  const noCatalog={settings:{depreciationCatalog:incomplete},workCodes:[{name:'11100',usefulLifeYears:20,depreciationRate:5,assetCategory:'ถนน'}]};
+  const noCatalog={settings:{depreciationCatalog:incomplete,workCodeCatalog:workCodeFixture},workCodes:[{name:'11100',usefulLifeYears:20,depreciationRate:5,assetCategory:'ถนน'}]};
   const blocked=App.p301Record(noCatalog,receipt);
   assert.equal(blocked.depreciationRate,null);assert.equal(blocked.usefulLifeYears,null);assert.equal(blocked.status,'pending');
   assert(blocked.issues.includes(App.P301_CATALOG_UNAVAILABLE));
