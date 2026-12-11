@@ -268,3 +268,11 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  background:var(--bg-elevated);color:var(--text-primary);font-size:.74rem;line-height:1.25;text-align:center;
 }
 #app.highways-ui .pn-overview-ring-tip[hidden]{display:none!important}
+
+@media screen and (max-width:640px){
+ #app.highways-ui .pn-asset-preview-cards .pn-archived-status{width:fit-content;max-width:100%;color:var(--text-secondary)}
+ #app.highways-ui .pn-asset-preview-cards .pn-asset-preview-metrics{grid-template-columns:minmax(0,1fr)}
+ #app.highways-ui .pn-asset-preview-reason{margin:0;min-width:0;color:var(--text-primary)}
+ #app.highways-ui .pn-asset-preview-reason>summary{cursor:pointer;min-height:44px;padding:8px 0;font-size:.875rem;box-sizing:border-box}
+ #app.highways-ui .pn-asset-preview-reason>p{margin:0 0 4px;color:var(--text-primary);font-size:.9375rem;line-height:1.5}
+}
