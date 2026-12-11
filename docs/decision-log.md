@@ -1,5 +1,10 @@
 # Decision log
 
+## 2026-12-11 — One mount contract for selectable tables
+
+- Table templates use the existing master-data selection module to emit escaped scope and filtered row identifiers. The module also binds the existing asynchronous handlers with one busy/error rule. Page-specific IDs, sequencing, actions and authorization are unchanged. Read-only tables are not opted in implicitly.
+- Verify the shared markup and escaping with `node --test tests/table-selection-controls.test.mjs`; keep the root `app.js` generated from `src/manifest.json`. Revert this isolated draft to roll back.
+
 ## 2026-12-11 — Reuse the existing table-selection module for toolbar markup
 
 - Keep a single toolbar renderer in `src/master-data.js` rather than duplicating the weekly and general button markup in `src/operations.js`. Button order, accessible names, DOM selectors, event handlers, permission checks, and writes stay unchanged. The existing source generator rebuilds `app.js`.
