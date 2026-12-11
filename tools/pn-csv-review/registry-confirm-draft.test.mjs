@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const {PGlite}=await import(process.env.PGLITE_ENTRY||'@electric-sql/pglite');
+const db=new PGlite();
+try {
+ await db.exec('create role anon; create role authenticated;');
+ const migration=process.env.PN_REGISTRY_FIXTURE??new URL('../../supabase/migrations/20261208112158_highway_registry.sql',import.meta.url);
+ for(const f of [migration,new URL('./registry-confirm-draft.sql',import.meta.url)]) await db.exec(await readFile(f,'utf8'));
+ const geom={type:'LineString',coordinates:[[101,6],[101.2,6.2]]};
+ await db.exec(`insert into doh_highway_routes(id,route_code,official_name) values('r','0042','Fixture route');
+ insert into doh_highway_control_sections(id,route_id,section_code,section_name,km_start_m,km_end_m,reference_geom,km_direction_status,source_record_id,province_name) values('s','r','0201','เดิม',69000,90000,'${JSON.stringify(geom)}','ascending','preserve','ปัตตานี');`);
+ const saved=async()=>(await db.query("select to_jsonb(t) j from doh_highway_control_sections t where id='s'")).rows[0].j;
+ const run=async rows=>(await db.query('select pn_csv_review_draft.apply_registry($1::jsonb) as r',[JSON.stringify(rows)])).rows[0].r;
+ const prev=await saved();
+ const upd={status:'changed',owner:'DOH',routeCode:'0042',routeId:'r',sectionCode:'0201',sectionId:'s',start:69000,end:90000,expected:{section_name:'เดิม'},values:{section_name:'แก้เฉพาะชื่อ'}};
+ const noop={...upd,values:{section_name:'เดิม'}};
+ assert.equal((await run([noop])).committed,0);
+ assert.deepEqual(await saved(),prev);
+ const span={status:'added',owner:'DOH',routeCode:'0042',routeId:'r',sectionCode:'0202',sectionId:null,start:89900,end:91000,expected:null,values:{section_name:'เลยเขต'}};
+ await assert.rejects(()=>run([upd,span]),/csv_stale_or_overlap/);
+ assert.deepEqual(await saved(),prev);
+ const fresh={...span,start:90000};
+ const newRoute={...fresh,routeCode:'0409',routeId:null,sectionCode:'0100',start:0,end:19000};
+ assert.equal((await run([upd,fresh,newRoute])).committed,3);
+ const after=await saved();
+ assert.equal(after.section_name,'แก้เฉพาะชื่อ');
+ for(const field of ['reference_geom','km_direction_status','geometry_revision','source_record_id','province_name'])assert.deepEqual(after[field],prev[field]);
+ await assert.rejects(()=>run([upd]),/csv_stale_or_overlap/);
+ assert.deepEqual((await db.query("select has_function_privilege('anon','pn_csv_review_draft.apply_registry(jsonb)','execute') as allowed")).rows,[{allowed:false}]);
+ console.log('PASS registry: same no-op, rollback on overlap, sparse update retains geometry/revision/provenance, new route and section, stale rejected, anon denied');
+} finally {await db.close();}

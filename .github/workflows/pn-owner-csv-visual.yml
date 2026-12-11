@@ -1,0 +1,37 @@
+name: PN owner CSV visual evidence
+on:
+  pull_request:
+    paths:
+      - 'tests/visual/pn-owner-csv-visual.spec.ts'
+      - 'src/pavement-roadnet-*.js'
+      - 'tests/pavement-roadnet-form.test.mjs'
+      - 'tests/visual/pn-pavement-roadnet-form.spec.ts'
+      - 'tools/pn-csv-review/**'
+      - 'src/operations.js'
+      - 'src/pages/highways.js'
+      - '.github/workflows/pn-owner-csv-visual.yml'
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: node --test tests/pavement-roadnet-form.test.mjs tools/pn-csv-review/manual-phase2-edge.test.mjs tools/pn-csv-review/pavement-roadnet-v2.test.mjs
+      - run: npm run test:visual -- pn-owner-csv-visual.spec.ts pn-pavement-roadnet-form.spec.ts --retries=0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pn-owner-csv-visual-evidence
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: warn

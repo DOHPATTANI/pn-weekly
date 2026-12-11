@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <title>PLANNET DOH — กำลังนำทางไปยังหน้าเดิม</title>
+  <meta name="robots" content="noindex">
+  <script>
+    (function () {
+      try {
+        var path = location.pathname || '/';
+        var search = location.search || '';
+        var hash = location.hash || '';
+        var base = (path === '/pn-weekly' || path.indexOf('/pn-weekly/') === 0) ? '/pn-weekly/' : '/';
+        sessionStorage.setItem('pn-spa-redirect', path + search + hash);
+        location.replace(location.origin + base);
+      } catch (e) {
+        location.replace('/');
+      }
+    })();
+  </script>
+</head>
+<body>
+  <p>กำลังเปิดหน้า PLANNET DOH... <a href="./">คลิกที่นี่หากไม่เปลี่ยนหน้าอัตโนมัติ</a></p>
+</body>
+</html>
