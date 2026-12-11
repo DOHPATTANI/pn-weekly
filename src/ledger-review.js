@@ -63,3 +63,13 @@ export function makeCsvReviewSession({ getReview, commitReview }) {
   }
  };
 }
+
+// Pavement, right-of-way and the CSV/manual entry points share the existing
+// authenticated ledger adapter. Confirm exchanges only a previously reviewed token.
+export function makeOwnerLedgerSaveSession(request){
+ if(typeof request!=='function')throw TypeError('ไม่พบช่องทางบันทึกบัญชีช่วงทางเดิม');
+ return makeCsvReviewSession({
+  getReview: payload=>request('review',payload),
+  commitReview: payload=>request('confirm',payload),
+ });
+}

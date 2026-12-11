@@ -215,7 +215,7 @@ async function pnOwnerCsvRequest(action,payload){
 }
 function pnPavementDialogs(){
  return createPnPavementDialogs({pnOwnerCsvSecret:pnCurrentOwnerToken(),getView:()=>view,getHighwayState:()=>highwayState,loadHighwayRegistry,modal,esc,$,toast,
-  pnOwnerCsvRequest,makeCsvReviewSession,renderCsvReviewPanel,withButtonLock});
+  pnOwnerCsvRequest,makeOwnerLedgerSaveSession,renderCsvReviewPanel,withButtonLock});
 }
 function openPnRowArchiveDialog(row){
  if(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()||highwayState.isSyntheticFallback||row?.isReadOnlySample||!row?.id||!row?.sectionId)return;
@@ -228,7 +228,7 @@ function openPnRowArchiveDialog(row){
  </section>`);
  const host=$('#pn-row-archive');if(!host)return;
  const panel=host.querySelector('[data-row-archive-panel]'),error=host.querySelector('[data-row-archive-error]'),dialog=host.closest('dialog');
- const session=makeCsvReviewSession({getReview:payload=>pnOwnerCsvRequest('review',payload),commitReview:payload=>pnOwnerCsvRequest('confirm',payload)});
+ const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
  host.querySelector('[data-row-archive-cancel]').onclick=()=>{session.clear();dialog.close();};
  void (async()=>{
   try{
@@ -284,7 +284,7 @@ async function openPnOwnerManualDialog(selectedSegment=null, selectedDataset=nul
  form.querySelector('[data-close]').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')form.closest('dialog')?.close();};
  const els=form.elements,status=form.querySelector('[data-owner-manual-status]'),error=form.querySelector('[data-owner-manual-error]');
  const fields=form.querySelector('[data-owner-manual-fields]'),panel=form.querySelector('[data-owner-manual-review]'),prepare=form.querySelector('[data-owner-manual-prepare]');
- const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
+ const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
  let seq=0,loaded=null,busy=false;
  const ownScope=()=>({kind:'manual',dataset:els.dataset.value,sectionId:els.sectionId.value,segmentId:els.segmentId.value});
  const noValue=v=>v==null?'':String(v);
@@ -412,7 +412,7 @@ function openPnOwnerCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={})
  const form=$('#pn-owner-csv-form');if(!form)return;
  const note=form.querySelector('[data-owner-csv-message]'),panel=form.querySelector('[data-owner-csv-review]'),prepare=form.querySelector('[data-owner-csv-prepare]');
 
- const session=makeCsvReviewSession({getReview:p=>pnOwnerCsvRequest('review',p),commitReview:p=>pnOwnerCsvRequest('confirm',p)});
+ const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
  const clear=()=>{session.clear();panel.replaceChildren();note.textContent='';};
  const describeScope=()=>{
   const selected=sections.find(s=>String(s.id)===form.elements.sectionId.value);
