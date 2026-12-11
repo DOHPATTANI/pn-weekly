@@ -366,3 +366,15 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   row-gap:6px!important;padding-block:3px!important;
  }
 }
+
+/* Contract identity keeps its expiry badge separate from the project title. */
+#app.highways-ui[data-screen="weekly"] :is(.pn-weekly-contract-id,.pn-archived-identity){
+ display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 6px;max-inline-size:100%;
+}
+#app.highways-ui[data-screen="weekly"] .pn-weekly-contract-expired{
+ display:inline-flex!important;align-items:center;margin:0;white-space:nowrap!important;
+ color:#861e26!important;background:#ffe4e6!important;border:1px solid #e79a9e!important;
+}
+html:is([data-ui-mode="dark"],[data-ui-effective-mode="dark"]) #app.highways-ui[data-screen="weekly"] .pn-weekly-contract-expired{
+ color:#fff!important;background:#861e26!important;border-color:#fff!important;
+}
