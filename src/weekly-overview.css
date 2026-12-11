@@ -233,3 +233,28 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   background:color-mix(in srgb,var(--primary) 12%,var(--bg-elevated))!important;
  }
 }
+
+/* Approved mobile cards for closed weeks; edit and selection retain the original table. */
+.pn-archived-cards{display:none}
+@media screen and (max-width:640px){
+ #app.highways-ui .pn-archived-original{display:none!important}
+ #app.highways-ui .pn-archived-cards{display:grid;gap:10px;min-width:0;margin:10px 0}
+ #app.highways-ui .pn-archived-card{
+  display:grid;gap:6px;min-width:0;padding:10px 12px;color:var(--text-primary);
+  background:var(--bg-elevated);border:1px solid var(--border-control);border-radius:12px;
+ }
+ #app.highways-ui .pn-archived-card-head{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+ #app.highways-ui .pn-archived-identity{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
+ #app.highways-ui .pn-archived-contract{color:var(--text-primary);font-size:.875rem;font-weight:750;background:color-mix(in srgb,var(--primary) 15%,var(--bg-elevated));border-radius:6px;padding:2px 6px;overflow-wrap:anywhere}
+ #app.highways-ui button.pn-archived-contract{border:0;cursor:pointer;min-height:28px}
+ #app.highways-ui .pn-archived-status{font-size:.8125rem;line-height:1.3;padding:2px 7px;border:1px solid currentColor;border-radius:5px;color:var(--danger)}
+ #app.highways-ui .pn-archived-open.btn{min-height:44px;white-space:nowrap;margin:0;padding:4px 9px;border-radius:9px}
+ #app.highways-ui .pn-archived-title{margin:0;font-size:1.0625rem!important;font-weight:700;line-height:1.3;color:var(--text-primary);overflow-wrap:anywhere}
+ #app.highways-ui .pn-archived-person{font-size:.84rem;line-height:1.35;color:var(--text-secondary);display:flex;gap:5px;align-items:baseline}
+ #app.highways-ui .pn-archived-person .pn-weekly-person-prefix{display:inline-flex;align-items:center;gap:5px}
+ #app.highways-ui .pn-archived-person svg{width:14px;height:14px;flex:none}
+ #app.highways-ui .pn-archived-metrics{margin:1px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--border-control);padding-top:6px}
+ #app.highways-ui .pn-archived-metric :is(dt,dd){margin:0;text-align:right;overflow-wrap:anywhere}
+ #app.highways-ui .pn-archived-metric dt{font-size:.8125rem;line-height:1.25;color:var(--text-secondary)}
+ #app.highways-ui .pn-archived-metric dd{font-size:1rem;line-height:1.3;font-weight:650;color:var(--text-primary);font-variant-numeric:tabular-nums}
+}
