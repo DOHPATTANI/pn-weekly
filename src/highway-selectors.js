@@ -610,6 +610,64 @@ function _hwSelNumOrNull(val) {
  return Number.isFinite(n) ? n : null;
 }
 
+function _hwSelLedgerSegment(seg, idx, prefix, sectionById, registrySlice, rules) {
+ const sectionId = String(seg.sectionId ?? seg.section_id ?? '');
+ const sec = sectionById.get(sectionId) || null;
+ const routeCode = rules.normalizeHighwayCodeInput(seg.routeCode ?? seg.route_code) || sec?.routeCode || '';
+ const sectionCode = rules.normalizeHighwayCodeInput(seg.sectionCode ?? seg.section_code) || sec?.sectionCode || '';
+ const sectionName = rules.normalizeHighwayCodeInput(seg.sectionName ?? seg.section_name) || sec?.sectionName || '';
+ const kmStartM = rules.parseKmMetresStrict(seg.kmStartM ?? seg.km_start_m);
+ const kmEndM = rules.parseKmMetresStrict(seg.kmEndM ?? seg.km_end_m);
+ const lengthM = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM ? kmEndM - kmStartM : (Number(seg.length_m ?? seg.lengthM) || 0);
+ const side = rules.normalizeHighwayCodeInput(seg.side).toLowerCase() || 'both';
+ const sourceStatus = rules.normalizeHighwayCodeInput(seg.sourceStatus ?? seg.source_status);
+ const note = rules.normalizeHighwayCodeInput(seg.note);
+ const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
+ const reference = !seg.isReadOnlySample && (seg.sourceSystem ?? seg.source_system) !== 'synthetic_phase2_sample'
+  ? registrySlice(sectionId,kmStartM,kmEndM) : null;
+ const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
+ const geom = reference?.geom || (geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null);
+ const hasGeometry = Boolean(geom);
+ const bounds = hasGeometry ? rules.extractGeoJsonBounds(geom) : null;
+ const id = String(seg.id || `${prefix}-${sectionId}-${kmStartM ?? idx}-${idx}`);
+ return {
+  identity: {
+   id,
+   sectionId,
+   section_id: sectionId,
+   routeCode,
+   route_code: routeCode,
+   sectionCode,
+   section_code: sectionCode,
+   sectionName,
+   section_name: sectionName,
+  },
+  side, sourceStatus, note,
+  position: {
+   kmStartM,
+   km_start_m: kmStartM,
+   kmEndM,
+   km_end_m: kmEndM,
+   kmStartLabel: rules.formatKmPlusFromMetres(kmStartM),
+   kmEndLabel: rules.formatKmPlusFromMetres(kmEndM),
+   lengthM,
+   length_m: lengthM,
+   lengthKm: +(lengthM / 1000).toFixed(3),
+   geometry: geom,
+   referenceGeom: geom,
+   geometrySource: reference?.source ?? (hasGeometry ? 'segment' : null),
+   recordedGeometry: geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null,
+   hasGeometry,
+   bounds,
+   geometryRevision: Number(seg.geometryRevision ?? seg.geometry_revision) || 1,
+   sourceBatchId: seg.sourceBatchId ?? seg.source_batch_id ?? null,
+   sourceSystem: rules.normalizeHighwayCodeInput(seg.sourceSystem ?? seg.source_system) || 'manual',
+   isActive: (seg.isActive ?? seg.is_active ?? true) !== false,
+   isReadOnlySample: Boolean(seg.isReadOnlySample || (seg.sourceSystem ?? seg.source_system) === 'synthetic_phase2_sample')
+  }
+ };
+}
+
 /** Build read-only Phase 2 Pavement Segments (บัญชีผิวทาง) view model.
  * Never mutates inputs.
  * @param {object} [params]
@@ -630,16 +688,8 @@ export function selectPavementViewModel({
  const normalizedSegments = (Array.isArray(pavementSegments) ? pavementSegments : [])
   .filter(Boolean)
   .map((seg, idx) => {
-   const sectionId = String(seg.sectionId ?? seg.section_id ?? '');
-   const sec = sectionById.get(sectionId) || null;
-   const routeCode = rules.normalizeHighwayCodeInput(seg.routeCode ?? seg.route_code) || sec?.routeCode || '';
-   const sectionCode = rules.normalizeHighwayCodeInput(seg.sectionCode ?? seg.section_code) || sec?.sectionCode || '';
-   const sectionName = rules.normalizeHighwayCodeInput(seg.sectionName ?? seg.section_name) || sec?.sectionName || '';
-   const kmStartM = rules.parseKmMetresStrict(seg.kmStartM ?? seg.km_start_m);
-   const kmEndM = rules.parseKmMetresStrict(seg.kmEndM ?? seg.km_end_m);
-   const lengthM = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM ? kmEndM - kmStartM : (Number(seg.length_m ?? seg.lengthM) || 0);
+   const { identity, side, sourceStatus, note, position } = _hwSelLedgerSegment(seg, idx, 'PAV', sectionById, registrySlice, rules);
    const surveyYear = seg.surveyYear ?? seg.survey_year ?? null;
-   const side = rules.normalizeHighwayCodeInput(seg.side).toLowerCase() || 'both';
    const lane = rules.normalizeHighwayCodeInput(seg.lane) || 'all';
    const roadType = rules.normalizeHighwayCodeInput(seg.roadType ?? seg.road_type) || (lane !== 'all' ? lane : '');
    const roadForm = rules.normalizeHighwayCodeInput(seg.roadForm ?? seg.road_form);
@@ -648,29 +698,11 @@ export function selectPavementViewModel({
    const lanesRight = _hwSelNumOrNull(seg.lanesRight ?? seg.lanes_right);
    const medianType = rules.normalizeHighwayCodeInput(seg.medianType ?? seg.median_type);
    const medianWidthM = _hwSelNumOrNull(seg.medianWidthM ?? seg.median_width_m);
-   const sourceStatus = rules.normalizeHighwayCodeInput(seg.sourceStatus ?? seg.source_status);
-   const note = rules.normalizeHighwayCodeInput(seg.note);
    const surfaceType = rules.normalizeHighwayCodeInput(seg.surfaceType ?? seg.surface_type);
    const surfaceInfo = classifySurfaceTone(surfaceType);
    const widthM = _hwSelNumOrNull(seg.widthM ?? seg.width_m);
-   const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
-   const reference = !seg.isReadOnlySample && (seg.sourceSystem ?? seg.source_system) !== 'synthetic_phase2_sample'
-    ? registrySlice(sectionId,kmStartM,kmEndM) : null;
-   const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
-   const geom = reference?.geom || (geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null);
-   const hasGeometry = Boolean(geom);
-   const bounds = hasGeometry ? rules.extractGeoJsonBounds(geom) : null;
-   const id = String(seg.id || `PAV-${sectionId}-${kmStartM ?? idx}-${idx}`);
    return {
-    id,
-    sectionId,
-    section_id: sectionId,
-    routeCode,
-    route_code: routeCode,
-    sectionCode,
-    section_code: sectionCode,
-    sectionName,
-    section_name: sectionName,
+    ...identity,
     surveyYear: surveyYear !== null && surveyYear !== '' ? Number(surveyYear) : null,
     survey_year: surveyYear !== null && surveyYear !== '' ? Number(surveyYear) : null,
     side,
@@ -695,26 +727,7 @@ export function selectPavementViewModel({
     surfaceFallbackHex: surfaceInfo.fallbackHex,
     widthM,
     width_m: widthM,
-    kmStartM,
-    km_start_m: kmStartM,
-    kmEndM,
-    km_end_m: kmEndM,
-    kmStartLabel: rules.formatKmPlusFromMetres(kmStartM),
-    kmEndLabel: rules.formatKmPlusFromMetres(kmEndM),
-    lengthM,
-    length_m: lengthM,
-    lengthKm: +(lengthM / 1000).toFixed(3),
-    geometry: geom,
-    referenceGeom: geom,
-    geometrySource: reference?.source ?? (hasGeometry ? 'segment' : null),
-    recordedGeometry: geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null,
-    hasGeometry,
-    bounds,
-    geometryRevision: Number(seg.geometryRevision ?? seg.geometry_revision) || 1,
-    sourceBatchId: seg.sourceBatchId ?? seg.source_batch_id ?? null,
-    sourceSystem: rules.normalizeHighwayCodeInput(seg.sourceSystem ?? seg.source_system) || 'manual',
-    isActive: (seg.isActive ?? seg.is_active ?? true) !== false,
-    isReadOnlySample: Boolean(seg.isReadOnlySample || (seg.sourceSystem ?? seg.source_system) === 'synthetic_phase2_sample')
+    ...position
    };
   })
   .filter(s => s.isActive);
@@ -836,15 +849,7 @@ export function selectRowViewModel({
  const normalizedSegments = (Array.isArray(rowSegments) ? rowSegments : [])
   .filter(Boolean)
   .map((seg, idx) => {
-   const sectionId = String(seg.sectionId ?? seg.section_id ?? '');
-   const sec = sectionById.get(sectionId) || null;
-   const routeCode = rules.normalizeHighwayCodeInput(seg.routeCode ?? seg.route_code) || sec?.routeCode || '';
-   const sectionCode = rules.normalizeHighwayCodeInput(seg.sectionCode ?? seg.section_code) || sec?.sectionCode || '';
-   const sectionName = rules.normalizeHighwayCodeInput(seg.sectionName ?? seg.section_name) || sec?.sectionName || '';
-   const kmStartM = rules.parseKmMetresStrict(seg.kmStartM ?? seg.km_start_m);
-   const kmEndM = rules.parseKmMetresStrict(seg.kmEndM ?? seg.km_end_m);
-   const lengthM = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM ? kmEndM - kmStartM : (Number(seg.length_m ?? seg.lengthM) || 0);
-   const side = rules.normalizeHighwayCodeInput(seg.side).toLowerCase() || 'both';
+   const { identity, side, sourceStatus, note, position } = _hwSelLedgerSegment(seg, idx, 'ROW', sectionById, registrySlice, rules);
    const rowWidthLeftM = _hwSelNumOrNull(seg.rowWidthLeftM ?? seg.row_width_left_m);
    const rowWidthRightM = _hwSelNumOrNull(seg.rowWidthRightM ?? seg.row_width_right_m);
    const rowWidthM = _hwSelNumOrNull(seg.rowWidthM ?? seg.row_width_m);
@@ -855,27 +860,9 @@ export function selectRowViewModel({
     ? +(rowWidthLeftM + rowWidthRightM).toFixed(2)
     : (rowWidthM ?? maxRowWidthM);
    const legalReference = rules.normalizeHighwayCodeInput(seg.legalReference ?? seg.legal_reference);
-   const sourceStatus = rules.normalizeHighwayCodeInput(seg.sourceStatus ?? seg.source_status);
-   const note = rules.normalizeHighwayCodeInput(seg.note);
-   const rawGeom = seg.geometry ?? seg.referenceGeom ?? seg.reference_geom ?? null;
-   const reference = !seg.isReadOnlySample && (seg.sourceSystem ?? seg.source_system) !== 'synthetic_phase2_sample'
-    ? registrySlice(sectionId,kmStartM,kmEndM) : null;
-   const geomCheck = rules.validateGeoJsonLineGeometry(rawGeom);
-   const geom = reference?.geom || (geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null);
-   const hasGeometry = Boolean(geom);
-   const bounds = hasGeometry ? rules.extractGeoJsonBounds(geom) : null;
-   const id = String(seg.id || `ROW-${sectionId}-${kmStartM ?? idx}-${idx}`);
    const colorTokenVar = side === 'left' ? '--hw-row-left-fg' : side === 'right' ? '--hw-row-right-fg' : '--hw-row-both-fg';
    return {
-    id,
-    sectionId,
-    section_id: sectionId,
-    routeCode,
-    route_code: routeCode,
-    sectionCode,
-    section_code: sectionCode,
-    sectionName,
-    section_name: sectionName,
+    ...identity,
     side,
     sideLabel: _hwSelSideLabel(side),
     colorTokenVar,
@@ -892,26 +879,7 @@ export function selectRowViewModel({
     legal_reference: legalReference || null,
     sourceStatus,
     note,
-    kmStartM,
-    km_start_m: kmStartM,
-    kmEndM,
-    km_end_m: kmEndM,
-    kmStartLabel: rules.formatKmPlusFromMetres(kmStartM),
-    kmEndLabel: rules.formatKmPlusFromMetres(kmEndM),
-    lengthM,
-    length_m: lengthM,
-    lengthKm: +(lengthM / 1000).toFixed(3),
-    geometry: geom,
-    referenceGeom: geom,
-    geometrySource: reference?.source ?? (hasGeometry ? 'segment' : null),
-    recordedGeometry: geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null,
-    hasGeometry,
-    bounds,
-    geometryRevision: Number(seg.geometryRevision ?? seg.geometry_revision) || 1,
-    sourceBatchId: seg.sourceBatchId ?? seg.source_batch_id ?? null,
-    sourceSystem: rules.normalizeHighwayCodeInput(seg.sourceSystem ?? seg.source_system) || 'manual',
-    isActive: (seg.isActive ?? seg.is_active ?? true) !== false,
-    isReadOnlySample: Boolean(seg.isReadOnlySample || (seg.sourceSystem ?? seg.source_system) === 'synthetic_phase2_sample')
+    ...position
    };
   })
   .filter(s => s.isActive);

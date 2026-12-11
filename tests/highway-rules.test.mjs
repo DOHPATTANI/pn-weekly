@@ -868,3 +868,23 @@ test('Roadnet drops marked legacy samples and their known dependents without los
     assert.deepEqual(state.rowSegments, [realSegment, otherScope]);
   }
 });
+
+test('pavement and right-of-way share registry identity and geometry without changing ledger fields', () => {
+ const geometry={type:'LineString', coordinates:[[101,6.7],[101.01,6.7]]};
+ const registryData={
+  routes:[{id:'r',route_code:'0042'}],
+  sections:[{id:'s',route_id:'r',section_code:'0201',section_name:'ช่วงทดสอบ',km_start_m:1000,km_end_m:1500}]
+ };
+ const segment={section_id:'s',kmStartM:'1+000',km_end_m:1500,side:'LEFT',geometry,surface_type:'AC',row_width_left_m:4,row_width_right_m:6};
+ const pavement=Selectors.selectPavementViewModel({registryData,pavementSegments:[segment]}).filteredSegments[0];
+ const row=Selectors.selectRowViewModel({registryData,rowSegments:[segment]}).filteredSegments[0];
+ for (const item of [pavement,row]) {
+  assert.deepEqual([item.routeCode,item.sectionCode,item.side,item.kmStartLabel,item.kmEndLabel,item.lengthM],['0042','0201','left','1+000','1+500',500]);
+  assert.deepEqual(item.geometry,geometry);
+  assert.equal(item.geometrySource,'segment');
+ }
+ assert.equal(pavement.id,'PAV-s-1000-0');
+ assert.equal(pavement.surfaceTone,'ac');
+ assert.equal(row.id,'ROW-s-1000-0');
+ assert.equal(row.totalRowWidthM,10);
+});
