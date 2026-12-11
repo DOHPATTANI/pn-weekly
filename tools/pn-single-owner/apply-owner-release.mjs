@@ -34,6 +34,23 @@ const pnSiteOwnerReleaseActive=()=>PN_SITE_OWNER_RELEASE_PROFILE!=='panel'&&pnSi
  const ownerHost=document.getElementById('pn-site-owner-release');
  const ownerLogin=document.getElementById('pn-site-owner-box');
  const ownerTrigger=document.getElementById('pn-site-owner-login');
+ const drawer=document.getElementById('app-sidebar');
+ const footer=drawer?.querySelector('.profile-footer');
+ const themeTrigger=document.getElementById('executiveTheme');
+ if(footer&&themeTrigger){
+  const themeHome=document.createComment('PN theme control home');
+  themeTrigger.before(themeHome);
+  const compactDrawer=matchMedia('(max-width:700px)');
+  const placeDrawerTheme=()=>{
+   if(compactDrawer.matches&&drawer.classList.contains('open')){
+    if(themeTrigger.parentElement!==footer)footer.querySelector('#pn-site-owner-login')?.after(themeTrigger);
+   }else if(themeHome.nextSibling!==themeTrigger)themeHome.after(themeTrigger);
+  };
+  compactDrawer.addEventListener('change',placeDrawerTheme);
+  new MutationObserver(placeDrawerTheme).observe(drawer,{attributes:true,attributeFilter:['class']});
+  placeDrawerTheme();
+ }
+
  if(ownerLogin&&ownerTrigger){
   ownerTrigger.addEventListener('click',()=>{if(!ownerLogin.open)ownerLogin.showModal();});
   ownerLogin.querySelector('[data-pn-owner-close]').addEventListener('click',()=>ownerLogin.close());
