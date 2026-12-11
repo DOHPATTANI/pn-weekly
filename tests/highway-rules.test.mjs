@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Rules from '../src/highway-rules.js';
+import { createPhase1SyntheticFixtures } from './fixtures/roadnet-synthetic.mjs';
 import * as Selectors from '../src/highway-selectors.js';
 import { selectCatalogReferenceMetrics } from '../src/dashboard-selectors.js';
 import { DOH_ROAD_TYPES } from '../src/data-rules.js';
@@ -202,7 +204,7 @@ test('validateControlSectionInput validates route linkage, KM constraints, direc
 });
 
 test('createPhase1SyntheticFixtures provides Pattani read-only sample with 0043/0302 and missing-geometry fallback sample', () => {
- const fixtures = Rules.createPhase1SyntheticFixtures();
+ const fixtures = createPhase1SyntheticFixtures();
  assert(fixtures.routes.length >= 3);
  assert(fixtures.sections.length >= 3);
  assert(fixtures.routes.every(r => r.sourceSystem === 'synthetic_phase1_sample'));
@@ -221,11 +223,11 @@ test('createPhase1SyntheticFixtures provides Pattani read-only sample with 0043/
 
  // Must return fresh copy on every call
  s0302.sectionName = 'mutated';
- assert.equal(Rules.createPhase1SyntheticFixtures().sections.find(s => s.sectionCode === '0302').sectionName, 'มะพร้าวต้นเดียว–ปูยุดบารู');
+ assert.equal(createPhase1SyntheticFixtures().sections.find(s => s.sectionCode === '0302').sectionName, 'มะพร้าวต้นเดียว–ปูยุดบารู');
 });
 
 test('selectHighwayWorkspaceViewModel supports search, province/KM/status filters, missing-geometry fallback, and immutability', () => {
- const fixtures = Rules.createPhase1SyntheticFixtures();
+ const fixtures = createPhase1SyntheticFixtures();
  const registryData = {
   routes: [
    ...fixtures.routes,
@@ -332,7 +334,7 @@ test('selectHighwayWorkspaceViewModel supports search, province/KM/status filter
 });
 
 test('Phase 3 suggestControlSectionsForSegment matches 43/0043 + 0302/302 without mutating inputs', () => {
- const fixtures = Rules.createPhase1SyntheticFixtures();
+ const fixtures = createPhase1SyntheticFixtures();
  const routesSnap = structuredClone(fixtures.routes);
  const sectionsSnap = structuredClone(fixtures.sections);
 
@@ -442,7 +444,7 @@ test('Phase 3 suggestControlSectionsForSegment returns ambiguous on multi-sectio
 });
 
 test('Phase 3 suggestControlSectionsForSegment emits non-blocking km_outside_section and km_reversed_or_invalid warnings', () => {
- const fixtures = Rules.createPhase1SyntheticFixtures();
+ const fixtures = createPhase1SyntheticFixtures();
 
  // Exceeds section end 98+427 -> km_outside_section warning, still exact match
  const overEnd = Rules.suggestControlSectionsForSegment(
@@ -496,7 +498,7 @@ test('Phase 3 suggestControlSectionsForSegment emits non-blocking km_outside_sec
 });
 
 test('Phase 3 computeReversibleSectionLink and unlinkReversibleSection preserve original segment text fields cleanly', () => {
- const fixtures = Rules.createPhase1SyntheticFixtures();
+ const fixtures = createPhase1SyntheticFixtures();
  const route = fixtures.routes[0];
  const section = fixtures.sections[0];
  const original = {
@@ -545,7 +547,7 @@ test('Phase 3 computeReversibleSectionLink and unlinkReversibleSection preserve 
 });
 
 test('Phase 3 formatSegmentLinkSummary and selectAssetHighwayContext produce read-only summaries without mutation', () => {
- const fixtures = Rules.createPhase1SyntheticFixtures();
+ const fixtures = createPhase1SyntheticFixtures();
  const route = fixtures.routes[0];
  const section = fixtures.sections[0];
 
@@ -784,3 +786,28 @@ test('selectCatalogReferenceMetrics counts active sections from registryData and
 });
 
 
+
+test('configured Roadnet read paths do not include or fall back to synthetic records', async () => {
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ assert.doesNotMatch(app,/HWY-(?:R|S|PAV|ROW)-SAMPLE-|createPhase[12]Synthetic(?:Fixtures|Segments)/);
+ const src=readFileSync(new URL('../src/operations.js',import.meta.url),'utf8');
+ const a=src.indexOf('function ensureHighwayRegistrySeed(');
+ const b=src.indexOf('/** Render highways',a);
+ assert(a>=0&&b>a);
+ for(const readOnly of [false,true]) for(const [online,configured,answer,expected] of [
+  [true,true,'ok','real'],[true,true,'empty','empty'],[true,true,'bad','error'],
+  [true,true,'throw','error'],[false,true,'ok','error'],[true,false,'ok','error'],
+ ]){
+  let calls=0;
+  const state={importState:{}};
+  const load=new Function('highwayState','navigator','cloud','view','render','PN_ROADNET_READ_ONLY',
+   'let highwayLoadToken=0,highwayLoadPromise=null;'+src.slice(a,b)+';return loadHighwayRegistry;')(
+   state,{onLine:online},{config:()=>configured,
+    async loadHighwayRegistryCloud(){calls++;if(answer==='throw')throw Error('offline');return answer==='ok'?{routes:[{id:'real'}],sections:[]}:answer==='empty'?{routes:[],sections:[]}:null;},
+    async loadHighwaySegmentsCloud(){return {segments:[]};}},
+   'elsewhere',()=>{},readOnly);
+  await load();
+  assert.equal(state.error?'error':state.registryData.routes.length?'real':'empty',expected);
+  assert.equal(calls,online&&configured?1:0);
+ }
+});
