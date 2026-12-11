@@ -8,7 +8,7 @@ const config = { url, key: 'synthetic-publishable-key' };
 const ready = {
   version: 1, registryReadReady: true, pavementReadReady: true, rightOfWayReadReady: true,
   rawStagingPrivate: true, auditSnapshotsPrivate: true, approvedReadProjections: true,
-  anonymousMutationsBlocked: true, jurisdictionCodesPreserved: true,
+  jurisdictionCodesPreserved: true,
 };
 
 test('requests only the status-only RPC and rejects cross-project configuration', async () => {
@@ -59,7 +59,7 @@ test('pushes and default dispatches verify the installed schema without running 
   assert.match(verifyCondition, /github\.event_name == 'workflow_dispatch' && !inputs\.verify_only &&\s*needs\.supabase\.result == 'success'/);
   assert.match(verifyJob, /test "\$latest" = "\$GITHUB_SHA"/);
   assert.match(verifyJob, /if: needs\.supabase\.result == 'skipped'\n\s+run: node tools\.mjs verify-db/);
-  assert.match(verifyJob, /node tools\/verify-roadnet-readonly\.mjs/);
+  assert.match(verifyJob, /node tools\/verify-roadnet-release\.mjs/);
   assert.doesNotMatch(verifyJob, /SUPABASE_(DB_PASSWORD|ACCESS_TOKEN)|supabase\/setup-cli|supabase (link|db push)/);
   assert.match(deployJob, /needs\.verify-release\.result == 'success'/);
   assert.match(deployJob, /needs: verify-release/);

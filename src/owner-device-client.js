@@ -1,4 +1,4 @@
-const PN_OWNER_DEVICE_ENABLED=true; // Release the matching, separately verified SQL and Edge first.
+const PN_OWNER_DEVICE_ENABLED=false; // Release the matching, separately verified SQL and Edge first.
 const PN_DEVICE_PROJECT='iiuearxdsbilcpsfzhyp';
 let pnDeviceSession=null,pnDeviceAttempt=null,pnDeviceRestored=false;
 function pnDeviceToken(){return pnDeviceSession?.until>Date.now()?pnDeviceSession.token:'';}

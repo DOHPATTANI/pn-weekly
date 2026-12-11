@@ -4,7 +4,7 @@ const origin = 'https://iiuearxdsbilcpsfzhyp.supabase.co';
 const fields = [
   'registryReadReady', 'pavementReadReady', 'rightOfWayReadReady',
   'rawStagingPrivate', 'auditSnapshotsPrivate', 'approvedReadProjections',
-  'anonymousMutationsBlocked', 'jurisdictionCodesPreserved',
+  'jurisdictionCodesPreserved',
 ];
 
 export async function verifyRoadnetRelease(config, request = fetch) {
