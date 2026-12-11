@@ -171,3 +171,20 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   min-block-size:44px;
  }
 }
+
+/* The approved phone layout wraps the six status cards in one inset panel. */
+@media screen and (max-width:767px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-summary{
+  box-sizing:border-box;inline-size:100%;min-inline-size:0;
+  min-block-size:0!important;padding:10px!important;
+  border:1px solid var(--border)!important;border-radius:16px!important;
+  background:var(--bg-elevated);
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-summary .weekly-bento-grid{
+  box-sizing:border-box;margin:0!important;padding:0!important;
+  min-block-size:0!important;gap:8px!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-summary .weekly-bento-card{
+  border-radius:12px!important;
+ }
+}

@@ -8420,6 +8420,40 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   min-height:52px!important;min-block-size:52px!important;
  }
 }
+
+/* Style the real owner panel with the same scoped surface and controls, without changing sign-in. */
+@media screen{
+ html body.highways-shell #pn-site-owner-box{
+  box-sizing:border-box;max-inline-size:calc(100% - 24px);min-inline-size:0;
+  margin-inline:12px;padding:8px 12px;
+  color:var(--text-primary);background:var(--bg-elevated)!important;
+  border:1px solid var(--border);border-radius:16px;
+ }
+ html body.highways-shell #pn-site-owner-box>summary{
+  color:var(--text-primary);min-block-size:32px;padding-block:5px;cursor:pointer;
+ }
+ html body.highways-shell #pn-site-owner-box form:not([hidden]){
+  display:flex;align-items:end;flex-wrap:wrap;gap:6px 10px;
+ }
+ html body.highways-shell #pn-site-owner-box form label{
+  display:grid;flex:1 1 12rem;min-inline-size:0;gap:4px;color:var(--text-secondary);
+ }
+ html body.highways-shell #pn-site-owner-box :is(input,button){
+  box-sizing:border-box;max-inline-size:100%;min-inline-size:0;
+  min-block-size:40px;padding:4px 10px;border-radius:12px;
+  color:var(--text-primary);background:var(--bg-input,var(--bg-elevated));border:1px solid var(--border-control);
+ }
+ html body.highways-shell #pn-site-owner-box form input{
+  inline-size:100%;font-size:16px;
+ }
+ html body.highways-shell #pn-site-owner-box button:not([disabled]):hover{
+  border-color:var(--primary);color:var(--primary);
+ }
+ html body.highways-shell #pn-site-owner-box [role="status"]:empty{display:none}
+}
+@media screen and (pointer:coarse){
+ html body.highways-shell #pn-site-owner-box :is(input,button,summary){min-block-size:44px}
+}
 /* Filter pattern confirmed in PN Weekly preview. Scope: dashboard, weekly and contract register. */
 @media screen {
  #app.highways-ui[data-screen="dashboard"] .pn-contract-controls > #category-filter {display:none!important}
@@ -8862,6 +8896,23 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  html body.highways-shell #app.highways-ui[data-screen="weekly"] #dashboard-tools-panel .pn-weekly-unconfirmed-facet{
   grid-column:1/-1;
   min-block-size:44px;
+ }
+}
+
+/* The approved phone layout wraps the six status cards in one inset panel. */
+@media screen and (max-width:767px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-summary{
+  box-sizing:border-box;inline-size:100%;min-inline-size:0;
+  min-block-size:0!important;padding:10px!important;
+  border:1px solid var(--border)!important;border-radius:16px!important;
+  background:var(--bg-elevated);
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-summary .weekly-bento-grid{
+  box-sizing:border-box;margin:0!important;padding:0!important;
+  min-block-size:0!important;gap:8px!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-summary .weekly-bento-card{
+  border-radius:12px!important;
  }
 }
 /* PN Weekly filter layout across previews; existing controls and handlers are retained. */
