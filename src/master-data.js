@@ -30,6 +30,27 @@ export function catalogUI(api){
 // Shared selection, file formatting and review semantics.
 export function selectedIds(model,ids){return ids.filter(id=>model?.mode==='only'?model.ids.includes(id):!model?.excluded?.includes(id));}
 export function selectOne(model,id,checked){model||={mode:'all',excluded:[]};if(model.mode==='only'){model.ids=[...new Set(checked?[...model.ids,id]:model.ids.filter(x=>x!==id))];}else model.excluded=checked?(model.excluded||[]).filter(x=>x!==id):[...new Set([...(model.excluded||[]),id])];return model;}
+
+/** Render the shared selection toolbar controls in their existing tab order. */
+export function renderTableSelectionControls(key,{reportLocked=false}={}){
+ const button=(action,label,tone='')=>`<button type="button" class="btn${tone?' '+tone:''}" data-selection-${action}>${label}</button>`;
+ const weekly=key.startsWith('weekly:');
+ const manage=button('mode','จัดการ');
+ const controls=['<span role="status"></span>'];
+ if(!weekly)controls.push(manage);
+ controls.push('<label class="select-all-label"><input type="checkbox" data-select-all aria-label="เลือกทั้งหมดทุกหน้าตามตัวกรอง"> เลือกทั้งหมด</label>',
+  button('export','ส่งออกที่เลือก'));
+ if(key.startsWith('registry:')||(key.startsWith('catalog:')&&key!=='catalog:roadSections')||key==='quality'){
+  controls.push(button('review','ยืนยันตรวจแล้ว'));
+ }
+ if(/^(reports:|registry:|expired:|catalog:)/.test(key))controls.push(button('delete','ลบที่เลือก','danger'));
+ if(weekly){
+  controls.push(button('edit','แก้ไขรายการที่เลือก'));
+  if(!reportLocked)controls.push(button('confirm','ยืนยันที่เลือก'));
+  controls.push(manage);
+ }
+ return controls.join('');
+}
 export function fileDate(value){if(!value)return '';const iso=parseG3Date(value);return iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4);}
 export function fileDates(value,read=false,key=''){const dateKeys=new Set(['start','end','reference','signedAt','originalEnd','sourceEnd','sourceExtendedEnd','deliveryDate','acceptanceDate','finalPaymentDate','paymentDate','approvedAt','effectiveFrom','acquisitionDate']);if(typeof value==='string'){if(!dateKeys.has(key))return value;if(read&&/^\d{2}\/\d{2}\/\d{4}$/.test(value))return parseG3Date(value);if(!read&&/^\d{4}-\d{2}-\d{2}$/.test(value))return fileDate(value);return value;}if(Array.isArray(value))return value.map(x=>fileDates(x,read,key));if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,fileDates(v,read,k)]));return value;}
 export function changeFingerprint(record){return canonicalData(Object.fromEntries(Object.entries(record||{}).filter(([k])=>!['updatedAt','reviewedAt','review','dataChange','sourceSheet','sourceRow','sourceEnd'].includes(k))));}
