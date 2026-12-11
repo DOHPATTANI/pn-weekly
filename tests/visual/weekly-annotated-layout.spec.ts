@@ -687,3 +687,30 @@ test('table color regressions meet the normal-text contrast target', async ({pag
   for(const ratio of measured)expect(ratio).toBeGreaterThanOrEqual(4.5);
  }
 });
+
+test('phone funding picker and notifications have independent hit areas', async ({page}, info) => {
+ test.skip(info.project.name !== 'mobile-390', 'phone width matrix');
+ await page.addInitScript(()=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode:'dark',fontSize:16,motion:false})));
+ await page.route('**/*', async route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return route.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return route.fulfill({json:workspace});
+  return route.abort();
+ });
+ await page.goto('/weekly');
+ const funding=page.locator('#funding-select');
+ const bell=page.locator('#notifications');
+ await expect(funding).toBeVisible();
+ for(const width of [320,360,390,412,430]){
+  await page.setViewportSize({width,height:820});
+  const hit=await funding.evaluate(select=>{
+   const r=select.getBoundingClientRect(), n=document.querySelector('#notifications')!.getBoundingClientRect();
+   const node=document.elementFromPoint(r.right-2,(r.top+r.bottom)/2);
+   return {gap:n.left-r.right, same:node?.closest('label')===select.closest('label'), targetedBell:node?.closest('#notifications')!==null};
+  });
+  expect(hit.gap,`phone ${width}px`).toBeGreaterThanOrEqual(3);
+  expect(hit.same).toBe(true);
+  expect(hit.targetedBell).toBe(false);
+  await expect(bell).toBeVisible();
+ }
+});

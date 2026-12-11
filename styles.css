@@ -8546,6 +8546,35 @@ html body.highways-shell #pn-site-owner-login:focus-visible,html body.highways-s
   color:var(--text-primary)!important;
  }
 }
+
+/* v56 mobile drawer and scope: preserve each control's independent hit area. */
+@media screen and (max-width:600px){
+ html body.highways-shell header#executiveHeader.executive-header{--pn-hero-copy-end:51px}
+ html body.highways-shell #executiveHeader #notifications{
+  right:calc(var(--pn-hero-inset) - 7px)!important;
+ }
+}
+@media screen and (max-width:700px){
+ html body.highways-shell #app-sidebar.sidebar{overflow:clip!important}
+ html body.highways-shell #app-sidebar .sidebar-top-brand{min-inline-size:0;max-inline-size:100%}
+ html body.highways-shell #app-sidebar .sidebar-top-brand #agency-name{display:none!important}
+ html body.highways-shell #app-sidebar .profile-footer{
+  display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:4px 8px;
+  padding-bottom:max(12px,env(safe-area-inset-bottom));
+ }
+ html body.highways-shell #app-sidebar .profile-footer #sidebar-profile-btn{grid-column:1/-1;min-inline-size:0}
+ html body.highways-shell #app-sidebar .profile-footer #pn-site-owner-login{
+  width:100%;max-inline-size:100%;justify-content:flex-start;padding-inline:6px;
+  border:0!important;background:transparent!important;color:var(--text-sidebar)!important;box-shadow:none!important;
+ }
+ html body.highways-shell #app-sidebar .profile-footer #pn-site-owner-login:hover{background:var(--bg-sidebar-hover)!important}
+ html body.highways-shell #app-sidebar .profile-footer #executiveTheme{
+  position:static!important;inset:auto!important;z-index:auto!important;margin:0!important;
+  width:44px!important;height:44px!important;display:grid!important;place-items:center;
+  background:var(--bg-elevated)!important;color:var(--text-primary)!important;
+  border:1px solid var(--border-control,var(--border));border-radius:10px!important;
+ }
+}
 /* Filter pattern confirmed in PN Weekly preview. Scope: dashboard, weekly and contract register. */
 @media screen {
  #app.highways-ui[data-screen="dashboard"] .pn-contract-controls > #category-filter {display:none!important}
