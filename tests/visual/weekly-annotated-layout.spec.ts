@@ -745,3 +745,53 @@ test('mobile search and weekly toolbar match compact density without shrinking t
  await expect(details).toBeVisible();
  expect(await height(details)).toBeGreaterThanOrEqual(44);
 });
+
+test('Escape restores focus from weekly tools and read-only project details', async ({page},info) => {
+ await page.setViewportSize({width:info.project.name==='mobile-390'?390:1080,height:820});
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return route.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return route.fulfill({json:workspace});
+  return route.abort();
+ });
+ await page.goto('/weekly');
+ const menu=page.locator('.operational-dock details.operational-more');
+ const trigger=menu.locator('summary');
+ await trigger.click();
+ await expect(menu).toHaveAttribute('open','');
+ await trigger.press('Escape');
+ await expect(menu).not.toHaveAttribute('open','');
+ await expect(trigger).toBeFocused();
+ if(info.project.name==='mobile-390'){
+  await page.locator('#report-select').selectOption('qa-archived');
+  const opener=page.locator('.pn-archived-card .pn-archived-open').first();
+  await opener.click();
+  await expect(page.locator('#modal[open] .row-detail')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modal')).not.toBeVisible();
+  await expect(opener).toBeFocused();
+ }
+ await page.goto('/projects');
+ const entry=page.locator('.registry-table [data-registry-view]').filter({visible:true}).first();
+ await entry.click();
+ await expect(page.locator('#modal[open] .contract-dossier')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#modal')).not.toBeVisible();
+ await expect(entry).toBeFocused();
+});
+
+test('Escape closes the archived report preview and returns to its row', async ({page}) => {
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return route.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return route.fulfill({json:workspace});
+  return route.abort();
+ });
+ await page.goto('/reports');
+ const open=page.locator('[data-preview-archive-report]').filter({visible:true}).first();
+ await open.click();
+ await expect(page.locator('#modal[open] .report-preview--document')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#modal')).not.toBeVisible();
+ await expect(open).toBeFocused();
+});

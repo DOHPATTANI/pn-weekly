@@ -10374,11 +10374,13 @@ let outbox=await readOutbox(),syncing=false,syncError='',outboxConflict=null;
 async function saveLocalJob(before,next,delta,action,source,edit,kind='mutation',extra={}){const job={id:uid(),at:new Date().toISOString(),kind,base:deltaBase(before,delta),delta,action,source,edit,scope:{funding,year},...extra};const jobs=[...outbox,job];await writeOfflineBundle(next,jobs,outbox);outbox=jobs;return job;}
 async function logActivity(action,changes=[],details={}){try{changes=changes.filter(c=>!c.path.split(' / ').includes('dataChange')&&c.path.split(' / ').at(-1)!=='fingerprint');const event={id:uid(),at:new Date().toISOString(),action,changes,details};const job={id:event.id,kind:'activity',event},previous=outbox;outbox=[...outbox,job];await writeOfflineBundle(state,outbox,previous);updateSaveStatus();if(navigator.onLine&&!syncing)void flushOutbox();}catch(e){syncError='เก็บประวัติรอส่งบนเครื่องไม่สำเร็จ: '+e.message;updateSaveStatus();}}
 async function flushOutbox(){if(syncing||!navigator.onLine||!outbox.length)return;syncing=true;syncError='';outboxConflict=null;updateSaveStatus();try{let remote;while(outbox.length){const job=outbox[0];if(job.kind==='activity'){const recorded=await cloud.activityCloud(job.event);if(Array.isArray(state.importHistory)&&recorded.changes&&!state.importHistory.some(r=>r.id===recorded.id))state.importHistory=[recorded,...state.importHistory];const previous=outbox;outbox=outbox.slice(1);await writeOfflineBundle(state,outbox,previous);continue;}if(!remote){remote=await (job.source?.format==='JSON'?cloud.loadFullCloud():cloud.loadActiveCloud());normalizeState(remote);}const rebased=rebaseOfflineDelta(job.base,remote,job.delta),conflicts=rebased.conflicts;if(job.edit&&!job.lifecycleConfirmed&&remote.reports.find(r=>r.id===job.edit.reportId)?.locked){const old=job.base.reports?.find(r=>r.id===job.edit.reportId)?.entries?.[job.edit.id]||{},local=job.delta.collections.reports?.upsert?.find(r=>r.id===job.edit.reportId)?.entries?.[job.edit.id]||{},patch=Object.fromEntries(['plan','weekly','actual','note','payment','paymentDate','deliveryDate','acceptanceDate'].filter(k=>canonicalData(old[k])!==canonicalData(local[k])).map(k=>[k,local[k]]));if(Object.keys(patch).length){job.amendOnReview={reportId:job.edit.reportId,patch:{[job.edit.id]:patch}};conflicts.push('รายงานถูกปิดแล้ว ต้องยืนยันแก้ไขย้อนหลัง');}}if(conflicts.length){outboxConflict={job,remote,rebased};syncError='ข้อมูลขัดแย้ง '+conflicts.length+' ช่อง — โปรดตรวจงานรอส่ง';break;}const target=applyDeltaToState(remote,rebased.changes),delta=workspaceChanges(remote,target);let receipt;if(!Object.keys(delta.collections).length&&!Object.keys(delta.values).length){receipt={revision:remote.revision};}else if(job.kind==='amendment'){const same=Object.entries(job.patch).every(([id,patch])=>Object.entries(patch).every(([k,v])=>canonicalData(remote.reports.find(r=>r.id===job.reportId)?.entries?.[id]?.[k])===canonicalData(v)));receipt=same?{revision:remote.revision}:await cloud.amendCloud(job.reportId,job.patch,remote.revision);remote=await cloud.loadActiveCloud();}else if(job.source){receipt=job.source.format==='JSON'?await cloud.importCloud(target,remote.revision,job.source):await cloud.importChangesCloud(delta,remote.revision,job.source);}else if(job.edit){const {reportId,id}=job.edit,rest={...delta,collections:{...delta.collections}};delete rest.collections.reports;receipt=await cloud.saveEntryCloud(reportId,id,target.reports.find(r=>r.id===reportId).entries[id],rest,remote.revision,job.action);}else receipt=await cloud.patchCloud(delta,remote.revision,job.action);if(job.kind!=='amendment')remote={...target,revision:receipt.revision};if(!job.source)await cloud.activityCloud({id:job.id,at:job.at,action:job.action,changes:importChanges(job.base,deltaBase(job.kind==='amendment'?remote:target,job.delta)),details:{offline:true}});const previous=outbox;outbox=outbox.slice(1);await writeOfflineBundle(state,outbox,previous);}if(!outbox.length&&remote){state=await cloud.loadCloud({funding,year,reportId:selected});normalizeState(state);selected=state.loadedScope?.reportId||selected;cloudMode=true;lastSavedAt=new Date();await cacheWorkspace(state);render();}else if(!outbox.length)cloudMode=true;}catch(e){syncError=e.message;}finally{syncing=false;updateSaveStatus();}}
-/** @param {Event} event Native dialog cancellation. Only the idle connection panel opts in. @returns {void} */
+/** @param {Event} event Dismiss read-only dialogs without discarding form edits. @returns {void} */
 function handleOperationalModalCancel(event){
  event.preventDefault();
  const dialog=event.currentTarget;
- if(dialog.querySelector('[data-outbox-panel]')&&!dialog.querySelector('button[aria-busy="true"]')){
+ if(dialog.querySelector('form,button[aria-busy="true"]'))return;
+ const closeOnEscape=dialog.querySelector('[data-outbox-panel],.pn-weekly-detail-actions,.report-preview--document,.dialog-body > .contract-dossier');
+ if(closeOnEscape){
   // Use the same close button so native dialog focus restoration is retained.
   dialog.querySelector('[data-close]')?.click();
  }
@@ -12719,6 +12721,13 @@ function mountOperationalDock(){
    operationalMenuState.set(menuView,false);
   }
  },{capture:true});
+ secondary.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.defaultPrevented||!secondary.open||$('#modal').open)return;
+  event.preventDefault();
+  secondary.open=false;
+  operationalMenuState.set(menuView,false);
+  secondary.querySelector('summary').focus();
+ });
  if(secondary.lastElementChild.children.length)dock.append(secondary);
  if(view==='highways'){
   const owner=app.querySelector('[data-hw-owner-csv-slot]'),action=owner?.querySelector('[data-pn-owner-csv]');
@@ -12944,7 +12953,15 @@ async function previewArchiveReport(id){
  if(request!==archivePreviewRequest||view!=='reports'||year!==archiveYear||funding!==archiveFunding)return;
  const loaded=state.reports.find(r=>r.id===id&&!r._unloaded);
  if(!loaded)throw Error('ยังโหลดรายงานฉบับนี้ไม่ครบ กรุณาลองใหม่');
- return preview(false,{archiveSnapshot:loaded});
+ await preview(false,{archiveSnapshot:loaded});
+ const dialog=$('#modal');
+ if(dialog.open&&dialog.querySelector('.report-preview--document')){
+  dialog.addEventListener('close',()=>{
+   if(view!=='reports'||archiveYear!==year||archiveFunding!==funding)return;
+   const opener=$$('[data-preview-archive-report]').find(button=>button.dataset.previewArchiveReport===id&&button.getClientRects().length&&!button.disabled);
+   opener?.focus({preventScroll:true});
+  },{once:true});
+ }
 }
 /** Open the official report preview; weekly selection applies only outside the archive. */
 async function preview(editLayout=false,{archiveSnapshot=null}={}){
