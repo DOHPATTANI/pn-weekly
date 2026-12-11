@@ -18,7 +18,7 @@ export async function exportImages(s,r,year,{collect=false}={}){
  let y=y0+headerH;for(const item of pages[page]){item.values.forEach((v,i)=>box(i,i+1,y,item.height,v,{color:item.tone,leftAlign:i===1}));y+=item.height;}
  if(page===pages.length-1){y+=28;const w=760,h=45;ctx.fillStyle='#fff900';ctx.fillRect(x0,y,w,h);ctx.strokeRect(x0,y,w,h);ctx.font='bold 30px "TH SarabunPSK"';ctx.fillStyle='#222';ctx.textAlign='center';ctx.fillText('สรุปความก้าวหน้างาน '+cfg.organization,x0+w/2,y+30);for(const [label,n,color]of summaryRows(rows)){y+=h;ctx.fillStyle='#f4f4f4';ctx.fillRect(x0,y,w,h);ctx.strokeRect(x0,y,w,h);ctx.beginPath();ctx.moveTo(x0+610,y);ctx.lineTo(x0+610,y+h);ctx.stroke();ctx.fillStyle={paid:'#e22222',pay:'#1684bd',deliver:'#279a69'}[color]||'#222';ctx.font='30px "TH SarabunPSK"';ctx.fillText(label,x0+305,y+30);ctx.fillText(n,x0+685,y+30);}}
  ctx.font='18px "TH SarabunPSK"';ctx.fillStyle='#666';ctx.textAlign='right';ctx.fillText(`หน้า ${page+1} / ${pages.length}`,total+75,2020);
- const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.96));if(!blob)throw Error('สร้างภาพไม่สำเร็จ');if(collect)images.push(blob);else download(blob,`PN-weekly-${year}-${s.activeFunding||r.funding||'DOH'}-${r.end}-${page+1}.jpg`,'image/jpeg');
+ const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.96));if(!blob)throw Error('สร้างภาพไม่สำเร็จ');if(collect)images.push(blob);else download(blob,weeklyImageFilename(r,page+1,pages.length),'image/jpeg',{timestamp:false});
  }return collect?images:pages.length;
 }
 
