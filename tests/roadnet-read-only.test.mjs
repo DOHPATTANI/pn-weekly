@@ -84,7 +84,21 @@ test('read-only registry shows unavailable controls without binding any write ac
   assert.deepEqual(exportTargets, tab === 'routes' ? ['registry-csv'] : tab === 'pavement' ? ['pavement-csv'] : tab === 'row' ? ['row-csv'] : []);
   assert.doesNotMatch(html, /data-hw-action="stage-import"/);
  }
- assert.match(src, /function ensureHighwayRegistrySeed\(forceSynthetic=false\)\{\n if\(PN_ROADNET_READ_ONLY\)/);
+ // Verify the seed by behavior; the old source regex expected the removed fallback flag.
+ const start=src.indexOf('function ensureHighwayRegistrySeed()');
+ const end=src.indexOf('async function loadHighwayPhase2Cloud()',start);
+ assert.ok(start>=0&&end>start);
+ const sanitize=new Function('highwayState',src.slice(start,end)+'\nensureHighwayRegistrySeed();');
+ const synthetic={registryData:{routes:[{id:'fixture-only'}],sections:[]},
+  pavementSegments:[{id:'fixture-only'}],rowSegments:[{id:'fixture-only'}],isSyntheticFallback:true};
+ sanitize(synthetic);
+ assert.deepEqual(synthetic,{registryData:{routes:[],sections:[],audit:[]},
+  pavementSegments:[],rowSegments:[],isSyntheticFallback:false});
+ const canonical={registryData:{routes:[{id:'canonical'}],sections:[]},
+  pavementSegments:[{id:'canonical-pavement'}],rowSegments:[{id:'canonical-row'}],isSyntheticFallback:false};
+ const snapshot=structuredClone(canonical);
+ sanitize(canonical);
+ assert.deepEqual(canonical,snapshot);
 });
 
 test('Roadnet binds without read-only import controls and preserves both normal buttons', () => {

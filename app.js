@@ -2913,157 +2913,6 @@ export function validateControlSectionInput(input, existingRoutes = [], existing
  };
 }
 
-/** Create fresh non-production Phase 1 synthetic & read-only sample dataset for Pattani.
- * Marked with sourceSystem: 'synthetic_phase1_sample'. Always returns a fresh copy.
- * @returns {{routes:Array<object>, sections:Array<object>, audit:Array<object>}} Sample registry payload.
- */
-export function createPhase1SyntheticFixtures() {
- const sourceSystem = 'synthetic_phase1_sample';
- const routes = [
-  {
-   id: 'HWY-R-SAMPLE-0043',
-   networkOwnerCode: 'DOH',
-   routeCode: '0043',
-   officialName: 'ทางหลวงแผ่นดินหมายเลข 43 (สายหาดใหญ่ – ปัตตานี ตัวอย่าง Phase 1)',
-   highwayClass: 'ทางหลวงแผ่นดิน',
-   aliases: ['ทล.43', '43'],
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-R-SAMPLE-0042',
-   networkOwnerCode: 'DOH',
-   routeCode: '0042',
-   officialName: 'ทางหลวงแผ่นดินหมายเลข 42 (สายคลองแงะ – ปัตตานี – นราธิวาส ตัวอย่าง)',
-   highwayClass: 'ทางหลวงแผ่นดิน',
-   aliases: ['ทล.42', '42'],
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-R-SAMPLE-0410',
-   networkOwnerCode: 'DOH',
-   routeCode: '0410',
-   officialName: 'ทางหลวงแผ่นดินหมายเลข 410 (สายปัตตานี – ยะลา ตัวอย่าง)',
-   highwayClass: 'ทางหลวงแผ่นดิน',
-   aliases: ['ทล.410', '410'],
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  }
- ];
-
- const sections = [
-  {
-   id: 'HWY-S-SAMPLE-0043-0302',
-   routeId: 'HWY-R-SAMPLE-0043',
-   sectionCode: '0302',
-   sectionName: 'มะพร้าวต้นเดียว–ปูยุดบารู',
-   originName: 'มะพร้าวต้นเดียว',
-   destinationName: 'ปูยุดบารู',
-   kmStartM: 94952,
-   kmEndM: 98427,
-   bureauCode: 'สทล.18',
-   districtCode: 'ขท.ปัตตานี',
-   subdistrictCode: 'มท.หนองจิก',
-   provinceName: 'ปัตตานี',
-   amphoeName: 'หนองจิก–เมืองปัตตานี',
-   tambonName: 'ลิปะสะโง–ปูยุด',
-   referenceGeom: {
-    type: 'LineString',
-    coordinates: [
-     [101.1824, 6.8421],
-     [101.1965, 6.8468],
-     [101.2112, 6.8519]
-    ]
-   },
-   kmDirectionStatus: 'ascending',
-   geometryRevision: 1,
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-S-SAMPLE-0042-0100',
-   routeId: 'HWY-R-SAMPLE-0042',
-   sectionCode: '0100',
-   sectionName: 'แยกดอนรัก–ยะหริ่ง (ตัวอย่างสังเคราะห์)',
-   originName: 'แยกดอนรัก',
-   destinationName: 'ยะหริ่ง',
-   kmStartM: 0,
-   kmEndM: 4500,
-   bureauCode: 'สทล.18',
-   districtCode: 'ขท.ปัตตานี',
-   subdistrictCode: 'มท.เมืองปัตตานี',
-   provinceName: 'ปัตตานี',
-   amphoeName: 'เมืองปัตตานี',
-   tambonName: 'บานา',
-   referenceGeom: {
-    type: 'LineString',
-    coordinates: [
-     [101.2508, 6.8691],
-     [101.2695, 6.8645],
-     [101.2892, 6.8602]
-    ]
-   },
-   kmDirectionStatus: 'ascending',
-   geometryRevision: 1,
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-S-SAMPLE-0410-0101',
-   routeId: 'HWY-R-SAMPLE-0410',
-   sectionCode: '0101',
-   sectionName: 'ปัตตานี–ยะรัง (ตัวอย่างไม่มีแนวเส้น GeoJSON)',
-   originName: 'ปัตตานี',
-   destinationName: 'ยะรัง',
-   kmStartM: 1000,
-   kmEndM: 6250,
-   bureauCode: 'สทล.18',
-   districtCode: 'ขท.ปัตตานี',
-   subdistrictCode: 'มท.ยะรัง',
-   provinceName: 'ปัตตานี',
-   amphoeName: 'ยะรัง',
-   tambonName: 'ยะรัง',
-   referenceGeom: null,
-   kmDirectionStatus: 'unconfirmed',
-   geometryRevision: 1,
-   isActive: true,
-   sourceSystem,
-   sourceDatasetVersion: 'phase1-sample-2026',
-   isReadOnlySample: true
-  }
- ];
-
- const audit = [
-  {
-   id: 'SAMPLE-AUDIT-1',
-   entityKind: 'section',
-   entityId: 'HWY-S-SAMPLE-0043-0302',
-   action: 'sample_fixture_loaded',
-   changedAt: '2026-12-01T00:00:00Z',
-   afterDoc: {
-    routeCode: '0043',
-    sectionCode: '0302',
-    sectionName: 'มะพร้าวต้นเดียว–ปูยุดบารู',
-    kmStartM: 94952,
-    kmEndM: 98427,
-    sourceSystem
-   }
-  }
- ];
-
- return { routes, sections, audit };
-}
 
 export const HIGHWAY_SEGMENT_LINK_FIELDS = Object.freeze([
  'highwaySectionId',
@@ -3336,7 +3185,6 @@ globalThis.__PN_HIGHWAY_RULES__ = Object.freeze({
  validateGeoJsonLineGeometry,
  extractGeoJsonBounds,
  validateControlSectionInput,
- createPhase1SyntheticFixtures,
  HIGHWAY_SEGMENT_LINK_FIELDS,
  suggestControlSectionsForSegment,
  computeReversibleSectionLink,
@@ -5582,206 +5430,6 @@ export function classifySurfaceTone(surfaceType) {
  return { tone: 'other', label: raw, tokenVar: '--hw-surf-other-fg', fallbackHex: '#047857' };
 }
 
-/** Create fresh non-production Phase 2 synthetic & read-only pavement and ROW segments for Pattani.
- * Linked to Phase 1 synthetic sections and marked sourceSystem: 'synthetic_phase2_sample'.
- * Never written to live database.
- * @returns {{ pavement: Array<object>, row: Array<object>, batches: Array<object> }}
- */
-export function createPhase2SyntheticSegments() {
- const sourceSystem = 'synthetic_phase2_sample';
- const pavement = [
-  {
-   id: 'HWY-PAV-SAMPLE-0043-0302-1',
-   section_id: 'HWY-S-SAMPLE-0043-0302',
-   route_code: '0043',
-   section_code: '0302',
-   section_name: 'มะพร้าวต้นเดียว–ปูยุดบารู',
-   survey_year: 2568,
-   side: 'left',
-   lane: '1',
-   surface_type: 'AC.',
-   width_m: 3.5,
-   km_start_m: 94952,
-   km_end_m: 96700,
-   geometry: {
-    type: 'LineString',
-    coordinates: [
-     [101.1824, 6.8421],
-     [101.1965, 6.8468]
-    ]
-   },
-   geometry_revision: 1,
-   is_active: true,
-   source_system: sourceSystem,
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-PAV-SAMPLE-0043-0302-2',
-   section_id: 'HWY-S-SAMPLE-0043-0302',
-   route_code: '0043',
-   section_code: '0302',
-   section_name: 'มะพร้าวต้นเดียว–ปูยุดบารู',
-   survey_year: 2568,
-   side: 'right',
-   lane: '1',
-   surface_type: 'Conc.',
-   width_m: 3.5,
-   km_start_m: 96700,
-   km_end_m: 98427,
-   geometry: {
-    type: 'LineString',
-    coordinates: [
-     [101.1965, 6.8468],
-     [101.2112, 6.8519]
-    ]
-   },
-   geometry_revision: 1,
-   is_active: true,
-   source_system: sourceSystem,
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-PAV-SAMPLE-0042-0100-1',
-   section_id: 'HWY-S-SAMPLE-0042-0100',
-   route_code: '0042',
-   section_code: '0100',
-   section_name: 'แยกดอนรัก–ยะหริ่ง (ตัวอย่างสังเคราะห์)',
-   survey_year: 2568,
-   side: 'both',
-   lane: 'all',
-   surface_type: 'DST.',
-   width_m: 7.0,
-   km_start_m: 0,
-   km_end_m: 2500,
-   geometry: {
-    type: 'LineString',
-    coordinates: [
-     [101.2508, 6.8691],
-     [101.2695, 6.8645]
-    ]
-   },
-   geometry_revision: 1,
-   is_active: true,
-   source_system: sourceSystem,
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-PAV-SAMPLE-0410-0101-1',
-   section_id: 'HWY-S-SAMPLE-0410-0101',
-   route_code: '0410',
-   section_code: '0101',
-   section_name: 'ปัตตานี–ยะรัง (ตัวอย่างไม่มีแนวเส้น GeoJSON)',
-   survey_year: 2567,
-   side: 'both',
-   lane: 'all',
-   surface_type: 'AC.',
-   width_m: 7.0,
-   km_start_m: 1000,
-   km_end_m: 3500,
-   geometry: null,
-   geometry_revision: 1,
-   is_active: true,
-   source_system: sourceSystem,
-   isReadOnlySample: true
-  }
- ];
-
- const row = [
-  {
-   id: 'HWY-ROW-SAMPLE-0043-0302-1',
-   section_id: 'HWY-S-SAMPLE-0043-0302',
-   route_code: '0043',
-   section_code: '0302',
-   section_name: 'มะพร้าวต้นเดียว–ปูยุดบารู',
-   side: 'both',
-   km_start_m: 94952,
-   km_end_m: 98427,
-   row_width_left_m: 30,
-   row_width_right_m: 30,
-   legal_reference: 'พ.ร.ฎ. กำหนดเขตทางหลวง พ.ศ. 2510 (ตัวอย่าง)',
-   geometry: {
-    type: 'LineString',
-    coordinates: [
-     [101.1824, 6.8421],
-     [101.1965, 6.8468],
-     [101.2112, 6.8519]
-    ]
-   },
-   geometry_revision: 1,
-   is_active: true,
-   source_system: sourceSystem,
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-ROW-SAMPLE-0042-0100-1',
-   section_id: 'HWY-S-SAMPLE-0042-0100',
-   route_code: '0042',
-   section_code: '0100',
-   section_name: 'แยกดอนรัก–ยะหริ่ง (ตัวอย่างสังเคราะห์)',
-   side: 'left',
-   km_start_m: 0,
-   km_end_m: 2500,
-   row_width_left_m: 20,
-   row_width_right_m: null,
-   legal_reference: 'ประกาศ ทล. ปน. 2545 (ตัวอย่างฝั่งซ้าย)',
-   geometry: {
-    type: 'LineString',
-    coordinates: [
-     [101.2508, 6.8691],
-     [101.2695, 6.8645]
-    ]
-   },
-   geometry_revision: 1,
-   is_active: true,
-   source_system: sourceSystem,
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-ROW-SAMPLE-0042-0100-2',
-   section_id: 'HWY-S-SAMPLE-0042-0100',
-   route_code: '0042',
-   section_code: '0100',
-   section_name: 'แยกดอนรัก–ยะหริ่ง (ตัวอย่างสังเคราะห์)',
-   side: 'right',
-   km_start_m: 2500,
-   km_end_m: 4500,
-   row_width_left_m: null,
-   row_width_right_m: 25,
-   legal_reference: 'ประกาศ ทล. ปน. 2545 (ตัวอย่างฝั่งขวา)',
-   geometry: {
-    type: 'LineString',
-    coordinates: [
-     [101.2695, 6.8645],
-     [101.2892, 6.8602]
-    ]
-   },
-   geometry_revision: 1,
-   is_active: true,
-   source_system: sourceSystem,
-   isReadOnlySample: true
-  },
-  {
-   id: 'HWY-ROW-SAMPLE-0410-0101-1',
-   section_id: 'HWY-S-SAMPLE-0410-0101',
-   route_code: '0410',
-   section_code: '0101',
-   section_name: 'ปัตตานี–ยะรัง (ตัวอย่างไม่มีแนวเส้น GeoJSON)',
-   side: 'both',
-   km_start_m: 1000,
-   km_end_m: 4000,
-   row_width_left_m: 15,
-   row_width_right_m: 15,
-   legal_reference: 'ทะเบียนเขตทางตัวอย่าง (ไม่มี GeoJSON)',
-   geometry: null,
-   geometry_revision: 1,
-   is_active: true,
-   source_system: sourceSystem,
-   isReadOnlySample: true
-  }
- ];
-
- return { pavement, row, batches: [] };
-}
 
 function _hwSelBuildSectionJoinMap(registryData, rules) {
  const rawRoutes = Array.isArray(registryData?.routes) ? registryData.routes : [];
@@ -7904,7 +7552,7 @@ PN_PAGES.highways = ctx => {
  const sourceNoticeHTML = `
   ${PN_ROADNET_READ_ONLY ? `<span class="hw-accessibility-status" data-hw-readonly-notice>${PN_ROADNET_READ_ONLY_NOTICE}</span>` : ''}
   <p class="hint" id="hw-pending-controls" ${['routes','sections','pavement','row'].includes(activeTab) ? '' : 'hidden'}>ปุ่มสีจางแสดงตำแหน่งคำสั่งที่ยังใช้ไม่ได้สำหรับรายการนี้</p>
-  ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · แสดงข้อมูลสำรองต่อเนื่อง</div>` : isSynthetic ? '<p class="notice">แสดงข้อมูลตัวอย่างสำรอง ไม่ใช่ทะเบียนทางหลวงจริง</p>' : ''}
+  ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · ไม่ใช้ข้อมูลตัวอย่างแทนทะเบียนจริง</div>` : isSynthetic ? '<p class="notice">แสดงข้อมูลตัวอย่างสำรอง ไม่ใช่ทะเบียนทางหลวงจริง</p>' : ''}
  `;
 
  const emptyReadyCardHTML = !PN_ROADNET_READ_ONLY && isLiveDbEmpty && activeTab !== 'import'
@@ -11049,48 +10697,16 @@ const highwayState={
  auditDrawer:{open:false,entityKind:'all',entityId:'',title:''}
 };
 let highwayMapHandle=null,highwayLoadToken=0,highwayLoadPromise=null;
-function ensureHighwayRegistrySeed(forceSynthetic=false){
- if(PN_ROADNET_READ_ONLY){
-  if(!highwayState.registryData||highwayState.isSyntheticFallback){
-   highwayState.registryData={routes:[],sections:[],audit:[]};
-   highwayState.pavementSegments=[];
-   highwayState.rowSegments=[];
-   highwayState.isSyntheticFallback=false;
-  }
-  return;
- }
- if(forceSynthetic){
-  highwayState.registryData=createPhase1SyntheticFixtures();
-  highwayState.isSyntheticFallback=true;
-  const p2=createPhase2SyntheticSegments();
-  highwayState.pavementSegments=p2.pavement;
-  highwayState.rowSegments=p2.row;
-  return;
- }
- if(!highwayState.registryData){
-  if(cloudMode&&navigator.onLine&&!highwayState.loaded){
-   highwayState.registryData={routes:[],sections:[],audit:[]};
-   highwayState.isSyntheticFallback=false;
-   highwayState.pavementSegments=[];
-   highwayState.rowSegments=[];
-   return;
-  }
-  highwayState.registryData=createPhase1SyntheticFixtures();
-  highwayState.isSyntheticFallback=true;
- }
- if(!Array.isArray(highwayState.pavementSegments)||!Array.isArray(highwayState.rowSegments)){
-  if(highwayState.isSyntheticFallback){
-   const p2=createPhase2SyntheticSegments();
-   if(!Array.isArray(highwayState.pavementSegments))highwayState.pavementSegments=p2.pavement;
-   if(!Array.isArray(highwayState.rowSegments))highwayState.rowSegments=p2.row;
-  }else{
-   if(!Array.isArray(highwayState.pavementSegments))highwayState.pavementSegments=[];
-   if(!Array.isArray(highwayState.rowSegments))highwayState.rowSegments=[];
-  }
+function ensureHighwayRegistrySeed(){
+ if(!highwayState.registryData||highwayState.isSyntheticFallback){
+  highwayState.registryData={routes:[],sections:[],audit:[]};
+  highwayState.pavementSegments=[];
+  highwayState.rowSegments=[];
+  highwayState.isSyntheticFallback=false;
  }
 }
 async function loadHighwayPhase2Cloud(){
- if(!(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback))return;
+ if(!(cloud.config()&&navigator.onLine&&!highwayState.isSyntheticFallback))return;
  const stripSynthetic=arr=>Array.isArray(arr)?arr.filter(s=>(s?.source_system??s?.sourceSystem)!=='synthetic_phase2_sample'&&!s?.isReadOnlySample):[];
  highwayState.pavementSegments=stripSynthetic(highwayState.pavementSegments);
  highwayState.rowSegments=stripSynthetic(highwayState.rowSegments);
@@ -11115,7 +10731,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
  if(!silent&&view==='highways')render();
  highwayLoadPromise=(async()=>{
   try{
-   if(cloudMode&&navigator.onLine&&typeof cloud.loadHighwayRegistryCloud==='function'){
+   if(cloud.config()&&navigator.onLine&&typeof cloud.loadHighwayRegistryCloud==='function'){
     const data=await cloud.loadHighwayRegistryCloud({province:null,query:null,includeInactive:true});
     if(token!==highwayLoadToken)return;
     if(data&&Array.isArray(data.routes)&&Array.isArray(data.sections)){
@@ -11126,17 +10742,17 @@ async function loadHighwayRegistry(optionsOrForce=false){
      await loadHighwayPhase2Cloud();
      if(token!==highwayLoadToken)return;
     }else{
-     ensureHighwayRegistrySeed(true);
+     throw Error('ฐานข้อมูลส่งข้อมูลทะเบียนไม่สมบูรณ์');
     }
    }else{
-    ensureHighwayRegistrySeed(true);
+    throw Error('ยังไม่สามารถเชื่อมต่อทะเบียนทางหลวง');
    }
    highwayState.loaded=true;
   }catch(e){
    if(token!==highwayLoadToken)return;
    highwayState.error=e.message||'โหลดทะเบียนทางหลวงไม่สำเร็จ';
    if(!highwayState.loaded||highwayState.isSyntheticFallback||!highwayState.registryData){
-    ensureHighwayRegistrySeed(true);
+    ensureHighwayRegistrySeed();
    }
    highwayState.loaded=true;
   }finally{
