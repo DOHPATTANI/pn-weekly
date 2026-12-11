@@ -9260,3 +9260,20 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   --pn-search-pad:1px;
  }
 }
+
+/* Use the reviewed painted sizes for pointer-based layouts; keep 44px touch inputs. */
+@media screen and (pointer:fine){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-filter-host.pn-filter-shared>#dashboard-tools-toggle{
+  height:44px!important;block-size:44px!important;min-height:44px!important;min-block-size:44px!important;
+  margin-block:-4px!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel select{
+  box-sizing:border-box;height:36px!important;block-size:36px!important;
+  min-height:36px!important;min-block-size:36px!important;text-overflow:ellipsis;
+ }
+}
+@media screen and (pointer:coarse){
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dashboard-tools-panel select{
+  box-sizing:border-box;min-height:44px!important;min-block-size:44px!important;
+ }
+}

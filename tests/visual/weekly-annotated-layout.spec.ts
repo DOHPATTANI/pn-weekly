@@ -412,3 +412,38 @@ test('reviewed file menus stay on screen and the asset table toolbar stays compa
   await expect(assetCard).toBeVisible();
  }
 });
+
+test('reviewed common dropdown sizes and motion respect device preferences', async ({ page }, info) => {
+ await page.route('**/*', request => {
+  const url = new URL(request.request().url());
+  if (['localhost','127.0.0.1'].includes(url.hostname)) return request.continue();
+  if (url.hostname.endsWith('.supabase.co') && url.pathname.endsWith('/pn2_load_screen')) return request.fulfill({json:workspace});
+  return request.abort();
+ });
+ const width=info.project.name==='desktop-reference'?1090:info.project.name==='tablet-768'?768:424;
+ await page.setViewportSize({width,height:814});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ for(const slug of ['dashboard','weekly','projects']){
+  await page.goto('/'+slug);
+  const toggle=page.locator('#dashboard-tools-toggle');
+  const panel=page.locator('#dashboard-tools-panel');
+  const header=page.locator('#institutional-scope #year');
+  await expect(header).toBeVisible();
+  expect(await header.evaluate(e=>Math.round(e.getBoundingClientRect().height))).toBe(28);
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  const geometry=await panel.evaluate(e=>{
+   const heights=[...e.querySelectorAll(':scope > label > select')].filter(s=>s.getBoundingClientRect().height).map(s=>Math.round(s.getBoundingClientRect().height));
+   return {heights,columns:getComputedStyle(e).gridTemplateColumns.split(' ').length,fine:matchMedia('(pointer:fine)').matches};
+  });
+  expect(geometry.columns).toBe(2);
+  expect(geometry.heights).toHaveLength(slug==='weekly'?5:4);
+  expect(geometry.heights.every(h=>geometry.fine?h===36:h>=44)).toBe(true);
+  if(slug==='weekly'){
+   expect(await toggle.evaluate(e=>Math.round(e.getBoundingClientRect().height))).toBe(44);
+   await expect(page.locator('.pn-week-ring-arc').first()).toHaveCSS('animation-name','none');
+  }
+  await toggle.click();
+  await expect(panel).toBeHidden();
+ }
+});
