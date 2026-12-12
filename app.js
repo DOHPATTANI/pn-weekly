@@ -33,12 +33,12 @@ import {
   DEFAULT_IMPORT_MAPPING, validateImportMapping, resolveImportColumns, tokenizeCsv, parseRowCsv,
   classifyGmlSrs, parsePavementGml, validateImportGeometry, normalizeImportRow, normalizeImportBatch,
   summarizeImportBatch, sha256Hex, parseRegistryCsv, parseShapefileZip, mergeRegistrySources,
-  SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv, buildSegmentsGeoJson,
-  selectHighwayWorkspaceViewModel, classifySurfaceTone, createPhase2SyntheticSegments, selectPavementViewModel, selectRowViewModel,
-  formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, clipHighwayReference, registeredHighwayPins,
-  loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap, updateHighwayMap, zoomToHighwaySection,
-  destroyHighwayMap, highwayStylePreviewForRegistry, visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors,
-  highwayPavementAdmin, highwayPavementDisplayColors, parseHighwayLineStyle
+  SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv, buildPavementPublicExportCsv,
+  buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, createPhase2SyntheticSegments, selectPavementViewModel,
+  selectRowViewModel, formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, clipHighwayReference,
+  registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap, updateHighwayMap,
+  zoomToHighwaySection, destroyHighwayMap, highwayStylePreviewForRegistry, visibleHighwayLineStyles, highwayRouteDisplayStyles,
+  highwaySectionDisplayColors, highwayPavementAdmin, highwayPavementDisplayColors, parseHighwayLineStyle
 } from './roadnet.js';
 export {
   canManageHighwayRoadManager, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig, normalizeHighwayCodeInput, highwayCodeSearchKey,
@@ -49,11 +49,11 @@ export {
   DEFAULT_IMPORT_MAPPING, validateImportMapping, resolveImportColumns, tokenizeCsv, parseRowCsv,
   classifyGmlSrs, parsePavementGml, validateImportGeometry, normalizeImportRow, normalizeImportBatch,
   summarizeImportBatch, sha256Hex, parseRegistryCsv, parseShapefileZip, mergeRegistrySources,
-  SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv, buildSegmentsGeoJson,
-  selectHighwayWorkspaceViewModel, classifySurfaceTone, createPhase2SyntheticSegments, selectPavementViewModel, selectRowViewModel,
-  formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, clipHighwayReference, registeredHighwayPins,
-  loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap, updateHighwayMap, zoomToHighwaySection,
-  destroyHighwayMap
+  SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv, buildPavementPublicExportCsv,
+  buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, createPhase2SyntheticSegments, selectPavementViewModel,
+  selectRowViewModel, formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, clipHighwayReference,
+  registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap, updateHighwayMap,
+  zoomToHighwaySection, destroyHighwayMap
 };
 /* PLANNET DOH v27.3.5 — JavaScript รวมไฟล์เดียว
 หมวด 1 กติกาข้อมูล / 2 รายงาน PDF–Excel / 3 ภาพ JPG / 4 ข้อมูลพื้นฐาน
@@ -4684,7 +4684,16 @@ function exportHighwaySegments(target){
  // Preserve the existing CSV filename contract.
  baseName=datasetExportStem(baseName,rows);
  if(target.endsWith('-csv')){
-  const csv=target==='row-csv'?buildVisibleHighwaySegmentsCsv(rows,'row'):buildSegmentsCsv(rows);
+  if(target==='pavement-csv') {
+   const raw=new Map((highwayState.pavementSegments??[]).map(segment=>[String(segment.id),segment]));
+   rows=rows.filter(row=>!row.isReadOnlySample&&row.sourceSystem!=='synthetic_phase2_sample').map(row=>{
+    const source=raw.get(String(row.id))??{};
+    return {...row,laneDetails:source.lane_details??source.laneDetails??[],mission:source.mission??null,
+     eq:source.eq??null,roadType:source.road_type??source.roadType??null,pavement_csv_note:source.pavement_csv_note??null};
+   });
+   if(!rows.length)return toast('ไม่มีข้อมูลจริงสำหรับส่งออก',true);
+  }
+  const csv=target==='pavement-csv'?buildPavementPublicExportCsv(rows):target==='row-csv'?buildVisibleHighwaySegmentsCsv(rows,'row'):buildSegmentsCsv(rows);
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){
