@@ -160,24 +160,17 @@ for (const mode of ['light', 'dark']) {
    Math.round(node.getBoundingClientRect().right - node.querySelector('.bento-number')!.getBoundingClientRect().right)));
   expect(rightInsets.every(inset => inset >= 0 && inset < 30), rightInsets.join(', ')).toBe(true);
   if (widths[info.project.name] <= 640) {
-   const row = page.locator('.weekly-table.mobile-records tbody tr').filter({ has: page.locator('.weekly-dates-action') }).first();
+   const row = page.locator('.weekly-table.mobile-records tbody tr[data-id="'+p.id+'"]');
+   await expect(row.locator('[data-contract-dates]')).toHaveCount(0);
    const people = row.locator('.pn-weekly-person-prefix');
    await expect(people).toHaveText(['ผู้รับจ้าง:', 'ผู้ควบคุมงาน:']);
    await expect(people.locator('svg')).toHaveCount(2);
    expect(await people.evaluateAll(nodes => nodes.every(el => el.getBoundingClientRect().width > 0))).toBe(true);
    await expect(row.locator('[data-name-kind="contractor"]')).toHaveText('ผู้รับจ้างทดสอบ');
    await expect(row.locator('[data-name-kind="supervisor"]')).toContainText('ผู้ควบคุมงานทดสอบ');
-   const dates = row.getByRole('button', { name: 'บันทึกวันที่ส่งมอบ ตรวจรับ และเบิกจ่าย' });
-   await expect(dates.getByText('วันที่ส่งมอบ–เบิกจ่าย', { exact: true })).toBeVisible();
-   await expect(dates.locator('svg')).toHaveCount(1);
-   expect((await dates.boundingBox())?.height).toBeGreaterThanOrEqual(44);
    const progress = row.locator('.weekly-input').first();
    const note = row.locator('.weekly-note');
    expect((await progress.boundingBox())?.width).toBeLessThan((await note.boundingBox())?.width ?? 0);
-   await dates.click();
-   await expect(page.getByText(/วันที่ส่งมอบ ตรวจรับ และเบิกจ่าย · ทดสอบ/)).toBeVisible();
-   await page.locator('#modal').getByRole('button', { name: 'ปิด', exact: true }).click();
-   await expect(page.locator('#modal')).toBeHidden();
   }
   const backgrounds = await stages.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
   expect(backgrounds.every(s => s.startsWith('linear-gradient('))).toBe(true);
@@ -622,6 +615,39 @@ test('register filters stay inline, in bounds, and touch-sized as in v56', async
  }
 });
 
+test('completed weekly row shows one touch-sized handover action', async ({page},info)=>{
+ test.skip(info.project.name==='desktop-reference');
+ const width=info.project.name==='mobile-390'?375:320;
+ await page.setViewportSize({width,height:820});
+ const completed=structuredClone(workspace);
+ completed.reports.find(r=>r.id===draft.id)!.entries[p.id]={...entries[p.id],actual:100,weekly:6.57};
+ const writes:string[]=[];
+ await page.route('**/*',async request=>{
+  const url=new URL(request.request().url());
+  if(url.hostname==='localhost'||url.hostname==='127.0.0.1')return request.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return request.fulfill({json:completed});
+  if(/\/(pn2_[a-z_]*save|pn2_patch_workspace|pn2_amend_report_delta)/.test(url.pathname))writes.push(url.pathname);
+  return request.abort();
+ });
+ await page.goto('/weekly');
+ await page.locator('#report-select').selectOption(draft.id);
+ const row=page.locator('.weekly-table.mobile-records tbody tr[data-id="'+p.id+'"]');
+ const dates=row.getByRole('button',{name:'บันทึกส่งมอบ–ตรวจรับ',exact:true});
+ await expect(dates).toHaveCount(1);
+ await expect(dates.locator('span')).toBeVisible();
+ await expect(dates.locator('svg')).toHaveAttribute('aria-hidden','true');
+ expect((await dates.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ await dates.click();
+ const dialog=page.locator('#modal');
+ await expect(dialog).toBeVisible();
+ await expect(dialog.locator('[name=deliveryDate]')).toBeVisible();
+ await expect(dialog.locator('[name=acceptanceDate]')).toBeVisible();
+ await expect(dialog.locator('[name=paymentDate]')).toHaveCount(0);
+ await dialog.getByRole('button',{name:'ปิด',exact:true}).click();
+ await expect(dialog).toBeHidden();
+ expect(writes).toEqual([]);
+});
+
 test('archived mobile cards keep the approved badges and real detail action', async ({page},info)=>{
  test.skip(info.project.name==='desktop-reference');
  const width=info.project.name==='mobile-390'?412:320;
@@ -640,8 +666,9 @@ test('archived mobile cards keep the approved badges and real detail action', as
  const card=page.locator('.pn-archived-cards>.pn-archived-card').first();
  await expect(card).toBeVisible();
  const action=card.locator('.pn-archived-open'),identity=card.locator('.pn-archived-identity');
- const status=identity.locator('.pn-archived-status');
- await expect(status).toHaveText('หมดอายุสัญญา');
+ const status=identity.getByText('หมดอายุสัญญา',{exact:true});
+ await expect(status).toBeVisible();
+ await expect(identity.locator('.pn-archived-contract + .pn-weekly-contract-expired')).toHaveText('หมดอายุสัญญา');
  const bb=await identity.locator('.pn-archived-contract').boundingBox(),ss=await status.boundingBox(),aa=await action.boundingBox();
  expect(Math.abs(bb!.y+bb!.height/2-ss!.y-ss!.height/2)).toBeLessThanOrEqual(2);
  expect(aa!.height).toBeGreaterThanOrEqual(44);

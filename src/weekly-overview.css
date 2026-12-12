@@ -221,6 +221,9 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  #app.highways-ui[data-screen="weekly"] .operational-dock:has(>button[data-action="lock"]) .weekly-batch-tools > :is(label,button){
   min-height:var(--pn-weekly-reviewed-command)!important;
  }
+ #app.highways-ui[data-screen="weekly"] .operational-dock:has(>button[data-action="lock"]) > .operational-more > summary.btn{
+  --pn-mobile-control-min-block:var(--pn-weekly-reviewed-command);
+ }
 }
 
 /* Override the legacy white control in both dark phone and desktop layouts. */
