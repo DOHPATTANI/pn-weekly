@@ -191,7 +191,6 @@ function toCamelKey(k){return k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());}
 function readSegVal(seg,k){return seg?(seg[k]??seg[toCamelKey(k)]??null):null;}
 async function pnPublicCsvRequest(action,payload){
  const sections=highwayState.registryData?.sections??[];
- const routes=highwayState.registryData?.routes??[];
  if(action==='review'){
   const dataset=payload?.dataset||(payload?.kind==='row'?'row':'pavement');
   if(payload?.kind==='csv'||(payload?.csv&&!payload?.action)){
@@ -380,23 +379,23 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
   return '<option value="'+esc(s.id)+'">ทล.'+esc(r?.routeCode??r?.route_code??'')+' ตอน '+esc(s.sectionCode??s.section_code)+' · '+esc(s.sectionName??s.section_name)+'</option>';
  }).join('');
- modal('กรอกข้อมูลช่วงทาง',`<form id="pn-owner-manual-form">
+ modal('กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
  <div class="form-grid">
   <label class="field">ชุดข้อมูล<select name="dataset"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
   <label class="field">ตอนควบคุม<select name="sectionId"><option value="">เลือกตอนควบคุม</option>${sectionChoices}</select></label>
   <label class="field">ช่วงทาง<select name="segmentId"><option value="">เลือกช่วงทาง</option></select></label>
  </div>
  <p class="hint">เว้นช่องว่างไว้เพื่อคงค่าเดิม หากต้องการล้างค่าให้เลือก “ล้างค่า” ของช่องนั้น</p>
- <p role="status" data-owner-manual-status></p>
- <p role="alert" data-owner-manual-error></p>
- <div class="form-grid" data-owner-manual-fields></div>
- <div data-owner-manual-review></div>
- <div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-owner-manual-prepare disabled>ตรวจค่าที่แก้</button></div>
+ <p role="status" data-manual-status></p>
+ <p role="alert" data-manual-error></p>
+ <div class="form-grid" data-manual-fields></div>
+ <div data-manual-review></div>
+ <div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-manual-prepare disabled>ตรวจค่าที่แก้</button></div>
  </form>`);
- const form=$('#pn-owner-manual-form');if(!form)return;
+ const form=$('#pn-manual-form');if(!form)return;
  form.querySelector('[data-close]').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')form.closest('dialog')?.close();};
- const els=form.elements,status=form.querySelector('[data-owner-manual-status]'),error=form.querySelector('[data-owner-manual-error]');
- const fields=form.querySelector('[data-owner-manual-fields]'),panel=form.querySelector('[data-owner-manual-review]'),prepare=form.querySelector('[data-owner-manual-prepare]');
+ const els=form.elements,status=form.querySelector('[data-manual-status]'),error=form.querySelector('[data-manual-error]');
+ const fields=form.querySelector('[data-manual-fields]'),panel=form.querySelector('[data-manual-review]'),prepare=form.querySelector('[data-manual-prepare]');
  const session=makeLedgerSaveSession(pnPublicCsvRequest);
  let seq=0,loaded=null,busy=false;
  const ownScope=()=>({kind:'manual',dataset:els.dataset.value,sectionId:els.sectionId.value,segmentId:els.segmentId.value});
@@ -504,12 +503,12 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
  const routes=(highwayState.registryData?.routes??[]).filter(r=>r.is_active!==false&&r.isActive!==false&&sections.some(s=>String(s.routeId??s.route_id)===String(r.id)));
  const options=routes.map(r=>`<option value="${esc(r.id)}">ทล.${esc(r.routeCode??r.route_code)} · ${esc(r.officialName??r.official_name??'')}</option>`).join('');
  const preselected=sections.find(s=>String(s.id)===String(initialSectionId||((activeKind==='pavement'?highwayState.pavementFilters:activeKind==='row'?highwayState.rowFilters:null)?.sectionId??'')));
- modal(rowEntry?'เพิ่มรายการเขตทาง':activeKind==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV ผิวทางและเขตทาง',`<form id="pn-owner-csv-form">
+ modal(rowEntry?'เพิ่มรายการเขตทาง':activeKind==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV ผิวทางและเขตทาง',`<form id="pn-csv-form">
   <div class="form-grid">
    <label class="field">ชุดข้อมูล<select name="kind" ${activeKind?'disabled':''}><option value="pavement">บัญชีผิวทาง</option><option value="row" ${activeKind==='row'?'selected':''}>บัญชีเขตทาง</option></select></label>
    <label class="field">ทางหลวง<select name="routeId"><option value="">เลือกหมายเลขทางหลวง</option>${options}</select></label>
-   <label class="field" data-owner-section>ตอนควบคุม<select name="sectionId" disabled><option value="">เลือกทางหลวงก่อน</option></select></label>
-   <label class="field" data-owner-year>ปีสำรวจ<input name="surveyYear" type="number" min="1900" max="2700" value="${esc(year)}"></label>
+   <label class="field" data-csv-section>ตอนควบคุม<select name="sectionId" disabled><option value="">เลือกทางหลวงก่อน</option></select></label>
+   <label class="field" data-csv-year>ปีสำรวจ<input name="surveyYear" type="number" min="1900" max="2700" value="${esc(year)}"></label>
    ${rowEntry?`<label class="field">กม. เริ่มต้น<input name="kmStart" placeholder="70+000" required></label>
    <label class="field">กม. สิ้นสุด<input name="kmEnd" placeholder="70+100" required></label>
    <label class="field">ฝั่งทาง<select name="side"><option value="both">ทั้งสองฝั่ง</option><option value="left">ซ้าย</option><option value="right">ขวา</option></select></label>
@@ -517,13 +516,13 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
    <label class="field">เขตทางขวา (ม.)<input name="rightWidth" type="number" min="0" step="any"></label>
    <label class="field">เอกสารอ้างอิงกฎหมาย<input name="legalReference"></label>`:'<label class="field">ไฟล์ CSV<input name="file" type="file" accept=".csv,text/csv" required></label>'}
   </div>
-  <p role="status" data-owner-csv-target></p>
-  <p role="alert" data-owner-csv-message></p>
-  <div data-owner-csv-review></div>
-  <div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-owner-csv-prepare>${rowEntry?'ตรวจรายการก่อนบันทึก':'ตรวจข้อมูลก่อนนำเข้า'}</button></div>
+  <p role="status" data-csv-target></p>
+  <p role="alert" data-csv-message></p>
+  <div data-csv-review></div>
+  <div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-csv-prepare>${rowEntry?'ตรวจรายการก่อนบันทึก':'ตรวจข้อมูลก่อนนำเข้า'}</button></div>
  </form>`);
- const form=$('#pn-owner-csv-form');if(!form)return;
- const note=form.querySelector('[data-owner-csv-message]'),panel=form.querySelector('[data-owner-csv-review]'),prepare=form.querySelector('[data-owner-csv-prepare]');
+ const form=$('#pn-csv-form');if(!form)return;
+ const note=form.querySelector('[data-csv-message]'),panel=form.querySelector('[data-csv-review]'),prepare=form.querySelector('[data-csv-prepare]');
 
  const session=makeLedgerSaveSession(pnPublicCsvRequest);
  const clear=()=>{session.clear();panel.replaceChildren();note.textContent='';};
@@ -544,9 +543,9 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
   control.disabled=!next.length;
  };
  const toggle=()=>{
-  form.querySelector('[data-owner-year]').hidden=form.elements.kind.value!=='pavement';
+  form.querySelector('[data-csv-year]').hidden=form.elements.kind.value!=='pavement';
   const scope=describeScope();
-  form.querySelector('[data-owner-csv-target]').textContent=scope;
+  form.querySelector('[data-csv-target]').textContent=scope;
   prepare.disabled=!scope||(rowEntry?(!form.elements.kmStart.value.trim()||!form.elements.kmEnd.value.trim()):!form.elements.file.files?.length);
  };
  form.addEventListener('submit',e=>e.preventDefault());
@@ -562,7 +561,7 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
    clear();note.textContent='ช่วงเขตทางนี้มีอยู่แล้ว กรุณาใช้ปุ่มแก้ไขในรายการเดิม';return;
   }
   if(state.showUpdatedPopup){
-   let dialog=form.querySelector('dialog[data-owner-refreshed]');
+   let dialog=form.querySelector('dialog[data-csv-refreshed]');
    if(!dialog){
     dialog=document.createElement('dialog');
     dialog.dataset.ownerRefreshed='';
@@ -571,9 +570,9 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
     form.append(dialog);
    }
    dialog.innerHTML=renderCsvReviewPanel({rows:state.review.rows,omittedColumns:state.review.omittedColumns,blankWidthCount:state.review.blankWidthCount,allowConfirm:state.canConfirm,showUpdatedPopup:true})+
-    '<button type="button" class="btn" data-owner-review-close>กลับไปตรวจ</button>';
+    '<button type="button" class="btn" data-csv-review-close>กลับไปตรวจ</button>';
    if(!dialog.open)dialog.showModal();
-   dialog.querySelector('[data-owner-review-close]').onclick=()=>dialog.close();
+   dialog.querySelector('[data-csv-review-close]').onclick=()=>dialog.close();
    dialog.querySelector('[data-hw-action="confirm-csv-review"]')?.addEventListener('click',()=>confirm(state.id,dialog));
   }else{
    panel.innerHTML=renderCsvReviewPanel({rows:state.review.rows,omittedColumns:state.review.omittedColumns,blankWidthCount:state.review.blankWidthCount,allowConfirm:state.canConfirm});
@@ -772,7 +771,7 @@ function rowDetailDialog(table,row){
  ].filter(([,button])=>button):[];
  const assetDetailCommands=assetActions.length?'<section class="record-section"><h3>เอกสารและรหัสงาน พ.3-01</h3><div class="actions">'+assetActions.map(([key,button])=>'<button type="button" class="btn" data-asset-detail-action="'+key+'" '+(button.disabled?'disabled':'')+'>'+esc(key==='rule'?'ดูข้อมูลรหัสงาน':button.textContent.trim())+'</button>').join('')+'</div></section>':'';
 
- const facts=rowReadFacts(table,row),title=table.caption?.textContent.trim()||table.closest('section')?.querySelector('h2,h3')?.textContent.trim()||names[view]||'รายการ',buttons=[...row.querySelectorAll('button:not([data-row-details]):not([data-hw-pending-control])')];
+ const facts=rowReadFacts(table,row),title=table.caption?.textContent.trim()||table.closest('section')?.querySelector('h2,h3')?.textContent.trim()||names[view]||'รายการ',buttons=[...row.querySelectorAll('button:not([data-row-details])')];
  let edit=buttons.find(b=>b.matches('[data-catalog-edit],[data-registry-edit],[data-road-edit],[data-edit-road-master],[data-edit-segment],[data-edit-person],[data-open-route-editor],[data-p301-edit],[data-edit]')),
  remove=buttons.find(b=>b.matches('[data-catalog-delete],[data-registry-delete],[data-road-delete],[data-delete-road-master],[data-remove-segment],[data-remove-person],[data-request-route-delete],[data-hw-remove-row],[data-hw-toggle-active$=":false"]')),
  open=buttons.find(b=>b.matches('[data-open-report],[data-history-contract]')),extra='',editAction=edit?()=>edit.click():null,deleteAction=remove?()=>remove.click():null,editReason='รายการอ้างอิงนี้แก้ไขผ่านข้อมูลต้นทาง',deleteReason='รายการอ้างอิงและประวัติไม่สามารถลบจากหน้ารายละเอียดนี้';
@@ -810,7 +809,7 @@ function rowDetailDialog(table,row){
   const btn=(key,label,d,tone='',enabled=true)=>`<button type="button" class="btn pn-dialog-action ${tone}" data-row-detail-${key} aria-label="${label}" title="${label}" ${enabled?'':'disabled aria-describedby="row-detail-limits"'}>${d}<span>${label}</span></button>`;
   return `<div class="dialog-actions record-actions pn-weekly-detail-actions" role="group" aria-label="คำสั่งรายละเอียดรายสัปดาห์">${btn('close','ปิดหน้าต่าง','','pn-weekly-close-text')}<div class="pn-dialog-main-actions">${open?btn('open','เปิดรายงาน',reportIcon):''}${btn('delete','ลบ',miniIcon('delete'),'danger',!!deleteAction)}${btn('edit','แก้ไข',miniIcon('edit'),'primary',!!editAction)}</div></div>`;
  };
- modal('รายละเอียด · '+title,`<article class="row-detail"><header class="record-overview"><h3 class="record-title">${esc(facts[0]?.[1]||'รายละเอียดรายการ')}</h3></header><section class="record-section">${rowFactsHTML(facts)}</section>${extra}${assetDetailCommands}${contractDates?'<section class="record-section"><button type="button" class="btn" data-row-detail-dates>บันทึกวันที่ส่งมอบ ตรวจรับ และเบิกจ่าย</button></section>':''}<p class="hint" id="row-detail-limits">${!editAction?esc(editReason)+' · ':''}${!deleteAction?esc(deleteReason):''}</p>${owner==='weekly'?weeklyActionBar():`<div class="dialog-actions record-actions">${addHighwayRow?'<button type="button" class="btn" data-hw-popup-add>เพิ่มรายการ</button>':highwayLedger?'<button type="button" class="btn" disabled aria-describedby="row-detail-limits">เพิ่มรายการ</button>':''}<button type="button" class="btn danger" ${deleteAction||!highwayLedger?'data-row-detail-delete':'data-hw-pending-control'} ${deleteAction?'':'disabled aria-describedby="row-detail-limits"'}>${['highways-routes','highways-sections'].includes(owner)?'ปิดใช้งาน':'ลบ'}</button><button type="button" class="btn" data-row-detail-close>ปิด</button>${open?'<button type="button" class="btn" data-row-detail-open>เปิดรายงาน</button>':''}<button type="button" class="btn primary" ${editAction||!highwayLedger?'data-row-detail-edit':'data-hw-pending-control'} ${editAction?'':'disabled aria-describedby="row-detail-limits"'}>แก้ไข</button></div>`}</article>`);
+ modal('รายละเอียด · '+title,`<article class="row-detail"><header class="record-overview"><h3 class="record-title">${esc(facts[0]?.[1]||'รายละเอียดรายการ')}</h3></header><section class="record-section">${rowFactsHTML(facts)}</section>${extra}${assetDetailCommands}${contractDates?'<section class="record-section"><button type="button" class="btn" data-row-detail-dates>บันทึกวันที่ส่งมอบ ตรวจรับ และเบิกจ่าย</button></section>':''}<p class="hint" id="row-detail-limits">${!editAction?esc(editReason)+' · ':''}${!deleteAction?esc(deleteReason):''}</p>${owner==='weekly'?weeklyActionBar():`<div class="dialog-actions record-actions">${addHighwayRow?'<button type="button" class="btn" data-hw-popup-add>เพิ่มรายการ</button>':highwayLedger?'<button type="button" class="btn" disabled aria-describedby="row-detail-limits">เพิ่มรายการ</button>':''}<button type="button" class="btn danger" ${'data-row-detail-delete'} ${deleteAction?'':'disabled aria-describedby="row-detail-limits"'}>${['highways-routes','highways-sections'].includes(owner)?'ปิดใช้งาน':'ลบ'}</button><button type="button" class="btn" data-row-detail-close>ปิด</button>${open?'<button type="button" class="btn" data-row-detail-open>เปิดรายงาน</button>':''}<button type="button" class="btn primary" ${'data-row-detail-edit'} ${editAction?'':'disabled aria-describedby="row-detail-limits"'}>แก้ไข</button></div>`}</article>`);
  dialog.style.width='1040px';$('#modal .row-detail').querySelectorAll('[data-toggle-detail-tools],[data-manage-people],[data-detail-tools]').forEach(el=>el.remove());
  const back=()=>{if(parent){$('#modal-content').replaceChildren(...parent.nodes);dialog.style.width=parent.width;const body=$('#modal .dialog-body');if(body)body.scrollTop=parent.scroll;parent.focus?.focus({preventScroll:true});}else dialog.close();};
  const topClose=$('#modal [data-close]');

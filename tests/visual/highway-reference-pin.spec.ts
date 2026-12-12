@@ -112,13 +112,9 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await page.setViewportSize({width,height:900});
  const errors=[], unapproved=[];
  page.on('pageerror', error=>errors.push(error.message));
- const raw=await readFile('app.js','utf8');
- const marker='const PN_ROADNET_READ_ONLY = false;';
- expect(raw.split(marker)).toHaveLength(2);
  await page.route('**/*',async request=>{
   const url=new URL(request.request().url());
   if(url.hostname==='127.0.0.1'||url.hostname==='localhost'){
-   if(url.pathname.endsWith('/app.js'))return request.fulfill({contentType:'text/javascript',body:raw.replace(marker,'const PN_ROADNET_READ_ONLY = true;')});
    return request.continue();
   }
   if(url.hostname==='api.longdo.com'&&url.pathname.startsWith('/map3/'))return request.fulfill({contentType:'text/javascript',body:mockLongdo});
@@ -361,7 +357,6 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
 test('account maps reuse registry centreline without per-row geography and keep the matching table colors',async({page},info)=>{
  const width={'desktop-reference':1440,'tablet-768':768,'mobile-390':375}[info.project.name];
  await page.setViewportSize({width,height:900});
- const source=(await readFile('app.js','utf8')).replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;');
  const focus={...section,km_end_m:10220};
  const roadRows=[
   {id:'row-left',section_id:focus.id,km_start_m:10000,km_end_m:10110,side:'left',row_width_left_m:20},
@@ -372,7 +367,6 @@ test('account maps reuse registry centreline without per-row geography and keep 
  await page.route('**/*',async request=>{
   const url=new URL(request.request().url());
   if(['localhost','127.0.0.1'].includes(url.hostname)){
-   if(url.pathname.endsWith('/app.js'))return request.fulfill({contentType:'text/javascript',body:source});
    return request.continue();
   }
   if(url.hostname==='api.longdo.com'&&url.pathname.startsWith('/map3/'))return request.fulfill({contentType:'text/javascript',body:mockLongdo});
@@ -408,15 +402,13 @@ test('account maps reuse registry centreline without per-row geography and keep 
 });
 
 test('registry map colors and midpoint labels follow the current tab and zoom', async ({page}, info) => {
- const raw=await readFile('app.js','utf8');
  const next={...section,id:'qa-sec-next',section_code:'0202',section_name:'ดอนยาง–บ้านดี',
   km_start_m:12000,km_end_m:14000,reference_geom:{type:'LineString',coordinates:[[101.254,6.8691],[101.256,6.8691]]}};
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/*',request=>{
   const url=new URL(request.request().url());
-  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return url.pathname.endsWith('/app.js')
-   ?request.fulfill({contentType:'text/javascript',body:raw.replace('const PN_ROADNET_READ_ONLY = false;','const PN_ROADNET_READ_ONLY = true;')}):request.continue();
+  if(url.hostname==='127.0.0.1'||url.hostname==='localhost')return request.continue();
   if(url.hostname==='api.longdo.com'&&url.pathname.startsWith('/map3/'))return request.fulfill({contentType:'text/javascript',body:mockLongdo});
   const rpc=url.pathname.split('/').at(-1);
   if(rpc==='pn2_load_screen')return request.fulfill({json:workspace});

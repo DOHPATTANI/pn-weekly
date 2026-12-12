@@ -5,12 +5,9 @@ import * as Selectors from '../src/highway-selectors.js';
 import { selectCatalogReferenceMetrics } from '../src/dashboard-selectors.js';
 import { DOH_ROAD_TYPES } from '../src/data-rules.js';
 
-test('road manager uses the existing live registry owner access and blocks all synthetic data', () => {
- for (const [readOnly,ownerAuthorized,synthetic,expected] of [
-  [true,true,false,true], [true,false,false,false], [true,undefined,false,false],
-  [true,true,true,false], [false,false,false,true], [false,true,true,false],
- ]) {
-  assert.equal(Rules.canManageHighwayRoadManager({readOnly,ownerAuthorized,synthetic}),expected);
+test('road manager uses live registry access and blocks only synthetic data', () => {
+ for (const [synthetic,expected] of [[false,true],[true,false]]) {
+  assert.equal(Rules.canManageHighwayRoadManager({synthetic}),expected);
  }
 });
 

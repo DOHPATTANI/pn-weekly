@@ -30,14 +30,9 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await page.setViewportSize({ width, height: 900 });
  const seen = [], unexpected = [], errors = [];
  page.on('pageerror', error => errors.push(error.message));
- const source = await readFile('app.js', 'utf8');
- const marker = 'const PN_ROADNET_READ_ONLY = false;';
- expect(source.split(marker)).toHaveLength(2);
- const readonly = source.replace(marker, 'const PN_ROADNET_READ_ONLY = true;');
  await page.route('**/*', async request => {
   const url = new URL(request.request().url());
   if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
-   if (url.pathname.endsWith('/app.js')) return request.fulfill({ contentType: 'text/javascript', body: readonly });
    return request.continue();
   }
   if (!url.hostname.endsWith('.supabase.co')) return request.abort();

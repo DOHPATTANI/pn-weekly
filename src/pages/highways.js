@@ -382,8 +382,6 @@ export const createHighwayPage = getBindings => ctx => {
   : '';
 
  const sourceNoticeHTML = `
-  
-  <p class="hint" id="hw-pending-controls" ${['routes','sections','pavement','row'].includes(activeTab) ? '' : 'hidden'}>ปุ่มสีจางแสดงตำแหน่งคำสั่งที่ยังใช้ไม่ได้สำหรับรายการนี้</p>
   ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · แสดงข้อมูลสำรองต่อเนื่อง</div>` : isSynthetic ? '<p class="notice">แสดงข้อมูลตัวอย่างสำรอง ไม่ใช่ทะเบียนทางหลวงจริง</p>' : ''}
  `;
 

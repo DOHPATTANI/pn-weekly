@@ -2,8 +2,8 @@
 // GeoJSON Thailand-bounds validation, and synthetic read-only fixtures.
 // Zero DOM access, zero network calls, zero parameter mutation.
 
-export function canManageHighwayRoadManager({readOnly,ownerAuthorized,synthetic}) {
- return !synthetic && (!readOnly || ownerAuthorized === true);
+export function canManageHighwayRoadManager({synthetic} = {}) {
+ return !synthetic;
 }
 
 export const DEFAULT_HIGHWAY_CONFIG = Object.freeze({

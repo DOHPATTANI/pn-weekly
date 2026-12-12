@@ -18,20 +18,15 @@ const ledgers = {
  row: [{...record, row_width_left_m:20, row_width_right_m:20, legal_reference:'DOH-QA'}]
 };
 
-test('visible CSV buttons and downloads for both read-only ledgers', async ({page}, info) => {
+test('visible CSV buttons and downloads for both open-access ledgers', async ({page}, info) => {
  const widths = {'desktop-reference':1440,'tablet-768':768,'mobile-390':375};
  const width = widths[info.project.name];
  await page.setViewportSize({width,height:900});
  const errors = [], unexpected = [];
  page.on('pageerror', error => errors.push(error.message));
- const src = await readFile('app.js','utf8');
- const original = 'const PN_ROADNET_READ_ONLY = false;';
- expect(src.split(original)).toHaveLength(2);
- const readonly = src.replace(original,'const PN_ROADNET_READ_ONLY = true;');
  await page.route('**/*', async intercepted => {
   const url = new URL(intercepted.request().url());
   if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
-   if (url.pathname.endsWith('/app.js')) return intercepted.fulfill({contentType:'text/javascript',body:readonly});
    return intercepted.continue();
   }
   if (!url.hostname.endsWith('.supabase.co')) return intercepted.abort();
@@ -51,13 +46,6 @@ test('visible CSV buttons and downloads for both read-only ledgers', async ({pag
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
   await expect(page.locator('[data-hw-export]')).toHaveCount(1);
-  await expect(page.locator('[data-hw-tab="import"],[data-hw-go-import],[data-hw-edit-section]')).toHaveCount(0);
-  const pending=page.locator('[data-hw-pending-control]');
-  for(const label of ['นำเข้า CSV','เพิ่มรายการ','แก้ไข','ลบ']){
-   const preview=pending.filter({hasText:new RegExp('^'+label+'$')});
-   await expect(preview).toBeVisible();
-   await expect(preview).toBeDisabled();
-  }
   await button.scrollIntoViewIfNeeded();
   await page.evaluate(()=>document.fonts.ready);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
