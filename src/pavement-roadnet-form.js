@@ -8,9 +8,9 @@ export const PN_PAVEMENT_FORM_FIELDS = Object.freeze([
  ['eq','ค่า EQ','text'],['mission','ภารกิจทาง','text'],['road_type','ประเภททาง','text'],['road_form','ลักษณะทาง','text'],
  ['province_name','จังหวัด','text'],['amphoe_name','อำเภอ','text'],['tambon_name','ตำบล','text'],['note','หมายเหตุ','text']
 ]);
-function pnPavementText(value,max=100) {
+function pnPavementText(value,max=100,multiline=false) {
  if(value==null || value==='')return null;
- if(typeof value!=='string' || /[\u0000-\u001f\u007f]/.test(value) || value.length>max) throw Error('ข้อมูลข้อความไม่ถูกต้อง');
+ if(typeof value!=='string' || (multiline?/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/:/[\u0000-\u001f\u007f]/).test(value) || value.length>max) throw Error('ข้อมูลข้อความไม่ถูกต้อง');
  return value.normalize('NFC').trim()||null;
 }
 export function pnPavementStation(value) {
@@ -49,7 +49,7 @@ export function pnValidatePavementForm(input, section) {
  if(!/^\d{4}$/.test(year)||Number(year)<1900||Number(year)>2700)throw Error('กรุณาระบุปีสำรวจ');
  const row={km_start_m:start,km_end_m:end,survey_year:Number(year),lanes_left:left,lanes_right:right};
  for(const [key,label,type] of PN_PAVEMENT_FORM_FIELDS){
-  if(type==='text')row[key]=pnPavementText(input[key],key==='note'?300:80);
+  if(type==='text')row[key]=pnPavementText(input[key],key==='note'?300:80,key==='note');
   if(type==='decimal'){
    const value=String(input[key]??'').trim(), places=key==='width_m'?2:3;
    if(value&&!new RegExp('^\\d{1,4}(\\.\\d{1,'+places+'})?$').test(value))throw Error(label+' ไม่ถูกต้อง');
