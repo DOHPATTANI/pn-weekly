@@ -382,8 +382,15 @@ export function openWeeklyLifecycle(entry){
  * @param {object} previous Previous weekly entry for cumulative progress.
  * @returns {object} Complete entry including validated lifecycle changes.
  */
-export function applyOpenWeeklyEntryPatch(entry,patch,previous){
+export function needsArchivePaymentDateRepair(entry){
+ return !!entry && openWeeklyLifecycle(entry).stage==='paid' && (!isValidISODate(entry.paymentDate) ||
+  (isValidISODate(entry.acceptanceDate) && entry.paymentDate<entry.acceptanceDate));
+}
+
+export function applyOpenWeeklyEntryPatch(entry,patch,previous,{archivePaymentRepair=false}={}){
  const has=key=>Object.hasOwn(patch,key),stage=openWeeklyLifecycle(entry).stage;
+ if(archivePaymentRepair&&(!needsArchivePaymentDateRepair(entry)||!has('paymentDate')||Object.keys(patch).length!==1))
+  throw Error('รายการนี้ไม่ต้องซ่อมวันที่เบิกจ่ายแล้ว กรุณาตรวจข้อมูลล่าสุด');
  if(has('payment'))throw Error('สถานะจะเปลี่ยนตามวันที่ที่บันทึก');
  const next={...entry,...patch};
  const progress=has('actual')||has('weekly');
@@ -393,10 +400,10 @@ export function applyOpenWeeklyEntryPatch(entry,patch,previous){
  if(progress&&Number(next.actual)!==100&&(stage==='paid'||stage==='pay'))
   throw Error('แก้ผลงานต่ำกว่า 100% ไม่ได้หลังบันทึกส่งมอบและตรวจรับแล้ว');
  if(paymentChanged){
-  if(stage!=='pay'||handoverChanged||Number(next.actual)!==100)throw Error('กรุณาบันทึกส่งมอบและตรวจรับก่อนเบิกจ่าย');
+  if((stage!=='pay'&&!archivePaymentRepair)||handoverChanged||Number(next.actual)!==100)throw Error('กรุณาบันทึกส่งมอบและตรวจรับก่อนเบิกจ่าย');
   if(!isValidISODate(next.paymentDate))throw Error('กรุณาเลือกวันที่เบิกจ่าย');
   next.payment='เบิกจ่ายแล้ว';
-  next.note=paymentNote({...next,note:''});
+  next.note=paymentNote(archivePaymentRepair?next:{...next,note:''});
  }else if(handoverChanged){
   if(stage!=='deliver'||Number(next.actual)!==100)throw Error('ยังไม่ถึงขั้นบันทึกส่งมอบและตรวจรับ');
   if(!isValidISODate(next.deliveryDate)||!isValidISODate(next.acceptanceDate))throw Error('กรุณาเลือกทั้งวันส่งมอบและวันตรวจรับ');
@@ -409,7 +416,7 @@ export function applyOpenWeeklyEntryPatch(entry,patch,previous){
   next.note='';
  }
  validateDates(next);
- validateEntry(next,progress?(previous??{actual:0}):undefined);
+ validateEntry(next,progress||archivePaymentRepair?(previous??{actual:0}):undefined);
  return next;
 }
 export const fundingName=(s,id)=>s.fundingSources?.find(x=>x.id===id)?.name||(id==='PROVINCE'?'งบจังหวัด':'กรมทางหลวง');

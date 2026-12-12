@@ -22,3 +22,23 @@ test('one open weekly entry changes status, note and allowed action together',()
  assert.equal(base.note,'หมายเหตุก่อนส่งมอบ');
  assert.equal(edit({...paid,paymentDate:''},{plan:99}).payment,'เบิกจ่ายแล้ว');
 });
+
+test('archive-only repair accepts a single paid date and preserves legacy notes and lifecycle',()=>{
+ const opts={archivePaymentRepair:true};
+ const paid={plan:100,actual:100,weekly:10,payment:'เบิกจ่ายแล้ว',paymentDate:'',note:'หมายเหตุเดิม',confirmed:true};
+ const prev={actual:90},date={paymentDate:'2026-12-11'};
+ assert.equal(lifecycle(paid).action,'');
+ assert.throws(()=>edit(paid,date,prev));
+ assert.throws(()=>edit(paid,{...date,plan:99},prev,opts));
+ assert.throws(()=>edit(paid,{paymentDate:'2026-02-30'},prev,opts));
+ assert.throws(()=>edit(paid,date,{actual:80},opts));
+ assert.throws(()=>edit({...paid,acceptanceDate:'2026-12-12'},date,prev,opts));
+ for(const e of [paid,{...paid,paymentDate:'invalid'},{...paid,acceptanceDate:'2026-12-10',paymentDate:'2026-12-09'}]){
+  const repaired=edit(e,date,prev,opts);
+  assert.equal(repaired.paymentDate,date.paymentDate);
+  assert.match(repaired.note,/หมายเหตุเดิม/);
+  assert.deepEqual(repaired,{...e,paymentDate:date.paymentDate,note:repaired.note});
+  assert.equal(lifecycle(repaired).action,'');
+  assert.throws(()=>edit(repaired,date,prev,opts));
+ }
+});

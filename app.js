@@ -560,8 +560,15 @@ export function openWeeklyLifecycle(entry){
  * @param {object} previous Previous weekly entry for cumulative progress.
  * @returns {object} Complete entry including validated lifecycle changes.
  */
-export function applyOpenWeeklyEntryPatch(entry,patch,previous){
+export function needsArchivePaymentDateRepair(entry){
+ return !!entry && openWeeklyLifecycle(entry).stage==='paid' && (!isValidISODate(entry.paymentDate) ||
+  (isValidISODate(entry.acceptanceDate) && entry.paymentDate<entry.acceptanceDate));
+}
+
+export function applyOpenWeeklyEntryPatch(entry,patch,previous,{archivePaymentRepair=false}={}){
  const has=key=>Object.hasOwn(patch,key),stage=openWeeklyLifecycle(entry).stage;
+ if(archivePaymentRepair&&(!needsArchivePaymentDateRepair(entry)||!has('paymentDate')||Object.keys(patch).length!==1))
+  throw Error('รายการนี้ไม่ต้องซ่อมวันที่เบิกจ่ายแล้ว กรุณาตรวจข้อมูลล่าสุด');
  if(has('payment'))throw Error('สถานะจะเปลี่ยนตามวันที่ที่บันทึก');
  const next={...entry,...patch};
  const progress=has('actual')||has('weekly');
@@ -571,10 +578,10 @@ export function applyOpenWeeklyEntryPatch(entry,patch,previous){
  if(progress&&Number(next.actual)!==100&&(stage==='paid'||stage==='pay'))
   throw Error('แก้ผลงานต่ำกว่า 100% ไม่ได้หลังบันทึกส่งมอบและตรวจรับแล้ว');
  if(paymentChanged){
-  if(stage!=='pay'||handoverChanged||Number(next.actual)!==100)throw Error('กรุณาบันทึกส่งมอบและตรวจรับก่อนเบิกจ่าย');
+  if((stage!=='pay'&&!archivePaymentRepair)||handoverChanged||Number(next.actual)!==100)throw Error('กรุณาบันทึกส่งมอบและตรวจรับก่อนเบิกจ่าย');
   if(!isValidISODate(next.paymentDate))throw Error('กรุณาเลือกวันที่เบิกจ่าย');
   next.payment='เบิกจ่ายแล้ว';
-  next.note=paymentNote({...next,note:''});
+  next.note=paymentNote(archivePaymentRepair?next:{...next,note:''});
  }else if(handoverChanged){
   if(stage!=='deliver'||Number(next.actual)!==100)throw Error('ยังไม่ถึงขั้นบันทึกส่งมอบและตรวจรับ');
   if(!isValidISODate(next.deliveryDate)||!isValidISODate(next.acceptanceDate))throw Error('กรุณาเลือกทั้งวันส่งมอบและวันตรวจรับ');
@@ -587,7 +594,7 @@ export function applyOpenWeeklyEntryPatch(entry,patch,previous){
   next.note='';
  }
  validateDates(next);
- validateEntry(next,progress?(previous??{actual:0}):undefined);
+ validateEntry(next,progress||archivePaymentRepair?(previous??{actual:0}):undefined);
  return next;
 }
 export const fundingName=(s,id)=>s.fundingSources?.find(x=>x.id===id)?.name||(id==='PROVINCE'?'งบจังหวัด':'กรมทางหลวง');
@@ -5381,7 +5388,7 @@ function weeklyArchiveStatus(){const r=report(),entries=Object.values(r.entries|
 async function weeklyArchiveDialog(){
  await mutationTail;await new Promise(resolve=>requestAnimationFrame(resolve));if(editDrafts.size)throw Error('มีค่าที่ยังบันทึกไม่สำเร็จ กรุณาแก้ไขหรือลองบันทึกค่าที่ค้างก่อนเก็บรายงาน');await ensureScope();const id=selected,r=state.reports.find(x=>x.id===id);if(!r||r.locked)throw Error('รายงานถูกเก็บแล้วหรือไม่พบรายงาน กรุณาโหลดล่าสุด');if(outbox.some(job=>job.kind!=='activity'))throw Error('ข้อมูลยังรอส่ง กรุณาส่งข้อมูลให้สำเร็จก่อนเก็บรายงาน');const previous=Object.fromEntries(Object.keys(r.entries).map(pid=>[pid,previousEntry(r,pid)||{actual:0}])),issues=weeklyArchiveIssues(state,r,previous),grouped=new Map();for(const issue of issues){const list=grouped.get(issue.projectId)||[];list.push(issue);grouped.set(issue.projectId,list);}
  modal(issues.length?'ตรวจข้อมูลก่อนเก็บรายงาน':'เก็บรายงานเข้าคลัง',issues.length?`<p role="alert">ยังเก็บรายงานไม่ได้ พบข้อมูลที่ต้องเติม ${grouped.size} รายการ</p><div class="archive-issues">${[...grouped].map(([pid,list])=>`<div class="notice"><strong>${esc(list[0].contract)}</strong><ul>${list.map(x=>'<li>'+esc(x.message)+'</li>').join('')}</ul>${pid&&list.some(x=>x.kind!=='confirmation')?`<button type="button" class="btn" data-archive-fix="${esc(pid)}" data-archive-kind="${list.some(x=>x.kind!=='dates')?'entry':'dates'}">แก้ไขข้อมูลรายการนี้</button>`:''}</div>`).join('')}</div><div class="actions"><button type="button" class="btn" data-archive-back>กลับไปตรวจรายการ</button>${issues.every(x=>x.kind==='confirmation')?'<button type="button" class="btn primary" data-archive-confirm>ยืนยันรายการที่ตรวจแล้ว</button>':''}</div>`:`<form id="archive-weekly-form"><p>ยืนยันครบ ${Object.keys(r.entries).length} รายการแล้ว พร้อมเก็บรายงานสัปดาห์ ${esc(fmt(r.start))} – ${esc(fmt(r.end))} เข้าคลัง</p><p class="hint">เก็บข้อมูลสัญญาและผลงาน ณ สัปดาห์นี้ไว้ สามารถแก้ย้อนหลังได้จากคลังรายงาน</p><div class="actions"><button type="button" class="btn" data-archive-back>กลับไปตรวจรายการ</button><button type="submit" class="btn primary">เก็บรายงานเข้าคลัง</button></div></form>`,issues.length?undefined:()=>withButtonLock($('#archive-weekly-form [type=submit]'),()=>mutate('เก็บรายงาน '+id,s=>{const next=archivedWeeklyReport(s,id,previous);s.reports[s.reports.findIndex(x=>x.id===id)]=next;})));
- $('[data-archive-back]').onclick=()=>$('#modal').close();if($('[data-archive-confirm]'))$('[data-archive-confirm]').onclick=()=>withButtonLock($('[data-archive-confirm]'),()=>confirmWeeklySelection([...grouped.keys()].filter(Boolean)),e=>toast(e.message,true));$$('[data-archive-fix]').forEach(button=>button.onclick=()=>button.dataset.archiveKind==='dates'?contractDatesDialog(button.dataset.archiveFix):amendDialog(button.dataset.archiveFix));
+ $('[data-archive-back]').onclick=()=>$('#modal').close();if($('[data-archive-confirm]'))$('[data-archive-confirm]').onclick=()=>withButtonLock($('[data-archive-confirm]'),()=>confirmWeeklySelection([...grouped.keys()].filter(Boolean)),e=>toast(e.message,true));$$('[data-archive-fix]').forEach(button=>button.onclick=()=>button.dataset.archiveKind==='dates'?archiveWeeklyDatesDialog(r,button.dataset.archiveFix):amendDialog(button.dataset.archiveFix));
 }
 /** Render weekly from the current validated scope. @returns {string} HTML; does not save business records. */
 function weekly(){return PN_PAGES.weekly(getPageContext());}
@@ -5748,11 +5755,11 @@ function updateWeeklyRowDOM(id){const r=report(),e=r.entries[id];if(dashboardSta
  * @param {object} previous Entry used for cumulative progress.
  * @returns {void} Update entry and matching registry fields in one mutation.
  */
-function persistOpenWeeklyEntry(state,report,pid,patch,previous){
+function persistOpenWeeklyEntry(state,report,pid,patch,previous,options){
  if(!report||report.locked)throw Error('รายงานถูกปิดแล้ว');
  const entry=report.entries[pid];
  if(!entry)throw Error('ไม่พบรายการในรายงานล่าสุด ค่าที่กรอกยังอยู่ กรุณาตรวจรายการก่อนบันทึกอีกครั้ง');
- const next=applyOpenWeeklyEntryPatch(entry,patch,previous);
+ const next=applyOpenWeeklyEntryPatch(entry,patch,previous,options);
  if(!Object.hasOwn(patch,'confirmed'))next.confirmed=false;
  if(Object.hasOwn(patch,'confirmed'))validateEntry(next,previous??{actual:0});
  const latest=!state.reports.some(later=>later.end>report.end&&later.entries?.[pid]);
@@ -6129,18 +6136,25 @@ function weeklySummary(rows){
  }).join('')}</div></section>`;
 }
 /** @param {object} report The open report. @param {string} pid Project ID. @returns {void} Open only the current stage's date form. */
-function openWeeklyStageDateDialog(report,pid){
+function archiveWeeklyDatesDialog(report,pid){
+ if(!report.locked&&needsArchivePaymentDateRepair(report.entries[pid]))return openWeeklyStageDateDialog(report,pid,{archivePaymentRepair:true});
+ return contractDatesDialog(pid);
+}
+
+function openWeeklyStageDateDialog(report,pid,{archivePaymentRepair=false}={}){
  const entry=report.entries[pid],project=projectAt(state,report,pid);
  if(!entry||!project)return;
- const {stage,action}=openWeeklyLifecycle(entry);
+ const {stage,action:stageAction}=openWeeklyLifecycle(entry);
+ if(archivePaymentRepair&&!needsArchivePaymentDateRepair(entry))return;
+ const action=archivePaymentRepair?'แก้ไขวันที่เบิกจ่ายเดิม':stageAction;
  if(!action)return;
- const payment=stage==='pay';
+ const payment=archivePaymentRepair||stage==='pay';
  const fields=payment?[['วันที่เบิกจ่าย','paymentDate']]:[['วันส่งมอบงาน','deliveryDate'],['วันตรวจรับงาน','acceptanceDate']];
  modal(action+' · '+project.contract,`<form><div class="form-grid">${fields.map(([label,key])=>field(label,key,entry[key]||'','date','required')).join('')}</div>${buttons(action)}</form>`,async form=>{
   const patch=Object.fromEntries(fields.map(([,key])=>[key,String(form.get(key)||'')]));
   await mutate(action,draft=>{
    const current=draft.reports.find(item=>item.id===report.id);
-   persistOpenWeeklyEntry(draft,current,pid,patch,current?previousEntry(current,pid):undefined);
+   persistOpenWeeklyEntry(draft,current,pid,patch,current?previousEntry(current,pid):undefined,{archivePaymentRepair});
   });
  });
 }
