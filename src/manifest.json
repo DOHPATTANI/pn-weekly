@@ -54,6 +54,9 @@
     "src/executive-reports.js",
     "src/image-export.js"
   ],
+  "weekly-image-renderer.js": [
+    "src/weekly-image-renderer.js"
+  ],
   "dashboard-page.js": [
     "src/pages/dashboard.js"
   ],
