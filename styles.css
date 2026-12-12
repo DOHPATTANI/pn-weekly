@@ -413,6 +413,8 @@ button[data-loading="true"]::after,.btn[aria-busy="true"]::after{content:"";disp
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table)>tbody>tr:has(>th):not(:has(>td)){display:block;padding:10px 12px;background:var(--mint)}
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table)>tbody>tr>th{display:block;grid-column:1/-1;width:100%;padding:0;border:0;background:transparent;white-space:normal}
  :is(#app,#modal) :is(.table-scroll,.table-wrap):has(>table:is(.mobile-records,.mobile-record-table)){overflow:visible;min-width:0;width:100%}
+ /* Registry import keeps its own scrollport so card rows cannot cover the confirmation action. */
+ #modal #registry-import-preview>.table-scroll.import-scroll{overflow:auto}
  #app :is(.table-card,.registry-panel):has(table:is(.mobile-records,.mobile-record-table)){padding:12px}
  .dashboard-shell .table-scroll:has(>table:is(.mobile-records,.mobile-record-table))::before{display:none}
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table) .weekly-name-line{display:block!important;white-space:normal!important;min-width:0;max-width:100%}
@@ -7771,11 +7773,16 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui .work-type-bars { width: 100%; }
   #app.highways-ui[data-screen="dashboard"] .dash-reference-tools-panel { grid-template-columns: 1fr; right: auto; left: 0; }
   #executiveTheme {
-   right: 14px !important;
-   bottom: calc(84px + env(safe-area-inset-bottom)) !important;
-   width: 42px !important;
-   height: 42px !important;
+   /* Share the dock's vertical band instead of covering the scrollable page. */
+   right: 10px !important;
+   bottom: calc(13px + env(safe-area-inset-bottom)) !important;
+   width: 44px !important;
+   height: 44px !important;
    z-index: 55 !important;
+  }
+  #executiveTheme:focus-visible {
+   outline: 2px solid var(--hero-accent);
+   outline-offset: 2px;
   }
   nav#mobile-bottom-nav.mobile-dock {
    position: fixed !important;
@@ -8408,7 +8415,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   --pn-dock-edge:#caab6d80;
   --pn-dock-active:#ffe0a1;
   --pn-dock-ink:#d2e1d8;
-  isolation:isolate;inset-inline:10px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;
+  isolation:isolate;inset-inline:10px 62px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;
   gap:0!important;padding:2px 4px!important;box-sizing:border-box;
   border:1px solid var(--pn-dock-edge)!important;border-radius:21px!important;
   background:radial-gradient(100% 140% at 15% -65%,#edd49858,transparent 76%),
