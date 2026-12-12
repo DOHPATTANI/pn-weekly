@@ -86,3 +86,27 @@ export function operationFeedback(phase,{title='',detail='',progress,problem,ret
 }
 export async function withButtonLock(btn,task,onError){if(btn?.dataset?.loading==='true')return;const wasDisabled=Boolean(btn?.disabled);if(btn){btn.disabled=true;btn.dataset.loading='true';btn.setAttribute('aria-busy','true');}try{return await task();}catch(err){if(onError)onError(err);else throw err;}finally{if(btn){delete btn.dataset.loading;btn.removeAttribute('aria-busy');btn.disabled=wasDisabled;}}}
 
+
+// Shared management action visuals. Button behavior stays in its page/controller.
+const SELECTION_TOOLBAR_ACTIONS=Object.freeze({
+ mode:['จัดการ','select'],export:['ส่งออกที่เลือก','export'],review:['ยืนยันตรวจแล้ว','confirm'],
+ delete:['ลบที่เลือก','delete'],edit:['แก้ไขรายการที่เลือก','edit'],confirm:['ยืนยันที่เลือก','confirm']
+});
+function managementActionIcon(icon){
+ const shapes={select:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  confirm:'<path d="m4 12 5 5L20 6"/>'};
+ const shape=shapes[icon];
+ return shape?`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`:miniIcon(icon);
+}
+export function selectionToolbarMarkup(key,weeklyLocked=false){
+ const button=name=>{
+  const [label,icon]=SELECTION_TOOLBAR_ACTIONS[name];
+  return `<button type="button" class="btn pn-management-action${name==='delete'?' danger':''}" data-selection-${name}>${managementActionIcon(icon)}<span data-management-label>${label}</span></button>`;
+ };
+ const weekly=key.startsWith('weekly:');
+ const manage=button('mode');
+ const review=key.startsWith('registry:')||(key.startsWith('catalog:')&&key!=='catalog:roadSections')||key==='quality';
+ const remove=/^(reports:|registry:|expired:|catalog:)/.test(key);
+ const markup=`<span role="status"></span>${weekly?'':manage}<label class="select-all-label"><input type="checkbox" data-select-all aria-label="เลือกทั้งหมดทุกหน้าตามตัวกรอง"> เลือกทั้งหมด</label>${button('export')}${review?button('review'):''}${remove?button('delete'):''}`;
+ return weekly?markup+button('edit')+(weeklyLocked?'':button('confirm'))+manage:markup;
+}
