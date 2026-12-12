@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-$TargetDir = 'F:\DOH_Pattani_Flood\pn-weekly'
+$TargetDir = 'F:\pn-weekly'
 if (Test-Path $TargetDir) {
   Set-Location $TargetDir
 } elseif (-not (Test-Path 'package.json')) {
@@ -200,7 +200,8 @@ console.log('UPDATED: tests/open-access-guard.test.mjs');
 
 if ($LASTEXITCODE -ne 0) { throw 'Patch script failed.' }
 
-Write-Host "=== 3. Rebuild และรันชุดตรวจสอบทั้งหมด ===" -ForegroundColor Cyan
+Write-Host "=== 3. อัปเดต Schema, Rebuild และรันชุดตรวจสอบทั้งหมด ===" -ForegroundColor Cyan
+node tools.mjs schema; if ($LASTEXITCODE -ne 0) { throw 'node tools.mjs schema failed.' }
 node tools.mjs source; if ($LASTEXITCODE -ne 0) { throw 'node tools.mjs source failed.' }
 node --check app.js; if ($LASTEXITCODE -ne 0) { throw 'app.js syntax check failed.' }
 node --check highway-page.js; if ($LASTEXITCODE -ne 0) { throw 'highway-page.js syntax check failed.' }
