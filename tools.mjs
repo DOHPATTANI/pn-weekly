@@ -594,6 +594,8 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  await nav('reports');await p.locator('.archive-table tbody tr[data-select-id]').first().waitFor();
  const archiveRow=p.locator('.archive-table tbody tr[data-select-id]').nth(1),reportId=await archiveRow.getAttribute('data-select-id'),archiveBefore=await full(),callsBefore=calls.length;
  const archivePreview=archiveRow.getByRole('button',{name:'ดูตัวอย่างรายงาน',exact:true});
+ const archiveOpen=archiveRow.getByRole('button',{name:'เปิดข้อมูลรายสัปดาห์',exact:true});
+ for(const action of [archivePreview,archiveOpen]){assert.match(await action.getAttribute('class'),/pn-management-action/);assert.equal(await action.locator('svg').getAttribute('aria-hidden'),'true');}
  await archivePreview.scrollIntoViewIfNeeded();await p.screenshot({path:'work/master/ux-report-archive-'+width+'.png'});
  if(width<=640)await archivePreview.tap();else await archivePreview.press('Enter');
  await p.getByRole('heading',{name:'ตัวอย่างรายงานผู้บริหาร',exact:true}).waitFor({timeout:12000}).catch(async error=>{console.error('Archive preview diagnostic:',width,await p.locator('#toast').textContent(),calls.slice(callsBefore));throw error;});
@@ -620,7 +622,7 @@ test('Dashboard uses live projections and excludes illustrative simulator record
   await p.setViewportSize(originalSize);
  }
  await p.locator('#modal .dialog-head button').click();
- await archiveRow.getByRole('button',{name:'เปิดข้อมูลรายสัปดาห์',exact:true}).click();await p.waitForURL('**/weekly');
+ await archiveOpen.click();await p.waitForURL('**/weekly');
  await nav('projects');const visibleRegistryView=p.locator('.registry-table button.btn[data-registry-view]').first();
  await visibleRegistryView.waitFor();await visibleRegistryView.scrollIntoViewIfNeeded();await p.screenshot({path:'work/master/ux-registry-view-'+width+'.png'});if(width<=640)await visibleRegistryView.tap();else await visibleRegistryView.press('Enter');
  await p.getByRole('heading',{name:'รายละเอียดสัญญา',exact:true}).waitFor();
