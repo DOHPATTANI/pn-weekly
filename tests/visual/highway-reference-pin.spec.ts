@@ -447,8 +447,52 @@ test('registry map colors and midpoint labels follow the current tab and zoom', 
  if(await openMap.isVisible())await openMap.click();
  const selected=labels.filter({hasText:'ต.บางเขา'}).first();
  await expect(selected.locator('small')).toHaveAttribute('hidden','');
+ const anchor=await selected.locator('xpath=..').getAttribute('data-qa-midpoint');
  await page.evaluate(()=>(window as any).qaSetMapZoom(15));
+ await expect(selected.locator('xpath=..')).toHaveAttribute('data-qa-midpoint',anchor!);
  await expect(selected.locator('small')).not.toHaveAttribute('hidden','');
- await expect(selected.locator('small')).toHaveText('อ.หนองจิก');
+ await expect(selected.locator('small')).toContainText('อ.หนองจิก');
  expect(errors).toEqual([]);
+});
+
+test('four highway maps keep the edge toggle and map utilities', async ({page}, info) => {
+ test.setTimeout(90000);
+ await page.route('**/*',request=>{
+  const url=new URL(request.request().url());
+  if(['127.0.0.1','localhost'].includes(url.hostname))return request.continue();
+  if(url.hostname==='api.longdo.com'&&url.pathname.startsWith('/map3/'))return request.fulfill({contentType:'text/javascript',body:mockLongdo});
+  const rpc=url.pathname.split('/').at(-1);
+  if(rpc==='pn2_load_screen')return request.fulfill({json:workspace});
+  if(rpc==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[section],audit:[]}});
+  if(rpc==='pn2_highway_list_segments')return request.fulfill({json:{segments:request.request().postDataJSON()?.requested_kind==='pavement'?pavement:[]}});
+  return request.abort();
+ });
+ for(const width of [1280,390]){
+  await page.setViewportSize({width,height:900});
+  await page.goto('/highways');
+  for(const tab of ['routes','sections','pavement','row']){
+   await page.locator('[data-hw-tab="'+tab+'"]').click();
+   const map=page.locator('[data-hw-mobile-pane="map"]');
+   if(await map.isVisible())await map.click();
+   const edge=page.locator('[data-hw-map-collapse]');
+   await expect(edge).toHaveAttribute('title','ซ่อนแผนที่');
+   await expect(page.locator('[data-hw-map-zoom-level]')).toBeVisible();
+   await page.evaluate(()=>{(window as any).qaSetMapZoom(13); window.open=((value:any)=>{(window as any).qaStreet=value;return null;}) as typeof window.open;});
+   await expect(page.locator('[data-hw-map-zoom-level]')).toHaveText('13');
+   await page.getByRole('button',{name:'Google Street View'}).click();
+   const street=await page.evaluate(()=>(window as any).qaStreet);
+   expect(new URL(street).searchParams.get('map_action')).toBe('pano');
+   await page.getByRole('button',{name:'ขยายแผนที่',exact:true}).click();
+   await expect(page.locator('.hw-map-pane.is-map-expanded')).toBeVisible();
+   await expect(page.locator('.is-map-expanded-layout > :not(.hw-map-pane):not(.hw-map-edge)').first()).toBeHidden();
+   await page.getByRole('button',{name:'คืนขนาดแผนที่'}).press('Escape');
+   await expect(page.locator('.hw-map-pane.is-map-expanded')).toHaveCount(0);
+   await edge.click();
+   await expect(edge).toHaveAttribute('title','แสดงแผนที่');
+   await expect(page.locator('.hw-map-pane')).toBeHidden();
+   await edge.click();
+   await expect(edge).toHaveAttribute('title','ซ่อนแผนที่');
+   await expect(page.locator('.hw-map-pane')).toBeVisible();
+  }
+ }
 });

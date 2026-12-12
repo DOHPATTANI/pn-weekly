@@ -1573,11 +1573,16 @@ function setHighwayMapCollapsed(collapsed){
  const layout=$(isBrowse?'[data-hw-browse-layout]':isPav?'[data-hw-pavement-layout]':isRow?'[data-hw-row-layout]':'[data-hw-search-layout]');
  if(!layout)return;
  highwayState[isBrowse?highwayState.tab+'MapCollapsed':isPav?'pavementMapCollapsed':isRow?'rowMapCollapsed':'searchMapCollapsed']=collapsed;
- if(isBrowse && collapsed && highwayState.mobilePane==='map'){highwayState.mobilePane='table';render();return;}
+ if(window.matchMedia('(max-width:640px)').matches){
+  highwayState.mobilePane=collapsed?'table':'map';render();
+  $('[data-hw-map-collapse]')?.focus();return;
+ }
+ if(collapsed&&layout.classList.contains('is-map-expanded-layout'))layout.querySelector('[data-hw-map-expand]')?.click();
  layout.classList.toggle('is-map-collapsed',collapsed);
  const button=isBrowse?$('[data-hw-map-collapse]'):layout.querySelector('[data-hw-map-collapse]');
  if(button){
-  button.textContent=collapsed?'แสดงแผนที่':isBrowse?'ขยายตาราง (ซ่อนแผนที่)':'ซ่อนแผนที่';
+  const label=collapsed?'แสดงแผนที่':'ซ่อนแผนที่';
+  button.setAttribute('aria-label',label);button.title=label;
   button.setAttribute('aria-expanded',String(!collapsed));
  }
  if(!collapsed)requestAnimationFrame(()=>{
@@ -2299,6 +2304,27 @@ function bindHighways(){
  });
  const mapCollapse=$('[data-hw-map-collapse]');
  if(mapCollapse)mapCollapse.onclick=()=>setHighwayMapCollapsed(mapCollapse.getAttribute('aria-expanded')==='true');
+ const streetView=$('[data-hw-street-view]');
+ if(streetView)streetView.onclick=()=>{
+  const point=highwayMapHandle?.map?.location?.();
+  if(!Number.isFinite(point?.lat)||!Number.isFinite(point?.lon))return toast('แผนที่ยังไม่พร้อมระบุตำแหน่ง',true);
+  const url=new URL('https://www.google.com/maps/@');
+  url.search=new URLSearchParams({api:'1',map_action:'pano',viewpoint:`${point.lat},${point.lon}`}).toString();
+  window.open(url.toString(),'_blank','noopener,noreferrer');
+ };
+ const expand=$('[data-hw-map-expand]');
+ if(expand){
+  const pane=expand.closest('.hw-map-pane');
+  const setExpanded=on=>{
+   pane.classList.toggle('is-map-expanded',on);
+   pane.closest('.hw-split-layout')?.classList.toggle('is-map-expanded-layout',on);
+   const label=on?'คืนขนาดแผนที่':'ขยายแผนที่';
+   expand.setAttribute('aria-pressed',String(on));expand.setAttribute('aria-label',label);expand.title=label;
+   requestAnimationFrame(()=>highwayMapHandle?.map?.resize?.());
+  };
+  expand.onclick=()=>setExpanded(!pane.classList.contains('is-map-expanded'));
+  pane.addEventListener('keydown',e=>{if(e.key==='Escape'&&pane.classList.contains('is-map-expanded')){setExpanded(false);expand.focus();}});
+ }
  $$('[data-hw-mobile-pane]').forEach(btn=>btn.onclick=()=>{
   highwayState.mobilePane=btn.dataset.hwMobilePane==='map'?'map':'table';
   if(highwayState.mobilePane==='map' && ['routes','sections'].includes(highwayState.tab))highwayState[highwayState.tab+'MapCollapsed']=false;
