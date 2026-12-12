@@ -1555,6 +1555,37 @@ export function buildVisibleHighwaySegmentsCsv(rows, kind) {
  * @param {Array<object>} rows Normalized or DB segment rows.
  * @returns {{ type: 'FeatureCollection', features: Array<object> }} GeoJSON FeatureCollection.
  */
+const PN_PAV_CSV_LANE_KEYS=Object.freeze(['l1','l2','l3','l4','r1','r2','r3','r4']);
+const PN_PAV_CSV_DETAILS=Object.freeze([
+ 'lanes_left','lanes_right','median_type','median_width_m','eq','mission',
+ 'road_type','road_form','province_name','amphoe_name','tambon_name','note'
+]);
+const PN_PAV_CSV_KEYS=Object.freeze([
+ 'route_code','section_code','km_start','km_end','side','length_m','two_lane_distance_km',
+ ...PN_PAV_CSV_DETAILS,...PN_PAV_CSV_LANE_KEYS.flatMap(lane=>[lane+'_surface_type',lane+'_shoulder_type'])
+]);
+export function buildPavementPublicExportCsv(rows){
+ const lines=[PN_PAV_CSV_KEYS.join(',')];
+ const camel=key=>key.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
+ for(const row of rows||[]){
+  if(!row||row.isReadOnlySample||(row.sourceSystem??row.source_system)==='synthetic_phase2_sample')continue;
+  const rec=_hwiRowToExportRecord(row);
+  for(const key of PN_PAV_CSV_DETAILS)rec[key]=_hwiPick(row,key,camel(key));
+  rec.note=row.pavement_csv_note??null;
+  rec.province_name??=row.province;rec.amphoe_name??=row.amphoe;rec.tambon_name??=row.tambon;
+  const count=rec.lanes_left!=null&&rec.lanes_right!=null?Number(rec.lanes_left)+Number(rec.lanes_right):null;
+  rec.two_lane_distance_km=Number.isInteger(count)&&count>0&&rec.length_m>0?(Number(rec.length_m)*count/2000).toFixed(3):null;
+  for(const lane of row.lane_details??row.laneDetails??[]){
+   const key=String(lane?.lane??'').toLowerCase();
+   if(!PN_PAV_CSV_LANE_KEYS.includes(key))continue;
+   rec[key+'_surface_type']=_hwiPick(lane,'surface_type','surfaceType');
+   rec[key+'_shoulder_type']=_hwiPick(lane,'shoulder_type','shoulderType');
+  }
+  lines.push(PN_PAV_CSV_KEYS.map(key=>_hwiCsvCell(rec[key])).join(','));
+ }
+ return '\uFEFF'+lines.join('\r\n')+'\r\n';
+}
+
 export function buildSegmentsGeoJson(rows) {
  return {
   type: 'FeatureCollection',
