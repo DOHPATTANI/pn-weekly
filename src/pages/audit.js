@@ -1,5 +1,6 @@
 // Page module: /audit (/pn-weekly/audit)
-PN_PAGES.audit = ctx => {
+export const createAuditPage = getBindings => ctx => {
+ const { esc, historyRowMatches, importHistoryHTML } = getBindings();
  const { state, auditQuery, auditFilter, importHistoryPage, historyPageData, header } = ctx;
  const local = (state.importHistory || []).flatMap(run => (run.changes || []).map((change, changeIndex) => ({ run, change, changeIndex })))
   .filter(({ run, change }) => historyRowMatches(run, change, auditQuery, auditFilter));

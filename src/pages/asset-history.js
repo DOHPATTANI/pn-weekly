@@ -1,5 +1,6 @@
 // Page module: /asset-history (/pn-weekly/asset-history)
-PN_PAGES.assetHistory = ctx => {
+export const createAssetHistoryPage = getBindings => ctx => {
+ const { ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectAssetHighwayContext } = getBindings();
  const {
   state, historyPayload, historyLoading, historyError, historyYear, historyFunding,
   historyRoute, historyControl, historySide = 'all', historyZoom = 1,

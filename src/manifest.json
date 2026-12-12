@@ -14,16 +14,7 @@
     "src/contract-filters.js",
     "src/dashboard-selectors.js",
     "src/reference-layout.js",
-    "src/pages/dashboard.js",
-    "src/pages/weekly.js",
-    "src/pages/projects.js",
-    "src/pages/p301.js",
-    "src/pages/asset-history.js",
-    "src/pages/reports.js",
-    "src/pages/catalog.js",
-    "src/pages/audit.js",
-    "src/pages/settings.js",
-    "src/pages/quality.js",
+    "src/pages/pages-entry.js",
     "src/highway-reference-draft.js",
     "src/pages/highways-entry.js",
     "src/pavement-roadnet-form.js",
@@ -62,5 +53,35 @@
   "report-output.js": [
     "src/executive-reports.js",
     "src/image-export.js"
+  ],
+  "dashboard-page.js": [
+    "src/pages/dashboard.js"
+  ],
+  "weekly-page.js": [
+    "src/pages/weekly.js"
+  ],
+  "projects-page.js": [
+    "src/pages/projects.js"
+  ],
+  "p301-page.js": [
+    "src/pages/p301.js"
+  ],
+  "asset-history-page.js": [
+    "src/pages/asset-history.js"
+  ],
+  "reports-page.js": [
+    "src/pages/reports.js"
+  ],
+  "catalog-page.js": [
+    "src/pages/catalog.js"
+  ],
+  "audit-page.js": [
+    "src/pages/audit.js"
+  ],
+  "settings-page.js": [
+    "src/pages/settings.js"
+  ],
+  "quality-page.js": [
+    "src/pages/quality.js"
   ]
 }

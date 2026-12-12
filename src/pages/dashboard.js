@@ -1,5 +1,6 @@
 // Page module: /dashboard (/pn-weekly/dashboard)
-PN_PAGES.dashboard = ctx => {
+export const createDashboardPage = getBindings => ctx => {
+ const { dashboardLayoutPreset, esc, miniSparklineSVG, renderPnStatusIcon, selectDashboardViewModel, today } = getBindings();
  const {
   state, year, funding, query, category,
   dashboardStage, dashboardPendingQuery, dashboardPendingMode, sharedContractFilters,

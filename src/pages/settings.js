@@ -1,5 +1,5 @@
 // Page module: /settings (/pn-weekly/settings)
-PN_PAGES.settings = ctx => {
+export const createSettingsPage = () => ctx => {
  const { state, cloudMode, cloud, outbox, header, themeSettingsCard, field } = ctx;
  const cloudText = cloudMode ? 'ออนไลน์ · เชื่อมต่อ Supabase แล้ว' : cloud.config() ? 'ออฟไลน์ · มีการตั้งค่า Cloud พร้อมซิงค์' : 'โหมดบนเครื่อง (Local)';
  const outboxText = outbox.length ? `มีงานรอส่ง ${outbox.length} รายการ` : 'ซิงค์ครบถ้วน';

@@ -1,5 +1,6 @@
 // Page module: /p301 (/pn-weekly/p301)
-PN_PAGES.p301 = ctx => {
+export const createP301Page = getBindings => ctx => {
+ const { esc, fmt, p301Record, p301WorkflowStatus, registryRecords, renderReferenceMetrics, selectP301ReferenceMetrics } = getBindings();
  const {
   state, year, funding, p301Filter, p301Query,
   getPage, setPage, header, periodBar, advancedFilterMatch, tableSize

@@ -1,5 +1,6 @@
 // Page module: /reports (/pn-weekly/reports)
-PN_PAGES.reports = ctx => {
+export const createReportsPage = getBindings => ctx => {
+ const { esc, fmt, reportMatchesScope, rowsFor, sortTableRecords } = getBindings();
  const {
   state, year, funding, archiveQuery, getArchivePage, setArchivePage,
   header, archiveFilters, tableSize, weekLabel, archiveDateRange

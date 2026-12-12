@@ -1,5 +1,6 @@
 // Page module: /weekly (/pn-weekly/weekly)
-PN_PAGES.weekly = ctx => {
+export const createWeeklyPage = getBindings => ctx => {
+ const { fmt } = getBindings();
  const {
   year, funding, header, periodBar, weeklyArchiveStatus,
   weeklySummary, projectTable, report, activeRows, missingPaymentDates, miniIcon, sharedFilterSection

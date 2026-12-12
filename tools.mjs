@@ -4,11 +4,17 @@ import fs from 'node:fs/promises';import path from 'node:path';import{fileURLToP
 import { chromiumLaunchOptions } from './tools/test-runtime.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url)),mode=process.argv[2]||'serve',run=promisify(execFile);
 async function compileTailwind(required=false){
+ const cli=path.join(root,'node_modules','tailwindcss','lib','cli.js');
  const bin=path.join(root,'node_modules','.bin',process.platform==='win32'?'tailwindcss.cmd':'tailwindcss');
  const fallback=path.join(root,'node_modules','.bin','tailwindcss');
  try{
-  const targetBin=await fs.access(bin).then(()=>bin,()=>fs.access(fallback).then(()=>fallback));
-  await run(targetBin,['-i','src/tailwind.css','-o','src/tailwind.generated.css','--minify'],{cwd:root});
+  const hasCli=await fs.access(cli).then(()=>true,()=>false);
+  if(hasCli){
+   await run(process.execPath,[cli,'-i','src/tailwind.css','-o','src/tailwind.generated.css','--minify'],{cwd:root});
+  }else{
+   const targetBin=await fs.access(bin).then(()=>bin,()=>fs.access(fallback).then(()=>fallback));
+   await run(targetBin,['-i','src/tailwind.css','-o','src/tailwind.generated.css','--minify'],{cwd:root,shell:process.platform==='win32'});
+  }
  }catch(err){
   const generated=path.join(root,'src/tailwind.generated.css');
   const exists=await fs.access(generated).then(()=>true,()=>false);
@@ -22,6 +28,10 @@ const roadnetUiBindings = [
 ];
 function bundleSymbolList(names){
  return names.map((name,i)=>(i%5===0?'\n  ':' ')+name).join(',')+'\n';
+}
+async function runtimeJsFiles(){
+ const manifest=JSON.parse(await fs.readFile(path.join(root,'src/manifest.json'),'utf8'));
+ return Object.keys(manifest).filter(k=>k.endsWith('.js'));
 }
 async function sourceBundles(write=false){await compileTailwind(write);
  const manifest=JSON.parse(await fs.readFile(path.join(root,'src/manifest.json'),'utf8'));
@@ -44,7 +54,14 @@ async function sourceBundles(write=false){await compileTailwind(write);
  const reportHeader="import {"+bundleSymbolList([...reportSymbols,...reportInternal])+"} from './report-output.js';\n"
   +'export {'+bundleSymbolList(reportSymbols)+'};\n'
   +'configureReportOutput(() => ({ '+reportDependencies.join(', ')+' }));\n';
- parts['app.js']=reportHeader+"import { createHighwayPage } from './highway-page.js';\nimport {"+bundleSymbolList([...symbols,...roadnetUiBindings])+"} from './roadnet.js';\n"
+ const pageImports=Object.entries(parts)
+  .filter(([target])=>target.endsWith('-page.js'))
+  .map(([target,code])=>{
+   const pageSymbols=Array.from(code.matchAll(/^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+(\w+)/gm),m=>m[1]);
+   if(!pageSymbols.length)throw Error('Missing exported factory in '+target);
+   return `import { ${pageSymbols.join(', ')} } from './${target}';\n`;
+  }).join('');
+ parts['app.js']=reportHeader+pageImports+"import {"+bundleSymbolList([...symbols,...roadnetUiBindings])+"} from './roadnet.js';\n"
   +'export {'+bundleSymbolList(symbols)+'};\n'+parts['app.js'];
  for(const [target,content] of Object.entries(parts)){
   if(write)await fs.writeFile(path.join(root,target),content);
@@ -543,7 +560,7 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  for(const cls of ['.dash-skeleton-grid','.dash-skeleton-card','.dash-skeleton-pipeline','.dash-empty-card','.dash-error-card','.stage-divider','.dash-pipeline-divider']){
   assert.ok(css.includes(cls),'styles.css must include '+cls);
  }
- const appJs=await fs.readFile('app.js','utf8');
+ const appJs=(await fs.readFile('app.js','utf8'))+'\n'+(await fs.readFile('dashboard-page.js','utf8'));
  assert.ok(appJs.includes('calcPipelineWeights'),'app.js must include calcPipelineWeights');
  assert.ok(appJs.includes('selectDashboardViewModel'),'app.js must use the dashboard view model');
  assert.ok(!appJs.includes('SEED_DATA')&&!appJs.includes('โหลดข้อมูลมาตรฐาน (47 สัญญา)')&&!appJs.includes('setDashboardState'),'runtime must not expose illustrative data states');
@@ -560,7 +577,7 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  for(let i=0;i<8;i++){const end=A.addDays('2026-10-12',-7*i);seed.reports.push({id:'QA-R-'+i,year:2569,funding:'DOH',title:'สัปดาห์ '+i,start:A.addDays(end,-6),end,reference:end,locked:true,imported:true,entries:{'P-QA':{plan:50,weekly:1,actual:8-i,note:'',payment:'รอส่งมอบงาน',paymentDate:'',deliveryDate:'',acceptanceDate:'',confirmed:true}},snapshots:{'P-QA':A.clone(project)},settingsSnapshot:A.clone(seed.settings)});}
  seed.reports[0].start='2026-10-07';
  await db.exec("select set_config('pn2.importing','yes',false)");await db.query('select pn2_save_workspace($1,0)',[JSON.stringify(seed)]);await db.exec("select set_config('pn2.importing','',false)");const full=async()=>(await db.query('select pn2_load_workspace() d')).rows[0].d;assert.deepEqual((await full()).reports,seed.reports);
- const {default:http}=await import('node:http'),qaMime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'},server=http.createServer(async(req,res)=>{try{let name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name.startsWith('/pn-weekly/'))name=name.slice('/pn-weekly'.length);name=name.replace(/^\/+/,'');const allowed=['index.html','404.html','app.js','roadnet.js','highway-page.js','report-output.js','styles.css','THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];const target=(!name||!path.extname(name))?'index.html':name;if(!allowed.includes(target)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',qaMime[path.extname(target)]||'application/octet-stream');res.end(await fs.readFile(path.join(root,target)));}catch{res.writeHead(500);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const {default:http}=await import('node:http'),qaMime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'},server=http.createServer(async(req,res)=>{try{let name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name.startsWith('/pn-weekly/'))name=name.slice('/pn-weekly'.length);name=name.replace(/^\/+/,'');const allowed=['index.html','404.html',...(await runtimeJsFiles()),'styles.css','THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];const target=(!name||!path.extname(name))?'index.html':name;if(!allowed.includes(target)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',qaMime[path.extname(target)]||'application/octet-stream');res.end(await fs.readFile(path.join(root,target)));}catch{res.writeHead(500);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({headless:true,...chromiumLaunchOptions(chromium)}),results=[];
  try{for(const width of(process.env.PN_QA_WIDTHS||'1500,900,640,375').split(',').map(Number)){const ctx=await browser.newContext({viewport:{width,height:1000},hasTouch:width<=640,isMobile:width<=640}),errors=[],calls=[];let failNext=false,scopeDelay=0;await ctx.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin===base)return route.continue();if(!u.hostname.endsWith('.supabase.co'))return route.fulfill({contentType:'text/css',body:''});const b=route.request().postDataJSON(),rpc=u.pathname.split('/').at(-1),params={pn2_load_asset_history:[b.requested_route,b.requested_control,b.requested_year,b.requested_funding],pn2_record_activity:[b.event],pn2_load_workspace:[],pn2_load_active_workspace:[],pn2_load_p301_export:[b.requested_funding],pn2_search_history:[b.requested_page,b.requested_query,b.requested_kind],pn2_load_history_page:[b.requested_page],pn2_load_history_change:[b.requested_run,b.requested_index],pn2_load_import_history:[],pn2_load_branding:[b.known_hash],pn2_load_screen:[b.requested_funding,b.requested_year,b.requested_report],pn2_load_scope:[b.requested_funding,b.requested_year,b.requested_report],pn2_load_report_detail:[b.requested_report],pn2_import_changes:[b.changes,b.expected_revision,b.source],pn2_patch_workspace:[b.changes,b.expected_revision,b.action],pn2_save_entry:[b.report_id,b.contract_id,b.entry,b.changes,b.expected_revision,b.action],pn2_amend_report_delta:[b.report_id,b.entries_patch,b.expected_revision]}[rpc];calls.push(rpc);try{if(!params)throw Error('Unexpected RPC '+rpc);if(scopeDelay&&rpc==='pn2_load_scope')await new Promise(resolve=>setTimeout(resolve,scopeDelay));if(failNext&&rpc==='pn2_import_changes'){failNext=false;return route.fulfill({status:503,json:{message:'QA จำลองบันทึกไม่สำเร็จ'}});}const v=params.map(x=>typeof x==='object'&&x!==null?JSON.stringify(x):x),d=(await db.query(`select ${rpc}(${v.map((_,i)=>'$'+(i+1)).join(',')}) d`,v)).rows[0].d;return route.fulfill({json:d});}catch(e){return route.fulfill({status:400,json:{message:e.message}});}});
  const p=await ctx.newPage();p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});await p.goto(base);await p.locator('.dash-v25-hero-card').waitFor();const nav=async view=>{if(width<700)await p.locator('#mobile-menu').click();await p.locator(`[data-view="${view}"]`).first().click();};await nav('catalog');
@@ -673,7 +690,7 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  }console.log(JSON.stringify({status:'passed',results}));}finally{await browser.close();await new Promise(r=>server.close(r));await db.close();}
 
 }else if(mode==='build'){
- await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css','app.js','roadnet.js','highway-page.js','report-output.js','THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}} // Fingerprint the bytes that actually ship.
+ await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css',...(await runtimeJsFiles()),'THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}} // Fingerprint the bytes that actually ship.
  const {createHash}=await import('node:crypto');
  const deployedApp=await fs.readFile(path.join(dist,'app.js'));
  const appHash=createHash('sha256').update(deployedApp).digest('hex').slice(0,16);
@@ -686,6 +703,6 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});await fs.rm(path.join(dist,'design-preview'),{recursive:true,force:true});console.log('Built dist: app, highway, and report JavaScript modules, PWA manifest/icons, 404 fallback; no real contract data');
 }else if(mode==='serve'){
  const{default:http}=await import('node:http');const port=Number(process.env.PORT||4173);const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'};
- const allowed=new Set(['/index.html','/404.html','/manifest.webmanifest','/app.js','/roadnet.js','/highway-page.js','/report-output.js','/styles.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);
+ const allowed=new Set(['/index.html','/404.html','/manifest.webmanifest',...(await runtimeJsFiles()).map(f=>'/'+f),'/styles.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);
  http.createServer(async(req,res)=>{try{let rel=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(rel==='/pn-weekly')rel='/';else if(rel.startsWith('/pn-weekly/'))rel=rel.slice('/pn-weekly'.length);if(!rel||rel==='/'||!path.extname(rel))rel='/index.html';if(!allowed.has(rel)){res.writeHead(404);return res.end('Not found');}const data=await fs.readFile(path.join(root,rel));res.writeHead(200,{'Content-Type':mime[path.extname(rel)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(data);}catch{res.writeHead(404);res.end('Not found');}}).listen(port,'127.0.0.1',()=>console.log('PLANNET DOH: http://127.0.0.1:'+port));
 }else throw Error('Use: node tools.mjs test | build | serve');

@@ -1,5 +1,6 @@
 // Page module: /quality (/pn-weekly/quality)
-PN_PAGES.quality = ctx => {
+export const createQualityPage = getBindings => ctx => {
+ const { esc, qualityIssues, qualityReviewKey, sortTableRecords } = getBindings();
  const {
   state, year, funding, qualityMode, getQualityPage, setQualityPage,
   header, periodBar, tableSize

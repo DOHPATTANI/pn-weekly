@@ -1,5 +1,6 @@
 // Page module: /projects (/pn-weekly/projects)
-PN_PAGES.projects = ctx => {
+export const createProjectsPage = getBindings => ctx => {
+ const { esc } = getBindings();
  const {
   state, query, header, periodBar, registryVisibleRecords,
   registrySummary, registryTable, fileOperationsMenu, importResultCard, sharedFilterSection, sharedRegistryRows
