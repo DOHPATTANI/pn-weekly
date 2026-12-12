@@ -5275,7 +5275,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  .notice-all-btn { border: 1px solid var(--border-control); background: var(--bg-elevated); color: var(--text-primary); padding: 5px 10px; border-radius: 8px; font-size: 11.5px; cursor: pointer; }
  .notice-detail { display: block; width: 100%; border: 0; border-left: 3px solid var(--accent); background: var(--bg-elevated); color: var(--text-primary); text-align: left; padding: 9px 12px; margin: 6px 0; border-radius: 0 9px 9px 0; font-size: 12.5px; cursor: pointer; }
  .notice-detail small { display: block; color: var(--text-muted); margin-top: 3px; font-size: 11px; }
- .duplicate-page-intro { display: none !important; }
+ .duplicate-page-intro,
  .page-heading.no-actions { display: none !important; }
  .page-heading.has-actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
  .page-actions-only { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
@@ -6320,11 +6320,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  #app.highways-ui .table-density > label,
  #modal .table-density > label { color: var(--text-secondary) !important; }
  #app.highways-ui .table-density .selection-toolbar [data-selection-mode],
- #app.highways-ui .table-density .filter-toggle {
-  background: var(--bg-surface) !important;
-  border-color: var(--border-control) !important;
-  color: var(--text-primary) !important;
- }
+ #app.highways-ui .table-density .filter-toggle,
  #app.highways-ui .table-density .search-field input.search {
   background: var(--bg-surface) !important;
   border-color: var(--border-control) !important;
@@ -7571,7 +7567,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui[data-screen="highways"] .hw-bundle-pickers {
    grid-template-columns: minmax(0, 1fr);
   }
-  #app.highways-ui[data-screen="highways"] .hw-split-layout.is-mobile-table .hw-map-pane { display: none; }
+  #app.highways-ui[data-screen="highways"] .hw-split-layout.is-mobile-table .hw-map-pane,
   #app.highways-ui[data-screen="highways"] .hw-split-layout.is-mobile-map .hw-table-pane { display: none; }
  }
  @media (max-width: 850px) {
@@ -7720,7 +7716,7 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui .v282-kpi-copy h3, #app.highways-ui .reference-metric-copy span { font-size: 11px !important; }
   #app.highways-ui .v282-kpi-copy .s, #app.highways-ui .reference-metric-copy small, #app.highways-ui .v282-kpi .premium-link { font-size: 10.5px !important; }
   #app.highways-ui .v282-kpi .premium-link { white-space: nowrap; }
-  #app.highways-ui .premium-status { grid-template-columns: 1fr !important; justify-items: center; }
+  #app.highways-ui .premium-status,
   #app.highways-ui .work-type-split { grid-template-columns: 1fr !important; justify-items: center; }
   #app.highways-ui .work-type-bars { width: 100%; }
   #app.highways-ui[data-screen="dashboard"] .dash-reference-tools-panel { grid-template-columns: 1fr; right: auto; left: 0; }
