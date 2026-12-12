@@ -1754,7 +1754,7 @@ PN_PAGES.reports = createReportsPage(() => ({ esc, fmt, reportMatchesScope, rows
 PN_PAGES.catalog = createCatalogPage();
 PN_PAGES.audit = createAuditPage(() => ({ esc, historyRowMatches, importHistoryHTML }));
 PN_PAGES.settings = createSettingsPage();
-PN_PAGES.quality = createQualityPage(() => ({ esc, qualityIssues, qualityReviewKey, sortTableRecords }));
+PN_PAGES.quality = createQualityPage(() => ({ esc, managementActionIcon, qualityIssues, qualityReviewKey, sortTableRecords }));
 // Bind page dependencies at render time, after the app has initialized.
 let highwayPageRequest, highwayPageError;
 function loadHighwayPage(onReady){
