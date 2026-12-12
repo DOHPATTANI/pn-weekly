@@ -4670,7 +4670,7 @@ function exportHighwaySegments(target){
  // Preserve the existing CSV filename contract.
  baseName=datasetExportStem(baseName,rows);
  if(target.endsWith('-csv')){
-  const csv=buildSegmentsCsv(rows);
+  const csv=target==='row-csv'?buildVisibleHighwaySegmentsCsv(rows,'row'):buildSegmentsCsv(rows);
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){
