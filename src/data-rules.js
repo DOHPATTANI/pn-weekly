@@ -367,6 +367,51 @@ export function normalizeState(s){
 }
 export function paymentNote(e){if(e.payment==='เบิกจ่ายแล้ว'&&e.paymentDate){const base='เบิกจ่ายแล้ว วันที่ '+new Date(e.paymentDate+'T00:00:00Z').toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}),custom=String(e.note||'').replace(/^เบิกจ่ายแล้ว วันที่ [^·]*(?:·\s*)?/,'').trim();return base+(custom?' · '+custom:'');}return e.note||(complete(e)?e.payment:'');}
 export function applyWeeklyAutoRules(e,k,value,reportObj,prev){let actualVal=Number(e.actual);if(k==='actual'){actualVal=Number(value);e.actual=actualVal;if(prev!==undefined)e.weekly=+(actualVal-Number(prev?.actual||0)).toFixed(2);}else if(k==='weekly'){e.weekly=Number(value);actualVal=+(Number(prev?.actual||0)+Number(value)).toFixed(2);e.actual=actualVal;}if(actualVal===100){if(e.payment!=='เบิกจ่ายแล้ว'){e.payment='รอส่งมอบงาน';if(!e.note||e.note==='รอเบิกจ่าย'||e.note==='งานแล้วเสร็จ รอส่งมอบงาน'){e.note='งานแล้วเสร็จ รอส่งมอบงาน';}}}else if(actualVal<100){if(e.note==='งานแล้วเสร็จ รอส่งมอบงาน'){e.note='';}}if(k==='payment'){e.payment=value;if(value==='เบิกจ่ายแล้ว'){e.paymentDate||=reportObj?.reference||today();e.note=paymentNote(e);}else if(value==='รอเบิกจ่าย'){e.paymentDate='';e.note='รอเบิกจ่าย';}else if(value==='รอส่งมอบงาน'){e.paymentDate='';if(actualVal===100){e.note='งานแล้วเสร็จ รอส่งมอบงาน';}else if(e.note==='รอเบิกจ่าย'||e.note==='งานแล้วเสร็จ รอส่งมอบงาน'||e.note?.startsWith('เบิกจ่ายแล้ว วันที่ ')){e.note='';}}}if(k==='paymentDate'){if(!value&&e.payment==='เบิกจ่ายแล้ว')throw Error('กรุณาเลือกวันที่เบิกจ่าย');if(value)e.note=paymentNote(e);}}
+/** @param {object} entry Persisted weekly entry. @returns {{stage: string, label: string, action: string}} Current open-report lifecycle controls. */
+export function openWeeklyLifecycle(entry){
+ if(Number(entry.actual)!==100)return {stage:'ongoing',label:'ระหว่างดำเนินการ',action:''};
+ if(entry.payment==='เบิกจ่ายแล้ว')return {stage:'paid',label:'เบิกจ่ายแล้ว',action:''};
+ if(isValidISODate(entry.deliveryDate)&&isValidISODate(entry.acceptanceDate)&&entry.deliveryDate<=entry.acceptanceDate)
+  return {stage:'pay',label:'รอเบิกจ่าย',action:'บันทึกวันเบิกจ่าย'};
+ return {stage:'deliver',label:'รอส่งมอบงาน',action:'บันทึกส่งมอบ–ตรวจรับ'};
+}
+
+/**
+ * @param {object} entry Persisted open-report entry, never modified in place.
+ * @param {object} patch Explicit user edits from one accepted save.
+ * @param {object} previous Previous weekly entry for cumulative progress.
+ * @returns {object} Complete entry including validated lifecycle changes.
+ */
+export function applyOpenWeeklyEntryPatch(entry,patch,previous){
+ const has=key=>Object.hasOwn(patch,key),stage=openWeeklyLifecycle(entry).stage;
+ if(has('payment'))throw Error('สถานะจะเปลี่ยนตามวันที่ที่บันทึก');
+ const next={...entry,...patch};
+ const progress=has('actual')||has('weekly');
+ if(has('actual')&&!has('weekly'))next.weekly=+(Number(next.actual)-Number(previous?.actual||0)).toFixed(2);
+ else if(has('weekly')&&!has('actual'))next.actual=+(Number(previous?.actual||0)+Number(next.weekly)).toFixed(2);
+ const paymentChanged=has('paymentDate'),handoverChanged=has('deliveryDate')||has('acceptanceDate');
+ if(progress&&Number(next.actual)!==100&&(stage==='paid'||stage==='pay'))
+  throw Error('แก้ผลงานต่ำกว่า 100% ไม่ได้หลังบันทึกส่งมอบและตรวจรับแล้ว');
+ if(paymentChanged){
+  if(stage!=='pay'||handoverChanged||Number(next.actual)!==100)throw Error('กรุณาบันทึกส่งมอบและตรวจรับก่อนเบิกจ่าย');
+  if(!isValidISODate(next.paymentDate))throw Error('กรุณาเลือกวันที่เบิกจ่าย');
+  next.payment='เบิกจ่ายแล้ว';
+  next.note=paymentNote({...next,note:''});
+ }else if(handoverChanged){
+  if(stage!=='deliver'||Number(next.actual)!==100)throw Error('ยังไม่ถึงขั้นบันทึกส่งมอบและตรวจรับ');
+  if(!isValidISODate(next.deliveryDate)||!isValidISODate(next.acceptanceDate))throw Error('กรุณาเลือกทั้งวันส่งมอบและวันตรวจรับ');
+  next.payment='รอเบิกจ่าย';
+  next.note='รอเบิกจ่าย';
+ }else if(progress&&Number(entry.actual)!==100&&Number(next.actual)===100&&entry.payment!=='เบิกจ่ายแล้ว'){
+  next.payment='รอส่งมอบงาน';
+  next.note='งานแล้วเสร็จ รอส่งมอบงาน';
+ }else if(progress&&Number(next.actual)<100&&entry.note==='งานแล้วเสร็จ รอส่งมอบงาน'&&!has('note')){
+  next.note='';
+ }
+ validateDates(next);
+ validateEntry(next,progress?(previous??{actual:0}):undefined);
+ return next;
+}
 export const fundingName=(s,id)=>s.fundingSources?.find(x=>x.id===id)?.name||(id==='PROVINCE'?'งบจังหวัด':'กรมทางหลวง');
 export function reportTitle(s,r,year,{includeDraftMark=true}={}){const cfg=r.settingsSnapshot||s.settings,group=r.funding||s.activeFunding||'DOH',title=s.settings.reportForms?.[group]?.title||cfg.reportTitles?.[group]||s.settings.reportTitles?.[group]||(group==='DOH'?cfg.title:'รายงานความก้าวหน้างานงบจังหวัด');return title.replace(/(?:กลุ่มงบ\s*)?(?:งบกรมทางหลวง|กรมทางหลวง|งบจังหวัด)/g,'').replace(/(?:พ\.?ศ\.?\s*)?25\d{2}|(?<=พรบ\.)\d{2}/g,'').trim()+' '+year+' '+cfg.organization+(r.locked||!includeDraftMark?'':' (ฉบับร่าง)');}
 
