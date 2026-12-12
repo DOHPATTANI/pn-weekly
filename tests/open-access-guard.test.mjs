@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+
+test('Shared Open Access policy is enforced with zero auth or read-only residue', () => {
+  const cloud = readFileSync('src/cloud-client.js', 'utf8');
+  const ops = readFileSync('src/operations.js', 'utf8');
+  const hw = readFileSync('src/pages/highways.js', 'utf8');
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+
+  assert.equal(existsSync('src/owner-device.js'), false);
+  assert.equal(existsSync('src/owner-device-client.js'), false);
+  assert.doesNotMatch(cloud, /PN_ROADNET_READ_ONLY/);
+  assert.doesNotMatch(ops, /pnDeviceToken|pnDeviceSaveRegistry|openPnOwnerDevice|PN_OWNER_DEVICE_ENABLED|PN_ROADNET_READ_ONLY|pnOwnerCsv/);
+  assert.doesNotMatch(hw, /PN_ROADNET_READ_ONLY|hwPendingControl|canOwner/);
+  assert.doesNotMatch(ci, /apply-owner-release\.mjs|PN_SITE_OWNER_WEB_ROLLOUT/);
+});

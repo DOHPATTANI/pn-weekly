@@ -55,11 +55,11 @@ export function pnPavementChoices(rows,key,parents={}){
  return [...seen.values()];
 }
 // Owner-only add/edit form; reads and writes via the existing reviewed owner session.
-function createPnPavementDialogs({pnOwnerCsvSecret,getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
- pnOwnerCsvRequest,makeOwnerLedgerSaveSession,renderCsvReviewPanel,withButtonLock}){
+function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
+ pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock}){
 async function openPnPavementForm(segment=null){
  const highwayState=getHighwayState();
- if(!pnOwnerCsvSecret||getView()!=='highways'||highwayState.isSyntheticFallback)return;
+ if(getView()!=='highways'||highwayState.isSyntheticFallback)return;
  if(highwayState.loading)await loadHighwayRegistry({silent:true});
  if(getView()!=='highways')return;
  const {sections=[],routes=[]}=highwayState.registryData??{};
@@ -99,7 +99,7 @@ async function openPnPavementForm(segment=null){
  const form=$('#pn-roadnet-pavement-form');if(!form)return;
  const fields=form.querySelector('[data-pav-content]'), errors=form.querySelector('[data-pav-error]'), status=form.querySelector('[data-pav-status]');
  const panel=form.querySelector('[data-pav-review]'), submit=form.querySelector('[type=submit]'), lanes=form.querySelector('[data-pav-lanes]'), close=form.querySelector('[data-pav-close]');
- const el=form.elements, session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
+ const el=form.elements, session=makeLedgerSaveSession(pnPublicCsvRequest);
  let record=null,seq=0,busy=false,cache=new Map(),keySig='',eqChanged=false;
  const fmt=m=>m==null?'':Math.floor(Number(m)/1000)+'+'+String(Number(m)%1000).padStart(3,'0');
  const scope=()=>({kind:'manual',dataset:'pavement',sectionId:el.sectionId.value,segmentId:segId});
@@ -172,7 +172,7 @@ async function openPnPavementForm(segment=null){
   status.textContent=req.sectionId?'กำลังโหลดข้อมูลช่วงทาง…':'เลือกตอนควบคุมก่อน';
   if(!req.sectionId)return;
   try{
-   const reply=await pnOwnerCsvRequest('review',{...req,action:'form-load'});
+   const reply=await pnPublicCsvRequest('review',{...req,action:'form-load'});
    if(id!==seq||!form.isConnected)return;
    const data=reply.manualRecord;
    if(!data?.fields||data.segmentId!==segId||data.sectionId!==req.sectionId||!data.bounds)throw Error(reply.rows?.[0]?.reason||'ระบบยังไม่พร้อมเปิดฟอร์มบัญชีผิวทาง');
@@ -296,12 +296,12 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
    ${laneKeys.length?`<div class="pn-pav-lane-sides">${sideCards('L','ซ้ายทาง')}${sideCards('R','ขวาทาง')}</div>`:''}
    ${laneKeys.every(key=>!byLane.get(key)?.surface_type)?'<p class="hint">ยังไม่มีข้อมูลชนิดผิวรายช่อง ชนิดผิวรวมไม่ได้บอกว่าช่องไหนเป็นผิวชนิดใด</p>':''}
   </section>
-  ${pnOwnerCsvSecret?'<div data-pav-private-detail></div>':''}
+  ${'<div data-pav-private-detail></div>'}
   <div data-pav-archive-review></div>
   <p class="hint" role="status" id="pn-pavement-access-status" data-pav-access-status></p>
   <div class="actions">
    <button type="button" class="btn" data-pav-detail-close>ปิด</button>
-   ${PN_PAVEMENT_FORM_ENABLED&&pnOwnerCsvSecret&&!highwayState.isSyntheticFallback?'<button type="button" class="btn" data-pav-detail-add>เพิ่มรายการ</button>':'<button type="button" class="btn" disabled aria-describedby="pn-pavement-access-status">เพิ่มรายการ</button>'}
+   ${PN_PAVEMENT_FORM_ENABLED&&!highwayState.isSyntheticFallback?'<button type="button" class="btn" data-pav-detail-add>เพิ่มรายการ</button>':'<button type="button" class="btn" disabled aria-describedby="pn-pavement-access-status">เพิ่มรายการ</button>'}
    ${PN_PAVEMENT_FORM_ENABLED?`<button type="button" class="btn" data-pav-detail-edit>แก้ไข</button>
     <button type="button" class="btn danger" data-pav-detail-remove>ลบ</button>`:''}
   </div>
@@ -319,7 +319,7 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   const edit=detail.querySelector('[data-pav-detail-edit]'), remove=detail.querySelector('[data-pav-detail-remove]');
   const reviewBox=detail.querySelector('[data-pav-archive-review]');
   function requireOwner(){
-   if(pnOwnerCsvSecret)return true;
+   return true;
    detail.querySelector('[data-pav-access-status]').textContent='ยังไม่มีสิทธิ์แก้ไขหรือลบ กรุณาเปิดด้วยลิงก์ที่มีสิทธิ์ ข้อมูลยังไม่ถูกเปลี่ยน';
    return false;
   }
@@ -332,9 +332,9 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
    if(!requireOwner())return;
    const scope={kind:'manual',dataset:'pavement',sectionId,segmentId:String(segmentId)};
    reviewBox.innerHTML='<p role="status" class="hint">กำลังตรวจช่วงทางก่อนนำออก…</p>';
-   const reply=await pnOwnerCsvRequest('review',{...scope,action:'form-load'});
+   const reply=await pnPublicCsvRequest('review',{...scope,action:'form-load'});
    if(!reply.manualRecord?.expected)throw Error(reply.rows?.[0]?.reason||'ยังไม่พบรายการที่ใช้งาน');
-   const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
+   const session=makeLedgerSaveSession(pnPublicCsvRequest);
    const state=await session.preview({...scope,action:'form-remove',patch:{expected:reply.manualRecord.expected}});
    if(!detail.isConnected||!state)return;
    reviewBox.innerHTML=`<section class="notice" role="group" aria-label="ตรวจรายการก่อนลบ"><strong>ลบออกจากบัญชีที่ใช้งาน?</strong>
@@ -355,12 +355,12 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   },err=>{reviewBox.textContent=err.message;});
   if(remove){
    remove.onclick=startRemoval;
-   if(confirmRemoval&&pnOwnerCsvSecret)void startRemoval();
+   if(confirmRemoval)void startRemoval();
   }
  }
- if(pnOwnerCsvSecret){
+ {
   const box=$('[data-pav-private-detail]');
-  void pnOwnerCsvRequest('review',{kind:'manual',dataset:'pavement',action:'form-load',sectionId:String(get('section_id','sectionId')),segmentId:String(segmentId)})
+  void pnPublicCsvRequest('review',{kind:'manual',dataset:'pavement',action:'form-load',sectionId:String(get('section_id','sectionId')),segmentId:String(segmentId)})
    .then(reply=>{if(box?.isConnected&&reply.manualRecord)box.innerHTML=card('รายละเอียดสำหรับเจ้าของ',[['หมายเหตุ',reply.manualRecord.fields?.note]]);})
    .catch(()=>{if(box?.isConnected)box.textContent='ยังอ่านหมายเหตุสำหรับเจ้าของไม่ได้';});
  }

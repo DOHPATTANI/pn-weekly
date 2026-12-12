@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeOwnerLedgerSaveSession} from '../src/ledger-review.js';
+import {makeLedgerSaveSession} from '../src/ledger-review.js';
 for(const dataset of ['pavement','row']) test(dataset+' uses the same old handler and does not save unreviewed changes',async()=>{
  const calls=[];
- const session=makeOwnerLedgerSaveSession(async(action,payload)=>{
+ const session=makeLedgerSaveSession(async(action,payload)=>{
   calls.push([action,payload]);
   return action==='review'?{reviewToken:'fixture-approved',rows:[{status:'changed'}]}:{status:'saved'};
  });
@@ -20,7 +20,7 @@ for(const dataset of ['pavement','row']) test(dataset+' uses the same old handle
 });
 test('duplicates are never submitted to the old writer',async()=>{
  const calls=[];
- const session=makeOwnerLedgerSaveSession(async action=>{calls.push(action);return {rows:[{status:'unchanged'}]};});
+ const session=makeLedgerSaveSession(async action=>{calls.push(action);return {rows:[{status:'unchanged'}]};});
  const draft=await session.preview({kind:'row_csv'});
  assert.equal(draft.canConfirm,false);
  await assert.rejects(()=>session.confirm(draft.id));

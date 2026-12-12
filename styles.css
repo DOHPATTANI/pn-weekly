@@ -8491,10 +8491,6 @@ html body.highways-shell #pn-site-owner-box{
 html body.highways-shell #pn-site-owner-box:not([open]){display:none!important}
 html body.highways-shell #pn-site-owner-box::backdrop{background:#040e0cbd}
 html body.highways-shell #pn-site-owner-box h2{margin:.35rem 0 .9rem;font-size:clamp(1.28rem,5vw,1.65rem)}
-html body.highways-shell #pn-site-owner-box [data-pn-owner-close]{
- position:absolute;inset:7px 7px auto auto;border:0!important;background:none!important;box-shadow:none!important;
- min-width:44px;min-height:44px;font-size:1.35rem;color:var(--text-primary);
-}
 html body.highways-shell #pn-site-owner-box form:not([hidden]){
  display:grid;gap:8px;max-width:340px;margin-inline:auto;text-align:start;
 }

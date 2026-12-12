@@ -168,43 +168,10 @@ function renderCsvReviewPanel({ rows, omittedColumns = [], blankWidthCount = 0, 
  </section>`;
 }
 
-const pnOwnerCsvSecret=(()=>{
- if(!/\/highways\/?$/.test(location.pathname))return null;
- const part=/^#pn-import=([A-Za-z0-9_-]{43})$/.exec(location.hash);
- if(!part)return null;
- history.replaceState(history.state,'',location.pathname+location.search);
- return part[1];
-})();
-function pnCurrentOwnerToken(){return pnDeviceToken()||pnOwnerCsvSecret;}
-async function openPnOwnerDevice(){
- if(!PN_OWNER_DEVICE_ENABLED)return;
- modal('ผูกเบราว์เซอร์เครื่องนี้',`<section id="pn-owner-device">
- <p>ส่งเฉพาะรหัสผูกเบราว์เซอร์ให้ผู้ดูแลยืนยัน แล้วกลับมากดตรวจการผูกบนหน้าเดิม</p>
- <label class="field">รหัสผูกเบราว์เซอร์<input readonly data-pn-owner-code></label>
- <p role="status" data-pn-owner-device-status>กำลังเตรียมรหัส…</p>
- <div class="dialog-actions record-actions">
-  <button type="button" class="btn" data-close>ปิด</button>
-  <button type="button" class="btn" data-pn-owner-device-copy disabled>คัดลอกรหัส</button>
-  <button type="button" class="btn primary" data-pn-owner-device-check disabled>ตรวจการผูก</button>
- </div></section>`);
- const node=$('#pn-owner-device');if(!node)return;
- const code=node.querySelector('[data-pn-owner-code]'),note=node.querySelector('[data-pn-owner-device-status]');
- const copy=node.querySelector('[data-pn-owner-device-copy]'),check=node.querySelector('[data-pn-owner-device-check]');
- try{
-  let keys=await pnDeviceStorage('readonly',s=>s.get('owner'));
-  if(!keys){keys=await pnOwnerDeviceNewKey();await pnDeviceStorage('readwrite',s=>s.put(keys,'owner'));}
-  if(!node.isConnected)return;
-  code.value='PN1.'+keys.publicKey;
-  note.textContent='คัดลอกรหัสนี้ เมื่อยืนยันแล้วกดตรวจการผูก';
-  copy.disabled=check.disabled=false;
-  copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.value);note.textContent='คัดลอกรหัสแล้ว';}catch{code.select();note.textContent='เลือกข้อความไว้แล้ว กดคัดลอกจากเบราว์เซอร์';}};
-  check.onclick=()=>withButtonLock(check,async()=>{await pnDeviceConnect(keys);node.closest('dialog')?.close();render();toast('ผูกเบราว์เซอร์แล้ว');},err=>{note.textContent=err.message;});
- }catch(err){note.textContent=err.message||'เบราว์เซอร์นี้ยังจัดเก็บกุญแจไม่ได้';}
+async function pnPublicCsvPanel(){
+ return `<span data-hw-csv-slot><button type="button" class="btn primary" data-hw-import-csv>${highwayState.tab==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV'}</button> <button type="button" class="btn" data-hw-manual-entry>${PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?'เพิ่มช่วงผิวทาง':'กรอกข้อมูลช่วงทาง'}</button></span>`;
 }
-function pnOwnerCsvPanel(){
- return pnCurrentOwnerToken()?`<span data-hw-owner-csv-slot><button type="button" class="btn primary" data-pn-owner-csv>${highwayState.tab==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV'}</button> <button type="button" class="btn" data-pn-owner-manual>${PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?'เพิ่มช่วงผิวทาง':'กรอกข้อมูลช่วงทาง'}</button></span>`:'';
-}
-async function pnOwnerCsvRequest(action,payload){
+async function pnPublicCsvRequest(action,payload){
   const token=pnDeviceToken()||(!pnOwnerCsvSecret?await pnDeviceRefreshToken():'');
   const api=token?'pn-owner-device':'pn-owner-csv-intake';
   const address='https://iiuearxdsbilcpsfzhyp.supabase.co/functions/v1/'+api+'/roadnet/csv/'+action;
@@ -214,8 +181,8 @@ async function pnOwnerCsvRequest(action,payload){
   return r.json();
 }
 function pnPavementDialogs(){
- return createPnPavementDialogs({pnOwnerCsvSecret:pnCurrentOwnerToken(),getView:()=>view,getHighwayState:()=>highwayState,loadHighwayRegistry,modal,esc,$,toast,
-  pnOwnerCsvRequest,makeOwnerLedgerSaveSession,renderCsvReviewPanel,withButtonLock});
+ return createPnPavementDialogs({getView:()=>view,getHighwayState:()=>highwayState,loadHighwayRegistry,modal,esc,$,toast,
+  pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock});
 }
 function openPnRowArchiveDialog(row){
  if(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()||highwayState.isSyntheticFallback||row?.isReadOnlySample||!row?.id||!row?.sectionId)return;
@@ -228,11 +195,11 @@ function openPnRowArchiveDialog(row){
  </section>`);
  const host=$('#pn-row-archive');if(!host)return;
  const panel=host.querySelector('[data-row-archive-panel]'),error=host.querySelector('[data-row-archive-error]'),dialog=host.closest('dialog');
- const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
+ const session=makeLedgerSaveSession(pnPublicCsvRequest);
  host.querySelector('[data-row-archive-cancel]').onclick=()=>{session.clear();dialog.close();};
  void (async()=>{
   try{
-   const source=await pnOwnerCsvRequest('review',{...scope,action:'form-load'});
+   const source=await pnPublicCsvRequest('review',{...scope,action:'form-load'});
    if(!host.isConnected||!dialog.open)return;
    const current=source.manualRecord;
    if(!current?.expected||current.segmentId!==scope.segmentId||current.sectionId!==scope.sectionId)
@@ -253,9 +220,8 @@ function openPnRowArchiveDialog(row){
  })();
 }
 // Private entry on existing /highways; no unauthenticated controls or alternate data stores.
-async function openPnOwnerManualDialog(selectedSegment=null, selectedDataset=null){
- if(!pnCurrentOwnerToken())return;
- const state=highwayState;
+async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=null){
+  const state=highwayState;
  if(state.loading)await loadHighwayRegistry({silent:true});
  if(view!=='highways')return;
  if(state.isSyntheticFallback){toast('ยังไม่สามารถโหลดช่วงทางจากทะเบียนจริงได้',true);return;}
@@ -284,7 +250,7 @@ async function openPnOwnerManualDialog(selectedSegment=null, selectedDataset=nul
  form.querySelector('[data-close]').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')form.closest('dialog')?.close();};
  const els=form.elements,status=form.querySelector('[data-owner-manual-status]'),error=form.querySelector('[data-owner-manual-error]');
  const fields=form.querySelector('[data-owner-manual-fields]'),panel=form.querySelector('[data-owner-manual-review]'),prepare=form.querySelector('[data-owner-manual-prepare]');
- const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
+ const session=makeLedgerSaveSession(pnPublicCsvRequest);
  let seq=0,loaded=null,busy=false;
  const ownScope=()=>({kind:'manual',dataset:els.dataset.value,sectionId:els.sectionId.value,segmentId:els.segmentId.value});
  const noValue=v=>v==null?'':String(v);
@@ -312,7 +278,7 @@ async function openPnOwnerManualDialog(selectedSegment=null, selectedDataset=nul
   status.textContent=scope.segmentId?'กำลังโหลดค่าจากทะเบียน…':'เลือกช่วงทางที่ต้องการกรอก';
   if(!scope.segmentId)return;
   try{
-   const response=await pnOwnerCsvRequest('review',{...scope,action:'load'});
+   const response=await pnPublicCsvRequest('review',{...scope,action:'load'});
    if(id!==seq||!form.isConnected)return;
    const record=response.manualRecord;
    if(!record||record.segmentId!==scope.segmentId||!record.values)throw Error(response.rows?.[0]?.reason||'ไม่พบช่วงทางที่เลือก');
@@ -384,8 +350,8 @@ async function openPnOwnerManualDialog(selectedSegment=null, selectedDataset=nul
 
 }
 
-function openPnOwnerCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}){
- if(!pnCurrentOwnerToken()||(rowEntry&&highwayState.isSyntheticFallback))return;
+function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}){
+ if((rowEntry&&highwayState.isSyntheticFallback))return;
  const activeKind=rowEntry?'row':highwayState.tab==='pavement'?'pavement':highwayState.tab==='row'?'row':'';
  const sections=(highwayState.registryData?.sections??[]).filter(s=>s.is_active!==false&&s.isActive!==false);
  const routes=(highwayState.registryData?.routes??[]).filter(r=>r.is_active!==false&&r.isActive!==false&&sections.some(s=>String(s.routeId??s.route_id)===String(r.id)));
@@ -412,7 +378,7 @@ function openPnOwnerCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={})
  const form=$('#pn-owner-csv-form');if(!form)return;
  const note=form.querySelector('[data-owner-csv-message]'),panel=form.querySelector('[data-owner-csv-review]'),prepare=form.querySelector('[data-owner-csv-prepare]');
 
- const session=makeOwnerLedgerSaveSession(pnOwnerCsvRequest);
+ const session=makeLedgerSaveSession(pnPublicCsvRequest);
  const clear=()=>{session.clear();panel.replaceChildren();note.textContent='';};
  const describeScope=()=>{
   const selected=sections.find(s=>String(s.id)===form.elements.sectionId.value);
@@ -536,7 +502,7 @@ function mountSelections(){for(const table of $$('table[data-selection-key]')){i
   }const owner=key.startsWith('registry:')?$('#registry-control-tools'):key.startsWith('weekly:')?$('#weekly-control-tools'):null;if(owner)owner.append(toolbar);else table.closest('.table-scroll').before(toolbar);const toolbarAll=toolbar.querySelector('[data-select-all]');const paint=()=>{const model=tableModel(key),active=!!model.active,chosen=active?selectedIds(model,ids):[],complete=ids.length>0&&chosen.length===ids.length;table.classList.toggle('selection-active',active);requestAnimationFrame(pinIdentityColumns);if(key.startsWith('weekly:'))requestAnimationFrame(syncWeeklyArchivedCards);if(key.startsWith('p301:'))requestAnimationFrame(syncAssetPreviewCards);toolbar.classList.toggle('is-selecting',active);toolbar.querySelector('[data-selection-mode]').textContent=active?'ยกเลิกการเลือก':'จัดการ';for(const box of [all,toolbarAll]){box.checked=complete;box.indeterminate=chosen.length>0&&!complete;}toolbar.querySelector('[role=status]').textContent=active?`เลือก ${chosen.length} / ${ids.length} รายการ · ทุกหน้าตามตัวกรอง`:'';for(const row of table.tBodies[0]?.rows||[]){const box=row.querySelector('[data-row-selector]');if(box)box.checked=chosen.includes(String(row.dataset.selectId||row.dataset.registryRow||row.dataset.id));}toolbar.querySelectorAll('button:not([data-selection-mode])').forEach(b=>b.disabled=active&&!chosen.length);if(key==='import-registry'&&$('#commit-registry-import'))$('#commit-registry-import').disabled=active&&!chosen.length;if(key==='import-master'&&$('#master-commit'))$('#master-commit').disabled=active&&!chosen.length;if(key==='import-personnel'&&$('#commit-personnel'))$('#commit-personnel').disabled=active&&!chosen.length;};const toggleAll=checked=>{tableSelections.set(key,checked?{mode:'all',excluded:[],active:true}:{mode:'only',ids:[],active:true});paint();};all.onchange=()=>toggleAll(all.checked);toolbarAll.onchange=()=>toggleAll(toolbarAll.checked);for(const row of table.tBodies[0]?.rows||[]){const id=row.dataset.selectId||row.dataset.registryRow||row.dataset.id;if(!id)continue;const label=[...row.cells].slice(0,2).map(c=>c.textContent.trim()).join(' · '),td=document.createElement('td'),box=document.createElement('input');box.type='checkbox';box.dataset.rowSelector='';box.setAttribute('aria-label','เลือกรายการ '+label.slice(0,200));box.onclick=e=>e.stopPropagation();box.onchange=()=>{tableSelections.set(key,{...selectOne(tableModel(key),String(id),box.checked),active:true});paint();};const target=document.createElement('label');target.className='row-select-target';target.append(box);td.append(target);row.prepend(td);}toolbar.querySelector('[data-selection-mode]').onclick=()=>{const active=!!tableModel(key).active;tableSelections.set(key,{mode:active?'all':'only',ids:[],excluded:[],active:!active});paint();};const chosen=()=>selectionFor(key,ids);if(key.startsWith('catalog:')){const main=$('[data-master-csv-export]');if(main)main.onclick=()=>exportSelection(key,chosen());}toolbar.querySelector('[data-selection-export]')?.addEventListener('click',event=>withButtonLock(event.currentTarget,()=>exportSelection(key,chosen()),e=>toast(e.message,true)));toolbar.querySelector('[data-selection-review]')?.addEventListener('click',event=>withButtonLock(event.currentTarget,()=>reviewSelection(key,chosen()),e=>toast(e.message,true)));toolbar.querySelector('[data-selection-delete]')?.addEventListener('click',event=>withButtonLock(event.currentTarget,()=>deleteSelection(key,chosen()),e=>toast(e.message,true)));toolbar.querySelector('[data-selection-confirm]')?.addEventListener('click',event=>withButtonLock(event.currentTarget,()=>confirmWeeklySelection(chosen()),e=>toast(e.message,true)));toolbar.querySelector('[data-selection-edit]')?.addEventListener('click',()=>{const values=chosen();if(values.length!==1)return toast('เลือกรายการเดียวเพื่อแก้ไข',true);amendDialog(values[0]);});paint();}mountReadTables($('#modal-content'));mountResponsiveRows();}
 async function exportSelection(key,ids){if(!ids.length)return toast('กรุณาเลือกรายการก่อน',true);if(selectionAdapters.has(key)){await selectionAdapters.get(key)(ids);await logActivity('ส่งออกตัวอย่างนำเข้าที่เลือก',[],{count:ids.length});return;}if(key.startsWith('registry:')||key.startsWith('expired:')){const records=registryVisibleRecords().filter(r=>ids.includes(r.id));download(await registryWorkbook(state,records,'registry',year),'ทะเบียนที่เลือก.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');}else if(key.startsWith('weekly:')){download(xlsxBlob(state,selectedReport(),year),'รายงานที่เลือก.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');}else if(key.startsWith('catalog:')){const kind=key.split(':')[1];if(kind==='roadSections'){exportRoads(selectSyncedRoadCatalogRows(highwayState.registryData).filter(r=>ids.includes(String(r.id))));return;}const copy={...state,[kind]:kind==='years'?state.years.filter(y=>ids.includes(String(y))):state[kind].filter(x=>ids.includes(x.id))};download(masterCSV(copy,kind),'ฐานข้อมูล'+masterLabels[kind]+'.csv','text/csv;charset=utf-8');}else if(key==='quality'){download(JSON.stringify(qualityIssues(state,year,funding).filter(x=>ids.includes(qualityReviewKey(x))),null,2),'รายการตรวจที่เลือก.json','application/json');}else{let source=state;if(source.reports.some(r=>ids.includes(r.id)&&(r._unloaded||(r._storedSnapshot&&Object.keys(r.entries||{}).length&&!Object.keys(r.snapshots||{}).length)))){if(!navigator.onLine)throw Error('รายงานบางสัปดาห์ยังไม่ได้เก็บสำหรับออฟไลน์');source=await cloud.loadFullCloud();}download(JSON.stringify(fileDates(reportSelectionBackup(source,ids)),null,2),'รายงานที่เลือก.json','application/json');}await logActivity('ส่งออกรายการที่เลือก',[],{table:key,count:ids.length,ids});toast('ส่งออก '+ids.length+' รายการแล้ว');}
 async function reviewSelection(key,ids){if(!ids.length)return toast('กรุณาเลือกรายการก่อน',true);if(key==='quality'){await mutate('ยืนยันตรวจประเด็น '+ids.length+' รายการ',s=>{s.settings.qualityReviews||={};for(const id of ids)s.settings.qualityReviews[id]={at:new Date().toISOString()};});return;}const kind=key.startsWith('registry:')?'contractRegistry':key.split(':')[1];await mutate('ยืนยันตรวจข้อมูล '+ids.length+' รายการ',s=>recordReview(s,kind,ids));toast('ยืนยันตรวจแล้ว '+ids.length+' รายการ');}
-async function deleteSelection(key,ids){if(!ids.length)return toast('กรุณาเลือกรายการก่อน',true);const revision=state.revision,whole=key.startsWith('reports:'),master=key.startsWith('catalog:')?key.split(':')[1]:null,registry=/^(registry:|expired:)/.test(key),label=master?(masterLabels[master]||'ทางหลวงและตอนควบคุม'):whole?'รายงาน':registry?'สัญญา':'รายการในรายงาน';if(master==='roadSections'){if(ids.length===1){toggleHighwayActiveRecord('section',ids[0],false);tableSelections.delete(key);return;}if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);confirmAction('ปิดใช้งาน '+ids.length+' ตอนควบคุมทางหลวง','ซ่อนรายการที่เลือกจากการใช้งานปกติโดยเก็บประวัติและการอ้างอิงทั้งหมดไว้ (Soft Deactivate)',async()=>{if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.toggleHighwayActiveCloud==='function'){for(const id of ids)await cloud.toggleHighwayActiveCloud('section',id,false);await loadHighwayRegistry(true);}else{ensureHighwayRegistrySeed();const now=new Date().toISOString(),chosen=new Set(ids.map(String)),audits=[];highwayState.registryData.sections=(highwayState.registryData.sections||[]).map(item=>{if(!chosen.has(String(item.id)))return item;const beforeDoc=clone(item),updated={...item,isActive:false,updatedAt:now};audits.push({id:'LOCAL-AUDIT-'+uid(),entityKind:'section',entityId:item.id,action:'deactivate',beforeDoc,afterDoc:updated,changedAt:now});return updated;});highwayState.registryData.audit=[...audits,...(highwayState.registryData.audit||[])];}tableSelections.delete(key);render();toast('ปิดใช้งาน '+ids.length+' ตอนควบคุมแล้ว');});return;}confirmAction('ลบ '+ids.length+' '+label,'ลบเฉพาะรายการที่เลือก · รายการที่ยังถูกอ้างอิงจะไม่ถูกลบ · รายงานเดิมเก็บตามกติกา',async()=>{if(navigator.onLine&&!outbox.some(j=>j.kind!=='activity')){const fresh=await cloud.loadActiveCloud();if(fresh.revision!==revision)throw Error('ข้อมูลเปลี่ยนแปลงแล้ว กรุณาโหลดล่าสุดและตรวจรายการก่อนลบ');state=fresh;state.importHistoryDeferred=true;cloudMode=true;}await mutate('ลบ '+label+' '+ids.length+' รายการ',s=>{if(master)removeBasicRecords(s,master,ids);else if(whole)removeReports(s,ids);else if(registry)for(const id of ids)deleteRegistryRecord(s,id);else removeReportRows(s,selected,ids);},{fileName:'ลบ '+label,format:'CSV'});tableSelections.delete(key);render();});}
+async function deleteSelection(key,ids){if(!ids.length)return toast('กรุณาเลือกรายการก่อน',true);const revision=state.revision,whole=key.startsWith('reports:'),master=key.startsWith('catalog:')?key.split(':')[1]:null,registry=/^(registry:|expired:)/.test(key),label=master?(masterLabels[master]||'ทางหลวงและตอนควบคุม'):whole?'รายงาน':registry?'สัญญา':'รายการในรายงาน';if(master==='roadSections'){if(ids.length===1){toggleHighwayActiveRecord('section',ids[0],false);tableSelections.delete(key);return;}confirmAction('ปิดใช้งาน '+ids.length+' ตอนควบคุมทางหลวง','ซ่อนรายการที่เลือกจากการใช้งานปกติโดยเก็บประวัติและการอ้างอิงทั้งหมดไว้ (Soft Deactivate)',async()=>{if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.toggleHighwayActiveCloud==='function'){for(const id of ids)await cloud.toggleHighwayActiveCloud('section',id,false);await loadHighwayRegistry(true);}else{ensureHighwayRegistrySeed();const now=new Date().toISOString(),chosen=new Set(ids.map(String)),audits=[];highwayState.registryData.sections=(highwayState.registryData.sections||[]).map(item=>{if(!chosen.has(String(item.id)))return item;const beforeDoc=clone(item),updated={...item,isActive:false,updatedAt:now};audits.push({id:'LOCAL-AUDIT-'+uid(),entityKind:'section',entityId:item.id,action:'deactivate',beforeDoc,afterDoc:updated,changedAt:now});return updated;});highwayState.registryData.audit=[...audits,...(highwayState.registryData.audit||[])];}tableSelections.delete(key);render();toast('ปิดใช้งาน '+ids.length+' ตอนควบคุมแล้ว');});return;}confirmAction('ลบ '+ids.length+' '+label,'ลบเฉพาะรายการที่เลือก · รายการที่ยังถูกอ้างอิงจะไม่ถูกลบ · รายงานเดิมเก็บตามกติกา',async()=>{if(navigator.onLine&&!outbox.some(j=>j.kind!=='activity')){const fresh=await cloud.loadActiveCloud();if(fresh.revision!==revision)throw Error('ข้อมูลเปลี่ยนแปลงแล้ว กรุณาโหลดล่าสุดและตรวจรายการก่อนลบ');state=fresh;state.importHistoryDeferred=true;cloudMode=true;}await mutate('ลบ '+label+' '+ids.length+' รายการ',s=>{if(master)removeBasicRecords(s,master,ids);else if(whole)removeReports(s,ids);else if(registry)for(const id of ids)deleteRegistryRecord(s,id);else removeReportRows(s,selected,ids);},{fileName:'ลบ '+label,format:'CSV'});tableSelections.delete(key);render();});}
 function editReportName(pid,supervisor=false){const r=report(),p=projectAt(state,r,pid);if(!p)return;const label=supervisor?'ชื่อผู้ควบคุมงานที่แสดง':'ชื่องานที่แสดง';modal(label+'ในรายงาน · '+p.contract,`<p class="hint">ใช้ในตัวอย่าง PDF, Excel และรูปภาพ ตั้งแต่สัปดาห์นี้เป็นต้นไปจนกว่าจะเปลี่ยนใหม่ ไม่เปลี่ยนชื่อจริงในทะเบียน</p><form>${field(label,'displayTitle',supervisor?p.supervisor:p.title,'text','required maxlength="1000"')}${buttons('บันทึกชื่อในรายงาน')}</form>`,f=>mutate('แก้ชื่อที่แสดงในรายงาน '+p.contract,s=>{setReportDisplayName(s,r,pid,String(f.get('displayTitle')).trim(),supervisor);}));}
 function reviewLastImport(){const result=state.settings.lastImportResult;if(!result)return;const key=result.key,rows=key==='years'?state.years.map(y=>({id:String(y),name:String(y),dataChange:state.settings.yearChanges?.[y]})):state[key]||[];modal('ตรวจผลนำเข้า · '+result.fileName,`<form id="import-review-form">${result.ids.map(id=>{const r=rows.find(x=>String(x.id)===id);return r?`<section class="review-result-row"><label><input type="checkbox" name="reviewId" value="${esc(id)}" checked> ${esc(r.contract||r.name)}</label>${r.dataChange?.changes?.length?csvChangeHTML(r.dataChange.changes,state):'<p class="sub">ดูรายละเอียดการเปลี่ยนแปลงเพิ่มเติมได้จากประวัติ</p>'}</section>`:'';}).join('')}${buttons('ยืนยันรายการที่ตรวจแล้ว')}</form>`,f=>{const ids=f.getAll('reviewId');if(!ids.length)throw Error('กรุณาเลือกรายการที่ตรวจแล้ว');return mutate('ยืนยันผลนำเข้า '+ids.length+' รายการ',s=>recordReview(s,key,ids));});}
 function changeReviewDialog(id){let kind='contractRegistry',r=state.contractRegistry.find(x=>x.id===id);if(!r)for(const key of Object.keys(masterLabels).filter(x=>x!=='years')){r=state[key]?.find(x=>x.id===id);if(r){kind=key;break;}}if(!r&&state.years.includes(+id)){kind='years';r={id,name:String(id),dataChange:state.settings.yearChanges?.[id]};}if(!r)return;const change=r.dataChange;modal('ตรวจการเปลี่ยนแปลง · '+(r.contract||r.name),`${change?.changes?.length?csvChangeHTML(change.changes,state):'<p>รายการนี้ถูกเพิ่มหรือเปลี่ยนแปลงก่อนเริ่มเก็บรายละเอียดรายช่อง สามารถดูประวัติการนำเข้าเดิมได้จากประวัติการเปลี่ยนแปลง</p>'}<p class="sub">${esc(change?.source||'')}</p><form>${buttons('ยืนยันตรวจแล้ว')}</form>`,()=>mutate('ยืนยันตรวจ '+(r.contract||r.name),s=>recordReview(s,kind,[id])));$('#modal .csv-diff')?.setAttribute('open','');}
@@ -648,9 +614,9 @@ function rowDetailDialog(table,row){
  const owner=table.dataset.tableOwner,id=row.dataset.registryRow||row.dataset.selectId||row.dataset.id,dialog=$('#modal'),parent=dialog.open?{nodes:[...$('#modal-content').childNodes],width:dialog.style.width,focus:document.activeElement,scroll:$('#modal .dialog-body')?.scrollTop||0}:null;
  if(owner==='registry'){registryDetailDialog(id);return;}
  const highwayLedger=['highways-routes','highways-sections','highways-row'].includes(owner);
- const addHighwayRow=owner==='highways-row'?(pnCurrentOwnerToken()&&!highwayState.isSyntheticFallback?()=>{
+ const addHighwayRow=owner==='highways-row'?(!highwayState.isSyntheticFallback?()=>{
   const target=(highwayState.rowSegments??[]).find(r=>String(r.id)===row.dataset.hwSelectRow);
-  openPnOwnerCsvDialog({rowEntry:true,sectionId:target?.sectionId??target?.section_id});
+  openPnPublicCsvDialog({rowEntry:true,sectionId:target?.sectionId??target?.section_id});
  }:null):highwayLedger&&(!PN_ROADNET_READ_ONLY||pnDeviceToken())
   ? (owner==='highways-routes'?openHighwayRouteDialog:openHighwaySectionDialog):null;
  const contractDates=owner==='weekly'?row.querySelector('[data-contract-dates]:not(:disabled)'):null;
@@ -661,7 +627,7 @@ function rowDetailDialog(table,row){
 
  const facts=rowReadFacts(table,row),title=table.caption?.textContent.trim()||table.closest('section')?.querySelector('h2,h3')?.textContent.trim()||names[view]||'รายการ',buttons=[...row.querySelectorAll('button:not([data-row-details]):not([data-hw-pending-control])')];
  let edit=buttons.find(b=>b.matches('[data-catalog-edit],[data-registry-edit],[data-road-edit],[data-edit-road-master],[data-edit-segment],[data-edit-person],[data-open-route-editor],[data-p301-edit],[data-edit]')),
- remove=buttons.find(b=>b.matches('[data-catalog-delete],[data-registry-delete],[data-road-delete],[data-delete-road-master],[data-remove-segment],[data-remove-person],[data-request-route-delete],[data-pn-owner-remove-row],[data-hw-toggle-active$=":false"]')),
+ remove=buttons.find(b=>b.matches('[data-catalog-delete],[data-registry-delete],[data-road-delete],[data-delete-road-master],[data-remove-segment],[data-remove-person],[data-request-route-delete],[data-hw-remove-row],[data-hw-toggle-active$=":false"]')),
  open=buttons.find(b=>b.matches('[data-open-report],[data-history-contract]')),extra='',editAction=edit?()=>edit.click():null,deleteAction=remove?()=>remove.click():null,editReason='รายการอ้างอิงนี้แก้ไขผ่านข้อมูลต้นทาง',deleteReason='รายการอ้างอิงและประวัติไม่สามารถลบจากหน้ารายละเอียดนี้';
  if(highwayLedger){editReason='คำสั่งแก้ไขยังใช้ไม่ได้สำหรับรายการนี้';deleteReason='คำสั่งลบหรือปิดใช้งานยังใช้ไม่ได้สำหรับรายการนี้';}
  const reg=['weekly','projects','expired','p301'].includes(owner)?findRegistryRecord(id):owner==='assetHistory'?historyPayload?.contractRegistry?.find(r=>r.id===id):null;
@@ -1142,16 +1108,7 @@ const highwayState={
 };
 let highwayMapHandle=null,highwayLoadToken=0,highwayLoadPromise=null;
 function ensureHighwayRegistrySeed(forceSynthetic=false){
- if(PN_ROADNET_READ_ONLY){
-  if(!highwayState.registryData||highwayState.isSyntheticFallback){
-   highwayState.registryData={routes:[],sections:[],audit:[]};
-   highwayState.pavementSegments=[];
-   highwayState.rowSegments=[];
-   highwayState.isSyntheticFallback=false;
-  }
-  return;
- }
- if(forceSynthetic){
+  if(forceSynthetic){
   highwayState.registryData=createPhase1SyntheticFixtures();
   highwayState.isSyntheticFallback=true;
   const p2=createPhase2SyntheticSegments();
@@ -1189,7 +1146,7 @@ async function loadHighwayPhase2Cloud(){
  const [pavRes,rowRes,batchRes]=await Promise.allSettled([
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'pavement'}):Promise.resolve(null),
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'row'}):Promise.resolve(null),
-  !PN_ROADNET_READ_ONLY&&typeof cloud.loadHighwayImportBatchCloud==='function'?cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
+  typeof cloud.loadHighwayImportBatchCloud==='function'?cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
  ]);
  if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments))highwayState.pavementSegments=pavRes.value.segments;
  if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=rowRes.value.segments;
@@ -1245,7 +1202,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
 function highways(){
  ensureHighwayRegistrySeed();
  const device=PN_OWNER_DEVICE_ENABLED&&!pnDeviceToken()?'<div class="actions"><button type="button" class="btn" data-pn-pair-device>ผูกเบราว์เซอร์เครื่องนี้</button></div>':'';
- return device+pnOwnerCsvPanel()+PN_PAGES.highways({...getPageContext(),canOwnerEditHighwaySegments:Boolean(pnCurrentOwnerToken()),canOwnerManageRegistry:Boolean(pnDeviceToken())});
+ return device+pnPublicCsvPanel()+PN_PAGES.highways({...getPageContext()});
 }
 function hwViewModel(){
  ensureHighwayRegistrySeed();
@@ -1307,133 +1264,7 @@ function openHighwayRouteDialog(routeId=''){
   const candidate={networkOwnerCode,routeCode};
   if(routes.some(r=>r.id!==existing?.id&&isSameNetworkRoute(r,candidate)))throw Error(`พบรหัสสายทาง ${routeCode} ซ้ำในเจ้าของโครงข่าย ${networkOwnerCode}`);
   const payload={...(existing?{id:existing.id}:{}),networkOwnerCode,routeCode,officialName,highwayClass,aliases,validFrom,validTo,isActive:existing?(existing.isActive??existing.is_active??true)!==false:true,sourceSystem:existing?(existing.sourceSystem??existing.source_system??'manual'):'manual'};
-  if(PN_ROADNET_READ_ONLY){
-   if(highwayState.isSyntheticFallback)throw Error('ยังไม่เชื่อมต่อทะเบียนจริง');
-   await pnDeviceSaveRegistry('route',payload);
-   await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
-  }else if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.upsertHighwayRouteCloud==='function'){
-   await cloud.upsertHighwayRouteCloud(payload);
-   await loadHighwayRegistry(true);
-  }else{
-   const now=new Date().toISOString();
-   const nextId=existing?.id||'HWY-R-LOCAL-'+uid();
-   const beforeDoc=existing?clone(existing):null;
-   const saved={...(existing||{}),...payload,id:nextId,updatedAt:now,createdAt:existing?.createdAt||existing?.created_at||now};
-   if(existing){
-    highwayState.registryData.routes=routes.map(r=>r.id===existing.id?saved:r);
-   }else{
-    highwayState.registryData.routes=[saved,...routes];
-   }
-   highwayState.registryData.audit=[{id:'LOCAL-AUDIT-'+uid(),entityKind:'route',entityId:nextId,action:existing?'update':'create',beforeDoc,afterDoc:saved,changedAt:now},...(highwayState.registryData.audit||[])];
-   render();
-  }
-  toast(existing?'บันทึกการแก้ไขสายทางแล้ว':'เพิ่มสายทางหลวงแล้ว');
- });
-}
-function openHighwaySectionDialog(sectionId=''){
- if(PN_ROADNET_READ_ONLY&&!pnDeviceToken())return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
- ensureHighwayRegistrySeed();
- const routes=highwayState.registryData.routes||[];
- const sections=highwayState.registryData.sections||[];
- if(!routes.length)return toast('กรุณาเพิ่มสายทางหลวงก่อนเพิ่มตอนควบคุม',true);
- const existing=sectionId?sections.find(s=>s.id===sectionId):null;
- const routeOpts=routes.map(r=>({value:r.id,label:`${r.networkOwnerCode??r.network_owner_code??'DOH'} · ทล.${r.routeCode??r.route_code??''} · ${r.officialName??r.official_name??''}`}));
- const curRouteId=existing?(existing.routeId??existing.route_id??routes[0].id):(highwayState.filters.routeId||routes[0].id);
- const curKmStart=existing?formatKmPlusFromMetres(existing.kmStartM??existing.km_start_m):'0+000';
- const curKmEnd=existing?formatKmPlusFromMetres(existing.kmEndM??existing.km_end_m):'';
- const curGeom=existing?(existing.referenceGeom??existing.reference_geom??null):null;
- modal(existing?`แก้ไขตอนควบคุม · ${existing.sectionCode??existing.section_code??''}`:'เพิ่มตอนควบคุมทางหลวง',`<form id="hw-section-form"><p class="hint">กม. ใช้รูปแบบเช่น 0+000 หรือ 94+952 (ต้องมี กม.สิ้นสุด มากกว่า กม.เริ่มต้น) · พิกัด GeoJSON ใช้ [lon, lat]</p><div class="form-grid">${selectField('สายทางอ้างอิง','routeId',routeOpts,curRouteId)}${field('รหัสตอนควบคุม (คงศูนย์นำหน้า)','sectionCode',existing?(existing.sectionCode??existing.section_code??''):'','text','required maxlength="30"')}${field('ชื่อตอนควบคุม','sectionName',existing?(existing.sectionName??existing.section_name??''):'','text','required maxlength="300"')}${field('ต้นทาง','originName',existing?(existing.originName??existing.origin_name??''):'','text','maxlength="200"')}${field('ปลายทาง','destinationName',existing?(existing.destinationName??existing.destination_name??''):'','text','maxlength="200"')}${field('กม. เริ่มต้น','kmStartText',curKmStart==='–'?'':curKmStart,'text','required placeholder="เช่น 0+000 หรือ 94+952"')}${field('กม. สิ้นสุด','kmEndText',curKmEnd==='–'?'':curKmEnd,'text','required placeholder="เช่น 98+427"')}${selectField('ทิศอ้างอิง กม.','kmDirectionStatus',[{value:'ascending',label:'กม. เพิ่มขึ้นตามแนว (ascending)'},{value:'reversed',label:'กม. ย้อนทิศ (reversed)'},{value:'unconfirmed',label:'รอยืนยัน (unconfirmed)'}],existing?(existing.kmDirectionStatus??existing.km_direction_status??'unconfirmed'):'unconfirmed')}${field('รหัสสำนัก (สทล.)','bureauCode',existing?(existing.bureauCode??existing.bureau_code??''):'','text','maxlength="60"')}${field('รหัสแขวงทางหลวง','districtCode',existing?(existing.districtCode??existing.district_code??''):'','text','maxlength="60"')}${field('รหัสหมวดทางหลวง','subdistrictCode',existing?(existing.subdistrictCode??existing.subdistrict_code??''):'','text','maxlength="60"')}${field('จังหวัด','provinceName',existing?(existing.provinceName??existing.province_name??DEFAULT_HIGHWAY_CONFIG.defaultProvince):DEFAULT_HIGHWAY_CONFIG.defaultProvince,'text','required maxlength="100"')}${field('อำเภอ','amphoeName',existing?(existing.amphoeName??existing.amphoe_name??''):'','text','maxlength="120"')}${field('ตำบล','tambonName',existing?(existing.tambonName??existing.tambon_name??''):'','text','maxlength="120"')}${field('แนวเส้น GeoJSON (LineString / MultiLineString — เว้นว่างได้)','referenceGeomText',curGeom?JSON.stringify(curGeom):'','textarea','rows="3" placeholder=\'{"type":"LineString","coordinates":[[101.1824,6.8421],[101.2112,6.8519]]}\'')}</div><p class="form-error" role="alert"></p>${buttons(existing?'บันทึกการแก้ไขตอนควบคุม':'เพิ่มตอนควบคุม')}</form>`,async f=>{
-  const candidate={
-   ...(existing?{id:existing.id}:{}),
-   routeId:f.get('routeId'),
-   sectionCode:f.get('sectionCode'),
-   sectionName:f.get('sectionName'),
-   originName:f.get('originName'),
-   destinationName:f.get('destinationName'),
-   kmStartM:f.get('kmStartText'),
-   kmEndM:f.get('kmEndText'),
-   kmDirectionStatus:f.get('kmDirectionStatus'),
-   bureauCode:f.get('bureauCode'),
-   districtCode:f.get('districtCode'),
-   subdistrictCode:f.get('subdistrictCode'),
-   provinceName:f.get('provinceName'),
-   amphoeName:f.get('amphoeName'),
-   tambonName:f.get('tambonName'),
-   referenceGeom:String(f.get('referenceGeomText')||'').trim()||null,
-   isActive:existing?(existing.isActive??existing.is_active??true)!==false:true
-  };
-  const check=validateControlSectionInput(candidate,routes,sections);
-  if(!check.valid)throw Error(check.error);
-  if(check.warnings?.length)toast(check.warnings[0],false);
-  const payload={...check.normalized,sourceSystem:existing?(existing.sourceSystem??existing.source_system??'manual'):'manual'};
-  if(PN_ROADNET_READ_ONLY){
-   if(highwayState.isSyntheticFallback)throw Error('ยังไม่เชื่อมต่อทะเบียนจริง');
-   await pnDeviceSaveRegistry('section',payload);
-   await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
-  }else if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.upsertHighwaySectionCloud==='function'){
-   await cloud.upsertHighwaySectionCloud(payload);
-   await loadHighwayRegistry(true);
-  }else{
-   const now=new Date().toISOString();
-   const nextId=existing?.id||'HWY-S-LOCAL-'+uid();
-   const beforeDoc=existing?clone(existing):null;
-   const prevGeom=existing?(existing.referenceGeom??existing.reference_geom??null):null;
-   const prevRev=Number(existing?(existing.geometryRevision??existing.geometry_revision):1)||1;
-   const geomChanged=JSON.stringify(prevGeom)!==JSON.stringify(payload.referenceGeom);
-   const saved={...(existing||{}),...payload,id:nextId,geometryRevision:existing?(geomChanged?prevRev+1:prevRev):1,updatedAt:now,createdAt:existing?.createdAt||existing?.created_at||now};
-   if(existing){
-    highwayState.registryData.sections=sections.map(s=>s.id===existing.id?saved:s);
-   }else{
-    highwayState.registryData.sections=[saved,...sections];
-   }
-   highwayState.registryData.audit=[{id:'LOCAL-AUDIT-'+uid(),entityKind:'section',entityId:nextId,action:existing?'update':'create',beforeDoc,afterDoc:saved,changedAt:now},...(highwayState.registryData.audit||[])];
-   highwayState.selectedSectionId=nextId;
-   render();
-  }
-  toast(existing?'บันทึกการแก้ไขตอนควบคุมแล้ว':'เพิ่มตอนควบคุมทางหลวงแล้ว');
- });
- $('#modal').style.width='920px';
-}
-function toggleHighwayActiveRecord(entityKind,targetId,nextActive){
- if(PN_ROADNET_READ_ONLY&&!pnDeviceToken())return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
- ensureHighwayRegistrySeed();
- const isRoute=entityKind==='route';
- const list=isRoute?(highwayState.registryData.routes||[]):(highwayState.registryData.sections||[]);
- const item=list.find(x=>x.id===targetId);
- if(!item)return;
- const label=isRoute?`ทล. ${item.routeCode??item.route_code??''}`:`ตอน ${item.sectionCode??item.section_code??''} (${item.sectionName??item.section_name??''})`;
- confirmAction(`${nextActive?'เปิดใช้งาน':'ปิดใช้งาน'}${isRoute?'สายทาง':'ตอนควบคุม'} ${label}`,nextActive?'นำรายการนี้กลับมาแสดงในทะเบียนใช้งานปกติ':'ซ่อนรายการนี้จากการใช้งานปกติโดยเก็บประวัติและการอ้างอิงทั้งหมดไว้ (Soft Deactivate)',async()=>{
-  if(PN_ROADNET_READ_ONLY){
-   if(highwayState.isSyntheticFallback)throw Error('ยังไม่เชื่อมต่อทะเบียนจริง');
-   await pnDeviceSaveRegistry('active',{entity_kind:entityKind,target_id:targetId,next_active:nextActive});
-   await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
-  }else if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.toggleHighwayActiveCloud==='function'){
-   await cloud.toggleHighwayActiveCloud(entityKind,targetId,nextActive);
-   await loadHighwayRegistry(true);
-  }else{
-   const now=new Date().toISOString();
-   const beforeDoc=clone(item);
-   const updated={...item,isActive:nextActive,updatedAt:now};
-   if(isRoute)highwayState.registryData.routes=list.map(x=>x.id===targetId?updated:x);
-   else highwayState.registryData.sections=list.map(x=>x.id===targetId?updated:x);
-   highwayState.registryData.audit=[{id:'LOCAL-AUDIT-'+uid(),entityKind,entityId:targetId,action:nextActive?'reactivate':'deactivate',beforeDoc,afterDoc:updated,changedAt:now},...(highwayState.registryData.audit||[])];
-   render();
-  }
-  toast(`${nextActive?'เปิดใช้งาน':'ปิดใช้งาน'} ${label} แล้ว`);
- });
-}
-function openHighwayAuditDrawer(entityKind,entityId){
- ensureHighwayRegistrySeed();
- const vm=hwViewModel();
- let title='ประวัติการแก้ไขทะเบียนทางหลวง';
- if(entityKind==='route'){
-  const r=vm.filteredRoutes.find(x=>x.id===entityId)||highwayState.registryData.routes.find(x=>x.id===entityId);
-  if(r)title=`ประวัติสายทาง · ทล. ${r.routeCode??r.route_code??''}`;
- }else if(entityKind==='section'){
-  const s=vm.filteredSections.find(x=>x.id===entityId)||highwayState.registryData.sections.find(x=>x.id===entityId);
-  if(s)title=`ประวัติตอนควบคุม · ${s.sectionCode??s.section_code??''} ${s.sectionName??s.section_name??''}`;
- }
- highwayState.auditDrawer={open:true,entityKind,entityId,title};
+   highwayState.auditDrawer={open:true,entityKind,entityId,title};
  render();
 }
 function syncHighwayLineStylePanel(section){
@@ -1874,7 +1705,7 @@ function hwLocalDiscardBatch(batchId){
  return {batch};
 }
 async function stageCurrentHighwayImport(){
- if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
+ 
  const imp=highwayState.importState;
  if(!imp.summary?.canStage)throw Error('กรุณาเลือกไฟล์ที่ผ่านการตรวจโครงสร้างก่อนพักข้อมูล');
  const payload={
@@ -1909,7 +1740,7 @@ async function stageCurrentHighwayImport(){
  }
 }
 async function commitRegistryBundleImport(){
- if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
+ 
  const imp=highwayState.importState;
  if(imp.busy||imp.bundleReading)return;
  const merged=imp.bundleMerged;
@@ -2031,7 +1862,7 @@ async function commitRegistryBundleImport(){
  }
 }
 async function commitHighwayImportBatch(batchId){
- if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
+ 
  const imp=highwayState.importState;
  imp.busy=true;imp.error='';render();
  try{
@@ -2055,7 +1886,7 @@ async function commitHighwayImportBatch(batchId){
  }
 }
 async function discardHighwayImportBatch(batchId){
- if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
+ 
  const imp=highwayState.importState;
  imp.busy=true;imp.error='';render();
  try{
@@ -2073,7 +1904,7 @@ async function discardHighwayImportBatch(batchId){
  }
 }
 async function openHighwayImportBatch(batchId){
- if(PN_ROADNET_READ_ONLY)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
+ 
  const imp=highwayState.importState;
  imp.busy=true;imp.error='';render();
  try{
@@ -2114,8 +1945,7 @@ function exportHighwaySegments(target){
   return;
  }
  const visibleLedgerCsv=target==='pavement-csv'||target==='row-csv';
- if(PN_ROADNET_READ_ONLY&&!visibleLedgerCsv)return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
- let rows=[];
+  let rows=[];
  let baseName='highway-segments';
  if(target.startsWith('pavement-')){
   rows=hwPavementViewModel().filteredSegments||[];
@@ -2129,14 +1959,11 @@ function exportHighwaySegments(target){
   rows=srcRows.filter(r=>r.normalized&&!(r.errors||[]).length).map(r=>r.normalized);
   baseName='ข้อมูลนำเข้าที่ผ่านเกณฑ์';
  }
- if(PN_ROADNET_READ_ONLY)rows=rows.filter(row=>!row.isReadOnlySample);
- if(!rows.length)return toast('ไม่มีข้อมูลสำหรับส่งออก',true);
+  if(!rows.length)return toast('ไม่มีข้อมูลสำหรับส่งออก',true);
  // Preserve the existing public read-only CSV filename contract.
- baseName=PN_ROADNET_READ_ONLY&&visibleLedgerCsv
-  ? (target==='pavement-csv'?'บัญชีผิวทาง':'เขตทาง')
-  : datasetExportStem(baseName,rows);
+ baseName=datasetExportStem(baseName,rows);
  if(target.endsWith('-csv')){
-  const csv=PN_ROADNET_READ_ONLY?buildVisibleHighwaySegmentsCsv(rows,target==='pavement-csv'?'pavement':'row'):buildSegmentsCsv(rows);
+  const csv=buildSegmentsCsv(rows);
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){
@@ -2147,16 +1974,16 @@ function exportHighwaySegments(target){
  }
 }
 function bindHighways(){
- $$('[data-pn-owner-remove-row]').forEach(button=>button.onclick=e=>{
+ $$('[data-hw-remove-row]').forEach(button=>button.onclick=e=>{
   e.stopPropagation();
-  const match=(hwRowViewModel().filteredSegments??[]).find(row=>String(row.id)===button.dataset.pnOwnerRemoveRow);
+  const match=(hwRowViewModel().filteredSegments??[]).find(row=>String(row.id)===button.dataset.hwRemoveRow);
   if(match)openPnRowArchiveDialog(match);
  });
  const pair=$('[data-pn-pair-device]');if(pair)pair.onclick=()=>void openPnOwnerDevice();
  if(PN_OWNER_DEVICE_ENABLED&&!pnDeviceRestored)void pnDeviceResumeOnce().then(ready=>{if(ready&&view==='highways')render();});
- const ownerButton=$('[data-pn-owner-csv]');if(ownerButton)ownerButton.onclick=openPnOwnerCsvDialog;
- const addRow=$('[data-hw-add-row-entry]');if(addRow)addRow.onclick=()=>openPnOwnerCsvDialog({rowEntry:true});
- const ownerManual=$('[data-pn-owner-manual]');if(ownerManual)ownerManual.onclick=()=>PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?pnPavementDialogs().openPnPavementForm():openPnOwnerManualDialog();
+ const ownerButton=$('[data-hw-import-csv]');if(ownerButton)ownerButton.onclick=openPnPublicCsvDialog;
+ const addRow=$('[data-hw-add-row-entry]');if(addRow)addRow.onclick=()=>openPnPublicCsvDialog({rowEntry:true});
+ const ownerManual=$('[data-hw-manual-entry]');if(ownerManual)ownerManual.onclick=()=>PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?pnPavementDialogs().openPnPavementForm():openPnPublicManualDialog();
  const mapTabs=new Set(['search','routes','sections','pavement','row']);
  if(view!=='highways'||!mapTabs.has(highwayState.tab)){
   destroyHighwayMap(highwayMapHandle);
@@ -2177,7 +2004,7 @@ function bindHighways(){
   tabRail.scrollLeft+=offset-(tabRail.clientWidth-currentTab.offsetWidth)/2;
  }
  $$('[data-hw-tab]').forEach(btn=>btn.onclick=()=>{
-  if(btn.disabled||(PN_ROADNET_READ_ONLY&&btn.dataset.hwTab==='import'))return;
+  if(btn.disabled||false)return;
   highwayState.tab=btn.dataset.hwTab;
   highwayState.browseMapFocusSectionId=null;
   render();
@@ -2201,8 +2028,7 @@ function bindHighways(){
  });
  $$('[data-hw-export]').forEach(btn=>btn.onclick=()=>exportHighwaySegments(btn.dataset.hwExport));
  $$('[data-hw-go-import]').forEach(btn=>btn.onclick=()=>{
-  if(PN_ROADNET_READ_ONLY)return;
-  highwayState.importState.kind=btn.dataset.hwGoImport||'pavement_xml';
+    highwayState.importState.kind=btn.dataset.hwGoImport||'pavement_xml';
   highwayState.importState.defaultSectionId='';
   highwayState.tab='import';
   render();
@@ -2426,20 +2252,20 @@ function bindHighways(){
   };
  });
  for(const [dataset, selector, readView, dataKey] of [
-  ['pavement','[data-pn-owner-edit-pavement]',()=>hwPavementViewModel(),'pnOwnerEditPavement'],
-  ['row','[data-pn-owner-edit-row]',()=>hwRowViewModel(),'pnOwnerEditRow']
+  ['pavement','[data-hw-edit-pavement]',()=>hwPavementViewModel(),'hwEditPavement'],
+  ['row','[data-hw-edit-row]',()=>hwRowViewModel(),'hwEditRow']
  ]){
   $$(selector).forEach(btn=>btn.onclick=e=>{
    e.stopPropagation();
-   if(!pnCurrentOwnerToken()||highwayState.isSyntheticFallback)return;
+   if(highwayState.isSyntheticFallback)return;
    const match=readView().filteredSegments.find(item=>item.id===btn.dataset[dataKey]&&!item.isReadOnlySample);
-   if(match)void (PN_PAVEMENT_FORM_ENABLED&&dataset==='pavement'?pnPavementDialogs().openPnPavementForm(match):openPnOwnerManualDialog(match,dataset));
+   if(match)void (PN_PAVEMENT_FORM_ENABLED&&dataset==='pavement'?pnPavementDialogs().openPnPavementForm(match):openPnPublicManualDialog(match,dataset));
   });
  }
- $$('[data-pn-owner-remove-pavement]').forEach(btn=>btn.onclick=e=>{
+ $$('[data-hw-remove-pavement]').forEach(btn=>btn.onclick=e=>{
   e.stopPropagation();
-  if(!pnCurrentOwnerToken()||highwayState.isSyntheticFallback)return;
-  const match=hwPavementViewModel().filteredSegments.find(item=>item.id===btn.dataset.pnOwnerRemovePavement&&!item.isReadOnlySample);
+  if(highwayState.isSyntheticFallback)return;
+  const match=hwPavementViewModel().filteredSegments.find(item=>item.id===btn.dataset.hwRemovePavement&&!item.isReadOnlySample);
   if(match)pnPavementDialogs().openPnPavementDetail(match.id,{confirmRemoval:true});
  });
  $$('[data-hw-detail-pavement]').forEach(btn=>btn.onclick=e=>{
@@ -2905,17 +2731,16 @@ function mountOperationalDock(){
  });
  if(secondary.lastElementChild.children.length)dock.append(secondary);
  if(view==='highways'){
-  const owner=app.querySelector('[data-hw-owner-csv-slot]'),action=owner?.querySelector('[data-pn-owner-csv]');
+  const owner=app.querySelector('[data-hw-csv-slot]'),action=owner?.querySelector('[data-hw-import-csv]');
   if(action){
    const kind=highwayState.tab;
    const group=(kind==='pavement'||kind==='row')?app.querySelector(`[data-hw-export="${kind}-csv"]`)?.closest('.hw-export-group'):null;
    if(group){
     action.textContent='นำเข้า CSV';group.append(action);
-    const manual=owner.querySelector('[data-pn-owner-manual]');
+    const manual=owner.querySelector('[data-hw-manual-entry]');
     if(kind==='pavement'&&PN_PAVEMENT_FORM_ENABLED&&manual){manual.textContent='เพิ่มรายการ';manual.classList.add('primary');group.append(manual);}
    }
    dock.append(...owner.children);owner.remove();
-   const notice=app.querySelector('[data-hw-readonly-notice]');if(notice)notice.textContent='ดูข้อมูลได้ตามปกติ · นำเข้า CSV บัญชีผิวทางและเขตทางได้ตามสิทธิ์';
   }
  }
  const settingsSave=app.querySelector('#settings-form [type=submit]');if(settingsSave){const shortcut=settingsSave.cloneNode(true);shortcut.setAttribute('form','settings-form');dock.append(shortcut);}if(dock.children.length){app.querySelector('.page-heading')?.after(dock);operationalDock=dock;}else operationalDock=null;

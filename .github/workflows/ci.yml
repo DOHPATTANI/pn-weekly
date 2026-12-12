@@ -182,8 +182,7 @@ jobs:
           test "$latest" = "${{ github.sha }}" || { echo "Outdated release. Start a new workflow on main instead of rerunning an old release."; exit 1; }
       - name: Ensure the published bundle matches the authorized Roadnet profile
         run: |
-          grep -Fq 'const PN_ROADNET_READ_ONLY = false;' dist/app.js
-          ! grep -Fq 'const PN_ROADNET_READ_ONLY = true;' dist/app.js
+          ! grep -Fq 'PN_ROADNET_READ_ONLY' dist/app.js
           ! grep -Fq 'const PN_SITE_OWNER_RELEASE_PROFILE =' dist/app.js
           test ! -e dist/_site-owner
       - uses: actions/configure-pages@v5

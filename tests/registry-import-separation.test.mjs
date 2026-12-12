@@ -14,13 +14,13 @@ const route={id:'route-42',routeCode:'0042',networkOwnerCode:'DOH'};
 const section={id:'section-201',routeId:route.id,sectionCode:'0201',kmStartM:69759,kmEndM:90000,referenceGeom:geometry,geometryRevision:7,km_direction_status:'reversed'};
 const csv=parseRegistryCsv(raw);
 const zip=[{...csv.records[0],geometry:replacement}];
-function setup({useCloud=false,withZip=false,combined=false,pnReadOnly=false}={}){
+function setup({useCloud=false,withZip=false,combined=false}={}){
  const writes=[];
  const imp={bundleCsvParsed:!withZip||combined?csv:null,bundleZipParsed:withZip?zip:null};
  imp.bundleMerged=mergeRegistrySources(imp.bundleCsvParsed,imp.bundleZipParsed);
  const highwayState={importState:imp,registryData:{routes:[{...route}],sections:[{...section}]}};
  const ctx={
-  PN_ROADNET_READ_ONLY:pnReadOnly,PN_ROADNET_READ_ONLY_NOTICE:'read-only',highwayState,cloudMode:useCloud,
+  highwayState,cloudMode:useCloud,
   navigator:{onLine:true},cloud:{upsertHighwayRouteCloud:async()=>({route}),upsertHighwaySectionCloud:async p=>writes.push(p)},
   ensureHighwayRegistrySeed(){},render(){},loadHighwayRegistry:async()=>{},toast(){},isSameNetworkRoute:(a,b)=>a.networkOwnerCode===b.networkOwnerCode&&a.routeCode===b.routeCode,
   DEFAULT_HIGHWAY_CONFIG:{defaultProvince:'ปัตตานี'},uid:()=>99
@@ -46,8 +46,7 @@ test('ZIP alone can change a line; simultaneous CSV and ZIP cannot commit, and t
  assert.equal(shape.highwayState.registryData.sections[0].geometryRevision,8);
  const mixed=setup({useCloud:true,withZip:true,combined:true});
  await assert.rejects(mixed.run(),/แยกกัน/);assert.equal(mixed.writes.length,0);
- const publicPage=setup({useCloud:true,pnReadOnly:true});await publicPage.run();assert.equal(publicPage.writes.length,0);
-});
+ });
 test('choosing CSV independently clears the prior ZIP and ignores a stale async ZIP read',async()=>{
  const highwayState={importState:{bundleZipParsed:zip,bundleZipFileName:'prior.zip'}};
  let acceptZip;
