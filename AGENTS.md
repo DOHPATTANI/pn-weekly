@@ -27,7 +27,7 @@
 3. เอกสารไอเดีย, Requirement เฉพาะกิจ หรือไฟล์ต้นแบบ UI / Layout ที่ผู้ใช้แนบมาในงานนั้น (เช่น `plannet_doh.html` หรือ `หน้าภาพรวมโครงการ.html`)
 4. `docs/AI-ENTRY-MAP.md` (**แผนที่ทางเข้าด่วน URL → ไฟล์หน้า → โมดูลกลาง → Test** เพื่อลด Token และเปิดแก้เฉพาะจุดทันที)
 5. `docs/DEVELOPMENT-WORKFLOW.md`
-6. `docs/AGENT-EFFICIENCY.md`
+6. `docs/AGENT-EFFICIENCY.md` ([วิธีค้นและอ่านเฉพาะช่วง](docs/AGENT-EFFICIENCY.md#ค้นก่อน-แล้วอ่านเฉพาะช่วง))
 7. `MANUAL.md` และ `DESIGN.md`
 8. `docs/DASHBOARD-DOCUMENT-v27.1.md` เมื่องานเกี่ยวกับ dashboard (อนุญาตให้อัปเดตเอกสารนี้และ contract test ให้สอดคล้องกับดีไซน์ใน `plannet_doh.html` หรือไอเดียใหม่ที่ผู้ใช้สั่งได้)
 9. `docs/ARCHITECTURE-DECISIONS-v26.md` และ `docs/decision-log.md`
