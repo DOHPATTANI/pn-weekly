@@ -401,3 +401,8 @@ html:is([data-ui-mode="dark"],[data-ui-effective-mode="dark"]) #app.highways-ui[
 html:is([data-ui-mode="dark"],[data-ui-effective-mode="dark"]) #app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-pay {--pn-lifecycle-bg:#173e59;}
 html:is([data-ui-mode="dark"],[data-ui-effective-mode="dark"]) #app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-paid {--pn-lifecycle-bg:#0e4c38;}
 #app.highways-ui[data-screen="weekly"] .pn-weekly-date-step {display:inline-flex;align-items:center;gap:6px;white-space:normal;color:var(--text-primary)!important;}
+
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table button.btn.pn-weekly-date-step,
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table button.btn.pn-weekly-date-step > :is(span,svg) {
+ color:var(--text-primary)!important;
+}
