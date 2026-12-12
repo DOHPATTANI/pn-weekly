@@ -130,7 +130,6 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  const openMap=page.locator('[data-hw-mobile-pane="map"]');
  await expect(page.locator('#hw-reference-preview')).toBeAttached();
  await expect(page.locator('#app .hw-status-strip, #app .operational-more, #app .hw-road-manager-entry')).toHaveCount(0);
- await expect(page.locator('[data-hw-readonly-notice]')).toHaveCSS('clip-path','inset(50%)');
  const tabs=page.getByRole('tablist',{name:'หมวดทะเบียนทางหลวง'});
  const filters=page.locator('.hw-filter-bar[aria-label="ตัวกรองทะเบียนทางหลวง"] .hw-filter-actions');
  const buttonInset=await filters.evaluate(el=>el.getBoundingClientRect().right-el.lastElementChild!.getBoundingClientRect().right);

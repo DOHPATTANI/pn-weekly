@@ -2570,7 +2570,7 @@ export function pnPavementChoices(rows,key,parents={}){
  for(const v of known)if(v&&v!=='-'&&v!=='–'&&!seen.has(v.toLowerCase()))seen.set(v.toLowerCase(),v);
  return [...seen.values()];
 }
-// Owner-only add/edit form; reads and writes via the existing reviewed owner session.
+// Shared open-access add/edit form.
 function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
  pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock}){
 async function openPnPavementForm(segment=null){
@@ -3389,7 +3389,7 @@ function openPnRowArchiveDialog(row){
   }catch(err){if(host.isConnected&&dialog.open)error.textContent=err.message;}
  })();
 }
-// Private entry on existing /highways; no unauthenticated controls or alternate data stores.
+// Open-access manual entry on /highways.
 async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=null){
   const state=highwayState;
  if(state.loading)await loadHighwayRegistry({silent:true});
@@ -3588,7 +3588,7 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
    let dialog=form.querySelector('dialog[data-csv-refreshed]');
    if(!dialog){
     dialog=document.createElement('dialog');
-    dialog.dataset.ownerRefreshed='';
+    dialog.dataset.csvRefreshed='';
     dialog.setAttribute('aria-label','ข้อมูลอัปเดตก่อนบันทึก');
     Object.assign(dialog.style,{background:'var(--bg-surface)',color:'var(--text-primary)',border:'1px solid var(--border)',borderRadius:'12px'});
     form.append(dialog);
@@ -5240,7 +5240,7 @@ function exportHighwaySegments(target){
   baseName='ข้อมูลนำเข้าที่ผ่านเกณฑ์';
  }
   if(!rows.length)return toast('ไม่มีข้อมูลสำหรับส่งออก',true);
- // Preserve the existing public read-only CSV filename contract.
+ // Preserve the existing CSV filename contract.
  baseName=datasetExportStem(baseName,rows);
  if(target.endsWith('-csv')){
   const csv=buildSegmentsCsv(rows);
@@ -5259,9 +5259,9 @@ function bindHighways(){
   const match=(hwRowViewModel().filteredSegments??[]).find(row=>String(row.id)===button.dataset.hwRemoveRow);
   if(match)openPnRowArchiveDialog(match);
  });
- const ownerButton=$('[data-hw-import-csv]');if(ownerButton)ownerButton.onclick=openPnPublicCsvDialog;
+ const importCsvBtn=$('[data-hw-import-csv]');if(importCsvBtn)importCsvBtn.onclick=openPnPublicCsvDialog;
  const addRow=$('[data-hw-add-row-entry]');if(addRow)addRow.onclick=()=>openPnPublicCsvDialog({rowEntry:true});
- const ownerManual=$('[data-hw-manual-entry]');if(ownerManual)ownerManual.onclick=()=>PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?pnPavementDialogs().openPnPavementForm():openPnPublicManualDialog();
+ const manualEntryBtn=$('[data-hw-manual-entry]');if(manualEntryBtn)manualEntryBtn.onclick=()=>PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?pnPavementDialogs().openPnPavementForm():openPnPublicManualDialog();
  const mapTabs=new Set(['search','routes','sections','pavement','row']);
  if(view!=='highways'||!mapTabs.has(highwayState.tab)){
   destroyHighwayMap(highwayMapHandle);

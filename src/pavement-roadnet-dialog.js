@@ -54,7 +54,7 @@ export function pnPavementChoices(rows,key,parents={}){
  for(const v of known)if(v&&v!=='-'&&v!=='–'&&!seen.has(v.toLowerCase()))seen.set(v.toLowerCase(),v);
  return [...seen.values()];
 }
-// Owner-only add/edit form; reads and writes via the existing reviewed owner session.
+// Shared open-access add/edit form.
 function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
  pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock}){
 async function openPnPavementForm(segment=null){

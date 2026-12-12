@@ -19,5 +19,8 @@ test('Shared Open Access policy is enforced with zero auth or read-only residue'
   assert.doesNotMatch(hw, /PN_ROADNET_READ_ONLY|hwPendingControl|canOwner|PN_OWNER_DEVICE_ENABLED|hw-pending-controls/);
   assert.doesNotMatch(pav, /requireOwner|สำหรับเจ้าของ/);
   assert.doesNotMatch(css, /#pn-site-owner-box|#pn-site-owner-login/);
+  const toolsSrc = readFileSync('tools.mjs', 'utf8');
   assert.doesNotMatch(ci, /apply-owner-release\.mjs|PN_SITE_OWNER_WEB_ROLLOUT/);
+  assert.doesNotMatch(toolsSrc, /PN_ROADNET_READ_ONLY|read-only UI profile/);
+  assert.doesNotMatch(ops, /ownerRefreshed|ownerButton|ownerManual/);
 });

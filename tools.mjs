@@ -673,14 +673,7 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  }console.log(JSON.stringify({status:'passed',results}));}finally{await browser.close();await new Promise(r=>server.close(r));await db.close();}
 
 }else if(mode==='build'){
- await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css','app.js','roadnet.js','highway-page.js','report-output.js','THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}}if(process.env.PN_ROADNET_READ_ONLY==='1'){
-  const bundle=path.join(dist,'app.js'), source=await fs.readFile(bundle,'utf8');
-  const marker='const PN_ROADNET_READ_ONLY = false;';
-  if(source.split(marker).length!==2)throw Error('Expected one Roadnet profile marker');
-  await fs.writeFile(bundle,source.replace(marker,'const PN_ROADNET_READ_ONLY = true;'));
-  console.log('Built Roadnet read-only UI profile (server permissions verified separately).');
- }
- // Fingerprint the bytes that actually ship (after the Roadnet build profile is applied).
+ await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css','app.js','roadnet.js','highway-page.js','report-output.js','THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}} // Fingerprint the bytes that actually ship.
  const {createHash}=await import('node:crypto');
  const deployedApp=await fs.readFile(path.join(dist,'app.js'));
  const appHash=createHash('sha256').update(deployedApp).digest('hex').slice(0,16);
