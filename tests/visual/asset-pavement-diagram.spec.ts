@@ -46,6 +46,8 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
   if (rpc === 'pn2_highway_list_segments') return request.fulfill({ json: {
    segments: request.request().postDataJSON().requested_kind === 'pavement' ? pavement : []
   } });
+  // Startup also lists import metadata. This is a read-only RPC; disallow every other unexpected request.
+  if (rpc === 'pn2_highway_list_import_batch') return request.fulfill({ json: { batch: null, rows: [], batches: [] } });
   unexpected.push(rpc);
   return request.fulfill({ status: 403, json: { message: 'Only fixture reads are allowed' } });
  });
