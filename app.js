@@ -766,8 +766,8 @@ export function selectionToolbarMarkup(key,weeklyLocked=false){
  const manage=button('mode');
  const review=key.startsWith('registry:')||(key.startsWith('catalog:')&&key!=='catalog:roadSections')||key==='quality';
  const remove=/^(reports:|registry:|expired:|catalog:)/.test(key);
- const markup=`<span role="status"></span>${weekly?'':manage}<label class="select-all-label"><input type="checkbox" data-select-all aria-label="เลือกทั้งหมดทุกหน้าตามตัวกรอง"> เลือกทั้งหมด</label>${button('export')}${review?button('review'):''}${remove?button('delete'):''}`;
- return weekly?markup+button('edit')+(weeklyLocked?'':button('confirm'))+manage:markup;
+ const markup=`<span role="status"></span><label class="select-all-label"><input type="checkbox" data-select-all aria-label="เลือกทั้งหมดทุกหน้าตามตัวกรอง"> เลือกทั้งหมด</label>${button('export')}${review?button('review'):''}${remove?button('delete'):''}`;
+ return markup+(weekly?button('edit')+(weeklyLocked?'':button('confirm')):'')+manage;
 }
 // ==================== 5. LOCAL STORAGE ====================
 let dbPromise,memoryWorkspace,cachedHistoryReference;const getDB=()=>dbPromise??=new Promise((resolve,reject)=>{try{const q=indexedDB.open('pn-weekly',1);q.onupgradeneeded=()=>q.result.createObjectStore('data');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);}catch(e){reject(e);}});
