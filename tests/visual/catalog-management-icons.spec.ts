@@ -1,0 +1,48 @@
+import {expect,test} from '@playwright/test';
+import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+
+const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],reports:[],
+ contractors:[{id:'QA-contractor',name:'Synthetic catalog contractor',code:'X1'}]
+}));
+test.use({serviceWorkers:'block'});
+for(const mode of ['light','dark'])test('catalog actions use shared pictograms and keep existing dialogs ('+mode+')',async({page},info)=>{
+ test.skip(!['mobile-390','desktop-reference'].includes(info.project.name));
+ await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),mode);
+ const mutations:string[]=[];
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(['127.0.0.1','localhost'].includes(url.hostname))return route.continue();
+  const name=url.pathname.split('/').at(-1)??'';
+  if(name==='pn2_load_screen')return route.fulfill({json:workspace});
+  if(name==='pn2_load_branding')return route.fulfill({json:{}});
+  if(/save|update|delete|archive|apply/i.test(name))mutations.push(name);
+  return route.abort();
+ });
+ await page.goto('/catalog');
+ await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+ await page.locator('[data-catalog-tab="contractors"]').click();
+ await page.locator('.selection-toolbar[data-selection-for="catalog:contractors"] [data-selection-mode]').click();
+ const add=page.locator('[data-catalog-add]'),row=page.getByRole('row').filter({hasText:'Synthetic catalog contractor'});
+ const edit=row.locator('[data-catalog-edit]'),remove=row.locator('[data-catalog-delete]'),transfer=row.locator('[data-transfer-contractor]');
+ for(const action of [add,edit,remove,transfer]){
+  await expect(action).toHaveAttribute('title',/.+/);
+  await expect(action.locator('svg')).toHaveAttribute('aria-hidden','true');
+ }
+ await expect(edit).toHaveAccessibleName('แก้ไข');
+ await expect(remove).toHaveAccessibleName('ลบ');
+ await expect(remove).toHaveCSS('color','rgb(255, 255, 255)');
+ await expect(remove).toHaveCSS('background-color','rgb(185, 28, 40)');
+ const dimensions=await Promise.all([edit,remove,transfer].map(async b=>{
+  const box=await b.locator('svg').boundingBox();
+  return [box?.width,box?.height];
+ }));
+ expect(dimensions).toEqual([[18,18],[18,18],[18,18]]);
+ for(const action of [add,edit,remove]){
+  await action.click();
+  const dialog=page.locator('dialog[open]').first();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+ }
+ expect(mutations).toEqual([]);
+});
