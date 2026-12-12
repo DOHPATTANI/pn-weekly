@@ -613,3 +613,8 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-11 — Preserve compact filters in the owner-profile build
 - Production smoke found that the owner release strips a fixed legacy-device source range. The unrelated shared filter helper had been ordered within that range although the untransformed bundle passed.
 - Order the shared presentation helper outside that range, reject a release if it is stripped, and test the generated panel/core/bridge variants. Keep credential stripping, owner checks, save behavior and Supabase unchanged.
+
+### 2026-12-12 — Highlight only a selected mobile dock destination
+- The seven secondary pages already set the current item in the navigation drawer, but did not select a dock button. CSS was painting the default Overview background anyway.
+- Hide the decoration while no dock button is current or expanded. No change to menu events, data, permissions, layout, or desktop navigation.
+- Verified all four primary and seven secondary destinations in Chromium at 390 px in both themes, with isolated data. The pre-fix version highlighted Overview on all seven secondary routes. Physical phone and post-deploy verification remain separate.
