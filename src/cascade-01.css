@@ -47,6 +47,8 @@
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table)>tbody>tr:has(>th):not(:has(>td)){display:block;padding:10px 12px;background:var(--mint)}
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table)>tbody>tr>th{display:block;grid-column:1/-1;width:100%;padding:0;border:0;background:transparent;white-space:normal}
  :is(#app,#modal) :is(.table-scroll,.table-wrap):has(>table:is(.mobile-records,.mobile-record-table)){overflow:visible;min-width:0;width:100%}
+ /* Registry import keeps its own scrollport so card rows cannot cover the confirmation action. */
+ #modal #registry-import-preview>.table-scroll.import-scroll{overflow:auto}
  #app :is(.table-card,.registry-panel):has(table:is(.mobile-records,.mobile-record-table)){padding:12px}
  .dashboard-shell .table-scroll:has(>table:is(.mobile-records,.mobile-record-table))::before{display:none}
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table) .weekly-name-line{display:block!important;white-space:normal!important;min-width:0;max-width:100%}
