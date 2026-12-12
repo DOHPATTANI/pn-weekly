@@ -15,7 +15,7 @@ const section = {
 const record = { id:'qa-seg', section_id:section.id, km_start_m:10000, km_end_m:12000, side:'both', is_active:true, note:'PRIVATE-QA' };
 const ledgers = {
  pavement: [{...record, survey_year:2569, surface_type:'AC', width_m:7, pavement_csv_note:'CSV-ALLOWED', lanes_left:1,lane_details:[{lane:'L1',surface_type:'AC',shoulder_type:'Conc'}]}],
- row: [{...record, row_width_left_m:20, row_width_right_m:20, legal_reference:'DOH-QA'}]
+ row: [{...record, row_width_m:40, row_width_left_m:17.5, row_width_right_m:22.5, legal_reference:'DOH-QA'}]
 };
 
 test('visible CSV buttons and downloads for both open-access ledgers', async ({page}, info) => {
@@ -68,6 +68,9 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
    expect(csv.split(/\r?\n/)[0]).toContain('l1_surface_type,l1_shoulder_type');
    expect(csv).toContain('CSV-ALLOWED,AC,Conc');
    expect(csv.split(/\r?\n/)[0].split(',')).not.toContain('survey_year');
+  } else {
+   expect(csv.split(/\r?\n/)[0]).toMatch(/row_width_left_m,row_width_right_m,legal_reference,row_width_m$/);
+   expect(csv).toContain('17.5,22.5,DOH-QA,40');
   }
   expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);
  }

@@ -1546,7 +1546,7 @@ export function buildVisibleHighwaySegmentsCsv(rows, kind) {
   return buildSegmentsCsv(rows, [...common, 'survey_year', 'lane', 'surface_type', 'width_m']);
  }
  if (kind === 'row') {
-  return buildSegmentsCsv(rows, [...common, 'row_width_left_m', 'row_width_right_m', 'legal_reference']);
+  return buildSegmentsCsv(rows, [...common, 'row_width_left_m', 'row_width_right_m', 'legal_reference', 'row_width_m']);
  }
  throw new TypeError('Unsupported highway ledger export');
 }
