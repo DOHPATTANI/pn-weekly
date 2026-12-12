@@ -390,7 +390,7 @@ export const createHighwayPage = getBindings => ctx => {
   : '';
 
  const sourceNoticeHTML = `
-  ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · แสดงข้อมูลสำรองต่อเนื่อง</div>` : isSynthetic ? '<p class="notice">แสดงข้อมูลตัวอย่างสำรอง ไม่ใช่ทะเบียนทางหลวงจริง</p>' : ''}
+  ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · ${(hs.registryData?.routes?.length||hs.registryData?.sections?.length) ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด' : 'ยังไม่มีข้อมูลที่โหลดไว้บนอุปกรณ์นี้'}</div>` : typeof navigator!=='undefined'&&navigator.onLine===false&&!(hs.registryData?.routes?.length||hs.registryData?.sections?.length) ? '<div class="notice" role="alert">ออฟไลน์ · ยังไม่มีข้อมูลที่โหลดไว้บนอุปกรณ์นี้</div>' : isSynthetic ? '<p class="notice">แสดงข้อมูลตัวอย่างสำรอง ไม่ใช่ทะเบียนทางหลวงจริง</p>' : ''}
  `;
 
  const emptyReadyCardHTML = isLiveDbEmpty && activeTab !== 'import'

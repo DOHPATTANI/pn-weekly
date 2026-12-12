@@ -1,5 +1,11 @@
-import {test, expect} from '@playwright/test';
+import {test, expect, type Page} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+async function openSidebarView(page:Page,view:string){
+ const item=page.locator('.sidebar [data-view='+view+']').first();
+ const more=page.locator('#mobile-dock-more');
+ if(await more.isVisible())await more.click();
+ await item.click();
+}
 const ws=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],reports:[]}));
 test('highway module is deferred, reuses one import, and opens offline',async({page,context})=>{
  const requests:string[]=[];
@@ -14,17 +20,19 @@ test('highway module is deferred, reuses one import, and opens offline',async({p
  await page.goto('/');
  await expect(page.locator('.dash-kpis').first()).toBeVisible();
  expect(requests).toHaveLength(0);
- await page.locator('.sidebar [data-view=highways]').first().click();
+ await openSidebarView(page,'highways');
  await expect(page.locator('[data-hw-tab=sections]')).toBeVisible();
  expect(requests).toHaveLength(1);
- await page.locator('.sidebar [data-view=dashboard]').first().click();
- await page.locator('.sidebar [data-view=highways]').first().click();
+ await openSidebarView(page,'dashboard');
+ await openSidebarView(page,'highways');
  await expect(page.locator('[data-hw-tab=sections]')).toBeVisible();
  expect(requests).toHaveLength(1);
  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:15000}).toBe(true);
  await context.setOffline(true);
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('[data-hw-tab=sections]')).toBeVisible({timeout:20000});
+ await expect(page.getByRole('alert').filter({hasText:/ยังไม่มีข้อมูลที่โหลดไว้/})).toBeVisible();
+ await expect(page.getByText('แสดงข้อมูลตัวอย่างสำรอง',{exact:false})).toHaveCount(0);
 });
 test.use({serviceWorkers:'allow'});
 test('opens an unvisited highway menu offline after the shell is cached',async({page,context})=>{
@@ -38,6 +46,7 @@ test('opens an unvisited highway menu offline after the shell is cached',async({
  await expect(page.locator('.dash-kpis').first()).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:15000}).toBe(true);
  await context.setOffline(true);
- await page.locator('.sidebar [data-view=highways]').first().click();
+ await openSidebarView(page,'highways');
  await expect(page.locator('[data-hw-tab=sections]')).toBeVisible({timeout:15000});
+ await expect(page.getByRole('alert').filter({hasText:/ยังไม่มีข้อมูลที่โหลดไว้/})).toBeVisible();
 });

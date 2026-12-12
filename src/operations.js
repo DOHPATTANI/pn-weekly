@@ -1273,36 +1273,13 @@ const highwayState={
  },
  auditDrawer:{open:false,entityKind:'all',entityId:'',title:''}
 };
-let highwayMapHandle=null,highwayLoadToken=0,highwayLoadPromise=null;
-function ensureHighwayRegistrySeed(forceSynthetic=false){
-  if(forceSynthetic){
-  highwayState.registryData=createPhase1SyntheticFixtures();
-  highwayState.isSyntheticFallback=true;
-  const p2=createPhase2SyntheticSegments();
-  highwayState.pavementSegments=p2.pavement;
-  highwayState.rowSegments=p2.row;
-  return;
- }
- if(!highwayState.registryData){
-  if(cloudMode&&navigator.onLine&&!highwayState.loaded){
-   highwayState.registryData={routes:[],sections:[],audit:[]};
-   highwayState.isSyntheticFallback=false;
-   highwayState.pavementSegments=[];
-   highwayState.rowSegments=[];
-   return;
-  }
-  highwayState.registryData=createPhase1SyntheticFixtures();
-  highwayState.isSyntheticFallback=true;
- }
- if(!Array.isArray(highwayState.pavementSegments)||!Array.isArray(highwayState.rowSegments)){
-  if(highwayState.isSyntheticFallback){
-   const p2=createPhase2SyntheticSegments();
-   if(!Array.isArray(highwayState.pavementSegments))highwayState.pavementSegments=p2.pavement;
-   if(!Array.isArray(highwayState.rowSegments))highwayState.rowSegments=p2.row;
-  }else{
-   if(!Array.isArray(highwayState.pavementSegments))highwayState.pavementSegments=[];
-   if(!Array.isArray(highwayState.rowSegments))highwayState.rowSegments=[];
-  }
+let highwayMapHandle=null,highwayLoadToken=0,highwayLoadPromise=null,highwayHasRegistrySnapshot=false;
+function ensureHighwayRegistrySeed(){
+ if(!highwayState.registryData||highwayState.isSyntheticFallback){
+  highwayState.registryData={routes:[],sections:[],audit:[]};
+  highwayState.pavementSegments=[];
+  highwayState.rowSegments=[];
+  highwayState.isSyntheticFallback=false;
  }
 }
 async function loadHighwayPhase2Cloud(){
@@ -1337,22 +1314,21 @@ async function loadHighwayRegistry(optionsOrForce=false){
     if(data&&Array.isArray(data.routes)&&Array.isArray(data.sections)){
      highwayState.registryData={...data,audit:Array.isArray(data.audit)?data.audit:[]};
      highwayState.isSyntheticFallback=false;
-     highwayState.pavementSegments=[];
-     highwayState.rowSegments=[];
+     highwayHasRegistrySnapshot=true;
      await loadHighwayPhase2Cloud();
      if(token!==highwayLoadToken)return;
     }else{
-     ensureHighwayRegistrySeed(true);
+     throw Error('ฐานข้อมูลส่งข้อมูลทะเบียนไม่สมบูรณ์');
     }
    }else{
-    ensureHighwayRegistrySeed(true);
+    throw Error('ยังไม่สามารถเชื่อมต่อทะเบียนทางหลวง');
    }
    highwayState.loaded=true;
   }catch(e){
    if(token!==highwayLoadToken)return;
    highwayState.error=e.message||'โหลดทะเบียนทางหลวงไม่สำเร็จ';
-   if(!highwayState.loaded||highwayState.isSyntheticFallback||!highwayState.registryData){
-    ensureHighwayRegistrySeed(true);
+   if(!highwayHasRegistrySnapshot){
+    ensureHighwayRegistrySeed();
    }
    highwayState.loaded=true;
   }finally{
