@@ -1346,6 +1346,12 @@ async function loadHighwayRegistry(optionsOrForce=false){
 }
 /** Render highways from the current registry state. @returns {string} HTML; does not save business records. */
 function highways(){
+ if(!PN_PAGES.highways){
+  loadHighwayPage(()=>{if(view==='highways')render();});
+  return highwayPageError
+   ? '<div class="notice" role="alert">โหลดหน้าทะเบียนทางหลวงไม่สำเร็จ <button type="button" class="btn" data-retry-highway-page>โหลดหน้าใหม่</button></div>'
+   : '<div class="notice" role="status">กำลังโหลดทะเบียนทางหลวง…</div>';
+ }
  ensureHighwayRegistrySeed();
  return pnPublicCsvPanel()+PN_PAGES.highways({...getPageContext()});
 }
@@ -2230,6 +2236,11 @@ function exportHighwaySegments(target){
  }
 }
 function bindHighways(){
+ if(view==='highways'&&!PN_PAGES.highways){
+  const retry=$('[data-retry-highway-page]');
+  if(retry)retry.onclick=()=>location.reload();
+  return;
+ }
  $$('[data-hw-remove-row]').forEach(button=>button.onclick=e=>{
   e.stopPropagation();
   const match=(hwRowViewModel().filteredSegments??[]).find(row=>String(row.id)===button.dataset.hwRemoveRow);

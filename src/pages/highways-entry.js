@@ -1,6 +1,16 @@
 // Bind page dependencies at render time, after the app has initialized.
-PN_PAGES.highways = createHighwayPage(() => ({ PN_PAVEMENT_FORM_ENABLED,
+let highwayPageRequest, highwayPageError;
+function loadHighwayPage(onReady){
+ if(PN_PAGES.highways||highwayPageRequest||highwayPageError)return;
+ highwayPageRequest=import('./highway-page.js').then(({createHighwayPage})=>{
+  PN_PAGES.highways=createHighwayPage(getHighwayPageBindings);
+ }).catch(()=>{highwayPageError=true;}).finally(()=>{
+  highwayPageRequest=undefined;
+  onReady();
+ });
+}
+const getHighwayPageBindings=()=>({ PN_PAVEMENT_FORM_ENABLED,
   canManageHighwayRoadManager, esc, formatKmPlusFromMetres, highwayPavementAdmin,
   highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
   selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles
-}));
+});
