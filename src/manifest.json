@@ -15,7 +15,6 @@
     "src/dashboard-selectors.js",
     "src/reference-layout.js",
     "src/pages/pages-entry.js",
-    "src/highway-reference-draft.js",
     "src/pages/highways-entry.js",
     "src/pavement-roadnet-form.js",
     "src/ledger-review.js",
@@ -45,6 +44,7 @@
     "src/highway-rules.js",
     "src/highway-import.js",
     "src/highway-selectors.js",
+    "src/highway-reference-draft.js",
     "src/highway-map.js"
   ],
   "highway-page.js": [

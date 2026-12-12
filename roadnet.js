@@ -2603,6 +2603,37 @@ export function buildVisibleHighwaySegmentsCsv(rows, kind) {
  * @param {Array<object>} rows Normalized or DB segment rows.
  * @returns {{ type: 'FeatureCollection', features: Array<object> }} GeoJSON FeatureCollection.
  */
+const PN_PAV_CSV_LANE_KEYS=Object.freeze(['l1','l2','l3','l4','r1','r2','r3','r4']);
+const PN_PAV_CSV_DETAILS=Object.freeze([
+ 'lanes_left','lanes_right','median_type','median_width_m','eq','mission',
+ 'road_type','road_form','province_name','amphoe_name','tambon_name','note'
+]);
+const PN_PAV_CSV_KEYS=Object.freeze([
+ 'route_code','section_code','km_start','km_end','side','length_m','two_lane_distance_km',
+ ...PN_PAV_CSV_DETAILS,...PN_PAV_CSV_LANE_KEYS.flatMap(lane=>[lane+'_surface_type',lane+'_shoulder_type'])
+]);
+export function buildPavementPublicExportCsv(rows){
+ const lines=[PN_PAV_CSV_KEYS.join(',')];
+ const camel=key=>key.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
+ for(const row of rows||[]){
+  if(!row||row.isReadOnlySample||(row.sourceSystem??row.source_system)==='synthetic_phase2_sample')continue;
+  const rec=_hwiRowToExportRecord(row);
+  for(const key of PN_PAV_CSV_DETAILS)rec[key]=_hwiPick(row,key,camel(key));
+  rec.note=row.pavement_csv_note??null;
+  rec.province_name??=row.province;rec.amphoe_name??=row.amphoe;rec.tambon_name??=row.tambon;
+  const count=rec.lanes_left!=null&&rec.lanes_right!=null?Number(rec.lanes_left)+Number(rec.lanes_right):null;
+  rec.two_lane_distance_km=Number.isInteger(count)&&count>0&&rec.length_m>0?(Number(rec.length_m)*count/2000).toFixed(3):null;
+  for(const lane of row.lane_details??row.laneDetails??[]){
+   const key=String(lane?.lane??'').toLowerCase();
+   if(!PN_PAV_CSV_LANE_KEYS.includes(key))continue;
+   rec[key+'_surface_type']=_hwiPick(lane,'surface_type','surfaceType');
+   rec[key+'_shoulder_type']=_hwiPick(lane,'shoulder_type','shoulderType');
+  }
+  lines.push(PN_PAV_CSV_KEYS.map(key=>_hwiCsvCell(rec[key])).join(','));
+ }
+ return '\uFEFF'+lines.join('\r\n')+'\r\n';
+}
+
 export function buildSegmentsGeoJson(rows) {
  return {
   type: 'FeatureCollection',
@@ -4088,6 +4119,23 @@ export function selectSyncedRoadCatalogRows(registryData = {}) {
  );
 }
 
+
+// PN Weekly reference geometry draft core (no storage or provider calls).
+const pnReferenceDraftCore = (() => {
+const MAX_POINTS = 300;
+const MAX_HISTORY = 30;
+const pointOk = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) < 85;
+const samePoint = (a,b) => a[0]===b[0] && a[1]===b[1];
+const lineOk = line => Array.isArray(line) && line.length >= 2 && line.length <= MAX_POINTS && Array.from(line).every((p,i)=>pointOk(p) && (!i || !samePoint(line[i-1],p)));
+const snapshot = (points,mode) => Object.freeze({points:points===null ? null : Object.freeze(points.map(p=>Object.freeze(p.slice()))),mode});
+const state = (scope,baseline,current,past=[],future=[]) => Object.freeze({scope,baseline,current,past:Object.freeze(past),future:Object.freeze(future)});
+const sameLine = (a,b)=>a===b || (a!==null && b!==null && a.length===b.length && a.every((p,i)=>samePoint(p,b[i])));
+function createReferenceDraft(scope,points=null){if(typeof scope!=='string'||!scope.trim()||(points!==null&&!lineOk(points))) return null; const initial=snapshot(points,'loaded'); return state(scope,initial,initial);}
+function applyReferenceDraft(draft,action,clipReference){const fail=reason=>({ok:false,draft,reason}); if(!draft||action?.scope!==draft.scope)return fail('scope_mismatch'); const {scope,baseline,current,past,future}=draft; const ok=d=>({ok:true,draft:d,changed:d!==draft}); const change=next=>sameLine(current.points,next.points)&&current.mode===next.mode?ok(draft):ok(state(scope,baseline,next,[...past,current].slice(-MAX_HISTORY))); if(action.type==='undo')return past.length?ok(state(scope,baseline,past.at(-1),past.slice(0,-1),[current,...future])):ok(draft); if(action.type==='redo')return future.length?ok(state(scope,baseline,future[0],[...past,current],future.slice(1))):ok(draft); if(action.type==='restore')return change(baseline); if(action.type==='calculate'){if(action.referenceScope!==scope||!pointOk(action.start)||!pointOk(action.end)||samePoint(action.start,action.end)||typeof clipReference!=='function')return fail('invalid_reference');let points;try{points=clipReference(action.geometry,action.start.slice(),action.end.slice());}catch{return fail('no_reference_match');}if(!lineOk(points))return fail('no_reference_match');return change(snapshot(points,'reference'));}const points=current.points;if(!points)return fail('missing_line');const {index,point}=action;if(!Number.isInteger(index))return fail('invalid_index');let next=points.slice();if(action.type==='midpoint'){if(index<0||index>=points.length-1)return fail('invalid_index');next.splice(index+1,0,points[index].map((v,i)=>(v+points[index+1][i])/2));}else{if(index<0||index>=points.length)return fail('invalid_index');if(action.type==='insert'){if(index===0)return fail('protected_anchor');next.splice(index,0,point);}else if(index===0||index===points.length-1)return fail('protected_anchor');else if(action.type==='move'){if(pointOk(point)&&samePoint(point,points[index]))return ok(draft);next[index]=point;}else if(action.type==='remove')next.splice(index,1);else return fail('invalid_action');}if(!lineOk(next))return fail('invalid_line');return change(snapshot(next,'manual'));}
+ return {createReferenceDraft,applyReferenceDraft};
+})();
+export const createReferenceDraft = pnReferenceDraftCore.createReferenceDraft;
+export const applyReferenceDraft = pnReferenceDraftCore.applyReferenceDraft;
 // Longdo Map v3 adapter for Phase 1 Highway Registry (/highways).
 // Follows longdo-map-js conventions: lazy-loaded SDK, explicit HTML marker sizing
 // without root position/margin, overlayClick binding, theme reaction, and offline/no-geometry fallback.
@@ -4595,14 +4643,11 @@ function highwayAddMapLabels(longdo, handle, candidates) {
  const mode = handle.layerMode;
  const view = handle.registryMapView;
  const entries = [];
- const adminGroups = new Map();
  for (const {item, lines, color, isSelected} of candidates) {
   if (mode === 'pavement') {
-   const {tambon, amphoe, key} = highwayPavementAdmin(item);
-   const groupKey = JSON.stringify([key || item.id, item.sectionId, item.surveyYear, item.side, item.lane]);
-   const group = adminGroups.get(groupKey) || [];
-   group.push({item, lines, color, isSelected, first:tambon ? 'ต.'+tambon : 'ไม่ระบุตำบล', second:tambon && amphoe ? 'อ.'+amphoe : ''});
-   adminGroups.set(groupKey, group);
+   const {tambon, amphoe, province} = highwayPavementAdmin(item);
+   const area=[tambon&&'ต.'+tambon,amphoe&&'อ.'+amphoe,province&&'จ.'+province].filter(Boolean);
+   entries.push({lines,color,isSelected,first:area[0]||'',second:area.slice(1).join(' · ')});
   } else {
    const width = item.rowWidthTotalM ?? item.totalRowWidthM;
    const both = item.side === 'both' && item.rowWidthLeftM > 0 && item.rowWidthRightM > 0;
@@ -4611,18 +4656,6 @@ function highwayAddMapLabels(longdo, handle, candidates) {
     : view === 'sections' ? (item.sectionName || item.sectionCode) : item.routeCode;
    entries.push({lines, color, isSelected, first});
   }
- }
- for (const rows of adminGroups.values()) {
-  const merged = [];
-  for (const entry of rows.sort((a,b) => a.item.kmStartM - b.item.kmStartM || a.item.kmEndM - b.item.kmEndM)) {
-   const prev = merged.at(-1);
-   if (prev && prev.end === entry.item.kmStartM) {
-    prev.lines.push(...entry.lines);
-    prev.end = entry.item.kmEndM;
-    prev.isSelected ||= entry.isSelected;
-   } else merged.push({...entry, lines:[...entry.lines], end:entry.item.kmEndM});
-  }
-  entries.push(...merged);
  }
  for (const {lines, color, first, second, isSelected} of entries) {
   const center = first && highwayLineMidpoint(lines);
@@ -4720,9 +4753,23 @@ export function mountHighwayMap(container, options = {}) {
      map.zoom?.(Number(handle.zoom) || 10, true);
     } catch {}
     const labelEvents = ['Zoom','Location','Drop','Resize','Rotate','Pitch'].map(name => longdo.EventName?.[name] ?? name.toLowerCase());
-    const updateLabels = () => highwayQueueMapLabels(handle);
+    const badge=container.ownerDocument.createElement('span');
+    badge.className='hw-map-zoom-level';
+    badge.dataset.hwMapZoomLevel='';
+    container.closest('.hw-map-stage')?.append(badge);
+    const updateLabels = () => {
+     const level=Number(map.zoom?.());
+     if(Number.isFinite(level)&&level>0){
+      const text=String(Math.round(level*10)/10);
+      badge.textContent=text;
+      badge.setAttribute('aria-label','ระดับซูม '+text);
+     }
+     highwayQueueMapLabels(handle);
+    };
+    updateLabels();
     for (const event of labelEvents) map.Event?.bind?.(event, updateLabels);
     handle.clearLabelEvents = () => {
+     badge.remove();
      for (const event of labelEvents) map.Event?.unbind?.(event, updateLabels);
      if (handle.labelFrame != null) cancelAnimationFrame(handle.labelFrame);
     };
@@ -4826,8 +4873,6 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
 
  const activeMode = handle.layerMode || 'sections';
  const labelCandidates = [];
- const pinBgDefault = resolveMapTokenColor(handle.container, '--primary', '#0f766e');
- const pinBgSelected = resolveMapTokenColor(handle.container, '--accent', '#b45309');
 
  for (const item of withGeom) {
   const isSelected = item.id === handle.selectedSectionId;
@@ -4866,35 +4911,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
    handle.overlays.push(poly);
   }
 
-  // Section endpoints are only shown by the selected section's open editor.
-  // Preserve the endpoint summaries on the pavement and right-of-way layers.
-  if (activeMode !== 'sections' && (isSelected || withGeom.length <= 15)) {
-   const firstPt = lines[0]?.[0];
-   const lastLine = lines[lines.length - 1];
-   const lastPt = lastLine?.[lastLine.length - 1];
-   const pinBg = isSelected ? pinBgSelected : (activeMode === 'sections' ? pinBgDefault : stroke.color);
-   const pinBorder = isSelected ? '#fef3c7' : '#ffffff';
-   if (firstPt) {
-    const startMarker = new longdo.Marker(firstPt, {
-     icon: { html: highwayPinHtml('เริ่ม', pinBg, pinBorder, isSelected ? 30 : 24), offset: { x: 0, y: 0 } },
-     title: `เริ่มต้น ${stroke.title}`,
-     detail: item.kmStartLabel || ''
-    });
-    startMarker._sectionId = item.id;
-    handle.map.Overlays.add(startMarker);
-    handle.overlays.push(startMarker);
-   }
-   if (lastPt && (lastPt.lon !== firstPt?.lon || lastPt.lat !== firstPt?.lat)) {
-    const endMarker = new longdo.Marker(lastPt, {
-     icon: { html: highwayPinHtml('จบ', isSelected ? pinBgDefault : '#334155', pinBorder, isSelected ? 30 : 24), offset: { x: 0, y: 0 } },
-     title: `สิ้นสุด ${stroke.title}`,
-     detail: item.kmEndLabel || ''
-    });
-    endMarker._sectionId = item.id;
-    handle.map.Overlays.add(endMarker);
-    handle.overlays.push(endMarker);
-   }
-  }
+
  }
 
  if (activeMode === 'sections' && handle.constructionOverlays.length) {

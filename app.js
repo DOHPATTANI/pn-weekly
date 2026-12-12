@@ -33,12 +33,13 @@ import {
   DEFAULT_IMPORT_MAPPING, validateImportMapping, resolveImportColumns, tokenizeCsv, parseRowCsv,
   classifyGmlSrs, parsePavementGml, validateImportGeometry, normalizeImportRow, normalizeImportBatch,
   summarizeImportBatch, sha256Hex, parseRegistryCsv, parseShapefileZip, mergeRegistrySources,
-  SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv, buildSegmentsGeoJson,
-  selectHighwayWorkspaceViewModel, classifySurfaceTone, createPhase2SyntheticSegments, selectPavementViewModel, selectRowViewModel,
-  formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, clipHighwayReference, registeredHighwayPins,
-  loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap, updateHighwayMap, zoomToHighwaySection,
-  destroyHighwayMap, highwayStylePreviewForRegistry, visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors,
-  highwayPavementAdmin, highwayPavementDisplayColors, parseHighwayLineStyle
+  SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv, buildPavementPublicExportCsv,
+  buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, createPhase2SyntheticSegments, selectPavementViewModel,
+  selectRowViewModel, formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, createReferenceDraft,
+  applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint,
+  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap, highwayStylePreviewForRegistry,
+  visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors, highwayPavementAdmin, highwayPavementDisplayColors,
+  parseHighwayLineStyle
 } from './roadnet.js';
 export {
   canManageHighwayRoadManager, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig, normalizeHighwayCodeInput, highwayCodeSearchKey,
@@ -49,11 +50,11 @@ export {
   DEFAULT_IMPORT_MAPPING, validateImportMapping, resolveImportColumns, tokenizeCsv, parseRowCsv,
   classifyGmlSrs, parsePavementGml, validateImportGeometry, normalizeImportRow, normalizeImportBatch,
   summarizeImportBatch, sha256Hex, parseRegistryCsv, parseShapefileZip, mergeRegistrySources,
-  SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv, buildSegmentsGeoJson,
-  selectHighwayWorkspaceViewModel, classifySurfaceTone, createPhase2SyntheticSegments, selectPavementViewModel, selectRowViewModel,
-  formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, clipHighwayReference, registeredHighwayPins,
-  loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap, updateHighwayMap, zoomToHighwaySection,
-  destroyHighwayMap
+  SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv, buildPavementPublicExportCsv,
+  buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, createPhase2SyntheticSegments, selectPavementViewModel,
+  selectRowViewModel, formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, createReferenceDraft,
+  applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint,
+  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap
 };
 /* PLANNET DOH v27.3.5 — JavaScript รวมไฟล์เดียว
 หมวด 1 กติกาข้อมูล / 2 รายงาน PDF–Excel / 3 ภาพ JPG / 4 ข้อมูลพื้นฐาน
@@ -622,7 +623,7 @@ export function amendReport(state,id,patch,at=new Date().toISOString()){
 
 // ==================== 4. MASTER DATA UI ====================
 // This module receives UI and persistence callbacks; no separate database state.
-export const miniIcon=name=>{const p={map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',open:'<path d="M7 17 17 7M7 7h10v10"/>',add:'<path d="M12 4v16M4 12h16"/>',edit:'<path d="m16 3 5 5M3 21l5-1L21 7l-5-5L3 15v6Z"/>',delete:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',transfer:'<path d="M4 7h15m-4-4 4 4-4 4m5 6H5m4-4-4 4 4 4"/>',archive:'<path d="M3 3h18v5H3zM5 8v13h14V8m-10 4h6"/>',import:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',export:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5"/>'};return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name]}</svg>`;};
+export const miniIcon=name=>{const p={next:'<path d="m9 6 6 6-6 6"/>',street:'<circle cx="12" cy="5" r="2"/><path d="M6 11l6-2 6 2m-6-2v5m0 0-4 6m4-6 4 6"/>',expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',open:'<path d="M7 17 17 7M7 7h10v10"/>',add:'<path d="M12 4v16M4 12h16"/>',edit:'<path d="m16 3 5 5M3 21l5-1L21 7l-5-5L3 15v6Z"/>',delete:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',transfer:'<path d="M4 7h15m-4-4 4 4-4 4m5 6H5m4-4-4 4 4 4"/>',archive:'<path d="M3 3h18v5H3zM5 8v13h14V8m-10 4h6"/>',import:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',export:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5"/>'};return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name]}</svg>`;};
 // The same pictograms and presentation for standalone management buttons.
 const CATALOG_ACTIONS=Object.freeze({
  add:['data-catalog-add','เพิ่ม','add','primary'],
@@ -729,7 +730,7 @@ const SELECTION_TOOLBAR_ACTIONS=Object.freeze({
  delete:['ลบที่เลือก','delete'],edit:['แก้ไขรายการที่เลือก','edit'],confirm:['ยืนยันที่เลือก','confirm']
 });
 function managementActionIcon(icon){
- const shapes={select:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+ const shapes={eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',select:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
   confirm:'<path d="m4 12 5 5L20 6"/>'};
  const shape=shapes[icon];
  return shape?`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`:miniIcon(icon);
@@ -1748,22 +1749,6 @@ PN_PAGES.catalog = createCatalogPage();
 PN_PAGES.audit = createAuditPage(() => ({ esc, historyRowMatches, importHistoryHTML }));
 PN_PAGES.settings = createSettingsPage();
 PN_PAGES.quality = createQualityPage(() => ({ esc, qualityIssues, qualityReviewKey, sortTableRecords }));
-
-// PN Weekly reference geometry draft core (no storage or provider calls).
-const pnReferenceDraftCore = (() => {
-const MAX_POINTS = 300;
-const MAX_HISTORY = 30;
-const pointOk = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) < 85;
-const samePoint = (a,b) => a[0]===b[0] && a[1]===b[1];
-const lineOk = line => Array.isArray(line) && line.length >= 2 && line.length <= MAX_POINTS && Array.from(line).every((p,i)=>pointOk(p) && (!i || !samePoint(line[i-1],p)));
-const snapshot = (points,mode) => Object.freeze({points:points===null ? null : Object.freeze(points.map(p=>Object.freeze(p.slice()))),mode});
-const state = (scope,baseline,current,past=[],future=[]) => Object.freeze({scope,baseline,current,past:Object.freeze(past),future:Object.freeze(future)});
-const sameLine = (a,b)=>a===b || (a!==null && b!==null && a.length===b.length && a.every((p,i)=>samePoint(p,b[i])));
-function createReferenceDraft(scope,points=null){if(typeof scope!=='string'||!scope.trim()||(points!==null&&!lineOk(points))) return null; const initial=snapshot(points,'loaded'); return state(scope,initial,initial);}
-function applyReferenceDraft(draft,action,clipReference){const fail=reason=>({ok:false,draft,reason}); if(!draft||action?.scope!==draft.scope)return fail('scope_mismatch'); const {scope,baseline,current,past,future}=draft; const ok=d=>({ok:true,draft:d,changed:d!==draft}); const change=next=>sameLine(current.points,next.points)&&current.mode===next.mode?ok(draft):ok(state(scope,baseline,next,[...past,current].slice(-MAX_HISTORY))); if(action.type==='undo')return past.length?ok(state(scope,baseline,past.at(-1),past.slice(0,-1),[current,...future])):ok(draft); if(action.type==='redo')return future.length?ok(state(scope,baseline,future[0],[...past,current],future.slice(1))):ok(draft); if(action.type==='restore')return change(baseline); if(action.type==='calculate'){if(action.referenceScope!==scope||!pointOk(action.start)||!pointOk(action.end)||samePoint(action.start,action.end)||typeof clipReference!=='function')return fail('invalid_reference');let points;try{points=clipReference(action.geometry,action.start.slice(),action.end.slice());}catch{return fail('no_reference_match');}if(!lineOk(points))return fail('no_reference_match');return change(snapshot(points,'reference'));}const points=current.points;if(!points)return fail('missing_line');const {index,point}=action;if(!Number.isInteger(index))return fail('invalid_index');let next=points.slice();if(action.type==='midpoint'){if(index<0||index>=points.length-1)return fail('invalid_index');next.splice(index+1,0,points[index].map((v,i)=>(v+points[index+1][i])/2));}else{if(index<0||index>=points.length)return fail('invalid_index');if(action.type==='insert'){if(index===0)return fail('protected_anchor');next.splice(index,0,point);}else if(index===0||index===points.length-1)return fail('protected_anchor');else if(action.type==='move'){if(pointOk(point)&&samePoint(point,points[index]))return ok(draft);next[index]=point;}else if(action.type==='remove')next.splice(index,1);else return fail('invalid_action');}if(!lineOk(next))return fail('invalid_line');return change(snapshot(next,'manual'));}
- return {createReferenceDraft,applyReferenceDraft};
-})();
-export const {createReferenceDraft,applyReferenceDraft} = pnReferenceDraftCore;
 // Bind page dependencies at render time, after the app has initialized.
 let highwayPageRequest, highwayPageError;
 function loadHighwayPage(onReady){
@@ -4053,11 +4038,16 @@ function setHighwayMapCollapsed(collapsed){
  const layout=$(isBrowse?'[data-hw-browse-layout]':isPav?'[data-hw-pavement-layout]':isRow?'[data-hw-row-layout]':'[data-hw-search-layout]');
  if(!layout)return;
  highwayState[isBrowse?highwayState.tab+'MapCollapsed':isPav?'pavementMapCollapsed':isRow?'rowMapCollapsed':'searchMapCollapsed']=collapsed;
- if(isBrowse && collapsed && highwayState.mobilePane==='map'){highwayState.mobilePane='table';render();return;}
+ if(window.matchMedia('(max-width:640px)').matches){
+  highwayState.mobilePane=collapsed?'table':'map';render();
+  $('[data-hw-map-collapse]')?.focus();return;
+ }
+ if(collapsed&&layout.classList.contains('is-map-expanded-layout'))layout.querySelector('[data-hw-map-expand]')?.click();
  layout.classList.toggle('is-map-collapsed',collapsed);
  const button=isBrowse?$('[data-hw-map-collapse]'):layout.querySelector('[data-hw-map-collapse]');
  if(button){
-  button.textContent=collapsed?'แสดงแผนที่':isBrowse?'ขยายตาราง (ซ่อนแผนที่)':'ซ่อนแผนที่';
+  const label=collapsed?'แสดงแผนที่':'ซ่อนแผนที่';
+  button.setAttribute('aria-label',label);button.title=label;
   button.setAttribute('aria-expanded',String(!collapsed));
  }
  if(!collapsed)requestAnimationFrame(()=>{
@@ -4723,7 +4713,16 @@ function exportHighwaySegments(target){
  // Preserve the existing CSV filename contract.
  baseName=datasetExportStem(baseName,rows);
  if(target.endsWith('-csv')){
-  const csv=target==='row-csv'?buildVisibleHighwaySegmentsCsv(rows,'row'):buildSegmentsCsv(rows);
+  if(target==='pavement-csv') {
+   const raw=new Map((highwayState.pavementSegments??[]).map(segment=>[String(segment.id),segment]));
+   rows=rows.filter(row=>!row.isReadOnlySample&&row.sourceSystem!=='synthetic_phase2_sample').map(row=>{
+    const source=raw.get(String(row.id))??{};
+    return {...row,laneDetails:source.lane_details??source.laneDetails??[],mission:source.mission??null,
+     eq:source.eq??null,roadType:source.road_type??source.roadType??null,pavement_csv_note:source.pavement_csv_note??null};
+   });
+   if(!rows.length)return toast('ไม่มีข้อมูลจริงสำหรับส่งออก',true);
+  }
+  const csv=target==='pavement-csv'?buildPavementPublicExportCsv(rows):target==='row-csv'?buildVisibleHighwaySegmentsCsv(rows,'row'):buildSegmentsCsv(rows);
   download(csv,`${baseName}.csv`,'text/csv;charset=utf-8');
   toast(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){
@@ -4784,6 +4783,27 @@ function bindHighways(){
  });
  const mapCollapse=$('[data-hw-map-collapse]');
  if(mapCollapse)mapCollapse.onclick=()=>setHighwayMapCollapsed(mapCollapse.getAttribute('aria-expanded')==='true');
+ const streetView=$('[data-hw-street-view]');
+ if(streetView)streetView.onclick=()=>{
+  const point=highwayMapHandle?.map?.location?.();
+  if(!Number.isFinite(point?.lat)||!Number.isFinite(point?.lon))return toast('แผนที่ยังไม่พร้อมระบุตำแหน่ง',true);
+  const url=new URL('https://www.google.com/maps/@');
+  url.search=new URLSearchParams({api:'1',map_action:'pano',viewpoint:`${point.lat},${point.lon}`}).toString();
+  window.open(url.toString(),'_blank','noopener,noreferrer');
+ };
+ const expand=$('[data-hw-map-expand]');
+ if(expand){
+  const pane=expand.closest('.hw-map-pane');
+  const setExpanded=on=>{
+   pane.classList.toggle('is-map-expanded',on);
+   pane.closest('.hw-split-layout')?.classList.toggle('is-map-expanded-layout',on);
+   const label=on?'คืนขนาดแผนที่':'ขยายแผนที่';
+   expand.setAttribute('aria-pressed',String(on));expand.setAttribute('aria-label',label);expand.title=label;
+   requestAnimationFrame(()=>highwayMapHandle?.map?.resize?.());
+  };
+  expand.onclick=()=>setExpanded(!pane.classList.contains('is-map-expanded'));
+  pane.addEventListener('keydown',e=>{if(e.key==='Escape'&&pane.classList.contains('is-map-expanded')){setExpanded(false);expand.focus();}});
+ }
  $$('[data-hw-mobile-pane]').forEach(btn=>btn.onclick=()=>{
   highwayState.mobilePane=btn.dataset.hwMobilePane==='map'?'map':'table';
   if(highwayState.mobilePane==='map' && ['routes','sections'].includes(highwayState.tab))highwayState[highwayState.tab+'MapCollapsed']=false;
@@ -5868,7 +5888,7 @@ function advancedFilterOptions(){const records=registryVisibleRecords(),type=ope
 function advancedFilterHTML(){const options=advancedFilterOptions(),active=advancedFilterFields.filter(([key])=>operationalAdvancedFilters[key]);return `<details class="advanced-filter-menu" ${active.length?'open':''}><summary class="btn" aria-label="แสดงตัวกรองเพิ่มเติม">ตัวกรองเพิ่มเติม${active.length?` <span class="filter-count">${active.length}</span>`:''}</summary><div class="advanced-filter-panel"><div class="advanced-filter-grid">${advancedFilterFields.map(([key,label])=>`<label class="field">${label}<select data-advanced-filter="${key}"><option value="">ทั้งหมด</option>${options[key].map(option=>`<option value="${esc(option.value)}" ${operationalAdvancedFilters[key]===option.value?'selected':''}>${esc(option.label)}</option>`).join('')}</select></label>`).join('')}</div>${active.length?`<div class="active-filter-chips" aria-label="ตัวกรองที่ใช้อยู่">${active.map(([key,label])=>`<button type="button" data-clear-advanced="${key}" class="filter-chip" aria-label="ล้าง${label}">${label}: ${esc(options[key].find(x=>x.value===operationalAdvancedFilters[key])?.label||operationalAdvancedFilters[key])} ×</button>`).join('')}<button type="button" class="btn" data-clear-advanced="all">ล้างทั้งหมด</button></div>`:''}</div></details>`;}
 function mountAdvancedFilters(){if(view==='weekly'||view==='projects'){bindSharedContractTools();return;}if(view!=='p301')return;const host=view==='weekly'?$('#app .command-search-row'):view==='projects'?$('#app .registry-control-tools'):$('#app .p301-table-tools');if(!host||host.querySelector('.advanced-filter-menu'))return;host.insertAdjacentHTML('beforeend',advancedFilterHTML());host.querySelectorAll('[data-advanced-filter]').forEach(select=>select.onchange=()=>{operationalAdvancedFilters[select.dataset.advancedFilter]=select.value;if(select.dataset.advancedFilter==='workType')operationalAdvancedFilters.workCode='';page=1;render();});host.querySelectorAll('[data-clear-advanced]').forEach(button=>button.onclick=()=>{if(button.dataset.clearAdvanced==='all')for(const [key]of advancedFilterFields)operationalAdvancedFilters[key]='';else operationalAdvancedFilters[button.dataset.clearAdvanced]='';page=1;render();});}
 const sortHead=(label,key,scope,sort)=>`<th aria-sort="${sort.key===key?(sort.dir===1?'ascending':'descending'):'none'}"><button class="sort-head" data-sort-scope="${scope}" data-sort-key="${key}" aria-label="เรียงตาม${label}">${label}${svgIcon('sort')}<span class="sort-direction">${sort.key===key?(sort.dir===1?'↑':'↓'):''}</span></button></th>`;
-const iconButton=(name,label,attr)=>`<button type="button" class="icon-button ${name==='delete'?'danger-text':''}" aria-label="${label}" title="${label}" ${attr}>${svgIcon(name)}</button>`;
+const iconButton=(name,label,attr)=>`<button type="button" class="icon-button pn-registry-action-icon${name==='delete'?' pn-registry-action-danger':''}" aria-label="${label}" title="${label}" ${attr}>${managementActionIcon(name)}</button>`;
 function enrichRegistryRecord(r,sortedReports){if(!r)return null;const out=registryCurrent(state,r);const p=state.projects.find(p=>p.id===r.projectId);const reports=sortedReports||state.reports.filter(x=>x.end).sort((a,b)=>b.end.localeCompare(a.end));const latest=p?reports.find(x=>x.entries?.[p.id])?.entries[p.id]:null;for(const [target,k]of [['finalPaymentDate','paymentDate'],['deliveryDate','deliveryDate'],['acceptanceDate','acceptanceDate']])if(!out[target])out[target]=latest?.[k]||(k==='paymentDate'?parsePaymentDate(latest?.note):'');out.contractorName=state.contractors.find(x=>x.id===r.contractorId)?.name||r.contractorRaw||'';return out;}
 function findRegistryRecord(id){if(!id)return null;ensureRegistry(state);const r=state.contractRegistry.find(x=>x.id===id||x.projectId===id);return enrichRegistryRecord(r);}
 const registryViewCache=new WeakMap();function registryVisibleRecords(){const key=year+'|'+funding,cache=registryViewCache.get(state)||new Map();if(cache.has(key))return cache.get(key);const sortedReports=state.reports.filter(x=>x.end).sort((a,b)=>b.end.localeCompare(a.end));const rows=registryRecords(state,year,funding).map(r=>enrichRegistryRecord(r,sortedReports));cache.set(key,rows);registryViewCache.set(state,cache);return rows;}
@@ -6101,7 +6121,7 @@ function personnelImportDialog(){let records=[],preview=[],sourceName='';modal('
 
 function personnelLibraryDialog(role='inspection'){const people=state.supervisors.filter(x=>x.personRoles?.includes(role));modal(role==='inspection'?'ข้อมูลพื้นฐาน · คณะกรรมการตรวจรับพัสดุ':'ข้อมูลพื้นฐาน · ผู้ควบคุมงาน',`<p class="hint">ชื่อเต็มใช้เชื่อมหลายสัญญา โดยไม่สร้างบุคคลซ้ำ</p><button class="btn" type="button" id="export-personnel-library">ส่งออกรายชื่อ CSV</button><div class="table-scroll"><table><thead><tr><th>ชื่อบุคคล</th><th>ตำแหน่งปัจจุบัน</th><th>สัญญาที่เกี่ยวข้อง</th><th>จัดการ</th></tr></thead><tbody>${people.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.position||'ยังไม่ระบุ')}</td><td>${state.contractRegistry.filter(r=>(role==='inspection'?r.committeeIds:r.supervisorIds)?.includes(p.id)).length}</td><td><button class="btn" type="button" data-edit-library-person="${esc(p.id)}">แก้ไข</button></td></tr>`).join('')||'<tr><td colspan="2">ยังไม่มีรายชื่อ นำเข้าแบบ ก-4 เพื่อเพิ่มได้</td></tr>'}</tbody></table></div>`);$$('[data-edit-library-person]').forEach(b=>b.onclick=()=>{const person=state.supervisors.find(p=>p.id===b.dataset.editLibraryPerson);modal('แก้ไขข้อมูลบุคลากร',`<form>${field('ชื่อ–สกุล','name',person.name,'text','required')}${field('ตำแหน่งปัจจุบัน','position',person.position||'')}${buttons()}</form>`,f=>mutate('แก้ไขบุคลากร',s=>{const p=s.supervisors.find(p=>p.id===person.id),name=String(f.get('name')).trim();if(s.supervisors.some(x=>x.id!==p.id&&x.name===name))throw Error('ชื่อซ้ำ');p.name=name;p.position=String(f.get('position')||'').trim();updateMasterReferences(s,'supervisors',p);}));});$('#export-personnel-library').onclick=()=>{download(masterCSV({...state,supervisors:people},'supervisors'),'คณะกรรมการตรวจรับพัสดุ.csv','text/csv;charset=utf-8');void logActivity('ส่งออกรายชื่อคณะกรรมการ CSV',[],{count:people.length});};}
 function registryColumnValue(r,key){const current=registryCurrent(state,r),segments=r.segments||[];switch(key){case'sourceId':return r.sourceId||'';case'contract':return r.contract||'';case'title':return[r.workCode,r.title].filter(Boolean).join(' ');case'workType':return state.workTypes.find(x=>x.id===r.workTypeId)?.name||'';case'budgetAccount':return r.budgetAccount||'';case'contractValue':return Number(r.contractValue)||0;case'actualCost':return r.actualCost===''||r.actualCost==null?'':Number(r.actualCost);case'contractorName':return r.contractorName||r.contractorRaw||'';case'highway':return segments.map(x=>[x.highway||x.roadNo,x.controlSection||x.control].filter(Boolean).join(' / ')).join('\n');case'committee':return assignmentDetails(state,r,'inspection').map(x=>x.name+(x.duty?' ('+x.duty+')':'')).join('\n');case'supervisor':return assignmentDetails(state,r,'supervision').map(x=>x.name+(x.duty?' ('+x.duty+')':'')).join('\n');case'progress':return Number(current.currentActual)||0;case'handover':return[r.deliveryDate?`ส่งมอบ ${fmt(r.deliveryDate)}`:'',r.acceptanceDate?`ตรวจรับ ${fmt(r.acceptanceDate)}`:''].filter(Boolean).join(' · ');case'payment':return r.finalPaymentDate?`เบิกจ่ายแล้ว ${fmt(r.finalPaymentDate)}`:current.payment||r.payment||'ยังไม่ระบุ';case'duration':return[r.start&&r.end?`${fmt(r.start)} – ${fmt(effectiveEnd(r))}`:'',r.duration?`${r.duration} วัน`:''].filter(Boolean).join(' · ');case'details':return[r.quantity!==''&&r.quantity!=null?`${r.quantity} ${r.unit||''}`.trim():'',r.note||r.notes||''].filter(Boolean).join(' · ');default:return'';}}
-function registryColumnCell(r,key){const value=registryColumnValue(r,key);if(key==='sourceId')return `<td class="source-code">${esc(value||'–')}</td>`;if(key==='contract')return `<td><button type="button" class="btn" data-registry-view="${esc(r.id)}" aria-label="ดูสัญญา ${esc(r.contract)}">ดู · ${esc(r.contract)}</button><div>${dataChangeBadge(r)}${registryExpired(state,r)?'<span class="pill warn">หมดอายุสัญญาแล้ว</span>':''}</div></td>`;if(key==='title')return `<td class="registry-job"><strong><span class="work-code">${esc(r.workCode||'–')}</span> ${esc(r.title)}</strong>${latestContractEntry(state,r)?.entry?`<div class="progress registry-latest-progress" aria-label="ผลงานล่าสุด"><div class="track"><span style="width:${Math.max(0,Math.min(100,Number(registryCurrent(state,r).currentActual)||0))}%"></span></div><small>ผลงานล่าสุด ${Number(registryCurrent(state,r).currentActual||0).toFixed(2)}%</small></div>`:'<small class="sub">ยังไม่มีข้อมูลผลงาน</small>'}</td>`;if(['contractValue','actualCost'].includes(key))return `<td class="num">${value===''?'ยังไม่ระบุ':Number(value).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>`;if(key==='progress')return `<td><div class="progress"><div class="track"><span style="width:${Math.max(0,Math.min(100,Number(value)||0))}%"></span></div>${Number(value||0).toFixed(2)}%</div></td>`;if(['committee','supervisor'].includes(key))return `<td>${String(value).split('\n').filter(Boolean).map(x=>`<div class="registry-person">${esc(x)}</div>`).join('')||'–'}</td>`;return `<td>${esc(value||'–')}</td>`;}
+function registryColumnCell(r,key){const value=registryColumnValue(r,key);if(key==='sourceId')return `<td class="source-code">${esc(value||'–')}</td>`;if(key==='contract')return `<td><button type="button" class="btn pn-management-action" data-registry-view="${esc(r.id)}" aria-label="ดูสัญญา ${esc(r.contract)}" title="ดูสัญญา ${esc(r.contract)}">${managementActionIcon('eye')}<span>ดู · ${esc(r.contract)}</span></button><div>${dataChangeBadge(r)}${registryExpired(state,r)?'<span class="pill warn">หมดอายุสัญญาแล้ว</span>':''}</div></td>`;if(key==='title')return `<td class="registry-job"><strong><span class="work-code">${esc(r.workCode||'–')}</span> ${esc(r.title)}</strong>${latestContractEntry(state,r)?.entry?`<div class="progress registry-latest-progress" aria-label="ผลงานล่าสุด"><div class="track"><span style="width:${Math.max(0,Math.min(100,Number(registryCurrent(state,r).currentActual)||0))}%"></span></div><small>ผลงานล่าสุด ${Number(registryCurrent(state,r).currentActual||0).toFixed(2)}%</small></div>`:'<small class="sub">ยังไม่มีข้อมูลผลงาน</small>'}</td>`;if(['contractValue','actualCost'].includes(key))return `<td class="num">${value===''?'ยังไม่ระบุ':Number(value).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>`;if(key==='progress')return `<td><div class="progress"><div class="track"><span style="width:${Math.max(0,Math.min(100,Number(value)||0))}%"></span></div>${Number(value||0).toFixed(2)}%</div></td>`;if(['committee','supervisor'].includes(key))return `<td>${String(value).split('\n').filter(Boolean).map(x=>`<div class="registry-person">${esc(x)}</div>`).join('')||'–'}</td>`;return `<td>${esc(value||'–')}</td>`;}
 function registryTable(all){all||=registryVisibleRecords();const rows=(view==='projects'?sharedRegistryRows(all):all).filter(r=>(view==='projects'||advancedFilterMatch({r}))&&(!registryFilter||(registryFilter==='unmatched'?(r.contractorNeedsReview||!r.contractorId):registryFilter==='expired'?registryExpired(state,r):registryFilter==='ongoing'?(!r.finalPaymentDate&&!r.acceptanceDate&&r.payment!=='เบิกจ่ายแล้ว'):registryFilter==='pay'?(Boolean(r.acceptanceDate)&&!r.finalPaymentDate&&r.payment!=='เบิกจ่ายแล้ว'):registryFilter==='paid'?(Boolean(r.finalPaymentDate)||r.payment==='เบิกจ่ายแล้ว'):true))&&(view==='projects'||!budgetFilter||(r.budgetAccount||'ยังไม่ระบุ')===budgetFilter)&&(view==='projects'||!query||[r.sourceId,r.contract,r.title,r.workCode,r.budgetAccount,r.contractorRaw,r.contractorName,...personnelNames(state,r)].join(' ').toLowerCase().includes(query.toLowerCase()))).sort((a,b)=>compareTableValues(registryColumnValue(a,registrySort.key),registryColumnValue(b,registrySort.key))*registrySort.dir);const size=tableSize('registry'),pages=Math.max(1,Math.ceil(rows.length/size));page=Math.min(page,pages);return `<div class="card registry-panel"><div class="table-scroll"><table class="registry-table" data-own-row-details data-table-owner="registry" data-column-values="${esc(JSON.stringify(rows.map(r=>registryColumnDefinitions.map(([key])=>registryColumnValue(r,key)))))}" data-selection-key="registry:${funding}:${year}" data-selection-ids="${esc(JSON.stringify(rows.map(x=>x.id)))}"><thead><tr>${registryColumnDefinitions.map(([key,label])=>sortHead(label,key,'registry',registrySort)).join('')}<th>จัดการ</th></tr></thead><tbody>${rows.slice((page-1)*size,page*size).map(r=>`<tr data-registry-row="${r.id}" tabindex="0" aria-label="ดูสัญญา ${esc(r.contract)}">${registryColumnDefinitions.map(([key])=>registryColumnCell(r,key)).join('')}<td><div class="row-actions">${iconButton('edit','แก้ไขสัญญา',`data-registry-edit="${r.id}"`)}${iconButton('delete','ลบสัญญา',`data-registry-delete="${r.id}"`)}</div></td></tr>`).join('')||`<tr><td colspan="${registryColumnDefinitions.length+1}" class="empty">ไม่มีสัญญาตามตัวกรองนี้</td></tr>`}</tbody></table></div><div class="table-foot"><span>หน้า ${page} / ${pages}</span><div class="actions"><button class="btn" data-registry-page="${page-1}" ${page<=1?'disabled':''}>ก่อนหน้า</button><button class="btn" data-registry-page="${page+1}" ${page>=pages?'disabled':''}>ถัดไป</button></div></div></div>`;}
 
 function registryDelete(id){const r=state.contractRegistry.find(x=>x.id===id);if(!r)return;confirmAction('ยืนยันลบสัญญา '+r.contract,'นำสัญญานี้ออกจากทะเบียนและสัปดาห์ใหม่ หากมีรายงานเดิม ระบบจะเก็บประวัติรายงานนั้นไว้',async()=>{await mutate('ลบสัญญา '+r.contract,s=>deleteRegistryRecord(s,id));});}

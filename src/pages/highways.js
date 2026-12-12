@@ -7,6 +7,14 @@ function hwEsc(value) {
   : String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
+function hwMapEdgeButton(pane,collapsed,miniIcon){
+ const label=collapsed?'แสดงแผนที่':'ซ่อนแผนที่';
+ return `<button type="button" class="btn hw-map-edge" data-hw-map-collapse aria-controls="${pane}" aria-expanded="${!collapsed}" aria-label="${label}" title="${label}">${miniIcon('next')}</button>`;
+}
+function hwMapUtilities(miniIcon){
+ return `<div class="hw-map-utilities"><button type="button" class="btn" data-hw-street-view aria-label="Google Street View" title="Google Street View">${miniIcon('street')}</button><button type="button" class="btn" data-hw-map-expand aria-pressed="false" aria-label="ขยายแผนที่" title="ขยายแผนที่">${miniIcon('expand')}</button></div>`;
+}
+
 // Preview controls are visible but have no action selector or request handler.
 
 function hwDirectionLabel(dir) {
@@ -478,7 +486,6 @@ export const createHighwayPage = getBindings => ctx => {
       <h2>รายการตอนควบคุม</h2>
       <p class="sub">${sections.length} รายการ · คลิกแถวเพื่อซูมดูแนวเส้นบนแผนที่</p>
      </div>
-     <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-search-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
     </div>
     <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-search">
@@ -545,6 +552,7 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
     </div>
     <div class="hw-map-stage">
+     ${hwMapUtilities(miniIcon)}
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
     </div>
@@ -636,15 +644,14 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-road-manager-map" data-hw-manager-map></div>
    </div>
   </dialog>`;
-  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-search-layout>${tablePane}${mapPane}</div>` + roadManager;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-search-layout>${tablePane}${mapPane}${hwMapEdgeButton('hw-search-map-pane',mapCollapsed,miniIcon)}</div>` + roadManager;
  };
 
  const browseMap = (tab, table) => {
   const name = tab === 'routes' ? 'ทะเบียนสายทาง' : 'ตอนควบคุม';
   const mapCollapsed = Boolean(hs[tab + 'MapCollapsed']);
   const mobilePane = !mapCollapsed && hs.mobilePane === 'map' ? 'map' : 'table';
-  const showHide = `<button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-browse-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ขยายตาราง (ซ่อนแผนที่)'}</button>`;
-  return `<div class="hw-pane-head"><h2>แผนที่${name}</h2>${showHide}</div>
+  return `<div class="hw-pane-head"><h2>แผนที่${name}</h2></div>
    <div class="hw-mobile-view-toggle" role="group" aria-label="มุมมอง${name}">
     <button type="button" class="btn ${mobilePane==='table'?'primary':''}" data-hw-mobile-pane="table" aria-pressed="${mobilePane==='table'}">ตาราง</button>
     <button type="button" class="btn ${mobilePane==='map'?'primary':''}" data-hw-mobile-pane="map" aria-pressed="${mobilePane==='map'}">แผนที่</button>
@@ -654,10 +661,12 @@ export const createHighwayPage = getBindings => ctx => {
     <section class="card hw-map-pane" id="hw-browse-map-pane" aria-label="แผนที่${name}">
      <div class="hw-pane-head"><p class="sub"></p></div>
      <div class="hw-map-stage">
+     ${hwMapUtilities(miniIcon)}
       <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่${name}"></div>
       <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
      </div>
     </section>
+    ${hwMapEdgeButton('hw-browse-map-pane',mapCollapsed,miniIcon)}
    </div>`;
  };
  const browseRouteColors = activeTab === 'routes' ? highwayRouteDisplayStyles(hs) : null;
@@ -870,12 +879,11 @@ export const createHighwayPage = getBindings => ctx => {
       <h2>บัญชีผิวทางรายช่วง กม.</h2>
       <p class="sub">${pavSegments.length} ช่วง · สีขอบแถวตรงกับเส้นแต่ละช่วง กม. · คลิกแถวเพื่อดูแนวเส้น</p>
      </div>
-     <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-pavement-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
     </div>
     <div class="hw-pane-head">
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลบัญชีผิวทาง">
       
-      <button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV</button>
+      <button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV (เพื่อดูข้อมูล)</button>
       ${`<button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
       ${`<button type="button" class="btn primary" data-hw-go-import="pavement_xml">＋ นำเข้าผิวทาง</button>`}
      </div>
@@ -935,10 +943,9 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-pane-head">
      <div>
       <h2>แผนที่ชั้นข้อมูลผิวทาง (Pavement Layer)</h2>
-      <p class="sub">${selSeg ? `ทล. ${hwEsc(selSeg.routeCode)} ตอน ${hwEsc(selSeg.sectionCode)} · ${hwEsc(selSeg.surfaceType)} (${hwEsc(selSeg.kmStartLabel)} – ${hwEsc(selSeg.kmEndLabel)})` : 'เลือกช่วงผิวทางเพื่อดูตำแหน่งและสีตามประเภทผิวทาง'}</p>
+      <p class="sub">เลือกแถวเพื่อดูตำแหน่งบนแผนที่</p>
      </div>
      <div class="actions">
-      <span class="pill">${uiMode === 'dark' ? 'โหมดกลางคืน' : 'โหมดสว่าง'}</span>
       <button type="button" class="btn hw-btn-sm" data-hw-action="focus-pavement-map" ${selSeg?.hasGeometry ? '' : 'disabled'}>ซูมช่วงที่เลือก</button>
      </div>
     </div>
@@ -949,13 +956,14 @@ export const createHighwayPage = getBindings => ctx => {
      <span class="hw-legend-chip"><i class="hw-swatch is-other"></i>อื่นๆ (${pavVm.surfaceCounts?.other || 0})</span>
     </div>
     <div class="hw-map-stage">
+     ${hwMapUtilities(miniIcon)}
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงชั้นข้อมูลผิวทาง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
     </div>
    </section>
   `;
 
-  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-pavement-layout>${tablePane}${mapPane}</div>`;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-pavement-layout>${tablePane}${mapPane}${hwMapEdgeButton('hw-pavement-map-pane',mapCollapsed,miniIcon)}</div>`;
  };
 
  const renderRowTab = () => {
@@ -1014,7 +1022,6 @@ export const createHighwayPage = getBindings => ctx => {
       <h2>ทะเบียนเขตทาง (Right of Way)</h2>
       <p class="sub">${rowSegs.length} ช่วง · สีเส้นตามฝั่งทาง · คลิกแถวเพื่อดูแนวทะเบียน (ไม่ใช่เส้นขอบเขต)</p>
      </div>
-     <button type="button" class="btn hw-map-collapse" data-hw-map-collapse aria-controls="hw-row-map-pane" aria-expanded="${!mapCollapsed}">${mapCollapsed ? 'แสดงแผนที่' : 'ซ่อนแผนที่'}</button>
     </div>
     <div class="hw-pane-head">
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลเขตทาง">
@@ -1087,13 +1094,14 @@ export const createHighwayPage = getBindings => ctx => {
      <span class="hw-legend-chip"><i class="hw-swatch is-row-right"></i>ขวาทาง (right)</span>
     </div>
     <div class="hw-map-stage">
+     ${hwMapUtilities(miniIcon)}
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงชั้นข้อมูลเขตทาง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
     </div>
    </section>
   `;
 
-  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-row-layout>${tablePane}${mapPane}</div>`;
+  return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-row-layout>${tablePane}${mapPane}${hwMapEdgeButton('hw-row-map-pane',mapCollapsed,miniIcon)}</div>`;
  };
 
  const renderImportTab = () => {
