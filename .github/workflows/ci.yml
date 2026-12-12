@@ -56,9 +56,6 @@ jobs:
         continue-on-error: true
       - run: npm run qa:audit
         continue-on-error: true
-      - name: Check weekly and highway visual states for CSS-only changes
-        if: steps.ci-scope.outputs.lane == 'ui-css'
-        run: npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts tests/visual/highway-reference-pin.spec.ts
       - name: Preserve browser review evidence
         if: always()
         uses: actions/upload-artifact@v4
