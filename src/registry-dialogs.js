@@ -284,18 +284,25 @@ function weeklySummary(rows){
  }).join('')}</div></section>`;
 }
 /** @param {object} report The open report. @param {string} pid Project ID. @returns {void} Open only the current stage's date form. */
-function openWeeklyStageDateDialog(report,pid){
+function archiveWeeklyDatesDialog(report,pid){
+ if(!report.locked&&needsArchivePaymentDateRepair(report.entries[pid]))return openWeeklyStageDateDialog(report,pid,{archivePaymentRepair:true});
+ return contractDatesDialog(pid);
+}
+
+function openWeeklyStageDateDialog(report,pid,{archivePaymentRepair=false}={}){
  const entry=report.entries[pid],project=projectAt(state,report,pid);
  if(!entry||!project)return;
- const {stage,action}=openWeeklyLifecycle(entry);
+ const {stage,action:stageAction}=openWeeklyLifecycle(entry);
+ if(archivePaymentRepair&&!needsArchivePaymentDateRepair(entry))return;
+ const action=archivePaymentRepair?'แก้ไขวันที่เบิกจ่ายเดิม':stageAction;
  if(!action)return;
- const payment=stage==='pay';
+ const payment=archivePaymentRepair||stage==='pay';
  const fields=payment?[['วันที่เบิกจ่าย','paymentDate']]:[['วันส่งมอบงาน','deliveryDate'],['วันตรวจรับงาน','acceptanceDate']];
  modal(action+' · '+project.contract,`<form><div class="form-grid">${fields.map(([label,key])=>field(label,key,entry[key]||'','date','required')).join('')}</div>${buttons(action)}</form>`,async form=>{
   const patch=Object.fromEntries(fields.map(([,key])=>[key,String(form.get(key)||'')]));
   await mutate(action,draft=>{
    const current=draft.reports.find(item=>item.id===report.id);
-   persistOpenWeeklyEntry(draft,current,pid,patch,current?previousEntry(current,pid):undefined);
+   persistOpenWeeklyEntry(draft,current,pid,patch,current?previousEntry(current,pid):undefined,{archivePaymentRepair});
   });
  });
 }
