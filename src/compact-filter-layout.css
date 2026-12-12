@@ -309,7 +309,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
    .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
    .operational-more>summary.btn,#dashboard-clear
   ):not([data-loading="true"],[aria-busy="true"]){
-  position:relative;isolation:isolate;min-block-size:44px!important;
+  position:relative;isolation:isolate;min-block-size:var(--pn-mobile-control-min-block,44px)!important;
   border-color:transparent!important;background:transparent!important;box-shadow:none!important;
   --pn-mobile-control-fill:var(--bg-elevated);
   --pn-mobile-control-border:var(--border-control,var(--border));

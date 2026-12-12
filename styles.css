@@ -8521,6 +8521,13 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  }
 }
 
+/* Keep the full Thai week/date label inside the native select on narrow phones. */
+@media screen and (max-width:360px){
+ html body.highways-shell header#executiveHeader.executive-header[data-screen="weekly"] .pn-week-under-reference #report-select{
+  padding-inline:6px!important;
+ }
+}
+
 /* UI/UX Pro Max: keep normal-size table text legible on each themed row surface. */
 @media screen{
  html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-table .inline-report-text{
@@ -9130,6 +9137,9 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  #app.highways-ui[data-screen="weekly"] .operational-dock:has(>button[data-action="lock"]) .weekly-batch-tools > :is(label,button){
   min-height:var(--pn-weekly-reviewed-command)!important;
  }
+ #app.highways-ui[data-screen="weekly"] .operational-dock:has(>button[data-action="lock"]) > .operational-more > summary.btn{
+  --pn-mobile-control-min-block:var(--pn-weekly-reviewed-command);
+ }
 }
 
 /* Override the legacy white control in both dark phone and desktop layouts. */
@@ -9626,7 +9636,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
    .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
    .operational-more>summary.btn,#dashboard-clear
   ):not([data-loading="true"],[aria-busy="true"]){
-  position:relative;isolation:isolate;min-block-size:44px!important;
+  position:relative;isolation:isolate;min-block-size:var(--pn-mobile-control-min-block,44px)!important;
   border-color:transparent!important;background:transparent!important;box-shadow:none!important;
   --pn-mobile-control-fill:var(--bg-elevated);
   --pn-mobile-control-border:var(--border-control,var(--border));
