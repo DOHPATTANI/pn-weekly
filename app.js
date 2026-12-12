@@ -3252,7 +3252,7 @@ function rowDetailDialog(table,row){
  const assetActions=owner==='p301'?[
   ['preview',row.querySelector('[data-p301-preview]')],['export',row.querySelector('[data-p301-export]')],['rule',row.querySelector('[data-p301-rule]')]
  ].filter(([,button])=>button):[];
- const assetDetailCommands=assetActions.length?'<section class="record-section"><h3>เอกสารและรหัสงาน พ.3-01</h3><div class="actions">'+assetActions.map(([key,button])=>'<button type="button" class="btn" data-asset-detail-action="'+key+'" '+(button.disabled?'disabled':'')+'>'+esc(key==='rule'?'ดูข้อมูลรหัสงาน':button.textContent.trim())+'</button>').join('')+'</div></section>':'';
+ const assetDetailCommands=assetActions.length?'<section class="record-section"><h3>เอกสารและรหัสงาน พ.3-01</h3><div class="actions">'+assetActions.map(([key,button])=>'<button type="button" class="btn pn-management-action" data-asset-detail-action="'+key+'" '+(button.disabled?'disabled':'')+'>'+miniIcon({preview:'eye',export:'export',rule:'open'}[key])+'<span>'+esc(key==='rule'?'ดูข้อมูลรหัสงาน':button.textContent.trim())+'</span></button>').join('')+'</div></section>':'';
 
  const facts=rowReadFacts(table,row),title=table.caption?.textContent.trim()||table.closest('section')?.querySelector('h2,h3')?.textContent.trim()||names[view]||'รายการ',buttons=[...row.querySelectorAll('button:not([data-row-details])')];
  let edit=buttons.find(b=>b.matches('[data-catalog-edit],[data-registry-edit],[data-road-edit],[data-edit-road-master],[data-edit-segment],[data-edit-person],[data-open-route-editor],[data-p301-edit],[data-edit]')),
