@@ -505,14 +505,11 @@ function highwayAddMapLabels(longdo, handle, candidates) {
  const mode = handle.layerMode;
  const view = handle.registryMapView;
  const entries = [];
- const adminGroups = new Map();
  for (const {item, lines, color, isSelected} of candidates) {
   if (mode === 'pavement') {
-   const {tambon, amphoe, key} = highwayPavementAdmin(item);
-   const groupKey = JSON.stringify([key || item.id, item.sectionId, item.surveyYear, item.side, item.lane]);
-   const group = adminGroups.get(groupKey) || [];
-   group.push({item, lines, color, isSelected, first:tambon ? 'ต.'+tambon : 'ไม่ระบุตำบล', second:tambon && amphoe ? 'อ.'+amphoe : ''});
-   adminGroups.set(groupKey, group);
+   const {tambon, amphoe, province} = highwayPavementAdmin(item);
+   const area=[tambon&&'ต.'+tambon,amphoe&&'อ.'+amphoe,province&&'จ.'+province].filter(Boolean);
+   entries.push({lines,color,isSelected,first:area[0]||'',second:area.slice(1).join(' · ')});
   } else {
    const width = item.rowWidthTotalM ?? item.totalRowWidthM;
    const both = item.side === 'both' && item.rowWidthLeftM > 0 && item.rowWidthRightM > 0;
@@ -521,18 +518,6 @@ function highwayAddMapLabels(longdo, handle, candidates) {
     : view === 'sections' ? (item.sectionName || item.sectionCode) : item.routeCode;
    entries.push({lines, color, isSelected, first});
   }
- }
- for (const rows of adminGroups.values()) {
-  const merged = [];
-  for (const entry of rows.sort((a,b) => a.item.kmStartM - b.item.kmStartM || a.item.kmEndM - b.item.kmEndM)) {
-   const prev = merged.at(-1);
-   if (prev && prev.end === entry.item.kmStartM) {
-    prev.lines.push(...entry.lines);
-    prev.end = entry.item.kmEndM;
-    prev.isSelected ||= entry.isSelected;
-   } else merged.push({...entry, lines:[...entry.lines], end:entry.item.kmEndM});
-  }
-  entries.push(...merged);
  }
  for (const {lines, color, first, second, isSelected} of entries) {
   const center = first && highwayLineMidpoint(lines);
@@ -630,9 +615,23 @@ export function mountHighwayMap(container, options = {}) {
      map.zoom?.(Number(handle.zoom) || 10, true);
     } catch {}
     const labelEvents = ['Zoom','Location','Drop','Resize','Rotate','Pitch'].map(name => longdo.EventName?.[name] ?? name.toLowerCase());
-    const updateLabels = () => highwayQueueMapLabels(handle);
+    const badge=container.ownerDocument.createElement('span');
+    badge.className='hw-map-zoom-level';
+    badge.dataset.hwMapZoomLevel='';
+    container.closest('.hw-map-stage')?.append(badge);
+    const updateLabels = () => {
+     const level=Number(map.zoom?.());
+     if(Number.isFinite(level)&&level>0){
+      const text=String(Math.round(level*10)/10);
+      badge.textContent=text;
+      badge.setAttribute('aria-label','ระดับซูม '+text);
+     }
+     highwayQueueMapLabels(handle);
+    };
+    updateLabels();
     for (const event of labelEvents) map.Event?.bind?.(event, updateLabels);
     handle.clearLabelEvents = () => {
+     badge.remove();
      for (const event of labelEvents) map.Event?.unbind?.(event, updateLabels);
      if (handle.labelFrame != null) cancelAnimationFrame(handle.labelFrame);
     };
@@ -736,8 +735,6 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
 
  const activeMode = handle.layerMode || 'sections';
  const labelCandidates = [];
- const pinBgDefault = resolveMapTokenColor(handle.container, '--primary', '#0f766e');
- const pinBgSelected = resolveMapTokenColor(handle.container, '--accent', '#b45309');
 
  for (const item of withGeom) {
   const isSelected = item.id === handle.selectedSectionId;
@@ -776,35 +773,7 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
    handle.overlays.push(poly);
   }
 
-  // Section endpoints are only shown by the selected section's open editor.
-  // Preserve the endpoint summaries on the pavement and right-of-way layers.
-  if (activeMode !== 'sections' && (isSelected || withGeom.length <= 15)) {
-   const firstPt = lines[0]?.[0];
-   const lastLine = lines[lines.length - 1];
-   const lastPt = lastLine?.[lastLine.length - 1];
-   const pinBg = isSelected ? pinBgSelected : (activeMode === 'sections' ? pinBgDefault : stroke.color);
-   const pinBorder = isSelected ? '#fef3c7' : '#ffffff';
-   if (firstPt) {
-    const startMarker = new longdo.Marker(firstPt, {
-     icon: { html: highwayPinHtml('เริ่ม', pinBg, pinBorder, isSelected ? 30 : 24), offset: { x: 0, y: 0 } },
-     title: `เริ่มต้น ${stroke.title}`,
-     detail: item.kmStartLabel || ''
-    });
-    startMarker._sectionId = item.id;
-    handle.map.Overlays.add(startMarker);
-    handle.overlays.push(startMarker);
-   }
-   if (lastPt && (lastPt.lon !== firstPt?.lon || lastPt.lat !== firstPt?.lat)) {
-    const endMarker = new longdo.Marker(lastPt, {
-     icon: { html: highwayPinHtml('จบ', isSelected ? pinBgDefault : '#334155', pinBorder, isSelected ? 30 : 24), offset: { x: 0, y: 0 } },
-     title: `สิ้นสุด ${stroke.title}`,
-     detail: item.kmEndLabel || ''
-    });
-    endMarker._sectionId = item.id;
-    handle.map.Overlays.add(endMarker);
-    handle.overlays.push(endMarker);
-   }
-  }
+
  }
 
  if (activeMode === 'sections' && handle.constructionOverlays.length) {
