@@ -9294,6 +9294,34 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
 html:is([data-ui-mode="dark"],[data-ui-effective-mode="dark"]) #app.highways-ui[data-screen="weekly"] .pn-weekly-contract-expired{
  color:#fff!important;background:#861e26!important;border-color:#fff!important;
 }
+
+/* Open weekly reports: lifecycle badge and date action use the same markup on all sizes. */
+#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle {
+ --pn-lifecycle-ink:#784600;--pn-lifecycle-bg:#fff3dc;
+ display:inline-flex;align-items:center;margin:0;white-space:nowrap;
+ color:var(--pn-lifecycle-ink)!important;background:var(--pn-lifecycle-bg)!important;border:1px solid currentColor!important;
+}
+#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-deliver {
+ --pn-lifecycle-ink:#6247a8;--pn-lifecycle-bg:#f1ebff;
+}
+#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-pay {
+ --pn-lifecycle-ink:#215880;--pn-lifecycle-bg:#e6f3fd;
+}
+#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-paid {
+ --pn-lifecycle-ink:#157354;--pn-lifecycle-bg:#e5f7ef;
+}
+html:is([data-ui-mode="dark"],[data-ui-effective-mode="dark"]) #app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle {
+ color:#fff!important;border-color:#fff!important;--pn-lifecycle-bg:#724000;
+}
+html:is([data-ui-mode="dark"],[data-ui-effective-mode="dark"]) #app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-deliver {--pn-lifecycle-bg:#4a3078;}
+html:is([data-ui-mode="dark"],[data-ui-effective-mode="dark"]) #app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-pay {--pn-lifecycle-bg:#173e59;}
+html:is([data-ui-mode="dark"],[data-ui-effective-mode="dark"]) #app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-paid {--pn-lifecycle-bg:#0e4c38;}
+#app.highways-ui[data-screen="weekly"] .pn-weekly-date-step {display:inline-flex;align-items:center;gap:6px;white-space:normal;color:var(--text-primary)!important;}
+
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table button.btn.pn-weekly-date-step,
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table button.btn.pn-weekly-date-step > :is(span,svg) {
+ color:var(--text-primary)!important;
+}
 /* PN Weekly filter layout across previews; existing controls and handlers are retained. */
 @media screen {
  html body.highways-shell #app.highways-ui .pn-filter-host{
