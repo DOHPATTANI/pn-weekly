@@ -11,7 +11,7 @@ test('Shared Open Access policy is enforced with zero auth or read-only residue'
   assert.equal(existsSync('src/owner-device.js'), false);
   assert.equal(existsSync('src/owner-device-client.js'), false);
   assert.doesNotMatch(cloud, /PN_ROADNET_READ_ONLY/);
-  assert.doesNotMatch(ops, /pnDeviceToken|pnDeviceSaveRegistry|openPnOwnerDevice|PN_OWNER_DEVICE_ENABLED|PN_ROADNET_READ_ONLY|pnOwnerCsv/);
-  assert.doesNotMatch(hw, /PN_ROADNET_READ_ONLY|hwPendingControl|canOwner/);
+  assert.doesNotMatch(ops, /pnDeviceToken|pnDeviceRefreshToken|pnDeviceSaveRegistry|openPnOwnerDevice|PN_OWNER_DEVICE_ENABLED|PN_ROADNET_READ_ONLY|pnOwnerCsv/);
+  assert.doesNotMatch(hw, /PN_ROADNET_READ_ONLY|hwPendingControl|canOwner|PN_OWNER_DEVICE_ENABLED/);
   assert.doesNotMatch(ci, /apply-owner-release\.mjs|PN_SITE_OWNER_WEB_ROLLOUT/);
 });

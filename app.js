@@ -3209,10 +3209,11 @@ async function pnPublicCsvPanel(){
  return `<span data-hw-csv-slot><button type="button" class="btn primary" data-hw-import-csv>${highwayState.tab==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV'}</button> <button type="button" class="btn" data-hw-manual-entry>${PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?'เพิ่มช่วงผิวทาง':'กรอกข้อมูลช่วงทาง'}</button></span>`;
 }
 async function pnPublicCsvRequest(action,payload){
-  const token=pnDeviceToken()||(!pnOwnerCsvSecret?await pnDeviceRefreshToken():'');
-  const api=token?'pn-owner-device':'pn-owner-csv-intake';
-  const address='https://iiuearxdsbilcpsfzhyp.supabase.co/functions/v1/'+api+'/roadnet/csv/'+action;
-  const r=await fetch(address,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(token||pnOwnerCsvSecret)},body:JSON.stringify(payload),cache:'no-store',referrerPolicy:'no-referrer'});
+  const cfg=cloud.config();
+  const address=(cfg?.url||'https://iiuearxdsbilcpsfzhyp.supabase.co')+'/functions/v1/pn-owner-csv-intake/roadnet/csv/'+action;
+  const headers={'Content-Type':'application/json'};
+  if(cfg?.key)headers.Authorization='Bearer '+cfg.key;
+  const r=await fetch(address,{method:'POST',headers,body:JSON.stringify(payload),cache:'no-store',referrerPolicy:'no-referrer'});
   if(r.status===403)throw Error('ลิงก์นี้ใช้ไม่ได้แล้ว กรุณาใช้ลิงก์ที่ยังไม่หมดอายุ');
   if(!r.ok)throw Error('ยังบันทึกไม่ได้ กรุณากดตรวจข้อมูลใหม่ก่อนยืนยัน');
   return r.json();
@@ -3222,7 +3223,7 @@ function pnPavementDialogs(){
   pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock});
 }
 function openPnRowArchiveDialog(row){
- if(!PN_OWNER_DEVICE_ENABLED||!pnDeviceToken()||highwayState.isSyntheticFallback||row?.isReadOnlySample||!row?.id||!row?.sectionId)return;
+ if(highwayState.isSyntheticFallback||row?.isReadOnlySample||!row?.id||!row?.sectionId)return;
  const scope={kind:'manual',dataset:'row',sectionId:String(row.sectionId),segmentId:String(row.id)};
  const title=[row.routeCode&&`ทล. ${row.routeCode}`,row.sectionCode&&`ตอน ${row.sectionCode}`,`กม. ${row.kmStartLabel}–${row.kmEndLabel}`].filter(Boolean).join(' · ');
  modal('ลบรายการเขตทาง',`<section id="pn-row-archive">
@@ -3654,7 +3655,7 @@ function rowDetailDialog(table,row){
  const addHighwayRow=owner==='highways-row'?(!highwayState.isSyntheticFallback?()=>{
   const target=(highwayState.rowSegments??[]).find(r=>String(r.id)===row.dataset.hwSelectRow);
   openPnPublicCsvDialog({rowEntry:true,sectionId:target?.sectionId??target?.section_id});
- }:null):highwayLedger&&(!PN_ROADNET_READ_ONLY||pnDeviceToken())
+ }:null):highwayLedger
   ? (owner==='highways-routes'?openHighwayRouteDialog:openHighwaySectionDialog):null;
  const contractDates=owner==='weekly'?row.querySelector('[data-contract-dates]:not(:disabled)'):null;
  const assetActions=owner==='p301'?[
@@ -4238,8 +4239,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
 /** Render highways from the current registry state. @returns {string} HTML; does not save business records. */
 function highways(){
  ensureHighwayRegistrySeed();
- const device=PN_OWNER_DEVICE_ENABLED&&!pnDeviceToken()?'<div class="actions"><button type="button" class="btn" data-pn-pair-device>ผูกเบราว์เซอร์เครื่องนี้</button></div>':'';
- return device+pnPublicCsvPanel()+PN_PAGES.highways({...getPageContext()});
+ return pnPublicCsvPanel()+PN_PAGES.highways({...getPageContext()});
 }
 function hwViewModel(){
  ensureHighwayRegistrySeed();
@@ -4274,7 +4274,6 @@ function hwRowViewModel(){
  });
 }
 function openHighwayRouteDialog(routeId=''){
- if(PN_ROADNET_READ_ONLY&&!pnDeviceToken())return toast(PN_ROADNET_READ_ONLY_NOTICE,true);
  ensureHighwayRegistrySeed();
  const routes=highwayState.registryData.routes||[];
  const existing=routeId?routes.find(r=>r.id===routeId):null;
@@ -4301,7 +4300,119 @@ function openHighwayRouteDialog(routeId=''){
   const candidate={networkOwnerCode,routeCode};
   if(routes.some(r=>r.id!==existing?.id&&isSameNetworkRoute(r,candidate)))throw Error(`พบรหัสสายทาง ${routeCode} ซ้ำในเจ้าของโครงข่าย ${networkOwnerCode}`);
   const payload={...(existing?{id:existing.id}:{}),networkOwnerCode,routeCode,officialName,highwayClass,aliases,validFrom,validTo,isActive:existing?(existing.isActive??existing.is_active??true)!==false:true,sourceSystem:existing?(existing.sourceSystem??existing.source_system??'manual'):'manual'};
-   highwayState.auditDrawer={open:true,entityKind,entityId,title};
+  if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.upsertHighwayRouteCloud==='function'){
+   await cloud.upsertHighwayRouteCloud(payload);
+   await loadHighwayRegistry(true);
+  }else{
+   const now=new Date().toISOString();
+   const nextId=existing?.id||'HWY-R-LOCAL-'+uid();
+   const beforeDoc=existing?clone(existing):null;
+   const saved={...(existing||{}),...payload,id:nextId,updatedAt:now,createdAt:existing?.createdAt||existing?.created_at||now};
+   if(existing){
+    highwayState.registryData.routes=routes.map(r=>r.id===existing.id?saved:r);
+   }else{
+    highwayState.registryData.routes=[saved,...routes];
+   }
+   highwayState.registryData.audit=[{id:'LOCAL-AUDIT-'+uid(),entityKind:'route',entityId:nextId,action:existing?'update':'create',beforeDoc,afterDoc:saved,changedAt:now},...(highwayState.registryData.audit||[])];
+   render();
+  }
+  toast(existing?'บันทึกการแก้ไขสายทางแล้ว':'เพิ่มสายทางหลวงแล้ว');
+ });
+}
+function openHighwaySectionDialog(sectionId=''){
+ ensureHighwayRegistrySeed();
+ const routes=highwayState.registryData.routes||[];
+ const sections=highwayState.registryData.sections||[];
+ if(!routes.length)return toast('กรุณาเพิ่มสายทางหลวงก่อนเพิ่มตอนควบคุม',true);
+ const existing=sectionId?sections.find(s=>s.id===sectionId):null;
+ const routeOpts=routes.map(r=>({value:r.id,label:`${r.networkOwnerCode??r.network_owner_code??'DOH'} · ทล.${r.routeCode??r.route_code??''} · ${r.officialName??r.official_name??''}`}));
+ const curRouteId=existing?(existing.routeId??existing.route_id??routes[0].id):(highwayState.filters.routeId||routes[0].id);
+ const curKmStart=existing?formatKmPlusFromMetres(existing.kmStartM??existing.km_start_m):'0+000';
+ const curKmEnd=existing?formatKmPlusFromMetres(existing.kmEndM??existing.km_end_m):'';
+ const curGeom=existing?(existing.referenceGeom??existing.reference_geom??null):null;
+ modal(existing?`แก้ไขตอนควบคุม · ${existing.sectionCode??existing.section_code??''}`:'เพิ่มตอนควบคุมทางหลวง',`<form id="hw-section-form"><p class="hint">กม. ใช้รูปแบบเช่น 0+000 หรือ 94+952 (ต้องมี กม.สิ้นสุด มากกว่า กม.เริ่มต้น) · พิกัด GeoJSON ใช้ [lon, lat]</p><div class="form-grid">${selectField('สายทางอ้างอิง','routeId',routeOpts,curRouteId)}${field('รหัสตอนควบคุม (คงเลขศูนย์นำหน้า)','sectionCode',existing?(existing.sectionCode??existing.section_code??''):'','text','required maxlength="30"')}${field('ชื่อตอนควบคุม','sectionName',existing?(existing.sectionName??existing.section_name??''):'','text','required maxlength="300"')}${field('ต้นทาง','originName',existing?(existing.originName??existing.origin_name??''):'','text','maxlength="200"')}${field('ปลายทาง','destinationName',existing?(existing.destinationName??existing.destination_name??''):'','text','maxlength="200"')}${field('กม. เริ่มต้น','kmStartText',curKmStart==='–'?'':curKmStart,'text','required placeholder="เช่น 0+000 หรือ 94+952"')}${field('กม. สิ้นสุด','kmEndText',curKmEnd==='–'?'':curKmEnd,'text','required placeholder="เช่น 98+427"')}${selectField('ทิศอ้างอิง กม.','kmDirectionStatus',[{value:'ascending',label:'กม. เพิ่มขึ้นตามแนว (ascending)'},{value:'reversed',label:'กม. ย้อนทิศ (reversed)'},{value:'unconfirmed',label:'รอยืนยัน (unconfirmed)'}],existing?(existing.kmDirectionStatus??existing.km_direction_status??'unconfirmed'):'unconfirmed')}${field('รหัสสำนัก (สทล.)','bureauCode',existing?(existing.bureauCode??existing.bureau_code??''):'','text','maxlength="60"')}${field('รหัสแขวงทางหลวง','districtCode',existing?(existing.districtCode??existing.district_code??''):'','text','maxlength="60"')}${field('รหัสหมวดทางหลวง','subdistrictCode',existing?(existing.subdistrictCode??existing.subdistrict_code??''):'','text','maxlength="60"')}${field('จังหวัด','provinceName',existing?(existing.provinceName??existing.province_name??DEFAULT_HIGHWAY_CONFIG.defaultProvince):DEFAULT_HIGHWAY_CONFIG.defaultProvince,'text','required maxlength="100"')}${field('อำเภอ','amphoeName',existing?(existing.amphoeName??existing.amphoe_name??''):'','text','maxlength="120"')}${field('ตำบล','tambonName',existing?(existing.tambonName??existing.tambon_name??''):'','text','maxlength="120"')}${field('แนวเส้น GeoJSON (LineString / MultiLineString — เว้นว่างได้)','referenceGeomText',curGeom?JSON.stringify(curGeom):'','textarea','rows="3" placeholder=\'{"type":"LineString","coordinates":[[101.1824,6.8421],[101.2112,6.8519]]}\'')}</div><p class="form-error" role="alert"></p>${buttons(existing?'บันทึกการแก้ไขตอนควบคุม':'เพิ่มตอนควบคุม')}</form>`,async f=>{
+  const candidate={
+   ...(existing?{id:existing.id}:{}),
+   routeId:f.get('routeId'),
+   sectionCode:f.get('sectionCode'),
+   sectionName:f.get('sectionName'),
+   originName:f.get('originName'),
+   destinationName:f.get('destinationName'),
+   kmStartM:f.get('kmStartText'),
+   kmEndM:f.get('kmEndText'),
+   kmDirectionStatus:f.get('kmDirectionStatus'),
+   bureauCode:f.get('bureauCode'),
+   districtCode:f.get('districtCode'),
+   subdistrictCode:f.get('subdistrictCode'),
+   provinceName:f.get('provinceName'),
+   amphoeName:f.get('amphoeName'),
+   tambonName:f.get('tambonName'),
+   referenceGeom:String(f.get('referenceGeomText')||'').trim()||null,
+   isActive:existing?(existing.isActive??existing.is_active??true)!==false:true
+  };
+  const check=validateControlSectionInput(candidate,routes,sections);
+  if(!check.valid)throw Error(check.error);
+  if(check.warnings?.length)toast(check.warnings[0],false);
+  const payload={...check.normalized,sourceSystem:existing?(existing.sourceSystem??existing.source_system??'manual'):'manual'};
+  if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.upsertHighwaySectionCloud==='function'){
+   await cloud.upsertHighwaySectionCloud(payload);
+   await loadHighwayRegistry(true);
+  }else{
+   const now=new Date().toISOString();
+   const nextId=existing?.id||'HWY-S-LOCAL-'+uid();
+   const beforeDoc=existing?clone(existing):null;
+   const prevGeom=existing?(existing.referenceGeom??existing.reference_geom??null):null;
+   const prevRev=Number(existing?(existing.geometryRevision??existing.geometry_revision):1)||1;
+   const geomChanged=JSON.stringify(prevGeom)!==JSON.stringify(payload.referenceGeom);
+   const saved={...(existing||{}),...payload,id:nextId,geometryRevision:existing?(geomChanged?prevRev+1:prevRev):1,updatedAt:now,createdAt:existing?.createdAt||existing?.created_at||now};
+   if(existing){
+    highwayState.registryData.sections=sections.map(s=>s.id===existing.id?saved:s);
+   }else{
+    highwayState.registryData.sections=[saved,...sections];
+   }
+   highwayState.registryData.audit=[{id:'LOCAL-AUDIT-'+uid(),entityKind:'section',entityId:nextId,action:existing?'update':'create',beforeDoc,afterDoc:saved,changedAt:now},...(highwayState.registryData.audit||[])];
+   highwayState.selectedSectionId=nextId;
+   render();
+  }
+  toast(existing?'บันทึกการแก้ไขตอนควบคุมแล้ว':'เพิ่มตอนควบคุมทางหลวงแล้ว');
+ });
+ $('#modal').style.width='920px';
+}
+function toggleHighwayActiveRecord(entityKind,targetId,nextActive){
+ ensureHighwayRegistrySeed();
+ const isRoute=entityKind==='route';
+ const list=isRoute?(highwayState.registryData.routes||[]):(highwayState.registryData.sections||[]);
+ const item=list.find(x=>x.id===targetId);
+ if(!item)return;
+ const label=isRoute?`ทล. ${item.routeCode??item.route_code??''}`:`ตอน ${item.sectionCode??item.section_code??''} (${item.sectionName??item.section_name??''})`;
+ confirmAction(`${nextActive?'เปิดใช้งาน':'ปิดใช้งาน'}${isRoute?'สายทาง':'ตอนควบคุม'} ${label}`,nextActive?'นำรายการนี้กลับมาแสดงในทะเบียนใช้งานปกติ':'ซ่อนรายการนี้จากการใช้งานปกติโดยเก็บประวัติและการอ้างอิงทั้งหมดไว้ (Soft Deactivate)',async()=>{
+  if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.toggleHighwayActiveCloud==='function'){
+   await cloud.toggleHighwayActiveCloud(entityKind,targetId,nextActive);
+   await loadHighwayRegistry(true);
+  }else{
+   const now=new Date().toISOString();
+   const beforeDoc=clone(item);
+   const updated={...item,isActive:nextActive,updatedAt:now};
+   if(isRoute)highwayState.registryData.routes=list.map(x=>x.id===targetId?updated:x);
+   else highwayState.registryData.sections=list.map(x=>x.id===targetId?updated:x);
+   highwayState.registryData.audit=[{id:'LOCAL-AUDIT-'+uid(),entityKind,entityId:targetId,action:nextActive?'reactivate':'deactivate',beforeDoc,afterDoc:updated,changedAt:now},...(highwayState.registryData.audit||[])];
+   render();
+  }
+  toast(`${nextActive?'เปิดใช้งาน':'ปิดใช้งาน'} ${label} แล้ว`);
+ });
+}
+function openHighwayAuditDrawer(entityKind,entityId){
+ ensureHighwayRegistrySeed();
+ const vm=hwViewModel();
+ let title='ประวัติการแก้ไขทะเบียนทางหลวง';
+ if(entityKind==='route'){
+  const r=vm.filteredRoutes.find(x=>x.id===entityId)||highwayState.registryData.routes.find(x=>x.id===entityId);
+  if(r)title=`ประวัติสายทาง · ทล. ${r.routeCode??r.route_code??''}`;
+ }else if(entityKind==='section'){
+  const s=vm.filteredSections.find(x=>x.id===entityId)||highwayState.registryData.sections.find(x=>x.id===entityId);
+  if(s)title=`ประวัติตอนควบคุม · ${s.sectionCode??s.section_code??''} ${s.sectionName??s.section_name??''}`;
+ }
+ highwayState.auditDrawer={open:true,entityKind,entityId,title};
  render();
 }
 function syncHighwayLineStylePanel(section){
@@ -4420,8 +4531,8 @@ function bindHighwayRoadManager(){
  });
  dialog.querySelector('[data-hw-manager-close]').onclick=()=>dialog.close();
  for(const button of dialog.querySelectorAll('[data-hw-manager-existing]'))button.onclick=()=>{
-  if(!canManageHighwayRoadManager({readOnly:PN_ROADNET_READ_ONLY,ownerAuthorized:Boolean(pnDeviceToken()),synthetic:highwayState.isSyntheticFallback})){
-   toast(highwayState.isSyntheticFallback?'ยังไม่สามารถโหลดตอนควบคุมจากทะเบียนจริงได้':PN_ROADNET_READ_ONLY_NOTICE,true);
+  if(!canManageHighwayRoadManager({synthetic:highwayState.isSyntheticFallback})){
+   toast('ยังไม่สามารถโหลดตอนควบคุมจากทะเบียนจริงได้',true);
    return;
   }
   const action=button.dataset.hwManagerExisting,current=section();
@@ -5016,8 +5127,6 @@ function bindHighways(){
   const match=(hwRowViewModel().filteredSegments??[]).find(row=>String(row.id)===button.dataset.hwRemoveRow);
   if(match)openPnRowArchiveDialog(match);
  });
- const pair=$('[data-pn-pair-device]');if(pair)pair.onclick=()=>void openPnOwnerDevice();
- if(PN_OWNER_DEVICE_ENABLED&&!pnDeviceRestored)void pnDeviceResumeOnce().then(ready=>{if(ready&&view==='highways')render();});
  const ownerButton=$('[data-hw-import-csv]');if(ownerButton)ownerButton.onclick=openPnPublicCsvDialog;
  const addRow=$('[data-hw-add-row-entry]');if(addRow)addRow.onclick=()=>openPnPublicCsvDialog({rowEntry:true});
  const ownerManual=$('[data-hw-manual-entry]');if(ownerManual)ownerManual.onclick=()=>PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?pnPavementDialogs().openPnPavementForm():openPnPublicManualDialog();

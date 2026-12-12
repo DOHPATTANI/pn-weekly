@@ -72,7 +72,7 @@ jobs:
       - name: Build and pin the selected Roadnet profile
         run: |
           npm run build
-          grep -Fq 'const PN_ROADNET_READ_ONLY = false;' dist/app.js
+          ! grep -Fq 'PN_ROADNET_READ_ONLY' dist/app.js
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
         with:
