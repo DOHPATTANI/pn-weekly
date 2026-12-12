@@ -802,12 +802,14 @@ const loadHighwayRegistryCloud=({province=null,query=null,includeInactive=false}
 const upsertHighwayRouteCloud=payload=>request('pn2_highway_upsert_route',{payload});
 const upsertHighwaySectionCloud=payload=>request('pn2_highway_upsert_control_section',{payload});
 const toggleHighwayActiveCloud=(entityKind,targetId,nextActive)=>request('pn2_highway_toggle_active',{entity_kind:entityKind,target_id:targetId,next_active:Boolean(nextActive)});
+const upsertHighwayPavementCloud=payload=>request('pn2_highway_upsert_pavement_segment',{payload});
+const upsertHighwayRowCloud=payload=>request('pn2_highway_upsert_row_segment',{payload});
 const stageHighwayImportCloud=payload=>request('pn2_highway_stage_import',{payload});
 const loadHighwayImportBatchCloud=(batchId=null)=>request('pn2_highway_list_import_batch',{requested_batch_id:batchId||null});
 const commitHighwayImportCloud=batchId=>request('pn2_highway_commit_import',{requested_batch_id:batchId});
 const discardHighwayImportCloud=batchId=>request('pn2_highway_discard_import',{requested_batch_id:batchId});
 const loadHighwaySegmentsCloud=({sectionId=null,kind='pavement',surveyYear=null}={})=>request('pn2_highway_list_segments',{requested_section_id:sectionId||null,requested_kind:kind||'pavement',requested_survey_year:surveyYear??null});
-return {loadP301ExportCloud,loadAssetHistoryCloud,loadHighwayRegistryCloud,upsertHighwayRouteCloud,upsertHighwaySectionCloud,toggleHighwayActiveCloud,stageHighwayImportCloud,loadHighwayImportBatchCloud,commitHighwayImportCloud,discardHighwayImportCloud,loadHighwaySegmentsCloud,config,setConfig,loadCloud,loadDetailCloud,loadFullCloud,loadActiveCloud,loadHistoryCloud,loadHistoryPageCloud,loadHistoryChangeCloud,loadBrandingCloud,patchCloud,saveCloud,saveEntryCloud,amendCloud,importCloud,importChangesCloud,activityCloud,disconnect};})();
+return {loadP301ExportCloud,loadAssetHistoryCloud,loadHighwayRegistryCloud,upsertHighwayRouteCloud,upsertHighwaySectionCloud,toggleHighwayActiveCloud,upsertHighwayPavementCloud,upsertHighwayRowCloud,stageHighwayImportCloud,loadHighwayImportBatchCloud,commitHighwayImportCloud,discardHighwayImportCloud,loadHighwaySegmentsCloud,config,setConfig,loadCloud,loadDetailCloud,loadFullCloud,loadActiveCloud,loadHistoryCloud,loadHistoryPageCloud,loadHistoryChangeCloud,loadBrandingCloud,patchCloud,saveCloud,saveEntryCloud,amendCloud,importCloud,importChangesCloud,activityCloud,disconnect};})();
 
 
 export function validateRegistryRelations(s){const people=new Set((s.supervisors||[]).map(p=>p.id)),sourceIds=new Set();for(const r of s.contractRegistry||[]){validateP301Overrides(r.p301);if(r.sourceId){const key=[r.year,r.funding||'DOH',String(r.sourceId).trim()].join('|');if(sourceIds.has(key))throw Error('ID Code ซ้ำในกลุ่มงบและปี: '+r.sourceId);sourceIds.add(key);}if(r.segments!==undefined&&(!Array.isArray(r.segments)||r.segments.some(x=>!x||typeof x!=='object'||Array.isArray(x))))throw Error('รูปแบบช่วงทางไม่ถูกต้อง: '+r.contract);for(const key of ['committeeIds','supervisorIds'])if(r[key]!==undefined){if(!Array.isArray(r[key])||new Set(r[key]).size!==r[key].length)throw Error('รายชื่อบุคลากรซ้ำหรือรูปแบบไม่ถูกต้อง: '+r.contract);for(const id of r[key])if(!people.has(id))throw Error('ไม่พบคีย์บุคลากรที่อ้างอิงในสัญญา '+r.contract+' กรุณานำเข้าข้อมูลบุคลากรให้ครบ');}if(r.personnelAssignments!==undefined){if(!Array.isArray(r.personnelAssignments)||r.personnelAssignments.some(a=>!a||typeof a!=='object'||typeof a.position!=='string'))throw Error('รูปแบบบุคลากรไม่ถูกต้อง');for(const group of ['inspection','supervision']){const rows=r.personnelAssignments.filter(a=>a.group===group).sort((a,b)=>a.ordinal-b.ordinal),ids=rows.map(a=>a.personId);if(rows.length&&rows.filter(a=>a.duty===(group==='inspection'?'ประธาน':'ผู้ควบคุมงาน')).length!==1)throw Error(group==='inspection'?'คณะกรรมการตรวจรับต้องมีประธานหนึ่งคน':'กลุ่มผู้ควบคุมต้องมีผู้ควบคุมงานหลักหนึ่งคน');if(JSON.stringify(ids)!==JSON.stringify(r[group==='inspection'?'committeeIds':'supervisorIds']||[]))throw Error('คีย์บุคลากรและรายการบทบาทไม่ตรงกัน');for(let i=0;i<rows.length;i++){const a=rows[i];if(!people.has(a.personId)||a.ordinal!==i+1||!(group==='inspection'?['ประธาน','กรรมการ']:['ผู้ควบคุมงาน','ผู้ช่วยผู้ควบคุมงาน']).includes(a.duty))throw Error('ลำดับหรือบทบาทบุคลากรไม่ถูกต้อง');}}if(r.personnelAssignments.some(a=>!['inspection','supervision'].includes(a.group)))throw Error('ประเภทบุคลากรไม่ถูกต้อง');}}return s;}
@@ -2643,7 +2645,6 @@ async function pnPublicCsvRequest(action,payload){
    return {manualRecord:{segmentId:String(payload?.segmentId??''),sectionId:String(sec.id),preserveGeometry:Boolean(seg?.geometry||seg?.hasGeometry),expected:seg?String(seg.updatedAt??seg.updated_at??seg.id):'new',bounds,fields,values}};
   }
   if(payload?.action==='form-remove'){
-   if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback)throw Error('ยังไม่รองรับการลบช่วงทางในโหมดเปิด กรุณาใช้ปุ่มแก้ไขเพื่อปรับปรุงข้อมูล');
    const reviewToken='OPEN-DEL-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
    pendingOpenLedgerReviews.set(reviewToken,{mode:'remove',dataset,sectionId:String(sec.id),segmentId:String(payload.segmentId)});
    return {reviewToken,rows:[{status:'changed',label:'ลบรายการ',changes:[{field:'is_active',label:'สถานะ',before:'ใช้งาน',after:'นำออกจากบัญชี'}]}]};
@@ -2665,44 +2666,69 @@ async function pnPublicCsvRequest(action,payload){
   if(!entry)throw Error('ไม่พบรายการตรวจข้อมูล กรุณากดตรวจข้อมูลใหม่อีกครั้ง');
   pendingOpenLedgerReviews.delete(payload.reviewToken);
   if(entry.mode==='remove'){
+   if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.toggleHighwayActiveCloud==='function'){
+    await cloud.toggleHighwayActiveCloud(entry.dataset==='row'?'row':'pavement',entry.segmentId,false);
+   }
    if(entry.dataset==='row')highwayState.rowSegments=(highwayState.rowSegments??[]).filter(x=>String(x.id)!==entry.segmentId);
    else highwayState.pavementSegments=(highwayState.pavementSegments??[]).filter(x=>String(x.id)!==entry.segmentId);
    render();
    return {status:'saved',committed:1};
   }
-  const rows=entry.mode==='csv'?entry.rows:[{
-   row_no:1,
-   raw:entry.values,
-   normalized:entry.dataset==='row'?{
-    section_id:entry.sectionId,
-    side:entry.values.side||readSegVal(entry.seg,'side')||'both',
-    km_start_m:Number(entry.values.km_start_m??readSegVal(entry.seg,'km_start_m')),
-    km_end_m:Number(entry.values.km_end_m??readSegVal(entry.seg,'km_end_m')),
-    row_width_left_m:entry.values.row_width_left_m??readSegVal(entry.seg,'row_width_left_m'),
-    row_width_right_m:entry.values.row_width_right_m??readSegVal(entry.seg,'row_width_right_m'),
-    row_width_m:entry.values.row_width_m??readSegVal(entry.seg,'row_width_m'),
-    legal_reference:entry.values.legal_reference??readSegVal(entry.seg,'legal_reference')
-   }:{
-    section_id:entry.sectionId,
-    survey_year:Number(entry.values.survey_year??readSegVal(entry.seg,'survey_year')??(new Date().getFullYear()+543)),
-    side:entry.values.side||readSegVal(entry.seg,'side')||'both',
-    lane:entry.values.lane||readSegVal(entry.seg,'lane')||'all',
-    surface_type:entry.values.surface_type||readSegVal(entry.seg,'surface_type')||'AC.',
-    width_m:entry.values.width_m??readSegVal(entry.seg,'width_m'),
-    km_start_m:Number(entry.values.km_start_m??readSegVal(entry.seg,'km_start_m')),
-    km_end_m:Number(entry.values.km_end_m??readSegVal(entry.seg,'km_end_m'))
-   },
-   errors:[],
-   warnings:[]
-  }];
+  const pick=(k,fallback=null)=>Object.hasOwn(entry.values??{},k)?entry.values[k]:(readSegVal(entry.seg,k)??fallback);
+  const manualNorm=entry.dataset==='row'?{
+   ...(entry.segmentId?{id:entry.segmentId}:{}),
+   section_id:entry.sectionId,
+   side:pick('side','both')||'both',
+   km_start_m:Number(pick('km_start_m')),
+   km_end_m:Number(pick('km_end_m')),
+   row_width_left_m:pick('row_width_left_m'),
+   row_width_right_m:pick('row_width_right_m'),
+   row_width_m:pick('row_width_m'),
+   legal_reference:pick('legal_reference')
+  }:{
+   ...(entry.segmentId?{id:entry.segmentId}:{}),
+   section_id:entry.sectionId,
+   survey_year:Number(pick('survey_year',new Date().getFullYear()+543)),
+   side:pick('side','both')||'both',
+   lane:pick('lane','all')||'all',
+   surface_type:pick('surface_type','AC.')||'AC.',
+   width_m:pick('width_m'),
+   km_start_m:Number(pick('km_start_m')),
+   km_end_m:Number(pick('km_end_m')),
+   lanes_left:pick('lanes_left'),
+   lanes_right:pick('lanes_right'),
+   lane_details:pick('lane_details',[]),
+   median_type:pick('median_type'),
+   median_width_m:pick('median_width_m'),
+   eq:pick('eq'),
+   mission:pick('mission'),
+   road_type:pick('road_type'),
+   road_form:pick('road_form'),
+   province_name:pick('province_name'),
+   amphoe_name:pick('amphoe_name'),
+   tambon_name:pick('tambon_name'),
+   note:pick('note')
+  };
+  const rows=entry.mode==='csv'?entry.rows:[{row_no:1,raw:entry.values,normalized:manualNorm,errors:[],warnings:[]}];
   const kind=entry.mode==='csv'?entry.kind:(entry.dataset==='row'?'row_csv':'pavement_xml');
-  if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.stageHighwayImportCloud==='function'){
-   const fileName=entry.fileName||('open-'+kind+'-'+Date.now()+'.json');
-   const fileSha256=await sha256Hex(JSON.stringify({kind,fileName,rows,ts:Date.now()}));
-   const staged=await cloud.stageHighwayImportCloud({kind,file_name:fileName,file_sha256:fileSha256,survey_year:entry.surveyYear||null,rows});
-   const batchId=staged?.batch?.id||staged?.batch_id||staged?.id;
-   if(!batchId)throw Error('ไม่สามารถสร้างชุดนำเข้าข้อมูลได้');
-   await cloud.commitHighwayImportCloud(batchId);
+  if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback){
+   if(entry.mode==='manual'&&entry.dataset==='row'&&typeof cloud.upsertHighwayRowCloud==='function'){
+    await cloud.upsertHighwayRowCloud(manualNorm);
+   }else if(entry.mode==='manual'&&entry.dataset!=='row'&&typeof cloud.upsertHighwayPavementCloud==='function'){
+    await cloud.upsertHighwayPavementCloud(manualNorm);
+   }else if(typeof cloud.stageHighwayImportCloud==='function'){
+    const fileName=entry.fileName||('open-'+kind+'-'+Date.now()+'.json');
+    const fileSha256=await sha256Hex(JSON.stringify({kind,fileName,rows,ts:Date.now()}));
+    const staged=await cloud.stageHighwayImportCloud({kind,file_name:fileName,file_sha256:fileSha256,survey_year:entry.surveyYear||null,rows});
+    const batchId=staged?.batch?.id||staged?.batch_id||staged?.id;
+    if(!batchId)throw Error('ไม่สามารถสร้างชุดนำเข้าข้อมูลได้');
+    const committed=await cloud.commitHighwayImportCloud(batchId);
+    if(committed&&Number(committed.committed||0)===0&&Number(committed.skipped||0)>0){
+     const detail=typeof cloud.loadHighwayImportBatchCloud==='function'?await cloud.loadHighwayImportBatchCloud(batchId):null;
+     const firstErr=detail?.rows?.find(r=>Array.isArray(r.errors)&&r.errors.length)?.errors?.[0];
+     throw Error(firstErr||'ไม่สามารถบันทึกข้อมูลลงฐานข้อมูลได้ (พบข้อมูลซ้ำซ้อนหรือไม่ถูกต้อง)');
+    }
+   }
   }else{
    const list=entry.dataset==='row'?(highwayState.rowSegments??=[]):(highwayState.pavementSegments??=[]);
    for(const r of rows){
@@ -2841,7 +2867,7 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
     if(reply.status!=='saved')throw Error('ยังไม่ได้บันทึก กรุณาตรวจค่าล่าสุดก่อนยืนยัน');
     await load('บันทึกข้อมูลช่วงทางแล้ว');
     // Refresh the underlying canonical list, never inject supplement into public reads.
-    await loadHighwayRegistry({force:true,silent:true});
+    await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
    }finally{if(form.isConnected)setBusy(false);}
   },e=>{error.textContent=e.message;}));
  }
