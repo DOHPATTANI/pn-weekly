@@ -3678,6 +3678,13 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  }
 }
 
+/* Keep the full Thai week/date label inside the native select on narrow phones. */
+@media screen and (max-width:360px){
+ html body.highways-shell header#executiveHeader.executive-header[data-screen="weekly"] .pn-week-under-reference #report-select{
+  padding-inline:6px!important;
+ }
+}
+
 /* UI/UX Pro Max: keep normal-size table text legible on each themed row surface. */
 @media screen{
  html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-table .inline-report-text{
