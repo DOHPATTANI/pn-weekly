@@ -2920,7 +2920,7 @@ function weeklyArchiveStatus(){const r=report(),entries=Object.values(r.entries|
 async function weeklyArchiveDialog(){
  await mutationTail;await new Promise(resolve=>requestAnimationFrame(resolve));if(editDrafts.size)throw Error('มีค่าที่ยังบันทึกไม่สำเร็จ กรุณาแก้ไขหรือลองบันทึกค่าที่ค้างก่อนเก็บรายงาน');await ensureScope();const id=selected,r=state.reports.find(x=>x.id===id);if(!r||r.locked)throw Error('รายงานถูกเก็บแล้วหรือไม่พบรายงาน กรุณาโหลดล่าสุด');if(outbox.some(job=>job.kind!=='activity'))throw Error('ข้อมูลยังรอส่ง กรุณาส่งข้อมูลให้สำเร็จก่อนเก็บรายงาน');const previous=Object.fromEntries(Object.keys(r.entries).map(pid=>[pid,previousEntry(r,pid)||{actual:0}])),issues=weeklyArchiveIssues(state,r,previous),grouped=new Map();for(const issue of issues){const list=grouped.get(issue.projectId)||[];list.push(issue);grouped.set(issue.projectId,list);}
  modal(issues.length?'ตรวจข้อมูลก่อนเก็บรายงาน':'เก็บรายงานเข้าคลัง',issues.length?`<p role="alert">ยังเก็บรายงานไม่ได้ พบข้อมูลที่ต้องเติม ${grouped.size} รายการ</p><div class="archive-issues">${[...grouped].map(([pid,list])=>`<div class="notice"><strong>${esc(list[0].contract)}</strong><ul>${list.map(x=>'<li>'+esc(x.message)+'</li>').join('')}</ul>${pid&&list.some(x=>x.kind!=='confirmation')?`<button type="button" class="btn" data-archive-fix="${esc(pid)}" data-archive-kind="${list.some(x=>x.kind!=='dates')?'entry':'dates'}">แก้ไขข้อมูลรายการนี้</button>`:''}</div>`).join('')}</div><div class="actions"><button type="button" class="btn" data-archive-back>กลับไปตรวจรายการ</button>${issues.every(x=>x.kind==='confirmation')?'<button type="button" class="btn primary" data-archive-confirm>ยืนยันรายการที่ตรวจแล้ว</button>':''}</div>`:`<form id="archive-weekly-form"><p>ยืนยันครบ ${Object.keys(r.entries).length} รายการแล้ว พร้อมเก็บรายงานสัปดาห์ ${esc(fmt(r.start))} – ${esc(fmt(r.end))} เข้าคลัง</p><p class="hint">เก็บข้อมูลสัญญาและผลงาน ณ สัปดาห์นี้ไว้ สามารถแก้ย้อนหลังได้จากคลังรายงาน</p><div class="actions"><button type="button" class="btn" data-archive-back>กลับไปตรวจรายการ</button><button type="submit" class="btn primary">เก็บรายงานเข้าคลัง</button></div></form>`,issues.length?undefined:()=>withButtonLock($('#archive-weekly-form [type=submit]'),()=>mutate('เก็บรายงาน '+id,s=>{const next=archivedWeeklyReport(s,id,previous);s.reports[s.reports.findIndex(x=>x.id===id)]=next;})));
- $('[data-archive-back]').onclick=()=>$('#modal').close();if($('[data-archive-confirm]'))$('[data-archive-confirm]').onclick=()=>withButtonLock($('[data-archive-confirm]'),()=>confirmWeeklySelection([...grouped.keys()].filter(Boolean)),e=>toast(e.message,true));$$('[data-archive-fix]').forEach(button=>button.onclick=()=>button.dataset.archiveKind==='dates'?contractDatesDialog(button.dataset.archiveFix):amendDialog(button.dataset.archiveFix));
+ $('[data-archive-back]').onclick=()=>$('#modal').close();if($('[data-archive-confirm]'))$('[data-archive-confirm]').onclick=()=>withButtonLock($('[data-archive-confirm]'),()=>confirmWeeklySelection([...grouped.keys()].filter(Boolean)),e=>toast(e.message,true));$$('[data-archive-fix]').forEach(button=>button.onclick=()=>button.dataset.archiveKind==='dates'?archiveWeeklyDatesDialog(r,button.dataset.archiveFix):amendDialog(button.dataset.archiveFix));
 }
 /** Render weekly from the current validated scope. @returns {string} HTML; does not save business records. */
 function weekly(){return PN_PAGES.weekly(getPageContext());}
@@ -3287,11 +3287,11 @@ function updateWeeklyRowDOM(id){const r=report(),e=r.entries[id];if(dashboardSta
  * @param {object} previous Entry used for cumulative progress.
  * @returns {void} Update entry and matching registry fields in one mutation.
  */
-function persistOpenWeeklyEntry(state,report,pid,patch,previous){
+function persistOpenWeeklyEntry(state,report,pid,patch,previous,options){
  if(!report||report.locked)throw Error('รายงานถูกปิดแล้ว');
  const entry=report.entries[pid];
  if(!entry)throw Error('ไม่พบรายการในรายงานล่าสุด ค่าที่กรอกยังอยู่ กรุณาตรวจรายการก่อนบันทึกอีกครั้ง');
- const next=applyOpenWeeklyEntryPatch(entry,patch,previous);
+ const next=applyOpenWeeklyEntryPatch(entry,patch,previous,options);
  if(!Object.hasOwn(patch,'confirmed'))next.confirmed=false;
  if(Object.hasOwn(patch,'confirmed'))validateEntry(next,previous??{actual:0});
  const latest=!state.reports.some(later=>later.end>report.end&&later.entries?.[pid]);
