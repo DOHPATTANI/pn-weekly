@@ -1,0 +1,63 @@
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildPavementExchangeCsv,readPavementExchangeCsv,planPavementExchangeCsv,isPavementExchangeCsv} from '../src/highway-import.js';
+
+test('pavement CSV round-trips geography, lanes and a multi-line note',()=>{
+ const csv=buildPavementExchangeCsv([{routeCode:'0042',sectionCode:'0201',kmStartM:20000,kmEndM:21000,
+  side:'both',lanesLeft:2,lanesRight:1,province:'ปัตตานี',amphoe:'หนองจิก',tambon:'บางเขา',
+  surveyYear:2569,widthM:7,surfaceType:'AC.',note:'หนึ่ง, สอง\n"สาม"',laneDetails:[
+   {lane:'L1',surface_type:'AC.',shoulder_type:'Conc.'},{lane:'R1',surface_type:'Conc.'}
+  ]}]);
+ const h=csv.split(/\r?\n/)[0].split(',');
+ assert.ok(!h.includes('survey_year')&&!h.includes('surface_type')&&!h.includes('width_m'));
+ const [row]=readPavementExchangeCsv(csv);
+ assert.equal(row.route_code,'0042');
+ assert.equal(row.section_code,'0201');
+ assert.equal(row.km_start,'20+000');
+ assert.equal(row.province_name,'ปัตตานี');
+ assert.equal(row.amphoe_name,'หนองจิก');
+ assert.equal(row.tambon_name,'บางเขา');
+ assert.equal(row.note,'หนึ่ง, สอง\n"สาม"');
+ assert.equal(row.two_lane_distance_km,'1.500');
+ assert.deepEqual(row.lane_details,[
+  {lane:'L1',surface_type:'AC.',shoulder_type:'Conc.'},
+  {lane:'R1',surface_type:'Conc.',shoulder_type:null}
+ ]);
+});
+test('CSV rejects missing route identity, duplicate headers and malformed quotes',()=>{
+ for(const input of ['km_start,km_end\n1+000,2+000','route_code,section_code,km_start,km_end,km_end\n42,201,1+000,2+000,2+000','route_code,section_code,km_start,km_end\n42,201,1+000,"2+000'])assert.throws(()=>readPavementExchangeCsv(input),/CSV/);
+});
+
+const route={route_code:'0042'},section={id:'s1',section_code:'0201',km_start_m:10000,km_end_m:30000};
+const exchange=(overrides={})=>buildPavementExchangeCsv([{route_code:'0042',section_code:'0201',km_start_m:10000,km_end_m:12000,side:'both',lanes_left:2,lanes_right:1,note:'ใหม่',...overrides}]);
+const old={id:'historical',section_id:'s1',km_start_m:10000,km_end_m:12000,side:'both',survey_year:2557,width_m:7,surface_type:'Old',lane:'all',updated_at:'2026-01-01T00:00:00+00:00',province_name:'Keep'};
+test('joins only matching scope and preserves exact old keys and blank detail fields',()=>{
+ const {rows,reviewRows}=planPavementExchangeCsv(exchange(),section,route,[old],2569);
+ assert.equal(reviewRows[0].status,'changed');
+ const n=rows[0].normalized;
+ assert.equal(n.survey_year,2557);
+ assert.equal(n.surface_type,'Old');
+ assert.equal(n.width_m,7);
+ assert.equal(n.pavement_expected_id,'historical');
+ assert.equal(n.pavement_expected_updated_at,old.updated_at);
+ assert.equal(n.pavement_details_v2.province_name,undefined);
+ assert.equal(n.pavement_details_v2.note,'ใหม่');
+});
+test('rejects wrong route, ambiguous historical identity and inconsistent lane fields',()=>{
+ for(const [csv,segments] of [
+  [exchange({route_code:'0043'}),[old]],
+  [exchange(),[old,{...old,id:'other',survey_year:2558}]],
+  [exchange({lanes_left:1,lane_details:[{lane:'L2',surface_type:'AC'}]}),[old]]
+ ]){
+  const result=planPavementExchangeCsv(csv,section,route,segments,2569);
+  assert.equal(result.rows.length,0);assert.equal(result.reviewRows[0].status,'conflict');
+ }
+});
+test('uses modern marker and skips matching value changes on reimport',()=>{
+ const csv=exchange();
+ assert.equal(isPavementExchangeCsv(csv),true);
+ assert.equal(isPavementExchangeCsv('survey_year,surface_type,width_m\n2569,AC,7'),false);
+ const result=planPavementExchangeCsv(csv,section,route,[{...old,lanes_left:2,lanes_right:1,note:'ใหม่'}],2569);
+ assert.equal(result.rows.length,0);assert.equal(result.reviewRows[0].status,'unchanged');
+});

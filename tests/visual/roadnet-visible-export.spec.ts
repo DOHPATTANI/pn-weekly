@@ -14,7 +14,7 @@ const section = {
 };
 const record = { id:'qa-seg', section_id:section.id, km_start_m:10000, km_end_m:12000, side:'both', is_active:true, note:'PRIVATE-QA' };
 const ledgers = {
- pavement: [{...record, survey_year:2569, surface_type:'AC', width_m:7}],
+ pavement: [{...record, survey_year:2569, surface_type:'AC', width_m:7, pavement_csv_note:'CSV-ALLOWED', lanes_left:1,lane_details:[{lane:'L1',surface_type:'AC',shoulder_type:'Conc'}]}],
  row: [{...record, row_width_left_m:20, row_width_right_m:20, legal_reference:'DOH-QA'}]
 };
 
@@ -37,6 +37,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
    const kind = intercepted.request().postDataJSON().requested_kind;
    return intercepted.fulfill({json:{segments:ledgers[kind]||[]}});
   }
+  if(rpc==='pn2_highway_list_import_batch') return intercepted.fulfill({json:{batches:[]}});
   unexpected.push(rpc);
   return intercepted.fulfill({status:403,json:{message:'Only fixture reads are allowed'}});
  });
@@ -45,7 +46,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   await page.locator('[data-hw-tab="'+kind+'"]').click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
-  await expect(page.locator('[data-hw-export]')).toHaveCount(1);
+  await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();
   await button.scrollIntoViewIfNeeded();
   await page.evaluate(()=>document.fonts.ready);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
@@ -57,13 +58,73 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   const waiting = page.waitForEvent('download');
   await button.click();
   const download = await waiting;
-  const suggested = download.suggestedFilename(), prefix = name.slice(0,-4);
+  const suggested = download.suggestedFilename(), prefix = 'ชุดข้อมูล'+name.slice(0,-4);
   expect(suggested.startsWith(prefix)).toBe(true);
-  expect(suggested.slice(prefix.length)).toMatch(/^_[0-9]{8}-[0-9]{6}\.csv$/);
+  expect(suggested.slice(prefix.length)).toMatch(/^ ทางหลวงหมายเลข 42 ตอนควบคุม 0201_[0-9]{8}-[0-9]{6}\.csv$/);
   const csv = await readFile(await download.path(),'utf8');
-  expect(csv).toContain('0042,0201,10+000,12+000,2000,both');
+  expect(csv).toContain(kind==='pavement'?'0042,0201,10+000,12+000,both,2000':'0042,0201,10+000,12+000,2000,both');
+  if(kind==='pavement') {
+   expect(csv.split(/\r?\n/)[0]).toContain('l1_surface_type,l1_shoulder_type');
+   expect(csv).toContain('CSV-ALLOWED,AC,Conc');
+   expect(csv.split(/\r?\n/)[0].split(',')).not.toContain('survey_year');
+  }
   expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);
  }
  expect(errors).toEqual([]);
  expect(unexpected).toEqual([]);
+});
+
+test('modern pavement CSV requires server support and preview before any staging', async ({page}) => {
+ page.setDefaultTimeout(7000);
+ let v2=false, stages=0, commits=0, normalized;
+ const old={...record,survey_year:2557,surface_type:'Preserve',width_m:7,updated_at:'2026-01-01T00:00:00+00:00'};
+ await page.route('**/*',async intercepted=>{
+  const url=new URL(intercepted.request().url());
+  if(['127.0.0.1','localhost'].includes(url.hostname))return intercepted.continue();
+  if(!url.hostname.endsWith('.supabase.co'))return intercepted.abort();
+  const rpc=url.pathname.split('/').at(-1);
+  if(rpc==='pn2_load_screen')return intercepted.fulfill({json:workspace});
+  if(rpc==='pn2_highway_list_registry')return intercepted.fulfill({json:{routes:[route],sections:[section],audit:[]}});
+  if(rpc==='pn2_highway_list_segments'){
+   const request=intercepted.request().postDataJSON();
+   return intercepted.fulfill({json:{segments:request.requested_kind==='pavement'?[old]:[],pavement_details_csv_v2:v2}});
+  }
+  if(rpc==='pn2_highway_list_import_batch')return intercepted.fulfill({json:{batches:[]}});
+  if(rpc==='pn2_highway_stage_import'){
+   stages++;normalized=intercepted.request().postDataJSON().payload.rows[0].normalized;
+   return intercepted.fulfill({json:{batch:{id:'fixture-modern-csv'}}});
+  }
+  if(rpc==='pn2_highway_commit_import'){commits++;return intercepted.fulfill({json:{committed:1,skipped:0}});}
+  return intercepted.fulfill({status:403,json:{message:'Fixture only'}});
+ });
+ await page.goto('/highways');
+ await page.locator('[data-hw-tab="pavement"]').click();
+ await page.locator('[data-hw-import-csv]').click();
+ const form=page.locator('#pn-csv-form');
+ await form.locator('select[name=routeId]').selectOption(route.id);
+ await form.locator('select[name=sectionId]').selectOption(section.id);
+ await expect(form.locator('[name=surveyYear]')).toHaveCount(0);
+ const csv='route_code,section_code,km_start,km_end,lanes_left,province_name,l1_surface_type,l1_shoulder_type\r\n0042,0201,10+000,12+000,1,ปัตตานี,AC,Conc\r\n';
+ await form.locator('input[type=file]').setInputFiles({name:'pavement-v2.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+ const prepare=form.locator('[data-csv-prepare]');
+ await prepare.click();
+ await expect(form.locator('[data-csv-message]')).toContainText('ฐานข้อมูลยังไม่รองรับ');
+ expect(stages).toBe(0);
+ v2=true;
+ await prepare.click();
+ const confirm=form.getByRole('button',{name:'ยืนยันและบันทึก'});
+ await expect(confirm).toBeVisible();
+ expect(stages).toBe(0);
+ old.updated_at='2026-01-02T00:00:00+00:00';
+ await confirm.click();
+ await expect(form.locator('[data-csv-message]')).toContainText('ข้อมูลเปลี่ยนหลังตรวจไฟล์');
+ expect(stages).toBe(0);
+ await prepare.click();
+ await expect(confirm).toBeEnabled();
+ await confirm.click();
+ await expect.poll(()=>commits).toBe(1);
+ expect(stages).toBe(1);
+ expect(normalized).toMatchObject({pavement_expected_id:record.id,pavement_expected_updated_at:old.updated_at,
+  survey_year:2557,surface_type:'Preserve',width_m:7,
+  pavement_details_v2:{lanes_left:1,province_name:'ปัตตานี',lane_details:[{lane:'L1',surface_type:'AC',shoulder_type:'Conc'}]}});
 });
