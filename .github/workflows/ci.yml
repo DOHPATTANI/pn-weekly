@@ -38,6 +38,8 @@ jobs:
           CI_DIFF_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: node tools/ci-scope.mjs
       - run: node --test tests/ci-scope.test.mjs
+      - name: Enforce Shared Open Access (block any auth or permission checks)
+        run: node --test tests/open-access-guard.test.mjs
       - run: node tools.mjs verify-source
       - if: steps.ci-scope.outputs.lane != 'ui-css'
         run: npm run verify-schema
