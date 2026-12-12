@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as app from '../app.js';
+
+const source = readFileSync(new URL('../src/registry-dialogs.js', import.meta.url), 'utf8');
+const operations = readFileSync(new URL('../src/operations.js',import.meta.url),'utf8');
+const controls = readFileSync(new URL('../src/runtime-controls.js',import.meta.url),'utf8');
+const columnDefinitions = new Function(operations.match(/^const registryColumnDefinitions=[^\r\n]+/m)[0]+';return registryColumnDefinitions;')();
+const compare = new Function(controls.match(/^function compareTableValues[^\r\n]+/m)[0]+';return compareTableValues;')();
+
+export function registryFixture(count=185) {
+ const year=2569, funding='DOH', people=[{id:'SV',name:'ช่างตัวอย่าง'}], firms=[{id:'CO',name:'บริษัททดสอบ'}];
+ const rows=Array.from({length:count},(_,j)=>{
+  const i=count-j;
+  return {id:'r'+i,projectId:'p'+i,year,funding,contract:i+'/2569',title:'งานทดสอบทางหลวง '+i,
+   sourceId:'ID-'+i,contractorId:'CO',supervisorId:'SV',budgetAccount:i%2?'A':'B',contractValue:100*i,actualCost:i%4===0?0:i%3?'':50*i,
+   payment:'รอส่งมอบงาน',segments:[{routeNumber:i%2?'0042':'0043',controlSection:'0021'}],start:'2026-09-01',end:'2027-01-01',sourceActual:10};
+ });
+ const projects=rows.map(r=>({id:r.projectId,year,funding}));
+ const reports=Array.from({length:46},(_,i)=>{
+  const end=new Date(Date.UTC(2026,0,1+i*7)).toISOString().slice(0,10);
+  return {id:'week-'+i,year,funding,end,_unloaded:i<40,entries:i<40?{}:Object.fromEntries(projects.map((p,j)=>[p.id,{actual:40+j%30,weekly:1,payment:'รอส่งมอบงาน'}]))};
+ });
+ reports.at(-1).entries.p1={actual:100,payment:'เบิกจ่ายแล้ว',note:'เบิกจ่ายแล้ว วันที่ 12 พฤศจิกายน 2569'};
+ reports.at(-1).entries.p2={actual:100,payment:'รอเบิกจ่าย',deliveryDate:'2026-10-01',acceptanceDate:'2026-10-02'};
+ reports.push({id:'unloaded-newest',year,funding,end:'2026-12-11',_unloaded:true,entries:{}});
+ const latestEntries={p2:{actual:100,payment:'รอเบิกจ่าย'},p3:{actual:88,payment:'รอส่งมอบงาน'}};
+ const other={...rows[0],id:'other',projectId:'other-project',contract:'1/2569',funding:'OTHER'};
+ return {revision:23,settings:{},workCodes:[],workTypes:[],supervisors:people,contractors:firms,
+  projects:[...projects,{id:other.projectId,year,funding:other.funding}], contractRegistry:[...rows,other], reports, loadedScope:{latestEntries}};
+}
+
+function slice(s,start,end){
+ const a=s.indexOf(start),b=s.indexOf(end,a+start.length);
+ assert(a>=0&&b>a,[start,end].join(' -> '));
+ return s.slice(a,b);
+}
+
+export function createRegistryRender(s,options={},file=source) {
+ const {funding='DOH',year=2569,sort={key:'contract',dir:1},query='',route='',registryFilter='',page=1,size=50}=options;
+ const context={...app,state:s,view:'projects',funding,year,query,registryFilter,budgetFilter:'',page,registrySort:sort,
+  compareTableValues:compare,registryColumnDefinitions:columnDefinitions,sortHead:(label,key)=>'<th data-sort="'+key+'">'+label+'</th>',
+  tableSize:()=>size,money:x=>String(x),managementActionIcon:name=>name,
+  advancedFilterMatch:()=>true,sharedRegistryRows:rows=>{
+   const index=app.createContractFilterIndex({registry:s.contractRegistry,workCodes:s.workCodes,supervisors:s.supervisors,contractors:s.contractors,stage:()=>''});
+   return rows.filter(r=>index.matches({r},{query,route}));
+  },
+ };
+ let calls=0;context.registryCurrent=(...args)=>{calls++;return app.registryCurrent(...args);};
+ const bound=new Function(...Object.keys(context),
+  slice(file,'const iconButton=','const financeLabels=')+slice(file,'function registryColumnValue','function registryDelete')+
+  ';return {table:registryTable,summary:()=>registrySummary(sharedRegistryRows(registryVisibleRecords())),rows:registryVisibleRecords};')(...Object.values(context));
+ return {...bound,calls:()=>calls};
+}
+
+function metadata(html,field) {
+ const value=html.match(new RegExp('data-'+field+'="([^"]*)"'))?.[1];
+ assert.ok(value);
+ return JSON.parse(value.replaceAll('&quot;','"').replaceAll('&amp;','&'));
+}
+
+test('registry first render keeps complete scoped metadata and Thai search/sort before paging',()=>{
+ const s=registryFixture(),v=createRegistryRender(s,{size:10});
+ const html=v.table(),ids=metadata(html,'selection-ids'),values=metadata(html,'column-values');
+ assert.equal(ids.length,185);assert.equal(values.length,185);
+ assert.deepEqual(ids.slice(0,3),['r1','r2','r3']);assert.equal((html.match(/data-registry-row=/g)||[]).length,10);
+ assert.equal(values[0][3],'บริษัททดสอบ');assert.match(v.summary(),/185<small>/);
+ assert.equal(v.rows().find(r=>r.id==='r3').currentActual,88);
+ assert.equal(v.rows().find(r=>r.id==='r1').finalPaymentDate,'2026-11-12');
+ assert.equal(v.rows().find(r=>r.id==='r2').acceptanceDate,'2026-10-02');
+ const scoped=createRegistryRender(s,{funding:'OTHER'});assert.deepEqual(metadata(scoped.table(),'selection-ids'),['other']);
+ const filtered=createRegistryRender(s,{query:'บริษัททดสอบ',route:'0042/0021',sort:{key:'contract',dir:-1}});
+ assert.equal(metadata(filtered.table(),'selection-ids').length,93);assert.equal(metadata(filtered.table(),'selection-ids')[0],'r185');
+ assert.equal(metadata(createRegistryRender(s,{registryFilter:'pay'}).table(),'selection-ids')[0],'r2');
+ assert.equal(metadata(createRegistryRender(s,{registryFilter:'paid'}).table(),'selection-ids')[0],'r1');
+ assert.equal(metadata(createRegistryRender(s,{sort:{key:'progress',dir:-1}}).table(),'selection-ids')[0],'r2');
+});
