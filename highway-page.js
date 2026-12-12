@@ -200,7 +200,7 @@ export const createHighwayPage = getBindings => ctx => {
     selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles
   } = getBindings();
  const {
-  state, highwayState, uiMode, header
+  state, highwayState, uiMode, header, miniIcon
  } = ctx;
 
  const hs = highwayState || {
@@ -884,12 +884,11 @@ export const createHighwayPage = getBindings => ctx => {
      <table class="tbl operational-table hw-table" data-table-owner="highways-pavement" data-own-row-details>
       <thead>
        <tr>
-        <th>สายทาง / ตอน</th>
-        <th>ปีสำรวจ</th>
-        <th>ฝั่ง / ช่อง</th>
-        <th>ชนิดผิวทาง</th>
+        <th>สายทาง / ตอนควบคุม</th>
         <th>ช่วง กม.</th>
-        <th>แนวเส้น</th>
+        <th>ชนิดผิวทาง / ช่องจราจร</th>
+        <th>พื้นที่</th>
+        <th>จัดการ</th>
        </tr>
       </thead>
       <tbody>
@@ -903,22 +902,21 @@ export const createHighwayPage = getBindings => ctx => {
         const split=[seg.lanesLeft != null && `ซ้าย ${seg.lanesLeft}`,seg.lanesRight != null && `ขวา ${seg.lanesRight}`].filter(Boolean).join(' / ');
         const laneInfo = seg.lanesTotal != null ? `${seg.lanesTotal} ช่อง${split ? ` · ${split}` : ''}` : (split || (seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง'));
         const roadInfo=[...new Set([seg.roadType,seg.roadForm].filter(Boolean))].join(' · ');
+        const laneDetails=seg.laneDetails??seg.lane_details;
+        const surfaces=[...new Set((Array.isArray(laneDetails)?laneDetails:[]).map(lane=>lane?.surface_type??lane?.surfaceType).filter(Boolean))];
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-pavement="${hwEsc(seg.id)}"${colorAttr} tabindex="0" aria-selected="${isSel}">
          <td class="hw-pav-route"><div class="hw-pav-heading"><strong>ทล. ${hwEsc(seg.routeCode)} · ${hwEsc(seg.sectionCode)}</strong></div><div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
-         <td class="tabular-nums hw-pav-year"><strong class="hw-pav-year-badge"><span>ปีสำรวจ </span>${seg.surveyYear ? hwEsc(seg.surveyYear) : 'ไม่ระบุ'}</strong></td>
-         <td class="hw-pav-lanes">${hwEsc(seg.sideLabel)}<div class="sub">${hwEsc(laneInfo)}${roadInfo ? ` · ${hwEsc(roadInfo)}` : ''}</div></td>
-         <td class="hw-pav-surface"><span class="hw-surface-pill is-${hwEsc(seg.surfaceTone)}">${hwEsc(seg.surfaceType || 'ไม่ระบุ')}</span><div class="sub hw-pav-location">${hwEsc(area || 'ไม่ระบุพื้นที่')}</div></td>
-         <td class="tabular-nums hw-pav-chain"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">ระยะทาง ${hwEsc(seg.lengthKm.toFixed(3))} กม.</div><div class="sub">ความกว้างผิวทาง ${seg.widthM != null ? `${hwEsc(seg.widthM)} ม.` : 'ไม่ระบุ'}</div></td>
-         <td class="hw-pav-commands">
-          <div class="hw-cell-stack">
-           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
-           <div class="row-actions hw-pav-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-pavement="${hwEsc(seg.id)}">ดูบนแผนที่</button><button type="button" class="btn hw-btn-sm" data-hw-detail-pavement="${hwEsc(seg.id)}">ดูรายละเอียด</button>
-            ${canEditRow ? `<button type="button" class="btn hw-btn-sm" data-hw-edit-pavement="${hwEsc(seg.id)}">แก้ไข</button>${PN_PAVEMENT_FORM_ENABLED ? `<button type="button" class="btn hw-btn-sm danger" data-hw-remove-pavement="${hwEsc(seg.id)}">ลบ</button>` : ''}` : ''}
-           </div>
-          </div>
-         </td>
+         <td class="tabular-nums hw-pav-chain"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">ระยะทาง ${hwEsc(seg.lengthKm.toFixed(3))} กม.</div></td>
+         <td class="hw-pav-surface">${surfaces.map(surface=>`<span class="hw-surface-pill is-${/^ac\.?$/i.test(surface)?'ac':/^conc\.?$/i.test(surface)?'conc':'other'}">${hwEsc(surface)}</span>`).join(' ')}<div class="sub">${hwEsc(laneInfo)}${roadInfo ? ` · ${hwEsc(roadInfo)}` : ''}</div></td>
+         <td class="hw-pav-location">${hwEsc(area || '–')}</td>
+         <td class="hw-pav-commands"><div class="row-actions hw-pav-actions">
+          <button type="button" class="btn hw-btn-sm hw-pav-action is-map" data-hw-map-pavement="${hwEsc(seg.id)}" aria-label="ดูบนแผนที่" title="ดูบนแผนที่">${miniIcon('map')}</button>
+          <button type="button" class="btn hw-btn-sm hw-pav-action is-detail" data-hw-detail-pavement="${hwEsc(seg.id)}" aria-label="ดูรายละเอียด" title="ดูรายละเอียด">${miniIcon('eye')}</button>
+          ${canEditRow ? `<button type="button" class="btn hw-btn-sm hw-pav-action is-edit" data-hw-edit-pavement="${hwEsc(seg.id)}" aria-label="แก้ไข" title="แก้ไข">${miniIcon('edit')}</button>` : ''}
+          ${canEditRow&&PN_PAVEMENT_FORM_ENABLED ? `<button type="button" class="btn hw-btn-sm hw-pav-action is-delete" data-hw-remove-pavement="${hwEsc(seg.id)}" aria-label="ลบ" title="ลบ">${miniIcon('delete')}</button>` : ''}
+         </div></td>
         </tr>`;
-       }).join('') || '<tr><td colspan="6" class="empty">ไม่พบข้อมูลบัญชีผิวทางตามเงื่อนไข — ลองล้างตัวกรองหรือนำเข้าไฟล์ XML/GML</td></tr>'}
+       }).join('') || '<tr><td colspan="5" class="empty">ไม่พบข้อมูลบัญชีผิวทางตามเงื่อนไข — ลองล้างตัวกรองหรือนำเข้าไฟล์ XML/GML</td></tr>'}
       </tbody>
      </table>
     </div>

@@ -881,6 +881,7 @@ export function selectPavementViewModel({
     lanesTotal,
     lanesLeft,
     lanesRight,
+    laneDetails: seg.laneDetails ?? seg.lane_details ?? [],
     medianType,
     medianWidthM,
     sourceStatus,
@@ -958,38 +959,19 @@ export function selectPavementViewModel({
   );
 
  const totalLengthM = filteredSegments.reduce((sum, s) => sum + (s.lengthM || 0), 0);
- const totalLengthKm = +(totalLengthM / 1000).toFixed(3);
- const withGeometryCount = filteredSegments.filter(s => s.hasGeometry).length;
  const surfaceCounts = { ac: 0, conc: 0, dst: 0, other: 0 };
  for (const s of filteredSegments) surfaceCounts[s.surfaceTone] = (surfaceCounts[s.surfaceTone] || 0) + 1;
 
+ const sumKm = metres => (metres / 1000).toLocaleString('th-TH',{minimumFractionDigits:3,maximumFractionDigits:3})+' กม.';
+ let equivalentM=0, counted=0;
+ for(const row of filteredSegments){
+  const lanes=row.lanesTotal>0?row.lanesTotal:(row.lanesLeft!==null&&row.lanesRight!==null?row.lanesLeft+row.lanesRight:0);
+  if(Number.isInteger(lanes)&&lanes>0&&row.lengthM>0){equivalentM+=row.lengthM*lanes/2;counted++;}
+ }
  const summaryMetrics = [
-  {
-   tone: 'forest',
-   label: 'ช่วงผิวทางที่แสดง',
-   value: `${filteredSegments.length} ช่วง`,
-   detail: `ทั้งหมด ${normalizedSegments.length} ช่วงในฐานข้อมูล`
-  },
-  {
-   tone: 'green',
-   label: 'ระยะทางรวมผิวทาง',
-   value: `${totalLengthKm.toLocaleString('th-TH', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} กม.`,
-   detail: `AC ${surfaceCounts.ac} · Conc ${surfaceCounts.conc} · DST ${surfaceCounts.dst}`
-  },
-  {
-   tone: 'blue',
-   label: 'ปีสำรวจล่าสุด',
-   value: surveyYearOptions.length ? `พ.ศ. ${surveyYearOptions[0]}` : '–',
-   detail: `${surveyYearOptions.length} ปีสำรวจที่มีข้อมูล`
-  },
-  {
-   tone: 'amber',
-   label: 'แนวเส้นแผนที่ผิวทาง',
-   value: `${withGeometryCount} / ${filteredSegments.length}`,
-   detail: `${filteredSegments.filter(s => s.geometrySource?.startsWith('registry')).length} ช่วงอ้างอิงทะเบียน · ไม่พบแนวเส้น ${filteredSegments.length - withGeometryCount} ช่วง`
-  }
+  {tone:'green',label:'ระยะทางรวม',value:sumKm(totalLengthM),detail:`รวมจาก ${filteredSegments.length} ช่วงตามตัวกรอง`},
+  {tone:'blue',label:'ระยะทางเทียบ 2 ช่องจราจร',value:counted?sumKm(equivalentM):'–',detail:`มีข้อมูลจำนวนช่อง ${counted} จาก ${filteredSegments.length} ช่วง`},
  ];
-
  const resolvedSelectedId = selectedSegmentId ? String(selectedSegmentId) : '';
  const selectedSegment = resolvedSelectedId
   ? (filteredSegments.find(s => s.id === resolvedSelectedId) || normalizedSegments.find(s => s.id === resolvedSelectedId) || null)
