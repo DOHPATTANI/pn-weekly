@@ -382,7 +382,8 @@ test('account maps reuse registry centreline without per-row geography and keep 
  await page.goto('/highways');
  await page.locator('[data-hw-tab="pavement"]').click();
  const p=page.locator('[data-hw-pavement-swatch="pav-first"]');
- await expect(p.getByText(/แนวทะเบียน · ช่วง กม. โดยประมาณ/)).toBeVisible();
+ await expect(p).toBeVisible();
+ await expect(p.getByText(/แนวทะเบียน · ช่วง กม. โดยประมาณ/)).toHaveCount(0);
  const color=await p.evaluate(el=>el.style.getPropertyValue('--hw-route-color'));
  await p.getByRole('button',{name:'ดูบนแผนที่',exact:true}).click();
  await expect(page.locator('[data-qa-pavement-stroke="pav-first"]')).toHaveAttribute('stroke',color);

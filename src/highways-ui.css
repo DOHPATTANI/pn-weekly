@@ -140,3 +140,18 @@
    inset-block:0!important;margin-block:auto;height:34px!important;
  }
 }
+
+#pn-roadnet-pavement-form .pn-pav-form-nav { display:flex; flex-wrap:wrap; gap:6px; }
+#pn-pav-step-3 .form-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#pn-pav-step-3 .field { min-width:0; }
+#pn-pav-step-4 .form-grid { grid-template-columns:minmax(0,1fr); }
+#pn-pav-step-4 textarea { box-sizing:border-box; width:100%; }
+@media (max-width:480px) {
+ #pn-pav-step-3 .form-grid { grid-template-columns:minmax(0,1fr); }
+}
+
+#app .hw-pav-action.is-map { color:#087e68; }
+#app .hw-pav-action.is-detail { color:#2563eb; }
+#app .hw-pav-action.is-edit { color:#946100; }
+#app .hw-pav-actions .btn.hw-pav-action.is-delete, #pn-pavement-detail .btn.hw-pav-action.is-delete { background:#d71920; border-color:#d71920; color:#fff; }
+#app .hw-pav-actions .btn.hw-pav-action.is-delete:hover, #pn-pavement-detail .btn.hw-pav-action.is-delete:hover { background:#b91118; border-color:#b91118; }
