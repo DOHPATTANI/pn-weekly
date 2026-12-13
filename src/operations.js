@@ -909,7 +909,7 @@ function syncWeeklyArchivedCards(){
   const expired=value(row,'.weekly-name-line .pill.warn,.pill.warn');
   if(expired)identity.append(make('span','pill warn pn-weekly-contract-expired',expired));
   const details=make('button','btn pn-archived-open pn-management-action','ดูรายละเอียด');details.insertAdjacentHTML('afterbegin',miniIcon('eye'));
-  details.type='button';details.setAttribute('aria-label','ดูรายละเอียด '+contract);details.onclick=()=>show.click();
+  details.type='button';details.setAttribute('aria-label','ดูรายละเอียด '+contract);details.onclick=()=>{details.focus({preventScroll:true});show.click();};
   head.append(identity,details);
   const names=make('div','pn-archived-people');
   for(const [kind,label] of [['contractor','ผู้รับจ้าง'],['supervisor','ผู้ควบคุมงาน']]){
@@ -1309,8 +1309,8 @@ async function loadHighwayPhase2Cloud(){
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'row'}):Promise.resolve(null),
   typeof cloud.loadHighwayImportBatchCloud==='function'?cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
  ]);
- if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments))highwayState.pavementSegments=pavRes.value.segments;
- if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=rowRes.value.segments;
+ if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments))highwayState.pavementSegments=stripSynthetic(pavRes.value.segments);
+ if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=stripSynthetic(rowRes.value.segments);
  if(batchRes.status==='fulfilled'&&Array.isArray(batchRes.value?.batches))highwayState.importState.batches=batchRes.value.batches;
 }
 async function loadHighwayRegistry(optionsOrForce=false){
