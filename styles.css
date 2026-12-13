@@ -9997,3 +9997,15 @@ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-se
 @media screen {
  #pn-csv-form .pn-csv-review-scroll > table > thead > tr > th{text-align:center;}
 }
+
+/* Pavement detail follows the active dialog palette instead of legacy white cards. */
+@media screen {
+ #modal #pn-pavement-detail .pn-pav-form-section:not(.pn-pav-detail-hero) {
+  background:var(--pn-ui-surface);color:var(--pn-ui-ink);border-color:var(--pn-ui-line);
+ }
+ #modal #pn-pavement-detail .pn-pav-detail-hero {
+  background:var(--pn-ui-elevated);color:var(--pn-ui-ink);border:1px solid var(--pn-ui-line);
+ }
+ #modal #pn-pavement-detail .pn-pav-detail-hero :is(.pn-pav-totals > div,.pill) {border-color:var(--pn-ui-line);}
+ #modal #pn-pavement-detail .pn-pav-detail-hero :is(.sub,.pill) {color:var(--pn-ui-hint);}
+}
