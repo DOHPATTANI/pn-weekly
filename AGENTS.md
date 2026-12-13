@@ -93,6 +93,9 @@
    - กำหนดค่าสีหลัก/รอง, ฟอนต์, ขนาดตัวอักษร, ระยะห่าง (spacing), รัศมีขอบมน (border-radius), มิติเงา (box-shadow) และอัตลักษณ์หน่วยงานไว้ใน `:root` CSS Custom Properties (Design Tokens)
    - ออกแบบ Component ด้วย Variants ที่ใช้ซ้ำได้ (เช่น `.dash-v25-card`, `.dash-v25-kpi-card.k1`–`k4`, `.pill-box`, `.btn`, `.tbl.dash-v25-clean-table`) เพื่อให้การปรับโฉมหรือเพิ่มธีมใหม่แก้ที่จุดเดียวโดยไม่กระทบหน้าพิมพ์รายงานราชการ (`.main-report`, `.p301-accessible`)
 
+   - **New or edited forms and dialogs:** reuse the shared modal, field and button variants and the paired light/dark colors in `src/theme-tokens.css`. Use `--bg-surface` / `--bg-elevated` with `--text-primary` / `--text-secondary`, `--border-control` for field borders, and `--focus-ring` for keyboard focus. Reuse the shared disabled state and destructive variant (or `--status-danger-bg` with `--status-danger-fg` for validation). Do not add literal colors, one-mode overrides or a separate form palette, including in inline styles.
+   - Check the affected form on mobile and desktop in both modes, including nested panels, error/focus and disabled states. If it adds a new form variant, add that variant to `tests/visual/form-themes.spec.ts`.
+
 2. **Dashboard — Selector / View Model เป็นชั้นกลาง (`src/dashboard-selectors.js`):**
    - ห้ามเขียนสูตรคำนวณซับซ้อนหรือดึงข้อมูลดิบข้ามโครงสร้างโดยตรงใน HTML template string ของ UI Renderer
    - ให้ `src/dashboard-selectors.js` ทำหน้าที่แปลงข้อมูลจาก `state` จริงในฐานข้อมูล ให้เป็นออบเจกต์ View Model มาตรฐาน (เช่น `summaryMetrics`, `statusPipeline`, `budgetAccountProgress`, `workTypeDonut`, `pendingActionRows`, `allProjectRows`)
