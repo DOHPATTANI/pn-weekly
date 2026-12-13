@@ -6673,12 +6673,21 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  }
 
  /* Settings Stack */
- #app.highways-ui .settings-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 980px;
+ #app.highways-ui[data-screen="settings"] .settings-stack {
+  display: flex;flex-direction: column;gap: 16px;
+  inline-size: 100%;max-inline-size: none;min-inline-size: 0;
  }
+ #app.highways-ui[data-screen="settings"] .settings-stack > .card,
+ #app.highways-ui[data-screen="settings"] .settings-stack .form-grid > * {
+  min-inline-size: 0;max-inline-size: 100%;
+ }
+ #app.highways-ui[data-screen="settings"] .theme-settings-controls {max-inline-size:none;}
+ #app.highways-ui[data-screen="settings"] .backup-settings .actions {flex-wrap:wrap;}
+ @media(max-width:640px) {
+  #app.highways-ui[data-screen="settings"] .settings-stack .form-grid {grid-template-columns:minmax(0,1fr);}
+  #app.highways-ui[data-screen="settings"] .settings-stack input[type=file] {max-inline-size:100%;}
+ }
+
  #app.highways-ui .settings-section,
  #app.highways-ui .backup-settings { padding: 18px 20px !important; }
  #app.highways-ui .settings-card-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
