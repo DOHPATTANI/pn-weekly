@@ -3623,7 +3623,9 @@ function persistOpenPaidCorrection(workspace,report,pid,patch){
   throw Error('รายการนี้เปลี่ยนจากที่เปิดไว้ กรุณาเปิดข้อมูลล่าสุดก่อนบันทึก');
  const next={...entry,...patch};
  if(['deliveryDate','acceptanceDate','paymentDate'].some(key=>!isValidISODate(next[key])))throw Error('กรุณาระบุวันส่งมอบ ตรวจรับ และเบิกจ่ายให้ครบ');
- validateDates(next);validateEntry(next);next.note=paymentNote(next);
+ validateDates(next);validateEntry(next);
+ // Preserve imported note text when the confirmed correction changes other fields only.
+ if(Object.hasOwn(patch,'note')||Object.hasOwn(patch,'paymentDate'))next.note=paymentNote(next);
  const latest=!workspace.reports.some(other=>other.end>report.end&&other.entries?.[pid]);
  const synced=['note','paymentDate','deliveryDate','acceptanceDate'].filter(key=>next[key]!==entry[key]&&(latest||key!=='note'));
  Object.assign(entry,next);

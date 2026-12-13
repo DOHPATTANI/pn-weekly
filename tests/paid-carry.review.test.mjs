@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
+import {isValidISODate, needsArchivePaymentDateRepair, openWeeklyLifecycle, paymentNote, validateDates, validateEntry} from '../src/data-rules.js';
 import {weeklyPaidCarryCandidate,weeklyVerifiedPaidCarryIds,weeklyArchiveIssues,archivedWeeklyReport,weeklyUpdateQueueRows} from '../app.js';
 const scope={reportId:'R',funding:'DOH',year:2569,revision:9};
 const valid={actual:100,plan:100,weekly:0,deliveryDate:'2026-10-01',acceptanceDate:'2026-10-02',paymentDate:'2026-10-03',payment:'เบิกจ่ายแล้ว',confirmed:false};
@@ -50,4 +52,30 @@ test('release shells opt in to the exact versioned paid proof and warm validatio
    assert.equal(html.split('name="'+key+'"').length,2,name+' must not contain a conflicting feature marker');
   }
  }
+});
+
+test('a settled correction synchronizes only fields the user changed',async()=>{
+ const source=await readFile(new URL('../src/operations.js',import.meta.url),'utf8');
+ const read=name=>{
+  const start=source.indexOf('function '+name+'('),end=source.indexOf('\n}',start)+2;
+  assert(start>=0&&end>start);
+  return source.slice(start,end);
+ };
+ const calls=[],synced=(s,id,e,keys)=>calls.push({id,note:e.note,keys:[...keys]});
+ const context={isValidISODate,needsArchivePaymentDateRepair,openWeeklyLifecycle,paymentNote,validateDates,validateEntry,syncContractDates:synced};
+ const persist=runInNewContext("const PAID_OPEN_EDIT_KEYS=['plan','note','paymentDate','deliveryDate','acceptanceDate'];"+read('weeklyInlinePaidLocked')+"\n"+read('persistOpenPaidCorrection')+"\npersistOpenPaidCorrection;",context);
+ const oldNote='Imported paid note preserved as-is';
+ const active={...report,entries:{p:{...valid,note:oldNote}}},workspace={reports:[active]};
+ persist(workspace,active,'p',{plan:99});
+ assert.deepEqual(active.entries.p,{...valid,plan:99,note:oldNote});
+ assert.deepEqual(calls,[]);
+ persist(workspace,active,'p',{deliveryDate:'2026-09-30'});
+ assert.equal(active.entries.p.note,oldNote);
+ assert.deepEqual(calls.at(-1).keys,['deliveryDate']);
+ persist(workspace,active,'p',{note:'My new note'});
+ assert.equal(active.entries.p.note,paymentNote({...active.entries.p,note:'My new note'}));
+ assert.deepEqual(calls.at(-1).keys,['note']);
+ persist(workspace,active,'p',{paymentDate:'2026-10-08'});
+ assert.match(active.entries.p.note,/My new note/);
+ assert.deepEqual(calls.at(-1).keys,['note','paymentDate']);
 });

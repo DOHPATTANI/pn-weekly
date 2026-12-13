@@ -8,13 +8,13 @@ import {PGlite} from '@electric-sql/pglite';
 import {installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
 import * as A from '../app.js';
 
-const fixtures=(locked)=>{
+const fixtures=(locked,rawPaidNote=false)=>{
  const projects=['PAID','OTHER'].map((id,i)=>({id:'QA-'+id,contract:'QA-'+(i+1)+'/2569',title:'Synthetic '+id,year:2569,funding:'DOH',category:'QA',
   start:'2026-01-01',end:'2026-12-31',originalEnd:'2026-12-31',duration:365,extensions:[],contractor:'Fixture firm',supervisor:'Fixture staff',extras:{}}));
  const seed=A.applyWorkCodeCatalog(A.normalizeState({version:1,years:[2569],projects,categories:[{id:'QA',name:'QA'}],
   settings:{title:'รายงานสมมุติ',organization:'Fixture'},reports:[],audit:[],importHistory:[]}));
  const paid={plan:100,weekly:100,actual:100,payment:'เบิกจ่ายแล้ว',deliveryDate:'2026-10-06',acceptanceDate:'2026-10-07',paymentDate:'2026-10-09',confirmed:true,note:'ทดสอบเดิม'};
- paid.note=A.paymentNote(paid);
+ paid.note=rawPaidNote?'Imported paid note preserved as-is':A.paymentNote(paid);
  const other={plan:80,weekly:70,actual:70,payment:'รอส่งมอบงาน',note:'คงไว้',confirmed:locked};
  seed.reports.push({id:'QA-REPORT',year:2569,funding:'DOH',title:'สัปดาห์ที่ 41',start:'2026-10-06',end:'2026-10-12',reference:'2026-10-12',
   locked,imported:locked,entries:{'QA-PAID':paid,'QA-OTHER':other},
@@ -49,12 +49,13 @@ try{
    await installPGliteSupabaseFixture(db);
    await db.exec(schema);
    await db.exec("select set_config('pn2.importing','yes',false)");
-   const seed=fixtures(locked);
+   const seed=fixtures(locked,oldDrafts);
    await db.query('select public.pn2_save_workspace($1,0)',[JSON.stringify(seed)]);
    await db.exec("select set_config('pn2.importing','',false)");
    const query=async(name,params)=> (await db.query("select public."+name+"("+params.map((_,i)=>"$"+(i+1)).join(",")+") d",
     params.map(v=>v!==null&&typeof v==='object'?JSON.stringify(v):v))).rows[0].d;
    const initial=await query('pn2_load_report_detail',['QA-REPORT']);
+   if(oldDrafts)assert.equal(initial.report.entries['QA-PAID'].note,'Imported paid note preserved as-is');
    const c=await browser.newContext({viewport:{width,height:900},hasTouch:width<640,isMobile:width<640,serviceWorkers:'block',reducedMotion:'reduce'});
    const saves=[],unexpected=[],errors=[],probeRevisions=[];
    const pendingKey='pn-weekly-pending-edits';
