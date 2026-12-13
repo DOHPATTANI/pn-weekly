@@ -3344,10 +3344,36 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  }
 }
 
+/* Standalone semantic action buttons. Text actions keep their existing layouts. */
+:is(#app,#pn-pavement-detail) button.btn.pn-icon-action[data-pn-icon-action] {
+ display:inline-grid; place-items:center; flex:none; box-sizing:border-box;
+ inline-size:36px; block-size:36px; min-inline-size:36px; min-block-size:36px; padding:0;
+ color:var(--pn-icon-action-fg); background:var(--pn-icon-action-bg); border-color:var(--pn-icon-action-border);
+}
+:is(#app,#pn-pavement-detail) button.btn.pn-icon-action[data-pn-icon-action]>svg {
+ display:block; width:18px; height:18px; margin:0; pointer-events:none;
+}
+:is(#app,#pn-pavement-detail) button.btn.pn-icon-action[data-pn-icon-action]:hover:not(:disabled) {
+ color:var(--pn-icon-action-fg); background:var(--pn-icon-action-bg); border-color:currentColor;
+}
+:is(#app,#pn-pavement-detail) button.btn.pn-icon-action[data-pn-icon-action]:focus-visible {
+ outline:2px solid var(--primary); outline-offset:2px;
+}
+[data-pn-icon-action="map"] { --pn-icon-action-bg:#d3f5eb; --pn-icon-action-fg:#075a48; --pn-icon-action-border:#a4decd; }
+[data-pn-icon-action="detail"] { --pn-icon-action-bg:#deecff; --pn-icon-action-fg:#174c99; --pn-icon-action-border:#afcafa; }
+[data-pn-icon-action="edit"] { --pn-icon-action-bg:#fff0cd; --pn-icon-action-fg:#754409; --pn-icon-action-border:#f3ca75; }
+[data-pn-icon-action="delete"] { --pn-icon-action-bg:#d71920; --pn-icon-action-fg:#fff; --pn-icon-action-border:#d71920; }
+:root[data-ui-effective-mode="dark"] [data-pn-icon-action="map"] { --pn-icon-action-bg:#15453c; --pn-icon-action-fg:#a5f3d9; --pn-icon-action-border:#317d69; }
+:root[data-ui-effective-mode="dark"] [data-pn-icon-action="detail"] { --pn-icon-action-bg:#203c64; --pn-icon-action-fg:#bfd9ff; --pn-icon-action-border:#4a70a5; }
+:root[data-ui-effective-mode="dark"] [data-pn-icon-action="edit"] { --pn-icon-action-bg:#533a19; --pn-icon-action-fg:#ffdc96; --pn-icon-action-border:#92672f; }
+ @media(max-width:640px),(pointer:coarse) {
+ :is(#app,#pn-pavement-detail) button.btn.pn-icon-action[data-pn-icon-action] { inline-size:44px; block-size:44px; min-inline-size:44px; min-block-size:44px; }
+}
+
 /* Pavement summary shares one semantic row and one detail action on every screen. */
 #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-heading{white-space:normal}
 #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
-#app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions>.btn{min-height:34px;min-width:36px;padding:4px 8px;font-size:.8rem;line-height:1.25;white-space:nowrap}
+#app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions>.btn:not(.pn-icon-action){min-height:34px;min-width:36px;padding:4px 8px;font-size:.8rem;line-height:1.25;white-space:nowrap}
 @media(max-width:640px){
  #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr[data-hw-select-pavement]{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;padding:10px 12px}
  #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr[data-hw-select-pavement] > td{display:block;padding:5px 0;min-width:0;width:100%;white-space:normal}
@@ -3362,7 +3388,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-location{margin-top:4px}
 }
 @media(max-width:640px),(pointer:coarse){
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions>.btn{min-height:44px;min-width:44px}
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions>.btn:not(.pn-icon-action){min-height:44px;min-width:44px}
 }
 
 /* Keep the weekly data and stage filters intact; streamline desktop presentation only. */

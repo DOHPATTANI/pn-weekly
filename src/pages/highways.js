@@ -205,7 +205,7 @@ export const createHighwayPage = getBindings => ctx => {
   const { PN_PAVEMENT_FORM_ENABLED,
     canManageHighwayRoadManager, esc, formatKmPlusFromMetres, highwayPavementAdmin,
     highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
-    selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles
+    renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles
   } = getBindings();
  const {
   state, highwayState, uiMode, header, miniIcon
@@ -918,10 +918,10 @@ export const createHighwayPage = getBindings => ctx => {
          <td class="hw-pav-surface">${surfaces.map(surface=>`<span class="hw-surface-pill is-${/^ac\.?$/i.test(surface)?'ac':/^conc\.?$/i.test(surface)?'conc':'other'}">${hwEsc(surface)}</span>`).join(' ')}<div class="sub">${hwEsc(laneInfo)}${roadInfo ? ` · ${hwEsc(roadInfo)}` : ''}</div></td>
          <td class="hw-pav-location">${hwEsc(area || '–')}</td>
          <td class="hw-pav-commands"><div class="row-actions hw-pav-actions">
-          <button type="button" class="btn hw-btn-sm hw-pav-action is-map" data-hw-map-pavement="${hwEsc(seg.id)}" aria-label="ดูบนแผนที่" title="ดูบนแผนที่">${miniIcon('map')}</button>
-          <button type="button" class="btn hw-btn-sm hw-pav-action is-detail" data-hw-detail-pavement="${hwEsc(seg.id)}" aria-label="ดูรายละเอียด" title="ดูรายละเอียด">${miniIcon('eye')}</button>
-          ${canEditRow ? `<button type="button" class="btn hw-btn-sm hw-pav-action is-edit" data-hw-edit-pavement="${hwEsc(seg.id)}" aria-label="แก้ไข" title="แก้ไข">${miniIcon('edit')}</button>` : ''}
-          ${canEditRow&&PN_PAVEMENT_FORM_ENABLED ? `<button type="button" class="btn hw-btn-sm hw-pav-action is-delete" data-hw-remove-pavement="${hwEsc(seg.id)}" aria-label="ลบ" title="ลบ">${miniIcon('delete')}</button>` : ''}
+          ${renderIconAction('map','data-hw-map-pavement',seg.id)}
+          ${renderIconAction('detail','data-hw-detail-pavement',seg.id)}
+          ${canEditRow ? renderIconAction('edit','data-hw-edit-pavement',seg.id) : ''}
+          ${canEditRow&&PN_PAVEMENT_FORM_ENABLED ? renderIconAction('delete','data-hw-remove-pavement',seg.id) : ''}
          </div></td>
         </tr>`;
        }).join('') || '<tr><td colspan="5" class="empty">ไม่พบข้อมูลบัญชีผิวทางตามเงื่อนไข — ลองล้างตัวกรองหรือนำเข้าไฟล์ XML/GML</td></tr>'}

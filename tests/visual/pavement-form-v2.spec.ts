@@ -1,26 +1,72 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname } from 'node:path';
 import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projects:[],contractors:[],years:[2569],reports:[],settings:{highwayConfig:{features:{longdoMap:false}}}}));
 const road={id:'qa-route',route_code:'0042',official_name:'สายทดสอบ',is_active:true};
 const section={id:'qa-sec',route_id:road.id,section_code:'0201',section_name:'ตอนทดสอบ',province_name:'ปัตตานี',km_start_m:10000,km_end_m:12000,is_active:true};
 const existing={id:'qa-pavement',section_id:section.id,km_start_m:10000,km_end_m:11000,survey_year:2569,surface_type:'AC.',width_m:7,side:'both',is_active:true};
-test('pavement manual form uses lane defaults and saves once',async({page},info)=>{
+test.use({serviceWorkers:'block'});
+
+async function visitPavement(page:Page, rows:Record<string,unknown>[]) {
  const writes:any[]=[];
- await page.route('**/*',req=>{
-  const u=new URL(req.request().url());if(['127.0.0.1','localhost'].includes(u.hostname))return req.continue();
-  if(!u.hostname.endsWith('.supabase.co'))return req.abort();
-  const rpc=u.pathname.split('/').at(-1);
-  if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
-  if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[road],sections:[section],audit:[]}});
-  if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
-  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{segments:req.request().postDataJSON().requested_kind==='pavement'?[existing]:[]}});
-  if(rpc==='pn2_highway_upsert_pavement_segment'){writes.push(req.request().postDataJSON().payload);return req.fulfill({json:{segment:{id:'qa-new'}}});}
-  return req.abort();
+ const appSource=await readFile(new URL('../../app.js',import.meta.url),'utf8');
+ const oldConfig=/const DEFAULT_CONFIG=\{[^\n]+?\};/;
+ const original=appSource.match(oldConfig)?.[0];
+ if(!original)throw Error('Pavement fixture requires an explicit cloud-config replacement');
+ const externalAttempts:string[]=[];
+ let base='';
+ const mime:Record<string,string>={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json','.woff2':'font/woff2','.ttf':'font/ttf','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
+ const server=createServer(async (req,res)=>{
+  try{
+   const u=new URL(req.url??'/',base);
+   if(u.pathname.startsWith('/rest/v1/rpc/')){
+    const rpc=u.pathname.split('/').at(-1);
+    const json=(body:unknown)=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(body));};
+    if(req.method!=='POST'){res.writeHead(405).end();return;}
+    if(req.headers.apikey!=='pn-fixture-only'){res.writeHead(403).end();return;}
+    let body='';for await(const part of req)body+=part;const input=JSON.parse(body);
+    if(rpc==='pn2_load_screen')return json(workspace);
+    if(rpc==='pn2_highway_list_registry')return json({routes:[road],sections:[section],audit:[]});
+    if(rpc==='pn2_highway_list_import_batch')return json({batch:null,rows:[]});
+    if(rpc==='pn2_highway_list_segments')return json({segments:input.requested_kind==='pavement'?rows:[]});
+    if(rpc==='pn2_highway_upsert_pavement_segment'){writes.push(input.payload);return json({segment:{id:'qa-new'}});}
+    res.writeHead(404).end();return;
+   }
+   if(req.method!=='GET'){res.writeHead(405).end();return;}
+   const pathname=u.pathname==='/highways'?'/index.html':u.pathname;
+   if(!/^\/[a-zA-Z0-9/_ .-]+$/.test(pathname)||pathname.includes('..')){res.writeHead(404).end();return;}
+   res.setHeader('Content-Security-Policy',"connect-src 'self'; worker-src 'none'");
+   res.setHeader('Content-Type',mime[extname(pathname)]??'application/octet-stream');
+   if(pathname==='/app.js'){
+    const app=appSource.replace(original,'const DEFAULT_CONFIG='+JSON.stringify({url:base,key:'pn-fixture-only'})+';');
+    if(app.includes(original))throw Error('External config remained in fixture app');
+    res.end(app);return;
+   }
+   res.end(await readFile(new URL('../..'+pathname,import.meta.url)));
+  }catch{res.writeHead(404).end();}
  });
- await page.goto('/highways');
+ await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+ const addr=server.address();if(!addr||typeof addr==='string')throw Error('Loopback test server unavailable');
+ base='http://127.0.0.1:'+addr.port;
+ test.info().attach('fixture-cloud-boundary',{body:'Synthetic RPCs are served on the same loopback origin; no production credentials.',contentType:'text/plain'});
+ page.on('close',()=>{server.closeAllConnections();server.close();});
+ await page.context().route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin===base)return route.continue();
+  externalAttempts.push(url.hostname);return route.abort('blockedbyclient');
+ });
+ page.on('request',request=>{const url=new URL(request.url());if(url.origin!==base)externalAttempts.push(url.hostname);});
+ await page.goto(base+'/highways');
  await page.locator('[data-hw-tab="pavement"]').click();
  const table=page.locator('[data-hw-mobile-pane=table]');
  if(await table.isVisible())await table.click();
+ return {writes,externalAttempts};
+}
+test('pavement manual form uses lane defaults and saves once',async({page},info)=>{
+ const {writes,externalAttempts}=await visitPavement(page,[existing]);
  const detail=page.locator('[data-hw-detail-pavement]').first();
  await expect(detail).toBeVisible();
  await detail.click();
@@ -37,6 +83,8 @@ test('pavement manual form uses lane defaults and saves once',async({page},info)
  await form.locator('[name="lanes_left"]').fill('2');
  await expect(form.locator('[data-pav-lane]')).toHaveCount(3);
  const surface=form.getByRole('combobox',{name:'ผิวทาง L1',exact:true}), shoulder=form.getByRole('combobox',{name:'ไหล่ทาง L1',exact:true});
+ await expect(surface.locator('option:checked')).toHaveText('AC.');
+ await expect(shoulder.locator('option:checked')).toHaveText('AC.');
  await surface.selectOption({label:'Conc.'});
  await expect(shoulder.locator('option:checked')).toHaveText('Conc.');
  await shoulder.selectOption({label:'Mod AC.'});
@@ -52,4 +100,44 @@ test('pavement manual form uses lane defaults and saves once',async({page},info)
  expect(writes[0].note).toBe('ทดสอบ\nสองบรรทัด');
  expect(writes[0].lane_details.find((x:any)=>x.lane==='L1')).toMatchObject({surface_type:'AC.',shoulder_type:'Mod AC.'});
  await expect(form).toBeHidden();
+ expect(externalAttempts.filter(host=>host.endsWith('.supabase.co'))).toEqual([]);
+});
+
+test('editing preserves existing and blank legacy lane values while new lanes get their defaults',async({page})=>{
+ const saved={...existing,lanes_left:1,lanes_right:1,mission:'ทางก่อสร้าง',province_name:'นราธิวาส',
+  lane_details:[{lane:'L1',surface_type:'Conc.',shoulder_type:null},{lane:'R1',surface_type:'Mod AC.',shoulder_type:'Cold Mix'}]};
+ const {writes,externalAttempts}=await visitPavement(page,[saved]);
+ await page.locator('[data-hw-detail-pavement]').first().click();
+ await page.locator('[data-pav-detail-edit]').click();
+ const form=page.locator('#pn-roadnet-pavement-form');
+ const laneChoice=(lane:string,kind:'surface'|'shoulder')=>form.locator('[name="'+lane+'_'+kind+'"]');
+ await expect(laneChoice('L1','surface')).toHaveValue('Conc.');
+ await expect(laneChoice('L1','shoulder')).toHaveValue('');
+ await expect(laneChoice('R1','surface')).toHaveValue('Mod AC.');
+ await expect(laneChoice('R1','shoulder')).toHaveValue('Cold Mix');
+ await expect(form.locator('[name="mission"]')).toHaveValue('ทางก่อสร้าง');
+ await expect(form.locator('[name="province_name"]')).toHaveValue('นราธิวาส');
+ await form.locator('[name="lanes_left"]').fill('2');
+ await expect(laneChoice('L2','surface')).toHaveValue('AC.');
+ await expect(laneChoice('L2','shoulder')).toHaveValue('AC.');
+ await form.getByRole('combobox',{name:'ผิวทาง L2',exact:true}).selectOption({label:'Conc.'});
+ await expect(laneChoice('L2','shoulder')).toHaveValue('Conc.');
+ await form.getByRole('combobox',{name:'ไหล่ทาง L2',exact:true}).selectOption({label:'Mod AC.'});
+ await form.locator('[name="lanes_left"]').fill('1');
+ await expect(laneChoice('L2','surface')).toHaveCount(0);
+ await form.locator('[name="lanes_left"]').fill('2');
+ await expect(laneChoice('L2','surface')).toHaveValue('Conc.');
+ await expect(laneChoice('L2','shoulder')).toHaveValue('Mod AC.');
+ await form.getByRole('combobox',{name:'ผิวทาง L2',exact:true}).selectOption({label:'AC.'});
+ await expect(laneChoice('L2','shoulder')).toHaveValue('Mod AC.');
+ await expect(laneChoice('L1','shoulder')).toHaveValue('');
+ await form.getByRole('button',{name:'บันทึก',exact:true}).click();
+ await expect.poll(()=>writes.length).toBe(1);
+ expect(writes[0]).toMatchObject({mission:'ทางก่อสร้าง',province_name:'นราธิวาส',lane_details:[
+  {lane:'L1',surface_type:'Conc.',shoulder_type:null},
+  {lane:'L2',surface_type:'AC.',shoulder_type:'Mod AC.'},
+  {lane:'R1',surface_type:'Mod AC.',shoulder_type:'Cold Mix'},
+ ]});
+ await expect(form).toBeHidden();
+ expect(externalAttempts.filter(host=>host.endsWith('.supabase.co'))).toEqual([]);
 });
