@@ -662,5 +662,11 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - No database or CSV schema changed. Roll back the layout commit to restore the previous control placement.
 
 
+### 2026-12-13: Link new contract spans directly and mark coverage
+- New spans choose the current section ID and a separate work-side dropdown. Existing unlinked text remains editable without guessing its direction; remove the obsolete suggestion panel.
+- Store an explicit coverage marker, render dashed without implying continuous work, and exclude coverage-only ranges from actual distance. No schema or existing record rewrites; rollback the UI/read projection only.
+
+
+
 ### 2026-12-13: Highway directory row commands
 - Keep a single management cell with history, map, details, edit and soft deactivate in this order. Only the shared view/edit/remove commands depend on management mode. No duplicate eye or geometry-status label, and no geometry/storage changes.
