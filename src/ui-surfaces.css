@@ -100,3 +100,18 @@
  #modal #pn-pavement-detail .pn-pav-detail-hero :is(.pn-pav-totals > div,.pill) {border-color:var(--pn-ui-line);}
  #modal #pn-pavement-detail .pn-pav-detail-hero :is(.sub,.pill) {color:var(--pn-ui-hint);}
 }
+
+@media screen {
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-manage-cell {text-align:center!important;}
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-row-actions {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center!important;gap:8px;
+ }
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-row-actions > button {min-block-size:44px;min-inline-size:44px;}
+}
+
+@media screen and (max-width:640px) {
+ #app.highways-ui [data-table-owner="highways-search"]:is(.mobile-records,.mobile-record-table) > tbody > tr > td.hw-search-manage-cell {
+  grid-column:1/-1;display:flex!important;justify-content:center!important;
+ }
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-manage-cell::before {display:none!important;}
+}

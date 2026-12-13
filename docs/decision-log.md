@@ -652,3 +652,6 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-13: Pinned forms and right-of-way field groups
 - Keep the sticky navigation opaque and full-width within the dialog, distributing buttons across available space without shrinking tap targets. Give contract steps numbered headings and visible section borders.
 - Show right-of-way stations as kilometre-plus-metre, convert back to metres for preview/save, and treat blanks as no change. The UI no longer offers explicit clearing. No database schema changes.
+
+### 2026-12-13: Highway directory row commands
+- Keep a single management cell with history, map, details, edit and soft deactivate in this order. Only the shared view/edit/remove commands depend on management mode. No duplicate eye or geometry-status label, and no geometry/storage changes.
