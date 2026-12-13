@@ -898,13 +898,15 @@ for (const mode of ['light', 'dark']) test(`comparable mobile controls keep thei
   return route.abort();
  });
  const measure=(el:Element)=>({target:el.getBoundingClientRect().height,paint:parseFloat(getComputedStyle(el,'::before').height)});
+ // Changing reports may replace a control after its first visible frame.
+ const expectCompact=async (control:ReturnType<typeof page.locator>)=>{
+  await expect(control).toBeVisible();
+  await expect.poll(()=>control.evaluate(measure).then(x=>({...x,touchSized:x.target>=44})).catch(()=>null)).toMatchObject({touchSized:true,paint:30});
+ };
  for(const slug of ['weekly','projects','reports']){
   await page.goto('/'+slug);
   const manage=page.locator('.table-density button[data-selection-mode]:visible').first();
-  await expect(manage).toBeVisible();
-  const geometry=await manage.evaluate(measure);
-  expect(geometry.target).toBeGreaterThanOrEqual(44);
-  expect(geometry.paint).toBe(30);
+  await expectCompact(manage);
   const count=page.locator('.table-density select[data-table-size]:visible').first();
   await expect(count).toBeVisible();
   expect(await count.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
@@ -914,19 +916,13 @@ for (const mode of ['light', 'dark']) test(`comparable mobile controls keep thei
  await page.locator('#report-select').selectOption('qa-draft');
  const command=page.locator('.ref-top-action-strip>button.primary:visible').first();
  const tools=page.locator('.operational-more>summary.btn:visible').first();
- for(const item of [command,tools]){
-  await expect(item).toBeVisible();const size=await item.evaluate(measure);
-  expect(size.target).toBeGreaterThanOrEqual(44);expect(size.paint).toBe(30);
- }
+ for(const item of [command,tools])await expectCompact(item);
  await page.locator('#dashboard-tools-toggle').click();
  const clear=page.locator('#dashboard-clear');
- await expect(clear).toBeVisible();
- const clearSize=await clear.evaluate(measure);expect(clearSize.target).toBeGreaterThanOrEqual(44);expect(clearSize.paint).toBe(30);
+ await expectCompact(clear);
  await page.locator('#report-select').selectOption('qa-archived');
  const detail=page.locator('button.pn-archived-open:visible').first();
- await expect(detail).toBeVisible();
- const detailSize=await detail.evaluate(measure);
- expect(detailSize.target).toBeGreaterThanOrEqual(44);expect(detailSize.paint).toBe(30);
+ await expectCompact(detail);
  await page.setViewportSize({width:768,height:844});
  const tabletManage=page.locator('.table-density button[data-selection-mode]:visible').first();
  await expect(tabletManage).toBeVisible();
