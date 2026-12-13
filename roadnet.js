@@ -4351,7 +4351,6 @@ export function mountHighwayMap(container, options = {}) {
   overlays: [],
   constructionOverlays,
   constructionOutlineColor: '#111111',
-  constructionPopup: null,
   routeLineStyles,
   pavementSegmentColors,
   sectionColors,
@@ -4422,18 +4421,6 @@ export function mountHighwayMap(container, options = {}) {
      if (handle.labelFrame != null) cancelAnimationFrame(handle.labelFrame);
     };
     map.Event?.bind?.(longdo.EventName?.OverlayClick ?? 'overlayClick', ov => {
-     if (ov?._constructionCard) {
-      if (!longdo.Popup) return;
-      const { position, title, detail } = ov._constructionCard;
-      if (handle.constructionPopup) {
-       map.Overlays.remove(handle.constructionPopup);
-       handle.overlays = handle.overlays.filter(item => item !== handle.constructionPopup);
-      }
-      handle.constructionPopup = new longdo.Popup(position, { title, detail });
-      map.Overlays.add(handle.constructionPopup);
-      handle.overlays.push(handle.constructionPopup);
-      return;
-     }
      const id = ov?._sectionId;
      if (id && typeof handle.onSelectSection === 'function') {
       handle.onSelectSection(id);
@@ -4517,7 +4504,6 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
   }
  } catch {}
  handle.overlays = [];
- handle.constructionPopup = null;
 
  const activeMode = handle.layerMode || 'sections';
  const labelCandidates = [];
@@ -4596,18 +4582,17 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
    const lineParts = geojsonToLongdoLines(work.referenceGeom);
    const position = highwayLineMidpoint(lineParts);
    if (!position) continue;
-   const summary = { position, title: label.innerHTML, detail: card.outerHTML };
+   const popup = { title: label.innerHTML, detail: card.outerHTML };
    const add = overlay => {
-    overlay._constructionCard = summary;
     handle.map.Overlays.add(overlay);
     handle.overlays.push(overlay);
    };
    for (const pts of lineParts) {
-    add(new longdo.Polyline(pts, {lineWidth: 11, lineColor: handle.constructionOutlineColor, lineStyle: longdo.LineStyle?.Solid, clickable: true}));
-    add(new longdo.Polyline(pts, {lineWidth: 7, lineColor: constructionColor, lineStyle: longdo.LineStyle?.Solid, clickable: true}));
+    add(new longdo.Polyline(pts, {lineWidth: 11, lineColor: handle.constructionOutlineColor, lineStyle: longdo.LineStyle?.Solid, clickable: true, popup}));
+    add(new longdo.Polyline(pts, {lineWidth: 7, lineColor: constructionColor, lineStyle: longdo.LineStyle?.Solid, clickable: true, popup}));
    }
    add(new longdo.Marker(position, {
-    clickable: true,
+    clickable: true, popup,
     icon: {html: highwayPinHtml('🚧', constructionColor, handle.constructionOutlineColor, 28), offset: {x: 0, y: 0}}
    }));
   }

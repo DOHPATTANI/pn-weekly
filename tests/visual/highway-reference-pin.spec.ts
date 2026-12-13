@@ -24,8 +24,7 @@ const pavement = [
 ];
 const mockLongdo = `
  class Overlay {constructor(points, options){this.points=points;this.options=options;}location(){return this.points;}}
- class Popup extends Overlay {}
- window.longdo={Layers:{NORMAL:'normal',LIGHT:'light',NIGHT:'night'},Polyline:Overlay,Marker:Overlay,Popup,Map:class{
+ window.longdo={Layers:{NORMAL:'normal',LIGHT:'light',NIGHT:'night'},Polyline:Overlay,Marker:Overlay,Map:class{
   constructor({placeholder, layer}){
    this.center={lon:101.25,lat:6.8691};
    const pad=document.createElement('div');
@@ -43,25 +42,31 @@ const mockLongdo = `
    this.Event={bind:(event,fn)=>{if(event==='ready')queueMicrotask(fn);else callbacks[event]=fn;},unbind:event=>delete callbacks[event]};
    this.zoom=(value)=>{if(value!=null){this.z=value;callbacks.zoom?.();}return this.z??10;};
    window.qaSetMapZoom=value=>this.zoom(value);
+   let activePopup;
+   const showPopup=overlay=>{
+    activePopup?.node.remove();
+    const node=document.createElement('section');node.dataset.qaConstructionPopup='';
+    node.style.cssText='position:absolute;background:white;padding:1rem;inset:10% 15% auto;z-index:300';
+    node.innerHTML=overlay.options.popup.title+overlay.options.popup.detail;
+    const close=document.createElement('button');close.type='button';close.textContent='Close popup';
+    close.onclick=()=>{node.remove();activePopup=null;};node.append(close);
+    pad.append(node);activePopup={node,overlay};
+   };
    this.Overlays={
     add:(overlay)=>{
      if(overlay.options?.icon?.html?.includes('data-hw-line-label')){
       const marker=document.createElement('span');
       const left=overlay.points.lon>101.252?'75%':'30%';
-      marker.style.cssText='position:absolute;left:'+left+';top:40%';
+      marker.className='maplibregl-marker';
+      marker.style.cssText='position:absolute;z-index:204;left:'+left+';top:40%;width:32px;height:28px';
       marker.dataset.qaMidpoint=overlay.points.lon+','+overlay.points.lat;
       marker.innerHTML=overlay.options.icon.html;
       pad.append(marker);overlay.el=marker;return;
      }
-     if(overlay instanceof Popup){
-      const popup=document.createElement('section');popup.dataset.qaConstructionPopup='';
-      popup.style.cssText='position:absolute;background:white;padding:1rem;inset:10% 15% auto';
-      popup.innerHTML=overlay.options.title+overlay.options.detail;pad.append(popup);overlay.el=popup;return;
-     }
-     if(overlay._constructionCard && overlay.options?.icon?.html){
+     if(overlay.options?.popup && overlay.options?.icon?.html){
       const marker=document.createElement('button');marker.dataset.qaConstructionMarker='';
-      marker.style.cssText='position:absolute;left:45%;top:45%;background:white;';
-      marker.innerHTML=overlay.options.icon.html;marker.addEventListener('click',()=>callbacks.overlayClick?.(overlay));
+      marker.style.cssText='position:absolute;left:30%;top:40%;background:white;';
+      marker.innerHTML=overlay.options.icon.html;marker.addEventListener('click',()=>showPopup(overlay));
       pad.append(marker);overlay.el=marker;return;
      }
      if(overlay.options?.icon?.html && /^(?:ต้นตอนควบคุม|ปลายตอนควบคุม|จุด [AB] ที่ปัก|เริ่มต้น |สิ้นสุด )/.test(overlay.options.title??'')){
@@ -85,9 +90,9 @@ const mockLongdo = `
       });
       pad.append(marker);overlay.el=marker;return;
      }
-     if(![4,5,7,8,9,11].includes(overlay.options?.lineWidth)&&!overlay._constructionCard&&!overlay._sectionId?.startsWith('row-'))return;
+     if(![4,5,7,8,9,11].includes(overlay.options?.lineWidth)&&!overlay.options?.popup&&!overlay._sectionId?.startsWith('row-'))return;
      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-     if(overlay._constructionCard)path.dataset.qaConstructionWidth=String(overlay.options.lineWidth);
+     if(overlay.options?.popup){path.dataset.qaConstructionWidth=String(overlay.options.lineWidth);path.addEventListener('click',()=>showPopup(overlay));}
      else if(overlay.options.lineWidth===9)path.dataset.qaPreviewLine='';
      else if(overlay.options.lineWidth===8 && !overlay._sectionId){
       path.dataset.qaDraftPoints=String(overlay.points.length);
@@ -101,7 +106,7 @@ const mockLongdo = `
      path.setAttribute('fill','none');path.setAttribute('stroke',overlay.options.lineColor);path.setAttribute('stroke-width','3');
      path.style.pointerEvents='none';pad.firstElementChild.append(path);overlay.el=path;
     },
-    remove:(overlay)=>overlay.el?.remove()
+    remove:overlay=>{overlay.el?.remove();if(activePopup?.overlay===overlay){activePopup.node.remove();activePopup=null;}}
    };
   }
   location(value){if(value)this.center=value;return this.center;}
@@ -227,6 +232,9 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  await expect(page.locator('[data-qa-construction-popup]')).toContainText('ปน.99/2569');
  await expect(page.locator('[data-qa-construction-popup]')).not.toContainText('ปน.98/2569');
  await info.attach('construction-map-'+width,{body:await page.screenshot(),contentType:'image/png'});
+   await page.getByRole('button',{name:'Close popup'}).click();
+   await expect(page.locator('[data-qa-construction-popup]')).toHaveCount(0);
+   await page.locator('[data-qa-construction-marker]').click();
  await layer.locator('[data-hw-construction-enabled]').uncheck();
  await expect(page.locator('[data-qa-construction-marker]')).toHaveCount(0);
  await expect(page.locator('[data-qa-construction-popup]')).toHaveCount(0);
