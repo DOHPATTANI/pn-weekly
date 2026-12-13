@@ -41,7 +41,9 @@ function fake(mode){
  const gate=new Promise(resolve=>{release=resolve;});
  const cloud={
   config:()=>config,
-  loadDetailCloud:async id=>{round.reads++;assert.equal(id,closed.id);return {
+  loadDetailCloud:async id=>{round.reads++;assert.equal(id,closed.id);
+   if(mode==='retry-detail'&&round.reads===1)throw Error('temporary detail request failure');
+   return {
    revision:42,report:closed,archiveRowDeletion:mode==='unsupported'?undefined:{version:1,reportId:id,revision:42}
   };},
   amendCloud:async(...args)=>{
@@ -98,3 +100,13 @@ for(const mode of ['verified','network','ambiguous']){
   if(mode==='verified')assert.ok(h.c.neighbor.focused);
  });
 }
+
+test('a failed detail probe retries at the same revision without submitting a mutation',async()=>{
+ const h=fake('retry-detail');
+ assert.equal(await h.mount('a'),undefined);
+ assert.equal(h.round.reads,1);
+ assert.ok(await h.mount('a'));
+ assert.ok(await h.mount('b'));
+ assert.equal(h.round.reads,2);
+ assert.deepEqual(h.calls,[]);
+});

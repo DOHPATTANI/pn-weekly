@@ -85,7 +85,8 @@ export function reportLinkAudit(s,r,year=r.year,funding=r.funding||'DOH'){
  for(const id of Object.keys(r.entries||{})){const p=r.snapshots?.[id]||projects.get(id),reg=byProject.get(id)||byRegistry.get(p?.registryId);if(!p){unresolved.push(id);continue;}if(+p.year!==+year||(p.funding||'DOH')!==funding){outside.push(id);continue;}if(reg){const ids=groups.get(reg.id)||[];ids.push(id);groups.set(reg.id,ids);}}
  // Archived removals are exact entry-ID tombstones for this report, not registry deletions.
  const removed=r.locked===true&&Array.isArray(r._archiveRemovedEntryIds)?new Set(r._archiveRemovedEntryIds):null;
- for(const reg of registry)if(!groups.has(reg.id)&&!removed?.has(reg.projectId||'PN-'+reg.id))missing.push(reg);
+ const removedRegistry=r.locked===true&&Array.isArray(r._archiveRemovedRegistryIds)?new Set(r._archiveRemovedRegistryIds.filter(id=>typeof id==='string'&&id.length>0)):null;
+ for(const reg of registry)if(!groups.has(reg.id)&&!removed?.has(reg.projectId||'PN-'+reg.id)&&!removedRegistry?.has(reg.id))missing.push(reg);
  return {registryCount:registry.length,entryCount:Object.keys(r.entries||{}).length,visibleCount:rowsFor({...s,activeFunding:funding},r,year).length,linkedCount:groups.size,missing,duplicates:[...groups].filter(([,ids])=>ids.length>1).map(([id,ids])=>({id,ids})),unresolved,outside};
 }
 export function fillMissingReportContracts(s,reportId,{automatic=false}={}){
