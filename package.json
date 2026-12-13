@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node tools.mjs serve",
-    "test": "node --test tests/test-runtime.mjs tests/asset-diagram-pavement.test.mjs tests/contract-filters.test.mjs tests/export-filenames.test.mjs tests/ledger-existing-save.test.mjs tests/highway-rules.test.mjs tests/open-access-guard.test.mjs tests/registry-render-reuse.test.mjs tests/weekly-batch-preserve-drafts.test.mjs tests/paid-carry.review.test.mjs tests/weekly-revalidation.test.mjs tests/archive-row-delete-capability.test.mjs tests/archive-row-delete-controller.test.mjs tests/archive-row-delete-relink.test.mjs tests/archive-row-removal-postgres.mjs tests/pavement-exchange.test.mjs tests/registry-review-active.test.mjs tests/highway-registry-csv-overlap.test.mjs tests/roadnet-sample-ingress.test.mjs && node tools.mjs test",
+    "test": "node --test tests/test-runtime.mjs tests/asset-diagram-pavement.test.mjs tests/contract-filters.test.mjs tests/export-filenames.test.mjs tests/ledger-existing-save.test.mjs tests/highway-rules.test.mjs tests/open-access-guard.test.mjs tests/registry-render-reuse.test.mjs tests/weekly-batch-preserve-drafts.test.mjs tests/paid-carry.review.test.mjs tests/weekly-revalidation.test.mjs tests/archive-row-delete-capability.test.mjs tests/archive-row-delete-controller.test.mjs tests/archive-row-delete-relink.test.mjs tests/archive-row-removal-postgres.mjs tests/pavement-exchange.test.mjs tests/registry-review-active.test.mjs tests/highway-registry-csv-overlap.test.mjs tests/roadnet-sample-ingress.test.mjs tests/reconnect-roadnet.test.mjs && node tools.mjs test",
     "test:runtime": "node --test tests/test-runtime.mjs",
     "build": "node tools.mjs build",
     "qa": "node tools.mjs qa",

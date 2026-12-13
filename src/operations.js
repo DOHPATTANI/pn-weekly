@@ -732,8 +732,41 @@ function handleOperationalModalCancel(event){
  }
 }
 function outboxDialog(){modal('งานรอส่งฐานข้อมูล',`<p role="status" data-outbox-panel>${esc(syncError||'ข้อมูลที่บันทึกบนอุปกรณ์นี้')}</p>${outboxConflict?`<h3>ค่าบนฐานข้อมูลที่เปลี่ยนไป</h3>${csvChangeHTML(importChanges(outboxConflict.job.base,deltaBase(outboxConflict.remote,outboxConflict.job.delta)))}<h3>ค่าที่รอส่งจากเครื่องนี้</h3>${csvChangeHTML(importChanges(outboxConflict.job.base,deltaBase(applyDeltaToState(outboxConflict.remote,outboxConflict.rebased.changes),outboxConflict.job.delta)))}`:''}<ul>${outbox.map(j=>`<li>${esc(j.action||j.event?.action||'บันทึกข้อมูล')} · ${esc(new Date(j.at||j.event?.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}))}</li>`).join('')}</ul><p class="hint">ข้อมูลขัดแย้งจะไม่ถูกเขียนทับอัตโนมัติ ดาวน์โหลดสำเนารวมก่อนทบทวนกับข้อมูลล่าสุด</p><div class="dialog-actions"><button class="btn" id="outbox-backup">สำรองงานในเครื่อง</button><button class="btn" id="outbox-restore">กู้คิวจากไฟล์</button><button class="btn primary" id="outbox-retry">ลองส่งอีกครั้ง</button>${outboxConflict?'<button class="btn" id="outbox-use-local">ยืนยันใช้ค่าที่รอส่งในช่องขัดแย้ง</button>':''}${syncError?'<button class="btn danger" id="outbox-use-server">ใช้ข้อมูลฐานข้อมูลแทนงานรอส่ง</button>':''}</div>`);$$('#modal .csv-diff').forEach(d=>d.open=true);$('#outbox-backup').onclick=()=>download(JSON.stringify({format:'PN-OFFLINE-RECOVERY-V1',workspace:fileDates(state),outbox:fileDates(outbox)},null,2),'PN-offline-'+today()+'.json','application/json');$('#outbox-restore').onclick=()=>{const input=document.createElement('input');input.type='file';input.accept='.json';input.onchange=async()=>{try{if(outbox.length)throw Error('มีงานรอส่งเดิม กรุณาส่งหรือสำรองและจัดการให้เสร็จก่อนกู้คิวอื่น');const file=input.files[0];if(!file||file.size>30000000)throw Error('ไฟล์กู้คิวต้องไม่เกิน 30 MB');const data=JSON.parse(await file.text());if(data.format!=='PN-OFFLINE-RECOVERY-V1'||!Array.isArray(data.outbox)||!data.workspace)throw Error('ไม่ใช่ไฟล์กู้คิวออฟไลน์');const workspace=fileDates(data.workspace,true),jobs=fileDates(data.outbox,true);validateLoadedWorkspace(workspace);if(jobs.some(j=>!j.id||!['activity','mutation','amendment'].includes(j.kind)))throw Error('ชนิดงานรอส่งไม่ถูกต้อง');confirmAction('กู้คิวออฟไลน์ '+jobs.length+' รายการ','แทนสำเนาในเครื่องด้วยไฟล์นี้ และเตรียมส่งฐานข้อมูลเมื่อมีอินเทอร์เน็ต ระบบจะตรวจความขัดแย้งก่อนส่ง',async()=>{await writeOfflineBundle(workspace,jobs,[]);state=workspace;outbox=jobs;cloudMode=false;render();if(navigator.onLine)void flushOutbox();});}catch(e){toast(e.message,true);}};input.click();};$('#outbox-use-local')?.addEventListener('click',()=>confirmAction('ยืนยันค่าจากเครื่องนี้','แทนเฉพาะช่องขัดแย้งด้วยค่าที่ตรวจแล้ว ข้อมูลช่องอื่นจากฐานข้อมูลยังคงอยู่',async()=>{const {job,remote,rebased}=outboxConflict;job.delta=rebased.changes;job.base=deltaBase(remote,job.delta);if(job.amendOnReview){job.kind='amendment';job.reportId=job.amendOnReview.reportId;job.patch=job.amendOnReview.patch;job.lifecycleConfirmed=true;delete job.amendOnReview;}await writeOfflineBundle(state,outbox);await flushOutbox();render();}));$('#outbox-use-server')?.addEventListener('click',()=>confirmAction('ยืนยันแทนงานรอส่งด้วยฐานข้อมูล','งานรอส่งในเครื่องจะถูกนำออก ควรดาวน์โหลดสำเนาก่อน ข้อมูลบนฐานข้อมูลจะไม่เปลี่ยน',async()=>{const remote=await cloud.loadFullCloud();await writeOfflineBundle(remote,[],outbox);outbox=[];state=remote;cloudMode=true;syncError='';render();}));$('#outbox-retry').onclick=event=>withButtonLock(event.currentTarget,async()=>{await flushOutbox();$('#modal').close();render();},e=>toast(e.message,true));}
-window.addEventListener('online',()=>{void enqueueSave(flushOutbox);});window.addEventListener('offline',()=>{
- cloudMode=false;archiveRowDeleteProbe=null;
+let networkEpoch=0;
+async function reconnectWorkspace(){
+ const idle=()=>!cloudMode&&navigator.onLine&&!!cloud.config()&&!busy&&!scopePending&&pendingWrites===1
+  &&!editDrafts.size&&!outbox.some(j=>j.kind!=='activity')&&!$('#modal[open]');
+ if(!idle())return;
+ const before=state,startView=view,reportId=selected,epoch=networkEpoch;
+ const scope={funding,year,reportId:state.reports.some(r=>r.id===reportId&&reportMatchesScope(state,r,year,funding))?reportId:null};
+ const current=()=>idle()&&epoch===networkEpoch&&state===before&&startView===view&&scope.funding===funding
+  &&scope.year===year&&reportId===selected;
+ try{
+  const fresh=await loadWorkspace(scope,{allowRepair:false});
+  if(!current())return;
+  validateLoadedWorkspace(fresh);
+  if(!fresh.loadedScope||fresh.loadedScope.funding!==scope.funding||Number(fresh.loadedScope.year)!==Number(scope.year)
+   ||(scope.reportId&&fresh.loadedScope.reportId!==scope.reportId)||Number(fresh.revision)<Number(before.revision)){
+   throw Error('ข้อมูลล่าสุดไม่ตรงกับชุดที่เปิดอยู่');
+  }
+  normalizeState(fresh);
+  state=fresh;selected=fresh.loadedScope.reportId||selected;activeRowsCache=undefined;historyCache.clear();
+  cloudMode=true;connectionError='';syncError='';
+  try{await cacheWorkspace(fresh);}catch{storageWarning=true;}
+  if(epoch!==networkEpoch||state!==fresh||view!==startView||editDrafts.size||$('#modal[open]'))return;
+  render();
+  if(view==='highways'||view==='catalog')void loadHighwayRegistry({force:true,silent:true,renderAfter:true});
+  else if(view==='assetHistory')void loadAssetHistory();
+ }catch(e){
+  if(current()){connectionError=e.message;syncError='ยังโหลดข้อมูลล่าสุดไม่ได้ ข้อมูลบนเครื่องยังอยู่';}
+ }finally{updateSaveStatus();}
+}
+window.addEventListener('online',()=>{void enqueueSave(async()=>{
+ if(outbox.some(j=>j.kind!=='activity'))return flushOutbox();
+ await reconnectWorkspace();
+ if(outbox.length&&cloudMode)await flushOutbox();
+});});window.addEventListener('offline',()=>{
+ networkEpoch++;cloudMode=false;archiveRowDeleteProbe=null;
  $$('#modal [data-archive-row-delete],#modal [data-archive-delete-submit]').forEach(button=>{button.disabled=true;});
  updateSaveStatus();
 });
@@ -2286,8 +2319,8 @@ async function commitRegistryBundleImport(){
     destination_name:sec.destination_name||null,
     km_start_m:sec.km_start_m,
     km_end_m:sec.km_end_m,
-    district_code:sec.district_code||null,
-    subdistrict_code:sec.subdistrict_code||null,
+    district_code:sec.district_code??existing?.districtCode??existing?.district_code??null,
+    subdistrict_code:sec.subdistrict_code??existing?.subdistrictCode??existing?.subdistrict_code??null,
     province_name:sec.province_name||DEFAULT_HIGHWAY_CONFIG.defaultProvince,
     ...(allowGeometry&&sec.referenceGeom?{reference_geom:sec.referenceGeom}:{}),
     km_direction_status:allowGeometry&&sec.referenceGeom?(sec.km_direction_status||'unconfirmed'):(existing?.kmDirectionStatus??existing?.km_direction_status??'unconfirmed'),
@@ -2295,7 +2328,7 @@ async function commitRegistryBundleImport(){
     is_active:sec.is_active!==false,
     source_system:sec.source_system||'doh_roadnet',
     source_dataset_version:sourceDatasetVersion,
-    source_record_id:sec.source_record_id||null
+    source_record_id:sec.source_record_id??existing?.sourceRecordId??existing?.source_record_id??null
    };
    if(useCloud){
     await cloud.upsertHighwaySectionCloud(payload);
@@ -3702,7 +3735,7 @@ function bindRegistryClassification(){
 /** Render catalog from the current validated scope. @returns {string} HTML; does not save business records. */
 function catalog(){return PN_PAGES.catalog(getPageContext());}
 function bindCatalog(){catalogManager.bind();$('#depreciation-reference')?.addEventListener('click',()=>depreciationCatalogDialog());$('#work-catalog-reference')?.addEventListener('click',workCatalogDialog);if(view==='catalog'&&!highwayState.loaded&&!highwayState.loading)void loadHighwayRegistry({silent:false});}
-async function loadWorkspace(scope,{revalidate=false}={}){
+async function loadWorkspace(scope,{revalidate=false,allowRepair=true}={}){
  const cachedState=state;
  const requestScope={...scope||{funding,year},screen:true};
  const ordinary=()=>cloud.loadCloud(requestScope);
@@ -3712,7 +3745,7 @@ async function loadWorkspace(scope,{revalidate=false}={}){
  const r=data.loadedScope&&data.reports.find(r=>r.id===data.loadedScope.reportId);
  if(r?.locked&&Object.keys(r.entries||{}).length&&!Object.keys(r.snapshots||{}).length)jobs.push((async()=>{const detail=reusableReportDetail(data,cachedState)||await cloud.loadDetailCloud(r.id);if(!detail?.report||detail.revision!==data.revision)throw Error('ข้อมูลเปลี่ยนระหว่างโหลดรายงาน กรุณาโหลดล่าสุดอีกครั้ง');data.reports=data.reports.map(x=>x.id===r.id?detail.report:x);data.loadedScope={...data.loadedScope,previousEntries:detail.previousEntries||data.loadedScope.previousEntries||{}};})());
  const results=await Promise.allSettled(jobs);const failed=results.find(result=>result.status==='rejected');if(failed)throw failed.reason;
- data.importHistoryDeferred=true;if(!data.contractors){normalizeState(data);const result=await cloud.saveCloud(data,data.revision||0);data.revision=result.revision;}return data;
+ data.importHistoryDeferred=true;if(!data.contractors){if(!allowRepair)throw Error('ข้อมูลจากฐานไม่ครบ กรุณาลองโหลดใหม่');normalizeState(data);const result=await cloud.saveCloud(data,data.revision||0);data.revision=result.revision;}return data;
 }
 
 function weekLabel(r){if(/^สัปดาห์ที่/.test(r.title))return r.title;const n=r.title.match(/(?:รอบที่|สัปดาห์ที่)\s*(\d+)/);return 'สัปดาห์ที่ '+(n?.[1]||state.reports.filter(x=>(!x.year||x.year===year)&&(!x.funding||x.funding===funding)).slice().sort((a,b)=>(a.end||'').localeCompare(b.end||'')).findIndex(x=>x.id===r.id)+1);}
