@@ -143,7 +143,11 @@
  }
 }
 
-#pn-roadnet-pavement-form .pn-pav-form-nav { display:flex; flex-wrap:wrap; gap:6px; }
+/* Use the dialog theme tokens for pavement groups, totals, and expandable lane details. */
+#modal #pn-roadnet-pavement-form :is(.pn-pav-form-section,.pn-pav-totals > div) {
+ background:var(--bg-surface);color:var(--text-primary);border-color:var(--border);
+}
+#modal #pn-roadnet-pavement-form :is(.hint,.pn-pav-totals .sub) { color:var(--text-secondary); }
 #pn-pav-step-3 .form-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 #pn-pav-step-3 .field { min-width:0; }
 #pn-pav-step-4 .form-grid { grid-template-columns:minmax(0,1fr); }
@@ -151,9 +155,3 @@
 @media (max-width:480px) {
  #pn-pav-step-3 .form-grid { grid-template-columns:minmax(0,1fr); }
 }
-
-#app .hw-pav-action.is-map { color:#087e68; }
-#app .hw-pav-action.is-detail { color:#2563eb; }
-#app .hw-pav-action.is-edit { color:#946100; }
-#app .hw-pav-actions .btn.hw-pav-action.is-delete, #pn-pavement-detail .btn.hw-pav-action.is-delete { background:#d71920; border-color:#d71920; color:#fff; }
-#app .hw-pav-actions .btn.hw-pav-action.is-delete:hover, #pn-pavement-detail .btn.hw-pav-action.is-delete:hover { background:#b91118; border-color:#b91118; }

@@ -171,3 +171,15 @@ input[data-pn-calendar-anchor]{display:none!important}
  inline-size:100%;min-inline-size:0;max-inline-size:100%;
 }
 .thai-owned-calendar .flatpickr-day{flex:0 0 calc(100% / 7);max-inline-size:none}
+
+/* Shared section navigation for long forms inside a scrolling dialog body. */
+#modal .form-section-rail {
+ box-sizing:border-box;position:sticky;inset-block-start:0;z-index:2;
+ display:flex;flex-wrap:nowrap;gap:6px;min-inline-size:0;max-inline-size:100%;
+ overflow-x:auto;padding:4px 3px 6px;background:var(--bg-surface);
+ border-block-end:1px solid var(--border);scrollbar-width:thin;
+}
+#modal .form-section-rail > .btn {
+ flex:0 0 auto;inline-size:auto;min-block-size:44px;white-space:nowrap;
+}
+#modal [data-form-section] { scroll-margin-block-start:68px; }

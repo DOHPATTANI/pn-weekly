@@ -81,7 +81,7 @@ async function openPnPavementForm(segment=null){
  const choice=(name,label,key=name,max=80,current='')=>`<div class="field" data-pav-choice="${key}"><label><span>${esc(label)}</span><select aria-label="${esc(label)}" data-pav-select></select></label><input name="${name}" aria-label="${esc(label)} (ระบุเอง)" maxlength="${max}" value="${esc(current)}" data-pav-choice-value hidden></div>`;
  const legacy={};
  const legacyKeys=new Set(['survey_year','surface_type','width_m']);
- const segId=String(segment?.id??''), hasEdit=Boolean(segId), group=(title,keys,hint='',id='')=>`<section class="card pn-pav-form-section" ${id?`id="${id}" tabindex="-1"`:''}><h3>${title}</h3>${hint}<div class="form-grid">${keys.map(key=>{
+ const segId=String(segment?.id??''), hasEdit=Boolean(segId), group=(title,keys,hint='',id='')=>`<section class="card pn-pav-form-section" ${id?`id="${id}" data-form-section tabindex="-1"`:''}><h3>${title}</h3>${hint}<div class="form-grid">${keys.map(key=>{
   const [name,label,type]=PN_PAVEMENT_FORM_FIELDS.find(f=>f[0]===key);
   if(name==='lanes_left'||name==='lanes_right')return `<label class="field">${esc(label)}<input name="${name}" inputmode="numeric" list="pn-pav-counts" maxlength="2"></label>`;
   if(PN_PAVEMENT_CHOICES.has(name))return choice(name,label);
@@ -98,13 +98,13 @@ async function openPnPavementForm(segment=null){
   <p role="status" data-pav-status></p><p role="alert" data-pav-error></p>
   <div data-pav-content hidden>
    <datalist id="pn-pav-counts"><option value="1"><option value="2"><option value="3"><option value="4"></datalist>
-   <nav class="pn-pav-form-nav" aria-label="ไปยังหัวข้อบัญชีผิวทาง">
-    <button type="button" class="btn" data-pav-jump="pn-pav-step-1">ช่วงทางและช่องจราจร</button>
-    <button type="button" class="btn" data-pav-jump="pn-pav-step-2">เกาะกลางและประเภททาง</button>
-    <button type="button" class="btn" data-pav-jump="pn-pav-step-3">ตำแหน่ง</button>
-    <button type="button" class="btn" data-pav-jump="pn-pav-step-4">หมายเหตุ</button>
+   <nav class="form-section-rail" aria-label="ไปยังหัวข้อบัญชีผิวทาง">
+    <button type="button" class="btn" aria-controls="pn-pav-step-1" data-pav-jump="pn-pav-step-1">ช่วงทางและช่องจราจร</button>
+    <button type="button" class="btn" aria-controls="pn-pav-step-2" data-pav-jump="pn-pav-step-2">เกาะกลางและประเภททาง</button>
+    <button type="button" class="btn" aria-controls="pn-pav-step-3" data-pav-jump="pn-pav-step-3">ตำแหน่ง</button>
+    <button type="button" class="btn" aria-controls="pn-pav-step-4" data-pav-jump="pn-pav-step-4">หมายเหตุ</button>
    </nav>
-   <section id="pn-pav-step-1" tabindex="-1" aria-label="ช่วงทางและช่องจราจร">
+   <section id="pn-pav-step-1" data-form-section tabindex="-1" aria-label="ช่วงทางและช่องจราจร">
    ${group('1 · ช่วงทางและช่องจราจร',['km_start_m','km_end_m','lanes_left','lanes_right'],'<p class="hint" id="pn-pav-km-format">กรอกหลัก กม. เช่น 69+759 (กม. 69 และ 759 เมตร)</p>')}
    <div class="form-grid pn-pav-totals" aria-live="polite">
     <div class="card"><span class="sub">ระยะทาง (กม.)</span><br><output data-pav-calc="distanceKm">–</output></div>
@@ -124,6 +124,7 @@ async function openPnPavementForm(segment=null){
  const el=form.elements, session=makeLedgerSaveSession(pnPublicCsvRequest);
  let record=null,seq=0,busy=false,cache=new Map(),keySig='',eqChanged=false;
  const shoulderOverrides=new Set();
+ let originalLaneKeys=new Set();
  const laneCount=(key)=>{
   const value=el[key].value.trim();
   return /^[1-4]$/.test(value)||hasEdit&&value!==''&&Number(value)===Number(record?.fields[key])?pnPavementLaneCount(value):null;
@@ -182,9 +183,14 @@ async function openPnPavementForm(segment=null){
   retainLanes();
   const first=!keySig;
   keySig=keys.join();
-  const laneRow=lane=>`<fieldset class="form-grid pn-pav-lane" data-pav-lane="${lane}"><legend>ช่อง ${lane}</legend>
-   ${choice(lane+'_surface','ผิวทาง '+lane,'lane_surface',60,cache.get(lane)?.surface_type??(!hasEdit?'AC.':''))}
-   ${choice(lane+'_shoulder','ไหล่ทาง '+lane,'shoulder_type',60,cache.get(lane)?.shoulder_type??cache.get(lane)?.surface_type??(!hasEdit?'AC.':''))}</fieldset>`;
+  const laneRow=lane=>{
+   const prior=cache.get(lane);
+   const surface=prior?.surface_type??(originalLaneKeys.has(lane)?'':'AC.');
+   const shoulder=prior ? (prior.shoulder_type??'') : (originalLaneKeys.has(lane)?'':surface);
+   return `<fieldset class="form-grid pn-pav-lane" data-pav-lane="${lane}"><legend>ช่อง ${lane}</legend>
+   ${choice(lane+'_surface','ผิวทาง '+lane,'lane_surface',60,surface)}
+   ${choice(lane+'_shoulder','ไหล่ทาง '+lane,'shoulder_type',60,shoulder)}</fieldset>`;
+  };
   lanes.innerHTML=[['L','ฝั่งซ้าย'],['R','ฝั่งขวา']].map(([side,label])=>{
    const group=keys.filter(key=>key.startsWith(side));
    return group.length?`<section aria-label="${label}"><h4>${label}</h4>${group.map(laneRow).join('')}</section>`:'';
@@ -211,6 +217,9 @@ async function openPnPavementForm(segment=null){
    const data=reply.manualRecord;
    if(!data?.fields||data.segmentId!==segId||data.sectionId!==req.sectionId||!data.bounds)throw Error(reply.rows?.[0]?.reason||'ระบบยังไม่พร้อมเปิดฟอร์มบัญชีผิวทาง');
    record=data;cache=new Map((data.fields.lane_details??[]).map(x=>[x.lane,x]));lanes.replaceChildren();keySig='';
+   // Existing lane blanks are legacy values, not defaults to write back on edit.
+   originalLaneKeys=hasEdit?new Set([...pnPavementLaneKeys(
+    pnPavementLaneCount(data.fields.lanes_left)??0,pnPavementLaneCount(data.fields.lanes_right)??0),...cache.keys()]):new Set();
    shoulderOverrides.clear();
    for(const [lane,value] of cache)if(value.shoulder_type)shoulderOverrides.add(lane);
    for(const [key,,type] of PN_PAVEMENT_FORM_FIELDS){
@@ -341,8 +350,8 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   <div class="actions">
    <button type="button" class="btn" data-pav-detail-close>ปิด</button>
    ${PN_PAVEMENT_FORM_ENABLED&&!highwayState.isSyntheticFallback?'<button type="button" class="btn" data-pav-detail-add>เพิ่มรายการ</button>':'<button type="button" class="btn" disabled aria-describedby="pn-pavement-access-status">เพิ่มรายการ</button>'}
-   ${PN_PAVEMENT_FORM_ENABLED?`<button type="button" class="btn hw-pav-action is-edit" data-pav-detail-edit aria-label="แก้ไข" title="แก้ไข">${miniIcon('edit')}</button>
-    <button type="button" class="btn hw-pav-action is-delete" data-pav-detail-remove aria-label="ลบ" title="ลบ">${miniIcon('delete')}</button>`:''}
+   ${PN_PAVEMENT_FORM_ENABLED?`${renderIconAction('edit','data-pav-detail-edit')}
+    ${renderIconAction('delete','data-pav-detail-remove')}`:''}
   </div>
  </article>`);
  const detail=$('#pn-pavement-detail');
