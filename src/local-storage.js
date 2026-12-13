@@ -8,7 +8,18 @@ export function personnelFromForm(form){const tokens=[...new Set([...form.keys()
 function personnelManageButton(group){const label=group==='inspection'?'คณะกรรมการตรวจรับพัสดุ':'ผู้ควบคุมงาน';return `<button type="button" class="pencil-action" data-manage-people="${group}" aria-label="จัดการ${label}" title="แก้ไข${label}">${miniIcon('edit')}</button>`;}
 export function personnelTableHTML(s,r,group){const rows=assignmentDetails(s,r,group);return (rows.length?`<div class="table-scroll"><table class="personnel-read-table" data-pn-personnel-group="${esc(group)}"><thead><tr><th>ลำดับ</th><th>ชื่อ–สกุล</th><th>ตำแหน่ง</th><th>บทบาท</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${a.ordinal}</td><td>${esc(a.name)}</td><td>${esc(a.position||'ยังไม่ระบุ')}</td><td>${esc(a.duty)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="record-empty">ยังไม่ระบุ</p>');}
 const SEGMENT_LINK_KEYS=['highwaySectionId','highwayRouteId','highwaySectionLabel','highwayLinkedAt'];
-export function segmentsFromForm(form){const indexes=[...new Set([...form.keys()].map(k=>k.match(/^seg_(\d+)_/)).filter(Boolean).map(m=>m[1]))];return indexes.map(i=>{const row=Object.fromEntries(['routeNumber','controlSection','sectionName','kmStart','kmEnd','direction','routeNote'].map(k=>[k,String(form.get('seg_'+i+'_'+k)||'').trim()]));for(const k of SEGMENT_LINK_KEYS){const val=String(form.get('seg_'+i+'_'+k)||'').trim();if(val)row[k]=val;}return row;}).filter(row=>Object.values(row).some(Boolean));}
+// Only validate newly added rows. Legacy segments can be edited without re-entering their direction.
+export function validateNewContractSegmentLinks(form){
+ for(const key of form.keys()){
+  const index=key.match(/^seg_(\d+)_requireSection$/)?.[1];
+  if(index===undefined)continue;
+  const read=key=>String(form.get('seg_'+index+'_'+key)??'').trim();
+  if(!['highwaySectionId','routeNumber','controlSection','sectionName','kmStart','kmEnd','direction','workExtent','routeNote'].some(key=>read(key)))continue;
+  if(!read('highwaySectionId'))throw Error('กรุณาเลือกตอนควบคุมจากทะเบียนทางหลวงสำหรับช่วงงานที่เพิ่ม');
+  if(!['LT','RT','LT+RT'].includes(read('direction')))throw Error('กรุณาเลือกฝั่งที่ทำงานสำหรับช่วงงานที่เพิ่ม');
+ }
+}
+export function segmentsFromForm(form){const indexes=[...new Set([...form.keys()].map(k=>k.match(/^seg_(\d+)_/)).filter(Boolean).map(m=>m[1]))];return indexes.map(i=>{const row=Object.fromEntries(['routeNumber','controlSection','sectionName','kmStart','kmEnd','direction','routeNote'].map(k=>[k,String(form.get('seg_'+i+'_'+k)||'').trim()]));for(const k of SEGMENT_LINK_KEYS){const val=String(form.get('seg_'+i+'_'+k)||'').trim();if(val)row[k]=val;}if(form.get('seg_'+i+'_workExtent')==='coverage')row.workExtent='coverage';return row;}).filter(row=>Object.values(row).some(Boolean));}
 const money=v=>v===undefined||v===null||v===''?'–':Number(v).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
 // Read-only contract dossier: shared formatters distinguish missing data from a genuine zero.
 export function registryDetailHTML(s,r){

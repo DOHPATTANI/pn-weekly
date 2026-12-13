@@ -693,8 +693,9 @@ export const createHighwayPage = getBindings => ctx => {
    ${browseMap("routes", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนสายทาง">
     <div class="hw-pane-head"><div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการรายการทะเบียนสายทาง">
      
+     <button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button>
      <button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic || !rawRoutes.length || !rawSections.length ? 'disabled' : ''}>ส่งออก CSV</button>
-     ${`<button type="button" class="btn primary" data-hw-action="add-route">＋ เพิ่มสายทาง</button>`}
+     ${`<button type="button" class="btn primary" data-hw-action="add-route">เพิ่มสายทาง</button>`}
     </div></div>
     <div class="table-scroll">
     <table class="tbl operational-table hw-table" data-table-owner="highways-routes">
@@ -763,14 +764,16 @@ export const createHighwayPage = getBindings => ctx => {
        <option value="all" ${f.statusFilter === 'all' ? 'selected' : ''}>ทั้งหมด</option>
       </select>
      </label>
-     <div class="actions">
-      ${`<button type="button" class="btn primary" data-hw-action="add-section">＋ เพิ่มตอนควบคุม</button>`}
-     </div>
     </div>
     </section>
     ${kpiHTML}
     ${browseMap("sections", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนตอนควบคุม">
-     <div class="table-scroll">
+     <div class="hw-pane-head"><div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลตอนควบคุม">
+      <button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button>
+     <button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic || !rawRoutes.length || !rawSections.length ? 'disabled' : ''}>ส่งออก CSV</button>
+      ${`<button type="button" class="btn primary" data-hw-action="add-section">เพิ่มตอนควบคุม</button>`}
+     </div></div>
+   <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-sections">
       <thead>
        <tr>
@@ -883,10 +886,10 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-pane-head">
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลบัญชีผิวทาง">
       
-      ${PN_PAVEMENT_FORM_ENABLED&&!isSynthetic?'<button type="button" class="btn primary" data-hw-add-pavement-entry>เพิ่มรายการ</button>':''}
+      <button type="button" class="btn" data-hw-import-csv>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="pavement_xml">นำเข้า XML/GML</button>
       <button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV (เพื่อดูข้อมูล)</button>
       ${`<button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
-      <button type="button" class="btn primary" data-hw-import-csv>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="pavement_xml">นำเข้า XML/GML</button>
+      ${PN_PAVEMENT_FORM_ENABLED&&!isSynthetic?'<button type="button" class="btn primary" data-hw-add-pavement-entry>เพิ่มบัญชีผิวทาง</button>':''}
      </div>
     </div>
     <div class="table-scroll">
@@ -1027,10 +1030,10 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-pane-head">
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลเขตทาง">
       
+      ${`<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button>`}
       <button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button>
-      ${!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มรายการ</button>':''}
       ${`<button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
-      ${`<button type="button" class="btn primary" data-hw-go-import="row_csv">＋ นำเข้าเขตทาง (CSV)</button>`}
+      ${!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มบัญชีเขตทาง</button>':''}
      </div>
     </div>
     <div class="table-scroll">
@@ -1614,7 +1617,7 @@ export const createHighwayPage = getBindings => ctx => {
  return header(
   'ทะเบียนทางหลวง',
   'ค้นหาสายทาง ตอนควบคุม บัญชีผิวทาง เขตทาง และแผนที่แนวเส้นทางหลวง',
-  '<button type="button" class="btn primary" data-hw-action="add-route" data-ref-visible="true">＋ เพิ่มสายทาง</button><button type="button" class="btn" data-hw-action="add-section" data-ref-visible="true">＋ เพิ่มตอนควบคุม</button><button type="button" class="btn" data-hw-action="refresh" data-ref-visible="true">รีเฟรชข้อมูล</button>'
+  (activeTab==='search'&&!isLiveDbEmpty?'<button type="button" class="btn primary" data-hw-action="add-route" data-ref-visible="true">เพิ่มสายทาง</button><button type="button" class="btn" data-hw-action="add-section" data-ref-visible="true">เพิ่มตอนควบคุม</button>':'')+'<button type="button" class="btn" data-hw-action="refresh" data-ref-visible="true">รีเฟรชข้อมูล</button>'
  )
   + tabsHTML
   + sourceNoticeHTML
