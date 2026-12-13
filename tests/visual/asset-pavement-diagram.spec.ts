@@ -8,7 +8,7 @@ const section = { id: 'qa-sec', route_id: route.id, section_code: '0201', sectio
  km_start_m: 10000, km_end_m: 12000, is_active: true };
 const contract = { id:'QA-HISTORY-01', contract:'QA-120/2569', title:'งานติดตั้งไฟฟ้าแสงสว่าง (ข้อมูลทดสอบ)', acceptanceDate:'2026-04-12',
  year:2569, funding:'DOH', workCode:'QA-290', actualCost:12345, note:'หมายเหตุทดสอบ',
- segments:[{ routeNumber:'42', controlSection:'0201', kmStart:'10+000', kmEnd:'11+000', direction:'LT' }] };
+ segments:[{ routeNumber:'42', controlSection:'0201', kmStart:'10+000', kmEnd:'11+000', direction:'LT' },{routeNumber:'42',controlSection:'0201',kmStart:'10+000',kmEnd:'12+000',direction:'LT+RT',workExtent:'coverage'}] };
 const workspace = applyWorkCodeCatalog(normalizeState({
  version: 1, revision: 0, projects: [], contractors: [], years: [2569], reports: [], settings: { roadSections: [asset], surfaceLedgers: { [highwayLedgerKey(asset.routeNumber, asset.controlSection)]: [
   { startKm: 11.5, endKm: 12, leftLanes: 8, rightLanes: 8, surface: 'OLD-ASSET-EXACT' },
@@ -66,7 +66,10 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(select.locator('option')).toHaveCount(1);
  await expect(select.locator('option')).toContainText('0042');
  await expect(select.locator('option').evaluate(o=>o.textContent?.replace(/\u00a0/g,' '))).resolves.toBe('ทล.0042  0201 ตอน ช่วงทะเบียนปัจจุบัน ระหว่าง กม.10+000 - กม.12+000');
- await expect(page.locator('.ah-contract-overlay')).toHaveCount(1);
+ await expect(page.locator('.ah-contract-overlay')).toHaveCount(3);
+ await expect(page.locator('.ah-contract-bar[data-coverage-only]')).toHaveCount(2);
+ await expect(page.locator('.ah-contract-bar[data-coverage-only]').first()).toHaveAttribute('fill','none');
+ await expect(page.locator('.ah-contract-overlay[aria-label*=ช่วงครอบคลุม]')).toHaveCount(2);
  const diagram = page.locator('.ah-diagram-card');
  await expect(page.locator('#roadnet-csv-trigger,#open-surface-ledger')).toHaveCount(0);
  await expect(diagram.getByText('สูงสุด 1 ช่อง', {exact:true})).toBeVisible();
@@ -130,7 +133,8 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  const title=row.locator('.ah-contract-title'),meta=row.locator('.ah-row-meta');
  await expect(title).toHaveText(contract.title);
  await expect(meta).toContainText('10+000');
- await expect(meta).toContainText('ซ้ายทาง');
+ await expect(meta).toContainText('ทั้งสองฝั่ง');
+ await expect(meta).toContainText('1 กม.');
  await expect(meta).toContainText('2569');
  await expect(row).toContainText('12,345');
  if(width<=640){

@@ -657,6 +657,16 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Add an internal stored generated distance_km to the existing right-of-way table (end minus start in kilometres, to three decimals); no form, CSV, grants, or legacy fields change. The table rewrites under a bounded lock, so apply through the reviewed migration after a backup.
 - Rollback: through a follow-up migration, drop only distance_km; the original kilometre endpoints remain and the value can be regenerated. Check row count and values before and after release.
 
+### 2026-12-13: Scope highway import, export and add controls to their active dataset
+- Keep the existing preview, export and add handlers; present those controls together in the route, control-section, pavement and right-of-way tabs. Keep the import review tab for existing links.
+- No database or CSV schema changed. Roll back the layout commit to restore the previous control placement.
+
+
+### 2026-12-13: Link new contract spans directly and mark coverage
+- New spans choose the current section ID and a separate work-side dropdown. Existing unlinked text remains editable without guessing its direction; remove the obsolete suggestion panel.
+- Store an explicit coverage marker, render dashed without implying continuous work, and exclude coverage-only ranges from actual distance. No schema or existing record rewrites; rollback the UI/read projection only.
+
+
 ### 2026-12-13: Gate weekly draft row actions behind Manage
 - Move draft row detail, edit and remove into the shared management column. Keep the desktop controls split and group both controls at the right on phones.
 - Reuse explicit confirmation, binding removal to the current draft ID and revision; do not remove paid rows or registry records. Revert this change to restore the prior UI; no schema changes.
