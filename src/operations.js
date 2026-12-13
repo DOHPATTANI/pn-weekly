@@ -2207,6 +2207,21 @@ async function commitRegistryBundleImport(){
   const useCloud=cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.upsertHighwayRouteCloud==='function'&&typeof cloud.upsertHighwaySectionCloud==='function';
   const existingRoutes=[...(highwayState.registryData?.routes||[])];
   const existingSections=[...(highwayState.registryData?.sections||[])];
+  if(imp.bundleCsvParsed&&!allowGeometry){
+   // Validate the whole CSV before upserting any route. Shared boundaries and exact updates are valid.
+   for(const sec of merged.sections){
+    const route=existingRoutes.find(r=>isSameNetworkRoute(r,{networkOwnerCode:'DOH',routeCode:String(sec.route_code||'')}));
+    if(!route?.id)continue;
+    const start=Number(sec.km_start_m),end=Number(sec.km_end_m);
+    const overlaps=existingSections.some(s=>{
+     if((s.isActive??s.is_active)===false||String(s.routeId??s.route_id)!==String(route.id)||
+        String(s.sectionCode??s.section_code)!==String(sec.section_code))return false;
+     const priorStart=Number(s.kmStartM??s.km_start_m),priorEnd=Number(s.kmEndM??s.km_end_m);
+     return priorStart<end&&start<priorEnd&&(priorStart!==start||priorEnd!==end);
+    });
+    if(overlaps)throw Error(`ช่วง กม. ของ ทล.${sec.route_code} ตอน ${sec.section_code} ทับข้อมูลเดิม จึงยังไม่ได้บันทึก`);
+   }
+  }
   const routeIdByKey=new Map();
   let routeSavedCount=0,sectionSavedCount=0;
   for(const rt of merged.routes){
