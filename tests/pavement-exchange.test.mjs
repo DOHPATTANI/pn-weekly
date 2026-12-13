@@ -19,11 +19,22 @@ test('pavement CSV round-trips geography, lanes and a multi-line note',()=>{
  assert.equal(row.amphoe_name,'หนองจิก');
  assert.equal(row.tambon_name,'บางเขา');
  assert.equal(row.note,'หนึ่ง, สอง\n"สาม"');
+ assert.equal(row.distance_km,'1.000');
  assert.equal(row.two_lane_distance_km,'1.500');
  assert.deepEqual(row.lane_details,[
   {lane:'L1',surface_type:'AC.',shoulder_type:'Conc.'},
   {lane:'R1',surface_type:'Conc.',shoulder_type:null}
  ]);
+});
+test('pavement CSV exports both visible distances as km to three decimals',()=>{
+ const row={route_code:'0042',section_code:'0201',km_start_m:69759,km_end_m:77300,lanes_left:1,lanes_right:1};
+ const csv=buildPavementExchangeCsv([row]);
+ const [parsed]=readPavementExchangeCsv(csv);
+ assert.equal(parsed.distance_km,'7.541');
+ assert.equal(parsed.two_lane_distance_km,'7.541');
+ assert.equal(parsed.length_m,undefined);
+ assert.equal(parsed.km_start,'69+759');
+ assert.equal(parsed.km_end,'77+300');
 });
 test('CSV rejects missing route identity, duplicate headers and malformed quotes',()=>{
  for(const input of ['km_start,km_end\n1+000,2+000','route_code,section_code,km_start,km_end,km_end\n42,201,1+000,2+000,2+000','route_code,section_code,km_start,km_end\n42,201,1+000,"2+000'])assert.throws(()=>readPavementExchangeCsv(input),/CSV/);

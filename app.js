@@ -2534,6 +2534,9 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   .filter(([,name])=>hasValue(name)).map(([prefix,name])=>esc(String(name).trim().startsWith(prefix)?String(name).trim():prefix+name));
  const pin='<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 10-8 10s-8-5-8-10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';
  const counts=[pnPavementLaneCount(get('lanes_left','lanesLeft')),pnPavementLaneCount(get('lanes_right','lanesRight'))];
+ const calculated=pnPavementDistances(get('km_start_m','kmStartM'),get('km_end_m','kmEndM'),...counts);
+ const reported=get('two_lane_distance_km','twoLaneDistanceKm');
+ const twoLane=calculated.twoLaneDistanceKm??(counts.includes(null)&&hasValue(reported)&&Number(reported)>0?reported:null);
  const byLane=new Map((Array.isArray(laneDetails)?laneDetails:[]).filter(l=>l&&/^[LR]([1-9]|1[0-6])$/.test(l.lane)).map(l=>[l.lane,l]));
  const laneKeys=counts.every(n=>n!==null)?pnPavementLaneKeys(...counts):[...byLane.keys()].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
  const surface=s=>{
@@ -2558,8 +2561,8 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   <section class="pn-pav-form-section pn-pav-detail-hero" aria-label="ช่วงกิโลเมตร">
    <div class="pn-pav-detail-chain"><div><span class="sub">ช่วงกิโลเมตร</span><br><strong>${esc(fmt(get('km_start_m','kmStartM')))} – ${esc(fmt(get('km_end_m','kmEndM')))}</strong></div></div>
    <div class="form-grid pn-pav-totals">
-    <div><span class="sub">ระยะทาง</span><br><strong>${esc(textValue(metric(length)))}</strong></div>
-    <div><span class="sub">ระยะทางเทียบ 2 ช่องจราจร</span><br><strong>${esc(textValue(metric(get('two_lane_distance_km','twoLaneDistanceKm'))))}</strong></div>
+    <div><span class="sub">ระยะทาง</span><br><strong data-pav-detail-distance>${esc(textValue(metric(calculated.distanceKm??length)))}</strong></div>
+    <div><span class="sub">ระยะทางเทียบ 2 ช่องจราจร</span><br><strong data-pav-detail-two-lane>${esc(textValue(metric(twoLane)))}</strong></div>
    </div>
   </section>
   ${location.length?`<section class="card pn-pav-form-section pn-pav-location" aria-label="พื้นที่">
@@ -2783,8 +2786,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="d47f0b9ae94b5777";
-const PN_OFFLINE_DIGESTS={"styles.css":"dd5c5f1c68dd280795939d1dadc15f6213ff127e3a743a164b11f475ba90d4d7","roadnet.js":"b885dc946f1caa37f5200d31f687e49c162724353b71b820fa1a6b1a5a74abf3","highway-page.js":"258412375f482d665c81caf7638b741c6ad88fbb402a2f499d6606eb4b7564f9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
+const PN_OFFLINE_ID="2b0f805270f6584c";
+const PN_OFFLINE_DIGESTS={"styles.css":"d2e30c47e689d05968715001ad06ea1aac453c62c9ffab206de8278a9667dcf7","roadnet.js":"aed0956e70499dc167d965aef86baea54d48d35d25210d3ffc3886a45d277cb7","highway-page.js":"258412375f482d665c81caf7638b741c6ad88fbb402a2f499d6606eb4b7564f9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
