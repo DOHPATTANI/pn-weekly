@@ -118,28 +118,6 @@ html body.highways-shell #modal .pn-weekly-detail-actions button.pn-weekly-close
  }
 }
 
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting{
- align-items:center!important;gap:8px!important;
-}
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting>[role="status"]{
- flex:1 0 100%!important;margin:0!important;
-}
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting>.select-all-label{
- box-sizing:border-box;min-block-size:32px;display:inline-flex!important;align-items:center!important;margin:0!important;
-}
-@media screen and (max-width:767px){
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting{
-  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%;min-width:0;
- }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting>[role="status"]{
-  grid-column:1/-1;
- }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .selection-toolbar[data-selection-for^="weekly:"].is-selecting>:is(label,button){
-  justify-content:center;white-space:normal;width:100%;min-width:0;
- }
-}
-
-
 /* Keep the compact card control reliably tappable on touch screens. */
 @media screen and (max-width:640px) and (pointer:coarse){
  html body.highways-shell #modal .contract-dossier table:is(.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]).mobile-records .row-details-button{

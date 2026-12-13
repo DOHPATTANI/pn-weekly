@@ -30,13 +30,17 @@ for(const mode of ['light','dark'])test('catalog actions use shared pictograms a
  }
  await expect(edit).toHaveAccessibleName('แก้ไข');
  await expect(remove).toHaveAccessibleName('ลบ');
+ await expect(edit).toHaveAttribute('data-pn-icon-action','edit');
+ await expect(remove).toHaveAttribute('data-pn-icon-action','delete');
+ await expect(remove).toHaveCSS('background-image',/linear-gradient/);
+ await expect(remove.locator('svg.pn-action-glyph')).toHaveAttribute('viewBox','0 0 24 24');
  await expect(remove).toHaveCSS('color','rgb(255, 255, 255)');
- await expect(remove).toHaveCSS('background-color','rgb(185, 28, 40)');
+ await expect(remove).toHaveCSS('background-color','rgb(215, 25, 32)');
  const dimensions=await Promise.all([edit,remove,transfer].map(async b=>{
   const box=await b.locator('svg').boundingBox();
   return [box?.width,box?.height];
  }));
- expect(dimensions).toEqual([[18,18],[18,18],[18,18]]);
+ expect(dimensions).toEqual([[20,20],[20,20],[18,18]]);
  for(const action of [add,edit,remove]){
   await action.click();
   const dialog=page.locator('dialog[open]').first();

@@ -152,6 +152,30 @@
 #pn-pav-step-3 .field { min-width:0; }
 #pn-pav-step-4 .form-grid { grid-template-columns:minmax(0,1fr); }
 #pn-pav-step-4 textarea { box-sizing:border-box; width:100%; }
+
+/* Compact labels on the shared sticky form rail; keep 16px inputs to avoid mobile Safari focus zoom. */
+@media(max-width:640px) {
+ #modal #pn-roadnet-pavement-form { min-inline-size:0; }
+ #modal #pn-roadnet-pavement-form .form-section-rail { gap:4px; padding-inline:2px; }
+ #modal #pn-roadnet-pavement-form .form-section-rail > .btn {
+  flex:1 0 auto; min-inline-size:44px; min-block-size:44px;
+  padding-inline:clamp(4px,1.7vw,9px); font-size:clamp(.75rem,3.3vw,.875rem)!important; line-height:1.25;
+ }
+ #modal #pn-roadnet-pavement-form [data-form-section] { scroll-margin-block-start:64px; }
+ #modal #pn-roadnet-pavement-form .pn-pav-form-section,
+ #modal #pn-roadnet-pavement-form .pn-pav-totals > div { padding:clamp(8px,2.6vw,12px); min-inline-size:0; }
+ #modal #pn-roadnet-pavement-form h3 { font-size:clamp(.88rem,3.7vw,1rem); line-height:1.35; }
+ #modal #pn-roadnet-pavement-form :is(.hint,.field,.pn-pav-totals .sub) {
+  font-size:clamp(.75rem,3.3vw,.875rem); line-height:1.45; overflow-wrap:anywhere;
+ }
+ #modal #pn-roadnet-pavement-form .form-grid { gap:clamp(6px,2.2vw,10px); }
+ #modal #pn-roadnet-pavement-form :is(input,select,textarea) { box-sizing:border-box; min-inline-size:0; max-inline-size:100%; }
+ #modal #pn-roadnet-pavement-form .actions { gap:6px; }
+ #modal #pn-roadnet-pavement-form .actions > .btn {
+  min-inline-size:44px; padding-inline:clamp(9px,3vw,15px); font-size:clamp(.82rem,3.6vw,.95rem)!important;
+ }
+}
+
 @media (max-width:480px) {
  #pn-pav-step-3 .form-grid { grid-template-columns:minmax(0,1fr); }
 }

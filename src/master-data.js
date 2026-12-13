@@ -1,11 +1,30 @@
 // ==================== 4. MASTER DATA UI ====================
 // This module receives UI and persistence callbacks; no separate database state.
-export const miniIcon=name=>{const p={next:'<path d="m9 6 6 6-6 6"/>',street:'<circle cx="12" cy="5" r="2"/><path d="M6 11l6-2 6 2m-6-2v5m0 0-4 6m4-6 4 6"/>',expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',open:'<path d="M7 17 17 7M7 7h10v10"/>',add:'<path d="M12 4v16M4 12h16"/>',edit:'<path d="m16 3 5 5M3 21l5-1L21 7l-5-5L3 15v6Z"/>',delete:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',transfer:'<path d="M4 7h15m-4-4 4 4-4 4m5 6H5m4-4-4 4 4 4"/>',archive:'<path d="M3 3h18v5H3zM5 8v13h14V8m-10 4h6"/>',import:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',export:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5"/>'};return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name]}</svg>`;};
+// Shared 24px action glyphs. Soft inset planes add depth without changing the silhouette.
+const ACTION_GLYPHS=Object.freeze({
+ next:'<path d="m9 6 6 6-6 6"/>',
+ street:'<circle cx="12" cy="5" r="2"/><path d="M6 11l6-2 6 2m-6-2v5m0 0-4 6m4-6 4 6"/>',
+ expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
+ map:'<path d="M3.4 6.4 9 3.6v14l-5.6 2.8zM15 6.4l5.6-2.8v14L15 20.4z" fill="currentColor" fill-opacity=".24" stroke="none"/><path d="m3.4 6.4 5.6-2.8 6 2.8 5.6-2.8v14L15 20.4l-6-2.8-5.6 2.8zM9 3.6v14m6-11.2v14"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/>',
+ eye:'<path d="M2.3 12Q6.1 6 12 6t9.7 6Q17.9 18 12 18t-9.7-6Z" fill="currentColor" fill-opacity=".13"/><circle cx="12" cy="12" r="3.35" fill="currentColor" fill-opacity=".28"/><circle cx="12" cy="12" r="1.35" fill="currentColor" stroke="none"/>',
+ open:'<path d="M7 17 17 7M7 7h10v10"/>',
+ add:'<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".13" stroke="none"/><path d="M12 5v14M5 12h14"/>',
+ edit:'<path d="m3.5 15.8 11-11 4.7 4.7-11 11-4.7.9z" fill="currentColor" fill-opacity=".22"/><path d="m14.5 4.8 1-1a2 2 0 0 1 2.8 0l1.9 1.9a2 2 0 0 1 0 2.8l-1 1m-6.2-3.2 4.7 4.7m-14.2 4.8 3.8 3.8"/>',
+ delete:'<path d="M5 6.5 6.1 20h11.8L19 6.5" fill="currentColor" fill-opacity=".2"/><path d="M3 6.5h18m-12-2h6m-5 5.5v6.5m4-6.5v6.5"/>',
+ transfer:'<path d="M4 7h15m-4-4 4 4-4 4m5 6H5m4-4-4 4 4 4"/>',
+ archive:'<path d="M3 3h18v5H3zM5 8v13h14V8m-10 4h6"/>',
+ import:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+ export:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',
+ select:'<rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor" fill-opacity=".13"/><path d="m8 12 3 3 5-6"/>',
+ confirm:'<path d="m4 12 5 5L20 6"/>',
+});
+export const miniIcon=name=>Object.hasOwn(ACTION_GLYPHS,name)?'<svg class="pn-action-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACTION_GLYPHS[name]+'</svg>':'';
 const ICON_ACTIONS=Object.freeze({map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"]});
-export function renderIconAction(action,attribute,value){
- const [icon,label]=ICON_ACTIONS[action];
+export function renderIconAction(action,attribute,value,options={}){
+ const [icon,defaultLabel]=ICON_ACTIONS[action];
+ const label=esc(options.label??defaultLabel),extra=options.className?' '+esc(options.className):'';
  const data=value===undefined?attribute:attribute+`="${esc(value)}"`;
- return `<button type="button" class="btn pn-icon-action" data-pn-icon-action="${action}" ${data} aria-label="${label}" title="${label}">${miniIcon(icon)}</button>`;
+ return `<button type="button" class="btn pn-icon-action${extra}" data-pn-icon-action="${action}" ${data} aria-label="${label}" title="${label}">${miniIcon(icon)}</button>`;
 }
 // The same pictograms and presentation for standalone management buttons.
 const CATALOG_ACTIONS=Object.freeze({
@@ -17,6 +36,7 @@ const CATALOG_ACTIONS=Object.freeze({
 function catalogManagementButton(action,esc,id,label){
  const [attribute,defaultLabel,icon,tone]=CATALOG_ACTIONS[action];
  const text=esc(label??defaultLabel);
+ if(action==='edit'||action==='delete')return renderIconAction(action,attribute,id,{label:label??defaultLabel,className:'icon-button pn-catalog-icon pn-catalog-tone-'+tone});
  const iconOnly=action!=='add';
  const data=attribute+(iconOnly?'="'+esc(id)+'"':'');
  return `<button type="button" class="${iconOnly?'icon-button pn-catalog-icon':'btn primary pn-catalog-action'} pn-catalog-tone-${tone}" ${data} aria-label="${text}" title="${text}">${miniIcon(icon)}${iconOnly?'':'<span>'+text+'</span>'}</button>`;
@@ -128,16 +148,12 @@ const SELECTION_TOOLBAR_ACTIONS=Object.freeze({
  mode:['จัดการ','select'],export:['ส่งออกที่เลือก','export'],review:['ยืนยันตรวจแล้ว','confirm'],
  delete:['ลบที่เลือก','delete'],edit:['แก้ไขรายการที่เลือก','edit'],confirm:['ยืนยันที่เลือก','confirm']
 });
-function managementActionIcon(icon){
- const shapes={eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',select:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
-  confirm:'<path d="m4 12 5 5L20 6"/>'};
- const shape=shapes[icon];
- return shape?`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`:miniIcon(icon);
-}
+
+const managementActionIcon=miniIcon;
 export function selectionToolbarMarkup(key,weeklyLocked=false){
  const button=name=>{
   const [label,icon]=SELECTION_TOOLBAR_ACTIONS[name];
-  return `<button type="button" class="btn pn-management-action${name==='delete'?' danger':''}" data-selection-${name}>${managementActionIcon(icon)}<span data-management-label>${label}</span></button>`;
+  return `<button type="button" class="btn pn-management-action${name==='delete'?' danger':''}" data-selection-${name}>${miniIcon(icon)}<span data-management-label>${label}</span></button>`;
  };
  const weekly=key.startsWith('weekly:');
  const manage=button('mode');
