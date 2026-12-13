@@ -73,7 +73,8 @@ for(const scenario of ['supported','unsupported','ambiguous','revision-conflict'
   const confirmation=modal.locator('[data-archive-delete-confirm]');
   await expect(confirmation).toBeVisible();
   await expect(confirmation).toContainText(projects[0].contract);
-  await expect(confirmation).toContainText('ลบถาวร');
+  await expect(confirmation).toHaveJSProperty('tagName','DIALOG');
+  await expect(confirmation).toContainText('ยืนยันลบ');
   await expect(confirmation.locator('[data-archive-delete-cancel]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(confirmation).toHaveCount(0);

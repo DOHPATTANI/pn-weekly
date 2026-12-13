@@ -6,7 +6,7 @@ import { verifiedArchiveRowDeletion, archiveRowDeletionAcknowledged } from '../a
 const source=await fs.readFile(new URL('../src/operations.js',import.meta.url),'utf8');
 const seam=source.slice(source.indexOf('let archiveRowDeleteProbe;'),source.indexOf('function rowDetailDialog('));
 const harness=new Function('globals',`
- const {cloud,navigator,cloudMode,view,selected,report,state,busy,pendingWrites,scopePending,editDrafts,outbox,ensureScope,render,requestAnimationFrame,$$,$,toast,document,miniIcon,esc,archiveDateRange,verifiedArchiveRowDeletion,archiveRowDeletionAcknowledged}=globals;
+ const {cloud,navigator,cloudMode,view,selected,report,state,busy,pendingWrites,scopePending,editDrafts,outbox,ensureScope,render,requestAnimationFrame,$$,$,toast,document,miniIcon,esc,archiveDateRange,askActionConfirmation,verifiedArchiveRowDeletion,archiveRowDeletionAcknowledged}=globals;
  ${seam}
  return bindArchiveRowDelete;
 `);
@@ -60,6 +60,7 @@ function fake(mode){
   },
   render:()=>round.rendered++,requestAnimationFrame:cb=>cb(),$$:sel=>sel.includes('tr[data-id]')?[c.neighbor]:[],$:()=>null,
   toast:(...x)=>errors.push(x),document,miniIcon:()=>'<svg/>',esc:String,archiveDateRange:(a,b)=>a+' – '+b,
+  askActionConfirmation:(_parent,opts)=>new Promise(resolve=>{round.options=opts;c.cancel.focus();round.confirm=()=>resolve(true);round.dismiss=()=>{opts.opener.focus();resolve(false);};}),
   verifiedArchiveRowDeletion,archiveRowDeletionAcknowledged
  });
  const row={nextElementSibling:{dataset:{id:'b'}}},mount=async id=>{
@@ -81,16 +82,15 @@ test('offline state does not advertise capability or attempt an archive write',a
 for(const mode of ['verified','network','ambiguous']){
  test('sealed archive deletion controller: '+mode,async()=>{
   const h=fake(mode);
-  const open=await h.mount('a');assert.match(open.innerHTML,/ลบออกจากรายงานนี้/);
-  open.onclick();
-  assert.match(h.selectors.get('section').innerHTML,/FROZEN-01/);
-  assert.match(h.selectors.get('section').innerHTML,/2026-11-24 – 2026-11-30/);
-  assert.ok(h.c.cancel.focused);h.handlers.get('cancel')({preventDefault(){},stopImmediatePropagation(){}});
+  const open=await h.mount('a');assert.equal(open.attrs.get('aria-label'),'ลบออกจากรายงานนี้');assert.equal(open.innerHTML,'<svg/>');
+  const cancelled=open.onclick();
+  assert.match(h.round.options.message,/FROZEN-01/);
+  assert.match(h.round.options.message,/2026-11-24 – 2026-11-30/);
+  assert.equal(h.round.options.confirmText,'ยืนยันลบ');assert.ok(h.c.cancel.focused);h.round.dismiss();await cancelled;
   assert.ok(open.focused);assert.deepEqual(h.calls,[]);
   await h.mount('b');assert.equal(h.round.reads,1);
-  open.onclick();
-  const first=h.c.submit.onclick(),secondClick=h.c.submit.onclick();
-  h.release();await Promise.all([first,secondClick]);
+  const first=open.onclick(),secondClick=open.onclick();
+  h.round.confirm();h.release();await Promise.all([first,secondClick]);
   assert.deepEqual(h.calls,[['ARCHIVED-1',{'$archive-row-delete-v1':{entryId:'a'}},42]]);
   assert.equal(h.round.scopeReads,1);
   assert.equal(Object.hasOwn(h.closed.entries,'a'),mode!=='verified');

@@ -623,3 +623,8 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Decision: Retain the archived edition and frozen membership. Expose the existing correction form directly from the archive and weekly page. Saving uses the existing one-report amendment with its expected revision; archived edits are online only and do not rejoin the current draft or change its membership.
 - Rejected: turning all archived records into open drafts, which would change membership/snapshot, week-creation and archive/export behavior. No database migration or historical data rewrite in this change.
 - Rollback: revert the frontend change. Existing archived reports, saved revisions, and original amendment path remain available.
+
+## 2026-12-13 — One UI surface palette and confirmation flow
+- The three PN Weekly themes and light/dark selection are owned by the existing theme system. Operational tables, frames, dialog text and confirmation use `src/ui-surfaces.css` and semantic tokens; action glyphs and the native confirmation helper are shared in `src/master-data.js`. New operational screens must reuse these sources instead of defining local theme colors or reimplementing edit/delete/close.
+- Keep report print/export and map/status/chart data colors independent. Only shared form UI changes; a confirmation never writes before the user finishes it. Online archive corrections and permanent row removal retain their existing data contracts.
+- Rollback: revert the UI-only commit; no SQL, schema or real data changes.

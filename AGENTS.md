@@ -553,3 +553,6 @@ npm run qa
 npm run qa:audit
 npm run verify-schema
 npm run build
+
+### Operational UI surfaces
+- New or edited operational dialogs, tables and frames use the shared theme tokens and surface rules in src/ui-surfaces.css. Reuse the shared icon actions and separate confirmation helper in src/master-data.js; do not introduce per-dialog palettes. Keep print/export and map/status/chart data colors independent.

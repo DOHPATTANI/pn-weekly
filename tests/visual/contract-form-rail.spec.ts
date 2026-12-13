@@ -87,3 +87,45 @@ for(const mode of ['light','dark'])for(const narrow of [false,true])test('contra
  }
  expect(mutations).toEqual([]);
 });
+
+for(const theme of ['emerald','ocean','slate'])for(const mode of ['light','dark'])test('shared registry palette and focus '+theme+' '+mode,async({page},info)=>{
+ test.skip(info.project.name!=='mobile-390'&&info.project.name!=='webkit-390','Palette matrix is exercised at the target mobile width');
+ await page.addInitScript(config=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify(config)),{theme,mode,fontSize:16,motion:false});
+ const writes:string[]=[];
+ await page.route('**/*',route=>{
+  const u=new URL(route.request().url()),name=u.pathname.split('/').at(-1)||'';
+  if(u.hostname==='127.0.0.1')return route.continue();
+  if(name==='pn2_load_screen')return route.fulfill({json:workspace});
+  if(name==='pn2_load_branding'||name==='pn2_record_activity')return route.fulfill({json:null});
+  if(name==='pn2_highway_list_registry')return route.fulfill({json:{routes:[],sections:[],audit:[]}});
+  if(name==='pn2_highway_list_segments')return route.fulfill({json:{segments:[]}});
+  if(name==='pn2_highway_list_import_batch')return route.fulfill({json:{batches:[]}});
+  if(route.request().method()==='POST')writes.push(name);
+  return route.abort();
+ });
+ await page.goto('/projects');
+ const view=page.locator('[data-registry-view]').first();
+ await view.click();
+ const main=page.locator('#modal[open]');
+ await main.locator('#detail-edit').click();
+ const form=main.locator('#contract-form');
+ await expect(form).toHaveAttribute('data-confirm-save','');
+ const hint=form.locator('.form-guide-banner .hint').first();
+ const colors=await hint.evaluate(e=>{const sample=document.createElement('span');sample.style.color='var(--pn-ui-hint)';e.append(sample);const expected=getComputedStyle(sample).color;sample.remove();return {actual:getComputedStyle(e).color,expected};});
+ expect(colors.actual).toBe(colors.expected);
+ await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+ await expect.poll(()=>main.evaluate(d=>d.contains(document.activeElement))).toBe(true);
+ await main.locator('[data-cancel-contract]').click();
+ await view.click();
+ await main.locator('#detail-delete').click();
+ const confirm=page.locator('dialog[data-confirm-action-popup="delete"][open]');
+ await expect(confirm.getByRole('button',{name:'ยกเลิก'})).toBeFocused();
+ await expect(confirm.getByRole('button',{name:'ยืนยันลบ'})).toBeVisible();
+ const painted=await confirm.evaluate(d=>{const s=document.createElement('span');s.style.backgroundColor='var(--pn-ui-surface)';d.append(s);const out={actual:getComputedStyle(d).backgroundColor,expected:getComputedStyle(s).backgroundColor};s.remove();return out;});
+ expect(painted.actual).toBe(painted.expected);
+ await expect(main.locator('#detail-delete')).toBeVisible();
+ await confirm.getByRole('button',{name:'ยกเลิก'}).click();
+ await expect(confirm).toHaveCount(0);
+ await expect(main.locator('#detail-delete')).toBeFocused();
+ expect(writes).toEqual([]);
+});

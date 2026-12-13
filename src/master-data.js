@@ -17,15 +17,37 @@ const ACTION_GLYPHS=Object.freeze({
  export:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',
  select:'<rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor" fill-opacity=".13"/><path d="m8 12 3 3 5-6"/>',
  confirm:'<path d="m4 12 5 5L20 6"/>',
+ close:'<path d="m6 6 12 12M18 6 6 18"/>',
 });
 export const miniIcon=name=>Object.hasOwn(ACTION_GLYPHS,name)?'<svg class="pn-action-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACTION_GLYPHS[name]+'</svg>':'';
-const ICON_ACTIONS=Object.freeze({map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"]});
+const ICON_ACTIONS=Object.freeze({map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"]});
 export function renderIconAction(action,attribute,value,options={}){
  const [icon,defaultLabel]=ICON_ACTIONS[action];
  const label=esc(options.label??defaultLabel),extra=options.className?' '+esc(options.className):'';
  const data=value===undefined?attribute:attribute+`="${esc(value)}"`;
  return `<button type="button" class="btn pn-icon-action${extra}" data-pn-icon-action="${action}" ${data} aria-label="${label}" title="${label}">${miniIcon(icon)}</button>`;
 }
+// Shared native confirmation for forms and details that must stay open on cancel.
+export function askActionConfirmation(parent,{kind='save',title,message,confirmText,danger=false,opener=document.activeElement}={}){
+ const popup=document.createElement('dialog');popup.className='pn-action-confirmation';popup.dataset.confirmActionPopup=kind;
+ if(kind==='archive-delete')popup.dataset.archiveDeleteConfirm='';
+ popup.setAttribute('aria-labelledby','pn-action-confirm-title');
+ const cancelAttr=kind==='archive-delete'?'data-archive-delete-cancel':'data-action-confirm-cancel';
+ const submitAttr=kind==='archive-delete'?'data-archive-delete-submit':'data-action-confirm-submit';
+ popup.innerHTML='<div class="dialog-head"><h2 id="pn-action-confirm-title">'+esc(title)+'</h2>'+renderIconAction('close','data-action-confirm-close',undefined,{label:'ปิดหน้าต่างยืนยัน'})+'</div><div class="dialog-body">'+message+'<div class="dialog-actions"><button type="button" class="btn" '+cancelAttr+'>ยกเลิก</button><button type="button" class="btn '+(danger?'danger':'primary')+'" '+submitAttr+'>'+esc(confirmText)+'</button></div></div>';
+ const cancel=popup.querySelector('['+cancelAttr+']'),submit=popup.querySelector('['+submitAttr+']');
+ return new Promise(resolve=>{
+  let done=false;
+  const finish=ok=>{if(done)return;done=true;parent?.removeEventListener('close',parentClosed);if(popup.open)popup.close();popup.remove();resolve(ok);if(!ok)requestAnimationFrame(()=>{if(parent?.open&&opener?.isConnected&&!opener.disabled)opener.focus({preventScroll:true});else if(parent?.open)parent.querySelector('[data-close]')?.focus({preventScroll:true});});};
+  const parentClosed=()=>finish(false);
+  popup.addEventListener('close',()=>finish(false),{once:true});
+  popup.addEventListener('cancel',event=>{event.preventDefault();event.stopImmediatePropagation();finish(false);});
+  popup.querySelector('[data-action-confirm-close]').onclick=()=>finish(false);cancel.onclick=()=>finish(false);submit.onclick=()=>finish(true);
+  parent?.addEventListener('close',parentClosed,{once:true});
+  try{(parent?.open?parent:document.body).append(popup);popup.showModal();cancel.focus({preventScroll:true});}catch{finish(false);}
+ });
+}
+
 // The same pictograms and presentation for standalone management buttons.
 const CATALOG_ACTIONS=Object.freeze({
  add:['data-catalog-add','เพิ่ม','add','primary'],
