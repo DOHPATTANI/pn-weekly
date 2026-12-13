@@ -10,7 +10,7 @@ export const createAssetHistoryPage = getBindings => ctx => {
 
  const data = historyPayload;
  const assetList = mergedAssetCatalog ? mergedAssetCatalog() : (data?.assets || []);
- const activeAsset = assetList.find(a => a.routeNumber === historyRoute && a.controlSection === historyControl) || data?.asset || assetList[0] || null;
+ const activeAsset = assetList.find(a => a.routeNumber === historyRoute && a.controlSection === historyControl) || assetList[0] || null;
  const hwContext = (activeAsset && typeof selectAssetHighwayContext === 'function')
   ? selectAssetHighwayContext(activeAsset, highwayState?.registryData || {})
   : null;

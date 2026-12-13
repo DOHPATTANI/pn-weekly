@@ -260,9 +260,40 @@ function p301WorkbookPackage(sheets,config={}){const extraFonts=config.acquisiti
 export const assetRouteKey=(route,control)=>JSON.stringify([String(route??'').normalize('NFKC').trim(),String(control??'').normalize('NFKC').trim()]);
 export function kmMetres(value){const text=String(value??'').trim(),m=text.match(/^(\d+)\+(\d{1,3}(?:\.\d+)?)$/),number=m&&Number(m[2])<1000?Number(m[1])*1000+Number(m[2]):/^\d+(?:\.\d+)?$/.test(text)?Number(text)*1000:NaN;return Number.isFinite(number)?number:null;}
 export function assetRouteDistance(segments){const spans=segments.map(x=>[kmMetres(x.kmStart),kmMetres(x.kmEnd)]);if(!spans.length||spans.some(x=>x.some(v=>v===null)))return null;const sorted=spans.map(([a,b])=>[Math.min(a,b),Math.max(a,b)]).sort((a,b)=>a[0]-b[0]);let total=0,start=sorted[0][0],end=sorted[0][1];for(const [a,b]of sorted.slice(1)){if(a<=end)end=Math.max(end,b);else{total+=end-start;start=a;end=b;}}return +(total+end-start).toFixed(3)/1000;}
-export function assetHistoryRows(s,{routeNumber,controlSection,year=null,funding=null}){
- const key=assetRouteKey(routeNumber,controlSection),rows=[];
- for(const r of s.contractRegistry||[]){if(year&&Number(r.year)!==Number(year)||funding&&(r.funding||'DOH')!==funding)continue;const all=(r.segments||[]).filter(x=>String(x.routeNumber||'').trim()&&String(x.controlSection||'').trim()),matches=all.filter(x=>assetRouteKey(x.routeNumber,x.controlSection)===key);if(!matches.length)continue;const unique=[...new Map(matches.map(x=>[JSON.stringify([x.routeNumber,x.controlSection,x.kmStart,x.kmEnd,x.direction]),x])).values()],locationCount=new Set(all.map(x=>assetRouteKey(x.routeNumber,x.controlSection))).size,ambiguous=locationCount>1||all.length!==(r.segments||[]).length,quantity=!ambiguous&&r.quantity!==''&&r.quantity!=null?Number(r.quantity):null,amount=r.actualCost!==''&&r.actualCost!=null&&Number.isFinite(Number(r.actualCost))?Number(r.actualCost):null;
+// History displays current registry names but reads original contract keys.
+export function currentAssetHistoryCatalog(sections, contractAssets, sectionNameKey) {
+ const raw = value => String(value ?? '').normalize('NFKC').trim();
+ const component = value => raw(value).replace(/^0+(?=\d+$)/, '');
+ const key = row => {
+  const code = component(row?.controlSection), name = sectionNameKey(row?.sectionName);
+  return code && name ? assetRouteKey(code, name) : '';
+ };
+ const candidates = new Map();
+ for (const section of sections) {
+  const k = key(section);
+  if (k) candidates.set(k, [...(candidates.get(k) || []), section]);
+ }
+ const linked = new Map();
+ for (const asset of contractAssets) {
+  const matches = candidates.get(key(asset)) || [];
+  if (!raw(asset.routeNumber) || !(asset.contractCount > 0)) continue;
+  const exact = matches.filter(section => component(section.routeNumber) === component(asset.routeNumber));
+  const chosen = exact.length === 1 ? exact[0] : matches.length === 1 ? matches[0] : null;
+  if (!chosen) continue;
+  const id = assetRouteKey(chosen.routeNumber, chosen.controlSection);
+  const entry = linked.get(id) || { ...chosen, aliases: [] };
+  const alias = { routeNumber: raw(asset.routeNumber), controlSection: raw(asset.controlSection) };
+  if (!entry.aliases.some(x => assetRouteKey(x.routeNumber, x.controlSection) === assetRouteKey(alias.routeNumber, alias.controlSection))) entry.aliases.push(alias);
+  linked.set(id,entry);
+ }
+ return [...linked.values()].sort((a,b)=>a.routeNumber.localeCompare(b.routeNumber,'th',{numeric:true})||a.controlSection.localeCompare(b.controlSection,'th',{numeric:true}));
+}
+export function assetHistoryRows(s,{routeNumber,controlSection,year=null,funding=null,aliases=null}){
+ const keyOf = x => assetRouteKey(x.routeNumber,x.controlSection);
+ const keys = new Set((aliases || [{routeNumber,controlSection}]).map(keyOf));
+ const locationKey = x => keys.has(keyOf(x)) ? assetRouteKey(routeNumber,controlSection) : keyOf(x);
+ const rows=[];
+ for(const r of s.contractRegistry||[]){if(year&&Number(r.year)!==Number(year)||funding&&(r.funding||'DOH')!==funding)continue;const all=(r.segments||[]).filter(x=>String(x.routeNumber||'').trim()&&String(x.controlSection||'').trim()),matches=all.filter(x=>keys.has(keyOf(x)));if(!matches.length)continue;const unique=[...new Map(matches.map(x=>[JSON.stringify([locationKey(x),x.kmStart,x.kmEnd,x.direction]),x])).values()],locationCount=new Set(all.map(locationKey)).size,ambiguous=locationCount>1||all.length!==(r.segments||[]).length,quantity=!ambiguous&&r.quantity!==''&&r.quantity!=null?Number(r.quantity):null,amount=r.actualCost!==''&&r.actualCost!=null&&Number.isFinite(Number(r.actualCost))?Number(r.actualCost):null;
   rows.push({id:r.id,contract:r.contract,title:r.title,workCode:r.workCode||'',year:r.year,funding:r.funding||'DOH',date:r.acceptanceDate||'',signedAt:r.signedAt||'',amount,quantity:Number.isFinite(quantity)?quantity:null,unit:r.unit||'',contractQuantity:r.quantity??null,contractUnit:r.unit||'',segments:unique,distanceKm:assetRouteDistance(unique),locationCount,amountIsContractTotal:ambiguous,note:[r.note||'',ambiguous?'ยอดเงินและปริมาณเป็นยอดรวมสัญญา ครอบคลุมหลายสายทางหรือตอนควบคุมที่ยังระบุไม่ครบ ยังไม่ได้แยกเฉพาะทรัพย์สินนี้':'',!r.acceptanceDate?'ยังไม่มีวันตรวจรับงาน':'',r.deletedAt?'เก็บประวัติจากสัญญาที่นำออกจากทะเบียนปัจจุบัน':''].filter(Boolean).join(' · ')});
  }
  return rows.sort((a,b)=>Number(a.year)-Number(b.year)||String(a.date||a.signedAt||'').localeCompare(String(b.date||b.signedAt||b.year))||String(a.contract).localeCompare(String(b.contract),'th',{numeric:true})).map((r,i)=>({...r,ordinal:i+1}));

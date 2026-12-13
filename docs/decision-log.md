@@ -644,3 +644,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Derive the read-only detail distance from the same station and lane inputs used by the editor. Keep a previously reported equivalent only when lane counts are incomplete; do not invent missing data.
 - Export `distance_km` and `two_lane_distance_km` to three decimals; leave station units and database values unchanged. The modern importer continues to accept older files with `length_m` and does not use either display distance as input for a write.
 - Bind pavement-detail card colors to the shared palette. Rollback: revert the frontend commit; no migration or production data mutation is involved.
+
+### 2026-12-13: Canonical control sections in asset history
+- Match control-section code and canonical section name first; use the road code to disambiguate. Use the current registry label and retain original contract keys as read-only aliases. Do not merge ambiguous section codes, rename contract data, or modify Supabase.
+- Rollback: revert this history selector and read orchestration change; no data migration to undo.
