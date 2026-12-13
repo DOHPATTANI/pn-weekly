@@ -440,15 +440,16 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  const routes=state.registryData?.routes??[];
  const activeTab=selectedDataset??(state.tab==='row'?'row':'pavement');
  const startSection=String(selectedSegment?.sectionId ?? (activeTab==='row'?state.rowFilters:state.pavementFilters)?.sectionId ?? '');
+ const rowEdit=activeTab==='row'&&Boolean(selectedSegment?.id)&&sections.some(s=>String(s.id)===startSection);
  const sectionChoices=sections.map(s=>{
   const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
   return '<option value="'+esc(s.id)+'">ทล.'+esc(r?.routeCode??r?.route_code??'')+' ตอน '+esc(s.sectionCode??s.section_code)+' · '+esc(s.sectionName??s.section_name)+'</option>';
  }).join('');
- modal('กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
- <fieldset class="pn-manual-card"><legend>เลือกช่วงทาง</legend><div class="form-grid">
-  <label class="field">ชุดข้อมูล<select name="dataset"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
-  <label class="field">ตอนควบคุม<select name="sectionId"><option value="">เลือกตอนควบคุม</option>${sectionChoices}</select></label>
-  <label class="field">ช่วงทาง<select name="segmentId"><option value="">เลือกช่วงทาง</option></select></label>
+ modal(rowEdit?'แก้ไขบัญชีเขตทาง':'กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
+ <fieldset class="pn-manual-card"><legend>${rowEdit?'ตอนควบคุม':'เลือกช่วงทาง'}</legend><div class="${rowEdit?'pn-manual-single':'form-grid'}">
+  <label class="field" ${rowEdit?'hidden':''}>ชุดข้อมูล<select name="dataset"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
+  <label class="field">${rowEdit?'ช่วงที่อ้างอิง':'ตอนควบคุม'}<select name="sectionId" ${rowEdit?'disabled':''}><option value="">เลือกตอนควบคุม</option>${sectionChoices}</select></label>
+  <label class="field" ${rowEdit?'hidden':''}>ช่วงทาง<select name="segmentId"><option value="">เลือกช่วงทาง</option></select></label>
  </div></fieldset>
  <p class="hint">เว้นช่องว่างเพื่อคงค่าเดิม ตรวจค่าก่อนยืนยันบันทึก</p>
  <p role="status" data-manual-status></p>
@@ -518,9 +519,9 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   }
  }
  function setBusy(value){
-  busy=value;els.dataset.disabled=value;els.sectionId.disabled=value;
+  busy=value;els.dataset.disabled=value||rowEdit;els.sectionId.disabled=value||rowEdit;
   if(value)els.segmentId.disabled=true;
-  else els.segmentId.disabled=!els.sectionId.value||els.segmentId.options.length<2;
+  else els.segmentId.disabled=rowEdit||!els.sectionId.value||els.segmentId.options.length<2;
   fields.querySelectorAll('[data-manual-field]').forEach(el=>{el.disabled=value;});
  }
  function show(state){

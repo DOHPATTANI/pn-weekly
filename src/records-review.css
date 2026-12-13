@@ -208,3 +208,5 @@ input[data-pn-calendar-anchor]{display:none!important}
 #modal #pn-manual-form .pn-manual-card .field {min-inline-size:0;margin:0;}
 #modal #pn-manual-form .pn-manual-widths {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
 #modal #pn-manual-form > .actions {justify-content:flex-end;margin-block-start:12px;}
+
+#modal #pn-manual-form [hidden] {display:none;}

@@ -2817,8 +2817,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="879622493b114a32";
-const PN_OFFLINE_DIGESTS={"styles.css":"7fb28f237c39e1081573ce6f2ece26c704ecc21deb0859e450b1b625d2047424","roadnet.js":"aed0956e70499dc167d965aef86baea54d48d35d25210d3ffc3886a45d277cb7","highway-page.js":"258412375f482d665c81caf7638b741c6ad88fbb402a2f499d6606eb4b7564f9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"84369c09a6cb8b91a3cb77ee4ca62e6039f57f6d8e177755519d27362b75887e","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
+const PN_OFFLINE_ID="66f05475b84f3b3e";
+const PN_OFFLINE_DIGESTS={"styles.css":"2e6d5060a7ed38fb7c5bf38307399add7810ff26aa0518c2d171267f02cba401","roadnet.js":"aed0956e70499dc167d965aef86baea54d48d35d25210d3ffc3886a45d277cb7","highway-page.js":"258412375f482d665c81caf7638b741c6ad88fbb402a2f499d6606eb4b7564f9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"84369c09a6cb8b91a3cb77ee4ca62e6039f57f6d8e177755519d27362b75887e","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -3349,15 +3349,16 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  const routes=state.registryData?.routes??[];
  const activeTab=selectedDataset??(state.tab==='row'?'row':'pavement');
  const startSection=String(selectedSegment?.sectionId ?? (activeTab==='row'?state.rowFilters:state.pavementFilters)?.sectionId ?? '');
+ const rowEdit=activeTab==='row'&&Boolean(selectedSegment?.id)&&sections.some(s=>String(s.id)===startSection);
  const sectionChoices=sections.map(s=>{
   const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
   return '<option value="'+esc(s.id)+'">ทล.'+esc(r?.routeCode??r?.route_code??'')+' ตอน '+esc(s.sectionCode??s.section_code)+' · '+esc(s.sectionName??s.section_name)+'</option>';
  }).join('');
- modal('กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
- <fieldset class="pn-manual-card"><legend>เลือกช่วงทาง</legend><div class="form-grid">
-  <label class="field">ชุดข้อมูล<select name="dataset"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
-  <label class="field">ตอนควบคุม<select name="sectionId"><option value="">เลือกตอนควบคุม</option>${sectionChoices}</select></label>
-  <label class="field">ช่วงทาง<select name="segmentId"><option value="">เลือกช่วงทาง</option></select></label>
+ modal(rowEdit?'แก้ไขบัญชีเขตทาง':'กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
+ <fieldset class="pn-manual-card"><legend>${rowEdit?'ตอนควบคุม':'เลือกช่วงทาง'}</legend><div class="${rowEdit?'pn-manual-single':'form-grid'}">
+  <label class="field" ${rowEdit?'hidden':''}>ชุดข้อมูล<select name="dataset"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
+  <label class="field">${rowEdit?'ช่วงที่อ้างอิง':'ตอนควบคุม'}<select name="sectionId" ${rowEdit?'disabled':''}><option value="">เลือกตอนควบคุม</option>${sectionChoices}</select></label>
+  <label class="field" ${rowEdit?'hidden':''}>ช่วงทาง<select name="segmentId"><option value="">เลือกช่วงทาง</option></select></label>
  </div></fieldset>
  <p class="hint">เว้นช่องว่างเพื่อคงค่าเดิม ตรวจค่าก่อนยืนยันบันทึก</p>
  <p role="status" data-manual-status></p>
@@ -3427,9 +3428,9 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   }
  }
  function setBusy(value){
-  busy=value;els.dataset.disabled=value;els.sectionId.disabled=value;
+  busy=value;els.dataset.disabled=value||rowEdit;els.sectionId.disabled=value||rowEdit;
   if(value)els.segmentId.disabled=true;
-  else els.segmentId.disabled=!els.sectionId.value||els.segmentId.options.length<2;
+  else els.segmentId.disabled=rowEdit||!els.sectionId.value||els.segmentId.options.length<2;
   fields.querySelectorAll('[data-manual-field]').forEach(el=>{el.disabled=value;});
  }
  function show(state){
