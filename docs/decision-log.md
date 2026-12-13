@@ -634,3 +634,8 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - A single invalid row must not make other verified changes unusable. Retain all conflict details, but permit a scoped partial import only after the operator explicitly opts in after preview. Skip both sides of duplicate identities, not merely the later row. Reject if the allowed rows or conflict set changed on recheck.
 - Reuse the existing staging/commit flow. No schema or profile changes; no write on preview and no success without a positive database receipt. After saving, return to the selected section and reload the table; a reload failure must not suggest repeating a successful write.
 - Alternative rejected: automatically ignore conflicts or accept the first duplicate. Rollback: revert the UI/source commit; verified existing ledger records remain intact.
+
+### 2026-12-14 — Align retired fixed table and popup colors with shared theme roles
+
+- Replace legacy literal colors for ordinary dialog/table areas with the shared surface, ink, elevated and border roles. Desktop column headings use centered alignment and thin separators, without restyling printed output.
+- Chose direct source migration rather than painting every screen with hard-coded overrides. Only presentation changes are in this commit; management behavior is separate. Rollback: revert the CSS and regenerate bundles.
