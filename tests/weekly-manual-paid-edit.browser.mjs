@@ -138,9 +138,10 @@ try{
    await save.click();await review.waitFor();
    await form.locator('[name=plan]').fill('97');
    await review.waitFor({state:'hidden'});
-   if(!locked)await form.locator('[name=note]').fill('บันทึกทดสอบผ่านการยืนยันเฉพาะรายการ');
+   if(oldDrafts)await form.locator('[name=note]').fill(initial.report.entries['QA-PAID'].note);
+   else if(!locked)await form.locator('[name=note]').fill('บันทึกทดสอบผ่านการยืนยันเฉพาะรายการ');
    else assert.equal(await form.locator('[name=note]').getAttribute('readonly'),'');
-   await form.locator('[name=paymentDate]').evaluate(input=>{
+   if(!oldDrafts)await form.locator('[name=paymentDate]').evaluate(input=>{
     if(input._flatpickr)input._flatpickr.setDate('2026-10-10',true,'Y-m-d');
     else{input.value='2026-10-10';input.dispatchEvent(new Event('change',{bubbles:true}));}
    });
@@ -154,8 +155,9 @@ try{
    assert.equal(saves[0].expected_revision,initial.revision);
    const stored=await query('pn2_load_report_detail',['QA-REPORT']);
    assert.equal(stored.report.entries['QA-PAID'].plan,97);
-   assert.equal(stored.report.entries['QA-PAID'].paymentDate,'2026-10-10');
-   if(!locked)assert.match(stored.report.entries['QA-PAID'].note,/บันทึกทดสอบผ่านการยืนยันเฉพาะรายการ/);
+   assert.equal(stored.report.entries['QA-PAID'].paymentDate,oldDrafts?initial.report.entries['QA-PAID'].paymentDate:'2026-10-10');
+   if(oldDrafts)assert.equal(stored.report.entries['QA-PAID'].note,initial.report.entries['QA-PAID'].note);
+   else if(!locked)assert.match(stored.report.entries['QA-PAID'].note,/บันทึกทดสอบผ่านการยืนยันเฉพาะรายการ/);
    else assert.match(stored.report.entries['QA-PAID'].note,/10 ตุลาคม 2569/);
    assert.equal(stored.report.entries['QA-PAID'].payment,'เบิกจ่ายแล้ว');
    assert.equal(stored.report.entries['QA-PAID'].actual,100);

@@ -21,7 +21,8 @@ const workspace={...seed,reports:[previous,current],loadedScope:{reportId:curren
 test.use({serviceWorkers:'block'});
 test('paid proof removes only verified work from active queue and keeps show-all, history totals, and repair',async({page}, info)=>{
  test.skip(info.project.name!=='mobile-390'&&info.project.name!=='desktop-reference');
- let gate=false,receipt:'stale'|'fresh'='stale';const requests:string[]=[],disallowed:string[]=[];
+ let gate=false,receipt:'stale'|'fresh'|'missing'='stale';let finishRefresh:()=>void=()=>{};let holdRefresh=false;
+ const requests:string[]=[],disallowed:string[]=[];
  await page.route('**/*',async route=>{
   const q=route.request(),url=new URL(q.url());
   if(['127.0.0.1','localhost'].includes(url.hostname)){
@@ -38,6 +39,8 @@ test('paid proof removes only verified work from active queue and keeps show-all
   if(rpc==='pn2_load_screen'){
    if(q.headers()['x-client-info']==='pn-weekly/paid-saved-v2'){
     requests.push('saved-proof');
+    if(holdRefresh){holdRefresh=false;await new Promise<void>(resolve=>{finishRefresh=resolve;});}
+    if(receipt==='missing')return route.fulfill({json:{}});
     return route.fulfill({json:{paidCarryVerification:{reportId:current.id,funding:'DOH',year:2569,revision:receipt==='fresh'?7:6,ids:proofs}}});
    }
    if(query.requested_report===previous.id)return route.fulfill({json:{...workspace,loadedScope:{...workspace.loadedScope,reportId:previous.id}}});
@@ -83,11 +86,38 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await expect(dialog).not.toContainText('QA-PAID-BEFORE');
  await expect(dialog.locator('[data-archive-fix="QA-NEEDS-DATE"]')).toBeVisible();
  await dialog.locator('[data-archive-back]').click();
+ // The same open screen must restore previously hidden rows when proof vanishes.
+ receipt='missing';
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(row('QA-PAID-NOW')).toHaveCount(1);
+ await expect(row('QA-PAID-BEFORE')).toHaveCount(1);
+ await expect(toggle).toBeHidden();
+ expect(JSON.parse((await table.getAttribute('data-selection-ids'))||'[]').sort()).toEqual([...projectIds].sort());
  // Existing locked history is not filtered by the active queue.
  await page.locator('#report-select').selectOption(previous.id);
  await expect(table.locator('tr[data-id="QA-PAID-BEFORE"]')).toHaveCount(1);
  await expect(table.locator('tr[data-id="QA-PAID-NOW"]')).toHaveCount(1);
  await expect(table.locator('tr[data-id="QA-UNPAID"]')).toHaveCount(1);
+ await expect(toggle).toBeHidden();
+
+ // A proof refresh already in flight must not discard an unsaved edit made while waiting.
+ receipt='fresh';
+ await page.locator('#report-select').selectOption(current.id);
+ await expect(currentLabel).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(toggle).toBeVisible();
+ await expect(row('QA-PAID-NOW')).toHaveCount(0);
+ const requestCount=requests.length;
+ holdRefresh=true;receipt='missing';
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect.poll(()=>requests.length).toBeGreaterThan(requestCount);
+ const note=row('QA-UNPAID').locator('[data-entry="note"]');
+ await note.evaluate((input:HTMLInputElement)=>{input.focus();input.value='Synthetic pending draft';input.dispatchEvent(new Event('input',{bubbles:true}));});
+ finishRefresh();
+ await expect(row('QA-PAID-NOW')).toHaveCount(1);
+ await expect(row('QA-PAID-BEFORE')).toHaveCount(1);
+ await expect(note).toHaveValue('Synthetic pending draft');
+ await expect(note).toBeFocused();
  await expect(toggle).toBeHidden();
  expect(disallowed).toEqual([]);
 });

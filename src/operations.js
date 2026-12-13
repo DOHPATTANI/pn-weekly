@@ -2948,6 +2948,12 @@ function weeklyLifecycleAction(id,entry){
 function projectTable(rows,weekly=false,dash=false){const paid=weekly?activePaidCarryIds():noPaidCarry,showAll=weekly&&weeklyPaidShowAllReport===selected;const counts={all:rows.length,ongoing:rows.filter(x=>!complete(x.e)).length,deliver:rows.filter(x=>statusKey(x.e)==='deliver').length,pay:rows.filter(x=>statusKey(x.e)==='pay').length,paid:rows.filter(x=>x.e.payment==='เบิกจ่ายแล้ว').length};const filtered=sortTableRecords(weeklyUpdateQueueRows(reportRowsMatching(rows),paid,showAll).slice().sort(weekly&&weeklySort.key?(a,b)=>Number(complete(a.e))-Number(complete(b.e))||Number(a.e.payment==='เบิกจ่ายแล้ว')-Number(b.e.payment==='เบิกจ่ายแล้ว')||compareData(a,b,weeklySort.key,weeklySort.dir):sortRows),weekly?'weekly-inline':'projects',x=>[x.p.contract,x.p.title,effectiveEnd(x.p),x.e.actual,statusKey(x.e)]);const size=tableSize(weekly?'weekly':'projects');const max=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,max);const slice=filtered.slice((page-1)*size,page*size);return `<div class="card table-card"><div class="table-top"><div><h2>${weekly?'บันทึกผลงานประจำสัปดาห์':'ทะเบียนโครงการ'}</h2></div>${weekly?`<span class="review-count">ยืนยันแล้ว ${rows.filter(x=>x.e.confirmed).length}/${rows.length}</span>`:`<button class="text-link" data-view="projects">ดูทะเบียนทั้งหมด ↗</button>`}</div>${weekly?`<div class="filters"><input id="search" class="search" type="search" aria-label="ค้นหาชื่องาน เลขสัญญา หรือผู้รับจ้าง" placeholder="ค้นหาชื่องาน เลขสัญญา หรือผู้รับจ้าง" value="${esc(query)}"><button type="button" class="btn pill-toggle ${filterUnconfirmed?'active':''}" data-filter-unconfirmed="true" title="แสดงเฉพาะรายการที่ยังไม่ได้ยืนยัน">⚠ ยังไม่ยืนยัน (${rows.filter(x=>!x.e.confirmed).length})</button><select id="weekly-status" aria-label="กรองบัญชีงบประมาณ"><option value="">ทุกบัญชีงบประมาณ</option>${[...new Set(rows.map(x=>state.contractRegistry.find(r=>r.projectId===x.p.id)?.budgetAccount||'ยังไม่ระบุ'))].sort((a,b)=>a.localeCompare(b,'th')).map(v=>`<option value="${esc(v)}" ${budgetFilter===v?'selected':''}>${esc(v)}</option>`).join('')}</select><select id="category-filter"><option value="">ทุกประเภทงาน</option>${state.workTypes.filter(c=>!c.deletedAt).map(c=>`<option value="${c.id}" ${category===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><span class="sub" style="margin-left:auto">${filtered.length} รายการ</span></div>`:`<div class="table-toolbar-row"><div class="tabs">${[['all','ทั้งหมด'],['ongoing','กำลังดำเนินการ'],['deliver','รอส่งมอบงาน'],['pay','รอเบิกจ่าย'],['paid','เบิกจ่ายแล้ว']].map(([v,t])=>`<button data-filter="${v}" class="${filter===v?'active':''}">${t}<b>${counts[v]}</b></button>`).join('')}</div><div class="filters"><input id="search" class="search" placeholder="ค้นหาชื่องาน เลขสัญญา หรือผู้รับจ้าง" value="${esc(query)}"><select id="category-filter"><option value="">ทุกประเภทงาน</option>${state.workTypes.filter(c=>!c.deletedAt).map(c=>`<option value="${c.id}" ${category===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><span class="sub" style="margin-left:auto">${filtered.length} รายการ</span></div></div>`}<div class="table-scroll"><table class="${weekly?'weekly-table':''}" data-table-owner="${weekly?'weekly':'projects'}" data-column-values="${esc(JSON.stringify(filtered.map(({p,e})=>weekly?[p.contract,[[p.title,weeklyExpired(p,e,report().reference||report().end)?'หมดอายุสัญญา':''].filter(Boolean).join(' '),p.contractor].join('\n'),p.supervisor,e.plan,e.weekly,e.actual,e.note,e.payment,e.confirmed]:[p.contract,p.title,fmt(p.end),e.actual,e.payment])))}" data-selection-key="weekly:${selected}" data-selection-ids="${esc(JSON.stringify(filtered.map(x=>x.p.id)))}"><thead><tr>${weekly?sortHead('เลขสัญญา','p.contract','weekly',weeklySort)+sortHead('งาน / ผู้รับจ้าง','p.title','weekly',weeklySort)+sortHead('ผู้ควบคุมงาน','p.supervisor','weekly',weeklySort):'<th>สัญญา / รหัส</th><th>โครงการ / ผู้รับจ้าง</th>'}${weekly?[['แผนสะสม %','e.plan'],['ผลงานสัปดาห์ %','e.weekly'],['ผลงานสะสม %','e.actual'],['หมายเหตุ','e.note'],['การเบิกจ่าย','e.payment']].map(([l,k])=>sortHead(l,k,'weekly',weeklySort)).join(''):'<th>ระยะเวลาสัญญา</th><th>ความก้าวหน้า</th><th>สถานะ</th><th>จัดการ</th>'}</tr></thead><tbody>${slice.map(({p,e})=>`<tr class="${statusKey(e)==='paid'?'paid':statusKey(e)==='deliver'?'waiting-delivery':statusKey(e)==='pay'?'waiting-payment':''}" data-id="${p.id}"><td>${weekly?'<span class="pn-weekly-contract-id">':''}<button type="button" class="code contract-link" data-linked-contract="${p.id}" title="เปิดรายละเอียดสัญญา">${esc(p.contract)}</button>${weekly?`${weeklyExpired(p,e,report().reference||report().end)?'<span class="pill warn pn-weekly-contract-expired">หมดอายุสัญญา</span>':''}${report().locked?'':weeklyLifecycleBadge(e)}${report().locked?'':`<span class="pill" data-paid-carry-row="${esc(p.id)}" title="ยืนยันการเบิกจ่ายในรายงานก่อนหน้าแล้ว" hidden>ไม่ต้องยืนยันซ้ำ</span>`}</span>`:''}</td><td><div class="weekly-name-line">${weekly?`<span class="name inline-report-text" tabindex="0" data-inline-name="${p.id}" data-name-kind="title" title="ดับเบิลคลิกเพื่อแก้ชื่องานในรายงาน">${esc(p.title)}</span>`:`<div class="contract-title-progress"><button class="name contract-open" data-edit="${p.id}" title="ดูข้อมูลสัญญา">${esc(p.title)}</button><div class="inline-contract-progress" aria-label="ผลงานสะสมล่าสุด ${Number(e.actual||0).toFixed(2)} เปอร์เซ็นต์"><span style="width:${Math.max(0,Math.min(100,Number(e.actual)||0))}%"></span><small>ผลงานล่าสุด ${Number(e.actual||0).toFixed(2)}%</small></div></div>`}${!weekly&&weeklyExpired(p,e,report().reference||report().end)?'<span class="pill warn">หมดอายุสัญญา</span>':''}</div><div class="sub">${weekly?`${renderWeeklyPersonPrefix('contractor','ผู้รับจ้าง')}<span class="inline-report-text" tabindex="0" data-inline-name="${p.id}" data-name-kind="contractor" title="ดับเบิลคลิกเพื่อแก้ชื่อผู้รับจ้างในรายงาน">${esc(p.contractor)}</span>`:esc(p.contractor)}</div></td>${weekly?`<td>${renderWeeklyPersonPrefix('supervisor','ผู้ควบคุมงาน')}<span class="inline-report-text" tabindex="0" data-inline-name="${p.id}" data-name-kind="supervisor" title="ดับเบิลคลิกเพื่อแก้ชื่อผู้ควบคุมงานในรายงาน">${esc(p.supervisor||'ยังไม่ระบุ')}</span></td>`:''}${weekly?['plan','weekly','actual'].map(k=>`<td><input aria-label="${({plan:'แผนสะสม %',weekly:'ผลงานสัปดาห์ %',actual:'ผลงานสะสม %'})[k]} ${esc(p.contract)}" data-entry="${k}" class="weekly-input" type="number" min="0" max="100" step="0.01" value="${e[k]}" readonly data-inline-entry title="ดับเบิลคลิกเพื่อแก้ไข"></td>`).join('')+`<td><input aria-label="หมายเหตุ ${esc(p.contract)}" data-entry="note" class="weekly-note" value="${esc(e.note)}" readonly data-inline-entry title="ดับเบิลคลิกเพื่อแก้ไข"></td><td>${report().locked?`<select aria-label="การเบิกจ่าย ${esc(p.contract)}" data-entry="payment" class="weekly-select" ${report().locked?'disabled':''}>${['รอส่งมอบงาน','รอเบิกจ่าย','เบิกจ่ายแล้ว'].map(s=>`<option ${s===e.payment?'selected':''}>${s}</option>`).join('')}</select><button type="button" class="btn icon-action weekly-dates-action" data-contract-dates="${p.id}" aria-label="บันทึกวันที่ส่งมอบ ตรวจรับ และเบิกจ่าย" title="บันทึกวันที่ส่งมอบ ตรวจรับ และเบิกจ่าย"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 2.5 2.5L16 13"/></svg><span class="weekly-dates-label">วันที่ส่งมอบ–เบิกจ่าย</span></button>`:weeklyLifecycleAction(p.id,e)}</td>`:`<td>${fmt(p.end)}<div class="sub">${effectiveDays(p)} วัน · ดำเนินการ ${report().reference?elapsed(p,e,report().reference):'ไม่ระบุ'} วัน</div></td><td><div class="progress"><div class="track"><span style="width:${e.actual}%"></span></div>${Number(e.actual).toFixed(2)}%</div><div class="sub">แผน ${Number(e.plan).toFixed(2)}%</div></td><td><span class="pill ${complete(e)?'':expired(p)?'red':'warn'}">${complete(e)?'แล้วเสร็จ':'อยู่ระหว่างดำเนินการ'}</span><div class="sub">${e.payment}</div></td><td><button class="edit" data-edit="${p.id}">รายละเอียด ↗</button></td>`}</tr>`).join('')||'<tr><td colspan="9" class="empty">ไม่พบโครงการในเงื่อนไขที่เลือก</td></tr>'}</tbody></table></div><div class="table-foot"><span>แสดง ${filtered.length?((page-1)*size+1):0}–${Math.min(page*size,filtered.length)} จาก ${filtered.length} รายการ</span><div class="actions"><button data-page="${page-1}" ${page<=1?'disabled':''}>←</button><span>หน้า ${page} / ${max}</span><button data-page="${page+1}" ${page>=max?'disabled':''}>→</button></div></div></div>`;}
 let weeklyPaidCarry,weeklyPaidShowAllReport;
 const noPaidCarry=new Set();
+let renderedWeeklyPaidIds=noPaidCarry;
+/**
+ * Build a proof key only for a hydrated, clean, online weekly workspace.
+ * @param {object} [s] Active workspace and revision.
+ * @returns {{r: object, scope: {reportId:string,funding:string,year:number,revision:number}, key:string}|null} Exact scope or no eligible context.
+ */
 function weeklyPaidCarryContext(s=state){
  // No additional proof request before the matching server capability is released.
  if(typeof document==='undefined'||!document.querySelector('meta[name="pn-weekly-paid-carry"][content="enabled"]'))return null;
@@ -2956,9 +2962,18 @@ function weeklyPaidCarryContext(s=state){
  if(!r||r.locked||r.imported||r._unloaded||scope?.reportId!==r.id||scope?.funding!==funding||scope?.year!==year||!Number.isSafeInteger(s.revision)||!Object.values(r.entries||{}).some(e=>weeklyPaidCarryCandidate(e,r.end)))return null;
  return {r,scope:{reportId:r.id,funding,year,revision:s.revision},key:JSON.stringify([r.id,funding,year,s.revision])};
 }
+/**
+ * Read verified paid ids without mutating state or using a receipt from a different scope.
+ * @param {object} [s] Active workspace.
+ * @returns {Set<string>} Verified ids or an empty set when the receipt is unavailable.
+ */
 function activePaidCarryIds(s=state){
  const ctx=weeklyPaidCarryContext(s);return ctx&&weeklyPaidCarry?.key===ctx.key?weeklyVerifiedPaidCarryIds(weeklyPaidCarry.response,ctx.scope,ctx.r):noPaidCarry;
 }
+/**
+ * Update proof labels and inline controls after a weekly table is rendered.
+ * @returns {void} Does not change entries or write to storage.
+ */
 function paintWeeklyPaidCarry(){
  const notice=$('#app [data-paid-carry-count]');if(view!=='weekly'||!notice)return;
  const ids=activePaidCarryIds(),r=report(),entries=Object.entries(r.entries||{}),exempt=entries.filter(([id,e])=>ids.has(id)&&!e.confirmed).length,pending=entries.filter(([id,e])=>!e.confirmed&&!ids.has(id)).length;
@@ -2975,20 +2990,34 @@ function paintWeeklyPaidCarry(){
  $$('#app [data-paid-carry-row]').forEach(b=>{b.hidden=!ids.has(b.dataset.paidCarryRow);});
  const unconfirmed=$('#app [data-filter-unconfirmed]');if(unconfirmed){const count=activeRows().filter(row=>!row.e.confirmed&&!ids.has(row.p.id)).length;unconfirmed.textContent='⚠ ยังไม่ยืนยัน ('+count+')';unconfirmed.hidden=!filterUnconfirmed&&count===0;}
 }
+/**
+ * Rebuild the active queue when the verified ids differ from what the table used.
+ * @returns {void} Preserves pending form edits through the normal render/restore flow.
+ */
+function reconcileWeeklyPaidQueue(){
+ if(view!=='weekly')return;
+ const ids=activePaidCarryIds();
+ if(ids.size!==renderedWeeklyPaidIds.size||[...ids].some(id=>!renderedWeeklyPaidIds.has(id)))render();
+ else paintWeeklyPaidCarry();
+}
+/**
+ * Refresh the scoped proof receipt, using no exemptions for failed or invalid responses.
+ * @param {{force?:boolean,paint?:boolean}} [options] Force a fresh request when idle; optionally reconcile the displayed queue.
+ * @returns {Promise<Set<string>>} Ids still verified for the current scope.
+ */
 async function refreshWeeklyPaidCarry({force=false,paint=false}={}){
- const ctx=weeklyPaidCarryContext();if(!ctx){if(paint)paintWeeklyPaidCarry();return noPaidCarry;}
+ const ctx=weeklyPaidCarryContext();if(!ctx){if(paint)reconcileWeeklyPaidQueue();return noPaidCarry;}
  let job=weeklyPaidCarry;
  if(job?.key!==ctx.key||force&&!job.promise){
   job={key:ctx.key,response:null,promise:null};weeklyPaidCarry=job;
   job.promise=cloud.loadPaidCarryProofCloud(ctx.scope).then(response=>{job.response=response;},()=>{}).finally(()=>{job.promise=null;});
  }
- if(paint)paintWeeklyPaidCarry();
  await job.promise;
- if(paint&&weeklyPaidCarry===job){paintWeeklyPaidCarry();if(activePaidCarryIds().size&&job.paintedQueue!==true){job.paintedQueue=true;render();}}
+ if(paint&&weeklyPaidCarry===job)reconcileWeeklyPaidQueue();
  return activePaidCarryIds();
 }
 if(typeof window!=='undefined'){
- window.addEventListener('offline',()=>{if(view==='weekly'&&weeklyPaidCarry?.paintedQueue&&!editDrafts.size)render();else paintWeeklyPaidCarry();});
+ window.addEventListener('offline',reconcileWeeklyPaidQueue);
  window.addEventListener('online',()=>{void refreshWeeklyPaidCarry({force:true,paint:true});});
  document.addEventListener('input',e=>{if(view==='weekly'&&e.target.matches?.('#app [data-entry]'))paintWeeklyPaidCarry();});
 }
@@ -3233,7 +3262,7 @@ function compactOperationalLayout(){
 }
 let lastNormalizedState,navigatingPopstate=false,routeInitialized=false;
 function getPageContext(){return {sharedContractFilters,sharedFilterSection,sharedRegistryRows,reportRowsMatching,state,year,funding,selected,filter,query,category,budgetFilter,dashboardRoute,dashboardSupervisor,dashboardStage,dashboardPendingQuery,dashboardPendingMode,p301Filter,p301Query,p301StatusLabel,historyPayload,historyLoading,historyError,historyYear,historyFunding,historyRoute,historyControl,historySide,historyZoom,historyShowSegments,historyShowAllKm,historyQuery,historyRows,mergedAssetCatalog,highwayState,uiMode:resolveUiMode(),archiveQuery,importHistoryPage,historyPageData,auditQuery,auditFilter,qualityMode,cloudMode,cloud,outbox,catalogManager,getPage:()=>page,setPage:v=>{page=v;},getArchivePage:()=>archivePage,setArchivePage:v=>{archivePage=v;},getQualityPage:()=>qualityPage,setQualityPage:v=>{qualityPage=v;},header,periodBar,activeRows,latestScopeReport,report,weeklyArchiveStatus,weeklySummary,projectTable,registryVisibleRecords,registrySummary,registryTable,fileOperationsMenu,importResultCard,renderReferenceDashboardTools,renderDashboardVisualPanels,renderReferenceDashboardTable,archiveFilters,themeSettingsCard,field,selectField,miniIcon,missingPaymentDates,advancedFilterMatch,tableSize,weekLabel,archiveDateRange};}
-function render(){const currentMenu=$('#app .operational-more');if(currentMenu)operationalMenuState.set($('#app').dataset.screen,currentMenu.open);document.querySelector('.topbar .page-primary-actions')?.remove();const focused=document.activeElement?.matches('[data-entry]')?{id:document.activeElement.closest('tr').dataset.id,key:document.activeElement.dataset.entry}:null;activeRowsCache=undefined;if(lastNormalizedState!==state){normalizeState(state);lastNormalizedState=state;}try{localStorage.setItem('pn-weekly-filters',JSON.stringify({year,funding}));}catch{}applyUiTheme();applyBrand();const sidebarConnection=$('#sidebar-connection-state');if(sidebarConnection)sidebarConnection.textContent=(cloudMode?'เชื่อมต่อฐานข้อมูลแล้ว':'ข้อมูลบนอุปกรณ์')+(outbox.length?' · รอส่ง '+outbox.length+' รายการ':'');if(!state.years.includes(year))year=state.years[0];if(report().id==='EMPTY'||(!report().year&&!reportMatchesScope(state,report(),year,funding))||(report().year&&report().year!==year)||((report().funding||'DOH')!==funding))selected=state.reports.find(r=>reportMatchesScope(state,r,year,funding))?.id;if(view==='dashboard'){const latest=latestScopeReport();if(latest)selected=latest.id;}const r=report();$('#app').dataset.screen=view;if(!navigatingPopstate){syncBrowserRoute(view,{replace:!routeInitialized});routeInitialized=true;}document.title=names[view]+' · '+state.settings.systemName;$('#crumb').textContent=names[view];$('#pending-count').textContent=activeRows().filter(x=>!complete(x.e)).length;if($('#storage-status'))$('#storage-status').textContent='';$('#mode-tag').textContent='';$$('[data-view]').forEach(b=>{const active=b.dataset.view===view;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('#app').innerHTML=(registrySyncFailure?'<div class="notice" role="alert">'+esc(registrySyncFailure)+'</div>':'')+(storageWarning?'<div class="notice" role="alert">บันทึกสำรองบนอุปกรณ์ไม่ได้ ข้อมูลชั่วคราวอาจหายเมื่อปิดหน้า '+(cloudMode?'ข้อมูลที่ส่งสำเร็จยังอยู่บนฐานข้อมูล':'กรุณาสำรอง JSON ก่อนปิดหน้า')+'</div>':'')+`<button class="sync-status" id="sync-status" type="button" aria-live="polite">สถานะการส่งข้อมูล</button>`+(view==='highways'?highways():PN_PAGES[view](getPageContext()));$('#sync-status').onclick=outboxDialog;arrangeWeeklyControls();arrangeOperationalControls();mountGlobalScope();bind();bindP301();bindAssetHistory();bindInlineReportNames();bindInlineEntries();bindClearSearches();bindCatalogScroll();arrangeNextControls();mountSelections();mountTablePresentation();mountRegistryColumns();mountOperationalDock();mountAdvancedFilters();compactOperationalLayout();bindHighways();const qualityBadge=$('#quality-alert-count');if(qualityBadge){const count=qualityIssues(state,year,funding).filter(x=>!state.settings.qualityReviews?.[qualityReviewKey(x)]).length;qualityBadge.textContent=count;qualityBadge.hidden=!count;}bindListSearches();restoreEdits();if(view==='weekly'){paintWeeklyPaidCarry();requestAnimationFrame(()=>{void refreshWeeklyPaidCarry({paint:true});});}if(!workCatalogSyncing&&!workCatalogFailure&&state.settings.workCodeCatalog?.version!==DOH_WORK_CATALOG.version)void synchronizeWorkCatalog();if(focused){const input=$$('[data-entry]').find(x=>x.closest('tr').dataset.id===focused.id&&x.dataset.entry===focused.key);input?.focus({preventScroll:true});}}
+function render(){const currentMenu=$('#app .operational-more');if(currentMenu)operationalMenuState.set($('#app').dataset.screen,currentMenu.open);document.querySelector('.topbar .page-primary-actions')?.remove();const focused=document.activeElement?.matches('[data-entry]')?{id:document.activeElement.closest('tr').dataset.id,key:document.activeElement.dataset.entry}:null;activeRowsCache=undefined;if(lastNormalizedState!==state){normalizeState(state);lastNormalizedState=state;}try{localStorage.setItem('pn-weekly-filters',JSON.stringify({year,funding}));}catch{}applyUiTheme();applyBrand();const sidebarConnection=$('#sidebar-connection-state');if(sidebarConnection)sidebarConnection.textContent=(cloudMode?'เชื่อมต่อฐานข้อมูลแล้ว':'ข้อมูลบนอุปกรณ์')+(outbox.length?' · รอส่ง '+outbox.length+' รายการ':'');if(!state.years.includes(year))year=state.years[0];if(report().id==='EMPTY'||(!report().year&&!reportMatchesScope(state,report(),year,funding))||(report().year&&report().year!==year)||((report().funding||'DOH')!==funding))selected=state.reports.find(r=>reportMatchesScope(state,r,year,funding))?.id;if(view==='dashboard'){const latest=latestScopeReport();if(latest)selected=latest.id;}const r=report();$('#app').dataset.screen=view;if(!navigatingPopstate){syncBrowserRoute(view,{replace:!routeInitialized});routeInitialized=true;}document.title=names[view]+' · '+state.settings.systemName;$('#crumb').textContent=names[view];$('#pending-count').textContent=activeRows().filter(x=>!complete(x.e)).length;if($('#storage-status'))$('#storage-status').textContent='';$('#mode-tag').textContent='';$$('[data-view]').forEach(b=>{const active=b.dataset.view===view;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('#app').innerHTML=(registrySyncFailure?'<div class="notice" role="alert">'+esc(registrySyncFailure)+'</div>':'')+(storageWarning?'<div class="notice" role="alert">บันทึกสำรองบนอุปกรณ์ไม่ได้ ข้อมูลชั่วคราวอาจหายเมื่อปิดหน้า '+(cloudMode?'ข้อมูลที่ส่งสำเร็จยังอยู่บนฐานข้อมูล':'กรุณาสำรอง JSON ก่อนปิดหน้า')+'</div>':'')+`<button class="sync-status" id="sync-status" type="button" aria-live="polite">สถานะการส่งข้อมูล</button>`+(view==='highways'?highways():PN_PAGES[view](getPageContext()));$('#sync-status').onclick=outboxDialog;arrangeWeeklyControls();arrangeOperationalControls();mountGlobalScope();bind();bindP301();bindAssetHistory();bindInlineReportNames();bindInlineEntries();bindClearSearches();bindCatalogScroll();arrangeNextControls();mountSelections();mountTablePresentation();mountRegistryColumns();mountOperationalDock();mountAdvancedFilters();compactOperationalLayout();bindHighways();const qualityBadge=$('#quality-alert-count');if(qualityBadge){const count=qualityIssues(state,year,funding).filter(x=>!state.settings.qualityReviews?.[qualityReviewKey(x)]).length;qualityBadge.textContent=count;qualityBadge.hidden=!count;}bindListSearches();restoreEdits();if(view==='weekly'){renderedWeeklyPaidIds=activePaidCarryIds();paintWeeklyPaidCarry();requestAnimationFrame(()=>{void refreshWeeklyPaidCarry({paint:true});});}if(!workCatalogSyncing&&!workCatalogFailure&&state.settings.workCodeCatalog?.version!==DOH_WORK_CATALOG.version)void synchronizeWorkCatalog();if(focused){const input=$$('[data-entry]').find(x=>x.closest('tr').dataset.id===focused.id&&x.dataset.entry===focused.key);input?.focus({preventScroll:true});}}
 function confirmAction(title,message,fn){modal(title,`<p class="sub">${esc(message)}</p><form>${buttons(title.includes('ลบ')?'ยืนยันลบ':'ยืนยัน')}</form>`,fn);}
 function editWeek(){const r=report();modal('แก้ไขช่วงสัปดาห์รายงาน',`<form><div class="form-grid">${field('วันเริ่มรอบ (อังคาร)','start',r.start,'date','required')}${field('วันสิ้นสุด (จันทร์)','end',r.end,'date','required')}</div><p class="hint">แก้ได้เฉพาะฉบับร่างล่าสุด เปอร์เซ็นต์สะสมคงเดิมและตรวจยืนยันใหม่</p>${buttons('บันทึกช่วงวันที่')}</form>`,f=>mutate('แก้ไขสัปดาห์รายงาน',s=>changeDraftWeek(s,r.id,{start:f.get('start'),end:f.get('end')})));$('#modal [name=start]').oninput=e=>{if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value))$('#modal [name=end]').value=addDays(e.target.value,6);};}
 function cancelWeek(){const r=report();if(r.locked)return toast('ยกเลิกได้เฉพาะฉบับร่าง รายงานที่ปิดแล้วเก็บประวัติไว้',true);confirmAction('ยืนยันยกเลิกสัปดาห์รายงาน','ลบฉบับร่างนี้และผลงานที่กรอกในสัปดาห์นี้ รายงานเดิมอื่นๆคงอยู่',async()=>{await mutate('ยกเลิกสัปดาห์รายงาน',s=>{if(s.reports.some(x=>x.id!==r.id&&x.end&&x.end>r.end&&x.year===r.year&&(x.funding||'DOH')===funding))throw Error('มีสัปดาห์ถัดไปแล้ว ยกเลิกได้เฉพาะฉบับร่างล่าสุด');s.reports=s.reports.filter(x=>x.id!==r.id);if(!s.reports.length)s.reports.push(clone(BOOTSTRAP.reports[0]));});selected=state.reports.find(x=>x.end)?.id;render();});}
@@ -3454,16 +3483,39 @@ const WEEKLY_AMEND_KEYS=['plan','weekly','actual','note','payment','paymentDate'
 const PAID_OPEN_EDIT_KEYS=['plan','note','paymentDate','deliveryDate','acceptanceDate'];
 const PAID_AMEND_FIELD_LABELS={plan:'แผนงานสะสม (%)',weekly:'ผลงานรายสัปดาห์ (%)',actual:'ผลงานสะสม (%)',note:'หมายเหตุ',payment:'สถานะเบิกจ่าย',paymentDate:'วันที่เบิกจ่าย',deliveryDate:'วันที่ส่งมอบงาน',acceptanceDate:'วันที่ตรวจรับงาน'};
 const amendmentValue=(key,value)=>['plan','weekly','actual'].includes(key)?Number(value??0):String(value??'');
+/**
+ * Keep settled rows out of inline editing; the dedicated correction form remains available.
+ * @param {object|null} report Report owning the entry.
+ * @param {object|null} entry Saved entry with progress and lifecycle dates.
+ * @returns {boolean} True for a paid entry with valid delivery, acceptance, and payment dates.
+ */
 function weeklyInlinePaidLocked(report,entry){
  return !!report&&!!entry&&openWeeklyLifecycle(entry).stage==='paid'&&!needsArchivePaymentDateRepair(entry)
   && isValidISODate(entry.deliveryDate)&&isValidISODate(entry.acceptanceDate)&&entry.deliveryDate<=entry.acceptanceDate;
 }
+/**
+ * Bind the current table buttons to the dedicated form, without changing records.
+ * @returns {void}
+ */
 function bindPaidEditButtons(){$$('[data-amend-entry]').forEach(button=>button.onclick=()=>amendDialog(button.dataset.amendEntry));}
+/**
+ * Check whether the submitted fields would change a settled entry after note normalization.
+ * @param {object} entry Saved entry.
+ * @param {object} patch Candidate changed fields.
+ * @returns {boolean} True if at least one submitted field would change.
+ */
 function effectivePaidAmendment(entry,patch){
  const next={...entry,...patch};
  if(next.payment==='เบิกจ่ายแล้ว'&&next.paymentDate)next.note=paymentNote(next);
  return Object.keys(patch).some(key=>amendmentValue(key,next[key])!==amendmentValue(key,entry[key]));
 }
+/**
+ * Prepare a per-entry preview and a guard against saving after the source changes.
+ * @param {{id: string, locked?: boolean}} report Owning report.
+ * @param {string} pid Project id to show and guard.
+ * @param {object} entry Entry as it existed when the form opened.
+ * @returns {{markup: string, bind: (form: HTMLFormElement) => void, accept: (patch: object, currentEntry?: object) => boolean, assertUnchanged: () => void}} Render markup, bind once, then call accept on submit. The first distinct patch shows its preview and returns false; a second identical submit may proceed. Run assertUnchanged again before persistence.
+ */
 function createPaidEditConfirmation(report,pid,entry){
  if(!weeklyInlinePaidLocked(report,entry))return {markup:'',bind(){},assertUnchanged(){},accept:()=>true};
  const fingerprint=item=>JSON.stringify(WEEKLY_AMEND_KEYS.map(key=>amendmentValue(key,item?.[key])));
@@ -3504,6 +3556,15 @@ function createPaidEditConfirmation(report,pid,entry){
   }
  };
 }
+/**
+ * Validate and apply one settled-entry correction to the mutation draft.
+ * @param {object} workspace Mutation draft; applicable contract dates are synchronized here.
+ * @param {object} report Open report in that draft.
+ * @param {string} pid Entry to update.
+ * @param {object} patch Allowed correction fields only.
+ * @returns {void} Mutates only the addressed entry and applicable contract date fields.
+ * @throws {Error} If the entry is no longer eligible, a field is unsupported, or dates fail validation.
+ */
 function persistOpenPaidCorrection(workspace,report,pid,patch){
  const entry=report?.entries?.[pid];
  if(report?.locked||!weeklyInlinePaidLocked(report,entry)||Object.keys(patch).some(k=>!PAID_OPEN_EDIT_KEYS.includes(k)))
@@ -3516,6 +3577,11 @@ function persistOpenPaidCorrection(workspace,report,pid,patch){
  Object.assign(entry,next);
  if(synced.length)syncContractDates(workspace,pid,entry,synced);
 }
+/**
+ * Open the amendment form, keeping a settled-entry correction bound to its reviewed project.
+ * @param {string} [pid] Project to amend; defaults to the first active row.
+ * @returns {void} Renders the form; cancellation and unconfirmed changes make no writes.
+ */
 function amendDialog(pid){
  const r=report(),rows=activeRows();
  if(!rows.length)return toast('ไม่มีรายการให้แก้ไข',true);
@@ -3557,15 +3623,16 @@ function amendDialog(pid){
      review.assertUnchanged();
      persistOpenPaidCorrection(workspace,workspace.reports.find(item=>item.id===r.id),pid,patch);
     },undefined,undefined,{reportId:r.id,id:pid});
-    activeRowsCache=undefined;render();
    }else await saveAmendment(r.id,{[pid]:patch},{beforeSave:review.assertUnchanged});
    if(paid){
-    for(const key of Object.keys(patch)){
-     const id=r.id+'|'+pid+'|'+key,d=editDrafts.get(id);
-     if(d&&d===loadedDrafts.get(key))editDrafts.delete(id);
+    // Accepted form values supersede its captured drafts, even fields restored to the saved value.
+    for(const [key,draft] of loadedDrafts){
+     const id=r.id+'|'+pid+'|'+key;
+     if(editDrafts.get(id)===draft)editDrafts.delete(id);
     }
     persistEdits();updateSaveStatus();
    }
+   if(openPaid){activeRowsCache=undefined;render();}
   });
  const form=$('#amend-form');
  review.bind(form);
