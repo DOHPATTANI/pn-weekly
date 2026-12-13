@@ -43,4 +43,6 @@
 2. ใช้ [pn-source-locator](../.agents/skills/pn-source-locator/SKILL.md) กับ View Key และคำค้นจริง หรืออ่านเฉพาะช่วงบรรทัดที่ต้องแก้ (ไม่โหลดไฟล์ที่ไม่เกี่ยวข้องหรือข้อมูลพิมพ์ราชการเดิม)
 3. หลังแก้ `src/*` รัน `node tools.mjs source` แล้วรัน targeted test ก่อนจบด้วย `npm test && npm run qa:audit && npm run qa && npm run build`
 
+Locked weekly reports: passive page load must not backfill an archived snapshot from the current registry. Weekly Preview renders the saved report even if newer contracts exist; existing explicit amendments and editable-report linking are unchanged. Regression: node --test tests/report-link-timeline.test.mjs and node tests/locked-report-auto-link.browser.mjs (sealed fixture; set PN_CRUD_ENGINE=webkit for WebKit).
+
 Shared contract filter scope (overview, weekly, contract register): `src/contract-filters.js`, `src/dashboard-selectors.js`, `src/contract-filters.css`. Tests: `node tests/contract-filters.test.mjs` and `npm run qa:audit`. No SQL migrations.
