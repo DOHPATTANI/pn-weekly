@@ -42,8 +42,22 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   return intercepted.fulfill({status:403,json:{message:'Only fixture reads are allowed'}});
  });
  await page.goto('/highways');
+ for(const [kind,add] of [['routes','add-route'],['sections','add-section']]){
+  await page.locator('[data-hw-tab="'+kind+'"]').click();
+  const bar=page.locator('.hw-ledger-csv-toolbar');
+  await expect(bar.locator('[data-hw-go-import="registry_bundle"]')).toHaveText('นำเข้า CSV');
+  await expect(bar.locator('[data-hw-export="registry-csv"]')).toBeEnabled();
+  await expect(page.locator('[data-hw-action="'+add+'"]')).toHaveCount(1);
+  await expect(bar.locator('[data-hw-action="'+add+'"]')).toBeVisible();
+  await bar.locator('[data-hw-go-import="registry_bundle"]').click();
+  await expect(page.locator('[data-hw-tab="import"]')).toHaveAttribute('aria-selected','true');
+ }
  for (const [kind,name] of [['pavement','บัญชีผิวทาง.csv'],['row','เขตทาง.csv']]) {
   await page.locator('[data-hw-tab="'+kind+'"]').click();
+  const bar=page.locator('.hw-ledger-csv-toolbar');
+  const importBtn=bar.locator(kind==='pavement'?'[data-hw-import-csv]':'[data-hw-go-import="row_csv"]');
+  await expect(importBtn).toHaveText('นำเข้า CSV');
+  await expect(bar.locator(kind==='pavement'?'[data-hw-add-pavement-entry]':'[data-hw-add-row-entry]')).toBeVisible();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
   await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();
