@@ -4,13 +4,18 @@ export async function writeOfflineBundle(state,outbox,expectedOutbox){const db=a
 export function deltaBase(s,delta){const base={settings:{}};for(const [key,d]of Object.entries(delta.collections||{})){const ids=new Set([...(d.remove||[]),...(d.upsert||[]).map(x=>x.id)]);base[key]=(s[key]||[]).filter(x=>ids.has(x.id)).map(clone);}for(const key of Object.keys(delta.values||{}))base[key]=key==='settings'?Object.fromEntries(Object.keys(delta.values.settings).map(k=>[k,s.settings?.[k]])):(s[key]===undefined?undefined:clone(s[key]));return base;}
 
 export function jsonImportPayload(payload){const {importHistory,importHistoryDeferred,importHistoryCached,loadedScope,...active}=payload;return active;}
-/** Share only pending reads. Each consumer owns a separate response object. */
+/** Coalesce pending reads whose loader produces a fresh response value. */
 export function createReadCoalescer(){
  const pending=new Map();
  return async(key,load)=>{
   let job=pending.get(key);
-  if(!job){job=Promise.resolve().then(load);pending.set(key,job);}
-  try{return structuredClone(await job);}finally{if(pending.get(key)===job)pending.delete(key);}
+  if(job)job.shared=true;
+  else{job={result:Promise.resolve().then(load),shared:false};pending.set(key,job);}
+  try{
+   const value=await job.result;
+   // A single reader can own the parsed response; shared readers each need a copy.
+   return job.shared?structuredClone(value):value;
+  }finally{if(pending.get(key)===job)pending.delete(key);}
  };
 }
 /** Reuse a complete immutable report only after the server confirms its revision. */

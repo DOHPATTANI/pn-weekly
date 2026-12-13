@@ -107,8 +107,10 @@ test('coalesced reads isolate responses, retry failures, and never cache complet
  const read=App.createReadCoalescer();let calls=0,resolve;
  const load=()=>{calls++;return new Promise(r=>resolve=r);};
  const a=read('scope-A',load),b=read('scope-A',load);await Promise.resolve();assert.equal(calls,1);
- resolve({rows:[{id:'A'}]});const [x,y]=await Promise.all([a,b]);x.rows[0].id='changed';assert.equal(y.rows[0].id,'A');
- await read('scope-A',async()=>{calls++;return {};});assert.equal(calls,2);
+ const fromLoader={rows:[{id:'A'}]};resolve(fromLoader);const [x,y]=await Promise.all([a,b]);x.rows[0].id='changed';assert.equal(y.rows[0].id,'A');assert.equal(fromLoader.rows[0].id,'A');
+ assert.notEqual(x,fromLoader);assert.notEqual(y,fromLoader);
+ const single={rows:[{id:'second'}]};
+ assert.equal(await read('scope-A',async()=>{calls++;return single;}),single);assert.equal(calls,2);
  await assert.rejects(read('scope-B',async()=>{throw Error('offline');}),/offline/);
  assert.equal(await read('scope-B',async()=>42),42);
  assert.deepEqual(await Promise.all([read('scope-A',async()=>1),read('scope-B',async()=>2)]),[1,2]);
