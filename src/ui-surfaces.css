@@ -1,0 +1,34 @@
+/* Single runtime surface palette. Theme-system switches the six combinations on the root; no per-screen colors. */
+@media screen {
+ :root[data-ui-effective-mode] {
+  --pn-ui-surface: var(--bg-surface);
+  --pn-ui-elevated: var(--bg-elevated);
+  --pn-ui-ink: var(--text-primary);
+  --pn-ui-hint: var(--text-secondary);
+  --pn-ui-line: var(--border-control);
+ }
+ :root[data-ui-effective-mode] :is(dialog, [role="dialog"]) {
+  color: var(--pn-ui-ink); background-color: var(--pn-ui-surface); border-color: var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#app,#modal) :is(.card,.panel,.table-scroll,.form-section-card,.record-section):not(:is(.notice,.is-warning,.is-danger,.success,.pill,.print-report,.p301-paper,.history-paper,.report-preview,.dash-v25-card)) {
+  color: var(--pn-ui-ink); border-color: var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#app,#modal) :is(.table-scroll,.form-section-card,.record-section):not(.notice):not(:is(.print-report,.p301-paper,.history-paper,.report-preview) *) {
+  background-color: var(--pn-ui-surface);
+ }
+ :root[data-ui-effective-mode] :is(#app,#modal) table:not(.main-report,.p301-accessible,.report-preview table,.print-report table,.p301-paper table,.history-paper table) {
+  color: var(--pn-ui-ink); border-color: var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#app,#modal) table:not(.main-report,.p301-accessible,.report-preview table,.print-report table,.p301-paper table,.history-paper table) :is(thead th,tbody td) {
+  border-color: var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#modal,dialog,[role="dialog"]) :is(.hint,.sub):not(.form-error,.status-danger,.status-success) { color: var(--pn-ui-hint); }
+ .pn-action-confirmation {
+  width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  margin: auto; padding: 0; overflow: auto; color: var(--pn-ui-ink);
+  background: var(--pn-ui-surface); border: 1px solid var(--pn-ui-line); border-radius: 16px;
+ }
+ .pn-action-confirmation::backdrop { background: rgb(0 0 0 / .6); }
+ .pn-action-confirmation .dialog-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+ .pn-action-confirmation :is(.dialog-actions .btn,.dialog-head .pn-icon-action) { min-height:44px; min-width:44px; }
+}

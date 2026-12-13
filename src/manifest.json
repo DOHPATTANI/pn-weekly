@@ -40,7 +40,8 @@
     "src/contract-filters.css",
     "src/records-review.css",
     "src/weekly-overview.css",
-    "src/compact-filter-layout.css"
+    "src/compact-filter-layout.css",
+    "src/ui-surfaces.css"
   ],
   "roadnet.js": [
     "src/highway-rules.js",
