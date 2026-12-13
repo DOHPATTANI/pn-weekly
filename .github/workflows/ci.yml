@@ -65,6 +65,8 @@ jobs:
         run: npx --no-install playwright test tests/visual/form-themes.spec.ts --project desktop-reference --project mobile-390
       - name: Verify archived row deletion on desktop and mobile
         run: npx --no-install playwright test tests/visual/archive-row-delete.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify Overview completion and comparison on desktop and mobile
+        run: npx --no-install playwright test tests/visual/dashboard-completion-parity.spec.ts --project desktop-reference --project mobile-390
       - name: Preserve browser review evidence
         if: always()
         uses: actions/upload-artifact@v4

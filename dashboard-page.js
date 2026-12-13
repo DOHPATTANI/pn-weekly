@@ -3,7 +3,7 @@ export const createDashboardPage = getBindings => ctx => {
  const { dashboardLayoutPreset, esc, miniSparklineSVG, renderPnStatusIcon, selectDashboardViewModel, today } = getBindings();
  const {
   state, year, funding, query, category,
-  dashboardStage, dashboardPendingQuery, dashboardPendingMode, sharedContractFilters,
+  dashboardStage, dashboardCompletion, dashboardPendingQuery, dashboardPendingMode, sharedContractFilters,
   activeRows, latestScopeReport, renderReferenceDashboardTools,
   renderDashboardVisualPanels, renderReferenceDashboardTable, weekLabel, archiveDateRange
  } = ctx;
@@ -42,9 +42,9 @@ export const createDashboardPage = getBindings => ctx => {
  const completed = ratio(m.done);
  const completedText = ratioText(completed);
  const remainingText = ratioText(ratio(totalCount-m.done));
- const comparisonValue = (label,value,tone) => `<div class="pn-compare-value ${tone}"><span>${label}</span><b>${totalCount ? value.toFixed(2)+'%' : '—'}</b></div>`;
- const comparisonBar = (value,tone) => `<span class="pn-compare-bar ${tone}"><i style="--pn-chart-fill:${Math.max(0,Math.min(100,value))}%"></i></span>`;
- const diff = +m.overallDiff.toFixed(2);
+ const comparisonValue = (label,value,tone) => `<div class="pn-compare-value ${tone}"><span>${label}</span><b>${value===null?'—':value.toFixed(2)+'%'}</b></div>`;
+ const comparisonBar = (value,tone) => `<span class="pn-compare-bar ${tone}">${value===null?'':`<i style="--pn-chart-fill:${Math.max(0,Math.min(100,value))}%"></i>`}</span>`;
+ const diff = m.comparison.gap===null?null:+m.comparison.gap.toFixed(2);
  const diffText = diff<0?'ผลงานสะสมต่ำกว่าแผน':diff>0?'ผลงานสะสมสูงกว่าแผน':'ผลงานสะสมเท่ากับแผน';
  const executivePanels = `<div class="pn-overview-pair">
   <section class="card pn-overview-panel pn-overview-progress" aria-labelledby="pn-overview-title">
@@ -68,8 +68,8 @@ export const createDashboardPage = getBindings => ctx => {
      </div>
      <div class="pn-overview-ring-tip" id="pn-overview-ring-tip" role="tooltip" hidden></div>
      <div class="pn-overview-key">
-      <button type="button" data-go-pending title="แล้วเสร็จ ${completedText}" aria-label="แล้วเสร็จ ${completedText} · เปิดโครงการที่ต้องติดตาม"><i aria-hidden="true"></i>แล้วเสร็จ</button>
-      <button type="button" data-go-pending title="ยังไม่แล้วเสร็จ ${remainingText}" aria-label="ยังไม่แล้วเสร็จ ${remainingText} · เปิดโครงการที่ต้องติดตาม"><i aria-hidden="true"></i>ยังไม่แล้วเสร็จ</button>
+      <button type="button" data-dashboard-completion="complete" aria-pressed="${dashboardCompletion==='complete'}" aria-controls="dashboard-project-table" title="แล้วเสร็จ ${completedText}" aria-label="แล้วเสร็จ ${completedText} · เปิดทะเบียนโครงการที่แล้วเสร็จ"><i aria-hidden="true"></i>แล้วเสร็จ</button>
+      <button type="button" data-dashboard-completion="incomplete" aria-pressed="${dashboardCompletion==='incomplete'}" aria-controls="dashboard-project-table" title="ยังไม่แล้วเสร็จ ${remainingText}" aria-label="ยังไม่แล้วเสร็จ ${remainingText} · เปิดทะเบียนโครงการที่ยังไม่แล้วเสร็จ"><i aria-hidden="true"></i>ยังไม่แล้วเสร็จ</button>
      </div>
     </div>
    </div>
@@ -77,9 +77,9 @@ export const createDashboardPage = getBindings => ctx => {
   <section class="card pn-overview-panel pn-overview-comparison" aria-labelledby="pn-comparison-title">
    <span class="pn-overview-eyebrow">${r?.title?esc(r.title):'รอบรายงานที่แสดง'}</span>
    <h2 id="pn-comparison-title">ผลงานจริงเทียบแผนสะสม</h2>
-   <div class="pn-compare-values">${comparisonValue('ผลงานจริง',m.actual,'is-actual')}${comparisonValue('แผนสะสม',m.plan,'is-plan')}</div>
-   <div class="pn-compare-scale" aria-hidden="true">${comparisonBar(m.actual,'is-actual')}${comparisonBar(m.plan,'is-plan')}<div><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div>
-   <p>${totalCount?`<b>${diff>0?'+':''}${diff.toFixed(2)} จุดเปอร์เซ็นต์</b> · ${diffText}`:'ไม่มีข้อมูลในตัวกรองที่เลือก'}</p>
+   <div class="pn-compare-values">${comparisonValue('ผลงานจริง',m.comparison.actual,'is-actual')}${comparisonValue('แผนสะสม',m.comparison.plan,'is-plan')}</div>
+   <div class="pn-compare-scale" aria-hidden="true">${comparisonBar(m.comparison.actual,'is-actual')}${comparisonBar(m.comparison.plan,'is-plan')}<div><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div>
+   <p>${diff!==null?`<b>${diff>0?'+':''}${diff.toFixed(2)} จุดเปอร์เซ็นต์</b> · ${diffText}`:totalCount?'ข้อมูลแผนหรือผลงานไม่ครบ จึงยังเปรียบเทียบไม่ได้':'ไม่มีข้อมูลในตัวกรองที่เลือก'}</p>
   </section>
  </div>`;
  const dashboardCards = [
