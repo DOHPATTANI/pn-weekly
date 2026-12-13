@@ -106,7 +106,7 @@ REVOKE ALL ON FUNCTION pn2_paid_carry_private.pn2_verified_paid_carry_ids(uuid,t
  FROM PUBLIC,anon,authenticated,service_role;
 
   SELECT pg_catalog.pg_get_functiondef(pg_catalog.to_regprocedure('public.pn2_load_screen(text,integer,text)')) INTO body;
-  FOR instr IN SELECT * FROM (VALUES
+  FOR instr IN SELECT ordinal, old_text, new_text FROM (VALUES
        (1,$anchor$AS $function$
 DECLARE d jsonb; BEGIN
  d:=public.pn2_load_scope(requested_funding,requested_year,requested_report);
@@ -174,7 +174,7 @@ END;$change$)
   EXECUTE body;
 
   SELECT pg_catalog.pg_get_functiondef(pg_catalog.to_regprocedure('public.pn2_save_workspace(jsonb,bigint)')) INTO body;
-  FOR instr IN SELECT * FROM (VALUES
+  FOR instr IN SELECT ordinal, old_text, new_text FROM (VALUES
        (1,$anchor$AS $function$
 declare uid uuid:='00000000-0000-0000-0000-000000000001'::uuid;old_doc jsonb;old_rev bigint;new_rev bigint;v jsonb;r jsonb;e record;p jsonb;prev jsonb;prior_actual numeric;existing jsonb;ext jsonb;old_reports jsonb;new_reports jsonb;report_list jsonb;project_list jsonb;previous_entries jsonb;history_list jsonb;delta_ids jsonb;
 begin

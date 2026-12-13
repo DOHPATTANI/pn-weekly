@@ -66,6 +66,14 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await expect(row('QA-PAID-NOW').locator('[data-entry],[data-inline-name]')).toHaveCount(0);
  await expect(row('QA-PAID-NOW').locator('[data-row-details]')).toHaveCount(1);
  await expect(row('QA-UNPAID').locator('[data-entry]')).not.toHaveCount(0);
+ const search=page.locator('#search');
+ await search.fill('QA-PAID-NOW');
+ await expect(row('QA-PAID-BEFORE')).toHaveCount(0);
+ await expect(row('QA-PAID-NOW').locator('[data-paid-carry-row]')).toBeVisible();
+ await expect(row('QA-PAID-NOW').locator('[data-entry],[data-inline-name]')).toHaveCount(0);
+ await expect(row('QA-PAID-NOW').locator('[data-row-details]')).toHaveCount(1);
+ await search.fill('');
+ await expect(row('QA-UNPAID').locator('[data-inline-name]')).not.toHaveCount(0);
  await toggle.click();
  await page.locator('.weekly-archive-status [data-action="lock"]').click();
  const dialog=page.locator('#modal[open]');
