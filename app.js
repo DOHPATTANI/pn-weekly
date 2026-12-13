@@ -36,10 +36,11 @@ import {
   mergeRegistrySources, SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv,
   buildPavementExchangeCsv, readPavementExchangeCsv, isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv,
   buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, selectPavementViewModel, selectRowViewModel,
-  formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, createReferenceDraft, applyReferenceDraft,
-  clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap,
-  updateHighwayMap, zoomToHighwaySection, destroyHighwayMap, highwayStylePreviewForRegistry, visibleHighwayLineStyles,
-  highwayRouteDisplayStyles, highwaySectionDisplayColors, highwayPavementAdmin, highwayPavementDisplayColors, parseHighwayLineStyle
+  formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption, selectSyncedRoadCatalogRows, createReferenceDraft,
+  applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint,
+  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap, highwayStylePreviewForRegistry,
+  visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors, highwayPavementAdmin, highwayPavementDisplayColors,
+  parseHighwayLineStyle
 } from './roadnet.js';
 export {
   canManageHighwayRoadManager, filterRoadnetSampleRegistry, filterRoadnetSampleSegments, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig,
@@ -53,9 +54,9 @@ export {
   mergeRegistrySources, SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv,
   buildPavementExchangeCsv, readPavementExchangeCsv, isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv,
   buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, selectPavementViewModel, selectRowViewModel,
-  formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, createReferenceDraft, applyReferenceDraft,
-  clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap,
-  updateHighwayMap, zoomToHighwaySection, destroyHighwayMap
+  formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption, selectSyncedRoadCatalogRows, createReferenceDraft,
+  applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint,
+  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap
 };
 /* PLANNET DOH v27.3.5 — JavaScript รวมไฟล์เดียว
 หมวด 1 กติกาข้อมูล / 2 รายงาน PDF–Excel / 3 ภาพ JPG / 4 ข้อมูลพื้นฐาน
@@ -2099,7 +2100,7 @@ PN_PAGES.dashboard = createDashboardPage(() => ({ dashboardLayoutPreset, esc, mi
 PN_PAGES.weekly = createWeeklyPage(() => ({ fmt }));
 PN_PAGES.projects = createProjectsPage(() => ({ esc }));
 PN_PAGES.p301 = createP301Page(() => ({ esc, fmt, p301Record, p301WorkflowStatus, registryRecords, renderReferenceMetrics, selectP301ReferenceMetrics }));
-PN_PAGES.assetHistory = createAssetHistoryPage(() => ({ ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectAssetHighwayContext }));
+PN_PAGES.assetHistory = createAssetHistoryPage(() => ({ ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectAssetHighwayContext }));
 PN_PAGES.reports = createReportsPage(() => ({ esc, fmt, reportMatchesScope, rowsFor, sortTableRecords, miniIcon }));
 PN_PAGES.catalog = createCatalogPage();
 PN_PAGES.audit = createAuditPage(() => ({ esc, historyRowMatches, importHistoryHTML }));
@@ -2117,7 +2118,7 @@ function loadHighwayPage(onReady){
  });
 }
 const getHighwayPageBindings=()=>({ PN_PAVEMENT_FORM_ENABLED,
-  canManageHighwayRoadManager, esc, formatKmPlusFromMetres, highwayPavementAdmin,
+  canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, highwayPavementAdmin,
   highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
   renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles
 });
@@ -2346,7 +2347,7 @@ async function openPnPavementForm(segment=null){
  const routeIds=new Map(routes.filter(r=>r.is_active!==false&&r.isActive!==false).map(r=>[String(r.id),r]));
  const options=sections.filter(s=>s.is_active!==false&&s.isActive!==false&&routeIds.has(String(s.route_id??s.routeId))).map(s=>{
   const r=routeIds.get(String(s.route_id??s.routeId));
-  return `<option value="${esc(s.id)}">ทล. ${esc(r.route_code??r.routeCode??'')} ตอน ${esc(s.section_code??s.sectionCode??'')} · ${esc(s.section_name??s.sectionName??'')}</option>`;
+  return `<option value="${esc(s.id)}">${esc(formatControlSectionOption(s,r.route_code??r.routeCode))}</option>`;
  }).join('');
  const catalog=Array.isArray(highwayState.pavementSegments)?highwayState.pavementSegments:[];
  const choice=(name,label,key=name,max=80,current='')=>`<div class="field" data-pav-choice="${key}"><label><span>${esc(label)}</span><select aria-label="${esc(label)}" data-pav-select></select></label><input name="${name}" aria-label="${esc(label)} (ระบุเอง)" maxlength="${max}" value="${esc(current)}" data-pav-choice-value hidden></div>`;
@@ -2829,8 +2830,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="ca22ff3981290839";
-const PN_OFFLINE_DIGESTS={"styles.css":"4eeda2beaf6e7418dd13a2e78f20899357f6c195e718f2fac02168764851c7a9","roadnet.js":"aed0956e70499dc167d965aef86baea54d48d35d25210d3ffc3886a45d277cb7","highway-page.js":"258412375f482d665c81caf7638b741c6ad88fbb402a2f499d6606eb4b7564f9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"15564a65a7827359ee7a6a2210bb656d7b3dd6323dfa7a54dba6956f3be9f70a","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
+const PN_OFFLINE_ID="b3509b6bbf7b1c0b";
+const PN_OFFLINE_DIGESTS={"styles.css":"4eeda2beaf6e7418dd13a2e78f20899357f6c195e718f2fac02168764851c7a9","roadnet.js":"5c7a8b3424b46caa14f5790992a8e45c88668f44f1421b56278b6098af29999e","highway-page.js":"b29d142bdfc0f88a29e792d538e04dd11c26cc2ac820389e7a8c0daf7ec14c1d","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"cd55c5a9d16d95ff5eebeaa52f1333470725adc8029d4bf02d67f958dd24ec80","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -3363,7 +3364,7 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  const startSection=String(selectedSegment?.sectionId ?? (activeTab==='row'?state.rowFilters:state.pavementFilters)?.sectionId ?? '');
  const sectionChoices=sections.map(s=>{
   const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
-  return '<option value="'+esc(s.id)+'">ทล.'+esc(r?.routeCode??r?.route_code??'')+' ตอน '+esc(s.sectionCode??s.section_code)+' · '+esc(s.sectionName??s.section_name)+'</option>';
+  return '<option value="'+esc(s.id)+'">'+esc(formatControlSectionOption(s,r?.routeCode??r?.route_code))+'</option>';
  }).join('');
  modal('กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
  <div class="form-grid">
@@ -3522,8 +3523,8 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
   const control=form.elements.sectionId;
   control.replaceChildren(new Option(next.length?'เลือกตอนควบคุม':'เลือกทางหลวงก่อน',''));
   for(const s of next){
-   const start=s.kmStartLabel??formatKmPlusFromMetres(s.kmStartM??s.km_start_m),end=s.kmEndLabel??formatKmPlusFromMetres(s.kmEndM??s.km_end_m);
-   control.add(new Option(`${s.sectionCode??s.section_code} · ${s.sectionName??s.section_name??''} (${start}–${end})`,String(s.id)));
+   const route=routes.find(r=>String(r.id)===form.elements.routeId.value);
+   control.add(new Option(formatControlSectionOption(s,route?.routeCode??route?.route_code),String(s.id)));
   }
   control.disabled=!next.length;
  };
@@ -6936,7 +6937,7 @@ function advancedFilterOptions(){const records=registryVisibleRecords(),type=ope
  budget:unique(records.map(r=>r.budgetAccount||'ยังไม่ระบุ')).map(value=>({value,label:value})),
  workType:state.workTypes.filter(x=>!x.deletedAt&&records.some(r=>r.workTypeId===x.id)).map(x=>({value:x.id,label:x.name})),
  workCode:unique(records.filter(r=>!type||r.workTypeId===type).map(r=>r.workCode)).map(value=>({value,label:value})),
- route:unique(records.flatMap(r=>(r.segments||[]).filter(s=>s.routeNumber||s.controlSection).map(s=>[s.routeNumber||'',s.controlSection||''].join('\u001f')))).map(value=>{const [route,control]=value.split('\u001f');return{value,label:['ทล. '+route,control&&'ตอน '+control].filter(Boolean).join(' · ')};}),
+ route:unique(records.flatMap(r=>(r.segments||[]).filter(s=>s.routeNumber||s.controlSection).map(s=>[s.routeNumber||'',s.controlSection||''].join('\u001f')))).map(value=>{const [route,control]=value.split('\u001f');const context=selectAssetHighwayContext({routeNumber:route,controlSection:control},highwayState.registryData);return{value,label:formatControlSectionOption(context.matched?context.section:{routeNumber:route,controlSection:control})};}),
  contractor:unique(records.map(r=>r.contractorId||r.contractorName||r.contractorRaw)).map(value=>({value,label:state.contractors.find(c=>c.id===value)?.name||records.find(r=>(r.contractorId||r.contractorName||r.contractorRaw)===value)?.contractorName||value})),
  personnel:unique(records.flatMap(r=>personnelNames(state,r))).map(value=>({value,label:value}))
 };}
@@ -6955,6 +6956,10 @@ const segmentLinkFields=typeof HIGHWAY_SEGMENT_LINK_FIELDS!=='undefined'?HIGHWAY
 function hwSegmentRegistryLists(){const reg=typeof highwayState==='object'?highwayState:null;const data=reg?.registryData||reg||{};return{routes:Array.isArray(data.routes)?data.routes:[],sections:Array.isArray(data.sections)?data.sections:[]};}
 function hwSegmentLinkSummary(seg){if(!seg?.highwaySectionId)return{linked:false,sectionId:'',routeId:'',badgeText:'',detailText:'',warnings:[],section:null,route:null};const {routes,sections}=hwSegmentRegistryLists();const sec=sections.find(x=>String(x.id)===String(seg.highwaySectionId))||null;const rt=sec?(routes.find(x=>String(x.id)===String(sec.routeId??sec.route_id??seg.highwayRouteId??''))||null):(routes.find(x=>String(x.id)===String(seg.highwayRouteId??''))||null);const base=typeof formatSegmentLinkSummary==='function'?formatSegmentLinkSummary(seg,sec,rt):{linked:true,sectionId:seg.highwaySectionId,routeId:seg.highwayRouteId||'',badgeText:'เชื่อมทะเบียน: '+(seg.highwaySectionLabel||seg.highwaySectionId),detailText:'',warnings:[]};return{...base,section:sec,route:rt};}
 const contractWorkSides=Object.freeze([{value:'LT',label:'ซ้ายทาง'},{value:'RT',label:'ขวาทาง'},{value:'LT+RT',label:'ทั้งสองฝั่ง'}]);
+function contractSegmentDisplay(key,value){
+ if(key!=='direction')return value||'ยังไม่ระบุ';
+ const side=inferSegmentDirectionSide([{direction:value}]);return side==='ยังไม่ระบุฝั่ง'&&value?value:side;
+}
 function contractSegmentField(seg,index,key,label,direct){
  const name='seg_'+index+'_'+key,value=seg[key]||'';
  if(direct&&['routeNumber','controlSection','sectionName'].includes(key))return '<input type="hidden" name="'+esc(name)+'" value="'+esc(value)+'">';
@@ -6966,7 +6971,7 @@ function contractSegmentField(seg,index,key,label,direct){
  }
  return field(label,name,value,'text');
 }
-function segmentRowHTML(seg,index,editing=false,direct=false){const linkMeta=hwSegmentLinkSummary(seg||{});return `<tr data-segment-index="${index}"><th scope="row" data-segment-number>สาย / ช่วงที่ ${index+1}</th>${segmentFields.slice(0,6).map(([k])=>k==='sectionName'?`<td><span data-segment-value="sectionName">${esc(seg[k]||'ยังไม่ระบุ')}</span><span class="hw-link-pill" data-segment-link-pill ${linkMeta.linked?'':'hidden'} title="${esc(linkMeta.detailText||linkMeta.badgeText||'')}">${esc(linkMeta.badgeText||'')}</span></td>`:`<td data-segment-value="${k}">${esc(seg[k]||'ยังไม่ระบุ')}</td>`).join('')}<td><div class="row-actions"><button type="button" class="pencil-action" data-edit-segment aria-expanded="${editing?'true':'false'}" aria-controls="segment-editor-${index}" title="แก้ไขช่วงทาง" aria-label="แก้ไขช่วงทาง">${miniIcon('edit')}</button><button type="button" class="pencil-action danger-text" data-remove-segment title="ลบช่วงทาง" aria-label="ลบช่วงทาง">${miniIcon('delete')}</button></div></td></tr><tr id="segment-editor-${index}" data-segment-editor-for="${index}" ${direct?'data-direct-segment':''} ${editing?'':'hidden'}><td colspan="8"><div class="segment-fields"><div class="hw-seg-hidden-links" hidden>${direct?'<input type="hidden" name="seg_'+index+'_requireSection" value="1">':''}${segmentLinkFields.map(k=>`<input type="hidden" name="seg_${index}_${k}" value="${esc(seg?.[k]||'')}">`).join('')}</div><div class="form-grid"><label class="field">สายทางจากทะเบียน<select data-reg-route><option value="">เลือกสายทาง</option></select></label><label class="field">ตอนควบคุมจากทะเบียน<select data-reg-section disabled><option value="">เลือกตอนควบคุม</option></select></label></div><div class="form-grid">${segmentFields.map(([k,l])=>contractSegmentField(seg,index,k,l,direct)).join('')}</div><button type="button" class="btn" data-finish-segment>เสร็จสิ้นการกรอกช่วงทาง</button><div class="segment-remove-confirm" hidden><p>นำช่วงทางนี้ออกจากรายการแก้ไขหรือไม่? จะบันทึกเมื่อกดบันทึกสัญญา</p><button type="button" class="btn danger" data-confirm-remove-segment>ยืนยันลบช่วงทาง</button><button type="button" class="btn" data-cancel-remove-segment>เก็บช่วงทางไว้</button></div></div></td></tr>`;}
+function segmentRowHTML(seg,index,editing=false,direct=false){const linkMeta=hwSegmentLinkSummary(seg||{});return `<tr data-segment-index="${index}"><th scope="row" data-segment-number>สาย / ช่วงที่ ${index+1}</th>${segmentFields.slice(0,6).map(([k])=>k==='sectionName'?`<td><span data-segment-value="sectionName">${esc(seg[k]||'ยังไม่ระบุ')}</span><span class="hw-link-pill" data-segment-link-pill ${linkMeta.linked?'':'hidden'} title="${esc(linkMeta.detailText||linkMeta.badgeText||'')}">${esc(linkMeta.badgeText||'')}</span></td>`:`<td data-segment-value="${k}">${esc(contractSegmentDisplay(k,seg[k]))}</td>`).join('')}<td><div class="row-actions"><button type="button" class="pencil-action" data-edit-segment aria-expanded="${editing?'true':'false'}" aria-controls="segment-editor-${index}" title="แก้ไขช่วงทาง" aria-label="แก้ไขช่วงทาง">${miniIcon('edit')}</button><button type="button" class="pencil-action danger-text" data-remove-segment title="ลบช่วงทาง" aria-label="ลบช่วงทาง">${miniIcon('delete')}</button></div></td></tr><tr id="segment-editor-${index}" data-segment-editor-for="${index}" ${direct?'data-direct-segment':''} ${editing?'':'hidden'}><td colspan="8"><div class="segment-fields"><div class="hw-seg-hidden-links" hidden>${direct?'<input type="hidden" name="seg_'+index+'_requireSection" value="1">':''}${segmentLinkFields.map(k=>`<input type="hidden" name="seg_${index}_${k}" value="${esc(seg?.[k]||'')}">`).join('')}</div><div class="form-grid"><label class="field">สายทางจากทะเบียน<select data-reg-route><option value="">เลือกสายทาง</option></select></label><label class="field">ตอนควบคุมจากทะเบียน<select data-reg-section disabled><option value="">เลือกตอนควบคุม</option></select></label></div><div class="form-grid">${segmentFields.map(([k,l])=>contractSegmentField(seg,index,k,l,direct)).join('')}</div><button type="button" class="btn" data-finish-segment>เสร็จสิ้นการกรอกช่วงทาง</button><div class="segment-remove-confirm" hidden><p>นำช่วงทางนี้ออกจากรายการแก้ไขหรือไม่? จะบันทึกเมื่อกดบันทึกสัญญา</p><button type="button" class="btn danger" data-confirm-remove-segment>ยืนยันลบช่วงทาง</button><button type="button" class="btn" data-cancel-remove-segment>เก็บช่วงทางไว้</button></div></div></td></tr>`;}
 function segmentsEditorHTML(r){return `<div class="registry-section route-editor"><div class="table-scroll"><table class="segment-edit-table"><caption>ช่วงทางของสัญญา — กดแก้ไขที่สายที่ต้องการ</caption><thead><tr><th>สาย / ช่วง</th>${segmentFields.slice(0,6).map(([,label])=>`<th scope="col">${label}</th>`).join('')}<th>จัดการ</th></tr></thead><tbody id="segment-rows">${(r.segments||[]).map((seg,i)=>segmentRowHTML(seg,i)).join('')}</tbody></table></div><p class="hint" data-segments-empty ${(r.segments||[]).length?'hidden':''}>ยังไม่มีช่วงทาง เพิ่มสาย / ช่วงทางได้โดยไม่ต้องสร้างสัญญาใหม่</p><button type="button" class="btn" id="add-registry-segment">+ เพิ่มสาย / ช่วงทาง</button><p class="hint">กรอกหลายสายภายใต้ ID Code เดียวกัน แล้วกดบันทึกสัญญาเพื่อบันทึกทั้งหมด</p><p class="hint" role="status" id="segment-status"></p></div>`;}
 function bindSegmentEditor(){
  const container=$('#segment-rows');
@@ -7007,8 +7012,9 @@ function bindSegmentEditor(){
   const routes=list.routes.filter(active);
   route.replaceChildren(new Option('เลือกสายทาง',''),...routes.map(x=>new Option('ทล.'+(x.routeCode??x.route_code)+' · '+(x.officialName??x.official_name??''),String(x.id))));
   route.value=routes.some(x=>String(x.id)===oldRoute)?oldRoute:'';
-  const choices=route.value?sectionsOf(list.sections,route.value):[];
-  section.replaceChildren(new Option('เลือกตอนควบคุม',''),...choices.map(x=>new Option((x.sectionCode??x.section_code)+' · '+(x.sectionName??x.section_name??''),String(x.id))));
+  const chosenRoute=routes.find(x=>String(x.id)===route.value);
+  const choices=chosenRoute?sectionsOf(list.sections,route.value):[];
+  section.replaceChildren(new Option('เลือกตอนควบคุม',''),...choices.map(x=>new Option(formatControlSectionOption(x,chosenRoute?.routeCode??chosenRoute?.route_code),String(x.id))));
   section.value=choices.some(x=>String(x.id)===cur.highwaySectionId)?cur.highwaySectionId:'';
   section.disabled=!route.value;
  };
@@ -7023,7 +7029,7 @@ function bindSegmentEditor(){
  };
  const refresh=row=>{
   const editor=editorFor(row);
-  for(const [key]of segmentFields.slice(0,6))row.querySelector('[data-segment-value="'+key+'"]').textContent=editor.querySelector('[name="seg_'+row.dataset.segmentIndex+'_'+key+'"]').value.trim()||'ยังไม่ระบุ';
+  for(const [key]of segmentFields.slice(0,6))row.querySelector('[data-segment-value="'+key+'"]').textContent=contractSegmentDisplay(key,editor.querySelector('[name="seg_'+row.dataset.segmentIndex+'_'+key+'"]').value.trim());
  };
  container.addEventListener('input',e=>{
   const editor=e.target.closest('[data-segment-editor-for]');

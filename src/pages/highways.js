@@ -203,7 +203,7 @@ function hwBatchStatusMeta(status) {
 
 export const createHighwayPage = getBindings => ctx => {
   const { PN_PAVEMENT_FORM_ENABLED,
-    canManageHighwayRoadManager, esc, formatKmPlusFromMetres, highwayPavementAdmin,
+    canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, highwayPavementAdmin,
     highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
     renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles
   } = getBindings();
@@ -630,7 +630,7 @@ export const createHighwayPage = getBindings => ctx => {
      <label class="field" for="hw-manager-section">ตอนควบคุม</label>
      <select id="hw-manager-section" ${sections.length ? '' : 'disabled'}>
       <option value="">เลือกตอนควบคุม</option>
-      ${sections.map(sec => `<option value="${hwEsc(sec.id)}"${selectedSection?.id === sec.id ? ' selected' : ''}>ทล. ${hwEsc(sec.routeCode)} · ${hwEsc(sec.sectionCode)} ${hwEsc(sec.sectionName)}${sec.hasGeometry ? '' : ' (ไม่มีแนวเส้น)'}</option>`).join('')}
+      ${sections.map(sec => `<option value="${hwEsc(sec.id)}"${selectedSection?.id === sec.id ? ' selected' : ''}>${hwEsc(formatControlSectionOption(sec))}${sec.hasGeometry ? '' : ' (ไม่มีแนวเส้น)'}</option>`).join('')}
      </select>
      <p class="sub" data-hw-manager-selection aria-live="polite"></p>
      ${canManageHighwayRoadManager({synthetic:isSynthetic}) ? `<div class="actions hw-road-manager-actions" role="group" aria-label="จัดการตอนควบคุม">
