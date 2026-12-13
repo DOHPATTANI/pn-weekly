@@ -1551,10 +1551,6 @@ export function buildVisibleHighwaySegmentsCsv(rows, kind) {
  throw new TypeError('Unsupported highway ledger export');
 }
 
-/** Build a GeoJSON FeatureCollection from segment rows (rows without geometry get geometry: null).
- * @param {Array<object>} rows Normalized or DB segment rows.
- * @returns {{ type: 'FeatureCollection', features: Array<object> }} GeoJSON FeatureCollection.
- */
 const PN_PAV_CSV_LANE_KEYS=Object.freeze(['l1','l2','l3','l4','r1','r2','r3','r4']);
 const PN_PAV_CSV_DETAILS=Object.freeze([
  'lanes_left','lanes_right','median_type','median_width_m','eq','mission',
@@ -1564,14 +1560,13 @@ const PN_PAV_CSV_KEYS=Object.freeze([
  'route_code','section_code','km_start','km_end','side','length_m','two_lane_distance_km',
  ...PN_PAV_CSV_DETAILS,...PN_PAV_CSV_LANE_KEYS.flatMap(lane=>[lane+'_surface_type',lane+'_shoulder_type'])
 ]);
-export function buildPavementPublicExportCsv(rows){
+export function buildPavementExchangeCsv(rows){
  const lines=[PN_PAV_CSV_KEYS.join(',')];
  const camel=key=>key.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
  for(const row of rows||[]){
   if(!row||row.isReadOnlySample||(row.sourceSystem??row.source_system)==='synthetic_phase2_sample')continue;
   const rec=_hwiRowToExportRecord(row);
   for(const key of PN_PAV_CSV_DETAILS)rec[key]=_hwiPick(row,key,camel(key));
-  rec.note=row.pavement_csv_note??null;
   rec.province_name??=row.province;rec.amphoe_name??=row.amphoe;rec.tambon_name??=row.tambon;
   const count=rec.lanes_left!=null&&rec.lanes_right!=null?Number(rec.lanes_left)+Number(rec.lanes_right):null;
   rec.two_lane_distance_km=Number.isInteger(count)&&count>0&&rec.length_m>0?(Number(rec.length_m)*count/2000).toFixed(3):null;
@@ -1584,6 +1579,114 @@ export function buildPavementPublicExportCsv(rows){
   lines.push(PN_PAV_CSV_KEYS.map(key=>_hwiCsvCell(rec[key])).join(','));
  }
  return '\uFEFF'+lines.join('\r\n')+'\r\n';
+}
+export function readPavementExchangeCsv(text){
+ const {rows,unterminatedQuote}=tokenizeCsv(text);
+ if(unterminatedQuote||rows.length<2)throw Error('รูปแบบ CSV ไม่ถูกต้องหรือไม่มีข้อมูล');
+ const headers=rows[0].map(key=>key.trim().toLowerCase());
+ if(new Set(headers).size!==headers.length||!['route_code','section_code','km_start','km_end'].every(key=>headers.includes(key)))
+  throw Error('หัวตาราง CSV ไม่ตรงกับรูปแบบบัญชีผิวทาง');
+ return rows.slice(1).map((cols,index)=>{
+  if(cols.length!==headers.length)throw Error('จำนวนคอลัมน์ผิดในแถว '+(index+2));
+  const raw=Object.fromEntries(headers.map((key,i)=>[key,cols[i]]));
+  const lane_details=PN_PAV_CSV_LANE_KEYS.map(key=>({
+   lane:key.toUpperCase(),surface_type:raw[key+'_surface_type']||null,shoulder_type:raw[key+'_shoulder_type']||null
+  })).filter(lane=>lane.surface_type||lane.shoulder_type);
+  return {...raw,lane_details};
+ });
+}
+
+export function isPavementExchangeCsv(input){
+ const {rows}=tokenizeCsv(input);
+ return (rows[0]??[]).some(value=>/^(lanes_left|lanes_right|median_type|province_name|[lr][1-4]_(surface|shoulder)_type)$/i.test(value.trim()));
+}
+export function planPavementExchangeCsv(input, section, route, segments, fallbackYear){
+ const code=value=>String(value??'').normalize('NFKC').trim().replace(/^0+(?=\d)/,'');
+ const val=(row,key)=>_hwiPick(row,key,key.replace(/_([a-z])/g,(_,c)=>c.toUpperCase()));
+ const rows=[], reviewRows=[], seen=new Set();
+ const ids=Array.isArray(segments)?segments:[];
+ const sectionId=String(section?.id??'');
+ const lo=Number(val(section,'km_start_m')),hi=Number(val(section,'km_end_m'));
+ if(!sectionId||!code(val(route,'route_code'))||!code(val(section,'section_code'))||!(hi>lo))throw Error('ไม่พบขอบเขตตอนควบคุมที่เลือก');
+ const km=value=>{
+  const m=String(value??'').normalize('NFKC').trim().match(/^(\d+)\+(\d{1,3})$/);
+  return m?Number(m[1])*1000+Number(m[2]):NaN;
+ };
+ const text=(value,max)=>{
+  const result=String(value??'').replace(/^'(?=[=+@\-\t\r])/,'').trim();
+  if(result.length>max)throw Error('ข้อความยาวเกินกำหนด');
+  return result||null;
+ };
+ for(const [i,raw] of readPavementExchangeCsv(input).entries()){
+  const label='แถว '+(i+2);
+  try{
+   if(code(raw.route_code)!==code(val(route,'route_code'))||code(raw.section_code)!==code(val(section,'section_code')))throw Error('สายทางหรือตอนควบคุมไม่ตรงกับปลายทาง');
+   const start=km(raw.km_start),end=km(raw.km_end),side=String(raw.side||'both').trim().toLowerCase();
+   if(!(Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>=lo&&end<=hi&&end>start))throw Error('ช่วง กม. ไม่ถูกต้องหรืออยู่นอกตอนควบคุม');
+   if(!['left','right','both'].includes(side))throw Error('ฝั่งทางต้องเป็น left, right หรือ both');
+   const key=[start,end,side].join('|');
+   if(seen.has(key))throw Error('ช่วง กม. และฝั่งทางซ้ำในไฟล์');
+   seen.add(key);
+   const matches=ids.filter(s=>!s?.isReadOnlySample&&(s.is_active??s.isActive)!==false&&String(val(s,'section_id'))===sectionId&&
+    Number(val(s,'km_start_m'))===start&&Number(val(s,'km_end_m'))===end&&(s.side||'both')===side);
+   if(matches.length>1)throw Error('พบข้อมูลเดิมหลายรายการในช่วงเดียวกัน ไม่สามารถเลือกรายการที่จะเขียนทับ');
+   const existing=matches[0], details={};
+   for(const field of PN_PAV_CSV_DETAILS){
+    const value=text(raw[field],field==='note'?300:80);
+    if(value==null)continue;
+    if(field==='lanes_left'||field==='lanes_right'){
+     if(!/^[1-4]$/.test(value))throw Error('จำนวนช่องจราจรต้องเป็น 1–4');
+     details[field]=Number(value);
+    }else if(field==='median_width_m'){
+     const n=Number(value);
+     if(!/^\d{1,4}(?:\.\d{1,3})?$/.test(value)||!Number.isFinite(n)||n<0||n>1000)throw Error('ความกว้างเกาะกลางไม่ถูกต้อง');
+     details[field]=n;
+    }else details[field]=value;
+   }
+   if(raw.lane_details.length){
+    const oldLanes=val(existing,'lane_details')??[];
+    if(!Array.isArray(oldLanes)||oldLanes.some(l=>!l||!(/^[LR][1-4]$/).test(String(l.lane))||String(l.surface_type??'').length>60||String(l.shoulder_type??'').length>60))throw Error('รายละเอียดช่องเดิมไม่ตรงกับรูปแบบใหม่ กรุณาตรวจด้วยตนเอง');
+    const all=new Map(oldLanes.map(lane=>[String(lane.lane),{...lane}]));
+    for(const lane of raw.lane_details){
+     const field=lane.lane.startsWith('L')?'lanes_left':'lanes_right';
+     const count=details[field]??Number(val(existing,field));
+     if(count<Number(lane.lane.slice(1)))throw Error('รายละเอียดช่องจราจรเกินจำนวนช่องที่ระบุ');
+     const current=all.get(lane.lane)??{lane:lane.lane};
+     if(lane.surface_type)current.surface_type=text(lane.surface_type,60);
+     if(lane.shoulder_type)current.shoulder_type=text(lane.shoulder_type,60);
+     all.set(lane.lane,current);
+    }
+    details.lane_details=[...all.values()].sort((a,b)=>a.lane.localeCompare(b.lane));
+   }
+   const changes=Object.entries(details).flatMap(([field,after])=>{
+    const before=val(existing,field)??null;
+    const same=field==='lane_details'?JSON.stringify(before)===JSON.stringify(after):String(before??'')===String(after);
+    return same?[]:[{field,before,after}];
+   });
+   if(existing&&!changes.length){reviewRows.push({status:'unchanged',label});continue;}
+   const year=Number(val(existing,'survey_year')??fallbackYear), revision=val(existing,'updated_at');
+   if(!Number.isInteger(year)||year<1900||year>2700||(existing&&(!existing.id||!revision)))throw Error('ตรวจสอบรุ่นข้อมูลเดิมไม่ได้');
+   const normalized={section_id:sectionId,survey_year:year,side,lane:existing?.lane||'all',
+    surface_type:val(existing,'surface_type')||'AC.',width_m:val(existing,'width_m'),km_start_m:start,km_end_m:end,
+    pavement_details_v2:details,pavement_expected_id:existing?.id??null,pavement_expected_updated_at:revision??null};
+   rows.push({row_no:i+2,raw,normalized,errors:[],warnings:[]});
+   reviewRows.push({status:existing?'changed':'new',label,changes:existing?changes:[{field:'km',label:'ช่วง กม.',before:null,after:raw.km_start+' – '+raw.km_end},...changes]});
+  }catch(e){reviewRows.push({status:'conflict',label,reason:e.message});}
+ }
+ return {rows,reviewRows};
+}
+
+/** Build a GeoJSON FeatureCollection from segment rows (rows without geometry get geometry: null).
+ * @param {Array<object>} rows Normalized or DB segment rows.
+ * @returns {{ type: 'FeatureCollection', features: Array<object> }} GeoJSON FeatureCollection.
+ */
+/**
+ * Export visible pavement fields; never include the private general note.
+ * @param {object[]} rows Published pavement segments.
+ * @returns {string} CSV with the approved pavement-specific note only.
+ */
+export function buildPavementPublicExportCsv(rows){
+ return buildPavementExchangeCsv((rows||[]).map(row=>row?{...row,note:row.pavement_csv_note??null}:row));
 }
 
 export function buildSegmentsGeoJson(rows) {
