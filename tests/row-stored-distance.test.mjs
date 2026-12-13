@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
-const migration = await readFile(new URL('../supabase/migrations/20261213182900_highway_row_stored_distance.sql',import.meta.url),'utf8');
+const migration = await readFile(new URL('../supabase/migrations/20261213192249_highway_row_stored_distance.sql',import.meta.url),'utf8');
 const fixture = `create table public.doh_highway_row_segments (
  id text primary key, km_start_m integer not null check(km_start_m >= 0), km_end_m integer not null,
  row_width_m numeric, legal_reference text, check(km_end_m > km_start_m)
