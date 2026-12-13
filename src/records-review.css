@@ -161,3 +161,61 @@ input[data-pn-calendar-anchor]{display:none!important}
  flex:0 0 auto;inline-size:auto;min-block-size:44px;white-space:nowrap;
 }
 #modal [data-form-section] { scroll-margin-block-start:80px; }
+
+/* Keep pinned form controls opaque across the dialog gutter while fields scroll. */
+#modal .dialog-body:has(> :is(#contract-form,#pn-roadnet-pavement-form)) { --pn-form-gutter:22px; }
+@media(max-width:700px) {
+ #modal .dialog-body:has(> :is(#contract-form,#pn-roadnet-pavement-form)) { --pn-form-gutter:14px; }
+}
+#modal #contract-form > :is(.form-section-rail,.dialog-actions),
+#modal #pn-roadnet-pavement-form :is(.form-section-rail,.dialog-actions) {
+ margin-inline:calc(-1 * var(--pn-form-gutter));
+ padding-inline:var(--pn-form-gutter);
+ max-inline-size:none;
+ background:var(--pn-ui-surface,var(--bg-surface));
+}
+#modal :is(#contract-form,#pn-roadnet-pavement-form) .form-section-rail { align-items:stretch; }
+#modal :is(#contract-form,#pn-roadnet-pavement-form) .form-section-rail > .btn {
+ flex:1 0 auto;align-self:stretch;justify-content:center;text-align:center;
+ margin:0;transform:none;translate:none;
+}
+#modal #contract-form .form-section-card {
+ min-inline-size:0;margin-block:12px;padding:12px;border:1px solid var(--pn-ui-line,var(--border-control));
+ border-radius:10px;background:var(--pn-ui-surface,var(--bg-surface));
+}
+#modal #contract-form .form-section-head {
+ display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start;gap:10px;
+ padding:8px 10px;margin-block-end:12px;
+ border-radius:8px;background:var(--pn-ui-elevated,var(--bg-elevated));color:var(--text-primary);
+}
+#modal #contract-form .form-section-head h3 {
+ margin:0;font-size:16px;line-height:28px;overflow-wrap:anywhere;
+}
+#modal #contract-form .form-step-badge {
+ display:grid;place-items:center;min-inline-size:28px;min-block-size:28px;border-radius:6px;
+ background:var(--primary);color:var(--on-primary);font-weight:700;
+}
+#modal #contract-form .form-section-desc { margin:2px 0 0;color:var(--text-secondary); }
+
+
+#modal #pn-manual-form .pn-manual-card {
+ min-inline-size:0;margin:0 0 12px;padding:10px 12px 12px;border:1px solid var(--pn-ui-line,var(--border-control));
+ border-radius:10px;background:var(--pn-ui-surface,var(--bg-surface));
+}
+#modal #pn-manual-form .pn-manual-card legend {
+ padding-inline:5px;color:var(--text-primary);font-weight:700;
+}
+#modal #pn-manual-form .pn-manual-card .field {min-inline-size:0;margin:0;}
+#modal #pn-manual-form .pn-manual-widths {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+#modal #pn-manual-form > .actions {justify-content:flex-end;margin-block-start:12px;}
+
+#modal #pn-manual-form [hidden] {display:none;}
+
+#modal #pn-manual-form .pn-manual-stations {margin-block-start:10px;}
+
+#modal :is(#contract-form,#pn-roadnet-pavement-form,#pn-manual-form) .ledger-edit-actions {
+ display:flex;justify-content:flex-end;gap:8px;
+}
+#modal .ledger-edit-actions [data-ledger-edit-remove] {
+ display:inline-flex;align-items:center;gap:6px;margin-inline-end:auto;
+}

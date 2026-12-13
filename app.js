@@ -2337,7 +2337,7 @@ export async function pnSavePavementOnce(session,request){
 }
 // Shared open-access add/edit form.
 function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
- pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock}){
+ pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit}){
 async function openPnPavementForm(segment=null){
  const highwayState=getHighwayState();
  if(getView()!=='highways'||highwayState.isSyntheticFallback)return;
@@ -2388,13 +2388,15 @@ async function openPnPavementForm(segment=null){
    ${group('3 · ตำแหน่ง',['province_name','amphoe_name','tambon_name'],'','pn-pav-step-3')}
    ${group('4 · หมายเหตุ',['note'],'','pn-pav-step-4')}
   </div>
-  <div class="actions"><button type="button" class="btn" data-pav-close>ปิด</button><button class="btn primary" type="submit" disabled>บันทึก</button></div>
+  <div class="actions ledger-edit-actions">${hasEdit?renderLedgerEditRemove():''}<button type="button" class="btn" data-pav-close>ปิด</button><button class="btn primary" type="submit" disabled>บันทึก</button></div>
  </form>`);
  const form=$('#pn-roadnet-pavement-form');if(!form)return;
  const fields=form.querySelector('[data-pav-content]'), errors=form.querySelector('[data-pav-error]'), status=form.querySelector('[data-pav-status]');
  const submit=form.querySelector('[type=submit]'), lanes=form.querySelector('[data-pav-lanes]'), close=form.querySelector('[data-pav-close]');
+ const remove=form.querySelector('[data-ledger-edit-remove]');
  const el=form.elements, session=makeLedgerSaveSession(pnPublicCsvRequest);
  let record=null,seq=0,busy=false,cache=new Map(),keySig='',eqChanged=false;
+ if(remove)remove.onclick=()=>withButtonLock(remove,async()=>{if(busy||!record)return;setBusy(true);try{await removeLedgerFromEdit(remove,scope(),record);}finally{if(form.isConnected){setBusy(false);remove.focus({preventScroll:true});}}},e=>{errors.textContent=e.message;});
  const shoulderOverrides=new Set();
  let originalLaneKeys=new Set();
  const laneCount=(key)=>{
@@ -2475,11 +2477,11 @@ async function openPnPavementForm(segment=null){
   el.sectionId.disabled=hasEdit||value;
   for(const node of fields.querySelectorAll('input,select,textarea'))node.disabled=value||
    (record?.preserveGeometry&&['km_start_m','km_end_m'].includes(node.name));
-  submit.disabled=value||!record;close.disabled=value;
+  submit.disabled=value||!record;close.disabled=value;if(remove)remove.disabled=value||!record?.expected;
  }
  async function load(){
   const id=++seq, req=scope();
-  record=null;fields.hidden=true;submit.disabled=true;session.clear();errors.textContent='';
+  record=null;fields.hidden=true;submit.disabled=true;if(remove)remove.disabled=true;session.clear();errors.textContent='';
   form.querySelector('[data-pav-bounds]').textContent='';
   status.textContent=req.sectionId?'กำลังโหลดข้อมูลช่วงทาง…':'เลือกตอนควบคุมก่อน';
   if(!req.sectionId)return;
@@ -2830,8 +2832,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="b3509b6bbf7b1c0b";
-const PN_OFFLINE_DIGESTS={"styles.css":"4eeda2beaf6e7418dd13a2e78f20899357f6c195e718f2fac02168764851c7a9","roadnet.js":"5c7a8b3424b46caa14f5790992a8e45c88668f44f1421b56278b6098af29999e","highway-page.js":"b29d142bdfc0f88a29e792d538e04dd11c26cc2ac820389e7a8c0daf7ec14c1d","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"cd55c5a9d16d95ff5eebeaa52f1333470725adc8029d4bf02d67f958dd24ec80","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
+const PN_OFFLINE_ID="f3e581899f3e84af";
+const PN_OFFLINE_DIGESTS={"styles.css":"7501092c3bed1e6f06dc0fe086a4ccd71f11b2015c56e1e085989113cee0d4a3","roadnet.js":"5c7a8b3424b46caa14f5790992a8e45c88668f44f1421b56278b6098af29999e","highway-page.js":"b29d142bdfc0f88a29e792d538e04dd11c26cc2ac820389e7a8c0daf7ec14c1d","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"cd55c5a9d16d95ff5eebeaa52f1333470725adc8029d4bf02d67f958dd24ec80","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -3313,9 +3315,30 @@ async function pnPublicCsvRequest(action,payload){
  }
  throw Error('ไม่รองรับคำสั่ง '+action);
 }
+const renderLedgerEditRemove=()=>`<button type="button" class="btn danger" data-ledger-edit-remove disabled>${miniIcon("delete")}ลบ</button>`;
+async function removeLedgerFromEdit(opener,scope,record){
+ const dialog=opener.closest('dialog'),pavement=scope.dataset==='pavement',noun=pavement?'บัญชีผิวทาง':'บัญชีเขตทาง';
+ if(!record?.expected||!scope.sectionId||!scope.segmentId||!dialog?.open)return;
+ const isOpen=()=>dialog.open&&opener.isConnected;
+ const session=makeLedgerSaveSession(pnPublicCsvRequest);
+ try{
+  const result=await session.preview({...scope,action:'form-remove',patch:{expected:record.expected}});
+  if(!isOpen())return;
+  if(!result?.canConfirm)throw Error('ไม่สามารถลบได้ กรุณาเปิดรายการล่าสุดแล้วลองใหม่');
+  const start=record.fields?.km_start_m??record.values?.km_start_m?.value,end=record.fields?.km_end_m??record.values?.km_end_m?.value;
+  const label=start!=null&&end!=null?'ช่วง กม. '+formatKmPlusFromMetres(start)+' – '+formatKmPlusFromMetres(end):'ช่วงทางที่เปิดแก้ไข';
+  const confirmed=await askActionConfirmation(dialog,{kind:'ledger-delete',title:'ยืนยันลบออกจาก'+noun,message:'<p>'+esc(label)+' จะไม่แสดงใน'+noun+'หรือแผนที่ แต่ยังเก็บข้อมูลและประวัติไว้</p>',confirmText:'ยืนยันลบ',danger:true,opener});
+  if(!confirmed||!isOpen())return;
+  const saved=await session.confirm(result.id);
+  if(saved?.status!=='saved')throw Error('ข้อมูลเปลี่ยนระหว่างตรวจ กรุณาเปิดรายการล่าสุดแล้วลองใหม่');
+  if(isOpen())dialog.close();
+  toast('นำช่วงออกจาก'+noun+'แล้ว');
+  await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
+ }finally{session.clear();}
+}
 function pnPavementDialogs(){
  return createPnPavementDialogs({getView:()=>view,getHighwayState:()=>highwayState,loadHighwayRegistry,modal,esc,$,toast,
-  pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock});
+  pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit});
 }
 function openPnRowArchiveDialog(row){
  if(highwayState.isSyntheticFallback||row?.isReadOnlySample||!row?.id||!row?.sectionId)return;
@@ -3362,29 +3385,32 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  const routes=state.registryData?.routes??[];
  const activeTab=selectedDataset??(state.tab==='row'?'row':'pavement');
  const startSection=String(selectedSegment?.sectionId ?? (activeTab==='row'?state.rowFilters:state.pavementFilters)?.sectionId ?? '');
+ const rowEdit=activeTab==='row'&&Boolean(selectedSegment?.id)&&sections.some(s=>String(s.id)===startSection);
  const sectionChoices=sections.map(s=>{
   const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
   return '<option value="'+esc(s.id)+'">'+esc(formatControlSectionOption(s,r?.routeCode??r?.route_code))+'</option>';
  }).join('');
- modal('กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
- <div class="form-grid">
-  <label class="field">ชุดข้อมูล<select name="dataset"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
-  <label class="field">ตอนควบคุม<select name="sectionId"><option value="">เลือกตอนควบคุม</option>${sectionChoices}</select></label>
-  <label class="field">ช่วงทาง<select name="segmentId"><option value="">เลือกช่วงทาง</option></select></label>
- </div>
- <p class="hint">เว้นช่องว่างไว้เพื่อคงค่าเดิม หากต้องการล้างค่าให้เลือก “ล้างค่า” ของช่องนั้น</p>
+ modal(rowEdit?'แก้ไขบัญชีเขตทาง':'กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
+ <fieldset class="pn-manual-card"><legend>${rowEdit?'ตอนควบคุมและช่วง กม.':'เลือกช่วงทาง'}</legend><div class="${rowEdit?'pn-manual-single':'form-grid'}">
+  <label class="field" ${rowEdit?'hidden':''}>ชุดข้อมูล<select name="dataset"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
+  <label class="field">ตอนควบคุม<select name="sectionId" ${rowEdit?'disabled':''}><option value="">เลือกตอนควบคุม</option>${sectionChoices}</select></label>
+  <label class="field" ${rowEdit?'hidden':''}>ช่วงทาง<select name="segmentId"><option value="">เลือกช่วงทาง</option></select></label>
+ </div>${rowEdit?'<div class="form-grid pn-manual-stations" data-manual-stations></div>':''}</fieldset>
+ <p class="hint">เว้นช่องว่างเพื่อคงค่าเดิม ตรวจค่าก่อนยืนยันบันทึก</p>
  <p role="status" data-manual-status></p>
  <p role="alert" data-manual-error></p>
- <div class="form-grid" data-manual-fields></div>
+ <div class="pn-manual-groups" data-manual-fields></div>
  <div data-manual-review></div>
- <div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-manual-prepare disabled>ตรวจค่าที่แก้</button></div>
+ <div class="actions ledger-edit-actions">${rowEdit?renderLedgerEditRemove():''}<button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-manual-prepare disabled>${rowEdit?'บันทึก':'ตรวจค่าที่แก้'}</button></div>
  </form>`);
  const form=$('#pn-manual-form');if(!form)return;
  form.querySelector('[data-close]').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')form.closest('dialog')?.close();};
  const els=form.elements,status=form.querySelector('[data-manual-status]'),error=form.querySelector('[data-manual-error]');
- const fields=form.querySelector('[data-manual-fields]'),panel=form.querySelector('[data-manual-review]'),prepare=form.querySelector('[data-manual-prepare]');
+ const fields=form.querySelector('[data-manual-fields]'),stations=form.querySelector('[data-manual-stations]'),panel=form.querySelector('[data-manual-review]'),prepare=form.querySelector('[data-manual-prepare]');
+ const remove=form.querySelector('[data-ledger-edit-remove]');
  const session=makeLedgerSaveSession(pnPublicCsvRequest);
  let seq=0,loaded=null,busy=false;
+ if(remove)remove.onclick=()=>withButtonLock(remove,async()=>{if(busy||!loaded)return;setBusy(true);try{await removeLedgerFromEdit(remove,ownScope(),loaded);}finally{if(form.isConnected){setBusy(false);remove.focus({preventScroll:true});}}},e=>{error.textContent=e.message;});
  const ownScope=()=>({kind:'manual',dataset:els.dataset.value,sectionId:els.sectionId.value,segmentId:els.segmentId.value});
  const noValue=v=>v==null?'':String(v);
  function resetReview(){session.clear();panel.replaceChildren();error.textContent='';}
@@ -3398,16 +3424,56 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   els.segmentId.disabled=!sectionId||!matches.length;
   return matches.length;
  }
+ const stationField=key=>key==='km_start_m'||key==='km_end_m';
+ const stationMetres=value=>parseKmMetresStrict(typeof value==='string'&&/^\d+$/.test(value)?Number(value):value);
  function renderFields(record){
-  const opts=Object.entries(record.values);
-  fields.innerHTML=opts.map(([key,row])=>`<div>
-   <label class="field">${esc(row.label)}<input data-manual-field="${esc(key)}" value="${esc(noValue(row.value))}" ${['num','int','positive'].includes(row.kind)?'inputmode="decimal"':''}></label>
-   ${row.kind!=='required'&&row.value!=null?'<button type="button" class="btn hw-btn-sm" data-manual-clear="'+esc(key)+'" aria-label="ล้างค่า '+esc(row.label)+'" aria-pressed="false">ล้างค่า</button>':''}
-  </div>`).join('');
+  const data=record.values;
+  const field=key=>{
+   const row=data[key];
+   const label=stationField(key)?row.label.replace(/\s*\(ม\.\)$/,''):key==='side'?'ฝั่งทาง':row.label;
+   const attr=' data-manual-field="'+esc(key)+'"'+(key==='row_width_m'?' readonly aria-describedby="pn-row-width-note"':'');
+   const value=stationField(key)&&row.value!=null?formatKmPlusFromMetres(row.value):noValue(row.value);
+   const control=key==='side'
+    ? '<select'+attr+'><option value="">ไม่เปลี่ยนฝั่งทาง</option>'+Object.entries({both:'ทั้งสองฝั่ง',left:'ซ้ายทาง',right:'ขวาทาง'}).map(([v,title])=>'<option value="'+v+'"'+(v===value?' selected':'')+'>'+title+'</option>').join('')+'</select>'
+    : '<input'+attr+' value="'+esc(value)+'" '+(stationField(key)?'placeholder="เช่น 69+759"':['num','int','positive'].includes(row.kind)?'inputmode="decimal"':'')+'>';
+   return '<label class="field">'+esc(label)+control+'</label>';
+  };
+  const used=new Set();
+  const group=(legend,keys,columns='')=>{
+   const present=keys.filter(key=>Object.hasOwn(data,key));
+   present.forEach(key=>used.add(key));
+   return present.length?'<fieldset class="pn-manual-card"><legend>'+esc(legend)+'</legend><div class="form-grid '+columns+'">'+present.map(field).join('')+'</div></fieldset>':'';
+  };
+  if(stations){
+   const keys=['km_start_m','km_end_m'].filter(key=>Object.hasOwn(data,key));
+   stations.innerHTML=keys.map(field).join('');
+   keys.forEach(key=>used.add(key));
+   used.add('side');
+   used.add('legal_reference');
+  }
+  fields.innerHTML=(stations?'':group('ช่วง กม. และฝั่งทาง',['km_start_m','km_end_m','side']))
+   +group('ความกว้างเขตทาง',['row_width_left_m','row_width_right_m','row_width_m'],'pn-manual-widths') + (data.row_width_m?'<p id="pn-row-width-note" class="hint">เขตทางรวมคำนวณจากซ้ายและขวาเมื่อมีค่าครบ</p>':'')
+   +(stations?'':group('เอกสารอ้างอิง',['legal_reference']))
+   +group('รายละเอียดเพิ่มเติม',Object.keys(data).filter(key=>!used.has(key)));
  }
+ const rowWidths=()=>{
+  const total=form.querySelector('[data-manual-field=row_width_m]');
+  if(!loaded||!total)return null;
+  const keys=['row_width_left_m','row_width_right_m'];
+  const before=keys.map(key=>noValue(loaded.values[key]?.value));
+  const entered=keys.map(key=>form.querySelector('[data-manual-field='+key+']')?.value.trim()||'');
+  const number=value=>/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)&&Number.isFinite(Number(value))?Number(value):null;
+  const widths=entered.map((value,i)=>number(value||before[i]));
+  const changed=entered.some((value,i)=>value!==''&&number(value)!==number(before[i]));
+  const combined=widths.every(value=>value!==null)?widths[0]+widths[1]:NaN;
+  const sum=Number.isFinite(combined)?String(Number(combined.toFixed(8))):'';
+  const stored=noValue(loaded.values.row_width_m.value);
+  total.value=changed&&sum?sum:stored||sum;
+  return changed&&sum&&number(stored)!==number(sum)?sum:null;
+ };
  async function load(display=''){
   const id=++seq,scope=ownScope();
-  loaded=null;resetReview();fields.replaceChildren();prepare.disabled=true;
+  loaded=null;resetReview();fields.replaceChildren();stations?.replaceChildren();prepare.disabled=true;if(remove)remove.disabled=true;
   status.textContent=scope.segmentId?'กำลังโหลดค่าจากทะเบียน…':'เลือกช่วงทางที่ต้องการกรอก';
   if(!scope.segmentId)return;
   try{
@@ -3415,21 +3481,28 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
    if(id!==seq||!form.isConnected)return;
    const record=response.manualRecord;
    if(!record||record.segmentId!==scope.segmentId||!record.values)throw Error(response.rows?.[0]?.reason||'ไม่พบช่วงทางที่เลือก');
-   loaded=record;renderFields(record);prepare.disabled=false;
+   loaded=record;renderFields(record);rowWidths();prepare.disabled=false;if(remove)remove.disabled=!record.expected;
    status.textContent=display?display+' · เปิดจากทะเบียนอีกครั้งแล้ว':'แสดงค่าที่บันทึกอยู่ในทะเบียน';
   }catch(e){
    if(id===seq&&form.isConnected){status.textContent=display||'';error.textContent=e.message;}
   }
  }
  function setBusy(value){
-  busy=value;els.dataset.disabled=value;els.sectionId.disabled=value;
+  busy=value;els.dataset.disabled=value||rowEdit;els.sectionId.disabled=value||rowEdit;
   if(value)els.segmentId.disabled=true;
-  else els.segmentId.disabled=!els.sectionId.value||els.segmentId.options.length<2;
-  fields.querySelectorAll('input,button').forEach(el=>{el.disabled=value||(el.matches('input')&&el.closest('div')?.querySelector('[aria-pressed="true"]')!=null);});
+  else els.segmentId.disabled=rowEdit||!els.sectionId.value||els.segmentId.options.length<2;
+  form.querySelectorAll('[data-manual-field]').forEach(el=>{el.disabled=value;});
+  if(remove)remove.disabled=value||!loaded?.expected;
  }
  function show(state){
   if(!state||!form.isConnected)return;
-  panel.innerHTML=renderCsvReviewPanel({rows:state.review.rows,manual:true,allowConfirm:state.canConfirm,showUpdatedPopup:state.showUpdatedPopup});
+  const displayStation=value=>{
+   const metres=stationMetres(value);
+   return metres===null?value:formatKmPlusFromMetres(metres);
+  };
+  const rows=state.review.rows.map(row=>({...row,changes:(row.changes||[]).map(change=>stationField(change.field)
+   ? {...change,label:change.field==='km_start_m'?'กม. เริ่มต้น':'กม. สิ้นสุด',before:displayStation(change.before),after:displayStation(change.after)} : change)}));
+  panel.innerHTML=renderCsvReviewPanel({rows,manual:true,allowConfirm:state.canConfirm,showUpdatedPopup:state.showUpdatedPopup});
   panel.querySelector('[data-hw-action="confirm-csv-review"]')?.addEventListener('click',e=>withButtonLock(e.currentTarget,async()=>{
    setBusy(true);
    try{
@@ -3447,13 +3520,18 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   if(!loaded||busy)return;
   resetReview();
   const patch={};
-  for(const input of fields.querySelectorAll('[data-manual-field]')){
+  for(const input of form.querySelectorAll('[data-manual-field]')){
    const key=input.dataset.manualField,previous=loaded.values[key]?.value;
-   const clear=input.closest('div')?.querySelector('[data-manual-clear][aria-pressed="true"]');
    const value=input.value.trim();
-   if(clear){patch[key]=null;continue;}
-   if(value&&value!==noValue(previous))patch[key]=value;
+   if(key==='row_width_m'||!value)continue;
+   if(stationField(key)){
+    const metres=stationMetres(value);
+    if(metres===null)throw Error('กรุณากรอก กม. เป็นรูปแบบ 69+759 หรือจำนวนเมตร');
+    if(metres!==stationMetres(previous))patch[key]=String(metres);
+   }else if(value!==noValue(previous))patch[key]=value;
   }
+  const total=rowWidths();
+  if(total!==null)patch.row_width_m=total;
   if(!Object.keys(patch).length){status.textContent='ยังไม่มีค่าที่เปลี่ยน';return;}
   setBusy(true);
   try{show(await session.preview({...ownScope(),action:'review',patch}));}
@@ -3462,17 +3540,8 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  form.addEventListener('submit',e=>e.preventDefault());
  els.dataset.onchange=els.sectionId.onchange=()=>{syncSegment();void load();};
  els.segmentId.onchange=()=>void load();
- fields.addEventListener('input',()=>{if(!busy)resetReview();});
- fields.addEventListener('click',e=>{
-  const button=e.target.closest('[data-manual-clear]');
-  if(!button||busy)return;
-  const value=button.getAttribute('aria-pressed')!=='true';
-  button.setAttribute('aria-pressed',String(value));
-  button.textContent=value?'ไม่ล้างค่า':'ล้างค่า';
-  const input=button.closest('div')?.querySelector('[data-manual-field]');
-  if(input)input.disabled=value;
-  resetReview();
- });
+ form.addEventListener('input',e=>{if(!busy&&e.target.matches('[data-manual-field]')){rowWidths();resetReview();}});
+
  els.dataset.value=activeTab;
  if(Array.from(els.sectionId.options).some(x=>x.value===startSection))els.sectionId.value=startSection;
  syncSegment();
