@@ -1042,12 +1042,38 @@ export function syncRegistryCurrent(s,pid,e,keys){const r=s.contractRegistry?.fi
 export const WEEKLY_REVALIDATION='weekly-revalidate-v1';
 const WEEKLY_REVALIDATE_MARKER='pn-weekly/'+WEEKLY_REVALIDATION;
 const WEEKLY_TAG=/^[a-f0-9]{64}$/;
+/**
+ * Encode the current connection for equality checks and the hashed key; this raw value is not persisted.
+ * @param {{url?:string,key?:string}|null} c Current connection, if any.
+ * @returns {string} Encoded connection identity.
+ */
 const weeklyConfigIdentity=c=>JSON.stringify([c?.url,c?.key]);
+/**
+ * Encode the same funding/year/report tuple that the server includes in its validator receipt.
+ * @param {object} d Hydrated screen with a loadedScope.
+ * @returns {string} Encoded scope tuple.
+ */
 const weeklyScopeIdentity=d=>JSON.stringify([d?.loadedScope?.funding,d?.loadedScope?.year,d?.loadedScope?.reportId]);
+/**
+ * Reject revisions that cannot be compared exactly in JavaScript.
+ * @param {unknown} v Workspace revision.
+ * @returns {boolean} True for a nonnegative safe integer.
+ */
 const weeklyValidRevision=v=>Number.isSafeInteger(v)&&v>=0;
+/**
+ * Require an editable, hydrated screen with its matching unlocked report, not a partial receipt.
+ * @param {object|null} d Candidate screen data from the RPC or cache.
+ * @returns {boolean} Whether the required arrays, scope, settings, and revision are available.
+ */
 const weeklyValidScreen=d=>weeklyValidRevision(d?.revision)&&Array.isArray(d.contractors)&&Array.isArray(d.projects)&&Array.isArray(d.reports)&&d.settings&&
  typeof d.loadedScope?.funding==='string'&&Number.isInteger(d.loadedScope?.year)&&typeof d.loadedScope?.reportId==='string'&&
  d.reports.some(r=>r.id===d.loadedScope.reportId&&r.locked===false);
+/**
+ * Accept a candidate snapshot only with a valid tag and matching funding when specified.
+ * @param {{tag?:string,data?:object}|null} record Candidate cache or full receipt record.
+ * @param {string|null} [funding] Requested funding, if explicit.
+ * @returns {boolean} Whether the record can be considered for revalidation.
+ */
 const weeklyValidRecord=(record,funding)=>WEEKLY_TAG.test(record?.tag||'')&&weeklyValidScreen(record.data)&&(!funding||funding===record.data.loadedScope.funding);
 /**
  * Read the current weekly screen, reusing a snapshot only when the server confirms its scope, revision, and tag.
@@ -1065,6 +1091,9 @@ export async function readWeeklyRevalidated({scope,config,ordinary,request,cache
  const initial=weeklyConfigIdentity(config());
  if(scope.year!=null||scope.reportId!=null||!config()||!globalThis.crypto?.subtle)return ordinary();
  if(!await clean())throw Error('Weekly revalidation requires no pending changes');
+ /**
+  * @returns {Promise<void>} Rejects changed scope credentials or newly pending writes before returning data.
+  */
  const guard=async()=>{if(weeklyConfigIdentity(config())!==initial||!await clean())throw Error('Weekly revalidation context changed');};
  let key,stored;
  try{
@@ -1094,6 +1123,9 @@ export async function readWeeklyRevalidated({scope,config,ordinary,request,cache
  */
 export function weeklyRawScreenCache(){
  let db;
+ /**
+  * @returns {Promise<IDBDatabase>} Opens the snapshot store once; rejects if it is unavailable.
+  */
  const open=()=>db??=new Promise((resolve,reject)=>{
   try{
    const req=indexedDB.open('pn-weekly-raw-screen-v1',1);
@@ -1103,6 +1135,13 @@ export function weeklyRawScreenCache(){
    req.onblocked=()=>reject(Error('Cache blocked'));
   }catch(error){reject(error);}
  });
+ /**
+  * Run a single keyed IndexedDB transaction and wait for completion.
+  * @param {boolean} write Use a readwrite transaction if true.
+  * @param {string} k Hashed connection and scope key.
+  * @param {unknown} [value] Verified record for writes.
+  * @returns {Promise<unknown>} Read result or written key.
+  */
  async function run(write,k,value){
   const store=await open();
   return new Promise((resolve,reject)=>{
@@ -2669,7 +2708,7 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="6d155a2899e0264b";
+const PN_OFFLINE_ID="de25b58464b065a5";
 const PN_OFFLINE_DIGESTS={"styles.css":"2f7645fc16391f46e28fb56494e624f2a229e16e381edabb9219fefa3427ba2a","roadnet.js":"ae05109cdc81bad7e8a599e952d3fd68cda520da0e16733dee7c0f56ed137ecf","highway-page.js":"d93070b4c67e4be604421d81668cd096d9d59e3403808494dbd48d4ef4ee8b80","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"f34a7ab643413c9b0b5c7fac88db52c81ac33660b896144fb7d2ddd9d0599c99","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){

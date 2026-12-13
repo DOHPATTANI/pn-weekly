@@ -1,12 +1,38 @@
 export const WEEKLY_REVALIDATION='weekly-revalidate-v1';
 const WEEKLY_REVALIDATE_MARKER='pn-weekly/'+WEEKLY_REVALIDATION;
 const WEEKLY_TAG=/^[a-f0-9]{64}$/;
+/**
+ * Encode the current connection for equality checks and the hashed key; this raw value is not persisted.
+ * @param {{url?:string,key?:string}|null} c Current connection, if any.
+ * @returns {string} Encoded connection identity.
+ */
 const weeklyConfigIdentity=c=>JSON.stringify([c?.url,c?.key]);
+/**
+ * Encode the same funding/year/report tuple that the server includes in its validator receipt.
+ * @param {object} d Hydrated screen with a loadedScope.
+ * @returns {string} Encoded scope tuple.
+ */
 const weeklyScopeIdentity=d=>JSON.stringify([d?.loadedScope?.funding,d?.loadedScope?.year,d?.loadedScope?.reportId]);
+/**
+ * Reject revisions that cannot be compared exactly in JavaScript.
+ * @param {unknown} v Workspace revision.
+ * @returns {boolean} True for a nonnegative safe integer.
+ */
 const weeklyValidRevision=v=>Number.isSafeInteger(v)&&v>=0;
+/**
+ * Require an editable, hydrated screen with its matching unlocked report, not a partial receipt.
+ * @param {object|null} d Candidate screen data from the RPC or cache.
+ * @returns {boolean} Whether the required arrays, scope, settings, and revision are available.
+ */
 const weeklyValidScreen=d=>weeklyValidRevision(d?.revision)&&Array.isArray(d.contractors)&&Array.isArray(d.projects)&&Array.isArray(d.reports)&&d.settings&&
  typeof d.loadedScope?.funding==='string'&&Number.isInteger(d.loadedScope?.year)&&typeof d.loadedScope?.reportId==='string'&&
  d.reports.some(r=>r.id===d.loadedScope.reportId&&r.locked===false);
+/**
+ * Accept a candidate snapshot only with a valid tag and matching funding when specified.
+ * @param {{tag?:string,data?:object}|null} record Candidate cache or full receipt record.
+ * @param {string|null} [funding] Requested funding, if explicit.
+ * @returns {boolean} Whether the record can be considered for revalidation.
+ */
 const weeklyValidRecord=(record,funding)=>WEEKLY_TAG.test(record?.tag||'')&&weeklyValidScreen(record.data)&&(!funding||funding===record.data.loadedScope.funding);
 /**
  * Read the current weekly screen, reusing a snapshot only when the server confirms its scope, revision, and tag.
@@ -24,6 +50,9 @@ export async function readWeeklyRevalidated({scope,config,ordinary,request,cache
  const initial=weeklyConfigIdentity(config());
  if(scope.year!=null||scope.reportId!=null||!config()||!globalThis.crypto?.subtle)return ordinary();
  if(!await clean())throw Error('Weekly revalidation requires no pending changes');
+ /**
+  * @returns {Promise<void>} Rejects changed scope credentials or newly pending writes before returning data.
+  */
  const guard=async()=>{if(weeklyConfigIdentity(config())!==initial||!await clean())throw Error('Weekly revalidation context changed');};
  let key,stored;
  try{
@@ -53,6 +82,9 @@ export async function readWeeklyRevalidated({scope,config,ordinary,request,cache
  */
 export function weeklyRawScreenCache(){
  let db;
+ /**
+  * @returns {Promise<IDBDatabase>} Opens the snapshot store once; rejects if it is unavailable.
+  */
  const open=()=>db??=new Promise((resolve,reject)=>{
   try{
    const req=indexedDB.open('pn-weekly-raw-screen-v1',1);
@@ -62,6 +94,13 @@ export function weeklyRawScreenCache(){
    req.onblocked=()=>reject(Error('Cache blocked'));
   }catch(error){reject(error);}
  });
+ /**
+  * Run a single keyed IndexedDB transaction and wait for completion.
+  * @param {boolean} write Use a readwrite transaction if true.
+  * @param {string} k Hashed connection and scope key.
+  * @param {unknown} [value] Verified record for writes.
+  * @returns {Promise<unknown>} Read result or written key.
+  */
  async function run(write,k,value){
   const store=await open();
   return new Promise((resolve,reject)=>{
