@@ -52,12 +52,40 @@ export const expired=(p,date=today())=>!!effectiveEnd(p)&&date>effectiveEnd(p);
 export const entryFor=(report,id)=>report.entries[id]||{plan:0,weekly:0,actual:0,note:'',payment:'รอส่งมอบงาน',confirmed:false};
 export function validateEntry(e,previous){if(!e||typeof e!=='object'||Array.isArray(e))throw Error('ข้อมูลผลงานไม่ถูกต้อง');for(const k of ['plan','weekly','actual'])if(!Number.isFinite(Number(e[k]))||Number(e[k])<0||Number(e[k])>100)throw Error('เปอร์เซ็นต์ต้องเป็นตัวเลขระหว่าง 0–100');if(previous&&Number(e.actual)<Number(previous.actual))throw Error('ผลงานสะสมลดลงจากรอบก่อน กรุณาตรวจสอบ');if(previous&&Math.abs(Number(e.actual)-Number(previous.actual)-Number(e.weekly))>.011)throw Error('ผลงานสะสมต้องเท่ากับผลงานสะสมรอบก่อน + ผลงานรายสัปดาห์');if(e.payment&&!['รอส่งมอบงาน','รอเบิกจ่าย','เบิกจ่ายแล้ว'].includes(e.payment))throw Error('สถานะเบิกจ่ายไม่ถูกต้อง');if(e.payment==='เบิกจ่ายแล้ว'&&!complete(e))throw Error('เบิกจ่ายแล้วต้องมีผลงานสะสม 100%');}
 export function projectAt(state,report,id){const p=report.snapshots?.[id]||state.projects.find(p=>p.id===id);if(!p)return p;const names=effectiveReportNames(state,report,p),registry=!report.locked?state.contractRegistry?.find(r=>r.projectId===id):null,primary=registry?principalSupervisor(state,registry):null;return {...p,title:names.title||p.title,contractor:names.contractor??p.contractor,supervisor:names.supervisor??(registry?(primary?shortSupervisor(primary.name):''):p.supervisor)};}
+/**
+ * Match an archived row and capability to a fresh report and the current workspace revision.
+ * @param {object|null} detail Authoritative report-detail response.
+ * @param {string} reportId Selected closed report.
+ * @param {string} entryId Selected frozen entry.
+ * @param {number} revision Current loaded workspace revision.
+ * @returns {object|null} Confirmable row identity or null if the response is stale, unsupported, or inconsistent.
+ */
+export function verifiedArchiveRowDeletion(detail,reportId,entryId,revision){
+ const grant=detail?.archiveRowDeletion,r=detail?.report,contract=r?.snapshots?.[entryId]?.contract;
+ if(grant?.version!==1||grant.reportId!==reportId||!Number.isSafeInteger(revision)||grant.revision!==revision||detail.revision!==revision
+    ||r?.id!==reportId||r.locked!==true||!Object.hasOwn(r.entries||{},entryId)||typeof contract!=='string'||!contract.trim()
+    ||typeof r.start!=='string'||typeof r.end!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.start)||!/^\d{4}-\d{2}-\d{2}$/.test(r.end))return null;
+ return {reportId,entryId,revision,contract,title:typeof r.title==='string'&&r.title.trim()?r.title:reportId,start:r.start,end:r.end};
+}
+/**
+ * Validate the versioned receipt before treating an RPC as acknowledged.
+ * @param {object|null} data RPC response.
+ * @param {{reportId:string,entryId:string,revision:number}} target Exact requested archive row.
+ * @returns {boolean} True only for the same report and entry with an advancing revision.
+ */
+export function archiveRowDeletionAcknowledged(data,target){
+ const receipt=data?.archiveRowDeletion;
+ return receipt?.version===1&&receipt.reportId===target.reportId&&receipt.entryId===target.entryId
+    &&Number.isSafeInteger(receipt.revision)&&receipt.revision>target.revision;
+}
 export function rowsFor(state,report,year){return Object.keys(report.entries).map(id=>({p:projectAt(state,report,id),e:report.entries[id]})).filter(x=>x.p&&(!year||x.p.year===Number(year))&&(!state.activeFunding||(x.p.funding||'DOH')===state.activeFunding)).sort(sortRows);}
 
 export function reportLinkAudit(s,r,year=r.year,funding=r.funding||'DOH'){
  const registry=registryRecords(s,year,funding),projects=new Map(s.projects.map(p=>[p.id,p])),byRegistry=new Map(registry.map(x=>[x.id,x])),byProject=new Map(registry.filter(x=>x.projectId).map(x=>[x.projectId,x])),groups=new Map(),missing=[],unresolved=[],outside=[];
  for(const id of Object.keys(r.entries||{})){const p=r.snapshots?.[id]||projects.get(id),reg=byProject.get(id)||byRegistry.get(p?.registryId);if(!p){unresolved.push(id);continue;}if(+p.year!==+year||(p.funding||'DOH')!==funding){outside.push(id);continue;}if(reg){const ids=groups.get(reg.id)||[];ids.push(id);groups.set(reg.id,ids);}}
- for(const reg of registry)if(!groups.has(reg.id))missing.push(reg);
+ // Archived removals are exact entry-ID tombstones for this report, not registry deletions.
+ const removed=r.locked===true&&Array.isArray(r._archiveRemovedEntryIds)?new Set(r._archiveRemovedEntryIds):null;
+ for(const reg of registry)if(!groups.has(reg.id)&&!removed?.has(reg.projectId||'PN-'+reg.id))missing.push(reg);
  return {registryCount:registry.length,entryCount:Object.keys(r.entries||{}).length,visibleCount:rowsFor({...s,activeFunding:funding},r,year).length,linkedCount:groups.size,missing,duplicates:[...groups].filter(([,ids])=>ids.length>1).map(([id,ids])=>({id,ids})),unresolved,outside};
 }
 export function fillMissingReportContracts(s,reportId,{automatic=false}={}){

@@ -14,6 +14,12 @@ Checks: npm test, node --test tests/dashboard-contract.mjs, npm run qa, npm run 
 
 Focused checks: `node --test tests/weekly-revalidation.test.mjs tests/paid-carry.review.test.mjs` and `node tests/weekly-revalidation.browser.mjs`. The paid queue is a separate capability: `tests/visual/weekly-paid-saved-queue.spec.ts` and `tests/weekly-manual-paid-edit.browser.mjs`.
 
+### Archived report row removal
+
+Archived weekly row details can permanently remove one selected entry when the authoritative report-detail response advertises archive-row removal v1 for the current report and revision. The server refuses stale, mixed, cross-report or predecessor-changing operations. Contract registry, other reports and existing audit history are not rewritten. A per-report marker prevents the exact removed entry from being linked again; ordinary linking still applies to other entries.
+
+The migration installs the capability off by default through the existing archive-amendment RPC grants; enable only after testing the exact frontend and database together. No restore link is offered.
+
 ### Local test runtime
 
 Browser checks share `tools/test-runtime.mjs`: an explicit `PN_CHROMIUM` executable takes priority, an installed Playwright browser keeps the pinned CI browser build, and otherwise a locally installed Chromium/Chrome is selected. The installed Playwright executable is selected explicitly so a missing separate headless-shell package does not prevent a full-browser installation from running. Missing browsers produce setup guidance without downloading anything or skipping tests. `npm run test:runtime` checks browser selection independently. Project npm cache is stored under ignored `work/npm-cache` so installation does not depend on a writable home-directory cache.

@@ -700,7 +700,11 @@ function handleOperationalModalCancel(event){
  }
 }
 function outboxDialog(){modal('งานรอส่งฐานข้อมูล',`<p role="status" data-outbox-panel>${esc(syncError||'ข้อมูลที่บันทึกบนอุปกรณ์นี้')}</p>${outboxConflict?`<h3>ค่าบนฐานข้อมูลที่เปลี่ยนไป</h3>${csvChangeHTML(importChanges(outboxConflict.job.base,deltaBase(outboxConflict.remote,outboxConflict.job.delta)))}<h3>ค่าที่รอส่งจากเครื่องนี้</h3>${csvChangeHTML(importChanges(outboxConflict.job.base,deltaBase(applyDeltaToState(outboxConflict.remote,outboxConflict.rebased.changes),outboxConflict.job.delta)))}`:''}<ul>${outbox.map(j=>`<li>${esc(j.action||j.event?.action||'บันทึกข้อมูล')} · ${esc(new Date(j.at||j.event?.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}))}</li>`).join('')}</ul><p class="hint">ข้อมูลขัดแย้งจะไม่ถูกเขียนทับอัตโนมัติ ดาวน์โหลดสำเนารวมก่อนทบทวนกับข้อมูลล่าสุด</p><div class="dialog-actions"><button class="btn" id="outbox-backup">สำรองงานในเครื่อง</button><button class="btn" id="outbox-restore">กู้คิวจากไฟล์</button><button class="btn primary" id="outbox-retry">ลองส่งอีกครั้ง</button>${outboxConflict?'<button class="btn" id="outbox-use-local">ยืนยันใช้ค่าที่รอส่งในช่องขัดแย้ง</button>':''}${syncError?'<button class="btn danger" id="outbox-use-server">ใช้ข้อมูลฐานข้อมูลแทนงานรอส่ง</button>':''}</div>`);$$('#modal .csv-diff').forEach(d=>d.open=true);$('#outbox-backup').onclick=()=>download(JSON.stringify({format:'PN-OFFLINE-RECOVERY-V1',workspace:fileDates(state),outbox:fileDates(outbox)},null,2),'PN-offline-'+today()+'.json','application/json');$('#outbox-restore').onclick=()=>{const input=document.createElement('input');input.type='file';input.accept='.json';input.onchange=async()=>{try{if(outbox.length)throw Error('มีงานรอส่งเดิม กรุณาส่งหรือสำรองและจัดการให้เสร็จก่อนกู้คิวอื่น');const file=input.files[0];if(!file||file.size>30000000)throw Error('ไฟล์กู้คิวต้องไม่เกิน 30 MB');const data=JSON.parse(await file.text());if(data.format!=='PN-OFFLINE-RECOVERY-V1'||!Array.isArray(data.outbox)||!data.workspace)throw Error('ไม่ใช่ไฟล์กู้คิวออฟไลน์');const workspace=fileDates(data.workspace,true),jobs=fileDates(data.outbox,true);validateLoadedWorkspace(workspace);if(jobs.some(j=>!j.id||!['activity','mutation','amendment'].includes(j.kind)))throw Error('ชนิดงานรอส่งไม่ถูกต้อง');confirmAction('กู้คิวออฟไลน์ '+jobs.length+' รายการ','แทนสำเนาในเครื่องด้วยไฟล์นี้ และเตรียมส่งฐานข้อมูลเมื่อมีอินเทอร์เน็ต ระบบจะตรวจความขัดแย้งก่อนส่ง',async()=>{await writeOfflineBundle(workspace,jobs,[]);state=workspace;outbox=jobs;cloudMode=false;render();if(navigator.onLine)void flushOutbox();});}catch(e){toast(e.message,true);}};input.click();};$('#outbox-use-local')?.addEventListener('click',()=>confirmAction('ยืนยันค่าจากเครื่องนี้','แทนเฉพาะช่องขัดแย้งด้วยค่าที่ตรวจแล้ว ข้อมูลช่องอื่นจากฐานข้อมูลยังคงอยู่',async()=>{const {job,remote,rebased}=outboxConflict;job.delta=rebased.changes;job.base=deltaBase(remote,job.delta);if(job.amendOnReview){job.kind='amendment';job.reportId=job.amendOnReview.reportId;job.patch=job.amendOnReview.patch;job.lifecycleConfirmed=true;delete job.amendOnReview;}await writeOfflineBundle(state,outbox);await flushOutbox();render();}));$('#outbox-use-server')?.addEventListener('click',()=>confirmAction('ยืนยันแทนงานรอส่งด้วยฐานข้อมูล','งานรอส่งในเครื่องจะถูกนำออก ควรดาวน์โหลดสำเนาก่อน ข้อมูลบนฐานข้อมูลจะไม่เปลี่ยน',async()=>{const remote=await cloud.loadFullCloud();await writeOfflineBundle(remote,[],outbox);outbox=[];state=remote;cloudMode=true;syncError='';render();}));$('#outbox-retry').onclick=event=>withButtonLock(event.currentTarget,async()=>{await flushOutbox();$('#modal').close();render();},e=>toast(e.message,true));}
-window.addEventListener('online',()=>{void enqueueSave(flushOutbox);});window.addEventListener('offline',()=>{cloudMode=false;updateSaveStatus();});
+window.addEventListener('online',()=>{void enqueueSave(flushOutbox);});window.addEventListener('offline',()=>{
+ cloudMode=false;archiveRowDeleteProbe=null;
+ $$('#modal [data-archive-row-delete],#modal [data-archive-delete-submit]').forEach(button=>{button.disabled=true;});
+ updateSaveStatus();
+});
 if('serviceWorker'in navigator)navigator.serviceWorker.register(new URL('app.js?v=27.3.5',appBaseHref()),{type:'module',scope:new URL('./',appBaseHref()).pathname}).then(reg=>{
  const show=()=>{if(reg.waiting&&navigator.serviceWorker.controller)toast('เว็บรุ่นใหม่พร้อมแล้ว บันทึกงานก่อน แล้วปิดแท็บ PN Weekly ทั้งหมดและเปิดใหม่');};
  show();reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',show));
@@ -725,7 +729,7 @@ async function synchronizeReport(id=selected){
  finally{registrySyncRunning=false;}
 }
 
-async function runEnsureScope(reportId,syncReport){await mutationTail;if(!navigator.onLine&&state.loadedScope&&(state.loadedScope.funding!==funding||state.loadedScope.year!==year)){funding=state.loadedScope.funding;year=state.loadedScope.year;selected=state.loadedScope.reportId;throw Error('ชุดข้อมูลนี้ยังไม่ได้เก็บสำหรับออฟไลน์ กรุณาเปิดขณะมีอินเทอร์เน็ตก่อน');}if(outbox.some(j=>j.kind!=='activity')){if(state.loadedScope&&(state.loadedScope.funding!==funding||state.loadedScope.year!==year)){funding=state.loadedScope.funding;year=state.loadedScope.year;selected=state.loadedScope.reportId;throw Error('มีงานรอส่งในพื้นที่เดิม โปรดส่งหรือสำรองงานก่อนเปลี่ยนชุดข้อมูล');}cloudMode=false;}const target=reportId||(view==='dashboard'?latestScopeReport()?.id:null)||(state.reports.find(r=>r.id===selected&&reportMatchesScope(state,r,year,funding))?.id)||state.reports.find(r=>reportMatchesScope(state,r,year,funding))?.id;const candidate=state.reports.find(r=>r.id===target),needed=candidate?._unloaded||!!(candidate?._storedSnapshot&&Object.keys(candidate.entries||{}).length&&!Object.keys(candidate.snapshots||{}).length);if(needed&&!navigator.onLine){selected=state.loadedScope?.reportId||selected;throw Error('รายงานนี้ยังไม่ได้เก็บข้อมูลครบสำหรับออฟไลน์ กรุณาเปิดขณะมีอินเทอร์เน็ตก่อน');}const different=state.loadedScope&&(state.loadedScope.year!==year||state.loadedScope.funding!==funding);if(cloudMode&&(needed||different||view==='weekly')){const token=++scopeRequest,requestedFunding=funding,requestedYear=year;scopeLoading=true;updateSaveStatus();try{let data;if(needed&&!different&&state.loadedScope){const detail=await cloud.loadDetailCloud(target);if(detail?.revision===state.revision&&detail.report)data={...state,reports:state.reports.map(r=>r.id===target?detail.report:r),loadedScope:{...state.loadedScope,reportId:target,previousEntries:detail.previousEntries||{}}};}data||=await loadWorkspace({funding,year,reportId:target});if(token!==scopeRequest||funding!==requestedFunding||year!==requestedYear)return;validateLoadedWorkspace(data);state=data;activeRowsCache=undefined;selected=data.loadedScope?.reportId||target;const cache=await cacheWorkspace(state);storageWarning=cache?.durable===false;}catch(e){if(token===scopeRequest&&state.loadedScope){funding=state.loadedScope.funding;year=state.loadedScope.year;selected=state.loadedScope.reportId;}throw e;}finally{if(token===scopeRequest){scopeLoading=false;updateSaveStatus();}}}if(syncReport&&(['weekly','dashboard'].includes(view)||reportId))await synchronizeReport(target);}
+async function runEnsureScope(reportId,syncReport){await mutationTail;if(!navigator.onLine&&state.loadedScope&&(state.loadedScope.funding!==funding||state.loadedScope.year!==year)){funding=state.loadedScope.funding;year=state.loadedScope.year;selected=state.loadedScope.reportId;throw Error('ชุดข้อมูลนี้ยังไม่ได้เก็บสำหรับออฟไลน์ กรุณาเปิดขณะมีอินเทอร์เน็ตก่อน');}if(outbox.some(j=>j.kind!=='activity')){if(state.loadedScope&&(state.loadedScope.funding!==funding||state.loadedScope.year!==year)){funding=state.loadedScope.funding;year=state.loadedScope.year;selected=state.loadedScope.reportId;throw Error('มีงานรอส่งในพื้นที่เดิม โปรดส่งหรือสำรองงานก่อนเปลี่ยนชุดข้อมูล');}cloudMode=false;}const target=reportId||(view==='dashboard'?latestScopeReport()?.id:null)||(state.reports.find(r=>r.id===selected&&reportMatchesScope(state,r,year,funding))?.id)||state.reports.find(r=>reportMatchesScope(state,r,year,funding))?.id;const candidate=state.reports.find(r=>r.id===target),needed=candidate?._unloaded||!!(candidate?._storedSnapshot&&Object.keys(candidate.entries||{}).length&&!Object.keys(candidate.snapshots||{}).length);if(needed&&!navigator.onLine){selected=state.loadedScope?.reportId||selected;throw Error('รายงานนี้ยังไม่ได้เก็บข้อมูลครบสำหรับออฟไลน์ กรุณาเปิดขณะมีอินเทอร์เน็ตก่อน');}const different=state.loadedScope&&(state.loadedScope.year!==year||state.loadedScope.funding!==funding);if(cloudMode&&(needed||different||view==='weekly')){const token=++scopeRequest,requestedFunding=funding,requestedYear=year;scopeLoading=true;updateSaveStatus();try{let data;if(needed&&!different&&state.loadedScope){const detail=await (candidate?.locked?loadArchiveRowDeleteDetail(target,state.revision):cloud.loadDetailCloud(target));if(detail?.revision===state.revision&&detail.report)data={...state,reports:state.reports.map(r=>r.id===target?detail.report:r),loadedScope:{...state.loadedScope,reportId:target,previousEntries:detail.previousEntries||{}}};}data||=await loadWorkspace({funding,year,reportId:target});if(token!==scopeRequest||funding!==requestedFunding||year!==requestedYear)return;validateLoadedWorkspace(data);state=data;activeRowsCache=undefined;selected=data.loadedScope?.reportId||target;const cache=await cacheWorkspace(state);storageWarning=cache?.durable===false;}catch(e){if(token===scopeRequest&&state.loadedScope){funding=state.loadedScope.funding;year=state.loadedScope.year;selected=state.loadedScope.reportId;}throw e;}finally{if(token===scopeRequest){scopeLoading=false;updateSaveStatus();}}}if(syncReport&&(['weekly','dashboard'].includes(view)||reportId))await synchronizeReport(target);}
 
 let scopePending;
 /** Hydrate the requested scope; read-only consumers can skip automatic membership writes. */
@@ -792,6 +796,123 @@ function cellReadValue(cell){const copy=cell.cloneNode(true);copy.querySelectorA
 function rowIdentityCell(table,row){const cells=[...row.cells].filter(c=>!c.querySelector('[data-row-selector]')&&!c.classList.contains('management-column')),labels=tableLabels(table),owner=table.dataset.tableOwner;const preferred=owner==='assetHistory'?/^รายการ$/:owner==='registry'||owner==='p301'?/เลขสัญญา/:table.matches('.personnel-edit-table,.personnel-read-table')?/ชื่อ[–-]สกุล/:table.matches('.segment-edit-table,.record-routes')?/^ทางหลวง$/:null;return (preferred&&cells.find(c=>preferred.test(labels[c.cellIndex])))||cells[0];}
 function rowReadFacts(table,row){const labels=tableLabels(table);return [...row.cells].filter(c=>!c.querySelector('[data-row-selector]')&&!c.matches('.management-column,.archive-open')&&!/^(จัดการ|ดำเนินการ)$/.test(labels[c.cellIndex])).map(c=>[labels[c.cellIndex]||'ข้อมูล',cellReadValue(c)]);}
 function rowFactsHTML(facts){return '<dl class="record-facts">'+facts.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value===null||value===undefined||value===''?'ยังไม่ระบุ':value)+'</dd></div>').join('')+'</dl>';}
+let archiveRowDeleteProbe;
+/**
+ * Reuse report hydration for the same configuration, report and revision.
+ * @param {string} reportId Selected archive report.
+ * @param {number} revision Current workspace revision.
+ * @returns {Promise<unknown>} Detail response from the existing read RPC.
+ */
+function loadArchiveRowDeleteDetail(reportId,revision){
+ const config=cloud.config(),current=archiveRowDeleteProbe;
+ if(current?.reportId===reportId&&current.revision===revision&&current.config===config)return current.promise;
+ const promise=cloud.loadDetailCloud(reportId);
+ archiveRowDeleteProbe={reportId,revision,config,promise};
+ return promise;
+}
+/**
+ * Check the selected UI scope and refuse to race local writes or pending edits.
+ * @param {string} reportId Selected archive report.
+ * @param {string} entryId Existing row identifier.
+ * @param {number} revision Expected workspace revision.
+ * @returns {boolean} Whether the current UI can still submit that exact command.
+ */
+function archiveRowDeleteContext(reportId,entryId,revision){
+ const r=report();
+ return navigator.onLine&&cloudMode&&view==='weekly'&&selected===reportId&&r.id===reportId&&r.locked===true
+    &&state.revision===revision&&Object.hasOwn(r.entries||{},entryId)&&!busy&&!pendingWrites&&!scopePending&&!editDrafts.size
+    &&!outbox.some(job=>job.kind!=='activity');
+}
+/**
+ * Reread the same archive after an attempt and verify persisted removal before reporting success.
+ * @param {object} target Reviewed archive row and revision.
+ * @param {object|null} receipt Versioned RPC response, if obtained.
+ * @param {Error|null} error Failed or ambiguous attempt, if any.
+ * @param {HTMLDialogElement} dialog Originating detail dialog.
+ * @param {HTMLTableRowElement} row Originating table row.
+ * @returns {Promise<void>} Refreshes authorized scope and restores focus without replaying the mutation.
+ */
+async function finishArchiveRowDelete(target,receipt,error,dialog,row){
+ if(view!=='weekly'||selected!==target.reportId)return;
+ const next=row.nextElementSibling?.dataset.id||row.previousElementSibling?.dataset.id;
+ const acknowledged=archiveRowDeletionAcknowledged(receipt,target);
+ let verified=false;
+ try{
+  if(!navigator.onLine||!cloudMode)throw Error('ไม่สามารถโหลดผลการลบ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วโหลดรายงานใหม่');
+  archiveRowDeleteProbe=null;
+  await ensureScope(target.reportId,{syncReport:false});
+  if(view!=='weekly'||selected!==target.reportId)return;
+  const updated=report();
+  verified=acknowledged&&state.revision>=receipt.archiveRowDeletion.revision&&updated.id===target.reportId
+    &&updated.locked===true&&!updated._unloaded&&!Object.hasOwn(updated.entries||{},target.entryId)
+    &&Array.isArray(updated._archiveRemovedEntryIds)&&updated._archiveRemovedEntryIds.includes(target.entryId);
+ }catch(e){error||=e;}
+ if(view!=='weekly'||selected!==target.reportId)return;
+ if(dialog.open)dialog.close();
+ render();
+ requestAnimationFrame(()=>{
+  const tableRows=$$('#app .weekly-table tr[data-id]'),id=verified?next:target.entryId;
+  const candidate=tableRows.find(x=>x.dataset.id===id&&x.getClientRects().length)
+    ||$$('#app .pn-archived-open').find(x=>x.getClientRects().length)||$('#report-select');
+  candidate?.focus({preventScroll:true});
+ });
+ if(verified)toast('ลบรายการออกจากรายงานนี้แล้ว');
+ else toast(error?.message||'ยังยืนยันผลการลบไม่ได้ ตรวจรายงานล่าสุดก่อนลองใหม่',true);
+}
+/**
+ * Bind a permanent single-row action only on a verified current locked detail.
+ * @param {HTMLDialogElement} dialog Active detail dialog.
+ * @param {HTMLTableRowElement} row Originating archived row.
+ * @param {HTMLButtonElement} disabledDelete Initially unavailable action.
+ * @param {string} reportId Current archived report.
+ * @param {string} entryId Frozen entry id.
+ * @param {number} revision Current workspace revision.
+ * @returns {Promise<void>} Leaves the action inactive if scope, capability or receipt checks fail.
+ */
+async function bindArchiveRowDelete(dialog,row,disabledDelete,reportId,entryId,revision){
+ if(!disabledDelete?.disabled||!archiveRowDeleteContext(reportId,entryId,revision))return;
+ let detail;
+ try{detail=await loadArchiveRowDeleteDetail(reportId,revision);}catch{return;}
+ const target=verifiedArchiveRowDeletion(detail,reportId,entryId,revision);
+ if(!target||!dialog.open||!disabledDelete.isConnected||!archiveRowDeleteContext(reportId,entryId,revision))return;
+ const launch=document.createElement('button');
+ launch.type='button';launch.className='btn pn-dialog-action danger';launch.dataset.archiveRowDelete='';
+ launch.innerHTML=miniIcon('delete')+'<span>ลบออกจากรายงานนี้</span>';
+ disabledDelete.replaceWith(launch);
+ const limits=dialog.querySelector('#row-detail-limits');
+ if(limits)limits.textContent='ลบได้เฉพาะรายการในรายงานนี้ ไม่ลบสัญญาจากทะเบียน';
+ launch.onclick=()=>{
+  if(!archiveRowDeleteContext(reportId,entryId,revision))return toast('รายงานเปลี่ยนแล้ว กรุณาเปิดรายละเอียดจากข้อมูลล่าสุด',true);
+  const commands=launch.closest('.pn-weekly-detail-actions'),headerClose=dialog.querySelector('[data-close]');
+  const box=document.createElement('section');box.className='record-section notice';box.dataset.archiveDeleteConfirm='';
+  box.setAttribute('role','group');box.setAttribute('aria-labelledby','archive-row-delete-heading');
+  box.innerHTML=`<h3 id="archive-row-delete-heading">ยืนยันลบถาวร</h3>
+   <p>รายงาน <strong>${esc(target.title)}</strong> · เลขสัญญา <strong>${esc(target.contract)}</strong> · ช่วงรายงาน ${esc(archiveDateRange(target.start,target.end))}</p>
+   <p>ลบรายการนี้จากรายงานที่เลือกเท่านั้น ไม่ลบสัญญาจากทะเบียน ไม่ลบรายงานทั้งฉบับ และไม่แก้สัปดาห์อื่น การลบนี้กู้คืนไม่ได้</p>
+   <div class="dialog-actions"><button type="button" class="btn" data-archive-delete-cancel>ยกเลิก</button><button type="button" class="btn danger" data-archive-delete-submit>ยืนยันลบถาวร</button></div>`;
+  const dateAction=dialog.querySelector('[data-row-detail-dates]');
+  commands.replaceWith(box);if(dateAction)dateAction.disabled=true;
+  const cancel=box.querySelector('[data-archive-delete-cancel]'),submit=box.querySelector('[data-archive-delete-submit]');
+  let saving=false;
+  const cleanup=()=>{dialog.removeEventListener('cancel',onEscape,true);dialog.removeEventListener('close',cleanup);};
+  const dismiss=()=>{if(!saving){cleanup();box.replaceWith(commands);if(dateAction)dateAction.disabled=false;launch.focus({preventScroll:true});}};
+  const onEscape=e=>{e.preventDefault();e.stopImmediatePropagation();dismiss();};
+  dialog.addEventListener('cancel',onEscape,true);dialog.addEventListener('close',cleanup,{once:true});
+  cancel.onclick=dismiss;cancel.focus();
+  submit.onclick=async()=>{
+   if(saving)return;
+   if(!archiveRowDeleteContext(reportId,entryId,revision)){dismiss();return toast('รายงานเปลี่ยนแล้ว กรุณาเปิดรายละเอียดจากข้อมูลล่าสุด',true);}
+   saving=true;submit.disabled=true;submit.setAttribute('aria-busy','true');cancel.disabled=true;
+   if(headerClose)headerClose.disabled=true;
+   let receipt,error;
+   try{receipt=await cloud.amendCloud(reportId,{'$archive-row-delete-v1':{entryId}},revision);}catch(e){error=e;}
+   try{await finishArchiveRowDelete(target,receipt,error,dialog,row);}finally{
+    cleanup();
+    if(box.isConnected){box.replaceWith(commands);launch.disabled=true;if(dateAction)dateAction.disabled=false;if(headerClose)headerClose.disabled=false;}
+   }
+  };
+ };
+}
 function rowDetailDialog(table,row){
  const owner=table.dataset.tableOwner,id=row.dataset.registryRow||row.dataset.selectId||row.dataset.id,dialog=$('#modal'),parent=dialog.open?{nodes:[...$('#modal-content').childNodes],width:dialog.style.width,focus:document.activeElement,scroll:$('#modal .dialog-body')?.scrollTop||0}:null;
  if(owner==='registry'){registryDetailDialog(id);return;}
@@ -857,6 +978,9 @@ function rowDetailDialog(table,row){
  const editBtn=$('[data-row-detail-edit]'),deleteBtn=$('[data-row-detail-delete]'),addBtn=$('[data-hw-popup-add]');
  if(editBtn)editBtn.onclick=()=>{back();editAction?.();};
  if(deleteBtn)deleteBtn.onclick=()=>{back();deleteAction?.();};
+ if(owner==='weekly'&&report().locked&&deleteBtn?.disabled){
+  void bindArchiveRowDelete(dialog,row,deleteBtn,report().id,id,state.revision);
+ }
  if(addBtn)addBtn.onclick=()=>{back();addHighwayRow?.();};
  const detailsDates=$('[data-row-detail-dates]');if(detailsDates)detailsDates.onclick=()=>{back();contractDates?.click();};
  for(const [key,button] of assetActions){
