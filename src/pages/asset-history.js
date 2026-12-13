@@ -25,7 +25,7 @@ export const createAssetHistoryPage = getBindings => ctx => {
   side: inferSegmentDirectionSide(r.segments),
   kmSpans: (r.segments || []).map(s => {
    const a = kmMetres(s.kmStart), b = kmMetres(s.kmEnd);
-   return a !== null && b !== null ? { kmStart: Math.min(a, b) / 1000, kmEnd: Math.max(a, b) / 1000, startStr: s.kmStart, endStr: s.kmEnd, direction: s.direction || '' } : null;
+   return a !== null && b !== null ? { kmStart: Math.min(a, b) / 1000, kmEnd: Math.max(a, b) / 1000, startStr: s.kmStart, endStr: s.kmEnd, direction: s.direction || '', coverageOnly:s.workExtent==='coverage' } : null;
   }).filter(Boolean)
  }));
 
@@ -320,25 +320,26 @@ export const createAssetHistoryPage = getBindings => ctx => {
    const spans = r.kmSpans.length ? r.kmSpans : [];
    for (const sp of spans) {
     const dSide = inferSegmentDirectionSide([sp]);
-    if (dSide === 'ซ้ายทาง' || dSide === 'ทั้งสองฝั่ง') overlayItems.push({ r, isLeft: true, kmStart: sp.kmStart, kmEnd: sp.kmEnd });
-    if (dSide === 'ขวาทาง' || dSide === 'ทั้งสองฝั่ง') overlayItems.push({ r, isLeft: false, kmStart: sp.kmStart, kmEnd: sp.kmEnd });
+    if (dSide === 'ซ้ายทาง' || dSide === 'ทั้งสองฝั่ง') overlayItems.push({ r, isLeft: true, kmStart: sp.kmStart, kmEnd: sp.kmEnd, coverageOnly:sp.coverageOnly, side:dSide });
+    if (dSide === 'ขวาทาง' || dSide === 'ทั้งสองฝั่ง') overlayItems.push({ r, isLeft: false, kmStart: sp.kmStart, kmEnd: sp.kmEnd, coverageOnly:sp.coverageOnly, side:dSide });
    }
   }
   const renderProjectOverlays = isLeft => {
    const list = overlayItems.filter(x => x.isLeft === isLeft).sort((a, b) => a.kmStart - b.kmStart);
    let lastPillEnd = -999;
-   return list.map(({ r, kmStart, kmEnd }) => {
+   return list.map(({ r, kmStart, kmEnd, coverageOnly, side }) => {
     const x1 = xAt(kmStart), x2 = xAt(kmEnd), w = Math.max(8, x2 - x1), midX = x1 + w / 2;
     const box = getRoadOverlayRect(kmStart, kmEnd, isLeft);
     const theme = yearColors[String(r.year)] || paletteList[0];
-    const tip = `${r.contract} (${r.side}) · กม.${fmtKmPlus(kmStart)}–${fmtKmPlus(kmEnd)} · ปี ${r.year} · ${r.title}`;
-    const pillW = Math.max(76, String(r.contract || '').length * 7.2 + 20);
+    const tip = `${r.contract} (${side})${coverageOnly ? ' · ช่วงครอบคลุม (ไม่ระบุ กม. ย่อย)' : ''} · กม.${fmtKmPlus(kmStart)}–${fmtKmPlus(kmEnd)} · ปี ${r.year} · ${r.title}`;
+    const pillLabel = String(r.contract || '') + (coverageOnly ? ' · ช่วงครอบคลุม' : '');
+     const pillW = Math.max(76, pillLabel.length * 7.2 + 20);
     let pillX = Math.max(padL, Math.min(svgW - padR - pillW, midX - pillW / 2));
     if (pillX < lastPillEnd + 6) pillX = lastPillEnd + 6;
     lastPillEnd = pillX + pillW;
     const pillY = isLeft ? (kmHeaderH + 4) : (rightCalloutY + 4);
     const leaderY1 = isLeft ? (pillY + 20) : pillY, leaderY2 = isLeft ? box.y : (box.y + box.h);
-    return `<g class="ah-contract-overlay" data-history-contract="${esc(r.id)}" role="button" tabindex="0" aria-label="${esc(tip)}"><title>${esc(tip)}</title><rect class="ah-contract-bar" x="${x1}" y="${box.y}" width="${w}" height="${box.h}" rx="3" fill="${theme.fill}" fill-opacity="0.42" stroke="${theme.fill}" stroke-width="1.8"/><line pointer-events="none" x1="${x1}" y1="${box.y}" x2="${x1}" y2="${box.y + box.h}" stroke="#ffffff" stroke-width="1.5"/><line pointer-events="none" x1="${x2}" y1="${box.y}" x2="${x2}" y2="${box.y + box.h}" stroke="#ffffff" stroke-width="1.5"/><line pointer-events="none" x1="${midX}" y1="${leaderY1}" x2="${midX}" y2="${leaderY2}" stroke="${theme.stroke}" stroke-width="1.2" stroke-dasharray="2 2"/><circle pointer-events="none" cx="${midX}" cy="${leaderY2}" r="2.6" fill="${theme.fill}" stroke="#ffffff" stroke-width="1"/><rect class="ah-contract-pill" x="${pillX}" y="${pillY}" width="${pillW}" height="20" rx="10" fill="${isDark ? '#1e293b' : theme.badgeBg}" stroke="${theme.stroke}" stroke-width="1.2"/><circle pointer-events="none" cx="${pillX + 10}" cy="${pillY + 10}" r="3.5" fill="${theme.fill}"/><text pointer-events="none" x="${pillX + 18}" y="${pillY + 13.5}" font-size="9.5" font-weight="700" fill="${isDark ? '#f8fafc' : theme.badgeText}" class="tabular-nums">${esc(r.contract)}</text></g>`;
+    return `<g class="ah-contract-overlay" data-history-contract="${esc(r.id)}" role="button" tabindex="0" aria-label="${esc(tip)}"><title>${esc(tip)}</title><rect class="ah-contract-bar" x="${x1}" y="${box.y}" width="${w}" height="${box.h}" rx="3" fill="${coverageOnly ? 'none' : theme.fill}" fill-opacity="0.42" stroke="${theme.fill}" stroke-width="1.8" ${coverageOnly ? 'stroke-dasharray="6 4" data-coverage-only' : ''}/><line pointer-events="none" x1="${x1}" y1="${box.y}" x2="${x1}" y2="${box.y + box.h}" stroke="#ffffff" stroke-width="1.5"/><line pointer-events="none" x1="${x2}" y1="${box.y}" x2="${x2}" y2="${box.y + box.h}" stroke="#ffffff" stroke-width="1.5"/><line pointer-events="none" x1="${midX}" y1="${leaderY1}" x2="${midX}" y2="${leaderY2}" stroke="${theme.stroke}" stroke-width="1.2" stroke-dasharray="2 2"/><circle pointer-events="none" cx="${midX}" cy="${leaderY2}" r="2.6" fill="${theme.fill}" stroke="#ffffff" stroke-width="1"/><rect class="ah-contract-pill" x="${pillX}" y="${pillY}" width="${pillW}" height="20" rx="10" fill="${isDark ? '#1e293b' : theme.badgeBg}" stroke="${theme.stroke}" stroke-width="1.2"/><circle pointer-events="none" cx="${pillX + 10}" cy="${pillY + 10}" r="3.5" fill="${theme.fill}"/><text pointer-events="none" x="${pillX + 18}" y="${pillY + 13.5}" font-size="9.5" font-weight="700" fill="${isDark ? '#f8fafc' : theme.badgeText}" class="tabular-nums">${esc(pillLabel)}</text></g>`;
    }).join('');
   };
 
