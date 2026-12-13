@@ -718,6 +718,10 @@ test('mergeRegistrySources merges CSV + Shapefile preserving leading zeros, disc
  assert.equal(merged.routes[1].official_name, 'ละหาร - ปะนาเระ');
 
  assert.equal(merged.sections.length, 3);
+ assert.equal(merged.sections[0].district_code, '313');
+ assert.equal(merged.sections[0].district_name, 'ขท.ปัตตานี');
+ assert.equal(merged.sections[0].subdistrict_code, '31303');
+ assert.equal(merged.sections[0].depot_name, 'หมวดทางหลวงโคกโพธิ์');
  assert.equal(merged.sections[1].route_code, '4157');
  assert.equal(merged.sections[1].km_start_m, 0);
  assert.equal(merged.sections[1].km_end_m, 2185);
