@@ -26,7 +26,7 @@ for (const mode of ['dark', 'light']) {
    const rpc = url.pathname.split('/').at(-1);
    if (rpc === 'pn2_load_screen') return intercepted.fulfill({ json: workspace });
    if (rpc === 'pn2_load_asset_history') return intercepted.fulfill({ json: {
-    assets: [asset], asset, years: [2569], fundingSources: [{id:'DOH',name:'กรมทางหลวง'}], contractRegistry: [], unlinkedContracts: 0
+    assets: [{...asset,contractCount:1}], asset, years: [2569], fundingSources: [{id:'DOH',name:'กรมทางหลวง'}], contractRegistry: [], unlinkedContracts: 0
    } });
    if (rpc === 'pn2_highway_list_registry') return intercepted.fulfill({ json: { routes: [route], sections: [section], audit: [] } });
    if (rpc === 'pn2_highway_list_segments') return intercepted.fulfill({ json: { segments: [] } });
