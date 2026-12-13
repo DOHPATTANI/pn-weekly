@@ -8,6 +8,18 @@ const weeklyValidScreen=d=>weeklyValidRevision(d?.revision)&&Array.isArray(d.con
  typeof d.loadedScope?.funding==='string'&&Number.isInteger(d.loadedScope?.year)&&typeof d.loadedScope?.reportId==='string'&&
  d.reports.some(r=>r.id===d.loadedScope.reportId&&r.locked===false);
 const weeklyValidRecord=(record,funding)=>WEEKLY_TAG.test(record?.tag||'')&&weeklyValidScreen(record.data)&&(!funding||funding===record.data.loadedScope.funding);
+/**
+ * Read the current weekly screen, reusing a snapshot only when the server confirms its scope, revision, and tag.
+ * @param {object} options
+ * @param {{year?: number|null, reportId?: string|null, funding?: string|null}} options.scope Requested scope; explicit year/report uses the ordinary loader.
+ * @param {() => ({url: string, key: string}|null|undefined)} options.config Current connection, checked again before using an asynchronous result.
+ * @param {() => Promise<unknown>} options.ordinary Normal loader for unsupported scopes or invalid receipts.
+ * @param {(scope: object, marker: string) => Promise<unknown>} options.request Version-aware screen request, with a conditional marker if a usable snapshot exists.
+ * @param {{read: (key: string) => Promise<unknown>, write: (key: string, record: {tag: string, data: unknown}) => Promise<unknown>}} options.cache Verified snapshot store, keyed by connection and funding.
+ * @param {() => Promise<boolean>} options.clean Whether no pending workspace changes can invalidate the snapshot.
+ * @returns {Promise<unknown>} A normal screen response or a full verified snapshot; full receipts refresh the cache when writable.
+ * @throws {Error} If pending changes or a changed connection invalidate revalidation.
+ */
 export async function readWeeklyRevalidated({scope,config,ordinary,request,cache,clean}){
  const initial=weeklyConfigIdentity(config());
  if(scope.year!=null||scope.reportId!=null||!config()||!globalThis.crypto?.subtle)return ordinary();
@@ -35,6 +47,10 @@ export async function readWeeklyRevalidated({scope,config,ordinary,request,cache
  return ordinary();
 }
 
+/**
+ * Open the revalidation snapshot store lazily; writes replace only the given key.
+ * @returns {{read: (key: string) => Promise<unknown>, write: (key: string, record: {tag: string, data: unknown}) => Promise<unknown>}} Read and write after the IndexedDB transaction completes; unavailable storage rejects.
+ */
 export function weeklyRawScreenCache(){
  let db;
  const open=()=>db??=new Promise((resolve,reject)=>{

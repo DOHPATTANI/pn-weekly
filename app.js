@@ -989,6 +989,18 @@ const weeklyValidScreen=d=>weeklyValidRevision(d?.revision)&&Array.isArray(d.con
  typeof d.loadedScope?.funding==='string'&&Number.isInteger(d.loadedScope?.year)&&typeof d.loadedScope?.reportId==='string'&&
  d.reports.some(r=>r.id===d.loadedScope.reportId&&r.locked===false);
 const weeklyValidRecord=(record,funding)=>WEEKLY_TAG.test(record?.tag||'')&&weeklyValidScreen(record.data)&&(!funding||funding===record.data.loadedScope.funding);
+/**
+ * Read the current weekly screen, reusing a snapshot only when the server confirms its scope, revision, and tag.
+ * @param {object} options
+ * @param {{year?: number|null, reportId?: string|null, funding?: string|null}} options.scope Requested scope; explicit year/report uses the ordinary loader.
+ * @param {() => ({url: string, key: string}|null|undefined)} options.config Current connection, checked again before using an asynchronous result.
+ * @param {() => Promise<unknown>} options.ordinary Normal loader for unsupported scopes or invalid receipts.
+ * @param {(scope: object, marker: string) => Promise<unknown>} options.request Version-aware screen request, with a conditional marker if a usable snapshot exists.
+ * @param {{read: (key: string) => Promise<unknown>, write: (key: string, record: {tag: string, data: unknown}) => Promise<unknown>}} options.cache Verified snapshot store, keyed by connection and funding.
+ * @param {() => Promise<boolean>} options.clean Whether no pending workspace changes can invalidate the snapshot.
+ * @returns {Promise<unknown>} A normal screen response or a full verified snapshot; full receipts refresh the cache when writable.
+ * @throws {Error} If pending changes or a changed connection invalidate revalidation.
+ */
 export async function readWeeklyRevalidated({scope,config,ordinary,request,cache,clean}){
  const initial=weeklyConfigIdentity(config());
  if(scope.year!=null||scope.reportId!=null||!config()||!globalThis.crypto?.subtle)return ordinary();
@@ -1016,6 +1028,10 @@ export async function readWeeklyRevalidated({scope,config,ordinary,request,cache
  return ordinary();
 }
 
+/**
+ * Open the revalidation snapshot store lazily; writes replace only the given key.
+ * @returns {{read: (key: string) => Promise<unknown>, write: (key: string, record: {tag: string, data: unknown}) => Promise<unknown>}} Read and write after the IndexedDB transaction completes; unavailable storage rejects.
+ */
 export function weeklyRawScreenCache(){
  let db;
  const open=()=>db??=new Promise((resolve,reject)=>{
@@ -2593,7 +2609,7 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="77a57a4134d2feed";
+const PN_OFFLINE_ID="67d5aa8b11192389";
 const PN_OFFLINE_DIGESTS={"styles.css":"f13269fac51df6d981c772d381bdf3075dfa35548cee707233bf28e82b564476","roadnet.js":"ae05109cdc81bad7e8a599e952d3fd68cda520da0e16733dee7c0f56ed137ecf","highway-page.js":"d93070b4c67e4be604421d81668cd096d9d59e3403808494dbd48d4ef4ee8b80","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"f34a7ab643413c9b0b5c7fac88db52c81ac33660b896144fb7d2ddd9d0599c99","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
