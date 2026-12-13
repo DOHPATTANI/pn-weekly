@@ -648,3 +648,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-13: Canonical control sections in asset history
 - Match control-section code and canonical section name first; use the road code to disambiguate. Use the current registry label and retain original contract keys as read-only aliases. Do not merge ambiguous section codes, rename contract data, or modify Supabase.
 - Rollback: revert this history selector and read orchestration change; no data migration to undo.
+
+### 2026-12-13: Link new contract spans directly and mark coverage
+- New spans choose the current section ID and a separate work-side dropdown. Existing unlinked text remains editable without guessing its direction; remove the obsolete suggestion panel.
+- Store an explicit coverage marker, render dashed without implying continuous work, and exclude coverage-only ranges from actual distance. No schema or existing record rewrites; rollback the UI/read projection only.

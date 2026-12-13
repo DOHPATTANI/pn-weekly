@@ -67,6 +67,8 @@ jobs:
         run: npx --no-install playwright test tests/visual/form-themes.spec.ts --project desktop-reference --project mobile-390
       - name: Verify the weekly registry sync command on desktop and mobile
         run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts --project desktop-reference --project mobile-390
+      - name: Run direct contract span and coverage regressions
+        run: npx --no-install playwright test tests/visual/contract-direct-section.spec.ts tests/visual/asset-pavement-diagram.spec.ts
       - name: Verify saved funding and fiscal-year scope on startup
         run: npx --no-install playwright test tests/visual/startup-fiscal-scope.spec.ts --project desktop-reference --project mobile-390
       - name: Verify archived row deletion on desktop and mobile
