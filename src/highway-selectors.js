@@ -520,7 +520,7 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
    kmEndM,
    kmRangeLabel,
    isActive: joined.isActive,
-   label: `ทล.${routeCode || '–'} ตอน ${sectionCode || '–'} · ${sectionName || '–'}${kmRangeLabel ? ` (${kmRangeLabel})` : ''}`
+   label: formatControlSectionOption(joined)
   });
  }
  sectionOptions.sort((a, b) =>
@@ -1153,6 +1153,19 @@ export function selectAssetHighwayContext(asset, registryData = {}) {
  * @param {object} [registryData] Highway registry `{ routes, sections }`.
  * @returns {Array<{id:string, routeId:string, networkOwnerCode:string, routeNumber:string, controlSection:string, sectionName:string, kmStartM:number|null, kmEndM:number|null, kmRangeLabel:string, provinceName:string, districtCode:string, kmDirectionStatus:string}>}
  */
+// One label for control-section pickers; this never changes the stored option value.
+export function formatControlSectionOption(section, routeCode = section.routeNumber ?? section.routeCode ?? section.route_code) {
+ const rules = _resolveHwRules();
+ const code = rules.normalizeHighwayCodeInput(section.controlSection ?? section.sectionCode ?? section.section_code);
+ const name = rules.normalizeHighwayCodeInput(section.sectionName ?? section.section_name).replace(/^ตอน\s+/u, '');
+ const start = rules.parseKmMetresStrict(section.kmStartM ?? section.km_start_m);
+ const end = rules.parseKmMetresStrict(section.kmEndM ?? section.km_end_m);
+ const stations = start !== null && end !== null && end > start
+  ? ' ระหว่าง กม.' + rules.formatKmPlusFromMetres(start) + ' - กม.' + rules.formatKmPlusFromMetres(end) : '';
+ const route = rules.normalizeHighwayCodeInput(routeCode);
+ return (route ? 'ทล.' + route : '') + (code ? (route ? '  ' : '') + code : '') + (name ? ' ตอน ' + name : '') + stations;
+}
+
 export function selectSyncedRoadCatalogRows(registryData = {}) {
  const rules = _resolveHwRules();
  const resolvedConfig = rules.validateHighwayConfig();

@@ -10,7 +10,7 @@ function loadHighwayPage(onReady){
  });
 }
 const getHighwayPageBindings=()=>({ PN_PAVEMENT_FORM_ENABLED,
-  canManageHighwayRoadManager, esc, formatKmPlusFromMetres, highwayPavementAdmin,
+  canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, highwayPavementAdmin,
   highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
   renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles
 });
