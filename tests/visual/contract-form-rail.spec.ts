@@ -120,6 +120,7 @@ for(const theme of ['emerald','ocean','slate'])for(const mode of ['light','dark'
   return route.abort();
  });
  await page.goto('/projects');
+ await page.locator('.selection-toolbar[data-selection-for^="registry:"] [data-selection-mode]').click();
  const view=page.locator('[data-registry-view]').first();
  await view.click();
  const main=page.locator('#modal[open]');
