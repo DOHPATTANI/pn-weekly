@@ -9697,7 +9697,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
    Apply to comparable controls, not filters with multiple lines or generic form actions. */
 @media screen and (max-width:600px) and (forced-colors:none){
  html body.highways-shell #app.highways-ui :is(
-   button.pn-archived-open,button.row-details-button,button[data-row-details],
+   button.pn-archived-open,button.row-details-button:not(.pn-icon-action),button[data-row-details]:not(.pn-icon-action),
    .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
    .ref-top-action-strip>.file-menu>summary.btn,#history-preview,
    .ref-top-action-strip>button[data-hw-action],
@@ -9714,7 +9714,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   --pn-mobile-control-hover-share:89%;
  }
  html body.highways-shell #app.highways-ui :is(
-   button.pn-archived-open,button.row-details-button,button[data-row-details],
+   button.pn-archived-open,button.row-details-button:not(.pn-icon-action),button[data-row-details]:not(.pn-icon-action),
    .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
    .ref-top-action-strip>.file-menu>summary.btn,#history-preview,
    .ref-top-action-strip>button[data-hw-action],
@@ -9726,7 +9726,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   background:var(--pn-mobile-control-fill);
  }
  html body.highways-shell #app.highways-ui :is(
-   button.pn-archived-open,button.row-details-button,button[data-row-details],
+   button.pn-archived-open,button.row-details-button:not(.pn-icon-action),button[data-row-details]:not(.pn-icon-action),
    .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
    .ref-top-action-strip>.file-menu>summary.btn,#history-preview,
    .ref-top-action-strip>button[data-hw-action],

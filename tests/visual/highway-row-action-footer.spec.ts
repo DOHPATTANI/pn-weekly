@@ -36,6 +36,10 @@ for(const mode of ['light','dark'])test('ROW cards share the record actions and 
  const actions=record.locator('.row-actions');
  const buttons=actions.locator('[data-pn-icon-action]');
  await expect(buttons).toHaveCount(4);
+ const detail=actions.locator('[data-row-details]');
+ await expect(detail).toHaveCSS('background-image',/linear-gradient/);
+ await expect(detail).toHaveCSS('background-color',mode==='dark'?'rgb(32, 60, 100)':'rgb(222, 236, 255)');
+ await expect(detail.locator('svg.pn-action-glyph')).toHaveAttribute('aria-hidden','true');
  expect(await buttons.evaluateAll(elements=>elements.map(e=>e.getAttribute('data-pn-icon-action')))).toEqual(['map','detail','edit','delete']);
  await expect(record.getByText('แนวทะเบียน · ช่วง กม. โดยประมาณ',{exact:true})).toHaveCount(0);
  await expect(record.getByText('ไม่มีแนวเส้น',{exact:true})).toHaveCount(0);
