@@ -656,3 +656,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-13: Store right-of-way segment distance
 - Add an internal stored generated distance_km to the existing right-of-way table (end minus start in kilometres, to three decimals); no form, CSV, grants, or legacy fields change. The table rewrites under a bounded lock, so apply through the reviewed migration after a backup.
 - Rollback: through a follow-up migration, drop only distance_km; the original kilometre endpoints remain and the value can be regenerated. Check row count and values before and after release.
+
+### 2026-12-13: Scope highway import, export and add controls to their active dataset
+- Keep the existing preview, export and add handlers; present those controls together in the route, control-section, pavement and right-of-way tabs. Keep the import review tab for existing links.
+- No database or CSV schema changed. Roll back the layout commit to restore the previous control placement.
