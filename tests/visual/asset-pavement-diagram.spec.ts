@@ -65,7 +65,7 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  const select = page.locator('[name=historyAsset]');
  await expect(select.locator('option')).toHaveCount(1);
  await expect(select.locator('option')).toContainText('0042');
- await expect(select.locator('option')).toContainText('ช่วงทะเบียนปัจจุบัน');
+ await expect(select.locator('option').evaluate(o=>o.textContent?.replace(/\u00a0/g,' '))).resolves.toBe('ทล.0042  0201 ตอน ช่วงทะเบียนปัจจุบัน ระหว่าง กม.10+000 - กม.12+000');
  await expect(page.locator('.ah-contract-overlay')).toHaveCount(1);
  const diagram = page.locator('.ah-diagram-card');
  await expect(page.locator('#roadnet-csv-trigger,#open-surface-ledger')).toHaveCount(0);
