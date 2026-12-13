@@ -2755,7 +2755,7 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="17f4453fa2a64af1";
+const PN_OFFLINE_ID="46acd9c20c5fcec9";
 const PN_OFFLINE_DIGESTS={"styles.css":"3a742156e20a88d9bf921a67fa8113deb05f517c5697d0a7c9be46e1678dfe6a","roadnet.js":"d30e35d1bdf10e4b86cc969f894a83e458b12ebd3f4e9b005b60b09affa837b8","highway-page.js":"ffa42b54f54920d3dc49644d5a627f7bb4cf4a53ce370fc2cfba6687b66a26c9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"f34a7ab643413c9b0b5c7fac88db52c81ac33660b896144fb7d2ddd9d0599c99","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
@@ -5054,6 +5054,21 @@ async function commitRegistryBundleImport(){
   const useCloud=cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.upsertHighwayRouteCloud==='function'&&typeof cloud.upsertHighwaySectionCloud==='function';
   const existingRoutes=[...(highwayState.registryData?.routes||[])];
   const existingSections=[...(highwayState.registryData?.sections||[])];
+  if(imp.bundleCsvParsed&&!allowGeometry){
+   // Validate the whole CSV before upserting any route. Shared boundaries and exact updates are valid.
+   for(const sec of merged.sections){
+    const route=existingRoutes.find(r=>isSameNetworkRoute(r,{networkOwnerCode:'DOH',routeCode:String(sec.route_code||'')}));
+    if(!route?.id)continue;
+    const start=Number(sec.km_start_m),end=Number(sec.km_end_m);
+    const overlaps=existingSections.some(s=>{
+     if((s.isActive??s.is_active)===false||String(s.routeId??s.route_id)!==String(route.id)||
+        String(s.sectionCode??s.section_code)!==String(sec.section_code))return false;
+     const priorStart=Number(s.kmStartM??s.km_start_m),priorEnd=Number(s.kmEndM??s.km_end_m);
+     return priorStart<end&&start<priorEnd&&(priorStart!==start||priorEnd!==end);
+    });
+    if(overlaps)throw Error(`ช่วง กม. ของ ทล.${sec.route_code} ตอน ${sec.section_code} ทับข้อมูลเดิม จึงยังไม่ได้บันทึก`);
+   }
+  }
   const routeIdByKey=new Map();
   let routeSavedCount=0,sectionSavedCount=0;
   for(const rt of merged.routes){
