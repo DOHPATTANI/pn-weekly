@@ -72,7 +72,7 @@ jobs:
       - name: Verify the weekly registry sync command on desktop and mobile
         run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts tests/visual/weekly-management-column.spec.ts --project desktop-reference --project mobile-390
       - name: Verify deferred pages and offline cache
-        run: npx --no-install playwright test tests/visual/weekly-deferred-module.spec.ts tests/visual/projects-deferred-module.spec.ts
+        run: npx --no-install playwright test tests/visual/weekly-deferred-module.spec.ts tests/visual/projects-deferred-module.spec.ts tests/visual/asset-history-deferred-module.spec.ts
       - name: Run direct contract span and coverage regressions
         run: npx --no-install playwright test tests/visual/contract-direct-section.spec.ts tests/visual/asset-pavement-diagram.spec.ts
       - name: Run contract table management layout checks

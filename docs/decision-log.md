@@ -684,3 +684,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14: Load contract registry presentation on demand
 - Keep the contract page, table and budget summary in its route module; the shell still owns scope, pagination, filters, events and persistence. Preserve direct navigation and precached offline access.
 - Reuse the weekly import pattern rather than changing the release pipeline or fetching new data. Roll back by reverting the route loader, source map and generated files together.
+
+### 2026-12-14: Defer loading the asset-history diagram
+- Keep the route data loader, filters, map controls and dialog actions in the shell. Request the existing asset history renderer only when that view opens.
+- Retain the same precache, direct links and registry lookup. Roll back by reverting the lazy registration and regenerating the bundle; no storage or deployment workflow changes.
