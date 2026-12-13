@@ -34,6 +34,14 @@ for(const mode of ['light','dark'])for(const narrow of [false,true])test('contra
   const form=dialog.locator('#contract-form');
   const rail=form.getByRole('navigation',{name:'ข้ามไปยังหมวดข้อมูล'});
   await expect(rail).toBeVisible();
+  expect(await form.locator('.form-section-card').evaluateAll(cards=>cards.every(card=>getComputedStyle(card).borderTopStyle==='solid'&&getComputedStyle(card).borderTopWidth==='1px'))).toBe(true);
+  const geometry=await form.locator('.form-section-head').first().evaluate(head=>{
+   const badge=head.querySelector('.form-step-badge')!.getBoundingClientRect(), title=head.querySelector('h3')!.getBoundingClientRect();
+   return {rowDelta:Math.abs(badge.top-title.top),gap:title.left-badge.right,badge:getComputedStyle(head.querySelector('.form-step-badge')!).backgroundColor};
+  });
+  expect(geometry.rowDelta).toBeLessThanOrEqual(1);
+  expect(geometry.gap).toBeGreaterThanOrEqual(6);
+  expect(geometry.badge).not.toBe('rgba(0, 0, 0, 0)');
   await expect(rail.locator('[aria-current=location]')).toHaveCount(1);
   const dims=await rail.evaluate(n=>({direct:n.parentElement?.id, rows:new Set(Array.from(n.children,c=>Math.round(c.getBoundingClientRect().top))).size,
     scroll:n.scrollWidth,width:n.clientWidth,height:n.getBoundingClientRect().height,position:getComputedStyle(n).position}));
@@ -66,10 +74,18 @@ for(const mode of ['light','dark'])for(const narrow of [false,true])test('contra
   const layout=await target.evaluate(n=>{
    const r=n.closest('form')!.querySelector('.form-section-rail')!.getBoundingClientRect();
    const b=n.closest('.dialog-body')!;
+   const rail=n.closest('form')!.querySelector('.form-section-rail')!;
    return {top:r.top,bodyTop:b.getBoundingClientRect().top,bottom:r.bottom,target:n.getBoundingClientRect().top,
+    leftGap:r.left-b.getBoundingClientRect().left,rightGap:b.getBoundingClientRect().left+b.clientWidth-r.right,
+    railColor:getComputedStyle(rail).backgroundColor,
+    hit:rail.contains(document.elementFromPoint(r.left+2,r.top+2)),
     scroll:b.scrollTop,padding:parseFloat(getComputedStyle(b).paddingTop)};
   });
   expect(layout.scroll).toBeGreaterThan(0);
+  expect(Math.abs(layout.leftGap)).toBeLessThanOrEqual(1);
+  expect(Math.abs(layout.rightGap)).toBeLessThanOrEqual(1);
+  expect(layout.railColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(layout.hit).toBe(true);
   expect(layout.top-layout.bodyTop).toBeGreaterThanOrEqual(-1);
   expect(layout.top-layout.bodyTop).toBeLessThanOrEqual(layout.padding+1);
   expect(layout.target).toBeGreaterThanOrEqual(layout.bottom-1);

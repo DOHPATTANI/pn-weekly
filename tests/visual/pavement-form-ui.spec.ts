@@ -49,7 +49,13 @@ test('pavement edit keeps theme contrast and sticky section rail in '+mode,async
   rows:new Set(Array.from(n.children,c=>Math.round(c.getBoundingClientRect().top))).size}));
  expect(dims.rows).toBe(1);
  expect(dims.height).toBeLessThanOrEqual(70);
- if(info.project.name==='mobile-390')expect(dims.scroll).toBeGreaterThan(dims.width);
+ if(dims.scroll<=dims.width+1) {
+  const paddingEnds=await rail.evaluate(n=>{
+   const last=n.lastElementChild!.getBoundingClientRect(),right=n.getBoundingClientRect().right;
+   return {empty:right-last.right,padding:parseFloat(getComputedStyle(n).paddingRight)};
+  });
+  expect(Math.abs(paddingEnds.empty-paddingEnds.padding)).toBeLessThanOrEqual(1);
+ }
  const last=rail.getByRole('button',{name:'หมายเหตุ'});
  await last.click();
  const note=form.locator('#pn-pav-step-4');
@@ -57,10 +63,18 @@ test('pavement edit keeps theme contrast and sticky section rail in '+mode,async
  const layout=await note.evaluate(e=>{
   const r=e.closest('form')!.querySelector('.form-section-rail')!.getBoundingClientRect();
   const body=e.closest('.dialog-body')!;
-  return {top:r.top,bodyTop:body.getBoundingClientRect().top,bottom:r.bottom,target:e.getBoundingClientRect().top,scroll:body.scrollTop,padding:parseFloat(getComputedStyle(body).paddingTop),position:getComputedStyle(e.closest("form")!.querySelector(".form-section-rail")!).position};
+  const rail=e.closest('form')!.querySelector('.form-section-rail')!;
+  return {top:r.top,bodyTop:body.getBoundingClientRect().top,bottom:r.bottom,target:e.getBoundingClientRect().top,
+   leftGap:r.left-body.getBoundingClientRect().left,rightGap:body.getBoundingClientRect().left+body.clientWidth-r.right,
+   color:getComputedStyle(rail).backgroundColor,hit:rail.contains(document.elementFromPoint(r.left+2,r.top+2)),
+   scroll:body.scrollTop,padding:parseFloat(getComputedStyle(body).paddingTop),position:getComputedStyle(rail).position};
  });
  expect(layout.scroll).toBeGreaterThan(0);
  expect(layout.position).toBe("sticky");
+ expect(Math.abs(layout.leftGap)).toBeLessThanOrEqual(1);
+ expect(Math.abs(layout.rightGap)).toBeLessThanOrEqual(1);
+ expect(layout.color).not.toBe('rgba(0, 0, 0, 0)');
+ expect(layout.hit).toBe(true);
  expect(layout.top-layout.bodyTop).toBeGreaterThanOrEqual(-1);
  expect(layout.top-layout.bodyTop).toBeLessThanOrEqual(layout.padding+1);
  expect(layout.target).toBeGreaterThanOrEqual(layout.bottom-1);
@@ -68,3 +82,41 @@ test('pavement edit keeps theme contrast and sticky section rail in '+mode,async
  await expect(form).toBeHidden();
 });
 }
+
+test('right-of-way edit groups fields, preserves kilometre values and previews without saving',async({page})=>{
+ const control={...section,km_start_m:69759,km_end_m:90000};
+ const row={id:'qa-row',section_id:control.id,km_start_m:69759,km_end_m:69811,side:'both',row_width_left_m:20,row_width_right_m:20,row_width_m:40,is_active:true};
+ const writes:string[]=[];
+ await page.context().route('**/*',req=>{
+  const u=new URL(req.request().url());if(['127.0.0.1','localhost'].includes(u.hostname))return req.continue();
+  if(!u.hostname.endsWith('.supabase.co'))return req.abort();
+  const rpc=u.pathname.split('/').at(-1);
+  if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
+  if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[road],sections:[control],audit:[]}});
+  if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
+  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{segments:req.request().postDataJSON().requested_kind==='row'?[row]:[]}});
+  if(rpc?.startsWith('pn2_highway_'))writes.push(rpc);
+  return req.abort();
+ });
+ await page.goto('/highways');
+ await page.locator('[data-hw-tab="row"]').click();
+ const table=page.locator('[data-hw-mobile-pane=table]');
+ if(await table.isVisible())await table.click();
+ await page.locator('[data-hw-edit-row]').first().click();
+ const form=page.locator('#pn-manual-form');
+ const start=form.locator('[data-manual-field=km_start_m]'),end=form.locator('[data-manual-field=km_end_m]');
+ await expect(start).toHaveValue('69+759');
+ await expect(end).toHaveValue('69+811');
+ await expect(form.getByRole('button',{name:/ล้างค่า/})).toHaveCount(0);
+ await expect(form.locator('legend')).toHaveText(['เลือกช่วงทาง','ช่วง กม. และฝั่งทาง','ความกว้างเขตทาง','เอกสารอ้างอิง']);
+ const offsets=await form.locator('.pn-manual-widths input').evaluateAll(inputs=>inputs.map(x=>Math.round(x.getBoundingClientRect().top)));
+ expect(offsets).toHaveLength(3);
+ expect(new Set(offsets).size).toBe(1);
+ await form.locator('[data-manual-prepare]').click();
+ await expect(form.locator('[data-manual-status]')).toContainText('ยังไม่มีค่าที่เปลี่ยน');
+ await end.fill('69+812');
+ await form.locator('[data-manual-prepare]').click();
+ await expect(form.locator('[data-manual-review]')).toContainText('69+812');
+ await expect(form.locator('[data-hw-action=confirm-csv-review]')).toBeVisible();
+ expect(writes).toEqual([]);
+});

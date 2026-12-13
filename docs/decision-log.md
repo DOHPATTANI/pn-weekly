@@ -648,3 +648,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-13: Canonical control sections in asset history
 - Match control-section code and canonical section name first; use the road code to disambiguate. Use the current registry label and retain original contract keys as read-only aliases. Do not merge ambiguous section codes, rename contract data, or modify Supabase.
 - Rollback: revert this history selector and read orchestration change; no data migration to undo.
+
+### 2026-12-13: Pinned forms and right-of-way field groups
+- Keep the sticky navigation opaque and full-width within the dialog, distributing buttons across available space without shrinking tap targets. Give contract steps numbered headings and visible section borders.
+- Show right-of-way stations as kilometre-plus-metre, convert back to metres for preview/save, and treat blanks as no change. The UI no longer offers explicit clearing. No database schema changes.

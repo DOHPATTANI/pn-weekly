@@ -445,15 +445,15 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   return '<option value="'+esc(s.id)+'">ทล.'+esc(r?.routeCode??r?.route_code??'')+' ตอน '+esc(s.sectionCode??s.section_code)+' · '+esc(s.sectionName??s.section_name)+'</option>';
  }).join('');
  modal('กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
- <div class="form-grid">
+ <fieldset class="pn-manual-card"><legend>เลือกช่วงทาง</legend><div class="form-grid">
   <label class="field">ชุดข้อมูล<select name="dataset"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
   <label class="field">ตอนควบคุม<select name="sectionId"><option value="">เลือกตอนควบคุม</option>${sectionChoices}</select></label>
   <label class="field">ช่วงทาง<select name="segmentId"><option value="">เลือกช่วงทาง</option></select></label>
- </div>
- <p class="hint">เว้นช่องว่างไว้เพื่อคงค่าเดิม หากต้องการล้างค่าให้เลือก “ล้างค่า” ของช่องนั้น</p>
+ </div></fieldset>
+ <p class="hint">เว้นช่องว่างเพื่อคงค่าเดิม ตรวจค่าก่อนยืนยันบันทึก</p>
  <p role="status" data-manual-status></p>
  <p role="alert" data-manual-error></p>
- <div class="form-grid" data-manual-fields></div>
+ <div class="pn-manual-groups" data-manual-fields></div>
  <div data-manual-review></div>
  <div class="actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn primary" data-manual-prepare disabled>ตรวจค่าที่แก้</button></div>
  </form>`);
@@ -476,12 +476,30 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   els.segmentId.disabled=!sectionId||!matches.length;
   return matches.length;
  }
+ const stationField=key=>key==='km_start_m'||key==='km_end_m';
+ const stationMetres=value=>parseKmMetresStrict(typeof value==='string'&&/^\d+$/.test(value)?Number(value):value);
  function renderFields(record){
-  const opts=Object.entries(record.values);
-  fields.innerHTML=opts.map(([key,row])=>`<div>
-   <label class="field">${esc(row.label)}<input data-manual-field="${esc(key)}" value="${esc(noValue(row.value))}" ${['num','int','positive'].includes(row.kind)?'inputmode="decimal"':''}></label>
-   ${row.kind!=='required'&&row.value!=null?'<button type="button" class="btn hw-btn-sm" data-manual-clear="'+esc(key)+'" aria-label="ล้างค่า '+esc(row.label)+'" aria-pressed="false">ล้างค่า</button>':''}
-  </div>`).join('');
+  const data=record.values;
+  const field=key=>{
+   const row=data[key];
+   const label=stationField(key)?row.label.replace(/\s*\(ม\.\)$/,''):key==='side'?'ฝั่งทาง':row.label;
+   const attr=' data-manual-field="'+esc(key)+'"';
+   const value=stationField(key)&&row.value!=null?formatKmPlusFromMetres(row.value):noValue(row.value);
+   const control=key==='side'
+    ? '<select'+attr+'><option value="">ไม่เปลี่ยนฝั่งทาง</option>'+Object.entries({both:'ทั้งสองฝั่ง',left:'ซ้ายทาง',right:'ขวาทาง'}).map(([v,title])=>'<option value="'+v+'"'+(v===value?' selected':'')+'>'+title+'</option>').join('')+'</select>'
+    : '<input'+attr+' value="'+esc(value)+'" '+(stationField(key)?'placeholder="เช่น 69+759"':['num','int','positive'].includes(row.kind)?'inputmode="decimal"':'')+'>';
+   return '<label class="field">'+esc(label)+control+'</label>';
+  };
+  const used=new Set();
+  const group=(legend,keys,columns='')=>{
+   const present=keys.filter(key=>Object.hasOwn(data,key));
+   present.forEach(key=>used.add(key));
+   return present.length?'<fieldset class="pn-manual-card"><legend>'+esc(legend)+'</legend><div class="form-grid '+columns+'">'+present.map(field).join('')+'</div></fieldset>':'';
+  };
+  fields.innerHTML=group('ช่วง กม. และฝั่งทาง',['km_start_m','km_end_m','side'])
+   +group('ความกว้างเขตทาง',['row_width_left_m','row_width_right_m','row_width_m'],'pn-manual-widths')
+   +group('เอกสารอ้างอิง',['legal_reference'])
+   +group('รายละเอียดเพิ่มเติม',Object.keys(data).filter(key=>!used.has(key)));
  }
  async function load(display=''){
   const id=++seq,scope=ownScope();
@@ -503,11 +521,17 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   busy=value;els.dataset.disabled=value;els.sectionId.disabled=value;
   if(value)els.segmentId.disabled=true;
   else els.segmentId.disabled=!els.sectionId.value||els.segmentId.options.length<2;
-  fields.querySelectorAll('input,button').forEach(el=>{el.disabled=value||(el.matches('input')&&el.closest('div')?.querySelector('[aria-pressed="true"]')!=null);});
+  fields.querySelectorAll('[data-manual-field]').forEach(el=>{el.disabled=value;});
  }
  function show(state){
   if(!state||!form.isConnected)return;
-  panel.innerHTML=renderCsvReviewPanel({rows:state.review.rows,manual:true,allowConfirm:state.canConfirm,showUpdatedPopup:state.showUpdatedPopup});
+  const displayStation=value=>{
+   const metres=stationMetres(value);
+   return metres===null?value:formatKmPlusFromMetres(metres);
+  };
+  const rows=state.review.rows.map(row=>({...row,changes:(row.changes||[]).map(change=>stationField(change.field)
+   ? {...change,label:change.field==='km_start_m'?'กม. เริ่มต้น':'กม. สิ้นสุด',before:displayStation(change.before),after:displayStation(change.after)} : change)}));
+  panel.innerHTML=renderCsvReviewPanel({rows,manual:true,allowConfirm:state.canConfirm,showUpdatedPopup:state.showUpdatedPopup});
   panel.querySelector('[data-hw-action="confirm-csv-review"]')?.addEventListener('click',e=>withButtonLock(e.currentTarget,async()=>{
    setBusy(true);
    try{
@@ -527,10 +551,13 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   const patch={};
   for(const input of fields.querySelectorAll('[data-manual-field]')){
    const key=input.dataset.manualField,previous=loaded.values[key]?.value;
-   const clear=input.closest('div')?.querySelector('[data-manual-clear][aria-pressed="true"]');
    const value=input.value.trim();
-   if(clear){patch[key]=null;continue;}
-   if(value&&value!==noValue(previous))patch[key]=value;
+   if(!value)continue;
+   if(stationField(key)){
+    const metres=stationMetres(value);
+    if(metres===null)throw Error('กรุณากรอก กม. เป็นรูปแบบ 69+759 หรือจำนวนเมตร');
+    if(metres!==stationMetres(previous))patch[key]=String(metres);
+   }else if(value!==noValue(previous))patch[key]=value;
   }
   if(!Object.keys(patch).length){status.textContent='ยังไม่มีค่าที่เปลี่ยน';return;}
   setBusy(true);
@@ -541,16 +568,7 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  els.dataset.onchange=els.sectionId.onchange=()=>{syncSegment();void load();};
  els.segmentId.onchange=()=>void load();
  fields.addEventListener('input',()=>{if(!busy)resetReview();});
- fields.addEventListener('click',e=>{
-  const button=e.target.closest('[data-manual-clear]');
-  if(!button||busy)return;
-  const value=button.getAttribute('aria-pressed')!=='true';
-  button.setAttribute('aria-pressed',String(value));
-  button.textContent=value?'ไม่ล้างค่า':'ล้างค่า';
-  const input=button.closest('div')?.querySelector('[data-manual-field]');
-  if(input)input.disabled=value;
-  resetReview();
- });
+
  els.dataset.value=activeTab;
  if(Array.from(els.sectionId.options).some(x=>x.value===startSection))els.sectionId.value=startSection;
  syncSegment();
