@@ -2482,6 +2482,97 @@ const mountPNCompactFilters=(()=>{
   }
  };
 })();
+// Replaced deterministically by sourceBundles. No data, route, or registration changes.
+const PN_OFFLINE_ID="5acae7c932723a22";
+const PN_OFFLINE_DIGESTS={"styles.css":"409bf743b70f5ea8d47e4b86b9e140a730ef95b59fa588925b1c50eeba0ddf36","roadnet.js":"f4fff064bd6b82a6c7bbe11ebd6c9c4a783d79d1dfa3d3de2d193f8f67622e42","highway-page.js":"439ad3fc0f8625186b0423d1d8288582c1b70927a787d07acd9b78cc12a4b786","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"f34a7ab643413c9b0b5c7fac88db52c81ac33660b896144fb7d2ddd9d0599c99","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"19df2e2e950bf111fff3c6e26f63be7c82ded4d5de5aa38a7ff3ca9d47da0cde","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
+const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+export function offlineAppURL(html,scope){
+ const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
+ if(scripts.length!==1)throw Error('Offline index must identify one app build');
+ return new URL(scripts[0][1],scope);
+}
+async function startOfflineAppPrecache(worker,storage,request){
+ const scope=new URL('./',worker.location.href),indexUrl=new URL('index.html',scope);
+ const cacheName='pn-weekly-shell-build-'+PN_OFFLINE_ID;
+ const marker=new URL('__pn_weekly_shell_complete__',scope);
+ const fetchChecked=async(url,expected)=>{
+  const read=async cache=>{const r=await request(url,{cache});if(!r.ok)throw Error('Missing offline asset');return r;};
+  const check=async r=>await pnOfflineHash(await r.clone().arrayBuffer())===expected;
+  const first=await read('default');
+  if(await check(first))return first;
+  const next=await read('reload');
+  if(!await check(next))throw Error('Mixed offline dependency');
+  return next;
+ };
+ async function install(){
+  const cache=await storage.open(cacheName);
+  try{
+   const index=await request(indexUrl,{cache:'reload'});
+   if(!index.ok)throw Error('Missing offline index');
+   const appURL=offlineAppURL(await index.clone().text(),scope);
+   const releaseHash=appURL.searchParams.get('v');
+   let app=await request(appURL);
+   const checkApp=async r=>{
+    if(!r.ok)return false;
+    const bytes=await r.clone().arrayBuffer();
+    const markerPresent=new TextDecoder().decode(bytes).includes('const PN_OFFLINE_ID="'+PN_OFFLINE_ID+'";');
+    return markerPresent&&(releaseHash==='27.3.5'||(await pnOfflineHash(bytes)).startsWith(releaseHash));
+   };
+   if(!await checkApp(app)){app=await request(appURL,{cache:'reload'});if(!await checkApp(app))throw Error('Mixed offline app and index');}
+   await Promise.all(Object.entries(PN_OFFLINE_DIGESTS).map(async([name,hash])=>{
+    const url=new URL(name,scope);
+    await cache.put(url,await fetchChecked(url,hash));
+   }));
+   await cache.addAll(['THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'].map(f=>new URL(f,scope)));
+   await cache.put(appURL,app);
+   await cache.put(scope,index.clone());await cache.put(indexUrl,index);
+   await cache.put(marker,new Response(appURL.href));
+  }catch(e){await storage.delete(cacheName);throw e;}
+ }
+ async function activate(){
+  const cache=await storage.open(cacheName);
+  if(!await cache.match(marker))throw Error('Offline shell not complete');
+  await Promise.all((await storage.keys()).filter(name=>name.startsWith('pn-weekly-shell-')&&name!==cacheName).map(name=>storage.delete(name)));
+  await worker.clients.claim();
+ }
+ async function fetchScoped(event,url){
+  const cache=await storage.open(cacheName);
+  const isApp=url.pathname===new URL('app.js',scope).pathname;
+  const exact=await cache.match(event.request);
+  if(isApp){
+   if(exact)return exact;
+   // No cross-version ignoreSearch fallback for the application bundle.
+   return request(event.request);
+  }
+  const relative=url.pathname.slice(scope.pathname.length);
+  if(Object.hasOwn(PN_OFFLINE_DIGESTS,relative)){
+   return exact||await cache.match(new URL(relative,scope))||request(event.request);
+  }
+  const fallback=()=>cache.match(indexUrl);
+  try{
+   const response=await request(event.request);
+   if(event.request.mode==='navigate'&&response.ok){
+    const active=await cache.match(marker);
+    let next;try{next=offlineAppURL(await response.clone().text(),scope).href;}catch{return response;}
+    if(active&&next!==await active.text())return (await fallback())||response;
+   }
+   if(response.ok&&['document','script','style','font','image','manifest'].includes(event.request.destination)){
+    event.waitUntil(cache.put(event.request,response.clone()).catch(()=>{}));
+   }
+   return response;
+  }catch(e){
+   if(event.request.mode==='navigate')return (await fallback())||(await cache.match(scope))||Promise.reject(e);
+   return exact||await cache.match(event.request,{ignoreSearch:true})||Promise.reject(e);
+  }
+ }
+ worker.addEventListener('install',event=>event.waitUntil(install())); // Native waiting keeps active older tabs intact.
+ worker.addEventListener('activate',event=>event.waitUntil(activate()));
+ worker.addEventListener('fetch',event=>{
+  const url=new URL(event.request.url);
+  if(event.request.method==='GET'&&url.origin===scope.origin&&url.pathname.startsWith(scope.pathname))
+   event.respondWith(fetchScoped(event,url));
+ });
+}
 // ==================== 10. MASTER CSV / STABLE SIX-DIGIT CODES ====================
 export const masterLabels={contractors:'ผู้รับจ้าง',supervisors:'บุคลากร',workTypes:'ประเภทงาน',workNames:'ชื่องาน',workCodes:'รหัสงาน',budgetAccounts:'บัญชีงบประมาณ',years:'ปีงบประมาณ'};
 export const masterPrefixes={contractors:'C',supervisors:'S',workTypes:'T',workNames:'J',workCodes:'W',budgetAccounts:'B',years:'Y'};
@@ -3187,7 +3278,10 @@ function handleOperationalModalCancel(event){
 }
 function outboxDialog(){modal('งานรอส่งฐานข้อมูล',`<p role="status" data-outbox-panel>${esc(syncError||'ข้อมูลที่บันทึกบนอุปกรณ์นี้')}</p>${outboxConflict?`<h3>ค่าบนฐานข้อมูลที่เปลี่ยนไป</h3>${csvChangeHTML(importChanges(outboxConflict.job.base,deltaBase(outboxConflict.remote,outboxConflict.job.delta)))}<h3>ค่าที่รอส่งจากเครื่องนี้</h3>${csvChangeHTML(importChanges(outboxConflict.job.base,deltaBase(applyDeltaToState(outboxConflict.remote,outboxConflict.rebased.changes),outboxConflict.job.delta)))}`:''}<ul>${outbox.map(j=>`<li>${esc(j.action||j.event?.action||'บันทึกข้อมูล')} · ${esc(new Date(j.at||j.event?.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}))}</li>`).join('')}</ul><p class="hint">ข้อมูลขัดแย้งจะไม่ถูกเขียนทับอัตโนมัติ ดาวน์โหลดสำเนารวมก่อนทบทวนกับข้อมูลล่าสุด</p><div class="dialog-actions"><button class="btn" id="outbox-backup">สำรองงานในเครื่อง</button><button class="btn" id="outbox-restore">กู้คิวจากไฟล์</button><button class="btn primary" id="outbox-retry">ลองส่งอีกครั้ง</button>${outboxConflict?'<button class="btn" id="outbox-use-local">ยืนยันใช้ค่าที่รอส่งในช่องขัดแย้ง</button>':''}${syncError?'<button class="btn danger" id="outbox-use-server">ใช้ข้อมูลฐานข้อมูลแทนงานรอส่ง</button>':''}</div>`);$$('#modal .csv-diff').forEach(d=>d.open=true);$('#outbox-backup').onclick=()=>download(JSON.stringify({format:'PN-OFFLINE-RECOVERY-V1',workspace:fileDates(state),outbox:fileDates(outbox)},null,2),'PN-offline-'+today()+'.json','application/json');$('#outbox-restore').onclick=()=>{const input=document.createElement('input');input.type='file';input.accept='.json';input.onchange=async()=>{try{if(outbox.length)throw Error('มีงานรอส่งเดิม กรุณาส่งหรือสำรองและจัดการให้เสร็จก่อนกู้คิวอื่น');const file=input.files[0];if(!file||file.size>30000000)throw Error('ไฟล์กู้คิวต้องไม่เกิน 30 MB');const data=JSON.parse(await file.text());if(data.format!=='PN-OFFLINE-RECOVERY-V1'||!Array.isArray(data.outbox)||!data.workspace)throw Error('ไม่ใช่ไฟล์กู้คิวออฟไลน์');const workspace=fileDates(data.workspace,true),jobs=fileDates(data.outbox,true);validateLoadedWorkspace(workspace);if(jobs.some(j=>!j.id||!['activity','mutation','amendment'].includes(j.kind)))throw Error('ชนิดงานรอส่งไม่ถูกต้อง');confirmAction('กู้คิวออฟไลน์ '+jobs.length+' รายการ','แทนสำเนาในเครื่องด้วยไฟล์นี้ และเตรียมส่งฐานข้อมูลเมื่อมีอินเทอร์เน็ต ระบบจะตรวจความขัดแย้งก่อนส่ง',async()=>{await writeOfflineBundle(workspace,jobs,[]);state=workspace;outbox=jobs;cloudMode=false;render();if(navigator.onLine)void flushOutbox();});}catch(e){toast(e.message,true);}};input.click();};$('#outbox-use-local')?.addEventListener('click',()=>confirmAction('ยืนยันค่าจากเครื่องนี้','แทนเฉพาะช่องขัดแย้งด้วยค่าที่ตรวจแล้ว ข้อมูลช่องอื่นจากฐานข้อมูลยังคงอยู่',async()=>{const {job,remote,rebased}=outboxConflict;job.delta=rebased.changes;job.base=deltaBase(remote,job.delta);if(job.amendOnReview){job.kind='amendment';job.reportId=job.amendOnReview.reportId;job.patch=job.amendOnReview.patch;job.lifecycleConfirmed=true;delete job.amendOnReview;}await writeOfflineBundle(state,outbox);await flushOutbox();render();}));$('#outbox-use-server')?.addEventListener('click',()=>confirmAction('ยืนยันแทนงานรอส่งด้วยฐานข้อมูล','งานรอส่งในเครื่องจะถูกนำออก ควรดาวน์โหลดสำเนาก่อน ข้อมูลบนฐานข้อมูลจะไม่เปลี่ยน',async()=>{const remote=await cloud.loadFullCloud();await writeOfflineBundle(remote,[],outbox);outbox=[];state=remote;cloudMode=true;syncError='';render();}));$('#outbox-retry').onclick=event=>withButtonLock(event.currentTarget,async()=>{await flushOutbox();$('#modal').close();render();},e=>toast(e.message,true));}
 window.addEventListener('online',()=>{void enqueueSave(flushOutbox);});window.addEventListener('offline',()=>{cloudMode=false;updateSaveStatus();});
-if('serviceWorker'in navigator)navigator.serviceWorker.register(new URL('app.js?v=27.3.5',appBaseHref()),{type:'module',scope:new URL('./',appBaseHref()).pathname}).catch(e=>{syncError='ติดตั้งการเปิดเว็บออฟไลน์ไม่สำเร็จ: '+e.message;updateSaveStatus();});
+if('serviceWorker'in navigator)navigator.serviceWorker.register(new URL('app.js?v=27.3.5',appBaseHref()),{type:'module',scope:new URL('./',appBaseHref()).pathname}).then(reg=>{
+ const show=()=>{if(reg.waiting&&navigator.serviceWorker.controller)toast('เว็บรุ่นใหม่พร้อมแล้ว บันทึกงานก่อน แล้วปิดแท็บ PN Weekly ทั้งหมดและเปิดใหม่');};
+ show();reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',show));
+}).catch(e=>{syncError='ติดตั้งการเปิดเว็บออฟไลน์ไม่สำเร็จ: '+e.message;updateSaveStatus();});
 
 function enqueueSave(task){pendingWrites++;updateSaveStatus();const job=mutationTail.then(task);mutationTail=job.catch(()=>{});return job.finally(()=>{pendingWrites--;updateSaveStatus();});}
 function mutate(action,fn,importSource,afterSave,edit){return enqueueSave(()=>runMutation(action,fn,importSource,afterSave,edit));}
@@ -6231,12 +6325,7 @@ $('[data-brand-home],.brand')?.addEventListener('click',e=>{e.preventDefault();v
 if(typeof document!=='undefined'&&document.querySelector('#app')&&!globalThis.__pnWeeklyUIStarted){globalThis.__pnWeeklyUIStarted=true;void initializeUI();}
 
 // The same maintained bundle is also the offline service worker.
-if(typeof document==='undefined'&&typeof self!=='undefined'&&typeof self.skipWaiting==='function'){
- const CACHE='pn-weekly-shell-v27-4-5',scope=new URL('./',self.location.href),assets=['','index.html','app.js','app.js?v=27.3.5','roadnet.js','highway-page.js','dashboard-page.js','weekly-page.js','projects-page.js','p301-page.js','asset-history-page.js','reports-page.js','catalog-page.js','audit-page.js','settings-page.js','quality-page.js','report-output.js','weekly-image-renderer.js','styles.css','styles.css?v=27.3.5','THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'].map(x=>new URL(x,scope).href);
- self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(assets)).then(()=>self.skipWaiting())));
- self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('pn-weekly-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
- self.addEventListener('fetch',event=>{const url=new URL(event.request.url);if(event.request.method!=='GET'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;event.respondWith(fetch(event.request).then(response=>{if(response.ok&&['document','script','style','font','image','manifest'].includes(event.request.destination)){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(event.request,copy)));}return response;}).catch(async()=>{const cached=await caches.match(event.request,{ignoreSearch:true});if(cached)return cached;if(event.request.mode==='navigate')return (await caches.match(new URL('index.html',scope).href))||(await caches.match(scope.href));throw Error('ยังไม่ได้เก็บไฟล์นี้สำหรับออฟไลน์');}));});
-}
+if(typeof document==='undefined'&&typeof self!=='undefined'&&typeof self.skipWaiting==='function')void startOfflineAppPrecache(self,caches,fetch);
 
 export function miniSparklineSVG(values, stroke = '#10b981', fill = null) {
   if (!values || values.length < 2) return '';
