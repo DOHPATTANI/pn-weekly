@@ -486,16 +486,17 @@ export const createHighwayPage = getBindings => ctx => {
       <h2>รายการตอนควบคุม</h2>
       <p class="sub">${sections.length} รายการ · คลิกแถวเพื่อซูมดูแนวเส้นบนแผนที่</p>
      </div>
+     <button type="button" class="btn" data-hw-manage-search aria-controls="hw-search-registry-table" aria-pressed="${hs.searchManageRows===true}">จัดการ</button>
     </div>
     <div class="table-scroll">
-     <table class="tbl operational-table hw-table" data-table-owner="highways-search">
+     <table id="hw-search-registry-table" class="tbl operational-table hw-table" data-own-row-details data-table-owner="highways-search">
       <thead>
        <tr>
         <th>สายทาง</th>
         <th>ตอนควบคุม / ชื่อตอน</th>
         <th>ช่วง กม. (ระยะทาง)</th>
         <th>สังกัด / จังหวัด</th>
-        <th>แนวเส้น / จัดการ</th>
+        <th scope="col" class="hw-search-manage-cell">จัดการ</th>
        </tr>
       </thead>
       <tbody>
@@ -509,14 +510,13 @@ export const createHighwayPage = getBindings => ctx => {
          <td><strong>${hwEsc(sec.sectionCode)}</strong> · ${hwEsc(sec.sectionName)}<div class="sub">${hwEsc([sec.originName, sec.destinationName].filter(Boolean).join(' – ') || '–')}${sec.sourceSystem === 'synthetic_phase1_sample' ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td class="tabular-nums"><strong>${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'} · ${hwEsc(hwDirectionLabel(sec.kmDirectionStatus))}</div></td>
          <td>${hwEsc(sec.provinceName || '–')}<div class="sub">${hwEsc([sec.bureauCode, sec.districtCode, sec.subdistrictCode].filter(Boolean).join(' / ') || '–')}</div></td>
-         <td>
-          <div class="hw-cell-stack">
-           <span class="pill ${sec.hasGeometry ? '' : 'warn'}">${sec.hasGeometry ? 'มีแนวเส้น' : 'ไม่มีแนวเส้น'}</span>
-           ${sec.isActive ? '' : '<span class="pill danger">ปิดใช้งาน</span>'}
-           <div class="row-actions">
-            ${renderIconAction('map','data-hw-map-section',sec.id)}
-            <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
-           </div>
+         <td class="hw-search-manage-cell">
+          <div class="row-actions hw-search-row-actions">
+           <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
+           ${renderIconAction('map','data-hw-map-section',sec.id)}
+           ${hs.searchManageRows===true?renderIconAction('detail','data-hw-search-view',sec.id,{label:'ดูรายละเอียดตอน '+sec.sectionCode}):''}
+           ${hs.searchManageRows===true&&!isSynthetic&&sec.sourceSystem!=='synthetic_phase1_sample'?renderIconAction('edit','data-hw-edit-section',sec.id,{label:'แก้ไขตอน '+sec.sectionCode}):''}
+           ${hs.searchManageRows===true&&!isSynthetic&&sec.isActive&&sec.sourceSystem!=='synthetic_phase1_sample'?renderIconAction('delete','data-hw-toggle-active','section:'+sec.id+':false',{label:'ลบออกจากรายการใช้งาน ตอน '+sec.sectionCode}):''}
           </div>
          </td>
         </tr>`;
