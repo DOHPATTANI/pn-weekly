@@ -17,6 +17,7 @@
     "src/reference-layout.js",
     "src/pages/pages-entry.js",
     "src/pages/highways-entry.js",
+    "src/pages/weekly-entry.js",
     "src/pavement-roadnet-form.js",
     "src/ledger-review.js",
     "src/pavement-roadnet-dialog.js",
@@ -64,7 +65,8 @@
     "src/pages/dashboard.js"
   ],
   "weekly-page.js": [
-    "src/pages/weekly.js"
+    "src/pages/weekly.js",
+    "src/pages/weekly-table.js"
   ],
   "projects-page.js": [
     "src/pages/projects.js"
