@@ -63,6 +63,12 @@ async function sourceBundles(write=false){await compileTailwind(write);
   }).join('');
  parts['app.js']=reportHeader+pageImports+"import {"+bundleSymbolList([...symbols,...roadnetUiBindings])+"} from './roadnet.js';\n"
   +'export {'+bundleSymbolList(symbols)+'};\n'+parts['app.js'];
+ const {createHash:offlineCreateHash}=await import('node:crypto');
+ const offlineHash=content=>offlineCreateHash('sha256').update(content).digest('hex');
+ const shellDigests=Object.fromEntries(Object.entries(parts).filter(([target])=>target!=='app.js').map(([name,content])=>[name,offlineHash(content)]));
+ const shellId=offlineHash(JSON.stringify([offlineHash(parts['app.js']),shellDigests])).slice(0,16);
+ parts['app.js']=parts['app.js'].replace('const PN_OFFLINE_ID="__PN_OFFLINE_ID__";',()=> 'const PN_OFFLINE_ID='+JSON.stringify(shellId)+';')
+  .replace('/*PN_OFFLINE_DIGESTS*/null',()=>JSON.stringify(shellDigests));
  for(const [target,content] of Object.entries(parts)){
   if(write)await fs.writeFile(path.join(root,target),content);
   else if(content!==await fs.readFile(path.join(root,target),'utf8'))throw Error('Generated '+target+' differs from src; run node tools.mjs source');
