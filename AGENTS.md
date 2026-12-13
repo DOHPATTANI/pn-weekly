@@ -312,13 +312,14 @@
 - Fiscal year มาจาก contract และ Report name แยกตาม funding source
 - Report membership รวม active registry contracts ใน funding/year ที่เลือกโดยอัตโนมัติ แม้เป็น closed report
 - เพิ่ม missing entries/snapshots ผ่าน existing audited compact import เท่านั้น
-- Preserve every stored entry, snapshot และ alias
+- Preserve every stored entry, snapshot และ alias ยกเว้นคำสั่งลบถาวรหนึ่งแถวที่ผู้ใช้เลือกและยืนยันในรายงานย้อนหลังที่ระบุ
 - ห้าม infer source-observed actual เป็น weekly actual
 - Registry เป็นเจ้าของ contract membership และห้ามเสนอให้ลบ weekly-only row ที่ automatic linkage จะสร้างกลับมา
-- เฉพาะ latest draft report period เท่านั้นที่แก้ไขหรือยกเลิกได้ ส่วน Closed history ต้อง preserve
+- เฉพาะ latest draft report period เท่านั้นที่แก้ช่วงวันที่หรือยกเลิกทั้งฉบับได้ ส่วน Closed history ต้อง preserve นอกเหนือจากคำสั่งแก้ไขย้อนหลังที่ระบุไว้
 - Weekly confirmation และ archival เป็นคนละ persisted state
 - ห้ามสร้าง payment date, close report หรือ fabricate completion data เมื่อข้อมูลไม่ครบ
-- Historical edits ใช้ audited amendment RPC, preserve contract snapshots, preserve later cumulative actual, reconcile weekly increments ต่อมา และ reject impossible negative increments
+- Historical field edits ใช้ audited amendment RPC, preserve contract snapshots, preserve later cumulative actual, reconcile weekly increments ต่อมา และ reject impossible negative increments
+- การลบถาวรหนึ่งแถวใช้ audited archive correction เดิมเท่านั้น ตรวจ report, entry, revision และรหัสทะเบียนอ้างอิงให้ตรงก่อนลบ เก็บหลักฐานการลบโดยไม่เก็บข้อมูลแถวนั้นไว้สำหรับกู้คืน ห้ามเปลี่ยนสัญญาต้นทาง รายงานสัปดาห์อื่น หรือสิทธิ์ Open Access และต้องไม่เชื่อมสัญญาเดิมกลับเข้าในรายงานที่เลือก
 - Historical detail ต้องใช้ selected snapshot/entry ไม่ใช่ current registry value
 
 ### 8.2 Auto rules ของ Weekly Entry

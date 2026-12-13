@@ -838,7 +838,10 @@ let archiveRowDeleteProbe;
 function loadArchiveRowDeleteDetail(reportId,revision){
  const config=cloud.config(),current=archiveRowDeleteProbe;
  if(current?.reportId===reportId&&current.revision===revision&&current.config===config)return current.promise;
- const promise=cloud.loadDetailCloud(reportId);
+ const promise=cloud.loadDetailCloud(reportId).catch(error=>{
+  if(archiveRowDeleteProbe?.promise===promise)archiveRowDeleteProbe=undefined;
+  throw error;
+ });
  archiveRowDeleteProbe={reportId,revision,config,promise};
  return promise;
 }
