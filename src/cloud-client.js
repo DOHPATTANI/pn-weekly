@@ -32,10 +32,24 @@ const DEFAULT_CONFIG={"url": "https://iiuearxdsbilcpsfzhyp.supabase.co", "key": 
 const config=()=>runtimeOverride===undefined?DEFAULT_CONFIG:runtimeOverride;
 function setConfig(url,key){url=url.trim().replace(/\/$/,'');key=key.trim();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))throw Error('ใช้ URL รูปแบบ https://project.supabase.co');if(!key||key.startsWith('sb_secret_'))throw Error('ใช้ publishable key หรือ anon key');try{const claims=JSON.parse(atob(key.split('.')[1]));if(claims.role==='service_role')throw Error('ใช้ publishable / anon key ไม่ใช่ service-role key');}catch(e){if(e.message.includes('service-role'))throw e;}runtimeOverride={url,key};}
 const coalesceRead=createReadCoalescer();
+/**
+ * Dispatch an RPC, sharing only identical requests for a read endpoint.
+ * @param {string} name RPC name.
+ * @param {object} body RPC arguments.
+ * @param {string} [xClientInfo] Version marker kept in the read coalescing key.
+ * @returns {Promise<unknown>} Parsed RPC result.
+ */
 function request(name,body,xClientInfo){
  if(!/^pn2_load_/.test(name))return requestOnce(name,body);
  return coalesceRead(JSON.stringify([config(),name,body,xClientInfo]),()=>requestOnce(name,body,xClientInfo));
 }
+/**
+ * Perform an RPC; marked reads use a short timeout without taking over the ordinary progress indicator.
+ * @param {string} name RPC name.
+ * @param {object} body RPC arguments.
+ * @param {string} [xClientInfo] Optional versioned read marker.
+ * @returns {Promise<unknown>} Parsed result or a rejected promise with an RPC or network error.
+ */
 async function requestOnce(name,body,xClientInfo){
  const c=config();if(!c)throw Error('ยังไม่ได้ตั้งค่า Supabase');
  const read=/^pn2_load_/.test(name),quiet=name==='pn2_record_activity'||Boolean(xClientInfo),token=Symbol(name);if(!quiet){request.close?.();request.current=token;}
@@ -52,7 +66,18 @@ async function requestOnce(name,body,xClientInfo){
 }
 const loadDetailCloud=id=>request('pn2_load_report_detail',{requested_report:id});
 const loadCloud=(scope={})=>request(scope.screen?'pn2_load_screen':'pn2_load_scope',{requested_funding:scope.funding||null,requested_year:scope.year||null,requested_report:scope.reportId||null});
+/**
+ * Request the live default weekly scope with an optional conditional validator in the version marker.
+ * @param {{funding?:string|null}} scope Requested funding.
+ * @param {string} marker Weekly revalidation capability marker.
+ * @returns {Promise<unknown>} Screen payload or a versioned validator receipt.
+ */
 const revalidateWeeklyScreen=(scope,marker)=>request('pn2_load_screen',{requested_funding:scope.funding||null,requested_year:null,requested_report:null},marker);
+/**
+ * Request a scoped paid proof; the caller must validate the returned revision.
+ * @param {{funding:string,year:number,reportId:string}} scope Report scope to check.
+ * @returns {Promise<unknown>} Proof receipt or an incompatible response that the caller will reject.
+ */
 const loadPaidCarryProofCloud=({funding,year,reportId})=>request('pn2_load_screen',{requested_funding:funding,requested_year:year,requested_report:reportId},'pn-weekly/paid-saved-v2');
 const patchCloud=(changes,revision,action)=>request('pn2_patch_workspace',{changes,expected_revision:revision,action});
 const loadP301ExportCloud=funding=>request('pn2_load_p301_export',{requested_funding:funding});

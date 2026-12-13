@@ -520,24 +520,59 @@ export function assetHistoryDocument(asset,records,{year=null,department=P301_DE
 export function assetHistoryReportHTML(asset,records,scope={}){const doc=assetHistoryDocument(asset,records,scope);return `<article class="p301-paper asset-history-paper">${doc.pages.map((p,i)=>`<section class="p301-page" data-page-number="${i+1}">${p301SVG(p)}</section>`).join('')}</article>`;}
 export async function assetHistoryImageBlobs(asset,records,scope={}){await document.fonts.load('16px "TH SarabunPSK"');return documentImageBlobs(assetHistoryDocument(asset,records,scope));}
 export function assetHistoryXlsxBlob(asset,records,scope={}){const doc=assetHistoryDocument(asset,records,scope),xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rows=[],merges=[],breaks=[];let n=1;const row=(values,height=24,style=0)=>{rows.push(`<row r="${n}" ht="${height*.75}" customHeight="1">${Array.from({length:5},(_,i)=>{let value=values[i]??'';if(i===3&&/^[\d,.]+$/.test(String(value)))value=Number(String(value).replace(/,/g,''));return `<c r="${colName(i)}${n}" s="${typeof value==='number'?9:style===10&&(i===0||i===1)?1:style}" ${typeof value==='number'?'':'t="inlineStr"'}>${typeof value==='number'?`<v>${value}</v>`:`<is><t xml:space="preserve">${esc(value)}</t></is>`}</c>`;}).join('')}</row>`);n++;};for(const [index,page]of doc.pages.entries()){for(const text of ['ประวัติการซ่อมบำรุงรักษาทรัพย์สิน',doc.department+' · '+doc.division,'ทางหลวงหมายเลข '+asset.routeNumber+' ตอนควบคุม '+asset.controlSection+' '+(asset.sectionName||''),doc.year?'ปีงบประมาณ '+doc.year:'ทุกปีงบประมาณ']){merges.push(`A${n}:E${n}`);row([text],28);}row(ASSET_HISTORY_COLUMNS,36,1);for(const r of page.historyRows)row(r.values,r.height,10);if(index<doc.pages.length-1)breaks.push(n-1);}const body=xml+`<worksheet xmlns="${ns}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${doc.widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w/7}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData><mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells><pageMargins left="0.3" right="0.3" top="0.3" bottom="0.3" header="0" footer="0"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>${breaks.length?`<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">${breaks.map(id=>`<brk id="${id}" max="16383" man="1"/>`).join('')}</rowBreaks>`:''}</worksheet>`;return p301WorkbookPackage([{name:'ประวัติทรัพย์สิน',body}]);}
+/**
+ * Check the local paid-entry shape without granting an exemption or mutating the entry.
+ * @param {object|null} e Saved entry with progress, payment status, and dates.
+ * @param {string} [reportEnd] ISO date bounding the payment date.
+ * @returns {boolean} True only for a complete paid entry with valid ordered dates.
+ */
 export function weeklyPaidCarryCandidate(e,reportEnd){
  return Boolean(e&&e.actual===100&&Number.isFinite(e.weekly)&&e.weekly>=0&&e.weekly<=100&&e.payment==='เบิกจ่ายแล้ว'&&[e.deliveryDate,e.acceptanceDate,e.paymentDate].every(isValidISODate)&&e.deliveryDate<=e.acceptanceDate&&e.acceptanceDate<=e.paymentDate&&(!reportEnd||isValidISODate(reportEnd)&&e.paymentDate<=reportEnd));
 }
+/**
+ * Validate the whole server receipt against the current unlocked report; never change the report.
+ * @param {object|null} response RPC response bearing paidCarryVerification with scope, revision, and ids.
+ * @param {{reportId:string,year:number,funding:string,revision:number}} scope Expected current scope and safe integer workspace revision.
+ * @param {object} report Current non-imported report with id, end, locked, and entries.
+ * @returns {Set<string>} Unique verified contract ids, or an empty set if anything disagrees.
+ */
 export function weeklyVerifiedPaidCarryIds(response,scope,report){
  const proof=response?.paidCarryVerification;
  if(!scope||!report||report.locked||report.imported||report.id!==scope.reportId||!proof||proof.reportId!==scope.reportId||proof.year!==scope.year||proof.funding!==scope.funding||!Number.isSafeInteger(scope.revision)||proof.revision!==scope.revision||!Array.isArray(proof.ids)||proof.ids.some(id=>typeof id!=='string'||!Object.hasOwn(report.entries||{},id)||!weeklyPaidCarryCandidate(report.entries[id],report.end))||new Set(proof.ids).size!==proof.ids.length)return new Set();
  return new Set(proof.ids);
 }
-/** Filter only the editable queue; report, export and historical rows remain untouched. */
+/**
+ * Filter only the editable queue; input rows, exports, and report history remain unchanged.
+ * @param {Array<{p:{id:string},e:object}>} rows Current weekly table rows.
+ * @param {Set<string>} verifiedPaidIds Exact ids verified for this scope and revision.
+ * @param {boolean} [showAll=false] Restore verified rows to this view without changing edit rules.
+ * @returns {Array<{p:{id:string},e:object}>} Visible rows; returns the original array if no filtering is needed.
+ */
 export function weeklyUpdateQueueRows(rows,verifiedPaidIds,showAll=false){
  return showAll||!verifiedPaidIds.size?rows:rows.filter(({p})=>!verifiedPaidIds.has(p.id));
 }
+/**
+ * Check all archive prerequisites; only verified paid rows may skip repeat confirmation.
+ * @param {object} s Workspace containing linked projects.
+ * @param {object} r Report proposed for archive.
+ * @param {object} [previousEntries] Earlier entries keyed by project id.
+ * @param {Set<string>} [verifiedPaidCarry] Verified ids for the proposed report and revision.
+ * @returns {Array<{projectId:string,contract:string,kind:string,message:string}>} Unresolved issues without changing the report.
+ */
 export function weeklyArchiveIssues(s,r,previousEntries={},verifiedPaidCarry=new Set()){
  if(!r)return [{projectId:'',contract:'',kind:'report',message:'ไม่พบรายงาน กรุณาโหลดข้อมูลล่าสุด'}];
  const issues=[];if(!Object.keys(r.entries||{}).length)issues.push({projectId:'',contract:'',kind:'report',message:'ยังไม่มีรายการในรายงาน กรุณาเพิ่มสัญญาก่อน'});
  for(const [id,e]of Object.entries(r.entries||{})){const contract=s.projects.find(p=>p.id===id)?.contract||r.snapshots?.[id]?.contract||id,add=(kind,message)=>issues.push({projectId:id,contract,kind,message});if(!e.confirmed&&!(verifiedPaidCarry.has(id)&&weeklyPaidCarryCandidate(e,r.end)))add('confirmation','ยังไม่ได้ยืนยันรายการ');try{validateEntry(e,previousEntries[id]||{actual:0});}catch(error){add('entry',error.message);}try{validateDates(e);}catch(error){add('dates',error.message);}if(e.payment==='เบิกจ่ายแล้ว'&&!e.paymentDate)add('dates','กรุณาระบุวันที่เบิกจ่าย');if(!s.projects.some(p=>p.id===id))add('report','ไม่พบข้อมูลสัญญา กรุณาโหลดข้อมูลล่าสุด');}
  return issues;
 }
+/**
+ * Create an archived report snapshot without mutating the supplied workspace.
+ * @param {object} s Workspace containing reports and projects.
+ * @param {string} id Report to archive.
+ * @param {object} [previousEntries] Earlier entries keyed by project id.
+ * @param {Set<string>} [verifiedPaidCarry] Verified ids for the report and revision.
+ * @returns {object} Locked snapshot ready for the normal save path, or throws for unresolved issues.
+ */
 export function archivedWeeklyReport(s,id,previousEntries={},verifiedPaidCarry=new Set()){
  const r=s.reports.find(x=>x.id===id);if(!r||r.locked)throw Error('รายงานถูกเก็บแล้วหรือไม่พบรายงาน กรุณาโหลดล่าสุด');const issues=weeklyArchiveIssues(s,r,previousEntries,verifiedPaidCarry);if(issues.length)throw Error(issues.map(x=>x.contract+': '+x.message).join(' · '));const next=clone(r);next.snapshots||={};for(const pid of Object.keys(next.entries))next.snapshots[pid]=clone(s.projects.find(p=>p.id===pid));next.settingsSnapshot=reportSettingsSnapshot(s.settings);next.locked=true;next.lockedAt=new Date().toISOString();return next;
 }
@@ -863,10 +898,24 @@ const DEFAULT_CONFIG={"url": "https://iiuearxdsbilcpsfzhyp.supabase.co", "key": 
 const config=()=>runtimeOverride===undefined?DEFAULT_CONFIG:runtimeOverride;
 function setConfig(url,key){url=url.trim().replace(/\/$/,'');key=key.trim();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))throw Error('ใช้ URL รูปแบบ https://project.supabase.co');if(!key||key.startsWith('sb_secret_'))throw Error('ใช้ publishable key หรือ anon key');try{const claims=JSON.parse(atob(key.split('.')[1]));if(claims.role==='service_role')throw Error('ใช้ publishable / anon key ไม่ใช่ service-role key');}catch(e){if(e.message.includes('service-role'))throw e;}runtimeOverride={url,key};}
 const coalesceRead=createReadCoalescer();
+/**
+ * Dispatch an RPC, sharing only identical requests for a read endpoint.
+ * @param {string} name RPC name.
+ * @param {object} body RPC arguments.
+ * @param {string} [xClientInfo] Version marker kept in the read coalescing key.
+ * @returns {Promise<unknown>} Parsed RPC result.
+ */
 function request(name,body,xClientInfo){
  if(!/^pn2_load_/.test(name))return requestOnce(name,body);
  return coalesceRead(JSON.stringify([config(),name,body,xClientInfo]),()=>requestOnce(name,body,xClientInfo));
 }
+/**
+ * Perform an RPC; marked reads use a short timeout without taking over the ordinary progress indicator.
+ * @param {string} name RPC name.
+ * @param {object} body RPC arguments.
+ * @param {string} [xClientInfo] Optional versioned read marker.
+ * @returns {Promise<unknown>} Parsed result or a rejected promise with an RPC or network error.
+ */
 async function requestOnce(name,body,xClientInfo){
  const c=config();if(!c)throw Error('ยังไม่ได้ตั้งค่า Supabase');
  const read=/^pn2_load_/.test(name),quiet=name==='pn2_record_activity'||Boolean(xClientInfo),token=Symbol(name);if(!quiet){request.close?.();request.current=token;}
@@ -883,7 +932,18 @@ async function requestOnce(name,body,xClientInfo){
 }
 const loadDetailCloud=id=>request('pn2_load_report_detail',{requested_report:id});
 const loadCloud=(scope={})=>request(scope.screen?'pn2_load_screen':'pn2_load_scope',{requested_funding:scope.funding||null,requested_year:scope.year||null,requested_report:scope.reportId||null});
+/**
+ * Request the live default weekly scope with an optional conditional validator in the version marker.
+ * @param {{funding?:string|null}} scope Requested funding.
+ * @param {string} marker Weekly revalidation capability marker.
+ * @returns {Promise<unknown>} Screen payload or a versioned validator receipt.
+ */
 const revalidateWeeklyScreen=(scope,marker)=>request('pn2_load_screen',{requested_funding:scope.funding||null,requested_year:null,requested_report:null},marker);
+/**
+ * Request a scoped paid proof; the caller must validate the returned revision.
+ * @param {{funding:string,year:number,reportId:string}} scope Report scope to check.
+ * @returns {Promise<unknown>} Proof receipt or an incompatible response that the caller will reject.
+ */
 const loadPaidCarryProofCloud=({funding,year,reportId})=>request('pn2_load_screen',{requested_funding:funding,requested_year:year,requested_report:reportId},'pn-weekly/paid-saved-v2');
 const patchCloud=(changes,revision,action)=>request('pn2_patch_workspace',{changes,expected_revision:revision,action});
 const loadP301ExportCloud=funding=>request('pn2_load_p301_export',{requested_funding:funding});
@@ -2609,7 +2669,7 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="9aca7100674818db";
+const PN_OFFLINE_ID="6d155a2899e0264b";
 const PN_OFFLINE_DIGESTS={"styles.css":"2f7645fc16391f46e28fb56494e624f2a229e16e381edabb9219fefa3427ba2a","roadnet.js":"ae05109cdc81bad7e8a599e952d3fd68cda520da0e16733dee7c0f56ed137ecf","highway-page.js":"d93070b4c67e4be604421d81668cd096d9d59e3403808494dbd48d4ef4ee8b80","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"f34a7ab643413c9b0b5c7fac88db52c81ac33660b896144fb7d2ddd9d0599c99","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
