@@ -1,3 +1,0 @@
-﻿const fs=require('node:fs');function rep(p,a,b){const s=fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n');if(s.split(a).length!==2)throw Error('Anchor mismatch '+p);fs.writeFileSync(p,s.replace(a,b));}
-rep('package.json','tests/archive-row-removal-postgres.mjs &&','tests/archive-row-removal-postgres.mjs tests/registry-review-active.test.mjs &&');
-rep('.github/workflows/ci.yml','      - name: Preserve browser review evidence','      - name: Verify the weekly registry sync command on desktop and mobile\n        run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts --project desktop-reference --project mobile-390\n      - name: Preserve browser review evidence');

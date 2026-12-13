@@ -1,1 +1,0 @@
-﻿const fs=require('node:fs');const p='src/operations.js';const s=fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n'),a=":lastSavedAt?'บันทึกแล้ว '+lastSavedAt.toLocaleTimeString(",b=":lastSavedAt&&view!=='projects'?'บันทึกแล้ว '+lastSavedAt.toLocaleTimeString(";if(s.split(a).length!==2)throw Error('Save-status anchor mismatch');fs.writeFileSync(p,s.replace(a,b));
