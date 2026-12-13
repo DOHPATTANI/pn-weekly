@@ -205,7 +205,7 @@ export const createHighwayPage = getBindings => ctx => {
   const { PN_PAVEMENT_FORM_ENABLED,
     canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, highwayPavementAdmin,
     highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
-    renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles
+    renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles, selectControlSectionPavement, assetPavementCoverageLabel
   } = getBindings();
  const {
   state, highwayState, uiMode, header, miniIcon
@@ -739,6 +739,12 @@ export const createHighwayPage = getBindings => ctx => {
   </section>`)}
  `;
 
+ const renderSectionTwoLane = section => {
+  const {twoLane}=selectControlSectionPavement(section.id,section,hs);
+  const shown=twoLane.km===null?'ไม่ระบุ':twoLane.km.toFixed(3)+' กม.';
+  return '<span title="'+hwEsc(assetPavementCoverageLabel(twoLane))+'">'+shown+'</span>'
+   + (twoLane.km!==null&&!twoLane.complete?' · เฉพาะช่วงที่มีข้อมูล':twoLane.overlap?' · ช่วงผิวทางซ้อนกัน':'');
+ };
  const renderSectionsTab = () => {
   const routeOpts = vm.routeOptions || routes.map(r => ({ value: r.id, label: `ทล. ${r.routeCode} · ${r.officialName}` }));
   return `
@@ -792,7 +798,7 @@ export const createHighwayPage = getBindings => ctx => {
         <td><strong>ทล. ${hwEsc(sec.routeCode)}</strong><div class="sub">${hwEsc(sec.networkOwnerCode)}</div></td>
         <td>${sec.hasGeometry ? browseSwatch(browseSectionColors?.get(String(sec.id))) : ''}<strong>${hwEsc(sec.sectionCode)}</strong></td>
         <td>${hwEsc(sec.sectionName)}<div class="sub">${hwEsc([sec.originName, sec.destinationName].filter(Boolean).join(' – ') || '–')}</div></td>
-        <td class="tabular-nums"><strong>${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'}</div></td>
+        <td class="tabular-nums"><strong>${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'}</div><div class="sub" data-section-two-lane-distance>ระยะทางเทียบ 2 ช่อง: ${renderSectionTwoLane(sec)}</div></td>
         <td>${hwEsc(sec.provinceName || '–')}<div class="sub">${hwEsc([sec.bureauCode, sec.districtCode, sec.subdistrictCode].filter(Boolean).join(' / ') || '–')}</div></td>
         <td><span class="pill ${sec.hasGeometry ? '' : 'warn'}">${sec.hasGeometry ? 'มีแนวเส้น' : 'ไม่มีแนวเส้น'}</span><div class="sub">${hwEsc(hwDirectionLabel(sec.kmDirectionStatus))}</div></td>
         <td><span class="pill ${sec.isActive ? '' : 'danger'}">${sec.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { selectAssetDiagramPavement } from '../src/data-rules.js';
+import { selectAssetPavementTwoLaneTotal } from '../src/pavement-roadnet-form.js';
 
 const context = { matched: true, sectionId: 'SEC-0201', section: { kmStartM: 69759, kmEndM: 90000 } };
 const row = { section_id: 'SEC-0201', km_start_m: 69759, km_end_m: 77300, side: 'both', survey_year: 2569, surface_type: 'AC.', width_m: 11 };
@@ -42,4 +43,26 @@ test('picks latest exact range only, rejects inconsistent lanes, preserves stati
  const [item] = project([{ ...row, survey_year: 2568, lanes_left: 1, lanes_right: 1 }, { ...row, lanes_total: 3, lanes_left: 1, lanes_right: 1 }]);
  assert.equal(item.withLaneCounts, false);
  assert.equal(project([{ ...row, km_start_m: 69759.25 }])[0].startStr, '69+759.25');
+});
+
+test('history uses the latest canonical lane counts, or a reliable stored value only when a count is missing', () => {
+ const complete = { ...row, km_end_m: 90000, lanes_left: 1, lanes_right: 0, two_lane_distance_km: 88 };
+ const summary = rows => selectAssetPavementTwoLaneTotal(project(rows), context.section);
+ assert.deepEqual(summary([complete, {...complete, survey_year: 2568, lanes_left: 4}]), {km:10.121,complete:true,overlap:false});
+ assert.deepEqual(summary([{...complete, lanes_right:null, two_lane_distance_km:'5.123'}]), {km:5.123,complete:true,overlap:false});
+ assert.equal(summary([{...complete, lanes_left:0, lanes_right:0}]).km,null);
+ assert.equal(summary([{...complete, lanes_total:3}]).km,null);
+ assert.equal(summary([complete,{...complete,lanes_total:3},{...complete,lanes_total:2}]).km,null);
+ assert.equal(summary([{...complete,lanes_right:null},{...complete,lanes_right:null,two_lane_distance_km:77}]).km,null);
+});
+
+test('history does not count overlaps twice or label gaps and unknown values complete', () => {
+ const details={lanes_left:2,lanes_right:2};
+ const summary = rows => selectAssetPavementTwoLaneTotal(project(rows), context.section);
+ const first={...row,...details}, next={...row,...details,km_start_m:77300,km_end_m:90000};
+ assert.deepEqual(summary([next,first]),{km:40.482,complete:true,overlap:false});
+ assert.deepEqual(summary([first,{...next,km_start_m:78000}]),{km:39.082,complete:false,overlap:false});
+ assert.deepEqual(summary([first,{...next,lanes_left:null}]),{km:15.082,complete:false,overlap:false});
+ assert.deepEqual(summary([first,{...next,km_start_m:77000}]),{km:null,complete:false,overlap:true});
+ assert.deepEqual(summary([{...first,section_id:'different'}]),{km:null,complete:false,overlap:false});
 });

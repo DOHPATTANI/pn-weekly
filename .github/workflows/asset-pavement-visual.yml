@@ -21,6 +21,7 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline
       - run: npm run test:visual -- asset-pavement-diagram.spec.ts --retries=0
+      - run: npm run test:visual -- pavement-form-v2.spec.ts --grep control-section --retries=0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

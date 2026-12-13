@@ -344,6 +344,12 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
    const values = [...new Set(rows.map(r => keys.map(k => r[k]).find(known)).filter(known))];
    return values.length === 1 ? values[0] : null;
   };
+  const laneValues = (camel, snake) => new Set(rows.map(r => count(r[camel] ?? r[snake])).filter(n => n !== null));
+  const leftValues = laneValues('lanesLeft', 'lanes_left'), rightValues = laneValues('lanesRight', 'lanes_right');
+  const stored = new Set(rows.map(r => num(r.twoLaneDistanceKm ?? r.two_lane_distance_km)).filter(n => n > 0));
+  const conflictedCounts = leftValues.size > 1 || rightValues.size > 1 || laneValues('lanesTotal', 'lanes_total').size > 1;
+  // Match pavement details: use a recorded distance only when a lane count is unknown, not when counts disagree.
+  const eq2Lane = !conflictedCounts && (!leftValues.size || !rightValues.size) && stored.size === 1 ? [...stored][0] : null;
   const left = count(read('lanesLeft', 'lanes_left'));
   const right = count(read('lanesRight', 'lanes_right'));
   const total = count(read('lanesTotal', 'lanes_total'));
@@ -365,9 +371,9 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
   const explicitSurfaces = (value, n) => Array.isArray(value) && value.length === n && value.every(known) ? value : [];
   return {
    source: old ? 'registry+asset' : 'registry',
-   withLaneCounts: matchesLaneCount,
+   withLaneCounts: matchesLaneCount, conflictedLaneCounts: conflictedCounts,
    startKm: start / 1000, endKm: end / 1000, startStr: formatKm(start), endStr: formatKm(end),
-   length: (end - start) / 1000, eq2Lane: old?.eq2Lane ?? null,
+   length: (end - start) / 1000, eq2Lane: eq2Lane ?? old?.eq2Lane ?? null,
    lanes: total ?? combined, leftLanes: matchesLaneCount ? leftLanes : null, rightLanes: matchesLaneCount ? rightLanes : null,
    widthM: widths.both, widthLeftM: widths.left, widthRightM: widths.right, medianType: read('medianType', 'median_type') ?? old?.medianType ?? '',
    medianWidth: num(read('medianWidthM', 'median_width_m')) ?? num(old?.medianWidth),
@@ -389,6 +395,17 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
   records.push({ ...raw, source: 'asset', withLaneCounts: leftLanes !== null && rightLanes !== null && leftLanes + rightLanes > 0 });
  }
  return records.sort((a, b) => a.startKm - b.startKm || a.endKm - b.endKm);
+}
+
+// Derived view data joined by the registry ID; no duplicate value is stored on a control section.
+export function selectControlSectionPavement(sectionId, section, highwayState) {
+ const segments = selectAssetDiagramPavement({matched: Boolean(sectionId),sectionId,section},highwayState);
+ return {segments,twoLane:selectAssetPavementTwoLaneTotal(segments,section)};
+}
+export function assetPavementCoverageLabel(twoLane) {
+ return twoLane.overlap ? 'ไม่นับรวม: ช่วงผิวทางซ้อนกัน'
+  : twoLane.km === null ? 'ยังไม่มีข้อมูลระยะทางเทียบสองช่อง'
+  : twoLane.complete ? 'จากบัญชีผิวทางครบช่วงตอนควบคุม' : 'เฉพาะช่วงที่มีข้อมูล (ไม่ครบตอนควบคุม)';
 }
 
 function parseSimpleCSVLine(line){const res=[];let cur='',inQ=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}else if(ch===','&&!inQ){res.push(cur.trim());cur='';}else cur+=ch;}res.push(cur.trim());return res;}

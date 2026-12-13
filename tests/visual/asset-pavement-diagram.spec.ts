@@ -70,6 +70,9 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(page.locator('.ah-contract-bar[data-coverage-only]')).toHaveCount(2);
  await expect(page.locator('.ah-contract-bar[data-coverage-only]').first()).toHaveAttribute('fill','none');
  await expect(page.locator('.ah-contract-overlay[aria-label*=ช่วงครอบคลุม]')).toHaveCount(2);
+ const distance=page.locator('.ah-kpi').filter({hasText:'ระยะทางต่อ 2 ช่องจราจร'});
+ await expect(distance.locator('.ah-kpi-val')).toHaveText('2.000 กม.');
+ await expect(distance).toContainText('เฉพาะช่วงที่มีข้อมูล (ไม่ครบตอนควบคุม)');
  const diagram = page.locator('.ah-diagram-card');
  await expect(page.locator('#roadnet-csv-trigger,#open-surface-ledger')).toHaveCount(0);
  await expect(diagram.getByText('สูงสุด 1 ช่อง', {exact:true})).toBeVisible();
@@ -157,6 +160,10 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await page.locator('#modal [data-close]').click();
  await page.getByRole('button',{name:/เปิดในทะเบียนทางหลวง/}).click();
  await expect(page.locator('#app')).toHaveAttribute('data-screen','highways');
+ await page.locator('[data-hw-tab="sections"]').click();
+ const sectionDistance=page.locator('[data-section-two-lane-distance]');
+ await expect(sectionDistance).toContainText('2.000 กม.');
+ await expect(sectionDistance).toContainText('เฉพาะช่วงที่มีข้อมูล');
  expect(seen).toContain('pn2_highway_list_segments');
  expect(unexpected).toEqual([]);
  expect(errors).toEqual([]);

@@ -670,3 +670,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-13: Gate weekly draft row actions behind Manage
 - Move draft row detail, edit and remove into the shared management column. Keep the desktop controls split and group both controls at the right on phones.
 - Reuse explicit confirmation, binding removal to the current draft ID and revision; do not remove paid rows or registry records. Revert this change to restore the prior UI; no schema changes.
+
+### 2026-12-13: Show trustworthy pavement lane-equivalent distance in asset history
+- Calculate from the matched control section using the same rounded distances as the pavement detail. Use a positive, consistent reported value only when lane counts are missing. Never add overlapping ranges; label gaps or unresolved rows as partial. One control-section selector feeds the registry and asset history, recalculated from the existing pavement read refreshed on save. No changes to database, physical lengths, nor diagram geometry.
+- Revert the source and regenerate application bundles to roll back the display.

@@ -31,6 +31,28 @@ export function pnPavementDistances(start,end,left,right) {
  return {distanceKm:lengthM===null?null:lengthM/1000,
   twoLaneDistanceKm:lengthM===null||l===null||r===null||l+r===0?null:Math.round(lengthM*(l+r)/2)/1000};
 }
+// Coverage is complete only when every metre of the selected section has a known, unambiguous value.
+export function selectAssetPavementTwoLaneTotal(segments,section) {
+ const metres = km => Number.isFinite(km) ? Number((km * 1000).toFixed(6)) : NaN;
+ const spans = segments.map(seg => ({seg,start:metres(seg.startKm),end:metres(seg.endKm)}))
+  .sort((a,b)=>a.start-b.start||a.end-b.end);
+ if(!spans.length)return {km:null,complete:false,overlap:false};
+ let known = 0, total = 0, end = section?.kmStartM;
+ let complete = Number.isFinite(end) && Number.isFinite(section?.kmEndM);
+ for(const [i,{seg,start,end:next}] of spans.entries()){
+  if(!Number.isFinite(start)||!Number.isFinite(next)||next<=start)
+   return {km:null,complete:false,overlap:false};
+  if(i&&start<end)return {km:null,complete:false,overlap:true};
+  if(start!==end)complete=false;
+  end=next;
+  const value=seg.conflictedLaneCounts ? null : pnPavementDistances(start,next,seg.leftLanes,seg.rightLanes).twoLaneDistanceKm
+   ?? (Number.isFinite(seg.eq2Lane)&&seg.eq2Lane>0?seg.eq2Lane:null);
+  if(value===null)complete=false;
+  else {known++;total+=value;}
+ }
+ return {km:known?total:null,complete:complete&&end===section?.kmEndM,overlap:false};
+}
+
 export function pnPavementLaneKeys(left,right) {
  if(left===null||right===null)return [];
  return [...Array.from({length:left},(_,i)=>'L'+(i+1)),...Array.from({length:right},(_,i)=>'R'+(i+1))];

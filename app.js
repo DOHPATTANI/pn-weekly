@@ -525,6 +525,12 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
    const values = [...new Set(rows.map(r => keys.map(k => r[k]).find(known)).filter(known))];
    return values.length === 1 ? values[0] : null;
   };
+  const laneValues = (camel, snake) => new Set(rows.map(r => count(r[camel] ?? r[snake])).filter(n => n !== null));
+  const leftValues = laneValues('lanesLeft', 'lanes_left'), rightValues = laneValues('lanesRight', 'lanes_right');
+  const stored = new Set(rows.map(r => num(r.twoLaneDistanceKm ?? r.two_lane_distance_km)).filter(n => n > 0));
+  const conflictedCounts = leftValues.size > 1 || rightValues.size > 1 || laneValues('lanesTotal', 'lanes_total').size > 1;
+  // Match pavement details: use a recorded distance only when a lane count is unknown, not when counts disagree.
+  const eq2Lane = !conflictedCounts && (!leftValues.size || !rightValues.size) && stored.size === 1 ? [...stored][0] : null;
   const left = count(read('lanesLeft', 'lanes_left'));
   const right = count(read('lanesRight', 'lanes_right'));
   const total = count(read('lanesTotal', 'lanes_total'));
@@ -546,9 +552,9 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
   const explicitSurfaces = (value, n) => Array.isArray(value) && value.length === n && value.every(known) ? value : [];
   return {
    source: old ? 'registry+asset' : 'registry',
-   withLaneCounts: matchesLaneCount,
+   withLaneCounts: matchesLaneCount, conflictedLaneCounts: conflictedCounts,
    startKm: start / 1000, endKm: end / 1000, startStr: formatKm(start), endStr: formatKm(end),
-   length: (end - start) / 1000, eq2Lane: old?.eq2Lane ?? null,
+   length: (end - start) / 1000, eq2Lane: eq2Lane ?? old?.eq2Lane ?? null,
    lanes: total ?? combined, leftLanes: matchesLaneCount ? leftLanes : null, rightLanes: matchesLaneCount ? rightLanes : null,
    widthM: widths.both, widthLeftM: widths.left, widthRightM: widths.right, medianType: read('medianType', 'median_type') ?? old?.medianType ?? '',
    medianWidth: num(read('medianWidthM', 'median_width_m')) ?? num(old?.medianWidth),
@@ -570,6 +576,17 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
   records.push({ ...raw, source: 'asset', withLaneCounts: leftLanes !== null && rightLanes !== null && leftLanes + rightLanes > 0 });
  }
  return records.sort((a, b) => a.startKm - b.startKm || a.endKm - b.endKm);
+}
+
+// Derived view data joined by the registry ID; no duplicate value is stored on a control section.
+export function selectControlSectionPavement(sectionId, section, highwayState) {
+ const segments = selectAssetDiagramPavement({matched: Boolean(sectionId),sectionId,section},highwayState);
+ return {segments,twoLane:selectAssetPavementTwoLaneTotal(segments,section)};
+}
+export function assetPavementCoverageLabel(twoLane) {
+ return twoLane.overlap ? 'ไม่นับรวม: ช่วงผิวทางซ้อนกัน'
+  : twoLane.km === null ? 'ยังไม่มีข้อมูลระยะทางเทียบสองช่อง'
+  : twoLane.complete ? 'จากบัญชีผิวทางครบช่วงตอนควบคุม' : 'เฉพาะช่วงที่มีข้อมูล (ไม่ครบตอนควบคุม)';
 }
 
 function parseSimpleCSVLine(line){const res=[];let cur='',inQ=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}else if(ch===','&&!inQ){res.push(cur.trim());cur='';}else cur+=ch;}res.push(cur.trim());return res;}
@@ -2100,7 +2117,7 @@ PN_PAGES.dashboard = createDashboardPage(() => ({ dashboardLayoutPreset, esc, mi
 PN_PAGES.weekly = createWeeklyPage(() => ({ fmt }));
 PN_PAGES.projects = createProjectsPage(() => ({ esc }));
 PN_PAGES.p301 = createP301Page(() => ({ esc, fmt, p301Record, p301WorkflowStatus, registryRecords, renderReferenceMetrics, selectP301ReferenceMetrics }));
-PN_PAGES.assetHistory = createAssetHistoryPage(() => ({ ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectAssetHighwayContext }));
+PN_PAGES.assetHistory = createAssetHistoryPage(() => ({ ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectControlSectionPavement, assetPavementCoverageLabel, selectAssetHighwayContext }));
 PN_PAGES.reports = createReportsPage(() => ({ esc, fmt, reportMatchesScope, rowsFor, sortTableRecords, miniIcon }));
 PN_PAGES.catalog = createCatalogPage();
 PN_PAGES.audit = createAuditPage(() => ({ esc, historyRowMatches, importHistoryHTML }));
@@ -2120,7 +2137,7 @@ function loadHighwayPage(onReady){
 const getHighwayPageBindings=()=>({ PN_PAVEMENT_FORM_ENABLED,
   canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, highwayPavementAdmin,
   highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
-  renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles
+  renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles, selectControlSectionPavement, assetPavementCoverageLabel
 });
 // Roadnet3 form values shared by browser and the owner review boundary.
 export const PN_PAVEMENT_FORM_PROFILE = 'roadnet-pavement-v1';
@@ -2155,6 +2172,28 @@ export function pnPavementDistances(start,end,left,right) {
  return {distanceKm:lengthM===null?null:lengthM/1000,
   twoLaneDistanceKm:lengthM===null||l===null||r===null||l+r===0?null:Math.round(lengthM*(l+r)/2)/1000};
 }
+// Coverage is complete only when every metre of the selected section has a known, unambiguous value.
+export function selectAssetPavementTwoLaneTotal(segments,section) {
+ const metres = km => Number.isFinite(km) ? Number((km * 1000).toFixed(6)) : NaN;
+ const spans = segments.map(seg => ({seg,start:metres(seg.startKm),end:metres(seg.endKm)}))
+  .sort((a,b)=>a.start-b.start||a.end-b.end);
+ if(!spans.length)return {km:null,complete:false,overlap:false};
+ let known = 0, total = 0, end = section?.kmStartM;
+ let complete = Number.isFinite(end) && Number.isFinite(section?.kmEndM);
+ for(const [i,{seg,start,end:next}] of spans.entries()){
+  if(!Number.isFinite(start)||!Number.isFinite(next)||next<=start)
+   return {km:null,complete:false,overlap:false};
+  if(i&&start<end)return {km:null,complete:false,overlap:true};
+  if(start!==end)complete=false;
+  end=next;
+  const value=seg.conflictedLaneCounts ? null : pnPavementDistances(start,next,seg.leftLanes,seg.rightLanes).twoLaneDistanceKm
+   ?? (Number.isFinite(seg.eq2Lane)&&seg.eq2Lane>0?seg.eq2Lane:null);
+  if(value===null)complete=false;
+  else {known++;total+=value;}
+ }
+ return {km:known?total:null,complete:complete&&end===section?.kmEndM,overlap:false};
+}
+
 export function pnPavementLaneKeys(left,right) {
  if(left===null||right===null)return [];
  return [...Array.from({length:left},(_,i)=>'L'+(i+1)),...Array.from({length:right},(_,i)=>'R'+(i+1))];
@@ -2832,8 +2871,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="569f2c4248466a26";
-const PN_OFFLINE_DIGESTS={"styles.css":"6fda84c5d238d9344f378a7e292a786b2330587c30cdda8c173516debbeaf994","roadnet.js":"5c7a8b3424b46caa14f5790992a8e45c88668f44f1421b56278b6098af29999e","highway-page.js":"6c97a3783c54d4756238356a4b45d61cf86cba0eaf45463cd52d44a7e3d89844","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"cd55c5a9d16d95ff5eebeaa52f1333470725adc8029d4bf02d67f958dd24ec80","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
+const PN_OFFLINE_ID="8a2de26de4487d01";
+const PN_OFFLINE_DIGESTS={"styles.css":"6fda84c5d238d9344f378a7e292a786b2330587c30cdda8c173516debbeaf994","roadnet.js":"5c7a8b3424b46caa14f5790992a8e45c88668f44f1421b56278b6098af29999e","highway-page.js":"6eaed3324ce677ccff022818be7948c304690297af86fea972777f31cc84502a","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"93189ff7e1a5d18a5afdf0cf26ef0a3cc5f4d2fa6581bf972641a450eb987304","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
