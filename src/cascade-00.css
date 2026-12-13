@@ -251,8 +251,7 @@ table[data-selection-key]:not(.selection-active)>thead>tr>th:first-child,table[d
 #app .weekly-period{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;padding:0 16px 12px}
 #app .weekly-period select{width:auto}
 #app .filter-disclosure>select{min-height:40px;padding:8px 30px 8px 12px;border:1px solid var(--line);border-radius:6px;background-color:white;color:var(--ink);font:inherit}
-#app .registry-link{margin-left:10px;vertical-align:middle;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;background:transparent;border:0;color:var(--green)}
-#app .registry-link:hover{color:#0c493d;background:var(--mint)}
+#app .page-heading .registry-link{margin-inline-start:10px;vertical-align:middle}
 #app .registry-controls .registry-control-tools:empty,#app .command-search-row:empty,#app .period-bar:empty{display:none}
 #app .registry-controls .summary-items{display:flex;flex-wrap:wrap;gap:10px}
 #app .registry-controls .summary-count{flex:1 1 150px;min-width:0;height:auto;min-height:88px}

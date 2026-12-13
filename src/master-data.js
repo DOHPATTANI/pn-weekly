@@ -91,7 +91,24 @@ export function fileDates(value,read=false,key=''){const dateKeys=new Set(['star
 export function changeFingerprint(record){return canonicalData(Object.fromEntries(Object.entries(record||{}).filter(([k])=>!['updatedAt','reviewedAt','review','dataChange','sourceSheet','sourceRow','sourceEnd'].includes(k))));}
 export function markActualChanges(before,next,source){for(const key of ['contractRegistry','contractors','supervisors','workTypes','workNames','workCodes','budgetAccounts']){const old=new Map((before[key]||[]).map(r=>[r.id,r]));for(const r of next[key]||[]){const prior=old.get(r.id);if(prior===r)continue;const changes=importChanges(prior||{},r).filter(c=>!c.path.startsWith('dataChange')&&!['reviewedAt','archived'].includes(c.path));if(!changes.length)continue;r.dataChange={kind:prior?'updated':'new',at:new Date().toISOString(),source,changes};delete r.reviewedAt;}}for(const year of next.years||[])if(!before.years?.includes(year)){next.settings.yearChanges||={};next.settings.yearChanges[year]={kind:'new',at:new Date().toISOString(),source,changes:[{path:'year',before:null,after:year,kind:'added'}]};}}
 export function captureImportResult(s,key,before,fileName){const rows=key==='years'?s.years.map(y=>({id:String(y),name:String(y)})):s[key]||[],old=key==='years'?new Map((before.years||[]).map(y=>[String(y),{id:String(y),name:String(y)}])):new Map((before[key]||[]).map(r=>[r.id,r]));const changed=rows.filter(r=>canonicalData(old.get(r.id))!==canonicalData(r));if(changed.length)s.settings.lastImportResult={key,fileName,at:new Date().toISOString(),ids:changed.map(r=>String(r.id)),added:changed.filter(r=>!old.has(r.id)).length,updated:changed.filter(r=>old.has(r.id)).length};}
-export function importResultCard(s,key){const result=s.settings.lastImportResult;if(result?.key!==key)return '';const rows=key==='years'?s.years.map(y=>({id:String(y),name:String(y)})):s[key]||[],pending=result.ids.filter(id=>{const r=rows.find(r=>String(r.id)===id);return r&&(key==='years'?!s.settings.dataReviews?.['years/'+id]:!recordIsReviewed(s,key,r));});return pending.length?`<section class="card import-result" role="status"><h2>ผลนำเข้าล่าสุด · รอตรวจ ${pending.length} รายการ</h2><p>${esc(result.fileName)} · เพิ่มใหม่ ${result.added} · อัปเดต ${result.updated}</p><button type="button" class="btn primary" data-review-import>ดูช่องที่เปลี่ยนและยืนยันตรวจแล้ว</button></section>`:'';}
+/**
+ * Return only surviving, unreviewed records from this import.
+ * @param {object} s Workspace, including the latest import and review metadata.
+ * @param {string} key Dataset shown by the current page.
+ * @returns {string[]} Pending identifiers.
+ */
+export function pendingImportReviewIds(s,key){
+ const result=s.settings.lastImportResult;
+ if(result?.key!==key||!Array.isArray(result.ids))return [];
+ const rows=key==='years'?s.years.map(y=>({id:String(y),name:String(y)})):s[key]||[];
+ const byId=new Map(rows.map(r=>[String(r.id),r]));
+ return result.ids.filter(id=>{
+  const r=byId.get(id);
+  return r&&!(key==='contractRegistry'&&r.deletedAt)
+    &&(key==='years'?!s.settings.dataReviews?.['years/'+id]:!recordIsReviewed(s,key,r));
+ });
+}
+export function importResultCard(s,key){const result=s.settings.lastImportResult,pending=pendingImportReviewIds(s,key);return pending.length?`<section class="card import-result" role="status"><h2>ผลนำเข้าล่าสุด · รอตรวจ ${pending.length} รายการ</h2><p>${esc(result.fileName)} · เพิ่มใหม่ ${result.added} · อัปเดต ${result.updated}</p><button type="button" class="btn primary" data-review-import>ดูช่องที่เปลี่ยนและยืนยันตรวจแล้ว</button></section>`:'';}
 
 // Versioned SHA-256 review identity; audit before-images remain in import history.
 export function reviewDigest(record){
