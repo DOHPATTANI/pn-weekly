@@ -9672,6 +9672,24 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
  }
 }
 
+/* WebKit can lose accessible controls inside display:contents details.
+   Preserve the native details box and flatten only its content wrapper. */
+@supports selector(::details-content){
+ @media screen{
+  html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-filter-asset>.advanced-filter-menu{
+   display:grid!important;grid-template-columns:minmax(0,1fr) 44px;gap:8px;
+   align-items:center;grid-area:1/1/2/-1;pointer-events:none;
+  }
+  html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-filter-asset>.advanced-filter-menu[open]{
+   grid-area:1/1/3/-1;
+  }
+  html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-filter-asset>.advanced-filter-menu::details-content{display:contents}
+  html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-filter-asset>.advanced-filter-menu>:is(summary,.advanced-filter-panel){pointer-events:auto}
+  html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-filter-asset>.pn-filter-search{z-index:1}
+  html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-filter-asset>.advanced-filter-menu[open]>.advanced-filter-panel{grid-column:1/-1}
+ }
+}
+
 /* Preserve 44px touch geometry, while giving the native picker the full option label. */
 @media screen and (min-width:370px) and (max-width:767px) and (pointer:coarse){
  html body.highways-shell #app.highways-ui:is([data-screen="p301"],[data-screen="highways"]) .pn-filter-host .pn-filter-grid>label>select{
