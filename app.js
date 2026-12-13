@@ -2761,8 +2761,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="4eaeb0f857b9eab4";
-const PN_OFFLINE_DIGESTS={"styles.css":"3a742156e20a88d9bf921a67fa8113deb05f517c5697d0a7c9be46e1678dfe6a","roadnet.js":"cdff088f9444b067ddb3a99850a03c53197520ae6083beb40960a6bf4130ec9c","highway-page.js":"258412375f482d665c81caf7638b741c6ad88fbb402a2f499d6606eb4b7564f9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
+const PN_OFFLINE_ID="350aa26fbea6d5a9";
+const PN_OFFLINE_DIGESTS={"styles.css":"3a742156e20a88d9bf921a67fa8113deb05f517c5697d0a7c9be46e1678dfe6a","roadnet.js":"cdff088f9444b067ddb3a99850a03c53197520ae6083beb40960a6bf4130ec9c","highway-page.js":"258412375f482d665c81caf7638b741c6ad88fbb402a2f499d6606eb4b7564f9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -6200,7 +6200,7 @@ function refreshListResults(id){
  bindPaidEditButtons();
  bindArchive();bindP301();bindListSearches();bindResultReportButtons();mountSelections();mountTablePresentation();mountPNCompactFilters($('#app'),view);if(view==='weekly'){const tools=$('#app .weekly-control-tools'),density=$('#app .weekly-table-panel .table-density');if(tools&&density)density.append(tools);}mountRegistryColumns();bindInlineReportNames();bindWeeklyEntryInputs();bindInlineEntries();restoreEdits();if(view==='weekly')paintWeeklyPaidCarry();if(focused?.isConnected){focused.focus({preventScroll:true});if(caret!==null&&caret!==undefined)focused.setSelectionRange(caret,end);}scheduleOperationalLayout();
 }
-function bindResultReportButtons(){for(const b of $$('[data-preview-archive-report]'))b.onclick=()=>withButtonLock(b,()=>previewArchiveReport(b.dataset.previewArchiveReport),e=>toast(e.message,true));for(const b of $$('[data-open-report]'))b.onclick=()=>withButtonLock(b,async()=>{const r=state.reports.find(r=>r.id===b.dataset.openReport);if(!r)throw Error('ไม่พบรายงาน กรุณาโหลดล่าสุด');funding=r.funding||'DOH';year=r.year||year;await ensureScope(r.id);selected=r.id;view='weekly';filter='all';page=1;render();},e=>{toast(e.message,true);render();});}
+function bindResultReportButtons(){for(const b of $$('[data-preview-archive-report]'))b.onclick=()=>withButtonLock(b,()=>previewArchiveReport(b.dataset.previewArchiveReport),e=>toast(e.message,true));for(const b of $$('[data-open-report]'))b.onclick=()=>withButtonLock(b,async()=>{const r=state.reports.find(r=>r.id===b.dataset.openReport);if(!r)throw Error('ไม่พบรายงาน กรุณาโหลดล่าสุด');funding=r.funding||'DOH';year=r.year||year;const editArchive=r.locked&&b.hasAttribute('data-edit-week-from-archive');await ensureScope(r.id,{syncReport:!r.locked});selected=r.id;view='weekly';filter='all';page=1;render();if(editArchive)amendDialog();},e=>{toast(e.message,true);render();});}
 function refreshCatalogResults(markup){
  const input=$('#catalog-search'),caret=input?.selectionStart,end=input?.selectionEnd;
  const template=document.createElement('template');template.innerHTML=markup;const fresh=template.content.querySelector('.table-scroll'),current=$('#app .catalog-table')?.closest('.table-scroll');if(!current||!fresh)return;
@@ -6713,7 +6713,8 @@ function persistOpenPaidCorrection(workspace,report,pid,patch){
  * @returns {void} Renders the form; cancellation and unconfirmed changes make no writes.
  */
 function amendDialog(pid){
- const r=report(),rows=activeRows();
+ const r=report(),rows=activeRows(),openedRevision=state.revision;
+ if(r.locked&&(!navigator.onLine||!cloudMode))return toast('รายงานในคลังเปิดดูได้ กรุณาเชื่อมต่ออินเทอร์เน็ตเพื่อแก้ไข',true);
  if(!rows.length)return toast('ไม่มีรายการให้แก้ไข',true);
  pid||=rows[0].p.id;
  const e=entryFor(r,pid),prev=previousEntry(r,pid)||{actual:0},paid=weeklyInlinePaidLocked(r,e),openPaid=paid&&!r.locked;
@@ -6753,7 +6754,10 @@ function amendDialog(pid){
      review.assertUnchanged();
      persistOpenPaidCorrection(workspace,workspace.reports.find(item=>item.id===r.id),pid,patch);
     },undefined,undefined,{reportId:r.id,id:pid});
-   }else await saveAmendment(r.id,{[pid]:patch},{beforeSave:review.assertUnchanged});
+   }else await saveAmendment(r.id,{[pid]:patch},{beforeSave:()=>{
+    if(r.locked&&(!navigator.onLine||!cloudMode||view!=='weekly'||selected!==r.id||state.revision!==openedRevision||outbox.some(j=>j.kind!=='activity')))throw Error('ยังบันทึกฉบับนี้ไม่ได้ กรุณาเชื่อมต่อและเปิดรายงานล่าสุดอีกครั้ง');
+    review.assertUnchanged();
+   }});
    if(paid){
     // Accepted form values supersede its captured drafts, even fields restored to the saved value.
     for(const [key,draft] of loadedDrafts){

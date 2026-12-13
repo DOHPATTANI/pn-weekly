@@ -618,3 +618,8 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - The seven secondary pages already set the current item in the navigation drawer, but did not select a dock button. CSS was painting the default Overview background anyway.
 - Hide the decoration while no dock button is current or expanded. No change to menu events, data, permissions, layout, or desktop navigation.
 - Verified all four primary and seven secondary destinations in Chromium at 390 px in both themes, with isolated data. The pre-fix version highlighted Overview on all seven secondary routes. Physical phone and post-deploy verification remain separate.
+
+## 2026-12-13 — Editable reports from the weekly archive
+- Decision: Retain the archived edition and frozen membership. Expose the existing correction form directly from the archive and weekly page. Saving uses the existing one-report amendment with its expected revision; archived edits are online only and do not rejoin the current draft or change its membership.
+- Rejected: turning all archived records into open drafts, which would change membership/snapshot, week-creation and archive/export behavior. No database migration or historical data rewrite in this change.
+- Rollback: revert the frontend change. Existing archived reports, saved revisions, and original amendment path remain available.
