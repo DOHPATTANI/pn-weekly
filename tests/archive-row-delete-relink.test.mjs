@@ -33,3 +33,14 @@ test('ordinary closed report, draft, and malformed marker keep baseline automati
    ['registry-a','registry-b','registry-new']);
  }
 });
+
+test('a proven registry ID blocks a removed row from returning under a new project alias only in that archive',()=>{
+ const s=fixture(),[r]=s.reports;
+ r._archiveRemovedRegistryIds=['registry-a'];
+ s.contractRegistry.find(x=>x.id==='registry-a').projectId='changed-project-alias';
+ assert.deepEqual(reportLinkAudit(s,r).missing.map(row=>row.id),['registry-b']);
+ assert.deepEqual(reportLinkAudit(s,{...r,id:'other-week',_archiveRemovedEntryIds:[],_archiveRemovedRegistryIds:[]}).missing.map(row=>row.id),['registry-a','registry-b','registry-new']);
+ assert.deepEqual(reportLinkAudit(s,{...r,locked:false}).missing.map(row=>row.id),['registry-a','registry-b','registry-new']);
+ assert.equal(fillMissingReportContracts(s,r.id,{automatic:true}),1);
+ assert.deepEqual(Object.keys(r.entries),['entry-b']);
+});

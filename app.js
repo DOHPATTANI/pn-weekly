@@ -265,7 +265,8 @@ export function reportLinkAudit(s,r,year=r.year,funding=r.funding||'DOH'){
  for(const id of Object.keys(r.entries||{})){const p=r.snapshots?.[id]||projects.get(id),reg=byProject.get(id)||byRegistry.get(p?.registryId);if(!p){unresolved.push(id);continue;}if(+p.year!==+year||(p.funding||'DOH')!==funding){outside.push(id);continue;}if(reg){const ids=groups.get(reg.id)||[];ids.push(id);groups.set(reg.id,ids);}}
  // Archived removals are exact entry-ID tombstones for this report, not registry deletions.
  const removed=r.locked===true&&Array.isArray(r._archiveRemovedEntryIds)?new Set(r._archiveRemovedEntryIds):null;
- for(const reg of registry)if(!groups.has(reg.id)&&!removed?.has(reg.projectId||'PN-'+reg.id))missing.push(reg);
+ const removedRegistry=r.locked===true&&Array.isArray(r._archiveRemovedRegistryIds)?new Set(r._archiveRemovedRegistryIds.filter(id=>typeof id==='string'&&id.length>0)):null;
+ for(const reg of registry)if(!groups.has(reg.id)&&!removed?.has(reg.projectId||'PN-'+reg.id)&&!removedRegistry?.has(reg.id))missing.push(reg);
  return {registryCount:registry.length,entryCount:Object.keys(r.entries||{}).length,visibleCount:rowsFor({...s,activeFunding:funding},r,year).length,linkedCount:groups.size,missing,duplicates:[...groups].filter(([,ids])=>ids.length>1).map(([id,ids])=>({id,ids})),unresolved,outside};
 }
 export function fillMissingReportContracts(s,reportId,{automatic=false}={}){
@@ -2760,7 +2761,7 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="5a4953afdcf80bfd";
+const PN_OFFLINE_ID="4eaeb0f857b9eab4";
 const PN_OFFLINE_DIGESTS={"styles.css":"3a742156e20a88d9bf921a67fa8113deb05f517c5697d0a7c9be46e1678dfe6a","roadnet.js":"cdff088f9444b067ddb3a99850a03c53197520ae6083beb40960a6bf4130ec9c","highway-page.js":"258412375f482d665c81caf7638b741c6ad88fbb402a2f499d6606eb4b7564f9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
@@ -3723,7 +3724,10 @@ let archiveRowDeleteProbe;
 function loadArchiveRowDeleteDetail(reportId,revision){
  const config=cloud.config(),current=archiveRowDeleteProbe;
  if(current?.reportId===reportId&&current.revision===revision&&current.config===config)return current.promise;
- const promise=cloud.loadDetailCloud(reportId);
+ const promise=cloud.loadDetailCloud(reportId).catch(error=>{
+  if(archiveRowDeleteProbe?.promise===promise)archiveRowDeleteProbe=undefined;
+  throw error;
+ });
  archiveRowDeleteProbe={reportId,revision,config,promise};
  return promise;
 }
