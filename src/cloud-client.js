@@ -32,16 +32,16 @@ const DEFAULT_CONFIG={"url": "https://iiuearxdsbilcpsfzhyp.supabase.co", "key": 
 const config=()=>runtimeOverride===undefined?DEFAULT_CONFIG:runtimeOverride;
 function setConfig(url,key){url=url.trim().replace(/\/$/,'');key=key.trim();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))throw Error('ใช้ URL รูปแบบ https://project.supabase.co');if(!key||key.startsWith('sb_secret_'))throw Error('ใช้ publishable key หรือ anon key');try{const claims=JSON.parse(atob(key.split('.')[1]));if(claims.role==='service_role')throw Error('ใช้ publishable / anon key ไม่ใช่ service-role key');}catch(e){if(e.message.includes('service-role'))throw e;}runtimeOverride={url,key};}
 const coalesceRead=createReadCoalescer();
-function request(name,body){
+function request(name,body,xClientInfo){
  if(!/^pn2_load_/.test(name))return requestOnce(name,body);
- return coalesceRead(JSON.stringify([config(),name,body]),()=>requestOnce(name,body));
+ return coalesceRead(JSON.stringify([config(),name,body,xClientInfo]),()=>requestOnce(name,body,xClientInfo));
 }
-async function requestOnce(name,body){
+async function requestOnce(name,body,xClientInfo){
  const c=config();if(!c)throw Error('ยังไม่ได้ตั้งค่า Supabase');
- const read=/^pn2_load_/.test(name),quiet=name==='pn2_record_activity',token=Symbol(name);if(!quiet){request.close?.();request.current=token;}
+ const read=/^pn2_load_/.test(name),quiet=name==='pn2_record_activity'||Boolean(xClientInfo),token=Symbol(name);if(!quiet){request.close?.();request.current=token;}
  let close;const timer=setTimeout(()=>{if(!quiet&&request.current===token){close=operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังบันทึกข้อมูล',detail:read?'กำลังรับข้อมูลล่าสุด':'กำลังส่งข้อมูลและรอฐานข้อมูลยืนยันผล'});request.close=close;}},350);
  try{
- const res=await fetch(c.url+'/rest/v1/rpc/'+name,{method:'POST',signal:AbortSignal.timeout(30000),headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const res=await fetch(c.url+'/rest/v1/rpc/'+name,{method:'POST',signal:AbortSignal.timeout(xClientInfo?3500:30000),headers:{apikey:c.key,'Content-Type':'application/json',...(xClientInfo?{'x-client-info':xClientInfo}:{})},body:JSON.stringify(body)});
  let data;try{
  const total=knownTransferSize(res.headers);if(res.body&&total>0){const reader=res.body.getReader(),decoder=new TextDecoder();let received=0,text='';while(true){const part=await reader.read();if(part.done)break;received+=part.value.length;text+=decoder.decode(part.value,{stream:true});if(close&&request.current===token)operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังตรวจผลบันทึก',detail:'กำลังรับข้อมูลจากระบบ',progress:Math.min(99,received/total*100)});}text+=decoder.decode();data=JSON.parse(text);}else data=await res.json();
  }catch{throw Error('Supabase ตอบกลับไม่ถูกต้อง HTTP '+res.status);}
@@ -52,6 +52,8 @@ async function requestOnce(name,body){
 }
 const loadDetailCloud=id=>request('pn2_load_report_detail',{requested_report:id});
 const loadCloud=(scope={})=>request(scope.screen?'pn2_load_screen':'pn2_load_scope',{requested_funding:scope.funding||null,requested_year:scope.year||null,requested_report:scope.reportId||null});
+const revalidateWeeklyScreen=(scope,marker)=>request('pn2_load_screen',{requested_funding:scope.funding||null,requested_year:null,requested_report:null},marker);
+const loadPaidCarryProofCloud=({funding,year,reportId})=>request('pn2_load_screen',{requested_funding:funding,requested_year:year,requested_report:reportId},'pn-weekly/paid-saved-v2');
 const patchCloud=(changes,revision,action)=>request('pn2_patch_workspace',{changes,expected_revision:revision,action});
 const loadP301ExportCloud=funding=>request('pn2_load_p301_export',{requested_funding:funding});
 const loadFullCloud=()=>request('pn2_load_workspace',{});const loadActiveCloud=()=>request('pn2_load_active_workspace',{});
@@ -77,7 +79,7 @@ const loadHighwayImportBatchCloud=(batchId=null)=>request('pn2_highway_list_impo
 const commitHighwayImportCloud=batchId=>request('pn2_highway_commit_import',{requested_batch_id:batchId});
 const discardHighwayImportCloud=batchId=>request('pn2_highway_discard_import',{requested_batch_id:batchId});
 const loadHighwaySegmentsCloud=({sectionId=null,kind='pavement',surveyYear=null}={})=>request('pn2_highway_list_segments',{requested_section_id:sectionId||null,requested_kind:kind||'pavement',requested_survey_year:surveyYear??null});
-return {loadP301ExportCloud,loadAssetHistoryCloud,loadHighwayRegistryCloud,upsertHighwayRouteCloud,upsertHighwaySectionCloud,toggleHighwayActiveCloud,upsertHighwayPavementCloud,upsertHighwayRowCloud,stageHighwayImportCloud,loadHighwayImportBatchCloud,commitHighwayImportCloud,discardHighwayImportCloud,loadHighwaySegmentsCloud,config,setConfig,loadCloud,loadDetailCloud,loadFullCloud,loadActiveCloud,loadHistoryCloud,loadHistoryPageCloud,loadHistoryChangeCloud,loadBrandingCloud,patchCloud,saveCloud,saveEntryCloud,amendCloud,importCloud,importChangesCloud,activityCloud,disconnect};})();
+return {revalidateWeeklyScreen,loadPaidCarryProofCloud,loadP301ExportCloud,loadAssetHistoryCloud,loadHighwayRegistryCloud,upsertHighwayRouteCloud,upsertHighwaySectionCloud,toggleHighwayActiveCloud,upsertHighwayPavementCloud,upsertHighwayRowCloud,stageHighwayImportCloud,loadHighwayImportBatchCloud,commitHighwayImportCloud,discardHighwayImportCloud,loadHighwaySegmentsCloud,config,setConfig,loadCloud,loadDetailCloud,loadFullCloud,loadActiveCloud,loadHistoryCloud,loadHistoryPageCloud,loadHistoryChangeCloud,loadBrandingCloud,patchCloud,saveCloud,saveEntryCloud,amendCloud,importCloud,importChangesCloud,activityCloud,disconnect};})();
 
 
 export function validateRegistryRelations(s){const people=new Set((s.supervisors||[]).map(p=>p.id)),sourceIds=new Set();for(const r of s.contractRegistry||[]){validateP301Overrides(r.p301);if(r.sourceId){const key=[r.year,r.funding||'DOH',String(r.sourceId).trim()].join('|');if(sourceIds.has(key))throw Error('ID Code ซ้ำในกลุ่มงบและปี: '+r.sourceId);sourceIds.add(key);}if(r.segments!==undefined&&(!Array.isArray(r.segments)||r.segments.some(x=>!x||typeof x!=='object'||Array.isArray(x))))throw Error('รูปแบบช่วงทางไม่ถูกต้อง: '+r.contract);for(const key of ['committeeIds','supervisorIds'])if(r[key]!==undefined){if(!Array.isArray(r[key])||new Set(r[key]).size!==r[key].length)throw Error('รายชื่อบุคลากรซ้ำหรือรูปแบบไม่ถูกต้อง: '+r.contract);for(const id of r[key])if(!people.has(id))throw Error('ไม่พบคีย์บุคลากรที่อ้างอิงในสัญญา '+r.contract+' กรุณานำเข้าข้อมูลบุคลากรให้ครบ');}if(r.personnelAssignments!==undefined){if(!Array.isArray(r.personnelAssignments)||r.personnelAssignments.some(a=>!a||typeof a!=='object'||typeof a.position!=='string'))throw Error('รูปแบบบุคลากรไม่ถูกต้อง');for(const group of ['inspection','supervision']){const rows=r.personnelAssignments.filter(a=>a.group===group).sort((a,b)=>a.ordinal-b.ordinal),ids=rows.map(a=>a.personId);if(rows.length&&rows.filter(a=>a.duty===(group==='inspection'?'ประธาน':'ผู้ควบคุมงาน')).length!==1)throw Error(group==='inspection'?'คณะกรรมการตรวจรับต้องมีประธานหนึ่งคน':'กลุ่มผู้ควบคุมต้องมีผู้ควบคุมงานหลักหนึ่งคน');if(JSON.stringify(ids)!==JSON.stringify(r[group==='inspection'?'committeeIds':'supervisorIds']||[]))throw Error('คีย์บุคลากรและรายการบทบาทไม่ตรงกัน');for(let i=0;i<rows.length;i++){const a=rows[i];if(!people.has(a.personId)||a.ordinal!==i+1||!(group==='inspection'?['ประธาน','กรรมการ']:['ผู้ควบคุมงาน','ผู้ช่วยผู้ควบคุมงาน']).includes(a.duty))throw Error('ลำดับหรือบทบาทบุคลากรไม่ถูกต้อง');}}if(r.personnelAssignments.some(a=>!['inspection','supervision'].includes(a.group)))throw Error('ประเภทบุคลากรไม่ถูกต้อง');}}return s;}
