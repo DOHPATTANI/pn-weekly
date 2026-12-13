@@ -2526,7 +2526,7 @@ export function isPavementExchangeCsv(input){
 export function planPavementExchangeCsv(input, section, route, segments, fallbackYear){
  const code=value=>String(value??'').normalize('NFKC').trim().replace(/^0+(?=\d)/,'');
  const val=(row,key)=>_hwiPick(row,key,key.replace(/_([a-z])/g,(_,c)=>c.toUpperCase()));
- const rows=[], reviewRows=[], seen=new Set();
+ const rows=[], reviewRows=[];
  const ids=Array.isArray(segments)?segments:[];
  const sectionId=String(section?.id??'');
  const lo=Number(val(section,'km_start_m')),hi=Number(val(section,'km_end_m'));
@@ -2540,7 +2540,13 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
   if(result.length>max)throw Error('ข้อความยาวเกินกำหนด');
   return result||null;
  };
- for(const [i,raw] of readPavementExchangeCsv(input).entries()){
+ const inputRows=readPavementExchangeCsv(input), duplicates=new Map();
+ for(const raw of inputRows){
+  if(code(raw.route_code)!==code(val(route,'route_code'))||code(raw.section_code)!==code(val(section,'section_code')))continue;
+  const key=[km(raw.km_start),km(raw.km_end),String(raw.side||'both').trim().toLowerCase()].join('|');
+  duplicates.set(key,(duplicates.get(key)||0)+1);
+ }
+ for(const [i,raw] of inputRows.entries()){
   const label='แถว '+(i+2);
   try{
    if(code(raw.route_code)!==code(val(route,'route_code'))||code(raw.section_code)!==code(val(section,'section_code')))throw Error('สายทางหรือตอนควบคุมไม่ตรงกับปลายทาง');
@@ -2548,8 +2554,7 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
    if(!(Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>=lo&&end<=hi&&end>start))throw Error('ช่วง กม. ไม่ถูกต้องหรืออยู่นอกตอนควบคุม');
    if(!['left','right','both'].includes(side))throw Error('ฝั่งทางต้องเป็น left, right หรือ both');
    const key=[start,end,side].join('|');
-   if(seen.has(key))throw Error('ช่วง กม. และฝั่งทางซ้ำในไฟล์');
-   seen.add(key);
+   if(duplicates.get(key)>1)throw Error('ช่วง กม. และฝั่งทางซ้ำในไฟล์');
    const matches=ids.filter(s=>!s?.isReadOnlySample&&(s.is_active??s.isActive)!==false&&String(val(s,'section_id'))===sectionId&&
     Number(val(s,'km_start_m'))===start&&Number(val(s,'km_end_m'))===end&&(s.side||'both')===side);
    if(matches.length>1)throw Error('พบข้อมูลเดิมหลายรายการในช่วงเดียวกัน ไม่สามารถเลือกรายการที่จะเขียนทับ');
