@@ -665,3 +665,8 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-13: Link new contract spans directly and mark coverage
 - New spans choose the current section ID and a separate work-side dropdown. Existing unlinked text remains editable without guessing its direction; remove the obsolete suggestion panel.
 - Store an explicit coverage marker, render dashed without implying continuous work, and exclude coverage-only ranges from actual distance. No schema or existing record rewrites; rollback the UI/read projection only.
+
+
+### 2026-12-13: Gate weekly draft row actions behind Manage
+- Move draft row detail, edit and remove into the shared management column. Keep the desktop controls split and group both controls at the right on phones.
+- Reuse explicit confirmation, binding removal to the current draft ID and revision; do not remove paid rows or registry records. Revert this change to restore the prior UI; no schema changes.
