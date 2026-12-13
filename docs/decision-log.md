@@ -648,3 +648,6 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-13: Canonical control sections in asset history
 - Match control-section code and canonical section name first; use the road code to disambiguate. Use the current registry label and retain original contract keys as read-only aliases. Do not merge ambiguous section codes, rename contract data, or modify Supabase.
 - Rollback: revert this history selector and read orchestration change; no data migration to undo.
+
+### 2026-12-13: Contracts table management placement
+- A single shared eye action lives in the centered management column, hidden until management mode. Keep one toolbar frame with rows on the left and columns before management on the right. Use the existing theme green for contract progress only. No access, export, or write-path changes.
