@@ -3576,7 +3576,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   color:var(--hero-text)!important;background-color:var(--hero-bg)!important;
  }
  html[data-ui-effective-mode="dark"] body.highways-shell #executiveHeader[data-screen="weekly"] .pn-week-under-reference #report-select{
-  color-scheme:dark;color:#f4fff9!important;background-color:#153f38!important;
+  color-scheme:dark;
  }
  html body.highways-shell #executiveHeader #notifications{
   box-sizing:border-box;display:grid!important;place-items:center;
@@ -3766,13 +3766,13 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  }
  html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-table .paid .inline-report-text,
  html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-table tr.paid .inline-report-text{
-  color:#ff9da8!important;
+  color:var(--status-danger-fg)!important;
  }
  html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="p301"] .p301-table small{
   color:var(--text-secondary);
  }
  html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="reports"] .archive-table .amended-indicator{
-  color:#ffd394;
+  color:var(--status-warning-fg);
  }
  html[data-ui-effective-mode="light"] #app.highways-ui[data-screen="highways"] table[data-table-owner="highways-sections"] tbody .sub{
   color:var(--text-primary)!important;

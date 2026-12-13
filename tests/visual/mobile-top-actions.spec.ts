@@ -17,7 +17,7 @@ for (const mode of ['light','dark']) for (const width of [320,360,390]) {
    if(!url.hostname.endsWith('.supabase.co'))return routeRequest.abort();
    if(rpc==='pn2_load_screen'||rpc==='pn2_load_scope'||rpc==='pn2_load_active_workspace')return routeRequest.fulfill({json:state});
    if(rpc==='pn2_load_branding'||rpc==='pn2_load_report_detail')return routeRequest.fulfill({json:{}});
-   if(rpc==='pn2_load_asset_history')return routeRequest.fulfill({json:{assets:[asset],asset,years:[2569],fundingSources:[{id:'DOH',name:'กรมทางหลวง'}],contractRegistry:[],unlinkedContracts:0}});
+   if(rpc==='pn2_load_asset_history')return routeRequest.fulfill({json:{assets:[{...asset,contractCount:1}],asset,years:[2569],fundingSources:[{id:'DOH',name:'กรมทางหลวง'}],contractRegistry:[],unlinkedContracts:0}});
    if(rpc==='pn2_highway_list_registry')return routeRequest.fulfill({json:{routes:[route],sections:[section],audit:[]}});
    if(rpc==='pn2_highway_list_segments')return routeRequest.fulfill({json:{segments:[]}});
    if(rpc==='pn2_highway_list_import_batch')return routeRequest.fulfill({json:{batch:null,rows:[],batches:[]}});

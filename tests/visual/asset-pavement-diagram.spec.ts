@@ -2,9 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { applyWorkCodeCatalog, highwayLedgerKey, normalizeState } from '../../app.js';
 
-const asset = { id: 'QA-ASSET-ROAD', routeNumber: '42', controlSection: '0201', sectionName: 'ช่วงทดสอบ' };
+const asset = { id: 'QA-ASSET-ROAD', routeNumber: '42', controlSection: '0201', sectionName: 'ช่วงทะเบียนปัจจุบัน ตอน 2' };
 const route = { id: 'qa-road', route_code: '0042', official_name: 'สายทดสอบ', is_active: true };
-const section = { id: 'qa-sec', route_id: route.id, section_code: '0201', section_name: 'ช่วงทดสอบ',
+const section = { id: 'qa-sec', route_id: route.id, section_code: '0201', section_name: 'ช่วงทะเบียนปัจจุบัน',
  km_start_m: 10000, km_end_m: 12000, is_active: true };
 const contract = { id:'QA-HISTORY-01', contract:'QA-120/2569', title:'งานติดตั้งไฟฟ้าแสงสว่าง (ข้อมูลทดสอบ)', acceptanceDate:'2026-04-12',
  year:2569, funding:'DOH', workCode:'QA-290', actualCost:12345, note:'หมายเหตุทดสอบ',
@@ -42,9 +42,13 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
   const rpc = url.pathname.split('/').at(-1);
   seen.push(rpc);
   if (rpc === 'pn2_load_screen') return request.fulfill({ json: workspace });
-  if (rpc === 'pn2_load_asset_history') return request.fulfill({ json: {
-   assets: [asset], asset, years: [2569], fundingSources: [{id:'DOH',name:'กรมทางหลวง'}], contractRegistry: [contract], unlinkedContracts: 0
+  if (rpc === 'pn2_load_asset_history') {
+   const {requested_route}=request.request().postDataJSON();
+   const found=requested_route!=='0042';
+   return request.fulfill({ json: {
+   assets: [{...asset,contractCount:1}], asset:found?asset:null, years: [2569], fundingSources: [{id:'DOH',name:'กรมทางหลวง'}], contractRegistry: found?[contract]:[], unlinkedContracts: 0
   } });
+  }
   if (rpc === 'pn2_highway_list_registry') return request.fulfill({ json: { routes: [route], sections: [section], audit: [] } });
   if (rpc === 'pn2_highway_list_segments') return request.fulfill({ json: {
    segments: request.request().postDataJSON().requested_kind === 'pavement' ? pavement : []
@@ -58,6 +62,11 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({mode})),mode);
  await page.goto('/asset-history');
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+ const select = page.locator('[name=historyAsset]');
+ await expect(select.locator('option')).toHaveCount(1);
+ await expect(select.locator('option')).toContainText('0042');
+ await expect(select.locator('option').evaluate(o=>o.textContent?.replace(/\u00a0/g,' '))).resolves.toBe('ทล.0042  0201 ตอน ช่วงทะเบียนปัจจุบัน ระหว่าง กม.10+000 - กม.12+000');
+ await expect(page.locator('.ah-contract-overlay')).toHaveCount(1);
  const diagram = page.locator('.ah-diagram-card');
  await expect(page.locator('#roadnet-csv-trigger,#open-surface-ledger')).toHaveCount(0);
  await expect(diagram.getByText('สูงสุด 1 ช่อง', {exact:true})).toBeVisible();

@@ -6,9 +6,23 @@
   --pn-ui-ink: var(--text-primary);
   --pn-ui-hint: var(--text-secondary);
   --pn-ui-line: var(--border-control);
+  --pn-ui-danger-ink: var(--status-danger-fg);
+  --pn-ui-danger-surface: var(--status-danger-bg);
  }
- :root[data-ui-effective-mode] :is(dialog, [role="dialog"]) {
-  color: var(--pn-ui-ink); background-color: var(--pn-ui-surface); border-color: var(--pn-ui-line);
+ :root[data-ui-effective-mode] :is(dialog,[role="dialog"],.command-menu-panel,.tour-card) {
+  color:var(--pn-ui-ink);background-color:var(--pn-ui-surface);border-color:var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#modal,dialog,[role="dialog"]) :is(.dialog-head,.layout-save-bar) {
+  color:var(--pn-ui-ink);background-color:var(--pn-ui-surface);border-color:var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#modal,dialog,[role="dialog"]) .card:not(:is(.notice,.is-warning,.is-danger,.success,.pill,.pn-pav-detail-hero,.print-report,.p301-paper,.history-paper,.report-preview,.report-preview *,.print-report *,.p301-paper *,.history-paper *)) {
+  color:var(--pn-ui-ink);background-color:var(--pn-ui-surface);border-color:var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#modal,dialog,[role="dialog"]) :is(.form-error,.inline-save-error,.danger-text) {
+  color:var(--pn-ui-danger-ink);
+ }
+ :root[data-ui-effective-mode] :is(.pn-action-confirmation,.record-actions,.pn-shared-table-actions) .btn.danger {
+  color:var(--pn-ui-danger-ink);background-color:var(--pn-ui-danger-surface);border-color:var(--pn-ui-danger-ink);
  }
  :root[data-ui-effective-mode] :is(#app,#modal) :is(.card,.panel,.table-scroll,.form-section-card,.record-section):not(:is(.notice,.is-warning,.is-danger,.success,.pill,.print-report,.p301-paper,.history-paper,.report-preview,.dash-v25-card)) {
   color: var(--pn-ui-ink); border-color: var(--pn-ui-line);
@@ -28,10 +42,39 @@
   margin: auto; padding: 0; overflow: auto; color: var(--pn-ui-ink);
   background: var(--pn-ui-surface); border: 1px solid var(--pn-ui-line); border-radius: 16px;
  }
- .pn-action-confirmation::backdrop { background: rgb(0 0 0 / .6); }
+ .pn-action-confirmation::backdrop { background:var(--backdrop-scrim); }
  .pn-action-confirmation .dialog-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
  .pn-action-confirmation :is(.dialog-actions .btn,.dialog-head .pn-icon-action) { min-height:44px; min-width:44px; }
 }
+
+/* One screen-table heading alignment; printed/export previews keep their own layout. */
+@media screen {
+ :is(#app,#modal) table:is([data-table-owner],.operational-table):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *) > thead > tr > th {
+  text-align:center;
+ }
+ :is(#app,#modal) table:is([data-table-owner],.operational-table):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *) > thead > tr > th > .sort-head {
+  justify-content:center;
+ }
+}
+
+/* Give desktop tables clear scan lines while keeping existing row/status colors. */
+@media screen and (min-width: 1024px){
+ :is(#app,#modal) table:is(.operational-table,[data-table-owner]):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *){
+  --pn-table-divider:color-mix(in srgb,var(--pn-ui-ink) 16%,var(--pn-ui-surface));
+  --pn-table-head-bg:color-mix(in srgb,var(--pn-ui-elevated) 84%,var(--pn-ui-line));
+ }
+ :is(#app,#modal) table:is(.operational-table,[data-table-owner]):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *) > thead > tr > th{
+  background-color:var(--pn-table-head-bg);border-bottom:1px solid var(--pn-table-divider);
+  padding-block:10px;font-weight:650;vertical-align:middle;
+ }
+ :is(#app,#modal) table:is(.operational-table,[data-table-owner]):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *) > thead > tr > th:not(:last-child){
+  border-inline-end:1px solid var(--pn-table-divider);
+ }
+ :is(#app,#modal) table:is(.operational-table,[data-table-owner]):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *) > tbody > tr:not(:last-child) > :is(td,th){
+  border-bottom:1px solid var(--pn-table-divider);
+ }
+}
+
 
 /* CSV confirmation stays outside the independently scrollable comparison. */
 #pn-csv-form :is(.pn-csv-form-actions,.pn-csv-confirm-actions){display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
