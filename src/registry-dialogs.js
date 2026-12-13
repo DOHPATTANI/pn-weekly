@@ -25,12 +25,27 @@ const registryViewCache=new WeakMap();function registryVisibleRecords(){const ke
 function registrySummary(rows){const records=rows||registryVisibleRecords(),groups=new Map();for(const r of records){const key=r.budgetAccount||'ยังไม่ระบุ';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}return `<section class="register-summary registry-bento-summary" aria-label="สรุปตามบัญชีงบประมาณ"><div class="summary-items budget-summary-grid">${[['',records],...[...groups].sort(([a],[b])=>a.localeCompare(b,'th'))].map(([key,list])=>{const f=financialSummary(list);return `<button type="button" class="summary-count budget-summary-card ${budgetFilter===key?'selected':''}" data-budget-filter="${esc(key)}"><span>${esc(key||'ทุกบัญชีงบประมาณ')}</span><strong>${list.length}<small> สัญญา</small></strong><span class="sub">วงเงิน ${money(f.contractValue)} บาท</span><span class="sub">เบิกจ่ายจริง ${f.known?money(f.actualCost):'ยังไม่ระบุ'}${f.missing?' · ยังขาด '+f.missing+' รายการ':''}</span></button>`;}).join('')}</div></section>`;}
 
 const financeLabels=[['budgetAct','พ.ร.บ.'],['allocatedBudget','จัดสรร'],['poAmount','PO'],['carryBudget','เงินกันปีถัดไป'],['paidFiscal','เบิกจ่ายภายในปีงบประมาณ'],['paidCarry','เบิกจ่ายเงินกันปีถัดไป']];
-const segmentFields=[['routeNumber','หมายเลขทางหลวง'],['controlSection','ตอนควบคุม'],['sectionName','ชื่อตอน / โครงการ'],['kmStart','กม.เริ่มต้น'],['kmEnd','กม.สิ้นสุด'],['direction','ทิศทาง'],['routeNote','หมายเหตุช่วงทาง']];
+const segmentFields=[['routeNumber','หมายเลขทางหลวง'],['controlSection','ตอนควบคุม'],['sectionName','ชื่อตอน / โครงการ'],['kmStart','กม.เริ่มต้น'],['kmEnd','กม.สิ้นสุด'],['direction','ฝั่งที่ทำงาน'],['workExtent','ลักษณะช่วงงาน'],['routeNote','หมายเหตุช่วงทาง']];
 const segmentLinkFields=typeof HIGHWAY_SEGMENT_LINK_FIELDS!=='undefined'?HIGHWAY_SEGMENT_LINK_FIELDS:['highwaySectionId','highwayRouteId','highwaySectionLabel','highwayLinkedAt'];
 function hwSegmentRegistryLists(){const reg=typeof highwayState==='object'?highwayState:null;const data=reg?.registryData||reg||{};return{routes:Array.isArray(data.routes)?data.routes:[],sections:Array.isArray(data.sections)?data.sections:[]};}
-function hwSegmentWarningText(code){if(code==='km_outside_section')return '⚠ ช่วง กม. ที่กรอกอยู่นอกขอบเขตตอนควบคุมในทะเบียน (คำเตือนเท่านั้น ไม่บล็อกหรือทับค่า)';if(code==='km_reversed_or_invalid')return '⚠ รูปแบบ กม. ไม่สมบูรณ์หรือ กม.สิ้นสุดน้อยกว่า กม.เริ่มต้น (คำเตือนเท่านั้น)';return '';}
 function hwSegmentLinkSummary(seg){if(!seg?.highwaySectionId)return{linked:false,sectionId:'',routeId:'',badgeText:'',detailText:'',warnings:[],section:null,route:null};const {routes,sections}=hwSegmentRegistryLists();const sec=sections.find(x=>String(x.id)===String(seg.highwaySectionId))||null;const rt=sec?(routes.find(x=>String(x.id)===String(sec.routeId??sec.route_id??seg.highwayRouteId??''))||null):(routes.find(x=>String(x.id)===String(seg.highwayRouteId??''))||null);const base=typeof formatSegmentLinkSummary==='function'?formatSegmentLinkSummary(seg,sec,rt):{linked:true,sectionId:seg.highwaySectionId,routeId:seg.highwayRouteId||'',badgeText:'เชื่อมทะเบียน: '+(seg.highwaySectionLabel||seg.highwaySectionId),detailText:'',warnings:[]};return{...base,section:sec,route:rt};}
-function segmentRowHTML(seg,index,editing=false){const linkMeta=hwSegmentLinkSummary(seg||{});return `<tr data-segment-index="${index}"><th scope="row" data-segment-number>สาย / ช่วงที่ ${index+1}</th>${segmentFields.slice(0,6).map(([k])=>k==='sectionName'?`<td><span data-segment-value="sectionName">${esc(seg[k]||'ยังไม่ระบุ')}</span><span class="hw-link-pill" data-segment-link-pill ${linkMeta.linked?'':'hidden'} title="${esc(linkMeta.detailText||linkMeta.badgeText||'')}">${esc(linkMeta.badgeText||'')}</span></td>`:`<td data-segment-value="${k}">${esc(seg[k]||'ยังไม่ระบุ')}</td>`).join('')}<td><div class="row-actions"><button type="button" class="pencil-action" data-edit-segment aria-expanded="${editing?'true':'false'}" aria-controls="segment-editor-${index}" title="แก้ไขช่วงทาง" aria-label="แก้ไขช่วงทาง">${miniIcon('edit')}</button><button type="button" class="pencil-action danger-text" data-remove-segment title="ลบช่วงทาง" aria-label="ลบช่วงทาง">${miniIcon('delete')}</button></div></td></tr><tr id="segment-editor-${index}" data-segment-editor-for="${index}" ${editing?'':'hidden'}><td colspan="8"><div class="segment-fields"><div class="hw-seg-hidden-links" hidden>${segmentLinkFields.map(k=>`<input type="hidden" name="seg_${index}_${k}" value="${esc(seg?.[k]||'')}">`).join('')}</div><div class="form-grid"><label class="field">สายทางจากทะเบียน<select data-reg-route><option value="">เลือกสายทาง</option></select></label><label class="field">ตอนควบคุมจากทะเบียน<select data-reg-section disabled><option value="">เลือกตอนควบคุม</option></select></label></div><div class="form-grid">${segmentFields.map(([k,l])=>field(l,'seg_'+index+'_'+k,seg[k]||'','text')).join('')}</div><section class="hw-seg-suggest-box" data-hw-suggest-box="${index}" aria-label="แนะนำตอนควบคุมจากทะเบียน HDMS"></section><button type="button" class="btn" data-finish-segment>เสร็จสิ้นการกรอกช่วงทาง</button><div class="segment-remove-confirm" hidden><p>นำช่วงทางนี้ออกจากรายการแก้ไขหรือไม่? จะบันทึกเมื่อกดบันทึกสัญญา</p><button type="button" class="btn danger" data-confirm-remove-segment>ยืนยันลบช่วงทาง</button><button type="button" class="btn" data-cancel-remove-segment>เก็บช่วงทางไว้</button></div></div></td></tr>`;}
+const contractWorkSides=Object.freeze([{value:'LT',label:'ซ้ายทาง'},{value:'RT',label:'ขวาทาง'},{value:'LT+RT',label:'ทั้งสองฝั่ง'}]);
+function contractSegmentDisplay(key,value){
+ if(key!=='direction')return value||'ยังไม่ระบุ';
+ const side=inferSegmentDirectionSide([{direction:value}]);return side==='ยังไม่ระบุฝั่ง'&&value?value:side;
+}
+function contractSegmentField(seg,index,key,label,direct){
+ const name='seg_'+index+'_'+key,value=seg[key]||'';
+ if(direct&&['routeNumber','controlSection','sectionName'].includes(key))return '<input type="hidden" name="'+esc(name)+'" value="'+esc(value)+'">';
+ if(key==='workExtent')return selectField(label,name,[{value:'',label:'ช่วงที่ทำงานจริง'},{value:'coverage',label:'ช่วงครอบคลุม (ไม่ระบุ กม. ย่อย)'}],value);
+ if(key==='direction'){
+  const options=[{value:'',label:'ยังไม่ระบุฝั่ง'},...contractWorkSides];
+  if(value&&!options.some(option=>option.value===value))options.push({value,label:'ค่าเดิม: '+value});
+  return selectField('ฝั่งที่ทำงาน',name,options,value);
+ }
+ return field(label,name,value,'text');
+}
+function segmentRowHTML(seg,index,editing=false,direct=false){const linkMeta=hwSegmentLinkSummary(seg||{});return `<tr data-segment-index="${index}"><th scope="row" data-segment-number>สาย / ช่วงที่ ${index+1}</th>${segmentFields.slice(0,6).map(([k])=>k==='sectionName'?`<td><span data-segment-value="sectionName">${esc(seg[k]||'ยังไม่ระบุ')}</span><span class="hw-link-pill" data-segment-link-pill ${linkMeta.linked?'':'hidden'} title="${esc(linkMeta.detailText||linkMeta.badgeText||'')}">${esc(linkMeta.badgeText||'')}</span></td>`:`<td data-segment-value="${k}">${esc(contractSegmentDisplay(k,seg[k]))}</td>`).join('')}<td><div class="row-actions"><button type="button" class="pencil-action" data-edit-segment aria-expanded="${editing?'true':'false'}" aria-controls="segment-editor-${index}" title="แก้ไขช่วงทาง" aria-label="แก้ไขช่วงทาง">${miniIcon('edit')}</button><button type="button" class="pencil-action danger-text" data-remove-segment title="ลบช่วงทาง" aria-label="ลบช่วงทาง">${miniIcon('delete')}</button></div></td></tr><tr id="segment-editor-${index}" data-segment-editor-for="${index}" ${direct?'data-direct-segment':''} ${editing?'':'hidden'}><td colspan="8"><div class="segment-fields"><div class="hw-seg-hidden-links" hidden>${direct?'<input type="hidden" name="seg_'+index+'_requireSection" value="1">':''}${segmentLinkFields.map(k=>`<input type="hidden" name="seg_${index}_${k}" value="${esc(seg?.[k]||'')}">`).join('')}</div><div class="form-grid"><label class="field">สายทางจากทะเบียน<select data-reg-route><option value="">เลือกสายทาง</option></select></label><label class="field">ตอนควบคุมจากทะเบียน<select data-reg-section disabled><option value="">เลือกตอนควบคุม</option></select></label></div><div class="form-grid">${segmentFields.map(([k,l])=>contractSegmentField(seg,index,k,l,direct)).join('')}</div><button type="button" class="btn" data-finish-segment>เสร็จสิ้นการกรอกช่วงทาง</button><div class="segment-remove-confirm" hidden><p>นำช่วงทางนี้ออกจากรายการแก้ไขหรือไม่? จะบันทึกเมื่อกดบันทึกสัญญา</p><button type="button" class="btn danger" data-confirm-remove-segment>ยืนยันลบช่วงทาง</button><button type="button" class="btn" data-cancel-remove-segment>เก็บช่วงทางไว้</button></div></div></td></tr>`;}
 function segmentsEditorHTML(r){return `<div class="registry-section route-editor"><div class="table-scroll"><table class="segment-edit-table"><caption>ช่วงทางของสัญญา — กดแก้ไขที่สายที่ต้องการ</caption><thead><tr><th>สาย / ช่วง</th>${segmentFields.slice(0,6).map(([,label])=>`<th scope="col">${label}</th>`).join('')}<th>จัดการ</th></tr></thead><tbody id="segment-rows">${(r.segments||[]).map((seg,i)=>segmentRowHTML(seg,i)).join('')}</tbody></table></div><p class="hint" data-segments-empty ${(r.segments||[]).length?'hidden':''}>ยังไม่มีช่วงทาง เพิ่มสาย / ช่วงทางได้โดยไม่ต้องสร้างสัญญาใหม่</p><button type="button" class="btn" id="add-registry-segment">+ เพิ่มสาย / ช่วงทาง</button><p class="hint">กรอกหลายสายภายใต้ ID Code เดียวกัน แล้วกดบันทึกสัญญาเพื่อบันทึกทั้งหมด</p><p class="hint" role="status" id="segment-status"></p></div>`;}
 function bindSegmentEditor(){
  const container=$('#segment-rows');
@@ -60,57 +75,14 @@ function bindSegmentEditor(){
    pill.title=meta.detailText||meta.badgeText||'';
   }
  };
- const updateSuggestBox=(editor,preferredChoiceId='')=>{
-  if(!editor)return;
-  const index=editor.dataset.segmentEditorFor;
-  const box=editor.querySelector('[data-hw-suggest-box]');
-  if(!box)return;
-  const seg=readEditorSeg(editor,index);
-  const {routes,sections}=hwSegmentRegistryLists();
-  const linkMeta=hwSegmentLinkSummary(seg);
-  const suggest=typeof suggestControlSectionsForSegment==='function'
-   ?suggestControlSectionsForSegment(seg,routes,sections)
-   :{status:'none',candidates:[],bestCandidate:null,warnings:[]};
-  const prevChecked=editor.querySelector('[data-hw-candidate-radio]:checked')?.value||'';
-  const chosenId=(preferredChoiceId&&suggest.candidates.some(c=>c.sectionId===preferredChoiceId))
-   ?preferredChoiceId
-   :(prevChecked&&suggest.candidates.some(c=>c.sectionId===prevChecked))
-    ?prevChecked
-    :(seg.highwaySectionId&&suggest.candidates.some(c=>c.sectionId===seg.highwaySectionId))
-     ?seg.highwaySectionId
-     :'';
-  const warnHtml=list=>{
-   const msgs=(list||[]).map(hwSegmentWarningText).filter(Boolean);
-   return msgs.length?`<div class="hw-seg-warn" role="status">${msgs.map(m=>`<div>${esc(m)}</div>`).join('')}</div>`:'';
-  };
-  const candidateMeta=c=>`ช่วง กม. ${esc(c.kmStartLabel)}–${esc(c.kmEndLabel)} (${Number(c.lengthKm||0).toFixed(3)} กม.)${c.provinceName?' · '+esc(c.provinceName):''}${c.districtCode?' · '+esc(c.districtCode):''}`;
-  let bodyHtml='';
-  if(typeof highwayState==='object'&&highwayState?.loading&&!highwayState?.loaded){
-   bodyHtml+='<p class="hint">กำลังตรวจสอบข้อมูลตอนควบคุมจากทะเบียน HDMS...</p>';
-  }
-  if(linkMeta.linked){
-   bodyHtml+=`<div class="hw-seg-linked-status"><span class="hw-link-pill">${esc(linkMeta.badgeText)}</span>${linkMeta.detailText?`<small class="hw-seg-candidate-meta">${esc(linkMeta.detailText)}</small>`:''}<div class="hw-seg-actions" style="margin-top:0;margin-left:auto">${linkMeta.section&&suggest.status!=='exact'?`<button type="button" class="btn hw-btn-sm" data-hw-copy-from-registry data-hw-section-id="${esc(linkMeta.sectionId)}">คัดลอกรหัส/ชื่อตอนจากทะเบียน</button>`:''}<button type="button" class="btn hw-btn-sm" data-hw-unlink-segment>ยกเลิกการเชื่อม</button></div>${warnHtml(linkMeta.warnings)}</div>`;
-  }
-  if(suggest.status==='exact'&&suggest.bestCandidate){
-   const c=suggest.bestCandidate;
-   const already=seg.highwaySectionId===c.sectionId;
-   bodyHtml+=`<div class="hw-seg-candidate"><strong>${esc(c.networkOwnerCode)} · ทล.${esc(c.routeCode)} ตอน ${esc(c.sectionCode)} · ${esc(c.sectionName)}</strong><div class="hw-seg-candidate-meta">${candidateMeta(c)}</div>${warnHtml(c.warnings)}<div class="hw-seg-actions"><button type="button" class="btn primary hw-btn-sm" data-hw-confirm-link data-hw-section-id="${esc(c.sectionId)}" ${already?'disabled':''}>${already?'เชื่อมตอนนี้แล้ว':'ยืนยันเชื่อมตอนควบคุม'}</button><button type="button" class="btn hw-btn-sm" data-hw-copy-from-registry data-hw-section-id="${esc(c.sectionId)}">คัดลอกรหัส/ชื่อตอนจากทะเบียน</button></div></div>`;
-  }else if(suggest.status==='ambiguous'&&suggest.candidates.length){
-   bodyHtml+=`<p class="hint">พบ ${suggest.candidates.length} ตอนควบคุมที่ตรงกับรหัส — กรุณาเลือก 1 รายการเพื่อยืนยัน:</p><div class="hw-seg-candidates" role="radiogroup" aria-label="เลือกตอนควบคุมจากทะเบียน HDMS">${suggest.candidates.map(c=>`<label class="hw-seg-choice ${chosenId===c.sectionId?'is-chosen':''}"><input type="radio" name="hw_choice_${esc(index)}" value="${esc(c.sectionId)}" data-hw-candidate-radio ${chosenId===c.sectionId?'checked':''}><div><strong>${esc(c.networkOwnerCode)} · ทล.${esc(c.routeCode)} ตอน ${esc(c.sectionCode)} · ${esc(c.sectionName)}</strong><div class="hw-seg-candidate-meta">${candidateMeta(c)}</div>${warnHtml(c.warnings)}</div></label>`).join('')}</div><div class="hw-seg-actions"><button type="button" class="btn primary hw-btn-sm" data-hw-confirm-link data-hw-section-id="${esc(chosenId)}" ${!chosenId||seg.highwaySectionId===chosenId?'disabled':''}>${chosenId&&seg.highwaySectionId===chosenId?'เชื่อมตอนนี้แล้ว':'ยืนยันเชื่อมตอนควบคุม'}</button><button type="button" class="btn hw-btn-sm" data-hw-copy-from-registry data-hw-section-id="${esc(chosenId)}" ${!chosenId?'disabled':''}>คัดลอกรหัส/ชื่อตอนจากทะเบียน</button></div>`;
-  }else{
-   bodyHtml+=!seg.routeNumber&&!seg.controlSection
-    ?'<p class="hint">ระบุหมายเลขทางหลวง (เช่น 43 หรือ 0043) และตอนควบคุม (เช่น 0302) เพื่อดูคำแนะนำจากทะเบียน HDMS</p>'
-    :'<p class="hint">ไม่พบตอนควบคุมที่ตรงในทะเบียน HDMS (บันทึกข้อความที่กรอกได้ตามปกติ)</p>';
-   bodyHtml+=warnHtml(suggest.warnings);
-  }
-  box.innerHTML=`<div class="hw-seg-suggest-head"><h4>แนะนำตอนควบคุมจากทะเบียน HDMS</h4><span class="hw-seg-readonly-tag">อ่านอย่างเดียว · ไม่ทับข้อความที่กรอก${typeof highwayState==='object'&&highwayState?.isSyntheticFallback?' · ข้อมูลตัวอย่าง/ออฟไลน์':''}</span></div>${bodyHtml}`;
- };
  const active=x=>(x.isActive??x.is_active)!==false;
  const sectionsOf=(sections,route)=>sections.filter(x=>active(x)&&String(x.routeId??x.route_id)===route);
  const refreshPickers=(editor,selected)=>{
   const route=editor.querySelector('[data-reg-route]'),section=editor.querySelector('[data-reg-section]');
-  const cur=readEditorSeg(editor,editor.dataset.segmentEditorFor),oldRoute=selected??(route.value||cur.highwayRouteId||'');
+  const cur=readEditorSeg(editor,editor.dataset.segmentEditorFor);
   const list=highwayState.isSyntheticFallback?{routes:[],sections:[]}:hwSegmentRegistryLists();
+  const linkedSection=list.sections.find(item=>String(item.id)===cur.highwaySectionId);
+  const oldRoute=selected??(route.value||linkedSection?.routeId||linkedSection?.route_id||cur.highwayRouteId||'');
   const routes=list.routes.filter(active);
   route.replaceChildren(new Option('เลือกสายทาง',''),...routes.map(x=>new Option('ทล.'+(x.routeCode??x.route_code)+' · '+(x.officialName??x.official_name??''),String(x.id))));
   route.value=routes.some(x=>String(x.id)===oldRoute)?oldRoute:'';
@@ -120,7 +92,7 @@ function bindSegmentEditor(){
   section.value=choices.some(x=>String(x.id)===cur.highwaySectionId)?cur.highwaySectionId:'';
   section.disabled=!route.value;
  };
- const refreshAllSuggestBoxes=()=>{for(const row of rows()){const editor=editorFor(row);refreshPickers(editor);updateSuggestBox(editor);}};
+ const refreshAllSectionPickers=()=>{for(const row of rows())refreshPickers(editorFor(row));};
  const renumber=()=>{
   rows().forEach((row,i)=>{
    row.querySelector('[data-segment-number]').textContent='สาย / ช่วงที่ '+(i+1);
@@ -131,7 +103,7 @@ function bindSegmentEditor(){
  };
  const refresh=row=>{
   const editor=editorFor(row);
-  for(const [key]of segmentFields.slice(0,6))row.querySelector('[data-segment-value="'+key+'"]').textContent=editor.querySelector('[name="seg_'+row.dataset.segmentIndex+'_'+key+'"]').value.trim()||'ยังไม่ระบุ';
+  for(const [key]of segmentFields.slice(0,6))row.querySelector('[data-segment-value="'+key+'"]').textContent=contractSegmentDisplay(key,editor.querySelector('[name="seg_'+row.dataset.segmentIndex+'_'+key+'"]').value.trim());
  };
  container.addEventListener('input',e=>{
   const editor=e.target.closest('[data-segment-editor-for]');
@@ -143,33 +115,41 @@ function bindSegmentEditor(){
     refreshPickers(editor,'');
    }
    refresh(container.querySelector('[data-segment-index="'+editor.dataset.segmentEditorFor+'"]'));
-   updateSuggestBox(editor);
   }
  });
  container.addEventListener('change',e=>{
   if(e.target.matches('[data-reg-route],[data-reg-section]')){
    const editor=e.target.closest('[data-segment-editor-for]'),index=editor.dataset.segmentEditorFor;
-   if(e.target.hasAttribute('data-reg-route')){refreshPickers(editor,e.target.value);return;}
+   if(e.target.hasAttribute('data-reg-route')){
+    const row=container.querySelector('[data-segment-index="'+index+'"]');
+    const previous=readEditorSeg(editor,index);
+    if(editor.hasAttribute('data-direct-segment')&&e.target.value!==previous.highwayRouteId){
+     for(const k of ['routeNumber','controlSection','sectionName'])editor.querySelector('[name="seg_'+index+'_'+k+'"]').value='';
+     writeEditorLinks(editor,row,index,null);
+     refresh(row);
+    }
+    refreshPickers(editor,e.target.value);return;
+   }
    const routeId=editor.querySelector('[data-reg-route]').value,{routes,sections}=hwSegmentRegistryLists();
    if(highwayState.isSyntheticFallback||!routeId)return;
    const route=routes.find(x=>active(x)&&String(x.id)===routeId);
    const section=sectionsOf(sections,routeId).find(x=>String(x.id)===e.target.value);
-   if(!route||!section)return;
+   if(!route||!section){
+    if(editor.hasAttribute('data-direct-segment')){
+     const row=container.querySelector('[data-segment-index="'+index+'"]');
+     for(const k of ['routeNumber','controlSection','sectionName'])editor.querySelector('[name="seg_'+index+'_'+k+'"]').value='';
+     writeEditorLinks(editor,row,index,null);refresh(row);
+    }
+    return;
+   }
    const row=container.querySelector('[data-segment-index="'+index+'"]'),fields={routeNumber:route.routeCode??route.route_code,controlSection:section.sectionCode??section.section_code,sectionName:section.sectionName??section.section_name};
    for(const [k,v]of Object.entries(fields))editor.querySelector('[name="seg_'+index+'_'+k+'"]').value=v??'';
    writeEditorLinks(editor,row,index,computeReversibleSectionLink(readEditorSeg(editor,index),section,route));
    refresh(row);
-   updateSuggestBox(editor,String(section.id));
    $('#segment-status').textContent='เลือกตอนจากทะเบียนแล้ว กดบันทึกสัญญาเพื่อยืนยัน';
    return;
   }
-  if(e.target.hasAttribute('data-hw-candidate-radio')){
-   const editor=e.target.closest('[data-segment-editor-for]');
-   if(!editor)return;
-   const chosen=e.target.value;
-   updateSuggestBox(editor,chosen);
-   editor.querySelector('[data-hw-candidate-radio][value="'+CSS.escape(chosen)+'"]')?.focus({preventScroll:true});
-  }
+
  });
  container.onclick=e=>{
   const button=e.target.closest('button');
@@ -177,72 +157,32 @@ function bindSegmentEditor(){
   const owner=button.closest('[data-segment-index],[data-segment-editor-for]'),index=owner?.dataset.segmentIndex??owner?.dataset.segmentEditorFor,row=container.querySelector('[data-segment-index="'+index+'"]');
   if(!row)return;
   const editor=editorFor(row),confirm=editor.querySelector('.segment-remove-confirm');
-  if(button.hasAttribute('data-edit-segment')){editor.hidden=false;button.setAttribute('aria-expanded','true');updateSuggestBox(editor);editor.querySelector('input:not([type="hidden"])')?.focus();}
+  if(button.hasAttribute('data-edit-segment')){editor.hidden=false;button.setAttribute('aria-expanded','true');editor.querySelector('input:not([type="hidden"])')?.focus();}
   if(button.hasAttribute('data-finish-segment')){refresh(row);editor.hidden=true;row.querySelector('[data-edit-segment]').setAttribute('aria-expanded','false');row.querySelector('[data-edit-segment]').focus();}
   if(button.hasAttribute('data-remove-segment')){editor.hidden=false;row.querySelector('[data-edit-segment]').setAttribute('aria-expanded','true');confirm.hidden=false;confirm.querySelector('[data-cancel-remove-segment]').focus();}
   if(button.hasAttribute('data-cancel-remove-segment')){confirm.hidden=true;row.querySelector('[data-remove-segment]').focus();}
   if(button.hasAttribute('data-confirm-remove-segment')){row.remove();editor.remove();renumber();$('#segment-status').textContent='นำช่วงทางออกจากรายการแก้ไขแล้ว ยังไม่ได้บันทึก';$('#add-registry-segment').focus();}
-  if(button.hasAttribute('data-hw-confirm-link')){
-   const secId=button.dataset.hwSectionId;
-   const {routes,sections}=hwSegmentRegistryLists();
-   const sec=sections.find(x=>String(x.id)===String(secId));
-   if(!sec)return;
-   const rt=routes.find(x=>String(x.id)===String(sec.routeId??sec.route_id??''))||null;
-   const curSeg=readEditorSeg(editor,index);
-   const linked=typeof computeReversibleSectionLink==='function'
-    ?computeReversibleSectionLink(curSeg,sec,rt)
-    :{...curSeg,highwaySectionId:String(sec.id),highwayRouteId:String(sec.routeId??sec.route_id??rt?.id??''),highwaySectionLabel:`ทล.${sec.routeCode??rt?.routeCode??''} ตอน ${sec.sectionCode||''}`.trim(),highwayLinkedAt:new Date().toISOString()};
-   writeEditorLinks(editor,row,index,linked);
-   updateSuggestBox(editor,secId);
-   $('#segment-status').textContent='เชื่อมตอนควบคุมจากทะเบียน HDMS แล้ว (กดบันทึกสัญญาเพื่อบันทึก)';
-  }
-  if(button.hasAttribute('data-hw-copy-from-registry')){
-   const secId=button.dataset.hwSectionId;
-   const {routes,sections}=hwSegmentRegistryLists();
-   const sec=sections.find(x=>String(x.id)===String(secId));
-   if(!sec)return;
-   const rt=routes.find(x=>String(x.id)===String(sec.routeId??sec.route_id??''))||null;
-   const rCode=rt?.routeCode??rt?.route_code??sec.routeCode??sec.route_code??'';
-   const sCode=sec.sectionCode??sec.section_code??'';
-   const sName=sec.sectionName??sec.section_name??'';
-   const rnInput=editor.querySelector('[name="seg_'+index+'_routeNumber"]');
-   const csInput=editor.querySelector('[name="seg_'+index+'_controlSection"]');
-   const snInput=editor.querySelector('[name="seg_'+index+'_sectionName"]');
-   if(rnInput&&rCode)rnInput.value=rCode;
-   if(csInput&&sCode)csInput.value=sCode;
-   if(snInput&&sName)snInput.value=sName;
-   refresh(row);
-   updateSuggestBox(editor,secId);
-   $('#segment-status').textContent='คัดลอกรหัสและชื่อตอนจากทะเบียน HDMS มาใส่ในช่องกรอกแล้ว';
-  }
-  if(button.hasAttribute('data-hw-unlink-segment')){
-   const curSeg=readEditorSeg(editor,index);
-   const unlinked=typeof unlinkReversibleSection==='function'?unlinkReversibleSection(curSeg):{...curSeg,highwaySectionId:'',highwayRouteId:'',highwaySectionLabel:'',highwayLinkedAt:''};
-   writeEditorLinks(editor,row,index,unlinked);
-   updateSuggestBox(editor);
-   $('#segment-status').textContent='ยกเลิกการเชื่อมทะเบียน HDMS แล้ว (ข้อมูลข้อความที่กรอกยังคงอยู่)';
-  }
+
  };
  $('#add-registry-segment').onclick=()=>{
   const index=Math.max(-1,...rows().map(row=>+row.dataset.segmentIndex))+1;
-  container.insertAdjacentHTML('beforeend',segmentRowHTML({},index,true));
+  container.insertAdjacentHTML('beforeend',segmentRowHTML({},index,true,true));
   bindClearSearches(container);
   renumber();
   const newEditor=container.querySelector('[data-segment-editor-for="'+index+'"]');
   refreshPickers(newEditor);
-  updateSuggestBox(newEditor);
   $('#segment-status').textContent='เพิ่มช่องกรอกช่วงทางแล้ว ยังไม่ได้บันทึก';
-  newEditor?.querySelector('input:not([type="hidden"])')?.focus();
+  newEditor?.querySelector('[data-reg-route]')?.focus();
  };
  renumber();
- refreshAllSuggestBoxes();
+ refreshAllSectionPickers();
  if(typeof highwayState==='object'&&!highwayState?.loaded&&typeof loadHighwayRegistry==='function'){
   void loadHighwayRegistry({silent:true}).then(()=>{
-   if(container.isConnected)refreshAllSuggestBoxes();
+   if(container.isConnected)refreshAllSectionPickers();
   });
  }
 }
-function readSegmentForm(f,r){return segmentsFromForm(f);}
+function readSegmentForm(f,r){validateNewContractSegmentLinks(f);return segmentsFromForm(f);}
 
 function personnelRowHTML(member,group,index,open=false){const token=group+'_'+index,ordinal=member.ordinal||index+1;return `<tr data-person-row="${token}"><th scope="row" data-person-ordinal>${ordinal}</th><td data-person-name>${esc(member.name||'ยังไม่ระบุ')}</td><td data-person-position>${esc(member.position||'ยังไม่ระบุ')}</td><td data-person-duty>${esc(member.duty||personnelDuty(group,ordinal))}</td><td><div class="row-actions"><button type="button" class="btn" data-edit-person aria-expanded="${open}" aria-controls="person-editor-${token}">แก้ไข</button><button type="button" class="btn danger" data-remove-person>ลบ</button></div></td></tr><tr id="person-editor-${token}" data-person-editor="${token}" ${open?'':'hidden'}><td colspan="5"><div class="segment-fields"><div class="form-grid">${selectField('ประเภทบุคลากร','person_'+token+'_group',[{value:'inspection',label:'คณะกรรมการตรวจรับพัสดุ'},{value:'supervision',label:'ผู้ควบคุมงาน'}],group)}${field('ลำดับ','person_'+token+'_ordinal',ordinal,'number','required min="1" step="1"')}${field('ชื่อ–สกุล','person_'+token+'_name',member.name||'','text','required list="personnel-full-names"')}${field('ตำแหน่ง','person_'+token+'_position',member.position||'')}${selectField('บทบาท','person_'+token+'_duty',group==='inspection'?['ประธาน','กรรมการ']:['ผู้ควบคุมงาน','ผู้ช่วยผู้ควบคุมงาน'],member.duty||personnelDuty(group,ordinal))}</div><button type="button" class="btn" data-finish-person>เสร็จสิ้นการกรอกบุคลากร</button><p class="form-error" role="alert"></p><div class="person-remove-confirm" hidden><p>ลบรายชื่อออกจากสัญญานี้หรือไม่? ไม่ลบบุคคลจากข้อมูลพื้นฐาน และจะบันทึกเมื่อกดบันทึกสัญญา</p><button type="button" class="btn danger" data-confirm-remove-person>ยืนยันลบจากสัญญา</button><button type="button" class="btn" data-cancel-remove-person>เก็บรายชื่อไว้</button></div></div></td></tr>`;}
 function personnelEditorHTML(r){return `<div class="personnel-editor"><datalist id="personnel-full-names">${state.supervisors.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>${[['inspection','คณะกรรมการตรวจรับพัสดุ'],['supervision','ผู้ควบคุมงาน']].map(([group,label])=>`<section class="registry-section"><h4>${label}</h4><div class="table-scroll"><table class="personnel-edit-table"><thead><tr><th>ลำดับ</th><th>ชื่อ–สกุล</th><th>ตำแหน่ง</th><th>บทบาท</th><th>จัดการ</th></tr></thead><tbody data-person-group="${group}">${assignmentDetails(state,r,group).map((m,i)=>personnelRowHTML(m,group,i)).join('')}</tbody></table></div><button type="button" class="btn" data-add-person="${group}">+ เพิ่ม${label}</button></section>`).join('')}<p class="hint">ชื่อใช้ทะเบียนบุคลากรร่วมกัน ตำแหน่ง ลำดับ และบทบาทเก็บเฉพาะสัญญานี้</p><p class="hint" role="status" id="personnel-editor-status"></p></div>`;}

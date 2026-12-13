@@ -1,0 +1,41 @@
+import { expect,test } from '@playwright/test';
+import { applyWorkCodeCatalog,normalizeState,segmentsFromForm,validateNewContractSegmentLinks } from '../../app.js';
+const contract={id:'qa-contract',year:2569,funding:'DOH',contract:'QA-1/2569',title:'ข้อมูลทดสอบ',start:'2026-01-01',end:'2026-12-31',duration:365};
+const state=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],contractRegistry:[contract],contractors:[],reports:[],settings:{}}));
+const route={id:'qa-route',route_code:'0042',is_active:true};
+const section={id:'qa-section',route_id:'qa-route',section_code:'0201',section_name:'นาจวก - ดอนยาง',km_start_m:69759,km_end_m:90000,is_active:true};
+test.use({serviceWorkers:'block'});
+test('each contract span chooses its official section, station range and own side',async({page})=>{
+ const writes:string[]=[];
+ await page.route('**/*',req=>{
+  const u=new URL(req.request().url());if(['127.0.0.1','localhost'].includes(u.hostname))return req.continue();
+  const rpc=u.pathname.split('/').at(-1)||'';
+  if(rpc==='pn2_load_screen')return req.fulfill({json:state});
+  if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[route],sections:[section],audit:[]}});
+  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{segments:[]}});
+  if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
+  if(/patch|save|delete|upsert|apply/.test(rpc))writes.push(rpc);
+  return req.abort();
+ });
+ await page.goto('/projects');
+ await page.locator('[data-action=new-project]').filter({visible:true}).first().click();
+ const form=page.locator('#contract-form');
+ const add=form.locator('#add-registry-segment');
+ for(const [i,start,end,side] of [[0,'70+000','71+000','LT+RT'],[1,'72+000','73+000','LT']] as const){
+  await add.click();
+  const line=form.locator('[data-segment-editor-for="'+i+'"]');
+  await expect(line.getByText('แนะนำตอนควบคุมจากทะเบียน HDMS')).toHaveCount(0);
+  await line.locator('[data-reg-route]').selectOption('qa-route');
+  await line.locator('[data-reg-section]').selectOption('qa-section');
+  await expect(line.locator('[name=seg_'+i+'_highwaySectionId]')).toHaveValue('qa-section');
+  await line.locator('[name=seg_'+i+'_kmStart]').fill(start);
+  await line.locator('[name=seg_'+i+'_kmEnd]').fill(end);
+  await line.locator('[name=seg_'+i+'_direction]').selectOption(side);
+  await line.locator('[data-finish-segment]').click();
+ }
+ const raw=await form.evaluate(n=>Array.from(new FormData(n as HTMLFormElement)));
+ const fd=new FormData();for(const [k,v] of raw)if(typeof v==='string')fd.append(k,v);
+ validateNewContractSegmentLinks(fd);
+ expect(segmentsFromForm(fd).map(s=>[s.highwaySectionId,s.kmStart,s.kmEnd,s.direction])).toEqual([['qa-section','70+000','71+000','LT+RT'],['qa-section','72+000','73+000','LT']]);
+ expect(writes).toEqual([]);
+});
