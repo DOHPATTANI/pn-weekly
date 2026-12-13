@@ -212,3 +212,10 @@ input[data-pn-calendar-anchor]{display:none!important}
 #modal #pn-manual-form [hidden] {display:none;}
 
 #modal #pn-manual-form .pn-manual-stations {margin-block-start:10px;}
+
+#modal :is(#contract-form,#pn-roadnet-pavement-form,#pn-manual-form) .ledger-edit-actions {
+ display:flex;justify-content:flex-end;gap:8px;
+}
+#modal .ledger-edit-actions [data-ledger-edit-remove] {
+ display:inline-flex;align-items:center;gap:6px;margin-inline-end:auto;
+}

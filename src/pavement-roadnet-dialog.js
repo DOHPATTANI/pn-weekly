@@ -65,7 +65,7 @@ export async function pnSavePavementOnce(session,request){
 }
 // Shared open-access add/edit form.
 function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
- pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock}){
+ pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit}){
 async function openPnPavementForm(segment=null){
  const highwayState=getHighwayState();
  if(getView()!=='highways'||highwayState.isSyntheticFallback)return;
@@ -116,13 +116,15 @@ async function openPnPavementForm(segment=null){
    ${group('3 · ตำแหน่ง',['province_name','amphoe_name','tambon_name'],'','pn-pav-step-3')}
    ${group('4 · หมายเหตุ',['note'],'','pn-pav-step-4')}
   </div>
-  <div class="actions"><button type="button" class="btn" data-pav-close>ปิด</button><button class="btn primary" type="submit" disabled>บันทึก</button></div>
+  <div class="actions ledger-edit-actions">${hasEdit?renderLedgerEditRemove():''}<button type="button" class="btn" data-pav-close>ปิด</button><button class="btn primary" type="submit" disabled>บันทึก</button></div>
  </form>`);
  const form=$('#pn-roadnet-pavement-form');if(!form)return;
  const fields=form.querySelector('[data-pav-content]'), errors=form.querySelector('[data-pav-error]'), status=form.querySelector('[data-pav-status]');
  const submit=form.querySelector('[type=submit]'), lanes=form.querySelector('[data-pav-lanes]'), close=form.querySelector('[data-pav-close]');
+ const remove=form.querySelector('[data-ledger-edit-remove]');
  const el=form.elements, session=makeLedgerSaveSession(pnPublicCsvRequest);
  let record=null,seq=0,busy=false,cache=new Map(),keySig='',eqChanged=false;
+ if(remove)remove.onclick=()=>withButtonLock(remove,async()=>{if(busy||!record)return;setBusy(true);try{await removeLedgerFromEdit(remove,scope(),record);}finally{if(form.isConnected){setBusy(false);remove.focus({preventScroll:true});}}},e=>{errors.textContent=e.message;});
  const shoulderOverrides=new Set();
  let originalLaneKeys=new Set();
  const laneCount=(key)=>{
@@ -203,11 +205,11 @@ async function openPnPavementForm(segment=null){
   el.sectionId.disabled=hasEdit||value;
   for(const node of fields.querySelectorAll('input,select,textarea'))node.disabled=value||
    (record?.preserveGeometry&&['km_start_m','km_end_m'].includes(node.name));
-  submit.disabled=value||!record;close.disabled=value;
+  submit.disabled=value||!record;close.disabled=value;if(remove)remove.disabled=value||!record?.expected;
  }
  async function load(){
   const id=++seq, req=scope();
-  record=null;fields.hidden=true;submit.disabled=true;session.clear();errors.textContent='';
+  record=null;fields.hidden=true;submit.disabled=true;if(remove)remove.disabled=true;session.clear();errors.textContent='';
   form.querySelector('[data-pav-bounds]').textContent='';
   status.textContent=req.sectionId?'กำลังโหลดข้อมูลช่วงทาง…':'เลือกตอนควบคุมก่อน';
   if(!req.sectionId)return;
