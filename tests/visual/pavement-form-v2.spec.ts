@@ -65,6 +65,53 @@ async function visitPavement(page:Page, rows:Record<string,unknown>[]) {
  if(await table.isVisible())await table.click();
  return {writes,externalAttempts};
 }
+test('pavement detail and editor agree on equivalent distance without a stored total',async({page})=>{
+ const row={...existing,lanes_left:2,lanes_right:1,two_lane_distance_km:null};
+ const {writes,externalAttempts}=await visitPavement(page,[row]);
+ await page.locator('[data-hw-detail-pavement]').first().click();
+ const detail=page.locator('#pn-pavement-detail');
+ await expect(detail.locator('[data-pav-detail-two-lane]')).toHaveText('1.500 กม.');
+ await detail.locator('[data-pav-detail-edit]').click();
+ await expect(page.locator('[data-pav-calc=twoLaneDistanceKm]')).toContainText('1.500');
+ expect(writes).toEqual([]);
+ expect(externalAttempts.filter(host=>!['fonts.googleapis.com','fonts.gstatic.com'].includes(host))).toEqual([]);
+});
+
+for(const theme of ['emerald','ocean','slate'])for(const mode of ['light','dark'])test('pavement detail card follows '+theme+' '+mode,async({page},info)=>{
+ test.skip(info.project.name!=='mobile-390'&&info.project.name!=='webkit-390','exercise all themes at mobile width');
+ await page.addInitScript(config=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify(config)),{theme,mode,fontSize:16,motion:false});
+ const row={...existing,lanes_left:1,lanes_right:1,province_name:'ปัตตานี',amphoe_name:'โคกโพธิ์',lane_details:[{lane:'L1',surface_type:'AC.'},{lane:'R1',surface_type:'AC.'}]};
+ const {writes}=await visitPavement(page,[row]);
+ await page.locator('[data-hw-detail-pavement]').first().click();
+ const region=page.locator('#pn-pavement-detail');
+ await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+ const read=await region.evaluate(root=>{
+  const luminance=(color:string)=>{
+   const rgb=(color.match(/[\d.]+/g)||[]).slice(0,3).map(x=>Number(x)/255);
+   const v=rgb.map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+   return .2126*v[0]+.7152*v[1]+.0722*v[2];
+  };
+  const token=(name:string)=>{const e=document.createElement('span');e.style.backgroundColor='var('+name+')';root.append(e);const value=getComputedStyle(e).backgroundColor;e.remove();return value;};
+  return [...root.querySelectorAll('.pn-pav-form-section')].map(element=>{
+   const css=getComputedStyle(element),card=element.matches('.pn-pav-detail-hero')?'--pn-ui-elevated':'--pn-ui-surface';
+   const text=getComputedStyle(element.querySelector('h3,strong,[data-pav-location]')||element).color;
+   const bg=luminance(css.backgroundColor),fg=luminance(text);
+   return {usesTheme:css.backgroundColor===token(card),contrast:(Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)};
+  });
+ });
+ expect(read.length).toBeGreaterThanOrEqual(4);
+ expect(read.every(sample=>sample.usesTheme&&sample.contrast>=4.5)).toBe(true);
+ expect(writes).toEqual([]);
+});
+
+test('pavement detail does not guess a missing lane count',async({page})=>{
+ const row={...existing,lanes_left:2,lanes_right:null,two_lane_distance_km:null};
+ const {writes}=await visitPavement(page,[row]);
+ await page.locator('[data-hw-detail-pavement]').first().click();
+ await expect(page.locator('[data-pav-detail-two-lane]')).toHaveText('ไม่ระบุ');
+ expect(writes).toEqual([]);
+});
+
 test('pavement manual form uses lane defaults and saves once',async({page},info)=>{
  const {writes,externalAttempts}=await visitPavement(page,[existing]);
  const detail=page.locator('[data-hw-detail-pavement]').first();

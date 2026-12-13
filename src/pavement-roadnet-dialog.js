@@ -306,6 +306,9 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   .filter(([,name])=>hasValue(name)).map(([prefix,name])=>esc(String(name).trim().startsWith(prefix)?String(name).trim():prefix+name));
  const pin='<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 10-8 10s-8-5-8-10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>';
  const counts=[pnPavementLaneCount(get('lanes_left','lanesLeft')),pnPavementLaneCount(get('lanes_right','lanesRight'))];
+ const calculated=pnPavementDistances(get('km_start_m','kmStartM'),get('km_end_m','kmEndM'),...counts);
+ const reported=get('two_lane_distance_km','twoLaneDistanceKm');
+ const twoLane=calculated.twoLaneDistanceKm??(counts.includes(null)&&hasValue(reported)&&Number(reported)>0?reported:null);
  const byLane=new Map((Array.isArray(laneDetails)?laneDetails:[]).filter(l=>l&&/^[LR]([1-9]|1[0-6])$/.test(l.lane)).map(l=>[l.lane,l]));
  const laneKeys=counts.every(n=>n!==null)?pnPavementLaneKeys(...counts):[...byLane.keys()].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
  const surface=s=>{
@@ -330,8 +333,8 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   <section class="pn-pav-form-section pn-pav-detail-hero" aria-label="ช่วงกิโลเมตร">
    <div class="pn-pav-detail-chain"><div><span class="sub">ช่วงกิโลเมตร</span><br><strong>${esc(fmt(get('km_start_m','kmStartM')))} – ${esc(fmt(get('km_end_m','kmEndM')))}</strong></div></div>
    <div class="form-grid pn-pav-totals">
-    <div><span class="sub">ระยะทาง</span><br><strong>${esc(textValue(metric(length)))}</strong></div>
-    <div><span class="sub">ระยะทางเทียบ 2 ช่องจราจร</span><br><strong>${esc(textValue(metric(get('two_lane_distance_km','twoLaneDistanceKm'))))}</strong></div>
+    <div><span class="sub">ระยะทาง</span><br><strong data-pav-detail-distance>${esc(textValue(metric(calculated.distanceKm??length)))}</strong></div>
+    <div><span class="sub">ระยะทางเทียบ 2 ช่องจราจร</span><br><strong data-pav-detail-two-lane>${esc(textValue(metric(twoLane)))}</strong></div>
    </div>
   </section>
   ${location.length?`<section class="card pn-pav-form-section pn-pav-location" aria-label="พื้นที่">

@@ -639,3 +639,8 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 
 - Replace legacy literal colors for ordinary dialog/table areas with the shared surface, ink, elevated and border roles. Desktop column headings use centered alignment and thin separators, without restyling printed output.
 - Chose direct source migration rather than painting every screen with hard-coded overrides. Only presentation changes are in this commit; management behavior is separate. Rollback: revert the CSS and regenerate bundles.
+### 2026-12-14 — Pavement detail and export distances in kilometres
+
+- Derive the read-only detail distance from the same station and lane inputs used by the editor. Keep a previously reported equivalent only when lane counts are incomplete; do not invent missing data.
+- Export `distance_km` and `two_lane_distance_km` to three decimals; leave station units and database values unchanged. The modern importer continues to accept older files with `length_m` and does not use either display distance as input for a write.
+- Bind pavement-detail card colors to the shared palette. Rollback: revert the frontend commit; no migration or production data mutation is involved.

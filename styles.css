@@ -3202,7 +3202,7 @@ body:has(> main > #app) {
 .tour-overlay{position:fixed;inset:0;z-index:2147483600;background:var(--backdrop-scrim);backdrop-filter:blur(3px)}
 .tour-card{position:fixed;right:max(24px,env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100vw - 32px));padding:22px;border:1px solid var(--pn-ui-line,var(--line));border-radius:16px;background:var(--pn-ui-surface,var(--bg-surface));color:var(--pn-ui-ink,var(--ink));box-shadow:0 24px 70px #082b2360}
 .tour-card-top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px}.tour-card-top button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-size:24px}.tour-card-top button:hover{background:var(--mint)}
-.tour-card h2{margin:4px 0 8px;font-size:20px}.tour-card p{margin:0;line-height:1.75;color:var(--pn-ui-hint,var(--text-secondary)).tour-actions{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;margin-top:20px}
+.tour-card h2{margin:4px 0 8px;font-size:20px}.tour-card p{margin:0;line-height:1.75;color:var(--pn-ui-hint,var(--text-secondary))}.tour-actions{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;margin-top:20px}
 .tour-highlight{position:relative;z-index:2147483601!important;outline:4px solid #efc85f!important;outline-offset:5px;border-radius:10px;box-shadow:0 0 0 9999px #082b231f}
 @media(max-width:640px){.tour-card{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:calc(100vw - 24px);padding:18px}.tour-actions{grid-template-columns:1fr 1fr}.tour-actions>span{display:none}.tour-actions .primary{grid-column:2}.tour-highlight{outline-offset:2px}}
 @media(prefers-reduced-motion:reduce){.sidebar-toggle,.tour-card{transition:none!important}}
@@ -10039,4 +10039,16 @@ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-se
 /* Center ordinary column headers on screen, without altering data-cell or print alignment. */
 @media screen {
  #pn-csv-form .pn-csv-review-scroll > table > thead > tr > th{text-align:center;}
+}
+
+/* Pavement detail follows the active dialog palette instead of legacy white cards. */
+@media screen {
+ #modal #pn-pavement-detail .pn-pav-form-section:not(.pn-pav-detail-hero) {
+  background:var(--pn-ui-surface);color:var(--pn-ui-ink);border-color:var(--pn-ui-line);
+ }
+ #modal #pn-pavement-detail .pn-pav-detail-hero {
+  background:var(--pn-ui-elevated);color:var(--pn-ui-ink);border:1px solid var(--pn-ui-line);
+ }
+ #modal #pn-pavement-detail .pn-pav-detail-hero :is(.pn-pav-totals > div,.pill) {border-color:var(--pn-ui-line);}
+ #modal #pn-pavement-detail .pn-pav-detail-hero :is(.sub,.pill) {color:var(--pn-ui-hint);}
 }
