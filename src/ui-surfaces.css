@@ -101,6 +101,42 @@
  #modal #pn-pavement-detail .pn-pav-detail-hero :is(.sub,.pill) {color:var(--pn-ui-hint);}
 }
 
+/* Contract list: native row count, shared column command, then management. */
+@media screen {
+ #app.highways-ui[data-screen="projects"] .registry-density {
+  --registry-command-row:1;display:grid!important;grid-template-columns:minmax(max-content,1fr) 44px minmax(0,auto)!important;
+  align-items:center!important;justify-content:stretch!important;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-density:has(> :is(.search-field,input.search)) {--registry-command-row:2;}
+ #app.highways-ui[data-screen="projects"] .registry-density > :is(.search-field,input.search) {grid-column:1/-1;grid-row:1;}
+ #app.highways-ui[data-screen="projects"] .registry-density > label:has(select[data-table-size="registry"]) {
+  grid-column:1!important;grid-row:var(--registry-command-row)!important;justify-self:start!important;justify-content:flex-start!important;margin-inline:0!important;inline-size:max-content!important;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-density > #registry-column-settings {grid-column:2!important;grid-row:var(--registry-command-row)!important;justify-self:end;inline-size:44px!important;min-inline-size:44px!important;}
+ #app.highways-ui[data-screen="projects"] .registry-density .registry-column-label {display:none!important;}
+ #app.highways-ui[data-screen="projects"] .registry-density > .selection-toolbar {
+  grid-column:3!important;grid-row:var(--registry-command-row)!important;justify-self:end;justify-content:flex-end;min-inline-size:0;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-table .management-column {text-align:center!important;}
+ #app.highways-ui[data-screen="projects"] .registry-table.selection-active:not(.mobile-records) .management-column {min-inline-size:162px!important;}
+ #app.highways-ui[data-screen="projects"] .registry-table .management-column .row-actions {
+  width:100%;justify-content:center!important;gap:8px;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .record-card-actions.management-column {
+  justify-content:center!important;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .management-column .row-actions {margin-inline:auto!important;}
+ #app.highways-ui[data-screen="projects"] .registry-latest-progress .track > span {
+  background:var(--status-success-fg)!important;
+ }
+}
+@media screen and (max-width:850px) {
+ #app.highways-ui[data-screen="projects"] .registry-density > .selection-toolbar.is-selecting {
+  grid-column:1/-1!important;grid-row:calc(var(--registry-command-row) + 1)!important;justify-self:end;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-density:has(>.selection-toolbar.is-selecting) > #registry-column-settings {grid-column:3!important;}
+}
+
 html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density {
  display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center!important;
 }
@@ -122,4 +158,31 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-pa
 @media(max-width:640px){
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>label {margin-inline:auto 0!important}
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>:is(.weekly-control-tools,.selection-toolbar) {margin-inline-start:0!important;flex:0 1 auto!important}
+}
+
+
+@media screen {
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-manage-cell {text-align:center!important;}
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-row-actions {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center!important;gap:8px;
+ }
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-row-actions > button {min-block-size:44px;min-inline-size:44px;}
+}
+
+@media screen and (max-width:640px) {
+ #app.highways-ui [data-table-owner="highways-search"]:is(.mobile-records,.mobile-record-table) > tbody > tr > td.hw-search-manage-cell {
+  grid-column:1/-1;display:flex!important;justify-content:center!important;
+ }
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-manage-cell::before {display:none!important;}
+}
+
+/* Page size and row actions share one rail on every Highway Registry table. */
+#app .hw-table-management-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#app .hw-table-management-toolbar>label{margin-inline-end:auto}
+#app .hw-table-management-toolbar>[data-highway-table-manage]{flex:none}
+html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-table-owner][data-highway-management]:not(.is-highway-managing) > :is(thead,tbody) > tr > :is(th,td).management-column{display:none!important}
+#app.highways-ui table[data-highway-management] :is(th,td).management-column{text-align:center!important}
+#app.highways-ui table[data-highway-management] td.management-column :is(.row-actions,.actions){justify-content:center!important}
+@media(max-width:640px){
+ #app.highways-ui table[data-highway-management].is-highway-managing:is(.mobile-records,.mobile-record-table)>tbody>tr>td.management-column{display:flex!important;justify-content:center}
 }

@@ -24,6 +24,9 @@ test('pavement edit keeps theme contrast and sticky section rail in '+mode,async
  if(await table.isVisible())await table.click();
 
  const detail=page.locator('[data-hw-detail-pavement]').first();
+ const manager=page.locator('[data-highway-table-manage]');
+ await expect(detail).toBeHidden();
+ await manager.click();
  await detail.click();
  await page.locator('#pn-pavement-detail [data-pav-detail-edit]').click();
  const form=page.locator('#pn-roadnet-pavement-form');
@@ -108,7 +111,10 @@ test('right-of-way edit groups fields, preserves kilometre values and previews w
  await page.locator('[data-hw-tab="row"]').click();
  const table=page.locator('[data-hw-mobile-pane=table]');
  if(await table.isVisible())await table.click();
- await page.locator('[data-hw-edit-row]').first().click();
+ const edit=page.locator('[data-hw-edit-row]').first();
+ await expect(edit).toBeHidden();
+ await page.locator('[data-highway-table-manage]').click();
+ await edit.click();
  const form=page.locator('#pn-manual-form');
  const start=form.locator('[data-manual-field=km_start_m]'),end=form.locator('[data-manual-field=km_end_m]');
  const scope=form.locator('fieldset').first();

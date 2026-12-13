@@ -2,10 +2,10 @@ import {expect,test} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 const p={id:'QA-REG',year:2569,funding:'DOH',contract:'QA 01/2569',title:'Synthetic contract management fixture',
  start:'2026-01-01',end:'2026-12-31',amount:100000,duration:365,category:'UNCATEGORIZED',extensions:[]};
-const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[p],contractors:[],reports:[],settings:{}}));
+const report={id:'qa-week',year:2569,funding:'DOH',start:'2026-02-03',end:'2026-02-09',referenceDate:'2026-02-09',entries:{[p.id]:{actual:68,plan:70,weekly:4,note:''}}};
+const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[p],contractors:[],reports:[report],settings:{}}));
 test.use({serviceWorkers:'block'});
 for(const mode of ['light','dark'])test('contract header and row pictograms preserve actions ('+mode+')',async({page},info)=>{
- test.skip(!['mobile-390','desktop-reference'].includes(info.project.name));
  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),mode);
  const mutations:string[]=[];
  await page.route('**/*',route=>{
@@ -27,22 +27,54 @@ for(const mode of ['light','dark'])test('contract header and row pictograms pres
   else await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
  }
- for(const action of [add,view]){
+ const density=page.locator('.registry-density');
+ const columns=density.getByRole('button',{name:'เลือกคอลัมน์ที่แสดง'});
+ const manage=density.locator('[data-selection-mode]');
+ await expect(columns).toBeVisible();
+ await expect(manage).toBeVisible();
+ await expect(view).toHaveCount(0);
+ const order=await density.evaluate(n=>{
+  const label=n.querySelector('label:has(select[data-table-size])')!.getBoundingClientRect();
+  const col=n.querySelector('#registry-column-settings')!.getBoundingClientRect();
+  const management=n.querySelector('[data-selection-mode]')!.getBoundingClientRect();
+  const bounds=n.getBoundingClientRect();const css=getComputedStyle(n);
+  return {flags:[Math.abs(label.left-bounds.left-parseFloat(css.paddingLeft))<=2,label.right<=col.left,col.right<=management.left,Math.abs(bounds.right-management.right-parseFloat(css.paddingRight))<=2],bounds:[bounds.left,bounds.right],L:[label.left,label.right,label.top],C:[col.left,col.right,col.top],M:[management.left,management.right,management.top],css:[css.gridTemplateColumns,css.paddingLeft,css.paddingRight]};
+ });
+ expect(order.flags,JSON.stringify(order)).toEqual([true,true,true,true]);
+ await expect(page.locator('.registry-latest-progress .track > span').first()).toHaveCSS('background-color',mode==='dark'?'rgb(134, 239, 172)':'rgb(22, 101, 52)');
+ await columns.click();
+ await expect(page.locator('#registry-columns-form')).toBeVisible();
+ await cancel();
+ for(const action of [add]){
   await expect(action.locator('svg')).toHaveAttribute('aria-hidden','true');
   await action.click();
   await expect(dialog).toBeVisible();
   await cancel();
  }
- await page.locator('.selection-toolbar[data-selection-for^="registry:"] [data-selection-mode]').click();
+ await manage.click();
+ const row=view.locator('xpath=ancestor::tr');
+ await expect(row.locator('td[data-column-key=contract] button')).toHaveCount(0);
+ await expect(view).toHaveAttribute('data-pn-icon-action','detail');
+ await expect(view.locator('svg')).toHaveAttribute('aria-hidden','true');
+ await view.click();
+ await expect(dialog).toBeVisible();
+ await cancel();
+ if(info.project.name==='desktop-reference'){
+  await expect(page.locator('.registry-table th.management-column')).toHaveCSS('text-align','center');
+  await expect(row.locator('.management-column .row-actions')).toHaveCSS('justify-content','center');
+ }
  const edit=page.locator('[data-registry-edit]').first(),remove=page.locator('[data-registry-delete]').first();
  if(info.project.name==='mobile-390'){
   for(const width of [320,360,390]){
    await page.setViewportSize({width,height:844});
-   await expect.poll(()=>remove.evaluate(button=>{
-    const row=button.closest('tr')!,cell=button.closest('td')!,a=button.getBoundingClientRect(),r=row.getBoundingClientRect(),c=cell.getBoundingClientRect(),rs=getComputedStyle(row);
-    const rightInset=parseFloat(rs.paddingRight)+parseFloat(rs.borderRightWidth);
-    return [Math.abs(r.right-rightInset-c.right)<=1,Math.abs(c.right-a.right)<=1,a.width>=44&&a.height>=44,document.documentElement.scrollWidth<=innerWidth];
-   })).toEqual([true,true,true,true]);
+   const geometry=await remove.evaluate(button=>{
+    const cell=button.closest('td')!,a=button.getBoundingClientRect(),c=cell.getBoundingClientRect();
+    const first=cell.querySelector('[data-registry-view]')!.getBoundingClientRect();
+    const centered=Math.abs((first.left+a.right)/2-(c.left+c.right)/2)<=2;
+    const wrap=button.closest('.row-actions')!, w=wrap.getBoundingClientRect(), cs=getComputedStyle(wrap), cl=getComputedStyle(cell);
+    return {flags:[centered,a.width>=44&&a.height>=44,document.documentElement.scrollWidth<=innerWidth],cell:[c.left,c.right],wrap:[w.left,w.right,cs.justifyContent,cs.width],first:[first.left,first.right],last:[a.left,a.right],pad:[cl.paddingLeft,cl.paddingRight],vw:innerWidth};
+   });
+   expect(geometry.flags,JSON.stringify(geometry)).toEqual([true,true,true]);
   }
  }
  await expect(edit).toHaveAttribute('data-pn-icon-action','edit');

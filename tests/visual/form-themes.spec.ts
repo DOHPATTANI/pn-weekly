@@ -92,7 +92,13 @@ for(const mode of ['light','dark']){
   await page.locator('[data-hw-tab="pavement"]').click();
   const tablet=page.locator('[data-hw-mobile-pane=table]');
   if(await tablet.isVisible())await tablet.click();
-  await page.locator('[data-hw-detail-pavement]').first().click();
+  const pavementActions=page.locator('[data-hw-detail-pavement]').first();
+  const manage=page.locator('[data-highway-table-manage]');
+  if(await manage.count()){
+   await expect(pavementActions).toBeHidden();
+   await manage.click();
+  }
+  await pavementActions.click();
   await page.locator('#pn-pavement-detail [data-pav-detail-edit]').click();
   const pavement=page.locator('#pn-roadnet-pavement-form');
   await expect(pavement).toBeVisible();
