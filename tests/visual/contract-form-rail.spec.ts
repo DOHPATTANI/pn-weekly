@@ -4,7 +4,9 @@ const p={id:'QA-REG',year:2569,funding:'DOH',contract:'QA 01/2569',title:'Synthe
  start:'2026-01-01',end:'2026-12-31',amount:100000,duration:365,category:'UNCATEGORIZED',extensions:[]};
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[p],contractors:[],reports:[],settings:{}}));
 test.use({serviceWorkers:'block'});
-for(const mode of ['light','dark'])test('contract section rail stays pinned while navigating in '+mode,async({page},info)=>{
+for(const mode of ['light','dark'])for(const narrow of [false,true])test('contract section rail stays pinned while navigating in '+mode+(narrow?' at 320px':''),async({page,browserName},info)=>{
+ test.skip(narrow && (browserName!=='chromium'||info.project.name!=='mobile-390'),'320px native touch and keyboard regression');
+ if(narrow)await page.setViewportSize({width:320,height:840});
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),mode);
  const mutations:string[]=[];
@@ -40,6 +42,21 @@ for(const mode of ['light','dark'])test('contract section rail stays pinned whil
   expect(dims.height).toBeLessThanOrEqual(70);
   expect(dims.position).toBe('sticky');
   if(info.project.name==='mobile-390')expect(dims.scroll).toBeGreaterThan(dims.width);
+  if(narrow){
+   const cdp=await page.context().newCDPSession(page);
+   try{
+    await rail.scrollIntoViewIfNeeded();
+    const bounds=(await rail.boundingBox())!;
+    const x=Math.floor(bounds.x+bounds.width-18),y=Math.floor(bounds.y+bounds.height/2);
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+    for(let step=1;step<=9;step++){
+     await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x-Math.floor((bounds.width-42)*step/9),y}]});
+     await page.waitForTimeout(15);
+    }
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+    await expect.poll(()=>rail.evaluate(n=>n.scrollLeft)).toBeGreaterThan(0);
+   }finally{await cdp.detach();}
+  }
   const last=rail.getByRole('button').last();
   await last.click();
   await expect(last).toHaveAttribute('aria-current','location');
@@ -56,6 +73,15 @@ for(const mode of ['light','dark'])test('contract section rail stays pinned whil
   expect(layout.top-layout.bodyTop).toBeGreaterThanOrEqual(-1);
   expect(layout.top-layout.bodyTop).toBeLessThanOrEqual(layout.padding+1);
   expect(layout.target).toBeGreaterThanOrEqual(layout.bottom-1);
+  if(narrow){
+   await page.keyboard.press('Tab');
+   await expect.poll(()=>target.evaluate(n=>{
+    const active=document.activeElement;
+    if(active===n||!active||!n.contains(active))return false;
+    const field=active.getBoundingClientRect(),rail=n.closest('form')!.querySelector('.form-section-rail')!.getBoundingClientRect();
+    return field.top>=rail.bottom-2&&field.bottom<=n.closest('.dialog-body')!.getBoundingClientRect().bottom+2;
+   })).toBe(true);
+  }
   await dialog.locator('[data-cancel-contract]').click();
   await expect(dialog).toHaveCount(0);
  }

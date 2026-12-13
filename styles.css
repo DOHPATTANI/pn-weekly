@@ -8951,7 +8951,7 @@ input[data-pn-calendar-anchor]{display:none!important}
 #modal .form-section-rail > .btn {
  flex:0 0 auto;inline-size:auto;min-block-size:44px;white-space:nowrap;
 }
-#modal [data-form-section] { scroll-margin-block-start:68px; }
+#modal [data-form-section] { scroll-margin-block-start:80px; }
 /* Shared dashboard and weekly status presentation. No report/print surface is targeted. */
 html body.highways-shell #app.highways-ui :is(.pn-overview-pair,.weekly-bento-grid){
  --pn-status-running:#dcab53;--pn-status-delivery:#ac93ec;--pn-status-payment:#61a7dc;
