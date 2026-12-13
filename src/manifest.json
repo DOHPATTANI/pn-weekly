@@ -18,6 +18,7 @@
     "src/pages/pages-entry.js",
     "src/pages/highways-entry.js",
     "src/pages/weekly-entry.js",
+    "src/pages/projects-entry.js",
     "src/pavement-roadnet-form.js",
     "src/ledger-review.js",
     "src/pavement-roadnet-dialog.js",
@@ -69,7 +70,8 @@
     "src/pages/weekly-table.js"
   ],
   "projects-page.js": [
-    "src/pages/projects.js"
+    "src/pages/projects.js",
+    "src/pages/projects-table.js"
   ],
   "p301-page.js": [
     "src/pages/p301.js"
