@@ -3314,7 +3314,7 @@ function refreshListResults(id){
  bindPaidEditButtons();
  bindArchive();bindP301();bindListSearches();bindResultReportButtons();mountSelections();mountTablePresentation();mountPNCompactFilters($('#app'),view);if(view==='weekly'){const tools=$('#app .weekly-control-tools'),density=$('#app .weekly-table-panel .table-density');if(tools&&density)density.append(tools);}mountRegistryColumns();bindInlineReportNames();bindWeeklyEntryInputs();bindInlineEntries();restoreEdits();if(view==='weekly')paintWeeklyPaidCarry();if(focused?.isConnected){focused.focus({preventScroll:true});if(caret!==null&&caret!==undefined)focused.setSelectionRange(caret,end);}scheduleOperationalLayout();
 }
-function bindResultReportButtons(){for(const b of $$('[data-preview-archive-report]'))b.onclick=()=>withButtonLock(b,()=>previewArchiveReport(b.dataset.previewArchiveReport),e=>toast(e.message,true));for(const b of $$('[data-open-report]'))b.onclick=()=>withButtonLock(b,async()=>{const r=state.reports.find(r=>r.id===b.dataset.openReport);if(!r)throw Error('ไม่พบรายงาน กรุณาโหลดล่าสุด');funding=r.funding||'DOH';year=r.year||year;await ensureScope(r.id);selected=r.id;view='weekly';filter='all';page=1;render();},e=>{toast(e.message,true);render();});}
+function bindResultReportButtons(){for(const b of $$('[data-preview-archive-report]'))b.onclick=()=>withButtonLock(b,()=>previewArchiveReport(b.dataset.previewArchiveReport),e=>toast(e.message,true));for(const b of $$('[data-open-report]'))b.onclick=()=>withButtonLock(b,async()=>{const r=state.reports.find(r=>r.id===b.dataset.openReport);if(!r)throw Error('ไม่พบรายงาน กรุณาโหลดล่าสุด');funding=r.funding||'DOH';year=r.year||year;const editArchive=r.locked&&b.hasAttribute('data-edit-week-from-archive');await ensureScope(r.id,{syncReport:!r.locked});selected=r.id;view='weekly';filter='all';page=1;render();if(editArchive)amendDialog();},e=>{toast(e.message,true);render();});}
 function refreshCatalogResults(markup){
  const input=$('#catalog-search'),caret=input?.selectionStart,end=input?.selectionEnd;
  const template=document.createElement('template');template.innerHTML=markup;const fresh=template.content.querySelector('.table-scroll'),current=$('#app .catalog-table')?.closest('.table-scroll');if(!current||!fresh)return;
@@ -3827,7 +3827,8 @@ function persistOpenPaidCorrection(workspace,report,pid,patch){
  * @returns {void} Renders the form; cancellation and unconfirmed changes make no writes.
  */
 function amendDialog(pid){
- const r=report(),rows=activeRows();
+ const r=report(),rows=activeRows(),openedRevision=state.revision;
+ if(r.locked&&(!navigator.onLine||!cloudMode))return toast('รายงานในคลังเปิดดูได้ กรุณาเชื่อมต่ออินเทอร์เน็ตเพื่อแก้ไข',true);
  if(!rows.length)return toast('ไม่มีรายการให้แก้ไข',true);
  pid||=rows[0].p.id;
  const e=entryFor(r,pid),prev=previousEntry(r,pid)||{actual:0},paid=weeklyInlinePaidLocked(r,e),openPaid=paid&&!r.locked;
@@ -3867,7 +3868,10 @@ function amendDialog(pid){
      review.assertUnchanged();
      persistOpenPaidCorrection(workspace,workspace.reports.find(item=>item.id===r.id),pid,patch);
     },undefined,undefined,{reportId:r.id,id:pid});
-   }else await saveAmendment(r.id,{[pid]:patch},{beforeSave:review.assertUnchanged});
+   }else await saveAmendment(r.id,{[pid]:patch},{beforeSave:()=>{
+    if(r.locked&&(!navigator.onLine||!cloudMode||view!=='weekly'||selected!==r.id||state.revision!==openedRevision||outbox.some(j=>j.kind!=='activity')))throw Error('ยังบันทึกฉบับนี้ไม่ได้ กรุณาเชื่อมต่อและเปิดรายงานล่าสุดอีกครั้ง');
+    review.assertUnchanged();
+   }});
    if(paid){
     // Accepted form values supersede its captured drafts, even fields restored to the saved value.
     for(const [key,draft] of loadedDrafts){
