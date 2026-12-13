@@ -799,12 +799,12 @@ test('configured Roadnet read paths do not include or fall back to synthetic rec
  ]){
   let calls=0,failedRefresh=false;
   const state={importState:{}};
-  const load=new Function('highwayState','navigator','cloud','view','render','PN_ROADNET_READ_ONLY','cloudMode',
+  const load=new Function('highwayState','navigator','cloud','view','render','PN_ROADNET_READ_ONLY','cloudMode','filterRoadnetSampleRegistry','filterRoadnetSampleSegments',
    'let highwayLoadToken=0,highwayLoadPromise=null,highwayHasRegistrySnapshot=false;'+src.slice(a,b)+';return loadHighwayRegistry;')(
    state,{onLine:online},{config:()=>configured,
     async loadHighwayRegistryCloud(){calls++;if(failedRefresh||answer==='throw')throw Error('offline');return answer==='ok'?{routes:[{id:'real'}],sections:[]}:answer==='empty'?{routes:[],sections:[]}:null;},
     async loadHighwaySegmentsCloud({kind}){return {segments:[{id:kind+'-fixture'}]};}},
-   'elsewhere',()=>{},readOnly,configured);
+   'elsewhere',()=>{},readOnly,configured,Rules.filterRoadnetSampleRegistry,Rules.filterRoadnetSampleSegments);
   await load();
   assert.equal(state.error?'error':state.registryData.routes.length?'real':'empty',expected);
   assert.equal(calls,online&&configured?1:0);
@@ -822,4 +822,35 @@ test('configured Roadnet read paths do not include or fall back to synthetic rec
    assert.deepEqual(state.rowSegments,row);
   }
  }
+});
+
+
+test('pavement and right-of-way keep their own ordered fields with shared geometry and identity', () => {
+ const geometry={type:'LineString', coordinates:[[101,6.7],[101.01,6.7]]};
+ const registryData={
+  routes:[{id:'r',route_code:'0042'}],
+  sections:[{id:'s',route_id:'r',section_code:'0201',section_name:'ช่วงทดสอบ',km_start_m:1000,km_end_m:1500}]
+ };
+ const laneDetails=[{lane:'L1',surface_type:'AC.',shoulder_type:'Conc.'}];
+ const segment={section_id:'s',kmStartM:'1+000',km_end_m:1500,side:'LEFT',geometry,surface_type:'AC',
+  row_width_left_m:4,row_width_right_m:6,legal_reference:'QA-ROW',lane_details:laneDetails,
+  tambon_name:'บ่อทอง',amphoe_name:'หนองจิก',province_name:'ปัตตานี',note:'สังเกต'};
+ const pavement=Selectors.selectPavementViewModel({registryData,pavementSegments:[segment]}).filteredSegments[0];
+ const row=Selectors.selectRowViewModel({registryData,rowSegments:[segment]}).filteredSegments[0];
+ for (const item of [pavement,row]) {
+  assert.deepEqual([item.routeCode,item.sectionCode,item.side,item.kmStartLabel,item.kmEndLabel,item.lengthM],['0042','0201','left','1+000','1+500',500]);
+  assert.deepEqual(Object.keys(item).slice(0,9),['id','sectionId','section_id','routeCode','route_code','sectionCode','section_code','sectionName','section_name']);
+  assert.deepEqual(Object.keys(item).slice(-10),['referenceGeom','geometrySource','recordedGeometry','hasGeometry','bounds','geometryRevision','sourceBatchId','sourceSystem','isActive','isReadOnlySample']);
+  assert.deepEqual(item.geometry,geometry);
+  assert.deepEqual(item.recordedGeometry,geometry);
+  assert.equal(item.geometrySource,'segment');
+  assert.equal(item.note,'สังเกต');
+ }
+ assert.equal(pavement.id,'PAV-s-1000-0');
+ assert.equal(pavement.surfaceTone,'ac');
+ assert.deepEqual(pavement.laneDetails,laneDetails);
+ assert.deepEqual([pavement.tambon,pavement.amphoe,pavement.province],['บ่อทอง','หนองจิก','ปัตตานี']);
+ assert.equal(row.id,'ROW-s-1000-0');
+ assert.equal(row.totalRowWidthM,10);
+ assert.equal(row.legalReference,'QA-ROW');
 });

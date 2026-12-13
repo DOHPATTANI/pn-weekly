@@ -25,37 +25,37 @@ import { createAuditPage } from './audit-page.js';
 import { createSettingsPage } from './settings-page.js';
 import { createQualityPage } from './quality-page.js';
 import {
-  canManageHighwayRoadManager, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig, normalizeHighwayCodeInput, highwayCodeSearchKey,
-  highwayCodeMatches, isSameNetworkRoute, parseKmMetresStrict, formatKmPlusFromMetres, kmIntervalsOverlap,
-  validateGeoJsonLineGeometry, extractGeoJsonBounds, validateControlSectionInput, HIGHWAY_SEGMENT_LINK_FIELDS, suggestControlSectionsForSegment,
-  computeReversibleSectionLink, unlinkReversibleSection, assignHighwayPreviewColors, highwayPreviewSegmentWidth, editHighwayLinePreview,
-  measureHighwayPreviewMetres, selectConstructionMapOverlays, HIGHWAY_IMPORT_TH_BOUNDS, HIGHWAY_IMPORT_MAX_FEATURES, DEFAULT_IMPORT_MAPPING,
-  validateImportMapping, resolveImportColumns, tokenizeCsv, parseRowCsv, classifyGmlSrs,
-  parsePavementGml, validateImportGeometry, normalizeImportRow, normalizeImportBatch, summarizeImportBatch,
-  sha256Hex, parseRegistryCsv, parseShapefileZip, mergeRegistrySources, SEGMENT_EXPORT_COLUMNS,
-  buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv, buildPavementExchangeCsv, readPavementExchangeCsv,
-  isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv, buildSegmentsGeoJson, selectHighwayWorkspaceViewModel,
-  classifySurfaceTone, selectPavementViewModel, selectRowViewModel, formatSegmentLinkSummary, selectAssetHighwayContext,
-  selectSyncedRoadCatalogRows, createReferenceDraft, applyReferenceDraft, clipHighwayReference, registeredHighwayPins,
-  loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap, updateHighwayMap, zoomToHighwaySection,
-  destroyHighwayMap, highwayStylePreviewForRegistry, visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors,
-  highwayPavementAdmin, highwayPavementDisplayColors, parseHighwayLineStyle
+  canManageHighwayRoadManager, filterRoadnetSampleRegistry, filterRoadnetSampleSegments, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig,
+  normalizeHighwayCodeInput, highwayCodeSearchKey, highwayCodeMatches, isSameNetworkRoute, parseKmMetresStrict,
+  formatKmPlusFromMetres, kmIntervalsOverlap, validateGeoJsonLineGeometry, extractGeoJsonBounds, validateControlSectionInput,
+  HIGHWAY_SEGMENT_LINK_FIELDS, suggestControlSectionsForSegment, computeReversibleSectionLink, unlinkReversibleSection, assignHighwayPreviewColors,
+  highwayPreviewSegmentWidth, editHighwayLinePreview, measureHighwayPreviewMetres, selectConstructionMapOverlays, HIGHWAY_IMPORT_TH_BOUNDS,
+  HIGHWAY_IMPORT_MAX_FEATURES, DEFAULT_IMPORT_MAPPING, validateImportMapping, resolveImportColumns, tokenizeCsv,
+  parseRowCsv, classifyGmlSrs, parsePavementGml, validateImportGeometry, normalizeImportRow,
+  normalizeImportBatch, summarizeImportBatch, sha256Hex, parseRegistryCsv, parseShapefileZip,
+  mergeRegistrySources, SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv,
+  buildPavementExchangeCsv, readPavementExchangeCsv, isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv,
+  buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, selectPavementViewModel, selectRowViewModel,
+  formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, createReferenceDraft, applyReferenceDraft,
+  clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap,
+  updateHighwayMap, zoomToHighwaySection, destroyHighwayMap, highwayStylePreviewForRegistry, visibleHighwayLineStyles,
+  highwayRouteDisplayStyles, highwaySectionDisplayColors, highwayPavementAdmin, highwayPavementDisplayColors, parseHighwayLineStyle
 } from './roadnet.js';
 export {
-  canManageHighwayRoadManager, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig, normalizeHighwayCodeInput, highwayCodeSearchKey,
-  highwayCodeMatches, isSameNetworkRoute, parseKmMetresStrict, formatKmPlusFromMetres, kmIntervalsOverlap,
-  validateGeoJsonLineGeometry, extractGeoJsonBounds, validateControlSectionInput, HIGHWAY_SEGMENT_LINK_FIELDS, suggestControlSectionsForSegment,
-  computeReversibleSectionLink, unlinkReversibleSection, assignHighwayPreviewColors, highwayPreviewSegmentWidth, editHighwayLinePreview,
-  measureHighwayPreviewMetres, selectConstructionMapOverlays, HIGHWAY_IMPORT_TH_BOUNDS, HIGHWAY_IMPORT_MAX_FEATURES, DEFAULT_IMPORT_MAPPING,
-  validateImportMapping, resolveImportColumns, tokenizeCsv, parseRowCsv, classifyGmlSrs,
-  parsePavementGml, validateImportGeometry, normalizeImportRow, normalizeImportBatch, summarizeImportBatch,
-  sha256Hex, parseRegistryCsv, parseShapefileZip, mergeRegistrySources, SEGMENT_EXPORT_COLUMNS,
-  buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv, buildPavementExchangeCsv, readPavementExchangeCsv,
-  isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv, buildSegmentsGeoJson, selectHighwayWorkspaceViewModel,
-  classifySurfaceTone, selectPavementViewModel, selectRowViewModel, formatSegmentLinkSummary, selectAssetHighwayContext,
-  selectSyncedRoadCatalogRows, createReferenceDraft, applyReferenceDraft, clipHighwayReference, registeredHighwayPins,
-  loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap, updateHighwayMap, zoomToHighwaySection,
-  destroyHighwayMap
+  canManageHighwayRoadManager, filterRoadnetSampleRegistry, filterRoadnetSampleSegments, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig,
+  normalizeHighwayCodeInput, highwayCodeSearchKey, highwayCodeMatches, isSameNetworkRoute, parseKmMetresStrict,
+  formatKmPlusFromMetres, kmIntervalsOverlap, validateGeoJsonLineGeometry, extractGeoJsonBounds, validateControlSectionInput,
+  HIGHWAY_SEGMENT_LINK_FIELDS, suggestControlSectionsForSegment, computeReversibleSectionLink, unlinkReversibleSection, assignHighwayPreviewColors,
+  highwayPreviewSegmentWidth, editHighwayLinePreview, measureHighwayPreviewMetres, selectConstructionMapOverlays, HIGHWAY_IMPORT_TH_BOUNDS,
+  HIGHWAY_IMPORT_MAX_FEATURES, DEFAULT_IMPORT_MAPPING, validateImportMapping, resolveImportColumns, tokenizeCsv,
+  parseRowCsv, classifyGmlSrs, parsePavementGml, validateImportGeometry, normalizeImportRow,
+  normalizeImportBatch, summarizeImportBatch, sha256Hex, parseRegistryCsv, parseShapefileZip,
+  mergeRegistrySources, SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv,
+  buildPavementExchangeCsv, readPavementExchangeCsv, isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv,
+  buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, selectPavementViewModel, selectRowViewModel,
+  formatSegmentLinkSummary, selectAssetHighwayContext, selectSyncedRoadCatalogRows, createReferenceDraft, applyReferenceDraft,
+  clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap,
+  updateHighwayMap, zoomToHighwaySection, destroyHighwayMap
 };
 /* PLANNET DOH v27.3.5 — JavaScript รวมไฟล์เดียว
 หมวด 1 กติกาข้อมูล / 2 รายงาน PDF–Excel / 3 ภาพ JPG / 4 ข้อมูลพื้นฐาน
@@ -2760,8 +2760,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="6b6082c008f992d8";
-const PN_OFFLINE_DIGESTS={"styles.css":"3a742156e20a88d9bf921a67fa8113deb05f517c5697d0a7c9be46e1678dfe6a","roadnet.js":"d30e35d1bdf10e4b86cc969f894a83e458b12ebd3f4e9b005b60b09affa837b8","highway-page.js":"ffa42b54f54920d3dc49644d5a627f7bb4cf4a53ce370fc2cfba6687b66a26c9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
+const PN_OFFLINE_ID="072a9b2ffd233e94";
+const PN_OFFLINE_DIGESTS={"styles.css":"3a742156e20a88d9bf921a67fa8113deb05f517c5697d0a7c9be46e1678dfe6a","roadnet.js":"bbef170cf014ff19824309411360c17446933a60c0635b99fafceed2d5ee8ba2","highway-page.js":"ffa42b54f54920d3dc49644d5a627f7bb4cf4a53ce370fc2cfba6687b66a26c9","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -4316,6 +4316,7 @@ let highwayMapHandle=null,highwayLoadToken=0,highwayLoadPromise=null,highwayHasR
 function ensureHighwayRegistrySeed(){
  if(!highwayState.registryData||highwayState.isSyntheticFallback){
   highwayState.registryData={routes:[],sections:[],audit:[]};
+  highwayState.excludedSampleIds=undefined;
   highwayState.pavementSegments=[];
   highwayState.rowSegments=[];
   highwayState.isSyntheticFallback=false;
@@ -4323,7 +4324,8 @@ function ensureHighwayRegistrySeed(){
 }
 async function loadHighwayPhase2Cloud(){
  if(!(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback))return;
- const stripSynthetic=arr=>Array.isArray(arr)?arr.filter(s=>(s?.source_system??s?.sourceSystem)!=='synthetic_phase2_sample'&&!s?.isReadOnlySample):[];
+ const token=highwayLoadToken,excluded=highwayState.excludedSampleIds;
+ const stripSynthetic=rows=>filterRoadnetSampleSegments(rows,excluded);
  highwayState.pavementSegments=stripSynthetic(highwayState.pavementSegments);
  highwayState.rowSegments=stripSynthetic(highwayState.rowSegments);
  const [pavRes,rowRes,batchRes]=await Promise.allSettled([
@@ -4331,6 +4333,7 @@ async function loadHighwayPhase2Cloud(){
   typeof cloud.loadHighwaySegmentsCloud==='function'?cloud.loadHighwaySegmentsCloud({kind:'row'}):Promise.resolve(null),
   typeof cloud.loadHighwayImportBatchCloud==='function'?cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
  ]);
+ if(token!==highwayLoadToken||excluded!==highwayState.excludedSampleIds)return;
  if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments))highwayState.pavementSegments=stripSynthetic(pavRes.value.segments);
  if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=stripSynthetic(rowRes.value.segments);
  if(batchRes.status==='fulfilled'&&Array.isArray(batchRes.value?.batches))highwayState.importState.batches=batchRes.value.batches;
@@ -4351,7 +4354,9 @@ async function loadHighwayRegistry(optionsOrForce=false){
     const data=await cloud.loadHighwayRegistryCloud({province:null,query:null,includeInactive:true});
     if(token!==highwayLoadToken)return;
     if(data&&Array.isArray(data.routes)&&Array.isArray(data.sections)){
-     highwayState.registryData={...data,audit:Array.isArray(data.audit)?data.audit:[]};
+     const {registry,excluded}=filterRoadnetSampleRegistry(data);
+     highwayState.registryData=registry;
+     highwayState.excludedSampleIds=excluded;
      highwayState.isSyntheticFallback=false;
      highwayHasRegistrySnapshot=true;
      await loadHighwayPhase2Cloud();

@@ -6,6 +6,31 @@ export function canManageHighwayRoadManager({synthetic} = {}) {
  return !synthetic;
 }
 
+const ROADNET_SAMPLE_SOURCES=new Set(['synthetic_phase1_sample','synthetic_phase2_sample']);
+/** Test explicit source markers, never a real record's name or arbitrary ID.
+ * @param {object} row Roadnet row. @returns {boolean} Whether it is a marked sample. */
+function isMarkedRoadnetSample(row){
+ return row?.isReadOnlySample===true||ROADNET_SAMPLE_SOURCES.has(row?.source_system)||ROADNET_SAMPLE_SOURCES.has(row?.sourceSystem);
+}
+/** Keep real registry rows and derive only known, non-canonical excluded IDs.
+ * @param {object} data Registry response. @returns {object} Filtered registry and explicit exclusions. */
+export function filterRoadnetSampleRegistry(data){
+ const id=row=>String(row?.id??'');
+ const removed=(all,kept)=>{const live=new Set(kept.map(id));return new Set(all.map(id).filter(x=>x&&!live.has(x)));};
+ const routes=data.routes.filter(r=>!isMarkedRoadnetSample(r));
+ const routeIds=removed(data.routes,routes);
+ const sections=data.sections.filter(r=>!isMarkedRoadnetSample(r)&&!routeIds.has(String(r?.routeId??r?.route_id??'')));
+ return {registry:{...data,routes,sections,audit:Array.isArray(data.audit)?data.audit:[]},
+  excluded:{routeIds,sectionIds:removed(data.sections,sections)}};
+}
+/** Remove marked samples and their known dependents without rejecting unknown references.
+ * @param {object[]} rows Ledger response. @param {object} [excluded] Filtered parent IDs. @returns {object[]} Real rows. */
+export function filterRoadnetSampleSegments(rows,excluded){
+ return Array.isArray(rows)?rows.filter(r=>!isMarkedRoadnetSample(r)
+  &&!excluded?.routeIds.has(String(r?.routeId??r?.route_id??''))
+  &&!excluded?.sectionIds.has(String(r?.sectionId??r?.section_id??''))):[];
+}
+
 export const DEFAULT_HIGHWAY_CONFIG = Object.freeze({
  defaultProvince: 'ปัตตานี',
  defaultOwnerCode: 'DOH',
