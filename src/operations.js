@@ -2288,6 +2288,7 @@ function bindHighways(){
   const match=(hwRowViewModel().filteredSegments??[]).find(row=>String(row.id)===button.dataset.hwRemoveRow);
   if(match)openPnRowArchiveDialog(match);
  });
+ const addPavement=$('[data-hw-add-pavement-entry]');if(addPavement)addPavement.onclick=()=>void pnPavementDialogs().openPnPavementForm();
  const addRow=$('[data-hw-add-row-entry]');if(addRow)addRow.onclick=()=>openPnPublicCsvDialog({rowEntry:true});
  const mapTabs=new Set(['search','routes','sections','pavement','row']);
  if(view!=='highways'||!mapTabs.has(highwayState.tab)){

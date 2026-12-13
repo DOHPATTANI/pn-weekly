@@ -203,3 +203,35 @@ test('pavement cards group content and the mobile edit rail fits without breakin
  expect(writes).toEqual([]);
  expect(externalAttempts.filter(host=>host.endsWith('.supabase.co'))).toEqual([]);
 });
+
+
+for(const scenario of ['existing','empty','filtered'] as const) {
+ test('pavement Add stays available with '+scenario+' browse rows',async({page})=>{
+  const {writes,externalAttempts}=await visitPavement(page,scenario==='empty'?[]:[existing]);
+  const rows=page.locator('[data-hw-select-pavement]');
+  if(scenario==='filtered'){
+   await expect(rows).toHaveCount(1);
+   await page.locator('.hw-filter-bar [data-pn-fold-toggle]').click();
+   await page.locator('#hw-pav-section').selectOption(section.id);
+   await page.locator('#hw-pav-query').fill('QA-NO-MATCH');
+  }
+  await expect(rows).toHaveCount(scenario==='existing'?1:0);
+  const add=page.getByRole('button',{name:'เพิ่มรายการ',exact:true}).and(page.locator('[data-hw-add-pavement-entry]'));
+  await expect(add).toBeVisible();
+  await add.click();
+  const form=page.locator('#pn-roadnet-pavement-form'),select=form.locator('[name=sectionId]');
+  await expect(form).toBeVisible();
+  await expect(select).toBeEnabled();
+  await expect(select).toHaveValue(scenario==='filtered'?section.id:'');
+  if(scenario!=='filtered')await select.selectOption(section.id);
+  await expect(form.locator('[name=lanes_left]')).toHaveValue('1');
+  await form.locator('[name=km_start_m]').fill('11+000');
+  await form.locator('[name=note]').fill('QA Add '+scenario);
+  await form.getByRole('button',{name:'บันทึก',exact:true}).click();
+  await expect.poll(()=>writes.length).toBe(1);
+  expect(writes[0]).toMatchObject({section_id:section.id,km_start_m:11000,note:'QA Add '+scenario});
+  expect(writes[0]).not.toHaveProperty('id');
+  await expect(form).toBeHidden();
+  expect(externalAttempts.filter(host=>host.endsWith('.supabase.co'))).toEqual([]);
+ });
+}
