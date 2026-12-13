@@ -63,8 +63,11 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   expect(suggested.slice(prefix.length)).toMatch(/^ ทางหลวงหมายเลข 42 ตอนควบคุม 0201_[0-9]{8}-[0-9]{6}\.csv$/);
   if(kind==='pavement') await expect(button).toHaveText('ส่งออก CSV (เพื่อดูข้อมูล)');
   const csv = await readFile(await download.path(),'utf8');
-  expect(csv).toContain(kind==='pavement'?'0042,0201,10+000,12+000,both,2000':'0042,0201,10+000,12+000,2000,both');
+  expect(csv).toContain(kind==='pavement'?'0042,0201,10+000,12+000,both,2.000,,':'0042,0201,10+000,12+000,2000,both');
   if(kind==='pavement') {
+   const headers=csv.split(/\r?\n/)[0].split(',');
+   expect(headers.slice(5,7)).toEqual(['distance_km','two_lane_distance_km']);
+   expect(headers).not.toContain('length_m');
    expect(csv.split(/\r?\n/)[0]).toContain('l1_surface_type,l1_shoulder_type');
    expect(csv).toContain('CSV-ALLOWED,AC,Conc');
    expect(csv.split(/\r?\n/)[0].split(',')).not.toContain('survey_year');
