@@ -68,7 +68,7 @@ jobs:
       - name: Run pinned dialog and right-of-way form regressions
         run: npx --no-install playwright test tests/visual/contract-form-rail.spec.ts tests/visual/pavement-form-ui.spec.ts --grep 'stays pinned|sticky section rail|right-of-way'
       - name: Verify the weekly registry sync command on desktop and mobile
-        run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts --project desktop-reference --project mobile-390
+        run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts tests/visual/weekly-management-column.spec.ts --project desktop-reference --project mobile-390
       - name: Verify saved funding and fiscal-year scope on startup
         run: npx --no-install playwright test tests/visual/startup-fiscal-scope.spec.ts --project desktop-reference --project mobile-390
       - name: Verify archived row deletion on desktop and mobile

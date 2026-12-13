@@ -656,3 +656,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-13: Store right-of-way segment distance
 - Add an internal stored generated distance_km to the existing right-of-way table (end minus start in kilometres, to three decimals); no form, CSV, grants, or legacy fields change. The table rewrites under a bounded lock, so apply through the reviewed migration after a backup.
 - Rollback: through a follow-up migration, drop only distance_km; the original kilometre endpoints remain and the value can be regenerated. Check row count and values before and after release.
+
+### 2026-12-13: Gate weekly draft row actions behind Manage
+- Move draft row detail, edit and remove into the shared management column. Keep the desktop controls split and group both controls at the right on phones.
+- Reuse explicit confirmation, binding removal to the current draft ID and revision; do not remove paid rows or registry records. Revert this change to restore the prior UI; no schema changes.
