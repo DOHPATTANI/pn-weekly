@@ -307,20 +307,25 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
  html body.highways-shell #app.highways-ui :is(
    button.pn-archived-open,button.row-details-button,button[data-row-details],
    .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
+   .ref-top-action-strip>.file-menu>summary.btn,#history-preview,
+   .ref-top-action-strip>button[data-hw-action],
    .operational-more>summary.btn,#dashboard-clear
   ):not([data-loading="true"],[aria-busy="true"]){
   position:relative;isolation:isolate;min-block-size:var(--pn-mobile-control-min-block,44px)!important;
   border-color:transparent!important;background:transparent!important;box-shadow:none!important;
-  --pn-mobile-control-fill:var(--bg-elevated);
-  --pn-mobile-control-border:var(--border-control,var(--border));
+  --pn-mobile-control-fill:var(--pn-mobile-control-base-fill,var(--bg-elevated));
+  --pn-mobile-control-border:var(--pn-mobile-control-base-border,var(--border-control,var(--border)));
  }
  html body.highways-shell #app.highways-ui .ref-top-action-strip>button.primary{
-  --pn-mobile-control-fill:var(--primary);
-  --pn-mobile-control-border:var(--primary);
+  --pn-mobile-control-base-fill:var(--primary);
+  --pn-mobile-control-base-border:var(--primary);
+  --pn-mobile-control-hover-share:89%;
  }
  html body.highways-shell #app.highways-ui :is(
    button.pn-archived-open,button.row-details-button,button[data-row-details],
    .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
+   .ref-top-action-strip>.file-menu>summary.btn,#history-preview,
+   .ref-top-action-strip>button[data-hw-action],
    .operational-more>summary.btn,#dashboard-clear
   ):not([data-loading="true"],[aria-busy="true"])::before{
   content:"";position:absolute;pointer-events:none;z-index:-1;box-sizing:border-box;
@@ -331,13 +336,25 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
  html body.highways-shell #app.highways-ui :is(
    button.pn-archived-open,button.row-details-button,button[data-row-details],
    .table-density button[data-selection-mode],.ref-top-action-strip>button.primary,
+   .ref-top-action-strip>.file-menu>summary.btn,#history-preview,
+   .ref-top-action-strip>button[data-hw-action],
    .operational-more>summary.btn,#dashboard-clear
   ):enabled:is(:hover,:active,:focus-visible){
   --pn-mobile-control-border:var(--primary-focus-ring,var(--primary));
-  --pn-mobile-control-fill:color-mix(in srgb,var(--primary) 18%,var(--bg-elevated));
+  --pn-mobile-control-fill:color-mix(in srgb,var(--primary) var(--pn-mobile-control-hover-share,18%),var(--bg-elevated));
  }
- html body.highways-shell #app.highways-ui .ref-top-action-strip>button.primary:enabled:is(:hover,:active,:focus-visible){
-  --pn-mobile-control-fill:color-mix(in srgb,var(--primary) 89%,var(--bg-elevated));
+
+ /* Highway commands share the compact mobile faces without hiding any action. */
+ html body.highways-shell #app.highways-ui[data-screen="highways"] .ref-top-action-strip{gap:6px;}
+ html body.highways-shell #app.highways-ui[data-screen="highways"] .ref-top-action-strip>button[data-hw-action]{
+  min-inline-size:0;padding-inline:7px!important;
+  font-size:clamp(13px,3.65vw,14px)!important;line-height:1.25;white-space:nowrap;
+ }
+
+ /* Keep the two Asset History action faces on one line at a 320px viewport. */
+ html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ref-top-action-strip :is(#history-preview,.operational-more>summary.btn){
+  min-inline-size:0;min-height:44px!important;padding-inline:7px!important;
+  font-size:clamp(13px,3.65vw,14px)!important;line-height:1.25;white-space:nowrap;
  }
 
  html body.highways-shell #app.highways-ui .pn-filter-host #dashboard-tools-panel #dashboard-clear{
@@ -449,32 +466,46 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
  }
 }
 
-/* Keep the two mobile catalog action rows on the same sizing grid. */
-@media(max-width:600px){
- html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting{
-  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:1fr;
-  inline-size:100%;min-inline-size:0;align-items:stretch!important;gap:var(--pn-control-gap,8px)!important;
+/* Every shared table selection toolbar uses the same active layout, including preview dialogs. */
+html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting{
+ min-inline-size:0;max-inline-size:100%;align-items:center!important;justify-content:flex-end;
+ gap:var(--pn-control-gap,8px)!important;
+}
+html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting>:is(button.btn,label.select-all-label):not([hidden]){
+ min-block-size:var(--pn-control-touch-size,44px)!important;
+}
+html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting>[hidden]{display:none!important}
+@media(max-width:767px){
+ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;
+  grid-auto-rows:1fr;grid-column:1/-1;justify-self:stretch;align-items:stretch!important;inline-size:100%;
  }
- html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting>[role="status"]{
-  grid-column:1/-1;margin:0!important;
+ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting>[role="status"]{
+  grid-column:1/-1;margin:0!important;min-inline-size:0;overflow-wrap:anywhere;
  }
- html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting>:is(button.btn,label.select-all-label){
-  display:flex!important;align-items:center;justify-content:center;align-self:stretch!important;box-sizing:border-box;
-  inline-size:100%!important;min-inline-size:0!important;
-  min-block-size:var(--pn-control-touch-size,44px)!important;
-  border-radius:var(--pn-control-compact-radius,999px)!important;
-  font-size:.82rem!important;line-height:1.15!important;white-space:normal!important;
-  text-align:center;padding:3px 5px!important;
+ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting>:is(button.btn,label.select-all-label):not([hidden]){
+  display:flex!important;align-items:center;justify-content:center;align-self:stretch!important;
+  box-sizing:border-box;inline-size:100%!important;min-inline-size:0!important;
+  margin:0!important;padding:3px 5px!important;gap:5px!important;
   border:1px solid var(--border-control,var(--border))!important;
+  border-radius:var(--pn-control-compact-radius,999px)!important;
+  background:var(--bg-surface);font-size:.82rem!important;line-height:1.15!important;
+  text-align:center;white-space:normal!important;
  }
- html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting>button[data-selection-mode]::before{block-size:auto!important;inset-block:0!important;transform:none!important;border-radius:inherit}
- html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting>button[data-selection-mode]:not([data-loading="true"],[aria-busy="true"]){
-  --pn-mobile-control-fill:var(--bg-surface);
+ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting>[data-selection-mode]:nth-child(even of :not([hidden])):last-child{grid-column:2}
+ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting [data-management-label]{
+  inline-size:auto;min-inline-size:0;overflow-wrap:anywhere;
  }
- html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting>button.danger{
+ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting>button.btn>svg{
+  flex:0 0 1em;margin:0;
+ }
+ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting>button[data-selection-mode]::before{
+  content:none!important;
+ }
+ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting>button[data-selection-mode]:not([data-loading="true"],[aria-busy="true"]){
+  background:var(--bg-surface)!important;color:var(--text-primary)!important;
+ }
+ html body.highways-shell :is(#app.highways-ui,#modal) .selection-toolbar[data-selection-for].is-selecting>button.danger{
   border-color:currentColor!important;
- }
- html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting>label.select-all-label{
-  border:1px solid var(--border-control,var(--border));gap:6px;
  }
 }

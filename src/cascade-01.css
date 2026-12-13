@@ -39,6 +39,8 @@
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table)>tbody>tr>td:is(.record-card-identity,.record-card-status)::before{display:none}
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table) .record-card-status .pill{margin:0;max-width:100%;white-space:normal}
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table)>tbody>tr>td.record-card-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+ /* The desktop 140px Registry management column must not narrow the card footer. */
+ #app .registry-table.mobile-records.selection-active>tbody>tr>td.management-column.record-card-actions{width:100%!important;min-width:0!important}
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table)>tbody>tr>td.record-card-actions::before{display:none}
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table).selection-active>tbody>tr>td:first-child{width:100%!important;max-width:none!important;min-width:0!important}
  :is(#app,#modal) table:is(.mobile-records,.mobile-record-table):not(.selection-active) .management-column,:is(#app,#modal) table:is(.mobile-records,.mobile-record-table):not(.selection-active)>tbody>tr>td:has([data-row-selector]){display:none!important}

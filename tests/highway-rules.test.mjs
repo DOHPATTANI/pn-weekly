@@ -573,7 +573,7 @@ test('Phase 3 formatSegmentLinkSummary and selectAssetHighwayContext produce rea
  assert.equal(withoutSection.badgeText, `เชื่อมทะเบียน: ${linked.highwaySectionLabel}`);
  assert.deepEqual(withoutSection.warnings, []);
 
- // Asset history read-only context chip selector
+ // Asset History matches the PN Weekly control section without generating a source badge.
  const ctxExact = Selectors.selectAssetHighwayContext(
   { routeNumber: '43', controlSection: '302' },
   { routes: fixtures.routes, sections: fixtures.sections }
@@ -581,14 +581,14 @@ test('Phase 3 formatSegmentLinkSummary and selectAssetHighwayContext produce rea
  assert.equal(ctxExact.matched, true);
  assert.equal(ctxExact.status, 'exact');
  assert.equal(ctxExact.sectionId, 'HWY-S-SAMPLE-0043-0302');
- assert.match(ctxExact.chipText, /ทะเบียน HDMS: ทล\.0043 ตอน 0302/);
+ assert.match(ctxExact.section.label, /ทล\.0043 ตอน 0302/);
 
  const ctxNone = Selectors.selectAssetHighwayContext(
   { routeNumber: '9999', controlSection: '0100' },
   { routes: fixtures.routes, sections: fixtures.sections }
  );
  assert.equal(ctxNone.matched, false);
- assert.equal(ctxNone.chipText, '');
+ assert.equal(ctxNone.section, null);
 });
 
 

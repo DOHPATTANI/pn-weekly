@@ -168,9 +168,6 @@ function renderCsvReviewPanel({ rows, omittedColumns = [], blankWidthCount = 0, 
  </section>`;
 }
 
-async function pnPublicCsvPanel(){
- return `<span data-hw-csv-slot><button type="button" class="btn primary" data-hw-import-csv>${highwayState.tab==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV'}</button> <button type="button" class="btn" data-hw-manual-entry>${PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?'เพิ่มช่วงผิวทาง':'กรอกข้อมูลช่วงทาง'}</button></span>`;
-}
 const pendingOpenLedgerReviews=new Map();
 async function sha256Hex(text){
  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
@@ -873,9 +870,9 @@ function mountRowDetails(root=document){
   row.dataset.rowDetailMounted='true';row.tabIndex=0;row.title='ดับเบิลคลิกเพื่อดูรายละเอียด';
   const show=()=>rowDetailDialog(table,row);row.ondblclick=e=>{if(e.target.closest('button,a,input,textarea,select,label,[contenteditable=true],[data-inline-name]'))return;e.preventDefault();show();};row.onkeydown=e=>{if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show();}};
   const identity=rowIdentityCell(table,row);if(!identity)continue;
-  const button=document.createElement('button');button.type='button';button.className='btn row-details-button';button.dataset.rowDetails='';button.textContent='ดูรายละเอียด';button.setAttribute('aria-label','ดูรายละเอียด '+cellReadValue(identity).slice(0,150));button.onclick=e=>{e.stopPropagation();show();};
+  const button=document.createElement('button');button.type='button';button.className='btn row-details-button pn-management-action';button.dataset.rowDetails='';button.textContent='ดูรายละเอียด';button.insertAdjacentHTML('afterbegin',miniIcon('eye'));button.setAttribute('aria-label','ดูรายละเอียด '+cellReadValue(identity).slice(0,150));button.onclick=e=>{e.stopPropagation();show();};
   const owner=table.dataset.tableOwner,actions=['highways-routes','highways-sections','highways-row'].includes(owner)?row.querySelector('.row-actions'):null;
-  if(actions){button.className='btn hw-btn-sm';actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
+  if(actions){button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
   else (identity.querySelector(':scope>.mobile-cell-value')||identity).append(button);
  }}
 }
@@ -911,7 +908,7 @@ function syncWeeklyArchivedCards(){
   identity.append(badge);
   const expired=value(row,'.weekly-name-line .pill.warn,.pill.warn');
   if(expired)identity.append(make('span','pill warn pn-weekly-contract-expired',expired));
-  const details=make('button','btn pn-archived-open','ดูรายละเอียด');
+  const details=make('button','btn pn-archived-open pn-management-action','ดูรายละเอียด');details.insertAdjacentHTML('afterbegin',miniIcon('eye'));
   details.type='button';details.setAttribute('aria-label','ดูรายละเอียด '+contract);details.onclick=()=>show.click();
   head.append(identity,details);
   const names=make('div','pn-archived-people');
@@ -960,7 +957,7 @@ function syncAssetPreviewCards(){
   const cost=read(value?.querySelector('.p301-no-cost'))||[...value?.childNodes||[]].filter(node=>node.nodeType===3).map(read).join(' ').trim()||'ยังไม่ระบุ';
   const warning=read(status?.querySelector('small'));
   const card=make('article','pn-archived-card'),head=make('div','pn-archived-card-head');
-  const details=make('button','btn pn-archived-open','ดูรายละเอียด');details.type='button';
+  const details=make('button','btn pn-archived-open pn-management-action','ดูรายละเอียด');details.insertAdjacentHTML('afterbegin',miniIcon('eye'));details.type='button';
   details.setAttribute('aria-label','ดูรายละเอียด '+id);details.onclick=()=>original.click();
   head.append(make('span','pn-archived-contract',id),details);
   const name=make('h3','pn-archived-title',job),caption=make('span','pn-archived-status',read(status?.querySelector('.pill')));
@@ -1171,8 +1168,13 @@ function bindAssetHistory(){
  safe('#history-back',async()=>{view='p301';page=1;render();});
  safe('#history-refresh',loadAssetHistory);
  safe('#history-preview',async()=>{await document.fonts.load('16px "TH SarabunPSK"');historyPreviewDialog();});
- $('#toggle-ah-segments')?.addEventListener('click',()=>{historyShowSegments=!historyShowSegments;render();});
- $('#toggle-ah-all-km')?.addEventListener('click',()=>{historyShowAllKm=!historyShowAllKm;render();});
+ const disclosure=(selector,toggle)=>$(selector)?.addEventListener('click',event=>{
+  const focused=document.activeElement===event.currentTarget;
+  toggle();render();
+  if(focused)$(selector)?.focus({preventScroll:true});
+ });
+ disclosure('#toggle-ah-segments',()=>{historyShowSegments=!historyShowSegments;});
+ disclosure('#toggle-ah-all-km',()=>{historyShowAllKm=!historyShowAllKm;});
  for(const key of ['historyYear','historyFunding','historyAsset','historySide']){const input=$('[name='+key+']');if(input)input.onchange=()=>{if(key==='historyYear')historyYear=input.value;if(key==='historyFunding')historyFunding=input.value;if(key==='historySide'){historySide=input.value;page=1;render();return;}if(key==='historyAsset')[historyRoute,historyControl]=JSON.parse(input.value);page=1;historyScrollLeft=0;void loadAssetHistory();};}
  const setZoom=(next)=>{const vp=$('#roadViewport'),ratio=vp&&vp.scrollWidth>vp.clientWidth?(vp.scrollLeft+vp.clientWidth/2)/vp.scrollWidth:0.5;historyZoom=Math.max(1,Math.min(5,Number(next)||1));render();const vpAfter=$('#roadViewport');if(vpAfter&&historyZoom>1){historyScrollLeft=Math.max(0,ratio*vpAfter.scrollWidth-vpAfter.clientWidth/2);vpAfter.scrollLeft=historyScrollLeft;}};
  $('#ah-zoom-slider')?.addEventListener('change',e=>setZoom(e.target.value));
@@ -1365,7 +1367,7 @@ function highways(){
    : '<div class="notice" role="status">กำลังโหลดทะเบียนทางหลวง…</div>';
  }
  ensureHighwayRegistrySeed();
- return pnPublicCsvPanel()+PN_PAGES.highways({...getPageContext()});
+ return PN_PAGES.highways({...getPageContext()});
 }
 function hwViewModel(){
  ensureHighwayRegistrySeed();
@@ -2272,9 +2274,7 @@ function bindHighways(){
   const match=(hwRowViewModel().filteredSegments??[]).find(row=>String(row.id)===button.dataset.hwRemoveRow);
   if(match)openPnRowArchiveDialog(match);
  });
- const importCsvBtn=$('[data-hw-import-csv]');if(importCsvBtn)importCsvBtn.onclick=openPnPublicCsvDialog;
  const addRow=$('[data-hw-add-row-entry]');if(addRow)addRow.onclick=()=>openPnPublicCsvDialog({rowEntry:true});
- const manualEntryBtn=$('[data-hw-manual-entry]');if(manualEntryBtn)manualEntryBtn.onclick=()=>PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?pnPavementDialogs().openPnPavementForm():openPnPublicManualDialog();
  const mapTabs=new Set(['search','routes','sections','pavement','row']);
  if(view!=='highways'||!mapTabs.has(highwayState.tab)){
   destroyHighwayMap(highwayMapHandle);
@@ -3052,19 +3052,6 @@ function mountOperationalDock(){
   secondary.querySelector('summary').focus();
  });
  if(secondary.lastElementChild.children.length)dock.append(secondary);
- if(view==='highways'){
-  const owner=app.querySelector('[data-hw-csv-slot]'),action=owner?.querySelector('[data-hw-import-csv]');
-  if(action){
-   const kind=highwayState.tab;
-   const group=(kind==='pavement'||kind==='row')?app.querySelector(`[data-hw-export="${kind}-csv"]`)?.closest('.hw-export-group'):null;
-   if(group){
-    action.textContent='นำเข้า CSV';group.append(action);
-    const manual=owner.querySelector('[data-hw-manual-entry]');
-    if(kind==='pavement'&&PN_PAVEMENT_FORM_ENABLED&&manual){manual.textContent='เพิ่มรายการ';manual.classList.add('primary');group.append(manual);}
-   }
-   dock.append(...owner.children);owner.remove();
-  }
- }
  const settingsSave=app.querySelector('#settings-form [type=submit]');if(settingsSave){const shortcut=settingsSave.cloneNode(true);shortcut.setAttribute('form','settings-form');dock.append(shortcut);}if(dock.children.length){app.querySelector('.page-heading')?.after(dock);operationalDock=dock;}else operationalDock=null;
  for(const source of sources)if(!source.children.length)source.remove();
  // Put the weekly archival CTA beside Save, not inside a hidden menu.

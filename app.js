@@ -629,12 +629,31 @@ export function amendReport(state,id,patch,at=new Date().toISOString()){
 
 // ==================== 4. MASTER DATA UI ====================
 // This module receives UI and persistence callbacks; no separate database state.
-export const miniIcon=name=>{const p={next:'<path d="m9 6 6 6-6 6"/>',street:'<circle cx="12" cy="5" r="2"/><path d="M6 11l6-2 6 2m-6-2v5m0 0-4 6m4-6 4 6"/>',expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',open:'<path d="M7 17 17 7M7 7h10v10"/>',add:'<path d="M12 4v16M4 12h16"/>',edit:'<path d="m16 3 5 5M3 21l5-1L21 7l-5-5L3 15v6Z"/>',delete:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',transfer:'<path d="M4 7h15m-4-4 4 4-4 4m5 6H5m4-4-4 4 4 4"/>',archive:'<path d="M3 3h18v5H3zM5 8v13h14V8m-10 4h6"/>',import:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',export:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5"/>'};return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name]}</svg>`;};
+// Shared 24px action glyphs. Soft inset planes add depth without changing the silhouette.
+const ACTION_GLYPHS=Object.freeze({
+ next:'<path d="m9 6 6 6-6 6"/>',
+ street:'<circle cx="12" cy="5" r="2"/><path d="M6 11l6-2 6 2m-6-2v5m0 0-4 6m4-6 4 6"/>',
+ expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
+ map:'<path d="M3.4 6.4 9 3.6v14l-5.6 2.8zM15 6.4l5.6-2.8v14L15 20.4z" fill="currentColor" fill-opacity=".24" stroke="none"/><path d="m3.4 6.4 5.6-2.8 6 2.8 5.6-2.8v14L15 20.4l-6-2.8-5.6 2.8zM9 3.6v14m6-11.2v14"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/>',
+ eye:'<path d="M2.3 12Q6.1 6 12 6t9.7 6Q17.9 18 12 18t-9.7-6Z" fill="currentColor" fill-opacity=".13"/><circle cx="12" cy="12" r="3.35" fill="currentColor" fill-opacity=".28"/><circle cx="12" cy="12" r="1.35" fill="currentColor" stroke="none"/>',
+ open:'<path d="M7 17 17 7M7 7h10v10"/>',
+ add:'<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".13" stroke="none"/><path d="M12 5v14M5 12h14"/>',
+ edit:'<path d="m3.5 15.8 11-11 4.7 4.7-11 11-4.7.9z" fill="currentColor" fill-opacity=".22"/><path d="m14.5 4.8 1-1a2 2 0 0 1 2.8 0l1.9 1.9a2 2 0 0 1 0 2.8l-1 1m-6.2-3.2 4.7 4.7m-14.2 4.8 3.8 3.8"/>',
+ delete:'<path d="M5 6.5 6.1 20h11.8L19 6.5" fill="currentColor" fill-opacity=".2"/><path d="M3 6.5h18m-12-2h6m-5 5.5v6.5m4-6.5v6.5"/>',
+ transfer:'<path d="M4 7h15m-4-4 4 4-4 4m5 6H5m4-4-4 4 4 4"/>',
+ archive:'<path d="M3 3h18v5H3zM5 8v13h14V8m-10 4h6"/>',
+ import:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+ export:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',
+ select:'<rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor" fill-opacity=".13"/><path d="m8 12 3 3 5-6"/>',
+ confirm:'<path d="m4 12 5 5L20 6"/>',
+});
+export const miniIcon=name=>Object.hasOwn(ACTION_GLYPHS,name)?'<svg class="pn-action-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACTION_GLYPHS[name]+'</svg>':'';
 const ICON_ACTIONS=Object.freeze({map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"]});
-export function renderIconAction(action,attribute,value){
- const [icon,label]=ICON_ACTIONS[action];
+export function renderIconAction(action,attribute,value,options={}){
+ const [icon,defaultLabel]=ICON_ACTIONS[action];
+ const label=esc(options.label??defaultLabel),extra=options.className?' '+esc(options.className):'';
  const data=value===undefined?attribute:attribute+`="${esc(value)}"`;
- return `<button type="button" class="btn pn-icon-action" data-pn-icon-action="${action}" ${data} aria-label="${label}" title="${label}">${miniIcon(icon)}</button>`;
+ return `<button type="button" class="btn pn-icon-action${extra}" data-pn-icon-action="${action}" ${data} aria-label="${label}" title="${label}">${miniIcon(icon)}</button>`;
 }
 // The same pictograms and presentation for standalone management buttons.
 const CATALOG_ACTIONS=Object.freeze({
@@ -646,6 +665,7 @@ const CATALOG_ACTIONS=Object.freeze({
 function catalogManagementButton(action,esc,id,label){
  const [attribute,defaultLabel,icon,tone]=CATALOG_ACTIONS[action];
  const text=esc(label??defaultLabel);
+ if(action==='edit'||action==='delete')return renderIconAction(action,attribute,id,{label:label??defaultLabel,className:'icon-button pn-catalog-icon pn-catalog-tone-'+tone});
  const iconOnly=action!=='add';
  const data=attribute+(iconOnly?'="'+esc(id)+'"':'');
  return `<button type="button" class="${iconOnly?'icon-button pn-catalog-icon':'btn primary pn-catalog-action'} pn-catalog-tone-${tone}" ${data} aria-label="${text}" title="${text}">${miniIcon(icon)}${iconOnly?'':'<span>'+text+'</span>'}</button>`;
@@ -757,16 +777,12 @@ const SELECTION_TOOLBAR_ACTIONS=Object.freeze({
  mode:['จัดการ','select'],export:['ส่งออกที่เลือก','export'],review:['ยืนยันตรวจแล้ว','confirm'],
  delete:['ลบที่เลือก','delete'],edit:['แก้ไขรายการที่เลือก','edit'],confirm:['ยืนยันที่เลือก','confirm']
 });
-function managementActionIcon(icon){
- const shapes={eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',select:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
-  confirm:'<path d="m4 12 5 5L20 6"/>'};
- const shape=shapes[icon];
- return shape?`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`:miniIcon(icon);
-}
+
+const managementActionIcon=miniIcon;
 export function selectionToolbarMarkup(key,weeklyLocked=false){
  const button=name=>{
   const [label,icon]=SELECTION_TOOLBAR_ACTIONS[name];
-  return `<button type="button" class="btn pn-management-action${name==='delete'?' danger':''}" data-selection-${name}>${managementActionIcon(icon)}<span data-management-label>${label}</span></button>`;
+  return `<button type="button" class="btn pn-management-action${name==='delete'?' danger':''}" data-selection-${name}>${miniIcon(icon)}<span data-management-label>${label}</span></button>`;
  };
  const weekly=key.startsWith('weekly:');
  const manage=button('mode');
@@ -2042,8 +2058,8 @@ async function openPnPavementForm(segment=null){
   <div data-pav-content hidden>
    <datalist id="pn-pav-counts"><option value="1"><option value="2"><option value="3"><option value="4"></datalist>
    <nav class="form-section-rail" aria-label="ไปยังหัวข้อบัญชีผิวทาง">
-    <button type="button" class="btn" aria-controls="pn-pav-step-1" data-pav-jump="pn-pav-step-1">ช่วงทางและช่องจราจร</button>
-    <button type="button" class="btn" aria-controls="pn-pav-step-2" data-pav-jump="pn-pav-step-2">เกาะกลางและประเภททาง</button>
+    <button type="button" class="btn" aria-controls="pn-pav-step-1" aria-label="ช่วงทางและช่องจราจร" data-pav-jump="pn-pav-step-1">ช่วงทาง</button>
+    <button type="button" class="btn" aria-controls="pn-pav-step-2" aria-label="เกาะกลางและประเภททาง" data-pav-jump="pn-pav-step-2">เกาะกลาง</button>
     <button type="button" class="btn" aria-controls="pn-pav-step-3" data-pav-jump="pn-pav-step-3">ตำแหน่ง</button>
     <button type="button" class="btn" aria-controls="pn-pav-step-4" data-pav-jump="pn-pav-step-4">หมายเหตุ</button>
    </nav>
@@ -2498,8 +2514,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="00cf861ae56bcc46";
-const PN_OFFLINE_DIGESTS={"styles.css":"ce6e461d063882e61884486becbcedc351856195da8d534a22332c24b7934664","roadnet.js":"bf8086823eb7ccc0887160ad7eaebd54c083fd1de340f511355206696fe8732a","highway-page.js":"cfa64d3782d7d12c78ba2eb616288a2aaf2c4369cad407b86a901218db5972f7","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"f34a7ab643413c9b0b5c7fac88db52c81ac33660b896144fb7d2ddd9d0599c99","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"19df2e2e950bf111fff3c6e26f63be7c82ded4d5de5aa38a7ff3ca9d47da0cde","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
+const PN_OFFLINE_ID="88fab88ddaf1b7d5";
+const PN_OFFLINE_DIGESTS={"styles.css":"83a79723ba0cc893a4744fb43dc3adaecf5029dab4410b43b2e5403fe2a80454","roadnet.js":"ae05109cdc81bad7e8a599e952d3fd68cda520da0e16733dee7c0f56ed137ecf","highway-page.js":"d93070b4c67e4be604421d81668cd096d9d59e3403808494dbd48d4ef4ee8b80","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"f34a7ab643413c9b0b5c7fac88db52c81ac33660b896144fb7d2ddd9d0599c99","weekly-page.js":"74d8bdbcf4c87d7e5fbdb7ba4563d3fba92a0a96907a12a6ede914179f263a3e","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a023f4cdb6700e808fb0897ab9987bd5a7e677151c1ab7a1de537d36424d2814","reports-page.js":"b431fb0071276b5c11df4105fdf0d35b50b3916c20591cbaf7be635f35fd1049","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -2758,9 +2774,6 @@ function renderCsvReviewPanel({ rows, omittedColumns = [], blankWidthCount = 0, 
  </section>`;
 }
 
-async function pnPublicCsvPanel(){
- return `<span data-hw-csv-slot><button type="button" class="btn primary" data-hw-import-csv>${highwayState.tab==='pavement'?'นำเข้าบัญชีผิวทาง':'นำเข้า CSV'}</button> <button type="button" class="btn" data-hw-manual-entry>${PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?'เพิ่มช่วงผิวทาง':'กรอกข้อมูลช่วงทาง'}</button></span>`;
-}
 const pendingOpenLedgerReviews=new Map();
 async function sha256Hex(text){
  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
@@ -3463,9 +3476,9 @@ function mountRowDetails(root=document){
   row.dataset.rowDetailMounted='true';row.tabIndex=0;row.title='ดับเบิลคลิกเพื่อดูรายละเอียด';
   const show=()=>rowDetailDialog(table,row);row.ondblclick=e=>{if(e.target.closest('button,a,input,textarea,select,label,[contenteditable=true],[data-inline-name]'))return;e.preventDefault();show();};row.onkeydown=e=>{if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show();}};
   const identity=rowIdentityCell(table,row);if(!identity)continue;
-  const button=document.createElement('button');button.type='button';button.className='btn row-details-button';button.dataset.rowDetails='';button.textContent='ดูรายละเอียด';button.setAttribute('aria-label','ดูรายละเอียด '+cellReadValue(identity).slice(0,150));button.onclick=e=>{e.stopPropagation();show();};
+  const button=document.createElement('button');button.type='button';button.className='btn row-details-button pn-management-action';button.dataset.rowDetails='';button.textContent='ดูรายละเอียด';button.insertAdjacentHTML('afterbegin',miniIcon('eye'));button.setAttribute('aria-label','ดูรายละเอียด '+cellReadValue(identity).slice(0,150));button.onclick=e=>{e.stopPropagation();show();};
   const owner=table.dataset.tableOwner,actions=['highways-routes','highways-sections','highways-row'].includes(owner)?row.querySelector('.row-actions'):null;
-  if(actions){button.className='btn hw-btn-sm';actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
+  if(actions){button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
   else (identity.querySelector(':scope>.mobile-cell-value')||identity).append(button);
  }}
 }
@@ -3501,7 +3514,7 @@ function syncWeeklyArchivedCards(){
   identity.append(badge);
   const expired=value(row,'.weekly-name-line .pill.warn,.pill.warn');
   if(expired)identity.append(make('span','pill warn pn-weekly-contract-expired',expired));
-  const details=make('button','btn pn-archived-open','ดูรายละเอียด');
+  const details=make('button','btn pn-archived-open pn-management-action','ดูรายละเอียด');details.insertAdjacentHTML('afterbegin',miniIcon('eye'));
   details.type='button';details.setAttribute('aria-label','ดูรายละเอียด '+contract);details.onclick=()=>show.click();
   head.append(identity,details);
   const names=make('div','pn-archived-people');
@@ -3550,7 +3563,7 @@ function syncAssetPreviewCards(){
   const cost=read(value?.querySelector('.p301-no-cost'))||[...value?.childNodes||[]].filter(node=>node.nodeType===3).map(read).join(' ').trim()||'ยังไม่ระบุ';
   const warning=read(status?.querySelector('small'));
   const card=make('article','pn-archived-card'),head=make('div','pn-archived-card-head');
-  const details=make('button','btn pn-archived-open','ดูรายละเอียด');details.type='button';
+  const details=make('button','btn pn-archived-open pn-management-action','ดูรายละเอียด');details.insertAdjacentHTML('afterbegin',miniIcon('eye'));details.type='button';
   details.setAttribute('aria-label','ดูรายละเอียด '+id);details.onclick=()=>original.click();
   head.append(make('span','pn-archived-contract',id),details);
   const name=make('h3','pn-archived-title',job),caption=make('span','pn-archived-status',read(status?.querySelector('.pill')));
@@ -3761,8 +3774,13 @@ function bindAssetHistory(){
  safe('#history-back',async()=>{view='p301';page=1;render();});
  safe('#history-refresh',loadAssetHistory);
  safe('#history-preview',async()=>{await document.fonts.load('16px "TH SarabunPSK"');historyPreviewDialog();});
- $('#toggle-ah-segments')?.addEventListener('click',()=>{historyShowSegments=!historyShowSegments;render();});
- $('#toggle-ah-all-km')?.addEventListener('click',()=>{historyShowAllKm=!historyShowAllKm;render();});
+ const disclosure=(selector,toggle)=>$(selector)?.addEventListener('click',event=>{
+  const focused=document.activeElement===event.currentTarget;
+  toggle();render();
+  if(focused)$(selector)?.focus({preventScroll:true});
+ });
+ disclosure('#toggle-ah-segments',()=>{historyShowSegments=!historyShowSegments;});
+ disclosure('#toggle-ah-all-km',()=>{historyShowAllKm=!historyShowAllKm;});
  for(const key of ['historyYear','historyFunding','historyAsset','historySide']){const input=$('[name='+key+']');if(input)input.onchange=()=>{if(key==='historyYear')historyYear=input.value;if(key==='historyFunding')historyFunding=input.value;if(key==='historySide'){historySide=input.value;page=1;render();return;}if(key==='historyAsset')[historyRoute,historyControl]=JSON.parse(input.value);page=1;historyScrollLeft=0;void loadAssetHistory();};}
  const setZoom=(next)=>{const vp=$('#roadViewport'),ratio=vp&&vp.scrollWidth>vp.clientWidth?(vp.scrollLeft+vp.clientWidth/2)/vp.scrollWidth:0.5;historyZoom=Math.max(1,Math.min(5,Number(next)||1));render();const vpAfter=$('#roadViewport');if(vpAfter&&historyZoom>1){historyScrollLeft=Math.max(0,ratio*vpAfter.scrollWidth-vpAfter.clientWidth/2);vpAfter.scrollLeft=historyScrollLeft;}};
  $('#ah-zoom-slider')?.addEventListener('change',e=>setZoom(e.target.value));
@@ -3955,7 +3973,7 @@ function highways(){
    : '<div class="notice" role="status">กำลังโหลดทะเบียนทางหลวง…</div>';
  }
  ensureHighwayRegistrySeed();
- return pnPublicCsvPanel()+PN_PAGES.highways({...getPageContext()});
+ return PN_PAGES.highways({...getPageContext()});
 }
 function hwViewModel(){
  ensureHighwayRegistrySeed();
@@ -4862,9 +4880,7 @@ function bindHighways(){
   const match=(hwRowViewModel().filteredSegments??[]).find(row=>String(row.id)===button.dataset.hwRemoveRow);
   if(match)openPnRowArchiveDialog(match);
  });
- const importCsvBtn=$('[data-hw-import-csv]');if(importCsvBtn)importCsvBtn.onclick=openPnPublicCsvDialog;
  const addRow=$('[data-hw-add-row-entry]');if(addRow)addRow.onclick=()=>openPnPublicCsvDialog({rowEntry:true});
- const manualEntryBtn=$('[data-hw-manual-entry]');if(manualEntryBtn)manualEntryBtn.onclick=()=>PN_PAVEMENT_FORM_ENABLED&&highwayState.tab==='pavement'?pnPavementDialogs().openPnPavementForm():openPnPublicManualDialog();
  const mapTabs=new Set(['search','routes','sections','pavement','row']);
  if(view!=='highways'||!mapTabs.has(highwayState.tab)){
   destroyHighwayMap(highwayMapHandle);
@@ -5642,19 +5658,6 @@ function mountOperationalDock(){
   secondary.querySelector('summary').focus();
  });
  if(secondary.lastElementChild.children.length)dock.append(secondary);
- if(view==='highways'){
-  const owner=app.querySelector('[data-hw-csv-slot]'),action=owner?.querySelector('[data-hw-import-csv]');
-  if(action){
-   const kind=highwayState.tab;
-   const group=(kind==='pavement'||kind==='row')?app.querySelector(`[data-hw-export="${kind}-csv"]`)?.closest('.hw-export-group'):null;
-   if(group){
-    action.textContent='นำเข้า CSV';group.append(action);
-    const manual=owner.querySelector('[data-hw-manual-entry]');
-    if(kind==='pavement'&&PN_PAVEMENT_FORM_ENABLED&&manual){manual.textContent='เพิ่มรายการ';manual.classList.add('primary');group.append(manual);}
-   }
-   dock.append(...owner.children);owner.remove();
-  }
- }
  const settingsSave=app.querySelector('#settings-form [type=submit]');if(settingsSave){const shortcut=settingsSave.cloneNode(true);shortcut.setAttribute('form','settings-form');dock.append(shortcut);}if(dock.children.length){app.querySelector('.page-heading')?.after(dock);operationalDock=dock;}else operationalDock=null;
  for(const source of sources)if(!source.children.length)source.remove();
  // Put the weekly archival CTA beside Save, not inside a hidden menu.
@@ -6007,7 +6010,7 @@ function advancedFilterOptions(){const records=registryVisibleRecords(),type=ope
 function advancedFilterHTML(){const options=advancedFilterOptions(),active=advancedFilterFields.filter(([key])=>operationalAdvancedFilters[key]);return `<details class="advanced-filter-menu" ${active.length?'open':''}><summary class="btn" aria-label="แสดงตัวกรองเพิ่มเติม">ตัวกรองเพิ่มเติม${active.length?` <span class="filter-count">${active.length}</span>`:''}</summary><div class="advanced-filter-panel"><div class="advanced-filter-grid">${advancedFilterFields.map(([key,label])=>`<label class="field">${label}<select data-advanced-filter="${key}"><option value="">ทั้งหมด</option>${options[key].map(option=>`<option value="${esc(option.value)}" ${operationalAdvancedFilters[key]===option.value?'selected':''}>${esc(option.label)}</option>`).join('')}</select></label>`).join('')}</div>${active.length?`<div class="active-filter-chips" aria-label="ตัวกรองที่ใช้อยู่">${active.map(([key,label])=>`<button type="button" data-clear-advanced="${key}" class="filter-chip" aria-label="ล้าง${label}">${label}: ${esc(options[key].find(x=>x.value===operationalAdvancedFilters[key])?.label||operationalAdvancedFilters[key])} ×</button>`).join('')}<button type="button" class="btn" data-clear-advanced="all">ล้างทั้งหมด</button></div>`:''}</div></details>`;}
 function mountAdvancedFilters(){if(view==='weekly'||view==='projects'){bindSharedContractTools();return;}if(view!=='p301')return;const host=view==='weekly'?$('#app .command-search-row'):view==='projects'?$('#app .registry-control-tools'):$('#app .p301-table-tools');if(!host||host.querySelector('.advanced-filter-menu'))return;host.insertAdjacentHTML('beforeend',advancedFilterHTML());host.querySelectorAll('[data-advanced-filter]').forEach(select=>select.onchange=()=>{operationalAdvancedFilters[select.dataset.advancedFilter]=select.value;if(select.dataset.advancedFilter==='workType')operationalAdvancedFilters.workCode='';page=1;render();});host.querySelectorAll('[data-clear-advanced]').forEach(button=>button.onclick=()=>{if(button.dataset.clearAdvanced==='all')for(const [key]of advancedFilterFields)operationalAdvancedFilters[key]='';else operationalAdvancedFilters[button.dataset.clearAdvanced]='';page=1;render();});}
 const sortHead=(label,key,scope,sort)=>`<th aria-sort="${sort.key===key?(sort.dir===1?'ascending':'descending'):'none'}"><button class="sort-head" data-sort-scope="${scope}" data-sort-key="${key}" aria-label="เรียงตาม${label}">${label}${svgIcon('sort')}<span class="sort-direction">${sort.key===key?(sort.dir===1?'↑':'↓'):''}</span></button></th>`;
-const iconButton=(name,label,attr)=>`<button type="button" class="icon-button pn-registry-action-icon${name==='delete'?' pn-registry-action-danger':''}" aria-label="${label}" title="${label}" ${attr}>${managementActionIcon(name)}</button>`;
+const iconButton=(action,label,attribute,id)=>renderIconAction(action,attribute,id,{label,className:'icon-button pn-registry-action-icon'+(action==='delete'?' pn-registry-action-danger':'')});
 function enrichRegistryRecord(r,sortedReports){if(!r)return null;const out=registryCurrent(state,r);const p=state.projects.find(p=>p.id===r.projectId);const reports=sortedReports||state.reports.filter(x=>x.end).sort((a,b)=>b.end.localeCompare(a.end));const latest=p?reports.find(x=>x.entries?.[p.id])?.entries[p.id]:null;for(const [target,k]of [['finalPaymentDate','paymentDate'],['deliveryDate','deliveryDate'],['acceptanceDate','acceptanceDate']])if(!out[target])out[target]=latest?.[k]||(k==='paymentDate'?parsePaymentDate(latest?.note):'');out.contractorName=state.contractors.find(x=>x.id===r.contractorId)?.name||r.contractorRaw||'';return out;}
 function findRegistryRecord(id){if(!id)return null;ensureRegistry(state);const r=state.contractRegistry.find(x=>x.id===id||x.projectId===id);return enrichRegistryRecord(r);}
 const registryViewCache=new WeakMap();function registryVisibleRecords(){const key=year+'|'+funding,cache=registryViewCache.get(state)||new Map();if(cache.has(key))return cache.get(key);const sortedReports=state.reports.filter(x=>x.end).sort((a,b)=>b.end.localeCompare(a.end));const rows=registryRecords(state,year,funding).map(r=>enrichRegistryRecord(r,sortedReports));cache.set(key,rows);registryViewCache.set(state,cache);return rows;}
@@ -6248,7 +6251,7 @@ function registryTable(all){all||=registryVisibleRecords();const rows=(view==='p
  const sortValues=sortIndex<0?new Map(rows.map(r=>[r,registryColumnValue(r,registrySort.key)])):null;
  const sortValue=r=>sortValues?sortValues.get(r):columns.get(r)[sortIndex];
  rows.sort((a,b)=>compareTableValues(sortValue(a),sortValue(b))*registrySort.dir);
- const size=tableSize('registry'),pages=Math.max(1,Math.ceil(rows.length/size));page=Math.min(page,pages);return `<div class="card registry-panel"><div class="table-scroll"><table class="registry-table" data-own-row-details data-table-owner="registry" data-column-values="${esc(JSON.stringify(rows.map(r=>columns.get(r))))}" data-selection-key="registry:${funding}:${year}" data-selection-ids="${esc(JSON.stringify(rows.map(x=>x.id)))}"><thead><tr>${registryColumnDefinitions.map(([key,label])=>sortHead(label,key,'registry',registrySort)).join('')}<th>จัดการ</th></tr></thead><tbody>${rows.slice((page-1)*size,page*size).map(r=>`<tr data-registry-row="${r.id}" tabindex="0" aria-label="ดูสัญญา ${esc(r.contract)}">${registryColumnDefinitions.map(([key],index)=>registryColumnCell(r,key,columns.get(r)[index])).join('')}<td><div class="row-actions">${iconButton('edit','แก้ไขสัญญา',`data-registry-edit="${r.id}"`)}${iconButton('delete','ลบสัญญา',`data-registry-delete="${r.id}"`)}</div></td></tr>`).join('')||`<tr><td colspan="${registryColumnDefinitions.length+1}" class="empty">ไม่มีสัญญาตามตัวกรองนี้</td></tr>`}</tbody></table></div><div class="table-foot"><span>หน้า ${page} / ${pages}</span><div class="actions"><button class="btn" data-registry-page="${page-1}" ${page<=1?'disabled':''}>ก่อนหน้า</button><button class="btn" data-registry-page="${page+1}" ${page>=pages?'disabled':''}>ถัดไป</button></div></div></div>`;}
+ const size=tableSize('registry'),pages=Math.max(1,Math.ceil(rows.length/size));page=Math.min(page,pages);return `<div class="card registry-panel"><div class="table-scroll"><table class="registry-table" data-own-row-details data-table-owner="registry" data-column-values="${esc(JSON.stringify(rows.map(r=>columns.get(r))))}" data-selection-key="registry:${funding}:${year}" data-selection-ids="${esc(JSON.stringify(rows.map(x=>x.id)))}"><thead><tr>${registryColumnDefinitions.map(([key,label])=>sortHead(label,key,'registry',registrySort)).join('')}<th>จัดการ</th></tr></thead><tbody>${rows.slice((page-1)*size,page*size).map(r=>`<tr data-registry-row="${r.id}" tabindex="0" aria-label="ดูสัญญา ${esc(r.contract)}">${registryColumnDefinitions.map(([key],index)=>registryColumnCell(r,key,columns.get(r)[index])).join('')}<td><div class="row-actions">${iconButton('edit','แก้ไขสัญญา','data-registry-edit',r.id)}${iconButton('delete','ลบสัญญา','data-registry-delete',r.id)}</div></td></tr>`).join('')||`<tr><td colspan="${registryColumnDefinitions.length+1}" class="empty">ไม่มีสัญญาตามตัวกรองนี้</td></tr>`}</tbody></table></div><div class="table-foot"><span>หน้า ${page} / ${pages}</span><div class="actions"><button class="btn" data-registry-page="${page-1}" ${page<=1?'disabled':''}>ก่อนหน้า</button><button class="btn" data-registry-page="${page+1}" ${page>=pages?'disabled':''}>ถัดไป</button></div></div></div>`;}
 
 function registryDelete(id){const r=state.contractRegistry.find(x=>x.id===id);if(!r)return;confirmAction('ยืนยันลบสัญญา '+r.contract,'นำสัญญานี้ออกจากทะเบียนและสัปดาห์ใหม่ หากมีรายงานเดิม ระบบจะเก็บประวัติรายงานนั้นไว้',async()=>{await mutate('ลบสัญญา '+r.contract,s=>deleteRegistryRecord(s,id));});}
 function registryDetailDialog(id){const r=findRegistryRecord(id);if(!r)return;modal('รายละเอียดสัญญา',registryDetailHTML(state,r)+`<div class="dialog-actions record-actions"><button type="button" class="btn danger" id="detail-delete">ลบสัญญา</button><button type="button" class="btn" id="detail-close">ปิด</button><button type="button" class="btn primary" id="detail-edit">แก้ไขสัญญา</button></div>`);$('#modal').style.width='1040px';$('#detail-edit').onclick=()=>registryEditDialog(r.id);$('#detail-delete').onclick=()=>registryDelete(r.id);$('#detail-close').onclick=()=>$('#modal').close();$$('[data-toggle-detail-tools]').forEach(b=>b.onclick=()=>{const section=b.closest('section'),show=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(show));section.querySelectorAll('[data-detail-tools]').forEach(el=>el.hidden=!show);});$$('[data-manage-people]').forEach(b=>b.onclick=()=>{const group=b.dataset.managePeople;registryEditDialog(r.id);$('.personnel-editor [data-person-group="'+group+'"]').closest('section').scrollIntoView({block:'start'});});const openRoute=(index,remove=false)=>{registryEditDialog(r.id);const row=$('#segment-rows [data-segment-index="'+index+'"]');row?.querySelector(remove?'[data-remove-segment]':'[data-edit-segment]').click();};$$('[data-open-route-editor]').forEach(b=>b.onclick=()=>openRoute(+b.dataset.openRouteEditor));$$('[data-request-route-delete]').forEach(b=>b.onclick=()=>openRoute(+b.dataset.requestRouteDelete,true));$('#detail-add-route').onclick=()=>{registryEditDialog(r.id);$('#add-registry-segment').click();};}

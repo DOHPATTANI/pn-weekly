@@ -2,6 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
 
+// A production service worker can bypass page route fixtures on navigation.
+test.use({serviceWorkers:'block'});
+
 const workspace = applyWorkCodeCatalog(normalizeState({
  version:1, revision:0, years:[2569], projects:[], reports:[], contractors:[], settings:{},
  contractRegistry:[
@@ -148,8 +151,12 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
 
  if(width===1440){
   const table=page.locator('table[data-table-owner="highways-search"]');
-  await expect(table.locator('..')).toHaveCSS('overscroll-behavior-y','auto');
-  await expect(table.locator('..')).toHaveCSS('overscroll-behavior-x','contain');
+  // Older WebKit does not expose these CSS properties; still exercise page-wheel behavior below.
+  const overscrollSupport=await page.evaluate(()=>CSS.supports('overscroll-behavior-x','contain')&&CSS.supports('overscroll-behavior-y','auto'));
+  if(overscrollSupport){
+   await expect(table.locator('..')).toHaveCSS('overscroll-behavior-y','auto');
+   await expect(table.locator('..')).toHaveCSS('overscroll-behavior-x','contain');
+  }
   await table.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await table.hover();
   const before=await page.evaluate(()=>({y:scrollY,max:document.scrollingElement!.scrollHeight-innerHeight}));
@@ -400,7 +407,7 @@ test('account maps reuse registry centreline without per-row geography and keep 
  const switchTable=page.locator('[data-hw-mobile-pane="table"]');
  if(await switchTable.isVisible())await switchTable.click();
  const left=page.locator('[data-hw-select-row="row-left"]');
- await expect(left.getByText(/แนวทะเบียน · ช่วง กม. โดยประมาณ/)).toBeVisible();
+ await expect(left.getByText(/แนวทะเบียน · ช่วง กม. โดยประมาณ/)).toHaveCount(0);
  const rgb=await left.locator('.hw-row-side-pill').evaluate(el=>getComputedStyle(el).color);
  if(width>900){await page.locator('[data-hw-map-collapse]').click();await expect(page.locator('#hw-row-map-pane')).toBeHidden();}
  await left.getByRole('button',{name:'ดูบนแผนที่',exact:true}).click();
@@ -469,7 +476,9 @@ test('registry map colors and midpoint labels follow the current tab and zoom', 
 
 test('four highway maps keep the edge toggle and map utilities', async ({page}, info) => {
  test.setTimeout(90000);
- await page.route('**/*',request=>{
+ // Install the map double before each document load, not through a cached vendor request.
+ await page.addInitScript({content:mockLongdo});
+ await page.context().route('**/*',request=>{
   const url=new URL(request.request().url());
   if(['127.0.0.1','localhost'].includes(url.hostname))return request.continue();
   if(url.hostname==='api.longdo.com'&&url.pathname.startsWith('/map3/'))return request.fulfill({contentType:'text/javascript',body:mockLongdo});
@@ -482,13 +491,23 @@ test('four highway maps keep the edge toggle and map utilities', async ({page}, 
  for(const width of [1280,390]){
   await page.setViewportSize({width,height:900});
   await page.goto('/highways');
+  const dock=page.locator('#app .operational-dock');
+  await expect(dock.locator('[data-hw-action="add-route"]')).toBeVisible();
+  await expect(dock.locator('[data-hw-action="add-section"]')).toBeVisible();
+  await expect(dock.locator('[data-hw-action="refresh"]')).toBeVisible();
+  await expect(page.locator('#app')).not.toContainText('[object Promise]');
+  await expect(page.locator('[data-hw-csv-slot],[data-hw-import-csv],[data-hw-manual-entry]')).toHaveCount(0);
   for(const tab of ['routes','sections','pavement','row']){
    await page.locator('[data-hw-tab="'+tab+'"]').click();
+   await expect(page.locator('#app')).not.toContainText('[object Promise]');
+   await expect(page.locator('[data-hw-csv-slot],[data-hw-import-csv],[data-hw-manual-entry]')).toHaveCount(0);
    const map=page.locator('[data-hw-mobile-pane="map"]');
    if(await map.isVisible())await map.click();
    const edge=page.locator('[data-hw-map-collapse]');
    await expect(edge).toHaveAttribute('title','ซ่อนแผนที่');
    await expect(page.locator('[data-hw-map-zoom-level]')).toBeVisible();
+   // The toolbar renders before the asynchronous Longdo mock constructs its map.
+   await expect(page.locator('.hw-map-pane [data-qa-map]:visible')).toHaveCount(1);
    await page.evaluate(()=>{(window as any).qaSetMapZoom(13); window.open=((value:any)=>{(window as any).qaStreet=value;return null;}) as typeof window.open;});
    await expect(page.locator('[data-hw-map-zoom-level]')).toHaveText('13');
    await page.getByRole('button',{name:'Google Street View'}).click();

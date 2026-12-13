@@ -6,6 +6,9 @@ const asset = { id: 'QA-ASSET-ROAD', routeNumber: '42', controlSection: '0201', 
 const route = { id: 'qa-road', route_code: '0042', official_name: 'สายทดสอบ', is_active: true };
 const section = { id: 'qa-sec', route_id: route.id, section_code: '0201', section_name: 'ช่วงทดสอบ',
  km_start_m: 10000, km_end_m: 12000, is_active: true };
+const contract = { id:'QA-HISTORY-01', contract:'QA-120/2569', title:'งานติดตั้งไฟฟ้าแสงสว่าง (ข้อมูลทดสอบ)', acceptanceDate:'2026-04-12',
+ year:2569, funding:'DOH', workCode:'QA-290', actualCost:12345, note:'หมายเหตุทดสอบ',
+ segments:[{ routeNumber:'42', controlSection:'0201', kmStart:'10+000', kmEnd:'11+000', direction:'LT' }] };
 const workspace = applyWorkCodeCatalog(normalizeState({
  version: 1, revision: 0, projects: [], contractors: [], years: [2569], reports: [], settings: { roadSections: [asset], surfaceLedgers: { [highwayLedgerKey(asset.routeNumber, asset.controlSection)]: [
   { startKm: 11.5, endKm: 12, leftLanes: 8, rightLanes: 8, surface: 'OLD-ASSET-EXACT' },
@@ -26,7 +29,7 @@ test.use({ serviceWorkers: 'block' });
 
 test('Asset diagram reads recorded lanes and widths and retains unknown fields', async ({ page }, info) => {
  const widths = { 'desktop-reference': 1440, 'tablet-768': 768, 'mobile-390': 375 };
- const width = widths[info.project.name];
+ const width = process.env.PN_ASSET_TEST_WIDTH ? Number(process.env.PN_ASSET_TEST_WIDTH) : widths[info.project.name];
  await page.setViewportSize({ width, height: 900 });
  const seen = [], unexpected = [], errors = [];
  page.on('pageerror', error => errors.push(error.message));
@@ -40,7 +43,7 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
   seen.push(rpc);
   if (rpc === 'pn2_load_screen') return request.fulfill({ json: workspace });
   if (rpc === 'pn2_load_asset_history') return request.fulfill({ json: {
-   assets: [asset], asset, years: [2569], fundingSources: [{id:'DOH',name:'กรมทางหลวง'}], contractRegistry: [], unlinkedContracts: 0
+   assets: [asset], asset, years: [2569], fundingSources: [{id:'DOH',name:'กรมทางหลวง'}], contractRegistry: [contract], unlinkedContracts: 0
   } });
   if (rpc === 'pn2_highway_list_registry') return request.fulfill({ json: { routes: [route], sections: [section], audit: [] } });
   if (rpc === 'pn2_highway_list_segments') return request.fulfill({ json: {
@@ -51,14 +54,34 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
   unexpected.push(rpc);
   return request.fulfill({ status: 403, json: { message: 'Only fixture reads are allowed' } });
  });
+ const mode=process.env.PN_ASSET_TEST_THEME === 'dark' ? 'dark' : 'light';
+ await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({mode})),mode);
  await page.goto('/asset-history');
+ await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
  const diagram = page.locator('.ah-diagram-card');
  await expect(page.locator('#roadnet-csv-trigger,#open-surface-ledger')).toHaveCount(0);
  await expect(diagram.getByText('สูงสุด 1 ช่อง', {exact:true})).toBeVisible();
+ await expect(page.locator('.ah-filter-card')).not.toContainText('ทะเบียน HDMS');
+ await expect(page.locator('.ah-filter-card .hw-link-pill,.ah-hdms-context-strip')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/เปิดในทะเบียนทางหลวง/})).toHaveAttribute('data-jump-highways',section.id);
  await expect(diagram.getByText('สูงสุด 3 ช่อง', {exact:true})).toBeVisible();
  const showRows = diagram.locator('#toggle-ah-segments');
  const details = diagram.locator('.ah-subtable-wrap');
- if (!(await details.isVisible())) await showRows.click();
+ const group=diagram.getByRole('group',{name:'รายละเอียดใต้แผนภาพสายทาง'});
+ const disclosures=group.getByRole('button');
+ await expect(disclosures).toHaveCount(2);
+ for(const btn of await disclosures.all())await expect(btn).toHaveCSS('font-size','14px');
+ const geometry=await group.evaluate(el=>Array.from(el.children,x=>({height:x.getBoundingClientRect().height,top:x.getBoundingClientRect().top,width:x.getBoundingClientRect().width,overflow:x.scrollWidth-x.clientWidth})));
+ expect(geometry.every(x=>x.height>=44&&x.width>0&&x.overflow<=1)).toBeTruthy();
+ expect(geometry[0].top===geometry[1].top).toBe(width>640);
+ await expect(showRows).toHaveAttribute('aria-controls','ah-pavement-table');
+ await expect(showRows).toHaveAttribute('aria-expanded','false');
+ await expect(page.locator('#ah-pavement-table')).toBeHidden();
+ await showRows.focus();
+ await showRows.press('Enter');
+ await expect(showRows).toBeFocused();
+ await expect(showRows).toHaveAttribute('aria-expanded','true');
+ await expect(details).toHaveAttribute('tabindex','0');
  await expect(details.getByText('รวม 11 ม.', {exact:true})).toBeVisible();
  await expect(details.getByText('ไม่มีเกาะกลาง · 0 ม.', {exact:true})).toBeVisible();
  await expect(details.getByText('ตำบลทดสอบ / อำเภอทดสอบ / จังหวัดทดสอบ', {exact:true})).toBeVisible();
@@ -75,6 +98,52 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await showRows.scrollIntoViewIfNeeded();
  await details.scrollIntoViewIfNeeded();
  await info.attach('pavement-rows-'+width,{body:await page.screenshot(),contentType:'image/png'});
+ await details.focus();
+ await expect(details).toBeFocused();
+ await showRows.focus();
+ await showRows.press('Space');
+ await expect(showRows).toBeFocused();
+ await expect(showRows).toHaveAttribute('aria-expanded','false');
+ await expect(page.locator('#ah-pavement-table')).toBeHidden();
+ const showKm=diagram.locator('#toggle-ah-all-km');
+ await expect(showKm).toHaveAttribute('aria-controls','ah-readable-km');
+ await showKm.focus();
+ await showKm.press('Enter');
+ await expect(showKm).toBeFocused();
+ await expect(showKm).toHaveAttribute('aria-expanded','true');
+ await expect(page.locator('#ah-readable-km')).toBeVisible();
+ await showKm.press('Space');
+ await expect(showKm).toBeFocused();
+ await expect(showKm).toHaveAttribute('aria-expanded','false');
+ await expect(page.locator('#ah-readable-km')).toBeHidden();
+ const row=page.locator('.asset-history-table tbody tr').filter({hasText:contract.contract});
+ const link=row.getByRole('button',{name:contract.contract,exact:true});
+ const title=row.locator('.ah-contract-title'),meta=row.locator('.ah-row-meta');
+ await expect(title).toHaveText(contract.title);
+ await expect(meta).toContainText('10+000');
+ await expect(meta).toContainText('ซ้ายทาง');
+ await expect(meta).toContainText('2569');
+ await expect(row).toContainText('12,345');
+ if(width<=640){
+  const sep=row.locator('.ah-contract-separator');
+  await expect(sep).toBeHidden();
+  const detail=row.locator('[data-row-details]');
+  await expect(detail).toBeVisible();
+  await expect(detail).toHaveCSS('grid-column-start','2');
+  const boxes=await Promise.all([link.boundingBox(),detail.boundingBox(),title.boundingBox(),meta.boundingBox()]);
+  const [l,d,t,m]=boxes.map(box=>box!);
+  expect(d.x).toBeGreaterThanOrEqual(l.x+l.width-1);
+  expect(t.y).toBeGreaterThanOrEqual(Math.max(l.y+l.height,d.y+d.height)-1);
+  expect(m.y).toBeGreaterThanOrEqual(t.y+t.height-1);
+  await detail.click();
+  await expect(page.locator('#modal[open]')).toBeVisible();
+  await page.locator('#modal [data-close]').click();
+ }else await expect(row.locator('.ah-contract-separator')).toBeVisible();
+ await link.click();
+ await expect(page.locator('#modal[open]')).toBeVisible();
+ await page.locator('#modal [data-close]').click();
+ await page.getByRole('button',{name:/เปิดในทะเบียนทางหลวง/}).click();
+ await expect(page.locator('#app')).toHaveAttribute('data-screen','highways');
  expect(seen).toContain('pn2_highway_list_segments');
  expect(unexpected).toEqual([]);
  expect(errors).toEqual([]);

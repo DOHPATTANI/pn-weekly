@@ -99,8 +99,8 @@ async function openPnPavementForm(segment=null){
   <div data-pav-content hidden>
    <datalist id="pn-pav-counts"><option value="1"><option value="2"><option value="3"><option value="4"></datalist>
    <nav class="form-section-rail" aria-label="ไปยังหัวข้อบัญชีผิวทาง">
-    <button type="button" class="btn" aria-controls="pn-pav-step-1" data-pav-jump="pn-pav-step-1">ช่วงทางและช่องจราจร</button>
-    <button type="button" class="btn" aria-controls="pn-pav-step-2" data-pav-jump="pn-pav-step-2">เกาะกลางและประเภททาง</button>
+    <button type="button" class="btn" aria-controls="pn-pav-step-1" aria-label="ช่วงทางและช่องจราจร" data-pav-jump="pn-pav-step-1">ช่วงทาง</button>
+    <button type="button" class="btn" aria-controls="pn-pav-step-2" aria-label="เกาะกลางและประเภททาง" data-pav-jump="pn-pav-step-2">เกาะกลาง</button>
     <button type="button" class="btn" aria-controls="pn-pav-step-3" data-pav-jump="pn-pav-step-3">ตำแหน่ง</button>
     <button type="button" class="btn" aria-controls="pn-pav-step-4" data-pav-jump="pn-pav-step-4">หมายเหตุ</button>
    </nav>

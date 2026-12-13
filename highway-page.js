@@ -514,7 +514,7 @@ export const createHighwayPage = getBindings => ctx => {
            <span class="pill ${sec.hasGeometry ? '' : 'warn'}">${sec.hasGeometry ? 'มีแนวเส้น' : 'ไม่มีแนวเส้น'}</span>
            ${sec.isActive ? '' : '<span class="pill danger">ปิดใช้งาน</span>'}
            <div class="row-actions">
-            <button type="button" class="btn hw-btn-sm" data-hw-map-section="${hwEsc(sec.id)}">ดูบนแผนที่</button>
+            ${renderIconAction('map','data-hw-map-section',sec.id)}
             <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
            </div>
           </div>
@@ -719,7 +719,7 @@ export const createHighwayPage = getBindings => ctx => {
        <td><span class="pill ${rt.isActive ? '' : 'danger'}">${rt.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>
        <td>
         <div class="row-actions">
-         ${`<button type="button" class="btn hw-btn-sm" data-hw-edit-route="${hwEsc(rt.id)}">แก้ไข</button>`}
+         ${renderIconAction('edit','data-hw-edit-route',rt.id)}
          ${`<button type="button" class="btn hw-btn-sm ${rt.isActive ? 'danger' : ''}" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive ? 'false' : 'true'}">${rt.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
          <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="route:${hwEsc(rt.id)}">ดูประวัติ</button>
         </div>
@@ -796,7 +796,7 @@ export const createHighwayPage = getBindings => ctx => {
         <td>
          <div class="row-actions">
           <button type="button" class="btn hw-btn-sm" data-hw-show-section-map="${hwEsc(sec.id)}">แสดงแนว</button>
-          ${`<button type="button" class="btn hw-btn-sm" data-hw-edit-section="${hwEsc(sec.id)}">แก้ไข</button>`}
+          ${renderIconAction('edit','data-hw-edit-section',sec.id)}
           ${`<button type="button" class="btn hw-btn-sm ${sec.isActive ? 'danger' : ''}" data-hw-toggle-active="section:${hwEsc(sec.id)}:${sec.isActive ? 'false' : 'true'}">${sec.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
           <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
          </div>
@@ -1042,6 +1042,7 @@ export const createHighwayPage = getBindings => ctx => {
         <th>ช่วง กม. (ระยะทาง)</th>
         <th>เอกสารอ้างอิงกฎหมาย</th>
         <th>แนวเส้น</th>
+        <th>จัดการ</th>
        </tr>
       </thead>
       <tbody>
@@ -1053,16 +1054,15 @@ export const createHighwayPage = getBindings => ctx => {
          <td class="num tabular-nums"><strong>${seg.rowWidthLeftM ?? '–'} / ${seg.rowWidthRightM ?? '–'}</strong><div class="sub">${seg.totalRowWidthM != null ? `รวม ~${hwEsc(seg.totalRowWidthM)} ม.` : '–'}</div></td>
          <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม.</div></td>
          <td>${hwEsc(seg.legalReference || '–')}${seg.sourceStatus ? `<div class="sub">สถานะ: ${hwEsc(seg.sourceStatus)}</div>` : ''}</td>
-         <td>
-          <div class="hw-cell-stack">
-           <span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry-estimate' ? 'แนวทะเบียน · ช่วง กม. โดยประมาณ' : seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>
-           <div class="row-actions"><button type="button" class="btn hw-btn-sm" data-hw-map-row="${hwEsc(seg.id)}">ดูบนแผนที่</button>
-            ${!isSynthetic && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-hw-edit-row="${hwEsc(seg.id)}">แก้ไข</button><button type="button" class="btn hw-btn-sm danger" data-hw-remove-row="${hwEsc(seg.id)}">ลบ</button>` : ''}
-           </div>
+         <td class="hw-row-line-cell">${seg.geometrySource === 'registry-estimate' ? '' : `<span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>`}</td>
+         <td class="management-column">
+          <div class="row-actions hw-pav-actions">
+           ${renderIconAction('map','data-hw-map-row',seg.id)}
+           ${!isSynthetic && !seg.isReadOnlySample ? renderIconAction('edit','data-hw-edit-row',seg.id)+renderIconAction('delete','data-hw-remove-row',seg.id) : ''}
           </div>
          </td>
         </tr>`;
-       }).join('') || '<tr><td colspan="6" class="empty">ไม่พบข้อมูลเขตทางตามเงื่อนไข — ลองปรับตัวกรองฝั่ง/ความกว้างหรือนำเข้าไฟล์ CSV</td></tr>'}
+       }).join('') || '<tr><td colspan="7" class="empty">ไม่พบข้อมูลเขตทางตามเงื่อนไข — ลองปรับตัวกรองฝั่ง/ความกว้างหรือนำเข้าไฟล์ CSV</td></tr>'}
       </tbody>
      </table>
     </div>

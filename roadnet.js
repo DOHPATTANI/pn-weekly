@@ -3647,11 +3647,11 @@ export function formatSegmentLinkSummary(segment, section = null, route = null) 
  };
 }
 
-/** Build read-only HDMS registry context chip metadata for an asset-history route/control selection.
+/** Match the PN Weekly registry control section for an asset-history route/control selection.
  * Never mutates inputs.
  * @param {object|null|undefined} asset Selected asset ({ routeNumber, controlSection, sectionName }).
  * @param {object} [registryData] Highway registry { routes, sections }.
- * @returns {{matched:boolean, status:'exact'|'ambiguous'|'none', section:object|null, candidates:Array<object>, chipText:string, routeId:string, sectionId:string}}
+ * @returns {{matched:boolean, status:'exact'|'ambiguous'|'none', section:object|null, candidates:Array<object>, routeId:string, sectionId:string}}
  */
 export function selectAssetHighwayContext(asset, registryData = {}) {
  const rules = _resolveHwRules();
@@ -3663,7 +3663,6 @@ export function selectAssetHighwayContext(asset, registryData = {}) {
    status: 'none',
    section: null,
    candidates: [],
-   chipText: '',
    routeId: '',
    sectionId: ''
   };
@@ -3676,13 +3675,11 @@ export function selectAssetHighwayContext(asset, registryData = {}) {
  );
  if (res.status === 'exact' && res.bestCandidate) {
   const c = res.bestCandidate;
-  const chipText = `ทะเบียน HDMS: ${c.label}${c.lengthKm ? ` · ${c.lengthKm.toFixed(3)} กม.` : ''}${c.provinceName ? ` (${c.provinceName})` : ''}`;
   return {
    matched: true,
    status: 'exact',
    section: c,
    candidates: res.candidates,
-   chipText,
    routeId: c.routeId,
    sectionId: c.sectionId
   };
@@ -3693,7 +3690,6 @@ export function selectAssetHighwayContext(asset, registryData = {}) {
    status: 'ambiguous',
    section: null,
    candidates: res.candidates,
-   chipText: `ทะเบียน HDMS: พบ ${res.candidates.length} ตอนควบคุมที่ตรงกัน`,
    routeId: '',
    sectionId: ''
   };
@@ -3703,7 +3699,6 @@ export function selectAssetHighwayContext(asset, registryData = {}) {
   status: 'none',
   section: null,
   candidates: [],
-  chipText: '',
   routeId: '',
   sectionId: ''
  };

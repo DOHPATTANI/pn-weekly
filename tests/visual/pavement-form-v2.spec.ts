@@ -141,3 +141,65 @@ test('editing preserves existing and blank legacy lane values while new lanes ge
  await expect(form).toBeHidden();
  expect(externalAttempts.filter(host=>host.endsWith('.supabase.co'))).toEqual([]);
 });
+
+
+test('pavement cards group content and the mobile edit rail fits without breaking touch targets',async({page},info)=>{
+ const compact=info.project.name==='mobile-390';
+ if(compact)await page.setViewportSize({width:360,height:844});
+ const entry={...existing,lanes_left:2,lanes_right:1,road_type:'ทางหลัก',tambon_name:'บางเขา',amphoe_name:'หนองจิก',province_name:'ปัตตานี',
+  lane_details:[{lane:'L1',surface_type:'AC.'},{lane:'L2',surface_type:'Conc.'},{lane:'R1',surface_type:'AC.'}]};
+ const {writes,externalAttempts}=await visitPavement(page,[entry]);
+ const row=page.locator('[data-hw-select-pavement]').first();
+ const route=row.locator('.hw-pav-route'),chain=row.locator('.hw-pav-chain'),surface=row.locator('.hw-pav-surface'),area=row.locator('.hw-pav-location'),commands=row.locator('.hw-pav-commands');
+ await expect(route).toContainText('0042');
+ await expect(chain).toContainText('10+000');
+ await expect(surface).toContainText('Conc.');
+ await expect(area).toContainText('ปัตตานี');
+ const box=(loc:typeof row)=>loc.boundingBox().then(value=>{if(!value)throw Error('Not laid out: '+loc);return value;});
+ if(compact){
+  const [r,c,s,a,m]=await Promise.all([route,chain,surface,area,commands].map(box));
+  expect(c.y).toBeGreaterThanOrEqual(r.y+r.height);
+  expect(s.y).toBeGreaterThanOrEqual(c.y+c.height);
+  expect(a.y).toBeGreaterThanOrEqual(s.y+s.height);
+  expect(m.y).toBeGreaterThanOrEqual(a.y+a.height);
+  expect(s.width).toBeCloseTo(a.width,0);
+  expect(await surface.evaluate(el=>getComputedStyle(el).display)).toBe('grid');
+  expect(await area.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  const taps=await commands.getByRole('button').evaluateAll(buttons=>buttons.map(button=>{
+   const r=button.getBoundingClientRect();return {w:r.width,h:r.height,y:r.y};
+  }));
+  expect(taps).toHaveLength(4);
+  for(const tap of taps){expect(tap.w).toBeGreaterThanOrEqual(43.5);expect(tap.h).toBeGreaterThanOrEqual(43.5);expect(tap.y).toBeCloseTo(taps[0].y,0);}
+ } else {
+  await expect(route).toHaveCSS('display','table-cell');
+  expect((await box(chain)).y).toBeCloseTo((await box(route)).y,0);
+ }
+ await row.locator('[data-hw-edit-pavement]').click();
+ const form=page.locator('#pn-roadnet-pavement-form'),nav=form.getByRole('navigation');
+ await expect(nav).toBeVisible();
+ await expect(nav.getByRole('button',{name:'ช่วงทางและช่องจราจร'})).toHaveText('ช่วงทาง');
+ await expect(nav.getByRole('button',{name:'เกาะกลางและประเภททาง'})).toHaveText('เกาะกลาง');
+ if(compact){
+  for(const width of [320,360,390]){
+   await page.setViewportSize({width,height:844});
+   const metrics=await nav.evaluate(el=>({w:el.clientWidth,scroll:el.scrollWidth,position:getComputedStyle(el).position,
+    overflow:getComputedStyle(el).overflowX,buttons:[...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,y:r.y};})}));
+   expect(metrics.position).toBe('sticky');
+   expect(metrics.overflow).toBe('auto');
+   if(width>=360)expect(metrics.scroll).toBeLessThanOrEqual(metrics.w+1);
+   expect(metrics.buttons).toHaveLength(4);
+   for(const button of metrics.buttons){expect(button.w).toBeGreaterThanOrEqual(43.5);expect(button.h).toBeGreaterThanOrEqual(43.5);expect(button.y).toBeCloseTo(metrics.buttons[0].y,0);}
+   const from=await box(form.locator('[name=km_start_m]')),to=await box(form.locator('[name=km_end_m]'));
+   expect(from.y).toBeCloseTo(to.y,0);
+   expect(from.x).toBeLessThan(to.x);
+   await expect(form.locator('[name=km_start_m]')).toHaveCSS('font-size','16px');
+  }
+ }
+ const note=nav.getByRole('button',{name:'หมายเหตุ',exact:true});
+ await note.focus();await note.press('Enter');
+ await expect(form.locator('#pn-pav-step-4')).toBeFocused();
+ await expect(nav).toBeInViewport();
+ await form.locator('[data-pav-close]').click();
+ expect(writes).toEqual([]);
+ expect(externalAttempts.filter(host=>host.endsWith('.supabase.co'))).toEqual([]);
+});
