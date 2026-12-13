@@ -409,3 +409,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table bu
 html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table button.btn.pn-weekly-date-step > :is(span,svg) {
  color:var(--text-primary)!important;
 }
+
+/* Paid-carry verification is separate from manual confirmation and the lifecycle badge. */
+[data-paid-carry-row][hidden],[data-paid-carry-count][hidden]{display:none!important}
+[data-paid-carry-row]{font-weight:650}
