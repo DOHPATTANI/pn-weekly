@@ -105,6 +105,10 @@ test('right-of-way edit groups fields, preserves kilometre values and previews w
  await page.locator('[data-hw-edit-row]').first().click();
  const form=page.locator('#pn-manual-form');
  const start=form.locator('[data-manual-field=km_start_m]'),end=form.locator('[data-manual-field=km_end_m]');
+ const scope=form.locator('fieldset').first();
+ await expect(scope.locator('[name=sectionId]')).toHaveCount(1);
+ await expect(scope.locator('[data-manual-field^=km_]')).toHaveCount(2);
+ await expect(form.locator('[data-manual-field=side],[data-manual-field=legal_reference]')).toHaveCount(0);
  await expect(start).toHaveValue('69+759');
  await expect(end).toHaveValue('69+811');
  await expect(form.getByRole('button',{name:/ล้างค่า/})).toHaveCount(0);
@@ -112,7 +116,7 @@ test('right-of-way edit groups fields, preserves kilometre values and previews w
  await expect(form.locator('[name=dataset]')).toBeHidden();
  await expect(form.locator('[name=segmentId]')).toBeHidden();
  await expect(form.locator('[name=sectionId]')).toBeDisabled();
- await expect(form.locator('legend')).toHaveText(['ตอนควบคุม','ช่วง กม. และฝั่งทาง','ความกว้างเขตทาง','เอกสารอ้างอิง']);
+ await expect(form.locator('legend')).toHaveText(['ตอนควบคุมและช่วง กม.','ความกว้างเขตทาง']);
  const offsets=await form.locator('.pn-manual-widths input').evaluateAll(inputs=>inputs.map(x=>Math.round(x.getBoundingClientRect().top)));
  expect(offsets).toHaveLength(3);
  expect(new Set(offsets).size).toBe(1);

@@ -9055,6 +9055,8 @@ input[data-pn-calendar-anchor]{display:none!important}
 #modal #pn-manual-form > .actions {justify-content:flex-end;margin-block-start:12px;}
 
 #modal #pn-manual-form [hidden] {display:none;}
+
+#modal #pn-manual-form .pn-manual-stations {margin-block-start:10px;}
 /* Shared dashboard and weekly status presentation. No report/print surface is targeted. */
 html body.highways-shell #app.highways-ui :is(.pn-overview-pair,.weekly-bento-grid){
  --pn-status-running:#dcab53;--pn-status-delivery:#ac93ec;--pn-status-payment:#61a7dc;

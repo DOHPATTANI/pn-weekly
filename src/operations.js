@@ -446,11 +446,11 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   return '<option value="'+esc(s.id)+'">ทล.'+esc(r?.routeCode??r?.route_code??'')+' ตอน '+esc(s.sectionCode??s.section_code)+' · '+esc(s.sectionName??s.section_name)+'</option>';
  }).join('');
  modal(rowEdit?'แก้ไขบัญชีเขตทาง':'กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
- <fieldset class="pn-manual-card"><legend>${rowEdit?'ตอนควบคุม':'เลือกช่วงทาง'}</legend><div class="${rowEdit?'pn-manual-single':'form-grid'}">
+ <fieldset class="pn-manual-card"><legend>${rowEdit?'ตอนควบคุมและช่วง กม.':'เลือกช่วงทาง'}</legend><div class="${rowEdit?'pn-manual-single':'form-grid'}">
   <label class="field" ${rowEdit?'hidden':''}>ชุดข้อมูล<select name="dataset"><option value="pavement">บัญชีผิวทาง</option><option value="row">บัญชีเขตทาง</option></select></label>
-  <label class="field">${rowEdit?'ช่วงที่อ้างอิง':'ตอนควบคุม'}<select name="sectionId" ${rowEdit?'disabled':''}><option value="">เลือกตอนควบคุม</option>${sectionChoices}</select></label>
+  <label class="field">ตอนควบคุม<select name="sectionId" ${rowEdit?'disabled':''}><option value="">เลือกตอนควบคุม</option>${sectionChoices}</select></label>
   <label class="field" ${rowEdit?'hidden':''}>ช่วงทาง<select name="segmentId"><option value="">เลือกช่วงทาง</option></select></label>
- </div></fieldset>
+ </div>${rowEdit?'<div class="form-grid pn-manual-stations" data-manual-stations></div>':''}</fieldset>
  <p class="hint">เว้นช่องว่างเพื่อคงค่าเดิม ตรวจค่าก่อนยืนยันบันทึก</p>
  <p role="status" data-manual-status></p>
  <p role="alert" data-manual-error></p>
@@ -461,7 +461,7 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  const form=$('#pn-manual-form');if(!form)return;
  form.querySelector('[data-close]').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')form.closest('dialog')?.close();};
  const els=form.elements,status=form.querySelector('[data-manual-status]'),error=form.querySelector('[data-manual-error]');
- const fields=form.querySelector('[data-manual-fields]'),panel=form.querySelector('[data-manual-review]'),prepare=form.querySelector('[data-manual-prepare]');
+ const fields=form.querySelector('[data-manual-fields]'),stations=form.querySelector('[data-manual-stations]'),panel=form.querySelector('[data-manual-review]'),prepare=form.querySelector('[data-manual-prepare]');
  const session=makeLedgerSaveSession(pnPublicCsvRequest);
  let seq=0,loaded=null,busy=false;
  const ownScope=()=>({kind:'manual',dataset:els.dataset.value,sectionId:els.sectionId.value,segmentId:els.segmentId.value});
@@ -497,14 +497,21 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
    present.forEach(key=>used.add(key));
    return present.length?'<fieldset class="pn-manual-card"><legend>'+esc(legend)+'</legend><div class="form-grid '+columns+'">'+present.map(field).join('')+'</div></fieldset>':'';
   };
-  fields.innerHTML=group('ช่วง กม. และฝั่งทาง',['km_start_m','km_end_m','side'])
+  if(stations){
+   const keys=['km_start_m','km_end_m'].filter(key=>Object.hasOwn(data,key));
+   stations.innerHTML=keys.map(field).join('');
+   keys.forEach(key=>used.add(key));
+   used.add('side');
+   used.add('legal_reference');
+  }
+  fields.innerHTML=(stations?'':group('ช่วง กม. และฝั่งทาง',['km_start_m','km_end_m','side']))
    +group('ความกว้างเขตทาง',['row_width_left_m','row_width_right_m','row_width_m'],'pn-manual-widths')
-   +group('เอกสารอ้างอิง',['legal_reference'])
+   +(stations?'':group('เอกสารอ้างอิง',['legal_reference']))
    +group('รายละเอียดเพิ่มเติม',Object.keys(data).filter(key=>!used.has(key)));
  }
  async function load(display=''){
   const id=++seq,scope=ownScope();
-  loaded=null;resetReview();fields.replaceChildren();prepare.disabled=true;
+  loaded=null;resetReview();fields.replaceChildren();stations?.replaceChildren();prepare.disabled=true;
   status.textContent=scope.segmentId?'กำลังโหลดค่าจากทะเบียน…':'เลือกช่วงทางที่ต้องการกรอก';
   if(!scope.segmentId)return;
   try{
@@ -522,7 +529,7 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   busy=value;els.dataset.disabled=value||rowEdit;els.sectionId.disabled=value||rowEdit;
   if(value)els.segmentId.disabled=true;
   else els.segmentId.disabled=rowEdit||!els.sectionId.value||els.segmentId.options.length<2;
-  fields.querySelectorAll('[data-manual-field]').forEach(el=>{el.disabled=value;});
+  form.querySelectorAll('[data-manual-field]').forEach(el=>{el.disabled=value;});
  }
  function show(state){
   if(!state||!form.isConnected)return;
@@ -550,7 +557,7 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   if(!loaded||busy)return;
   resetReview();
   const patch={};
-  for(const input of fields.querySelectorAll('[data-manual-field]')){
+  for(const input of form.querySelectorAll('[data-manual-field]')){
    const key=input.dataset.manualField,previous=loaded.values[key]?.value;
    const value=input.value.trim();
    if(!value)continue;
@@ -568,7 +575,7 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  form.addEventListener('submit',e=>e.preventDefault());
  els.dataset.onchange=els.sectionId.onchange=()=>{syncSegment();void load();};
  els.segmentId.onchange=()=>void load();
- fields.addEventListener('input',()=>{if(!busy)resetReview();});
+ form.addEventListener('input',e=>{if(!busy&&e.target.matches('[data-manual-field]'))resetReview();});
 
  els.dataset.value=activeTab;
  if(Array.from(els.sectionId.options).some(x=>x.value===startSection))els.sectionId.value=startSection;
