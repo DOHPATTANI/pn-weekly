@@ -635,6 +635,10 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Reuse the existing staging/commit flow. No schema or profile changes; no write on preview and no success without a positive database receipt. After saving, return to the selected section and reload the table; a reload failure must not suggest repeating a successful write.
 - Alternative rejected: automatically ignore conflicts or accept the first duplicate. Rollback: revert the UI/source commit; verified existing ledger records remain intact.
 
+### 2026-12-14 — Align retired fixed table and popup colors with shared theme roles
+
+- Replace legacy literal colors for ordinary dialog/table areas with the shared surface, ink, elevated and border roles. Desktop column headings use centered alignment and thin separators, without restyling printed output.
+- Chose direct source migration rather than painting every screen with hard-coded overrides. Only presentation changes are in this commit; management behavior is separate. Rollback: revert the CSS and regenerate bundles.
 ### 2026-12-14 — Pavement detail and export distances in kilometres
 
 - Derive the read-only detail distance from the same station and lane inputs used by the editor. Keep a previously reported equivalent only when lane counts are incomplete; do not invent missing data.

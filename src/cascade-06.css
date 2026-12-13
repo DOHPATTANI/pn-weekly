@@ -4,9 +4,9 @@
 #app .operational-dock .weekly-batch-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;min-width:0}
 #app .operational-dock .command-menu-panel{right:0;left:auto;max-height:60dvh;overflow:auto;min-width:min(300px,85vw)}
 #app .operational-dock .command-menu-panel .actions{display:flex;flex-direction:column;align-items:stretch;gap:8px}
-.operational-table-head{position:fixed;z-index:73;overflow:hidden;background:#f4f8f5;box-shadow:0 3px 5px #103e3220}
+.operational-table-head{position:fixed;z-index:73;overflow:hidden;background:var(--pn-ui-elevated,var(--bg-elevated));color:var(--pn-ui-ink,var(--ink));box-shadow:0 3px 5px #103e3220}
 .operational-table-head table{margin:0;border-collapse:collapse;font:inherit;color:var(--ink)}
-.operational-table-head th{background:#f4f8f5;padding:12px;text-align:left;border-bottom:1px solid var(--line);white-space:normal;font-size:13px}
+.operational-table-head th{background:var(--pn-ui-elevated,var(--bg-elevated));color:var(--pn-ui-ink,var(--ink));padding:12px;text-align:center;border-bottom:1px solid var(--pn-ui-line,var(--line));white-space:normal;font-size:13px}
 .operational-table-head .sort-head{font:inherit;color:inherit}
 #app .period-bar{position:static;top:auto;z-index:auto;backdrop-filter:none!important}
 #app .period-control{display:flex;flex-wrap:wrap;align-items:end;gap:12px;min-width:0}
@@ -241,10 +241,10 @@
 }
 
 /* Contextual help is opt-in and remains independent from business dialogs. */
-.tour-overlay{position:fixed;inset:0;z-index:2147483600;background:#082b237a;backdrop-filter:blur(3px)}
-.tour-card{position:fixed;right:max(24px,env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100vw - 32px));padding:22px;border:1px solid #d5bd79;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 24px 70px #082b2360}
+.tour-overlay{position:fixed;inset:0;z-index:2147483600;background:var(--backdrop-scrim);backdrop-filter:blur(3px)}
+.tour-card{position:fixed;right:max(24px,env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100vw - 32px));padding:22px;border:1px solid var(--pn-ui-line,var(--line));border-radius:16px;background:var(--pn-ui-surface,var(--bg-surface));color:var(--pn-ui-ink,var(--ink));box-shadow:0 24px 70px #082b2360}
 .tour-card-top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px}.tour-card-top button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-size:24px}.tour-card-top button:hover{background:var(--mint)}
-.tour-card h2{margin:4px 0 8px;font-size:20px}.tour-card p{margin:0;line-height:1.75;color:var(--muted)}.tour-actions{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;margin-top:20px}
+.tour-card h2{margin:4px 0 8px;font-size:20px}.tour-card p{margin:0;line-height:1.75;color:var(--pn-ui-hint,var(--text-secondary))}.tour-actions{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;margin-top:20px}
 .tour-highlight{position:relative;z-index:2147483601!important;outline:4px solid #efc85f!important;outline-offset:5px;border-radius:10px;box-shadow:0 0 0 9999px #082b231f}
 @media(max-width:640px){.tour-card{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:calc(100vw - 24px);padding:18px}.tour-actions{grid-template-columns:1fr 1fr}.tour-actions>span{display:none}.tour-actions .primary{grid-column:2}.tour-highlight{outline-offset:2px}}
 @media(prefers-reduced-motion:reduce){.sidebar-toggle,.tour-card{transition:none!important}}
@@ -990,9 +990,9 @@
 }
 
 #app[data-screen="dashboard"] .dash-v25-card table.tbl th {
-  text-align: left;
+  text-align: center;
   font: 600 13.5px/20px 'IBM Plex Sans Thai', 'Inter', sans-serif !important;
-  color: #202c27 !important;
+  color: var(--pn-ui-ink,var(--text-primary)) !important;
   padding: 8px 8px !important;
   border-top: none !important;
   border-bottom: 1.5px solid var(--dash-ref-table-border) !important;
@@ -1008,7 +1008,7 @@
 }
 
 #app[data-screen="dashboard"] .dash-v25-card table.tbl tbody tr:hover {
-  background: #f4f9f6 !important;
+  background: var(--pn-ui-elevated,var(--bg-elevated)) !important;
 }
 
 #app[data-screen="dashboard"] .dash-v25-card .tbar-wrap {
@@ -1343,7 +1343,7 @@
  #app[data-screen=weekly]>.weekly-controls{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
  #app[data-screen=weekly]>.weekly-controls .week-management{margin:0 0 12px!important}
  #app[data-screen=weekly] .weekly-table-panel{border:1px solid var(--line);box-shadow:var(--doh-panel-shadow)}
- #app[data-screen=weekly] .weekly-table thead th{background:#edf3ef!important}
+ #app[data-screen=weekly] .weekly-table thead th{background:var(--pn-table-head-bg,var(--pn-ui-elevated,var(--bg-elevated)))!important}
  #app[data-screen=weekly] .weekly-summary .summary-count{border-radius:8px!important;box-shadow:none!important}
  #app .global-scope-bar .period-control{column-gap:16px!important;row-gap:12px!important}
  #app .global-scope-bar .period-control>label{flex:0 0 auto!important;width:auto!important;max-width:none!important;min-width:0!important}
