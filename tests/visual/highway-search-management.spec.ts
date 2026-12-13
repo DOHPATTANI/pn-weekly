@@ -26,6 +26,8 @@ test('highway registry has one management column with ordered shared actions',as
  await expect(row).not.toContainText(/มีแนวเส้น|ไม่มีแนวเส้น/);
  await expect(row.locator('[data-hw-search-view]')).toHaveCount(0);
  const manage=page.locator('[data-hw-manage-search]');
+ await expect(table.locator('td.hw-search-manage-cell').first()).toBeHidden();
+ await expect(page.locator('.hw-table-management-toolbar [data-hw-manage-search]')).toHaveCount(1);
  await manage.click();
  await expect(manage).toHaveAttribute('aria-pressed','true');
  const kinds=await row.locator('.hw-search-row-actions button').evaluateAll(buttons=>buttons.map(b=>b.getAttribute('data-pn-icon-action')||b.textContent?.trim()));
@@ -42,5 +44,18 @@ test('highway registry has one management column with ordered shared actions',as
  await row.locator('[data-hw-toggle-active]').click();
  await expect(dialog.getByRole('heading',{name:/ปิดใช้งานตอนควบคุม.*0201/})).toBeVisible();
  await dialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+ await manage.click();
+ await expect(table.locator('td.hw-search-manage-cell').first()).toBeHidden();
+ for(const tab of ['routes','sections','pavement','row']){
+  await page.locator('[data-hw-tab='+tab+']').click();
+  const registered=page.locator('table[data-table-owner=highways-'+tab+']'),bar=page.locator('.hw-table-management-toolbar');
+  const toggle=bar.locator('[data-highway-table-manage]');
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await expect(bar.locator('label')).toContainText('แสดง');
+  await toggle.click();
+  await expect(registered).toHaveClass(/is-highway-managing/);
+  await toggle.click();
+  await expect(registered).not.toHaveClass(/is-highway-managing/);
+ }
  expect(writes).toEqual([]);
 });

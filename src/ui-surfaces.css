@@ -115,3 +115,14 @@
  }
  #app.highways-ui [data-table-owner="highways-search"] .hw-search-manage-cell::before {display:none!important;}
 }
+
+/* Page size and row actions share one rail on every Highway Registry table. */
+#app .hw-table-management-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#app .hw-table-management-toolbar>label{margin-inline-end:auto}
+#app .hw-table-management-toolbar>[data-highway-table-manage]{flex:none}
+html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-table-owner][data-highway-management]:not(.is-highway-managing) > :is(thead,tbody) > tr > :is(th,td).management-column{display:none!important}
+#app.highways-ui table[data-highway-management] :is(th,td).management-column{text-align:center!important}
+#app.highways-ui table[data-highway-management] td.management-column :is(.row-actions,.actions){justify-content:center!important}
+@media(max-width:640px){
+ #app.highways-ui table[data-highway-management].is-highway-managing:is(.mobile-records,.mobile-record-table)>tbody>tr>td.management-column{display:flex!important;justify-content:center}
+}

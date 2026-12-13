@@ -2820,8 +2820,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="0af3d4f4bde3b124";
-const PN_OFFLINE_DIGESTS={"styles.css":"bd261353325e0b7d296cd9dc52ee72b3b7125856855fa5fc199c456624941517","roadnet.js":"5c7a8b3424b46caa14f5790992a8e45c88668f44f1421b56278b6098af29999e","highway-page.js":"480ad775bde093371680549c67842d62791fc4e819af235ac0e2c7783e348c07","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"ea8779f571b5d048a56f1792d587c6f1fe4992431071f7832d28557dffb036a9","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
+const PN_OFFLINE_ID="d308742a17cb4d23";
+const PN_OFFLINE_DIGESTS={"styles.css":"03732d90116363479ca0cf250564a7f5a40af56b731119e616fb9319b1fc1be4","roadnet.js":"5c7a8b3424b46caa14f5790992a8e45c88668f44f1421b56278b6098af29999e","highway-page.js":"480ad775bde093371680549c67842d62791fc4e819af235ac0e2c7783e348c07","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"a081a53cd646c5b70c382f3fe6fe620b964004e3e92fcf7dc59d393ce19f3d3d","projects-page.js":"7ef054377c14420acd52cb4b7b3a2dc5174eb42f01af85cb57446dd824db3074","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"ea8779f571b5d048a56f1792d587c6f1fe4992431071f7832d28557dffb036a9","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -4222,6 +4222,28 @@ function mountOperationalTableScroll(){
  operationalTableScrollObserver.observe(scroll);
  operationalTableScrollObserver.observe(table);
 }
+function mountHighwayManagementToolbar(table,bar,owner){
+ if(!/^highways-(search|routes|sections|pavement|row)$/.test(owner)||!table.querySelector('thead .management-column'))return;
+ const existing=owner==='highways-search'?table.closest('.hw-table-pane')?.querySelector('[data-hw-manage-search]'):null;
+ const button=existing||document.createElement('button');
+ table.dataset.highwayManagement='';
+ bar.classList.add('hw-table-management-toolbar');
+ if(existing){
+  table.classList.toggle('is-highway-managing',highwayState.searchManageRows===true);
+ }else{
+  const setOpen=active=>{
+   (highwayState.manageTableModes??={})[owner]=active;
+   table.classList.toggle('is-highway-managing',active);
+   button.setAttribute('aria-pressed',String(active));
+  };
+  button.type='button';button.className='btn pn-management-action';
+  button.textContent='จัดการ';
+  button.onclick=()=>setOpen(!table.classList.contains('is-highway-managing'));
+  setOpen(highwayState.manageTableModes?.[owner]===true);
+ }
+ button.dataset.highwayTableManage='';
+ bar.append(button);
+}
 function mountTablePresentation(){
  for(const table of $$('#app table')){
   if(table.closest('.report-preview')||table.matches('.dash-v25-clean-table,.import-history-table')||!table.tHead||table.dataset.presentationMounted)continue;
@@ -4230,7 +4252,7 @@ function mountTablePresentation(){
   if(manage){const index=manage.cellIndex;for(const row of [table.tHead.rows[0],...table.tBodies[0].rows]){if(row.cells.length!==headers.length)continue;const cell=row.cells[index];cell.classList.add('management-column');row.append(cell);}manage.classList.add('management-column');}
   // Sort the complete loaded master dataset before its owner slices pages.
   if(table.classList.contains('catalog-table')){let index=0;for(const h of table.tHead.rows[0].cells){if(h===manage||h.querySelector('input'))continue;const column=index++,tab=$('[data-catalog-tab].active')?.dataset.catalogTab,sort=tableSorts.get('catalog:'+tab);const label=h.textContent;h.setAttribute('aria-sort',sort?.index===column?(sort.dir===1?'ascending':'descending'):'none');h.innerHTML='<button type="button" class="sort-head" aria-label="เรียงตาม'+esc(label)+'">'+esc(label)+svgIcon('sort')+'</button>';h.querySelector('button').onclick=()=>{tableSorts.set('catalog:'+tab,{index:column,dir:sort?.index===column?-sort.dir:1});$('#catalog-search').dispatchEvent(new Event('input',{bubbles:true}));};}}
-  const range=table.closest('.card')?.querySelector('.table-foot > span');if(range&&/^แสดง /.test(range.textContent))range.remove();const owner=table.dataset.tableOwner;if(['archive','quality','projects','expired','pending'].includes(owner)){let i=0;for(const h of table.tHead.rows[0].cells){if(h.querySelector('input')||h.matches('.management-column,[data-table-action-header]')||!h.textContent.trim())continue;const column=i++,label=h.textContent,sort=tableSorts.get(owner);h.setAttribute('aria-sort',sort?.index===column?(sort.dir===1?'ascending':'descending'):'none');h.innerHTML='<button type="button" class="sort-head" aria-label="เรียงตาม'+esc(label)+'">'+esc(label)+svgIcon('sort')+'</button>';h.querySelector('button').onclick=()=>{tableSorts.set(owner,{index:column,dir:sort?.index===column?-sort.dir:1});archivePage=qualityPage=1;render();};}}const scroll=table.closest('.table-scroll');if(owner&&scroll&&!table.classList.contains('dash-v25-clean-table')){const bar=document.createElement('div');bar.className='table-density';bar.innerHTML='<label>แสดง <select aria-label="จำนวนแถวต่อหน้า" data-table-size="'+owner+'">'+[10,25,50,100].map(n=>'<option '+(tableSize(owner)===n?'selected':'')+'>'+n+'</option>').join('')+'</select> แถว</label>';scroll.before(bar);bar.querySelector('select').onchange=e=>{setTableSize(owner,e.target.value);page=1;archivePage=1;qualityPage=1;expiredPage=1;if(owner==='catalog')$('#catalog-search').dispatchEvent(new Event('input',{bubbles:true}));else render();};}
+  const range=table.closest('.card')?.querySelector('.table-foot > span');if(range&&/^แสดง /.test(range.textContent))range.remove();const owner=table.dataset.tableOwner;if(['archive','quality','projects','expired','pending'].includes(owner)){let i=0;for(const h of table.tHead.rows[0].cells){if(h.querySelector('input')||h.matches('.management-column,[data-table-action-header]')||!h.textContent.trim())continue;const column=i++,label=h.textContent,sort=tableSorts.get(owner);h.setAttribute('aria-sort',sort?.index===column?(sort.dir===1?'ascending':'descending'):'none');h.innerHTML='<button type="button" class="sort-head" aria-label="เรียงตาม'+esc(label)+'">'+esc(label)+svgIcon('sort')+'</button>';h.querySelector('button').onclick=()=>{tableSorts.set(owner,{index:column,dir:sort?.index===column?-sort.dir:1});archivePage=qualityPage=1;render();};}}const scroll=table.closest('.table-scroll');if(owner&&scroll&&!table.classList.contains('dash-v25-clean-table')){const bar=document.createElement('div');bar.className='table-density';bar.innerHTML='<label>แสดง <select aria-label="จำนวนแถวต่อหน้า" data-table-size="'+owner+'">'+[10,25,50,100].map(n=>'<option '+(tableSize(owner)===n?'selected':'')+'>'+n+'</option>').join('')+'</select> แถว</label>';scroll.before(bar);mountHighwayManagementToolbar(table,bar,owner);bar.querySelector('select').onchange=e=>{setTableSize(owner,e.target.value);page=1;archivePage=1;qualityPage=1;expiredPage=1;if(owner==='catalog')$('#catalog-search').dispatchEvent(new Event('input',{bubbles:true}));else render();};}
  }
  // One density/selection owner, right aligned, independent of page filtering.
  for(const table of $$('#app table[data-selection-key]')){
