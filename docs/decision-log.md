@@ -680,3 +680,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 
 ### 2026-12-13: Contracts table management placement
 - A single shared eye action lives in the centered management column, hidden until management mode. Keep one toolbar frame with rows on the left and columns before management on the right. Use the existing theme green for contract progress only. No access, export, or write-path changes.
+
+### 2026-12-14: Load contract registry presentation on demand
+- Keep the contract page, table and budget summary in its route module; the shell still owns scope, pagination, filters, events and persistence. Preserve direct navigation and precached offline access.
+- Reuse the weekly import pattern rather than changing the release pipeline or fetching new data. Roll back by reverting the route loader, source map and generated files together.

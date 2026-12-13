@@ -55,7 +55,7 @@ async function sourceBundles(write=false){await compileTailwind(write);
   +'export {'+bundleSymbolList(reportSymbols)+'};\n'
   +'configureReportOutput(() => ({ '+reportDependencies.join(', ')+' }));\n';
  const pageImports=Object.entries(parts)
-  .filter(([target])=>target.endsWith('-page.js')&&!['highway-page.js','weekly-page.js'].includes(target))
+  .filter(([target])=>target.endsWith('-page.js')&&!['highway-page.js','weekly-page.js','projects-page.js'].includes(target))
   .map(([target,code])=>{
    const pageSymbols=Array.from(code.matchAll(/^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+(\w+)/gm),m=>m[1]);
    if(!pageSymbols.length)throw Error('Missing exported factory in '+target);
