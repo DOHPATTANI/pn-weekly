@@ -648,3 +648,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-13: Canonical control sections in asset history
 - Match control-section code and canonical section name first; use the road code to disambiguate. Use the current registry label and retain original contract keys as read-only aliases. Do not merge ambiguous section codes, rename contract data, or modify Supabase.
 - Rollback: revert this history selector and read orchestration change; no data migration to undo.
+
+### 2026-12-13: Store right-of-way segment distance
+- Add an internal stored generated distance_km to the existing right-of-way table (end minus start in kilometres, to three decimals); no form, CSV, grants, or legacy fields change. The table rewrites under a bounded lock, so apply through the reviewed migration after a backup.
+- Rollback: through a follow-up migration, drop only distance_km; the original kilometre endpoints remain and the value can be regenerated. Check row count and values before and after release.
