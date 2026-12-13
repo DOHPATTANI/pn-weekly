@@ -464,7 +464,7 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  const rowEdit=activeTab==='row'&&Boolean(selectedSegment?.id)&&sections.some(s=>String(s.id)===startSection);
  const sectionChoices=sections.map(s=>{
   const r=routes.find(x=>String(x.id)===String(s.routeId??s.route_id));
-  return '<option value="'+esc(s.id)+'">ทล.'+esc(r?.routeCode??r?.route_code??'')+' ตอน '+esc(s.sectionCode??s.section_code)+' · '+esc(s.sectionName??s.section_name)+'</option>';
+  return '<option value="'+esc(s.id)+'">'+esc(formatControlSectionOption(s,r?.routeCode??r?.route_code))+'</option>';
  }).join('');
  modal(rowEdit?'แก้ไขบัญชีเขตทาง':'กรอกข้อมูลช่วงทาง',`<form id="pn-manual-form">
  <fieldset class="pn-manual-card"><legend>${rowEdit?'ตอนควบคุมและช่วง กม.':'เลือกช่วงทาง'}</legend><div class="${rowEdit?'pn-manual-single':'form-grid'}">
@@ -668,8 +668,8 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
   const control=form.elements.sectionId;
   control.replaceChildren(new Option(next.length?'เลือกตอนควบคุม':'เลือกทางหลวงก่อน',''));
   for(const s of next){
-   const start=s.kmStartLabel??formatKmPlusFromMetres(s.kmStartM??s.km_start_m),end=s.kmEndLabel??formatKmPlusFromMetres(s.kmEndM??s.km_end_m);
-   control.add(new Option(`${s.sectionCode??s.section_code} · ${s.sectionName??s.section_name??''} (${start}–${end})`,String(s.id)));
+   const route=routes.find(r=>String(r.id)===form.elements.routeId.value);
+   control.add(new Option(formatControlSectionOption(s,route?.routeCode??route?.route_code),String(s.id)));
   }
   control.disabled=!next.length;
  };

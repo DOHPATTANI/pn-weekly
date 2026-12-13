@@ -11,7 +11,7 @@ function advancedFilterOptions(){const records=registryVisibleRecords(),type=ope
  budget:unique(records.map(r=>r.budgetAccount||'ยังไม่ระบุ')).map(value=>({value,label:value})),
  workType:state.workTypes.filter(x=>!x.deletedAt&&records.some(r=>r.workTypeId===x.id)).map(x=>({value:x.id,label:x.name})),
  workCode:unique(records.filter(r=>!type||r.workTypeId===type).map(r=>r.workCode)).map(value=>({value,label:value})),
- route:unique(records.flatMap(r=>(r.segments||[]).filter(s=>s.routeNumber||s.controlSection).map(s=>[s.routeNumber||'',s.controlSection||''].join('\u001f')))).map(value=>{const [route,control]=value.split('\u001f');return{value,label:['ทล. '+route,control&&'ตอน '+control].filter(Boolean).join(' · ')};}),
+ route:unique(records.flatMap(r=>(r.segments||[]).filter(s=>s.routeNumber||s.controlSection).map(s=>[s.routeNumber||'',s.controlSection||''].join('\u001f')))).map(value=>{const [route,control]=value.split('\u001f');const context=selectAssetHighwayContext({routeNumber:route,controlSection:control},highwayState.registryData);return{value,label:formatControlSectionOption(context.matched?context.section:{routeNumber:route,controlSection:control})};}),
  contractor:unique(records.map(r=>r.contractorId||r.contractorName||r.contractorRaw)).map(value=>({value,label:state.contractors.find(c=>c.id===value)?.name||records.find(r=>(r.contractorId||r.contractorName||r.contractorRaw)===value)?.contractorName||value})),
  personnel:unique(records.flatMap(r=>personnelNames(state,r))).map(value=>({value,label:value}))
 };}
@@ -114,8 +114,9 @@ function bindSegmentEditor(){
   const routes=list.routes.filter(active);
   route.replaceChildren(new Option('เลือกสายทาง',''),...routes.map(x=>new Option('ทล.'+(x.routeCode??x.route_code)+' · '+(x.officialName??x.official_name??''),String(x.id))));
   route.value=routes.some(x=>String(x.id)===oldRoute)?oldRoute:'';
-  const choices=route.value?sectionsOf(list.sections,route.value):[];
-  section.replaceChildren(new Option('เลือกตอนควบคุม',''),...choices.map(x=>new Option((x.sectionCode??x.section_code)+' · '+(x.sectionName??x.section_name??''),String(x.id))));
+  const chosenRoute=routes.find(x=>String(x.id)===route.value);
+  const choices=chosenRoute?sectionsOf(list.sections,route.value):[];
+  section.replaceChildren(new Option('เลือกตอนควบคุม',''),...choices.map(x=>new Option(formatControlSectionOption(x,chosenRoute?.routeCode??chosenRoute?.route_code),String(x.id))));
   section.value=choices.some(x=>String(x.id)===cur.highwaySectionId)?cur.highwaySectionId:'';
   section.disabled=!route.value;
  };

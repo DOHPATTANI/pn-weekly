@@ -75,7 +75,7 @@ async function openPnPavementForm(segment=null){
  const routeIds=new Map(routes.filter(r=>r.is_active!==false&&r.isActive!==false).map(r=>[String(r.id),r]));
  const options=sections.filter(s=>s.is_active!==false&&s.isActive!==false&&routeIds.has(String(s.route_id??s.routeId))).map(s=>{
   const r=routeIds.get(String(s.route_id??s.routeId));
-  return `<option value="${esc(s.id)}">ทล. ${esc(r.route_code??r.routeCode??'')} ตอน ${esc(s.section_code??s.sectionCode??'')} · ${esc(s.section_name??s.sectionName??'')}</option>`;
+  return `<option value="${esc(s.id)}">${esc(formatControlSectionOption(s,r.route_code??r.routeCode))}</option>`;
  }).join('');
  const catalog=Array.isArray(highwayState.pavementSegments)?highwayState.pavementSegments:[];
  const choice=(name,label,key=name,max=80,current='')=>`<div class="field" data-pav-choice="${key}"><label><span>${esc(label)}</span><select aria-label="${esc(label)}" data-pav-select></select></label><input name="${name}" aria-label="${esc(label)} (ระบุเอง)" maxlength="${max}" value="${esc(current)}" data-pav-choice-value hidden></div>`;
