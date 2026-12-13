@@ -100,3 +100,14 @@
  #modal #pn-pavement-detail .pn-pav-detail-hero :is(.pn-pav-totals > div,.pill) {border-color:var(--pn-ui-line);}
  #modal #pn-pavement-detail .pn-pav-detail-hero :is(.sub,.pill) {color:var(--pn-ui-hint);}
 }
+
+/* Use the shared management disclosure for action-only operational tables. */
+.pn-standalone-table-controls{display:flex;justify-content:flex-end}
+table[data-standalone-management]:not(.standalone-management-open) .management-column{display:none!important}
+table[data-standalone-management] .management-column{text-align:center!important}
+table[data-standalone-management] .management-column :is(.actions,.row-actions){justify-content:center!important}
+@media(max-width:700px){
+ #modal table[data-standalone-management].standalone-management-open.mobile-records > tbody > tr > td.management-column{display:flex!important;justify-content:center}
+}
+#app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column{text-align:center!important}
+#app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column :is(.actions,.row-actions){justify-content:center!important}

@@ -22,6 +22,7 @@
     "src/pavement-roadnet-dialog.js",
     "src/compact-filter-layout.js",
     "src/offline-app-precache.js",
+    "src/table-management.js",
     "src/operations.js",
     "src/registry-dialogs.js"
   ],

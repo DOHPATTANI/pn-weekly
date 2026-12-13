@@ -652,3 +652,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-13: Pinned forms and right-of-way field groups
 - Keep the sticky navigation opaque and full-width within the dialog, distributing buttons across available space without shrinking tap targets. Give contract steps numbered headings and visible section borders.
 - Show right-of-way stations as kilometre-plus-metre, convert back to metres for preview/save, and treat blanks as no change. The UI no longer offers explicit clearing. No database schema changes.
+
+### 2026-12-13: Share table management behavior without joining separate table controls
+- Each table keeps its own Manage/Cancel; common alignment and action-only disclosure are centralized while existing bulk models and write handlers stay with each owner. The first slice covers the dialog editors and catalog, and preserves printed reference tables.
+- Roll back the source module and its callers together; no database change.
