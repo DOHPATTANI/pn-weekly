@@ -22,7 +22,8 @@ test.use({serviceWorkers:'block'});
 test('paid proof removes only verified work from active queue and keeps show-all, history totals, and repair',async({page}, info)=>{
  test.skip(info.project.name!=='mobile-390'&&info.project.name!=='desktop-reference');
  let gate=false,receipt:'stale'|'fresh'|'missing'='stale';let finishRefresh:()=>void=()=>{};let holdRefresh=false;
- const requests:string[]=[],disallowed:string[]=[];
+ let revision=7;const saves:Array<{id:string;revision:number;entry:{note:string;plan:number}}>=[];
+ const requests:number[]=[],disallowed:string[]=[];
  await page.route('**/*',async route=>{
   const q=route.request(),url=new URL(q.url());
   if(['127.0.0.1','localhost'].includes(url.hostname)){
@@ -38,16 +39,20 @@ test('paid proof removes only verified work from active queue and keeps show-all
   const query=q.postDataJSON()||{};
   if(rpc==='pn2_load_screen'){
    if(q.headers()['x-client-info']==='pn-weekly/paid-saved-v2'){
-    requests.push('saved-proof');
+    requests.push(revision);
     if(holdRefresh){holdRefresh=false;await new Promise<void>(resolve=>{finishRefresh=resolve;});}
     if(receipt==='missing')return route.fulfill({json:{}});
-    return route.fulfill({json:{paidCarryVerification:{reportId:current.id,funding:'DOH',year:2569,revision:receipt==='fresh'?7:6,ids:proofs}}});
+    return route.fulfill({json:{paidCarryVerification:{reportId:current.id,funding:'DOH',year:2569,revision:receipt==='fresh'?revision:revision-1,ids:proofs}}});
    }
    if(query.requested_report===previous.id)return route.fulfill({json:{...workspace,loadedScope:{...workspace.loadedScope,reportId:previous.id}}});
    return route.fulfill({json:workspace});
   }
   if(rpc==='pn2_load_report_detail')return route.fulfill({json:{revision:7,report:previous,previousEntries:{}}});
-  if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
+  if(rpc==='pn2_load_branding'||rpc==='pn2_record_activity')return route.fulfill({json:{}});
+  if(rpc==='pn2_save_entry'&&query.contract_id==='QA-UNPAID'&&query.expected_revision===revision){
+   saves.push({id:query.contract_id,revision,entry:query.entry});
+   return route.fulfill({json:{revision:++revision}});
+  }
   disallowed.push(rpc);
   return route.abort();
  });
@@ -100,13 +105,71 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await expect(table.locator('tr[data-id="QA-UNPAID"]')).toHaveCount(1);
  await expect(toggle).toBeHidden();
 
- // A proof refresh already in flight must not discard an unsaved edit made while waiting.
+ // A normal note keystroke restores fallback rows, preserves the edit and requests no proof until save.
  receipt='fresh';
  await page.locator('#report-select').selectOption(current.id);
  await expect(currentLabel).toBeVisible();
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  await expect(toggle).toBeVisible();
+ const editNote=row('QA-UNPAID').locator('[data-entry="note"]');
+ const baseNote=await editNote.inputValue(),localReads=requests.length;
+ await editNote.press('F2');
+ await editNote.evaluate((input:HTMLInputElement)=>input.setSelectionRange(2,2));
+ await page.keyboard.insertText('X');
+ await expect(row('QA-PAID-NOW')).toHaveCount(1);
+ await expect(editNote).toBeFocused();
+ expect(await editNote.evaluate((input:HTMLInputElement)=>input.selectionStart)).toBe(3);
+ await expect(editNote).toHaveValue(baseNote.slice(0,2)+'X'+baseNote.slice(2));
+ await expect(toggle).toBeHidden();
+ expect(requests.length).toBe(localReads);
+ expect(saves).toEqual([]);
+ // One character, followed immediately by blur, still saves once even though its old input was replaced.
+ await editNote.press('Tab');
+ await expect.poll(()=>saves.length).toBe(1);
+ expect(saves[0].entry.note).toBe(baseNote.slice(0,2)+'X'+baseNote.slice(2));
+ await expect(toggle).toBeVisible();
  await expect(row('QA-PAID-NOW')).toHaveCount(0);
+ expect(requests.filter(r=>r===8)).toHaveLength(1);
+
+ // Numeric editing keeps the native input node until blur (number inputs have no selection API).
+ await toggle.click();
+ await expect(row('QA-PAID-NOW')).toHaveCount(1);
+ const plan=row('QA-UNPAID').locator('[data-entry="plan"]');
+ await plan.press('F2');
+ const planNode=await plan.elementHandle();
+ const planReads=requests.length;
+ await page.keyboard.insertText('8');
+ await page.keyboard.insertText('8');
+ await expect(plan).toHaveValue('88');
+ expect(await planNode?.evaluate(node=>node===document.activeElement&&node.isConnected)).toBe(true);
+ expect(requests.length).toBe(planReads);
+ expect(saves).toHaveLength(1);
+ await plan.press('Tab');
+ await expect.poll(()=>saves.length).toBe(2);
+ expect(saves[1].entry.plan).toBe(88);
+ await expect(toggle).toBeVisible();
+ await expect(toggle).toHaveAttribute('aria-pressed','true');
+ await expect(row('QA-PAID-NOW')).toHaveCount(1);
+ expect(requests.filter(r=>r===9)).toHaveLength(1);
+ await toggle.click();
+ await expect(row('QA-PAID-NOW')).toHaveCount(0);
+
+ // Cancelling keeps the prior proof at the same revision and sends no mutation.
+ const cancelReads=requests.length;
+ await editNote.press('F2');
+ await editNote.evaluate((input:HTMLInputElement)=>input.setSelectionRange(0,0));
+ await page.keyboard.insertText('Q');
+ await expect(row('QA-PAID-NOW')).toHaveCount(1);
+ await expect(editNote).toBeFocused();
+ expect(await editNote.evaluate((input:HTMLInputElement)=>input.selectionStart)).toBe(1);
+ await editNote.press('Escape');
+ await expect(toggle).toBeVisible();
+ await expect(row('QA-PAID-NOW')).toHaveCount(0);
+ await expect(editNote).toHaveValue(saves[0].entry.note);
+ expect(saves).toHaveLength(2);
+ expect(requests.length).toBe(cancelReads);
+
+ // A proof refresh already in flight must not discard an unsaved edit made while waiting.
  const requestCount=requests.length;
  holdRefresh=true;receipt='missing';
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
@@ -119,5 +182,6 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await expect(note).toHaveValue('Synthetic pending draft');
  await expect(note).toBeFocused();
  await expect(toggle).toBeHidden();
+ expect(saves).toHaveLength(2);
  expect(disallowed).toEqual([]);
 });
