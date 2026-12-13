@@ -36,7 +36,7 @@ async function runtimeJsFiles(){
 async function sourceBundles(write=false){await compileTailwind(write);
  const manifest=JSON.parse(await fs.readFile(path.join(root,'src/manifest.json'),'utf8'));
  const parts=Object.fromEntries(await Promise.all(Object.entries(manifest).map(async ([target,files])=>
-  [target,(await Promise.all(files.map(file=>fs.readFile(path.join(root,file),'utf8')))).join('')]
+  [target,(await Promise.all(files.map(async file=>(await fs.readFile(path.join(root,file),'utf8')).replace(/\r\n/g,'\n')))).join('')]
  )));
  const symbols=Array.from(parts['roadnet.js'].matchAll(/^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+(\w+)/gm),m=>m[1]);
  if(!symbols.length||new Set([...symbols,...roadnetUiBindings]).size!==symbols.length+roadnetUiBindings.length)
@@ -701,6 +701,13 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css',...(await runtimeJsFiles()),'THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}} // Fingerprint the bytes that actually ship.
  const {createHash}=await import('node:crypto');
  const deployedApp=await fs.readFile(path.join(dist,'app.js'));
+ const installedDigests=JSON.parse(deployedApp.toString('utf8').match(/const PN_OFFLINE_DIGESTS=(\{[^\r\n]*\});/)?.[1]||'null');
+ const memberNames=(await runtimeJsFiles()).filter(name=>name!=='app.js').concat('styles.css').sort();
+ if(!installedDigests||JSON.stringify(Object.keys(installedDigests).sort())!==JSON.stringify(memberNames))throw Error('Offline build dependency manifest differs from published runtime files');
+ for(const name of memberNames){
+  const actual=createHash('sha256').update(await fs.readFile(path.join(dist,name))).digest('hex');
+  if(installedDigests[name]!==actual)throw Error('Offline build digest differs from published bytes: '+name);
+ }
  const appHash=createHash('sha256').update(deployedApp).digest('hex').slice(0,16);
  const stylesheetHash=createHash('sha256').update(await fs.readFile(path.join(dist,'styles.css'))).digest('hex').slice(0,16);
  const distIndex=path.join(dist,'index.html');

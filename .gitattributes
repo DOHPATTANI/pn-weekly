@@ -1,0 +1,22 @@
+# Asset content hashes are based on canonical LF source and deploy bytes.
+/src/*.js text eol=lf
+/src/*.css text eol=lf
+/index.html text eol=lf
+/404.html text eol=lf
+/manifest.webmanifest text eol=lf
+/app.js text eol=lf
+/styles.css text eol=lf
+/roadnet.js text eol=lf
+/highway-page.js text eol=lf
+/report-output.js text eol=lf
+/weekly-image-renderer.js text eol=lf
+/dashboard-page.js text eol=lf
+/weekly-page.js text eol=lf
+/projects-page.js text eol=lf
+/p301-page.js text eol=lf
+/asset-history-page.js text eol=lf
+/reports-page.js text eol=lf
+/catalog-page.js text eol=lf
+/audit-page.js text eol=lf
+/settings-page.js text eol=lf
+/quality-page.js text eol=lf
