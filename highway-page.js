@@ -886,7 +886,7 @@ export const createHighwayPage = getBindings => ctx => {
       ${PN_PAVEMENT_FORM_ENABLED&&!isSynthetic?'<button type="button" class="btn primary" data-hw-add-pavement-entry>เพิ่มรายการ</button>':''}
       <button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV (เพื่อดูข้อมูล)</button>
       ${`<button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
-      ${`<button type="button" class="btn primary" data-hw-go-import="pavement_xml">＋ นำเข้าผิวทาง</button>`}
+      <button type="button" class="btn primary" data-hw-import-csv>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="pavement_xml">นำเข้า XML/GML</button>
      </div>
     </div>
     <div class="table-scroll">

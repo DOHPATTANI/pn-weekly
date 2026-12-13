@@ -186,6 +186,15 @@ function splitCsvLine(line){
 }
 function toCamelKey(k){return k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());}
 function readSegVal(seg,k){return seg?(seg[k]??seg[toCamelKey(k)]??null):null;}
+async function planPnModernPavementCsv(payload, sec){
+ if(!cloudMode||!navigator.onLine||highwayState.isSyntheticFallback||typeof cloud.loadHighwaySegmentsCloud!=='function')
+  throw Error('เชื่อมต่อฐานข้อมูลบัญชีผิวทางก่อนนำเข้า CSV รูปแบบใหม่');
+ const data=await cloud.loadHighwaySegmentsCloud({kind:'pavement',sectionId:String(sec.id)});
+ if(data?.pavement_details_csv_v2!==true||!Array.isArray(data.segments))
+  throw Error('ฐานข้อมูลยังไม่รองรับ CSV บัญชีผิวทางรูปแบบใหม่ ยังไม่มีการเขียนข้อมูล');
+ const route=(highwayState.registryData?.routes??[]).find(r=>String(r.id)===String(sec.route_id??sec.routeId));
+ return planPavementExchangeCsv(payload.csv,sec,route,data.segments,payload.surveyYear);
+}
 async function pnPublicCsvRequest(action,payload){
  const sections=highwayState.registryData?.sections??[];
  if(action==='review'){
@@ -193,6 +202,14 @@ async function pnPublicCsvRequest(action,payload){
   if(payload?.kind==='csv'||(payload?.csv&&!payload?.action)){
    const sec=sections.find(s=>String(s.id)===String(payload.sectionId));
    if(!sec)throw Error('ไม่พบตอนควบคุมที่เลือก');
+   if(dataset==='pavement'&&isPavementExchangeCsv(payload.csv)){
+    const {rows,reviewRows}=await planPnModernPavementCsv(payload,sec);
+    if(reviewRows.some(row=>row.status==='conflict')||!rows.length)return {rows:reviewRows};
+    const reviewToken='OPEN-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+    pendingOpenLedgerReviews.set(reviewToken,{mode:'csv',kind:'pavement_xml',modernPavement:true,
+     fileName:payload.fileName||'import.csv',surveyYear:payload.surveyYear,sectionId:String(sec.id),csvRequest:{...payload},rows});
+    return {reviewToken,rows:reviewRows};
+   }
    const lines=String(payload.csv||'').replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
    if(lines.length<2)throw Error('ไฟล์ CSV ไม่มีแถวข้อมูล');
    const headers=splitCsvLine(lines[0]).map(h=>h.toLowerCase());
@@ -271,6 +288,15 @@ async function pnPublicCsvRequest(action,payload){
   const entry=pendingOpenLedgerReviews.get(payload?.reviewToken);
   if(!entry)throw Error('ไม่พบรายการตรวจข้อมูล กรุณากดตรวจข้อมูลใหม่อีกครั้ง');
   pendingOpenLedgerReviews.delete(payload.reviewToken);
+  if(entry.modernPavement){
+   const sec=sections.find(s=>String(s.id)===entry.sectionId);
+   if(!sec)throw Error('ไม่พบตอนควบคุมที่เลือก');
+   const latest=await planPnModernPavementCsv(entry.csvRequest,sec);
+   if(latest.reviewRows.some(row=>row.status==='conflict')||JSON.stringify(latest.rows)!==JSON.stringify(entry.rows))
+    throw Error('ข้อมูลเปลี่ยนหลังตรวจไฟล์ กรุณาตรวจใหม่ก่อนบันทึก');
+   if(typeof cloud.stageHighwayImportCloud!=='function'||typeof cloud.commitHighwayImportCloud!=='function')
+    throw Error('ไม่พบระบบบันทึกชุดนำเข้า');
+  }
   if(entry.mode==='remove'){
    if(cloudMode&&navigator.onLine&&!highwayState.isSyntheticFallback&&typeof cloud.toggleHighwayActiveCloud==='function'){
     await cloud.toggleHighwayActiveCloud(entry.dataset==='row'?'row':'pavement',entry.segmentId,false);
@@ -329,6 +355,13 @@ async function pnPublicCsvRequest(action,payload){
     const batchId=staged?.batch?.id||staged?.batch_id||staged?.id;
     if(!batchId)throw Error('ไม่สามารถสร้างชุดนำเข้าข้อมูลได้');
     const committed=await cloud.commitHighwayImportCloud(batchId);
+    if(entry.modernPavement){
+     const count=Number(committed?.committed),skipped=Number(committed?.skipped);
+     if(!Number.isInteger(count)||count<0||!Number.isInteger(skipped)||skipped<0)
+      throw Error('ตรวจสอบจำนวนรายการที่บันทึกไม่ได้ กรุณาโหลดทะเบียนใหม่ก่อนดำเนินการอีกครั้ง');
+     if(count===0)throw Error('ไม่มีรายการจาก CSV ที่บันทึกสำเร็จ กรุณาตรวจข้อมูลล่าสุด');
+     return {status:'saved',committed:count,skipped};
+    }
     if(committed&&Number(committed.committed||0)===0&&Number(committed.skipped||0)>0){
      const detail=typeof cloud.loadHighwayImportBatchCloud==='function'?await cloud.loadHighwayImportBatchCloud(batchId):null;
      const firstErr=detail?.rows?.find(r=>Array.isArray(r.errors)&&r.errors.length)?.errors?.[0];
@@ -336,6 +369,7 @@ async function pnPublicCsvRequest(action,payload){
     }
    }
   }else{
+   if(entry.modernPavement)throw Error('การนำเข้า CSV รูปแบบใหม่ต้องเชื่อมต่อฐานข้อมูล');
    const list=entry.dataset==='row'?(highwayState.rowSegments??=[]):(highwayState.pavementSegments??=[]);
    for(const r of rows){
     const n=r.normalized;
@@ -529,7 +563,6 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
    <label class="field">ชุดข้อมูล<select name="kind" ${activeKind?'disabled':''}><option value="pavement">บัญชีผิวทาง</option><option value="row" ${activeKind==='row'?'selected':''}>บัญชีเขตทาง</option></select></label>
    <label class="field">ทางหลวง<select name="routeId"><option value="">เลือกหมายเลขทางหลวง</option>${options}</select></label>
    <label class="field" data-csv-section>ตอนควบคุม<select name="sectionId" disabled><option value="">เลือกทางหลวงก่อน</option></select></label>
-   <label class="field" data-csv-year>ปีสำรวจ<input name="surveyYear" type="number" min="1900" max="2700" value="${esc(year)}"></label>
    ${rowEntry?`<label class="field">กม. เริ่มต้น<input name="kmStart" placeholder="70+000" required></label>
    <label class="field">กม. สิ้นสุด<input name="kmEnd" placeholder="70+100" required></label>
    <label class="field">ฝั่งทาง<select name="side"><option value="both">ทั้งสองฝั่ง</option><option value="left">ซ้าย</option><option value="right">ขวา</option></select></label>
@@ -551,7 +584,7 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
   const selected=sections.find(s=>String(s.id)===form.elements.sectionId.value);
   const route=routes.find(r=>String(r.id)===form.elements.routeId.value);
   if(!selected||!route||String(selected.routeId??selected.route_id)!==String(route.id))return '';
-  return `ปลายทาง: ทล.${route.routeCode??route.route_code} ตอน ${selected.sectionCode??selected.section_code} · ${selected.sectionName??selected.section_name??''} (${selected.kmStartLabel??formatKmPlusFromMetres(selected.kmStartM??selected.km_start_m)}–${selected.kmEndLabel??formatKmPlusFromMetres(selected.kmEndM??selected.km_end_m)})${form.elements.kind.value==='pavement'?' · ปีสำรวจ '+form.elements.surveyYear.value:''}`;
+  return `ปลายทาง: ทล.${route.routeCode??route.route_code} ตอน ${selected.sectionCode??selected.section_code} · ${selected.sectionName??selected.section_name??''} (${selected.kmStartLabel??formatKmPlusFromMetres(selected.kmStartM??selected.km_start_m)}–${selected.kmEndLabel??formatKmPlusFromMetres(selected.kmEndM??selected.km_end_m)})`;
  };
  const filterSections=()=>{
   const next=sections.filter(s=>String(s.routeId??s.route_id)===form.elements.routeId.value);
@@ -564,7 +597,6 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
   control.disabled=!next.length;
  };
  const toggle=()=>{
-  form.querySelector('[data-csv-year]').hidden=form.elements.kind.value!=='pavement';
   const scope=describeScope();
   form.querySelector('[data-csv-target]').textContent=scope;
   prepare.disabled=!scope||(rowEntry?(!form.elements.kmStart.value.trim()||!form.elements.kmEnd.value.trim()):!form.elements.file.files?.length);
@@ -611,7 +643,7 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
    }
    if(response.status!=='saved')throw Error('ยังไม่ได้บันทึก กรุณาตรวจใหม่อีกครั้ง');
    if(host instanceof HTMLDialogElement)host.close();
-   panel.replaceChildren();note.textContent='บันทึกลงทะเบียนแล้ว '+response.committed+' รายการ';
+   panel.replaceChildren();note.textContent='บันทึกลงทะเบียนแล้ว '+response.committed+' รายการ'+(response.skipped?' · ยังไม่บันทึก '+response.skipped+' รายการ':'');
    await loadHighwayRegistry({force:true,silent:true,renderAfter:rowEntry});
   },e=>{if(host instanceof HTMLDialogElement)host.close();note.textContent=e.message;});
  }
@@ -631,7 +663,7 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
    if(file.size>400000)throw Error('ไฟล์ใหญ่เกินไป กรุณาแบ่งเป็นไฟล์ย่อย');
    csv=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());fileName=file.name;
   }
-  show(await session.preview({kind,sectionId,surveyYear:els.surveyYear.value,fileName,csv}));
+  show(await session.preview({kind,sectionId,surveyYear:year||new Date().getFullYear()+543,fileName,csv}));
  },e=>{note.textContent=e.message;});
  toggle();
 }
@@ -2363,7 +2395,6 @@ function exportHighwaySegments(target){
   toast(`ส่งออกทะเบียนสายทาง.csv แล้ว (${count} ตอนควบคุม)`);
   return;
  }
- const visibleLedgerCsv=target==='pavement-csv'||target==='row-csv';
   let rows=[];
  let baseName='highway-segments';
  if(target.startsWith('pavement-')){
@@ -2412,6 +2443,7 @@ function bindHighways(){
   const match=(hwRowViewModel().filteredSegments??[]).find(row=>String(row.id)===button.dataset.hwRemoveRow);
   if(match)openPnRowArchiveDialog(match);
  });
+ const importPavementCsv=$('[data-hw-import-csv]');if(importPavementCsv)importPavementCsv.onclick=()=>openPnPublicCsvDialog();
  const addPavement=$('[data-hw-add-pavement-entry]');if(addPavement)addPavement.onclick=()=>void pnPavementDialogs().openPnPavementForm();
  const addRow=$('[data-hw-add-row-entry]');if(addRow)addRow.onclick=()=>openPnPublicCsvDialog({rowEntry:true});
  const mapTabs=new Set(['search','routes','sections','pavement','row']);
@@ -2642,6 +2674,7 @@ function bindHighways(){
   if(!file)return;
   try{
    const text=await file.text();
+   if(isPavementExchangeCsv(text))throw Error('ใช้ปุ่มนำเข้า CSV ในหน้าบัญชีผิวทางสำหรับไฟล์รูปแบบใหม่');
    const sha=await hwComputeSha256(text);
    const imp=highwayState.importState;
    imp.fileName=file.name;
