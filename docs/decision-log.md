@@ -628,3 +628,9 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - The three PN Weekly themes and light/dark selection are owned by the existing theme system. Operational tables, frames, dialog text and confirmation use `src/ui-surfaces.css` and semantic tokens; action glyphs and the native confirmation helper are shared in `src/master-data.js`. New operational screens must reuse these sources instead of defining local theme colors or reimplementing edit/delete/close.
 - Keep report print/export and map/status/chart data colors independent. Only shared form UI changes; a confirmation never writes before the user finishes it. Online archive corrections and permanent row removal retain their existing data contracts.
 - Rollback: revert the UI-only commit; no SQL, schema or real data changes.
+
+### 2026-12-13 — Pavement CSV: explicit partial import and verified saved receipt
+
+- A single invalid row must not make other verified changes unusable. Retain all conflict details, but permit a scoped partial import only after the operator explicitly opts in after preview. Skip both sides of duplicate identities, not merely the later row. Reject if the allowed rows or conflict set changed on recheck.
+- Reuse the existing staging/commit flow. No schema or profile changes; no write on preview and no success without a positive database receipt. After saving, return to the selected section and reload the table; a reload failure must not suggest repeating a successful write.
+- Alternative rejected: automatically ignore conflicts or accept the first duplicate. Rollback: revert the UI/source commit; verified existing ledger records remain intact.

@@ -32,3 +32,16 @@
  .pn-action-confirmation .dialog-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
  .pn-action-confirmation :is(.dialog-actions .btn,.dialog-head .pn-icon-action) { min-height:44px; min-width:44px; }
 }
+
+/* CSV confirmation stays outside the independently scrollable comparison. */
+#pn-csv-form :is(.pn-csv-form-actions,.pn-csv-confirm-actions){display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+#pn-csv-form .pn-csv-review-scroll{max-block-size:min(34dvh,340px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--pn-ui-line);border-radius:8px;}
+#pn-csv-form .pn-csv-review-scroll table{min-inline-size:450px;}
+#pn-csv-form .pn-csv-review-scroll th{position:sticky;inset-block-start:0;background:var(--pn-ui-elevated);z-index:1;text-align:start;}
+#pn-csv-form .pn-csv-review-scroll td{white-space:normal;overflow-wrap:anywhere;}
+#pn-csv-form :is(.pn-csv-form-actions,.pn-csv-confirm-actions)>button{min-block-size:44px;}
+
+/* Center ordinary column headers on screen, without altering data-cell or print alignment. */
+@media screen {
+ #pn-csv-form .pn-csv-review-scroll > table > thead > tr > th{text-align:center;}
+}
