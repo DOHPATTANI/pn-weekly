@@ -3377,6 +3377,34 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  :is(#app,#modal) button.btn.pn-icon-action[data-pn-icon-action] { inline-size:44px; block-size:44px; min-inline-size:44px; min-block-size:44px; }
 }
 
+/* Present the icon and label as one centered action, not two independently stretched items. */
+:is(#app,#modal) button.btn:is(.pn-management-action,.pn-catalog-action):has(>svg):not(:where(
+ [role="menu"] *, .command-menu-panel *, .dashboard-export-menu *, .file-menu-panel *
+)) {
+ display:inline-flex; align-items:center; justify-content:center; column-gap:8px; text-align:center;
+}
+:is(#app,#modal) button.btn:is(.pn-management-action,.pn-catalog-action):has(>svg):not(:where(
+ [role="menu"] *, .command-menu-panel *, .dashboard-export-menu *, .file-menu-panel *
+)) > svg {
+ flex:none; margin-inline:0;
+}
+:is(#app,#modal) button.btn:is(.pn-management-action,.pn-catalog-action):has(>svg):not(:where(
+ [role="menu"] *, .command-menu-panel *, .dashboard-export-menu *, .file-menu-panel *
+)) > span {
+ flex:0 1 auto; min-inline-size:0;
+}
+@media(max-width:640px),(pointer:coarse) {
+ :is(#app,#modal) button.btn:is(.pn-management-action,.pn-catalog-action):has(>svg) { min-block-size:44px; }
+}
+@media(max-width:640px) {
+ #app.highways-ui .archive-table .btn.pn-management-action[data-open-report] {
+  padding-inline:8px; font-size:.875rem!important;
+ }
+}
+@media(min-width:641px) {
+ #app.highways-ui[data-screen="projects"] .btn.pn-management-action[data-registry-view] { padding-inline:6px; }
+}
+
 /* Pavement summary shares one semantic row and one detail action on every screen. */
 #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-heading{white-space:normal}
 #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
