@@ -8,6 +8,12 @@ Dashboard layouts are UI-only presets in `DASHBOARD_LAYOUT_PRESETS`: `operationa
 
 Checks: npm test, node --test tests/dashboard-contract.mjs, npm run qa, npm run qa:audit, node tools.mjs verify-schema, npm run build.
 
+### Weekly screen revalidation
+
+`src/weekly-revalidation.js` owns conditional reads and the `pn-weekly-raw-screen-v1` IndexedDB snapshot store. `src/operations.js` opts in only for the online default weekly scope with no pending workspace edits, and `src/cloud-client.js` sends the versioned marker to `pn2_load_screen`. The release shell enables this in both `index.html` and `404.html`. The first or changed read returns the full screen; a matching scope, revision and validator lets a later unchanged load reuse its verified snapshot. The ordinary loader remains the fallback; offline workspace storage and write semantics do not change.
+
+Focused checks: `node --test tests/weekly-revalidation.test.mjs tests/paid-carry.review.test.mjs` and `node tests/weekly-revalidation.browser.mjs`. The paid queue is a separate capability: `tests/visual/weekly-paid-saved-queue.spec.ts` and `tests/weekly-manual-paid-edit.browser.mjs`.
+
 ### Local test runtime
 
 Browser checks share `tools/test-runtime.mjs`: an explicit `PN_CHROMIUM` executable takes priority, an installed Playwright browser keeps the pinned CI browser build, and otherwise a locally installed Chromium/Chrome is selected. The installed Playwright executable is selected explicitly so a missing separate headless-shell package does not prevent a full-browser installation from running. Missing browsers produce setup guidance without downloading anything or skipping tests. `npm run test:runtime` checks browser selection independently. Project npm cache is stored under ignored `work/npm-cache` so installation does not depend on a writable home-directory cache.

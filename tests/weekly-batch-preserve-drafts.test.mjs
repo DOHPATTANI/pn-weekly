@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { applyOpenWeeklyEntryPatch } from '../app.js';
+import { isValidISODate, needsArchivePaymentDateRepair, openWeeklyLifecycle } from '../src/data-rules.js';
 const source=await fs.readFile(new URL('../src/operations.js',import.meta.url),'utf8');
 const body=source.slice(source.indexOf('function persistOpenWeeklyEntry('),source.indexOf('async function submitWeeklyEdit('));
+const inlineGuard=source.slice(source.indexOf('function weeklyInlinePaidLocked('),source.indexOf('function bindPaidEditButtons('));
 function make(mode){
  const r={id:'R',locked:false,end:'2026-12-11',entries:mode==='missing'?{}:{P:{note:'เดิม',actual:0,weekly:0,plan:0,payment:'รอส่งมอบงาน'}}};
  const state={reports:[r]},editDrafts=new Map([['R|P|note',{id:'P',k:'note',value:'ค่าทดสอบ'}]]);
  const messages=[];let queued=0;
- const ctx=vm.createContext({selected:'R',view:'weekly',state,editDrafts,previousEntry:()=>null,applyOpenWeeklyEntryPatch,applyWeeklyAutoRules(){},validateDates(){},validateEntry(){},syncContractDates(){},persistEdits(){},render(){},restoreEdits(){},updateSaveStatus(){},toast:t=>messages.push(t),mutate:async(_,fn)=>{if(mode==='denied')throw Error('permission denied');const next=structuredClone(state);fn(next);state.reports=next.reports;if(mode==='offline'){queued++;messages.push('รอส่งฐานข้อมูล');}else messages.push('บันทึกเรียบร้อย');}});
- vm.runInContext(body,ctx);
+ const ctx=vm.createContext({selected:'R',view:'weekly',state,editDrafts,previousEntry:()=>null,applyOpenWeeklyEntryPatch,isValidISODate,needsArchivePaymentDateRepair,openWeeklyLifecycle,applyWeeklyAutoRules(){},validateDates(){},validateEntry(){},syncContractDates(){},persistEdits(){},render(){},restoreEdits(){},updateSaveStatus(){},toast:t=>messages.push(t),mutate:async(_,fn)=>{if(mode==='denied')throw Error('permission denied');const next=structuredClone(state);fn(next);state.reports=next.reports;if(mode==='offline'){queued++;messages.push('รอส่งฐานข้อมูล');}else messages.push('บันทึกเรียบร้อย');}});
+ vm.runInContext(inlineGuard+body,ctx);
  return {run:()=>ctx.saveAllWeeklyDrafts('R'),state,editDrafts,messages,queue:()=>queued};
 }
 test('missing report row retains draft without a success receipt',async()=>{
