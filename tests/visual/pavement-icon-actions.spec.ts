@@ -47,7 +47,7 @@ for(const mode of ['light','dark'])test('pavement action icons stay centered and
  if(await table.isVisible())await table.click();
  const actions=page.locator('[data-hw-select-pavement="qa-pavement"] .hw-pav-actions');
  await expect(actions.locator('[data-pn-icon-action]')).toHaveCount(4);
- const min=info.project.name==='desktop-reference'?36:44;
+ const min=await page.evaluate(()=>matchMedia('(max-width:640px),(pointer:coarse)').matches?44:36);
  const stats=await Promise.all(['map','detail','edit','delete'].map(action=>inspectAction(actions.locator('[data-pn-icon-action="'+action+'"]'),min)));
  expect(new Set(stats.map(x=>x.bg)).size).toBe(4);
  expect(stats[3]).toMatchObject({bg:'rgb(215, 25, 32)',fg:'rgb(255, 255, 255)'});
