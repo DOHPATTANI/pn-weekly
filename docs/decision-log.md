@@ -751,3 +751,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14 — Seal the common sticky rail against the dialog header
 - Decision: keep existing top breathing room inside the contract and pavement forms, not as uncovered scrollport space. This independently fixes the 14px content leak without adding or changing contract draft functionality.
 - Validation: focused synthetic 523px contract edit and 538px pavement add, both modes and Chromium/WebKit; no production writes. This release split avoids waiting for the independent contract child workflow review. Revert this CSS-only patch to roll back.
+
+### 2026-12-14 — Keep shared table borders and commands aligned
+- Decision: match the width of a table's scroll frame to its shared density toolbar, not the intrinsic width of a wide table. Stop reserving an empty scrollbar gutter only on eligible table wrappers while preserving horizontal scrolling and the existing dashboard/Weekly-specific layout where intentional.
+- Keep row count at the start and Manage at the end; retain search and current table capabilities. Regression samples actual pavement/ROW/control sections, contractors, and a dialog in both Chromium and WebKit. No business logic or access change; revert just this PR to undo the layout.
