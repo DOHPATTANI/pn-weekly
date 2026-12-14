@@ -1,0 +1,43 @@
+name: Live contract draft isolated database proof
+on:
+  push:
+    branches: [test/live-contract-extension-reference-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_ENGINE: ${{ matrix.engine }}
+      PN262_LIVE_HASH_APPROVED: d19ec76602119764b273a21ddde3c03b79eeebbf
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Wait for exact live JavaScript and CSS before opening
+        run: |
+          for i in $(seq 1 115); do
+            curl -fsSL 'https://dohpattani.github.io/pn-weekly/app.js' -o /tmp/live-app.js
+            curl -fsSL 'https://dohpattani.github.io/pn-weekly/styles.css' -o /tmp/live-style.css
+            if [ "$(git hash-object /tmp/live-app.js)" = 'd19ec76602119764b273a21ddde3c03b79eeebbf' ] && [ "$(git hash-object /tmp/live-style.css)" = '90cc9869a226ccdd845ee1061a90153e13acaea6' ]; then exit 0; fi
+            sleep 6
+          done
+          exit 1
+      - name: Open actual Pages with disposable database only
+        run: |
+          cat > playwright.contract-live.config.ts <<'EOF'
+          import {defineConfig} from '@playwright/test';
+          const browserName=process.env.PN_ENGINE==='webkit'?'webkit':'chromium';
+          export default defineConfig({testDir:'tests/visual',timeout:130000,use:{browserName,locale:'th-TH',timezoneId:'Asia/Bangkok',viewport:browserName==='webkit'?{width:390,height:844}:{width:1440,height:900},hasTouch:browserName==='webkit',isMobile:browserName==='webkit'}});
+          EOF
+          npm exec -- playwright test tests/visual/contract-child-live-db.qa.spec.ts --config=playwright.contract-live.config.ts --workers=1 --retries=0 --reporter=line
