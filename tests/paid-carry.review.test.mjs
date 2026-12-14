@@ -9,8 +9,8 @@ const valid={actual:100,plan:100,weekly:0,deliveryDate:'2026-10-01',acceptanceDa
 const report={id:'R',end:'2026-10-12',entries:{p:valid},locked:false};
 const proof={paidCarryVerification:{...scope,ids:['p']}};
 test('valid proof matches strict revision, report, year, funding and local candidate',()=>{assert(weeklyPaidCarryCandidate(valid));assert.deepEqual([...weeklyVerifiedPaidCarryIds(proof,scope,report)],['p']);for(const patch of [{}, {paidCarryVerification:{...proof.paidCarryVerification,revision:8}}, {paidCarryVerification:{...proof.paidCarryVerification,funding:'PROVINCE'}}, {paidCarryVerification:{...proof.paidCarryVerification,ids:['p','p']}}, {paidCarryVerification:{...proof.paidCarryVerification,ids:['x']}}])assert.equal(weeklyVerifiedPaidCarryIds(patch,scope,report).size,0);assert.equal(weeklyVerifiedPaidCarryIds(proof,scope,{...report,locked:true}).size,0);});
-test('archive proof changes confirmation validation only; incomplete paid rows still block',()=>{const s={projects:[{id:'p',contract:'QA'}],reports:[report],settings:{}};const prev={p:{actual:100}};assert.equal(weeklyArchiveIssues(s,report,prev).some(i=>i.kind==='confirmation'),true);assert.deepEqual(weeklyArchiveIssues(s,report,prev,new Set(['p'])),[]);const saved=archivedWeeklyReport(s,'R',prev,new Set(['p']));assert.equal(saved.entries.p.confirmed,false);const incomplete={...report,entries:{p:{...valid,paymentDate:''}}};const issues=weeklyArchiveIssues(s,incomplete,prev,new Set(['p']));assert(issues.some(i=>i.kind==='dates'));assert(issues.some(i=>i.kind==='confirmation'));});
-test('wrong dates, out-of-period paid, and no receipt remain pending; saved current-week completion may qualify',()=>{
+test('paid rows never need repeat confirmation; incomplete paid rows still fail data checks',()=>{const s={projects:[{id:'p',contract:'QA'}],reports:[report],settings:{}};const prev={p:{actual:100}};assert.deepEqual(weeklyArchiveIssues(s,report,prev),[]);assert.deepEqual(weeklyArchiveIssues(s,report,prev,new Set(['p'])),[]);const saved=archivedWeeklyReport(s,'R',prev,new Set(['p']));assert.equal(saved.entries.p.confirmed,false);const incomplete={...report,entries:{p:{...valid,paymentDate:''}}};const issues=weeklyArchiveIssues(s,incomplete,prev,new Set(['p']));assert(issues.some(i=>i.kind==='dates'));assert(issues.every(i=>i.kind!=='confirmation'));});
+test('receipt remains strict for queue visibility; repeat confirmation is independent',()=>{
  const groups={
   carry:valid,
   newPaid:{...valid,weekly:25},
@@ -32,9 +32,9 @@ test('wrong dates, out-of-period paid, and no receipt remain pending; saved curr
   assert.equal(weeklyVerifiedPaidCarryIds({paidCarryVerification:{...scope,ids:[id]}},scope,active).size,0,id);
  }
  const issues=weeklyArchiveIssues(s,active,previous,ids);
- assert.deepEqual(issues.filter(i=>i.kind==='confirmation').map(i=>i.projectId),['newPaid','future','badOrder','impossible','missing','editedWithoutProof']);
+ assert.deepEqual(issues.filter(i=>i.kind==='confirmation').map(i=>i.projectId),[]);
  assert.deepEqual(issues.filter(i=>i.kind==='dates').map(i=>i.projectId),['badOrder','impossible','missing']);
- assert.throws(()=>archivedWeeklyReport(s,'R',previous,ids),/newPaid/);
+ assert.throws(()=>archivedWeeklyReport(s,'R',previous,ids),/missing/);
  assert.equal(active.entries.carry.confirmed,false);
  const verified=weeklyVerifiedPaidCarryIds({paidCarryVerification:{...scope,ids:['carry','newPaid','alreadyConfirmed']}},scope,active);
  const rows=Object.keys(groups).map(id=>({p:{id},e:groups[id]}));
