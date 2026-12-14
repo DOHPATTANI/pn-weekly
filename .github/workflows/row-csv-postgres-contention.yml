@@ -7,6 +7,8 @@ on:
       - 'tests/row-csv-postgres-contention.mjs'
       - 'tests/pglite-supabase-fixture.mjs'
       - 'tests/fixtures/row-csv-atomic-prototype.sql'
+      - 'tests/fixtures/row-active-exclusion.review.sql'
+      - 'tests/fixtures/row-legacy-exclusion.mjs'
       - 'supabase/migrations/**'
 
 permissions:

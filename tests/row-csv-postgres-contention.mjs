@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { installPGliteSupabaseFixture } from './pglite-supabase-fixture.mjs';
+import {verifyLegacyRowExclusion} from './fixtures/row-legacy-exclusion.mjs';
 
 const migrationNames = [
   '20261208112158_highway_registry.sql',
@@ -67,7 +68,8 @@ async function setup(exec) {
 
 if (process.argv[2] === '--pglite-fixture') {
   const { PGlite } = await import('@electric-sql/pglite');
-  const db = new PGlite();
+  const {btree_gist}=await import('@electric-sql/pglite/contrib/btree_gist');
+  const db = new PGlite({extensions:{btree_gist}});
   try {
     await setup((sql) => db.exec(sql));
     assert.deepEqual((await db.query(snapshot)).rows[0].snapshot, expected(original, 3, 0));
@@ -87,6 +89,11 @@ if (process.argv[2] === '--pglite-fixture') {
     await assert.rejects(db.exec(different), mismatch);
     assert.deepEqual((await db.query(receipt(fresh))).rows[0].receipt, { selected: [1,2], remaps: [], result: initial.result });
     assert.deepEqual((await db.query(snapshot)).rows[0].snapshot, { ...expected(winner, 4, 1), rows: 3, audit: 3 });
+    await verifyLegacyRowExclusion({scalar:async sql=>{
+      const result=await db.exec(sql);
+      const value=Object.values(result.at(-1)?.rows[0]??{})[0];
+      return typeof value==='object'?JSON.stringify(value):typeof value==='boolean'?(value?'t':'f'):String(value??'');
+    },reject:sql=>assert.rejects(db.exec(sql),e=>e.code==='23P01'&&e.constraint==='doh_highway_row_active_interval_excl')});
     console.log('PGlite fixture SQL and rollback passed (sequential only; no contention claim)');
   } finally {
     await db.close();
@@ -207,4 +214,30 @@ if (process.argv[2] === '--pglite-fixture') {
     replay?.child.stdin.end();
     await Promise.allSettled([first.done, replay?.done]);
   }
+  const sqlstate=/23P01.*doh_highway_row_active_interval_excl/s;
+  const reject=async sql=>{
+    const s=session();s.child.stdin.end("\\set VERBOSITY verbose\n"+sql+";\n");
+    const result=await s.done;
+    assert.equal(result.code,3,result.stderr);assert.match(result.stderr,sqlstate);
+  };
+  const race=async (winnerSql,waiterSql,rollback=false)=>{
+    const holder=session();let wait;
+    try{
+      holder.child.stdin.write("set application_name='pn_row_excl_a'; begin;\n"+winnerSql+";\n");
+      const pid=await poll(async()=>Number(await scalar("select pid from pg_stat_activity where application_name='pn_row_excl_a' and state='idle in transaction';")),'ROW holder not ready');
+      wait=session();wait.child.stdin.end("\\set VERBOSITY verbose\nset application_name='pn_row_excl_b';set statement_timeout='12s';\n"+waiterSql+";\n");
+      const pidB=await poll(async()=>Number(await scalar("select pid from pg_stat_activity where application_name='pn_row_excl_b' and "+pid+"=any(pg_blocking_pids(pid));")),'ROW contender did not block on actual holder');
+      assert.notEqual(pid,pidB);
+      holder.child.stdin.end(rollback?'rollback;\n':'commit;\n');
+      const first=await holder.done,second=await wait.done;
+      assert.equal(first.code,0,first.stderr);
+      assert.equal(second.code,rollback?0:3,second.stderr);
+      if(!rollback)assert.match(second.stderr,sqlstate);
+    }finally{
+      holder.child.stdin.end();wait?.child.stdin.end();
+      await Promise.allSettled([holder.done,wait?.done]);
+    }
+  };
+  await verifyLegacyRowExclusion({scalar,reject,race});
+  console.log('PG17 same-workspace legacy RPC contention and ROW exclusion passed');
 }
