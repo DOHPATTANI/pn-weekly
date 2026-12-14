@@ -12,20 +12,25 @@ const seed=applyWorkCodeCatalog(normalizeState({version:1,revision:7,years:[2569
 const workspace={...seed,loadedScope:{reportId:current.id,funding:'DOH',year:2569,previousEntries}};
 test.use({serviceWorkers:'block'});
 
-for(const enabled of [false,true])test('weekly projection flag '+enabled+' and canonical edit handoff',async({page})=>{
+for(const scenario of ['default','exact','stale','locked','dirty','unsupported'])test('weekly projection '+scenario+' and canonical edit handoff',async({page})=>{
  const trace:string[]=[],writes:string[]=[];
+ const enabled=scenario!=='default';
+ const projection={version:'weekly-scope-v2',status:scenario==='unsupported'?'use-existing-loader':'ready',revision:scenario==='stale'?8:7,report:{id:current.id,fiscal_year:2569,funding_source:'DOH',locked:scenario==='locked'},rows:[{id:ids[42],project:projects[42],entry:current.entries[ids[42]]}]};
+ if(scenario==='dirty')await page.addInitScript(()=>localStorage.setItem('pn-weekly-pending-edits',JSON.stringify([['qa',{reportId:'other',id:'x',key:'qa'}]])));
+ const sizes={legacy:Buffer.byteLength(JSON.stringify(workspace)),projection:Buffer.byteLength(JSON.stringify(projection))};
  await page.route('**/*',route=>{
   const url=new URL(route.request().url()),rpc=url.pathname.split('/').at(-1)??'';
   if(['localhost','127.0.0.1'].includes(url.hostname))return route.continue();
   if(['pn2_load_screen','pn2_load_scope','pn2_revalidate_scope'].includes(rpc)){trace.push('legacy');return route.fulfill({json:workspace});}
   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
-  if(rpc==='pn2_load_weekly_scope_v2'){trace.push('projection');return route.fulfill({json:{version:'weekly-scope-v2',status:'ready',revision:7,report:{id:current.id,fiscal_year:2569,funding_source:'DOH',locked:false},rows:[{id:ids[42],project:projects[42],entry:current.entries[ids[42]]}]}});}
+  if(rpc==='pn2_load_weekly_scope_v2'){trace.push('projection');return route.fulfill({json:projection});}
   if(rpc==='pn2_load_workspace'){trace.push('full');return route.fulfill({json:seed});}
   if(/save|amend|patch|delete|commit/.test(rpc))writes.push(rpc);
   return route.abort();
  });
  await page.goto('/weekly'+(enabled?'?weekly-scope-preview=1&preview-report=QA-CURRENT&preview-funding=DOH&preview-year=2569&preview-revision=7':''));
- if(!enabled){await expect(page.locator('#report-select')).toHaveValue(current.id);expect(trace).toContain('legacy');expect(trace).not.toContain('projection');expect(trace).not.toContain('full');return;}
+ if(scenario!=='exact'){await expect(page.locator('#report-select')).toHaveValue(current.id);expect(trace).toContain('legacy');expect(trace).not.toContain('full');if(['default','dirty'].includes(scenario))expect(trace).not.toContain('projection');else expect(trace[0]).toBe('projection');return;}
+ expect(sizes.projection).toBeLessThan(sizes.legacy);console.log('Synthetic uncompressed JSON bytes',sizes);
  const view=page.getByRole('region',{name:'รายสัปดาห์แบบอ่านอย่างเดียว'});
  await expect(view).toBeVisible();
  expect(trace).toEqual(['projection']);
