@@ -42,15 +42,24 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   return intercepted.fulfill({status:403,json:{message:'Only fixture reads are allowed'}});
  });
  await page.goto('/highways');
- for(const [kind,add] of [['routes','add-route'],['sections','add-section']]){
+ await expect(page.locator('[data-hw-tab="import"]')).toHaveCount(0);
+ for(const [kind,add] of [['search',null],['routes','add-route'],['sections','add-section']]){
   await page.locator('[data-hw-tab="'+kind+'"]').click();
   const bar=page.locator('.hw-ledger-csv-toolbar');
-  await expect(bar.locator('[data-hw-go-import="registry_bundle"]')).toHaveText('นำเข้า CSV');
+  const importMenu=bar.locator('summary').filter({hasText:/^นำเข้า$/});
+  const csv=bar.locator('[data-hw-go-import="registry_bundle"]').first();
+  await expect(csv).toBeHidden();
+  await importMenu.click();
+  await expect(csv).toHaveText('นำเข้า CSV');
   await expect(bar.locator('[data-hw-export="registry-csv"]')).toBeEnabled();
-  await expect(page.locator('[data-hw-action="'+add+'"]')).toHaveCount(1);
-  await expect(bar.locator('[data-hw-action="'+add+'"]')).toBeVisible();
-  await bar.locator('[data-hw-go-import="registry_bundle"]').click();
-  await expect(page.locator('[data-hw-tab="import"]')).toHaveAttribute('aria-selected','true');
+  if(add){await expect(page.locator('[data-hw-action="'+add+'"]')).toHaveCount(1);await expect(bar.locator('[data-hw-action="'+add+'"]')).toBeVisible();}
+  await csv.click();
+  const review=page.locator('[data-hw-import-dialog][open]');
+  await expect(review).toBeVisible();
+  await expect(page.locator('[data-hw-tab='+kind+']')).toHaveAttribute('aria-selected','true');
+  await review.locator('[data-hw-close-import-dialog]').click();
+  await expect(review).toBeHidden();
+  await expect(importMenu).toBeFocused();
  }
  for (const [kind,name] of [['pavement','บัญชีผิวทาง.csv'],['row','เขตทาง.csv']]) {
   await page.locator('[data-hw-tab="'+kind+'"]').click();
@@ -58,6 +67,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   const importBtn=bar.locator(kind==='pavement'?'[data-hw-import-csv]':'[data-hw-go-import="row_csv"]');
   await expect(importBtn).toHaveText('นำเข้า CSV');
   await expect(bar.locator(kind==='pavement'?'[data-hw-add-pavement-entry]':'[data-hw-add-row-entry]')).toBeVisible();
+  await bar.locator('summary').filter({hasText:/^ส่งออก$/}).click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
   await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();
@@ -95,11 +105,14 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
  expect(unexpected).toEqual([]);
 });
 
+test.use({serviceWorkers:'block'});
+
 test('modern pavement CSV requires server support and preview before any staging', async ({page}) => {
  page.setDefaultTimeout(7000);
  let v2=false, stages=0, commits=0, normalized;
+ const scopedCapabilities:boolean[]=[];
  const old={...record,survey_year:2557,surface_type:'Preserve',width_m:7,updated_at:'2026-01-01T00:00:00+00:00'};
- await page.route('**/*',async intercepted=>{
+ await page.context().route('**/*',async intercepted=>{
   const url=new URL(intercepted.request().url());
   if(['127.0.0.1','localhost'].includes(url.hostname))return intercepted.continue();
   if(!url.hostname.endsWith('.supabase.co'))return intercepted.abort();
@@ -120,6 +133,7 @@ test('modern pavement CSV requires server support and preview before any staging
  });
  await page.goto('/highways');
  await page.locator('[data-hw-tab="pavement"]').click();
+ await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า$/}).click();
  await page.locator('[data-hw-import-csv]').click();
  const form=page.locator('#pn-csv-form');
  await form.locator('select[name=routeId]').selectOption(route.id);
@@ -148,4 +162,52 @@ test('modern pavement CSV requires server support and preview before any staging
  expect(normalized).toMatchObject({pavement_expected_id:record.id,pavement_expected_updated_at:old.updated_at,
   survey_year:2557,surface_type:'Preserve',width_m:7,
   pavement_details_v2:{lanes_left:1,province_name:'ปัตตานี',lane_details:[{lane:'L1',surface_type:'AC',shoulder_type:'Conc'}]}});
+});
+
+test('five highway tabs use separate dataset file menus and no standalone import review tab',async({page})=>{
+ const unexpected:string[]=[];
+ await page.context().route('**/*',intercepted=>{
+  const url=new URL(intercepted.request().url());
+  if(['127.0.0.1','localhost'].includes(url.hostname))return intercepted.continue();
+  if(!url.hostname.endsWith('.supabase.co'))return intercepted.abort();
+  const name=url.pathname.split('/').at(-1);
+  if(name==='pn2_load_screen')return intercepted.fulfill({json:workspace});
+  if(name==='pn2_highway_list_registry')return intercepted.fulfill({json:{routes:[route],sections:[section],audit:[]}});
+  if(name==='pn2_highway_list_segments'){const req=intercepted.request().postDataJSON();return intercepted.fulfill({json:{segments:ledgers[req.requested_kind]??[]}});}
+  if(name==='pn2_highway_list_import_batch')return intercepted.fulfill({json:{batches:[]}});
+  unexpected.push(name??'unknown');return intercepted.abort();
+ });
+ await page.goto('/highways');
+ await expect(page.locator('[data-hw-tab]')).toHaveCount(5);
+ await expect(page.locator('[data-hw-tab="import"]')).toHaveCount(0);
+ for(const tab of ['search','routes','sections','pavement','row']){
+  await page.locator('[data-hw-tab="'+tab+'"]').click();
+  const table=page.locator('[data-hw-mobile-pane=table]');
+  if(await table.isVisible())await table.click();
+  const groups=page.locator('.hw-transfer-menu:visible');
+  await expect(groups).toHaveCount(2);
+  const input=groups.filter({has:page.locator('summary').filter({hasText:/^นำเข้า$/})});
+  const output=groups.filter({has:page.locator('summary').filter({hasText:/^ส่งออก$/})});
+  const use=input.locator('summary');
+  const csv=input.getByRole('button',{name:'นำเข้า CSV',exact:true});
+  await expect(csv).toBeHidden();
+  await use.click();
+  await expect(csv).toBeVisible();
+  if((page.viewportSize()?.width??0)<=640)expect((await csv.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  if(tab==='row'){
+   await csv.click();
+   const dialog=page.locator('[data-hw-import-dialog]');
+   await expect(dialog).toBeVisible();
+   await page.keyboard.press('Escape');
+   await expect(dialog).toBeHidden();
+   await expect(use).toBeFocused();
+  }else{
+   await use.press('Escape');await expect(csv).toBeHidden();
+   await expect(use).toBeFocused();
+  }
+  await output.locator('summary').click();
+  await expect(output.getByRole('button',{name:/^ส่งออก CSV/})).toBeVisible();
+  await output.locator('summary').press('Escape');
+ }
+ expect(unexpected).toEqual([]);
 });
