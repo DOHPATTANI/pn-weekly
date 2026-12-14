@@ -1,13 +1,14 @@
 import {expect,test} from '@playwright/test';
-import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+import {applyWorkCodeCatalog,fillMissingReportContracts,normalizeState} from '../../app.js';
 
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[{id:"QA-REG",year:2569,funding:"DOH",contract:"QA 1/2569",title:"Synthetic toolbar record",start:"2026-01-01",end:"2026-12-31",amount:100000,duration:365,category:"UNCATEGORIZED",extensions:[]}],reports:[
  {id:'QA-report',year:2569,funding:'DOH',title:'QA',start:'2026-10-06',end:'2026-10-12',locked:false,entries:{}}
 ]}));
+fillMissingReportContracts(workspace,'QA-report',{automatic:true});
 test.use({serviceWorkers:'block'});
-for(const theme of ['light','dark'])for(const width of [320,360,390,1440])test('the shared management toolbar keeps actions ordered and compact ('+theme+', '+width+'px)',async({page},info)=>{
+for(const theme of ['light','dark'])for(const width of [320,360,390,425,1440])test('the shared management toolbar keeps actions ordered and compact ('+theme+', '+width+'px)',async({page},info)=>{
  test.skip(info.project.name!==(width<768?'mobile-390':'desktop-reference'));
- await page.setViewportSize({width,height:900});
+ await page.setViewportSize({width,height:width===425?822:900});
  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),theme);
  const writes:string[]=[];
  await page.context().route('**/*',route=>{
@@ -52,6 +53,21 @@ for(const theme of ['light','dark'])for(const width of [320,360,390,1440])test('
    });
   });
   expect(cancelLast).toBe(true);
+  if(width<768){
+   const offsets=await toolbar.evaluate(root=>[...root.querySelectorAll(':scope > button:not([hidden]),:scope > .select-all-label:not([hidden])')].map(el=>{
+    const r=el.getBoundingClientRect(), icon=el.querySelector('svg,input');
+    const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+    const text=[];
+    while(walker.nextNode()){
+     const node=walker.currentNode;if(!node.textContent?.trim())continue;
+     const range=document.createRange();range.selectNodeContents(node);text.push(...range.getClientRects());
+    }
+    const label=el.querySelector('[data-management-label]');
+    const boxes=[...(icon?[icon.getBoundingClientRect()]:[]),...(label?[label.getBoundingClientRect()]:text)].filter(box=>box.width>0&&box.height>0);
+    return {label:el.textContent?.trim(),dx:Math.abs((Math.min(...boxes.map(b=>b.left))+Math.max(...boxes.map(b=>b.right))-r.left-r.right)/2)};
+   }));
+   for(const control of offsets)expect(control.dx,path+' '+control.label).toBeLessThanOrEqual(2.5);
+  }
   const layout=await toolbar.evaluate(root=>{
    const bounds=root.getBoundingClientRect(),status=root.querySelector('[role="status"]')!.getBoundingClientRect();
    const controls=Array.from(root.querySelectorAll(':scope > button,:scope > .select-all-label'),e=>e.getBoundingClientRect());
@@ -91,6 +107,34 @@ for(const theme of ['light','dark'])for(const width of [320,360,390,1440])test('
    await expect(exportButton).toBeHidden();
    await exportButton.evaluate(el=>el.hidden=false);
    await expect(exportButton).toBeVisible();
+   if(width===320||width===425){
+    const card=page.locator('[data-registry-row]').first();
+    const check=card.locator('[data-row-selector]');
+    const heading=card.locator('.record-card-identity strong');
+    const tap=card.locator('.row-select-target');
+    const target=await tap.boundingBox();
+    expect(target?.width).toBeGreaterThanOrEqual(44);
+    expect(target?.height).toBeGreaterThanOrEqual(44);
+    await expect(check).toHaveCount(1);
+    await expect(check).toHaveAccessibleName(/QA/);
+    const layout=await card.evaluate(el=>{
+     const checkbox=el.querySelector('[data-row-selector]')!.getBoundingClientRect();
+     const heading=el.querySelector('.record-card-identity strong')!.getBoundingClientRect();
+     const oldCell=el.querySelector('.record-card-selection')!;
+     const actionCell=el.querySelector('.record-card-actions')!.getBoundingClientRect();
+     const lastButton=el.querySelector('.record-card-actions button:last-child')!.getBoundingClientRect();
+     const code=el.querySelector('.registry-job .work-code')!;
+     const title=document.createRange();title.selectNodeContents(code.nextSibling!);
+     const codeRect=code.getBoundingClientRect(),titleRect=title.getBoundingClientRect();
+     return {ahead:checkbox.right<=heading.left,sameRow:checkbox.top<heading.bottom&&checkbox.bottom>heading.top,noOldLabel:getComputedStyle(oldCell,'::before').display==='none',rightOffset:Math.abs(actionCell.right-lastButton.right),vertical:codeRect.bottom<=titleRect.top+1};
+    });
+    expect(layout).toMatchObject({ahead:true,sameRow:true,noOldLabel:true,vertical:true});
+    expect(layout.rightOffset).toBeLessThanOrEqual(2);
+    await tap.click({position:{x:3,y:3}});await expect(check).toBeChecked();await expect(heading).toBeVisible();
+    await expect(toolbar.getByRole('status')).toContainText('1 / 1');
+    await check.uncheck();
+    await expect(toolbar.getByRole('status')).toContainText('0 / 1');
+   }
    const selectAll=toolbar.getByRole('checkbox',{name:'เลือกทั้งหมดทุกหน้าตามตัวกรอง'});
    await selectAll.check();
    await expect(toolbar.getByRole('status')).toContainText('เลือก 1 / 1 รายการ');
