@@ -1,0 +1,31 @@
+name: Weekly scoped read review QA (isolated)
+on:
+  push:
+    branches: [wip/weekly-read-review-handoff]
+    paths: ['.github/workflows/weekly-read-review-handoff-qa.yml', 'handoff/weekly-read-review.patch']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - name: Apply the exact pending review patch
+        run: |
+          printf '%s  %s\n' 2c43aedf7b147e2d8b7bba7b571b71ac73cff529e1acbaccea8aad566b248c20 handoff/weekly-read-review.patch | sha256sum -c -
+          git apply --check handoff/weekly-read-review.patch
+          git apply handoff/weekly-read-review.patch
+          node --check src/weekly-scoped-read.js
+      - name: Run the actual optional browser fixture using disposable data
+        env:
+          PN_WEEKLY_SCOPE_BROWSER: '1'
+        run: node --test --test-concurrency=1 tests/weekly-scoped-read.test.mjs
