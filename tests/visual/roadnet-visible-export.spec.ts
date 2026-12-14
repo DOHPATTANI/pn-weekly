@@ -215,12 +215,17 @@ test('five highway tabs use separate dataset file menus and no standalone import
    const add=page.getByRole('button',{name:'เพิ่มบัญชีเขตทาง',exact:true});
    await expect(add).toBeVisible();
    await expect(csv).toBeHidden();
-   const before=await add.boundingBox();
+   // Clicking the summary may scroll the page on mobile; compare within the toolbar.
+   const relativeAddBox=()=>add.evaluate(button=>{
+    const b=button.getBoundingClientRect(), parent=button.parentElement!.getBoundingClientRect();
+    return {x:b.left-parent.left,y:b.top-parent.top,width:b.width,height:b.height};
+   });
+   const before=await relativeAddBox();
    await use.click();
    await expect(csv).toBeVisible();
    await expect(groups.getByRole('button',{name:'ส่งออก CSV',exact:true})).toBeVisible();
    await expect(groups.getByRole('button',{name:'ส่งออก GeoJSON',exact:true})).toBeVisible();
-   expect(await add.boundingBox()).toEqual(before);
+   expect(await relativeAddBox()).toEqual(before);
    await add.click({trial:true});
    if((page.viewportSize()?.width??0)<=640)expect((await csv.boundingBox())!.height).toBeGreaterThanOrEqual(44);
    await csv.click();
