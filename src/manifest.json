@@ -20,6 +20,7 @@
     "src/pages/weekly-entry.js",
     "src/pages/projects-entry.js",
     "src/pages/asset-history-entry.js",
+    "src/pages/p301-entry.js",
     "src/pavement-roadnet-form.js",
     "src/ledger-review.js",
     "src/pavement-roadnet-dialog.js",
