@@ -8722,6 +8722,23 @@ html body.highways-shell header#executiveHeader.executive-header #notifications 
  }
 }
 
+
+/* Pair the light drawer surface with light-mode ink, independent of page content behind it. */
+@media(max-width:850px){
+ html[data-ui-effective-mode="light"] body.highways-shell #app-sidebar.sidebar{
+  --text-sidebar:var(--text-primary);
+  --text-sidebar-muted:color-mix(in srgb,var(--text-muted) 76%,var(--text-primary));
+  --hero-text:var(--text-primary);
+  --hero-accent:var(--primary-hover);
+  --bg-sidebar-hover:color-mix(in srgb,var(--primary) 7%,var(--bg-surface));
+  --bg-sidebar-active:color-mix(in srgb,var(--primary) 9%,var(--bg-surface));
+  background:var(--bg-surface)!important;
+  border-color:var(--border-control)!important;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+ }
+}
+
 /* Right-of-way cards keep record actions separate from line provenance. */
 #app.highways-ui [data-table-owner="highways-row"] .hw-pav-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
 @media(max-width:640px){

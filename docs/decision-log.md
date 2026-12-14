@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-14 — Light mobile navigation contrast
+
+- Keep the light drawer on an opaque theme surface and use the active light palette for text, icons and selection. This prevents light-on-light text and protects contrast regardless of what sits behind the drawer. Desktop, dark mode and the bottom dock keep their existing styles. Revert this CSS and its regression test to restore the prior drawer.
+
 ## 2026-12-14 — Highway file action menus
 
 - Keep separate Import and Export controls with dataset-specific choices, and keep Add visible. Replace the standalone import-review tab with a dialog without changing preview and confirmation, source records, or database access. Revert this change to restore the previous toolbar and review tab.
