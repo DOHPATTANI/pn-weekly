@@ -355,7 +355,7 @@ function mountReadTables(root){alignEditorManagement(root);
   const manage=findTableManagementHeading(table);alignTableManagementColumn(table,manage);
   const readRows=()=>[...body.rows].filter(r=>r.cells.length-Number(!!r.querySelector('[data-contract-add-footer]'))===head.cells.length&&!r.querySelector('.empty'));let rows=readRows();
   const inline=!!table.closest('.contract-dossier')&&table.matches('.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]');
-  const scroll=table.closest('.table-scroll'),bar=inline?null:responsive?scroll.previousElementSibling:document.createElement('div');let pageNo=1,sortIndex=-1,dir=1;if(bar){bar.classList.add('table-density','tw-table-toolbar');bar.insertAdjacentHTML('afterbegin','<label>แสดง <select aria-label="จำนวนแถวต่อหน้า">'+[10,25,50,100].map(n=>'<option>'+n+'</option>').join('')+'</select> แถว</label><button type="button" class="btn" data-read-prev aria-label="หน้าก่อนหน้า">‹</button><span></span><button type="button" class="btn" data-read-next aria-label="หน้าถัดไป">›</button>');if(!responsive)scroll.before(bar);}
+  const scroll=table.closest('.table-scroll'),reuseToolbar=responsive||table.hasAttribute('data-contract-dossier-personnel'),bar=inline?null:reuseToolbar?scroll.previousElementSibling:document.createElement('div');let pageNo=1,sortIndex=-1,dir=1;if(bar){bar.classList.add('table-density','tw-table-toolbar');bar.insertAdjacentHTML('afterbegin','<label>แสดง <select aria-label="จำนวนแถวต่อหน้า">'+[10,25,50,100].map(n=>'<option>'+n+'</option>').join('')+'</select> แถว</label><button type="button" class="btn" data-read-prev aria-label="หน้าก่อนหน้า">‹</button><span></span><button type="button" class="btn" data-read-next aria-label="หน้าถัดไป">›</button>');if(!reuseToolbar)scroll.before(bar);}
   const paint=()=>{if(inline){for(const row of rows)body.append(row);return;}const size=+bar.querySelector('select').value,max=Math.max(1,Math.ceil(rows.length/size));pageNo=Math.max(1,Math.min(max,pageNo));rows.forEach((row,i)=>{row.style.display=i>=(pageNo-1)*size&&i<pageNo*size?'':'none';body.append(row);});bar.querySelector('span').textContent='หน้า '+pageNo+' / '+max;bar.querySelector('[data-read-prev]').disabled=pageNo===1;bar.querySelector('[data-read-next]').disabled=pageNo===max;if(responsive)placeContractChildAdd(table.closest('[data-contract-child-responsive]'));};
   if(bar){bar.querySelector('select').onchange=()=>{pageNo=1;paint();};bar.querySelector('[data-read-prev]').onclick=()=>{pageNo--;paint();};bar.querySelector('[data-read-next]').onclick=()=>{pageNo++;paint();};}
   const sortRows=()=>{if(sortIndex>=0)rows.sort((a,b)=>compareTableValues(a.cells[sortIndex]?.textContent,b.cells[sortIndex]?.textContent)*dir);};
@@ -596,10 +596,10 @@ function mountRowDetails(root=document){
    continue;
   }
   const owner=table.dataset.tableOwner,actions=['highways-routes','highways-sections','highways-row'].includes(owner)?row.querySelector('.row-actions'):null;
-  const management=['catalog','quality','pending'].includes(owner)?(row.querySelector('.management-column')||row.cells[findTableManagementHeading(table)?.cellIndex]):null;
+  const management=(['catalog','quality','pending'].includes(owner)||table.hasAttribute('data-contract-dossier-personnel'))?(row.querySelector('.management-column')||row.cells[findTableManagementHeading(table)?.cellIndex]):null;
   if(actions){button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
   else if(management){
-   const group=management.querySelector('.row-actions,.actions,.mobile-cell-value')||management;
+   const group=management.querySelector('.row-actions,.actions')||management.querySelector('.mobile-cell-value')||management;
    button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');group.prepend(button);
   }
   else (identity.querySelector(':scope>.mobile-cell-value')||identity).append(button);
