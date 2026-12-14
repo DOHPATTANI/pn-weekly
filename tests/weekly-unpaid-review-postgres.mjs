@@ -34,5 +34,43 @@ test('anon archive matches unpaid-review rules without a paid receipt',async()=>
   assert.equal(saved.revision,revision+1);
   const {rows}=await db.query('select contract_id,confirmed,payment_status from public.pn2_entries where report_id=$1 order by contract_id',[report.id]);
   assert.deepEqual(rows.map(r=>[r.contract_id,r.confirmed,r.payment_status]),[['QA-PAID',false,'เบิกจ่ายแล้ว'],['QA-UNPAID',true,'รอส่งมอบงาน']]);
+  const amend=(patch,rev)=>db.transaction(async tx=>{
+   await tx.exec('set local role anon');
+   return (await tx.query('select public.pn2_amend_report($1::text,$2::jsonb,$3::bigint) as record',[report.id,JSON.stringify(patch),rev])).rows[0].record;
+  });
+  await assert.rejects(amend({'QA-PAID':{confirmed:true}},saved.revision),/ช่องแก้ไขไม่ถูกต้อง/);
+  const reversed=await amend({'QA-PAID':{payment:'รอเบิกจ่าย',paymentDate:''}},saved.revision);
+  assert.equal(reversed.revision,saved.revision+1);
+  const amended=(await db.query('select contract_id,confirmed,payment_status from public.pn2_entries where report_id=$1 order by contract_id',[report.id])).rows;
+  assert.deepEqual(amended.map(r=>[r.contract_id,r.confirmed,r.payment_status]),[['QA-PAID',true,'รอเบิกจ่าย'],['QA-UNPAID',true,'รอส่งมอบงาน']]);
+  const second=await amend({'QA-PAID':{note:'Synthetic later correction'}},reversed.revision);
+  assert.equal(second.revision,reversed.revision+1);
+ }finally{await db.close();}
+});
+
+test('scoped guard keeps line endings, settings, grants and idempotence',async()=>{
+ const db=new PGlite(),migration='20261214124900_weekly_archive_skip_paid_repeat_review.sql';
+ try{
+  await installPGliteSupabaseFixture(db);
+  const schema=await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8');
+  const [baseline,upgrade]=schema.split('-- Source: '+migration);
+  assert( baseline && upgrade, 'migration must be ordered in the generated schema');
+  await db.exec(baseline);
+  const signatures=['public.pn2_save_workspace(jsonb,bigint)','public.pn2_amend_report(text,jsonb,bigint)'];
+  const snapshot=async signature=>(await db.query('select pg_get_functiondef(oid) as def, prosrc, proowner, proacl::text as acl, proconfig::text as config from pg_proc where oid=$1::regprocedure',[signature])).rows[0];
+  const before=[];
+  for(const signature of signatures){
+   const row=await snapshot(signature);
+   await db.exec(row.def.replace(/\r?\n/g,'\r\n'));
+   before.push(await snapshot(signature));
+  }
+  const sql=await readFile(new URL('../supabase/migrations/'+migration,import.meta.url),'utf8');
+  await db.exec(sql);const applied=await Promise.all(signatures.map(snapshot));
+  await db.exec(sql);const repeated=await Promise.all(signatures.map(snapshot));
+  assert.deepEqual(repeated,applied);
+  for(let i=0;i<signatures.length;i++){
+   for(const key of ['proowner','acl','config'])assert.deepEqual(applied[i][key],before[i][key]);
+   assert.match(applied[i].prosrc,/\r\n/);
+  }
  }finally{await db.close();}
 });
