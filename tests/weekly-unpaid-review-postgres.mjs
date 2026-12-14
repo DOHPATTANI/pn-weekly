@@ -2,12 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {PGlite} from '@electric-sql/pglite';
-import {installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
+import {createPGliteSupabaseFixture,installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
 import {applyWorkCodeCatalog,archivedWeeklyReport,createReport,normalizeState} from '../app.js';
 
 test('anon archive matches unpaid-review rules without a paid receipt',async()=>{
- const db=new PGlite();
+ const db=await createPGliteSupabaseFixture();
  try{
   await installPGliteSupabaseFixture(db);
   await db.exec(await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8'));
@@ -49,7 +48,7 @@ test('anon archive matches unpaid-review rules without a paid receipt',async()=>
 });
 
 test('scoped guard keeps line endings, settings, grants and idempotence',async()=>{
- const db=new PGlite(),migration='20261214124900_weekly_archive_skip_paid_repeat_review.sql';
+ const db=await createPGliteSupabaseFixture(),migration='20261214124900_weekly_archive_skip_paid_repeat_review.sql';
  try{
   await installPGliteSupabaseFixture(db);
   const schema=await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8');
