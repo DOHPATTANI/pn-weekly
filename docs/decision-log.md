@@ -742,3 +742,8 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Decision: in the mobile road manager only, keep the header above the dialog's independently scrolling content rather than pinning a button over the map. Keep the existing Close/Escape handling, modal semantics, map instance and desktop layout.
 - Verification: focus and exact map element return to the opener on Close/Escape; end scroll still exposes the complete map and a clickable Close control. Cover 320/390px and desktop layouts in light and dark modes; adapt historical map tests to the already shipped Manage and CSV disclosure patterns, not the production behavior.
 - Impact: only dialog layout and regression fixtures, no data, import or access change. Roll back by reverting this PR; no database rollback needed.
+
+### 2026-12-14 — Explain an overlapping ROW import without losing the review
+- Decision: keep the reviewed comparison and kilometre range visible after a proven ROW overlap. Show a Thai recovery message and invalidate only the failed batch; a fresh review remains available. Do not expose database constraint names, individual internal identifiers, or server detail.
+- Verification: a synthetic staged receipt and exact mocked 23P01 exercise the real ROW import studio. Block a duplicate confirmation and allow clear/review again; existing validation, network, other datasets and normal commit behavior remain unchanged.
+- Impact: app error presentation only. No production data, extension, permission or migration change. A revert restores the previous UI; the database is unaffected.
