@@ -1,0 +1,41 @@
+name: Actual weekly table details after release
+on:
+  push:
+    branches: [test/live-weekly-detail-manage-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Wait for the exact live weekly bundle
+        run: |
+          for i in $(seq 1 70); do
+            curl -fsSL 'https://dohpattani.github.io/pn-weekly/weekly-page.js' -o /tmp/weekly-page.js
+            if [ "$(git hash-object /tmp/weekly-page.js)" = '6325146b114baa7336a283e1184a6b87ce593950' ]; then exit 0; fi
+            sleep 6
+          done
+          exit 1
+      - name: Confirm no inline detail and actual Manage eye on real Pages
+        run: |
+          cat > playwright.weekly-live.config.ts <<'EOF'
+          import {defineConfig} from '@playwright/test';
+          const browserName=process.env.PN_ENGINE==='webkit'?'webkit':'chromium';
+          export default defineConfig({testDir:'tests/visual',timeout:100000,use:{browserName,locale:'th-TH',timezoneId:'Asia/Bangkok',viewport:{width:1659,height:900}}});
+          EOF
+          npm exec -- playwright test tests/visual/live-weekly-details.qa.spec.ts --config=playwright.weekly-live.config.ts --workers=1 --retries=0 --reporter=line
