@@ -72,7 +72,7 @@ test('Roadnet Manage selects filtered rows, exports only selected CSV, edits exa
   const modal=page.locator('#modal[open]');
   await expect(modal).toBeVisible();
   await expect(modal).toContainText(kind==='pavement'?'บัญชีผิวทาง':'บัญชีเขตทาง');
-  await page.keyboard.press('Escape');
+  await modal.getByRole('button',{name:'ปิด',exact:true}).last().click();
   await expect(modal).toHaveCount(0);
   await mode.click();
   await expect(mode).toHaveText('จัดการ');
