@@ -12,8 +12,9 @@ Use a reviewed rollback migration that drops only the constraint `doh_highway_ro
 
 ## Ordering and deployment
 - The #271 no-op fix was released as the single reviewed `highway_row_csv_skip_unchanged` migration. Its applied ledger version is `20261214120208`; the source migration is `20261214112700`. Do not use a broad migration push or edit unrelated journal history to reconcile this difference.
-- The unshipped interval guard source is `20261214160000`. It follows #274 source `20261214124900`, #278 source `20261214141000` and applied ledger `20261214152840`, and the reserved #280 source `20261214150000`. Before attempting installation, confirm #280 is applied or explicitly withdrawn, and confirm its actual ledger version is strictly earlier than the guard. If the reservation/journal order changes or is unclear, stop and reserve a new guard version; do not rewrite an applied migration.
-- Send only the reviewed guard to the release process. Do not pass it through a generic migration push, rerun a repair, or include another branch.
+- - Source order and live journal order are intentionally separate. The unshipped guard source is `20261214160000`: after the weekly guard and weekly reader sources, before the registry-repair source `20261214164000` in a clean schema rebuild. The live targeted migration receipts are #278 `20261214152840`, #284 `20261214164633`, and #280 `20261214174202`. Never insert, reorder, or repair prior live journal entries to mirror source order. Do not use `supabase db push`.
+- Review any live apply as a new, single targeted change with its actual receipt recorded separately. Resume only after matching the existing weekly reader, public/private registry reader, and ROW write/import fingerprints against the reviewed baseline, confirming no dependency or version collision, and passing the native two-session check. Run the bounded preflight immediately before the approved window; redo it after any delay or failed attempt. Recheck the same fingerprints after install or scoped rollback; the guard must not replace any of these functions, ACLs, or settings.
+Send only the reviewed guard to the release process. Do not pass it through a generic migration push, rerun a repair, or include another branch.
 
 ## Read-only production preflight
 
@@ -42,6 +43,14 @@ join public.doh_highway_row_segments b
 where a.is_active is true and b.is_active is true
   and a.km_start_m<b.km_end_m and b.km_start_m<a.km_end_m
   and (a.side=b.side or a.side='both' or b.side='both');
+select n.nspname, p.proname, pg_get_function_identity_arguments(p.oid) as args,
+       md5(p.prosrc) as body_md5, p.proacl::text as acl,
+       p.prosecdef as security_definer, p.proconfig as settings
+from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+where n.nspname in ('public','pn_roadnet_private')
+  and p.proname in ('pn2_load_weekly_scope_v2','pn2_highway_list_registry',
+                    'pn2_highway_upsert_row_segment','pn2_highway_commit_import')
+order by 1,2,3;
 select c.contype, obj_description(c.oid,'pg_constraint') as marker,
        pg_get_constraintdef(c.oid) as definition
 from pg_constraint c

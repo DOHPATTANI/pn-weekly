@@ -8937,6 +8937,144 @@ end $migration$;
 notify pgrst,'reload schema';
 commit;
 
+-- Source: 20261214150000_add_weekly_scoped_reader_v2.sql
+begin;
+-- Additive, display-only weekly projection; never replaces the established readers or writers.
+CREATE OR REPLACE FUNCTION public.pn2_load_weekly_scope_v2(requested_funding text, requested_year integer, requested_report text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY INVOKER
+ SET search_path TO ''
+ SET statement_timeout TO '15s'
+AS $function$
+DECLARE d jsonb;screen_report jsonb;projected jsonb; BEGIN
+ IF nullif(btrim(requested_funding),'') IS NULL OR requested_year IS NULL OR nullif(btrim(requested_report),'') IS NULL THEN RETURN jsonb_build_object('version','weekly-scope-v2','status','use-existing-loader'); END IF;
+ d:=public.pn2_load_scope(requested_funding,requested_year,requested_report);
+ IF d IS NULL THEN RETURN jsonb_build_object('version','weekly-scope-v2','status','use-existing-loader');END IF;
+
+ -- The canonical loader remains responsible for its usual access and normalization.
+ IF d#>>'{loadedScope,funding}'=requested_funding
+ AND d#>>'{loadedScope,year}'=requested_year::text
+ AND d#>>'{loadedScope,reportId}'=requested_report
+ AND jsonb_typeof(d->'revision')='number' THEN
+  SELECT x INTO screen_report FROM jsonb_array_elements(d->'reports') WITH ORDINALITY a(x,ord) WHERE x->>'id'=requested_report
+  ORDER BY nullif(x->>'end','') DESC,ord LIMIT 1;
+  -- Avoid approximating legacy types, snapshot precedence or closed history.
+  IF screen_report->'locked'='false'::jsonb AND coalesce(screen_report->'snapshots','{}')='{}'::jsonb
+   AND NOT EXISTS(SELECT FROM jsonb_array_elements(d->'reports') x WHERE x->>'id'<>requested_report
+    AND coalesce(x->>'funding','DOH')=requested_funding AND x->>'year'=requested_year::text
+    AND x->>'end'>=screen_report->>'end')
+   AND screen_report->>'start' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND screen_report->>'end' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+   AND jsonb_typeof(screen_report->'entries')='object'
+   AND NOT EXISTS(SELECT FROM jsonb_each(screen_report->'entries') e WHERE
+    jsonb_typeof(e.value->'actual') IS DISTINCT FROM 'number' OR jsonb_typeof(e.value->'plan') IS DISTINCT FROM 'number'
+    OR jsonb_typeof(e.value->'weekly') IS DISTINCT FROM 'number' OR jsonb_typeof(e.value->'confirmed') IS DISTINCT FROM 'boolean'
+    OR (e.value ? 'paymentDate' AND jsonb_typeof(e.value->'paymentDate') NOT IN ('string','null'))) THEN
+WITH target AS (
+ SELECT screen_report->>'id' id,requested_year fiscal_year,requested_funding funding_source,
+ screen_report->>'start' start_date,screen_report->>'end' end_date,screen_report->>'reference' reference_date,screen_report->>'title' title,
+ false locked,(d->>'revision')::bigint revision,d document,screen_report report
+), entries AS MATERIALIZED (
+ SELECT e.key contract_id,e.value entry,p.item project,
+ (e.value->>'plan')::numeric plan_percent,(e.value->>'weekly')::numeric weekly_percent,
+ (e.value->>'actual')::numeric actual_percent,(e.value->>'confirmed')::boolean confirmed,
+ nullif(e.value->>'paymentDate','') payment_date,t.end_date AS report_end,
+ CASE WHEN (e.value->>'actual')::numeric<>100 THEN 'ongoing'
+      WHEN e.value->>'payment'='เบิกจ่ายแล้ว' THEN 'paid'
+      WHEN e.value->>'payment'='รอเบิกจ่าย' THEN 'pay' ELSE 'deliver' END AS status
+ FROM target t CROSS JOIN LATERAL jsonb_each(t.report->'entries') e
+ CROSS JOIN LATERAL (SELECT v item FROM jsonb_array_elements(t.document->'projects') v WHERE v->>'id'=e.key LIMIT 1) p
+ WHERE p.item->'year'=to_jsonb(requested_year) AND coalesce(nullif(p.item->>'funding',''),'DOH')=requested_funding
+), date_quality AS MATERIALIZED (
+ -- Mirror the canonical paid-carry date requirements before hiding a row.
+ SELECT entries.*, weekly_percent BETWEEN 0 AND 100
+  AND entry->>'deliveryDate' <= entry->>'acceptanceDate'
+  AND entry->>'acceptanceDate' <= payment_date
+  AND payment_date <= report_end
+  AND NOT EXISTS (
+   SELECT 1 FROM unnest(ARRAY[entry->>'deliveryDate',entry->>'acceptanceDate',payment_date,report_end]) AS d(value)
+   WHERE CASE
+    WHEN value ~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' AND left(value,4)<>'0000'
+    THEN substring(value,9,2)::integer > extract(day FROM
+     make_date(left(value,4)::integer,substring(value,6,2)::integer,1)+interval '1 month - 1 day')
+    ELSE true END
+  ) AS paid_carry_dates_valid
+ FROM entries
+), total AS (
+ SELECT jsonb_build_object('all',count(*),'confirmed',count(*) FILTER(WHERE confirmed),
+ 'reviewRequired',count(*) FILTER(WHERE entry->>'payment' IS DISTINCT FROM 'เบิกจ่ายแล้ว'),
+ 'reviewConfirmed',count(*) FILTER(WHERE confirmed AND entry->>'payment' IS DISTINCT FROM 'เบิกจ่ายแล้ว'),
+ 'ongoing',count(*) FILTER(WHERE status='ongoing'),'deliver',count(*) FILTER(WHERE status='deliver'),
+ 'pay',count(*) FILTER(WHERE status='pay'),'paid',count(*) FILTER(WHERE entry->>'payment'='เบิกจ่ายแล้ว'),
+ 'avgPlan',coalesce(avg(plan_percent),0),'avgWeekly',coalesce(avg(weekly_percent),0),
+ 'avgActual',coalesce(avg(actual_percent),0),
+ 'missingPaymentDate',count(*) FILTER(WHERE entry->>'payment'='เบิกจ่ายแล้ว' AND payment_date IS NULL)) AS value FROM date_quality
+), shown AS MATERIALIZED (
+ SELECT * FROM date_quality WHERE status<>'paid' OR paid_carry_dates_valid IS NOT TRUE
+), projected AS (
+ SELECT e.contract_id,jsonb_build_object('id',e.contract_id,'project',e.project,
+ 'entry',e.entry,
+ 'previous',coalesce(earlier.entry,t.document#>ARRAY['loadedScope','previousEntries',e.contract_id],t.document#>ARRAY['settings','reportBaselines',t.id,e.contract_id]),
+ 'nameContext',jsonb_build_object('reports',names.reports,'settings',names.settings||
+  jsonb_build_object('reportNameHistory',jsonb_build_object(e.contract_id,t.document#>ARRAY['settings','reportNameHistory',e.contract_id])),
+ 'contractRegistry',case when registry.value is null then '[]'::jsonb else jsonb_build_array(registry.value) end,'supervisors',staff.value)) AS value
+ FROM shown e CROSS JOIN target t
+ LEFT JOIN LATERAL(
+ SELECT j.value->'entries'->e.contract_id AS entry
+ FROM jsonb_array_elements(coalesce(t.document->'reports','[]')) WITH ORDINALITY j(value,ord)
+ WHERE j.value->>'id'<>t.id AND j.value->>'end'<t.start_date::text
+ AND coalesce(j.value->>'funding','DOH')=t.funding_source
+ AND (j.value->>'year' IS NULL OR j.value->>'year'=t.fiscal_year::text)
+ AND jsonb_typeof(j.value->'entries'->e.contract_id)='object'
+ ORDER BY j.value->>'end' DESC,j.ord LIMIT 1
+ ) earlier ON true
+ LEFT JOIN LATERAL(
+ SELECT jsonb_build_object('projectId',e.contract_id,'personnelAssignments',r.value->'personnelAssignments',
+  'supervisorIds',r.value->'supervisorIds','supervisorId',r.value->'supervisorId') value
+ FROM jsonb_array_elements(coalesce(t.document->'contractRegistry','[]')) WITH ORDINALITY r(value,ord)
+ WHERE r.value->>'projectId'=e.contract_id ORDER BY r.ord LIMIT 1
+ ) registry ON true
+ CROSS JOIN LATERAL (
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',s.value->>'id','name',s.value->>'name') ORDER BY s.ord),'[]') AS value
+ FROM jsonb_array_elements(coalesce(t.document->'supervisors','[]')) WITH ORDINALITY s(value,ord)
+ WHERE s.value->>'id'=registry.value->>'supervisorId'
+ OR coalesce(registry.value->'supervisorIds','[]') ? (s.value->>'id')
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(case when jsonb_typeof(registry.value->'personnelAssignments')='array' then registry.value->'personnelAssignments' else '[]' end) a(value) WHERE a.value->>'personId'=s.value->>'id')
+ ) staff
+ CROSS JOIN LATERAL (
+ WITH relevant AS (
+ SELECT j.value->>'id' id,j.value->>'end' end_on,j.ord,
+ t.document#>ARRAY['settings','reportDisplayNames',j.value->>'id',e.contract_id] title,
+ t.document#>ARRAY['settings','reportSupervisorNames',j.value->>'id',e.contract_id] supervisor,
+ t.document#>ARRAY['settings','reportContractorNames',j.value->>'id',e.contract_id] contractor
+ FROM jsonb_array_elements(coalesce(t.document->'reports','[]')) WITH ORDINALITY j(value,ord)
+ WHERE j.value->>'id'=t.id OR (nullif(j.value->>'end','') IS NOT NULL AND j.value->>'end'<=t.end_date::text)
+ )
+ SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'end',end_on) ORDER BY ord)
+ FILTER (WHERE title IS NOT NULL OR supervisor IS NOT NULL OR contractor IS NOT NULL),'[]') reports,
+ jsonb_build_object(
+ 'reportDisplayNames',coalesce(jsonb_object_agg(id,jsonb_build_object(e.contract_id,title)) FILTER(WHERE title IS NOT NULL),'{}'),
+ 'reportSupervisorNames',coalesce(jsonb_object_agg(id,jsonb_build_object(e.contract_id,supervisor)) FILTER(WHERE supervisor IS NOT NULL),'{}'),
+ 'reportContractorNames',coalesce(jsonb_object_agg(id,jsonb_build_object(e.contract_id,contractor)) FILTER(WHERE contractor IS NOT NULL),'{}')) settings FROM relevant
+ ) names
+)
+SELECT (SELECT CASE WHEN target.locked THEN jsonb_build_object('version','weekly-scope-v2','status','use-existing-locked-report','revision',target.revision)
+ ELSE jsonb_build_object('version','weekly-scope-v2','status','ready','revision',target.revision,
+ 'report',to_jsonb(target)-'revision'-'document'-'report','totals',total.value,
+ 'rows',(SELECT coalesce(jsonb_agg(value ORDER BY contract_id),'[]') FROM projected)) END
+ FROM target CROSS JOIN total) INTO projected;
+
+    IF projected#>>'{totals,all}' IS DISTINCT FROM (SELECT count(*)::text FROM jsonb_object_keys(screen_report->'entries')) THEN RETURN jsonb_build_object('version','weekly-scope-v2','status','use-existing-loader'); END IF;
+    RETURN projected;
+  END IF;
+ END IF;
+ RETURN jsonb_build_object('version','weekly-scope-v2','status','use-existing-loader');
+END $function$;
+REVOKE ALL ON FUNCTION public.pn2_load_weekly_scope_v2(text,integer,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.pn2_load_weekly_scope_v2(text,integer,text) TO anon, authenticated, service_role;
+NOTIFY pgrst,'reload schema';
+commit;
+
 -- Source: 20261214160000_highway_row_active_interval_guard.sql
 -- Shared database rule for form saves, CSV commits, and reactivation.
 -- Does not change privileges, RPC signatures, records, or geometry.
@@ -9010,5 +9148,273 @@ begin
  is 'PN Weekly ROW active interval guard v1';
 end
 $guard$;
+notify pgrst, 'reload schema';
+commit;
+
+-- Source: 20261214164000_repair_highway_registry_retired_metadata.sql
+-- Keep the deployed audit-safe wrapper and its privileges unchanged.
+begin;
+set local lock_timeout = '2s';
+set local statement_timeout = '30s';
+do $repair$
+declare
+ public_oid oid := to_regprocedure('public.pn2_highway_list_registry(text,text,boolean)');
+ private_oid oid := to_regprocedure('pn_roadnet_private.pn2_highway_list_registry(text,text,boolean)');
+ target_oid oid;
+ old_body text;
+ old_definition text;
+ new_body text := $registry_body$
+declare
+  v_uid uuid := '00000000-0000-0000-0000-000000000001'::uuid;
+  v_q text := btrim(coalesce(requested_query, ''));
+  v_q_lower text := lower(v_q);
+  v_q_digits text := case when v_q ~ '^[0-9]+$' then coalesce(nullif(ltrim(v_q, '0'), ''), '0') else null end;
+  v_include_inactive boolean := coalesce(requested_include_inactive, false);
+  v_routes jsonb;
+  v_sections jsonb;
+  v_audit jsonb;
+begin
+  with matched_sections as (
+    select
+      s.id,
+      s.workspace_id,
+      s.route_id,
+      s.section_code,
+      s.section_name,
+      s.origin_name,
+      s.destination_name,
+      s.km_start_m,
+      s.km_end_m,
+      s.reference_geom,
+      s.km_direction_status,
+      s.geometry_revision,
+      s.is_active,
+      s.valid_from,
+      s.valid_to,
+      s.source_system,
+      s.source_dataset_version,
+      s.source_record_id,
+      s.source_updated_at,
+      s.import_batch_id,
+      s.created_at,
+      s.updated_at,
+      r.network_owner_code,
+      r.route_code,
+      r.official_name,
+      (
+        v_q = ''
+        or strpos(lower(concat_ws(' ',
+          s.section_code, s.section_name, s.origin_name, s.destination_name
+        )), v_q_lower) > 0
+        or (v_q_digits is not null and coalesce(nullif(ltrim(s.section_code, '0'), ''), '0') = v_q_digits)
+      ) as section_self_match,
+      (
+        v_q = ''
+        or strpos(lower(concat_ws(' ',
+          r.network_owner_code, r.route_code, r.official_name, r.highway_class, r.aliases::text
+        )), v_q_lower) > 0
+        or (v_q_digits is not null and coalesce(nullif(ltrim(r.route_code, '0'), ''), '0') = v_q_digits)
+      ) as route_self_match
+    from public.doh_highway_control_sections s
+    join public.doh_highway_routes r
+      on r.workspace_id = s.workspace_id
+     and r.id = s.route_id
+    where s.workspace_id = v_uid
+      and (v_include_inactive or (s.is_active and r.is_active))
+  ),
+  visible_sections as (
+    select
+      ms.id,
+      ms.workspace_id,
+      ms.route_id,
+      ms.section_code,
+      ms.section_name,
+      ms.origin_name,
+      ms.destination_name,
+      ms.km_start_m,
+      ms.km_end_m,
+      ms.reference_geom,
+      ms.km_direction_status,
+      ms.geometry_revision,
+      ms.is_active,
+      ms.valid_from,
+      ms.valid_to,
+      ms.source_system,
+      ms.source_dataset_version,
+      ms.source_record_id,
+      ms.source_updated_at,
+      ms.import_batch_id,
+      ms.created_at,
+      ms.updated_at,
+      ms.route_code,
+      ms.section_self_match,
+      ms.route_self_match
+    from matched_sections ms
+    where v_q = '' or ms.section_self_match or ms.route_self_match
+  ),
+  visible_routes as (
+    select
+      r.id,
+      r.workspace_id,
+      r.network_owner_code,
+      r.route_code,
+      r.official_name,
+      r.highway_class,
+      r.aliases,
+      r.is_active,
+      r.valid_from,
+      r.valid_to,
+      r.source_system,
+      r.source_dataset_version,
+      r.source_record_id,
+      r.source_updated_at,
+      r.import_batch_id,
+      r.created_at,
+      r.updated_at
+    from public.doh_highway_routes r
+    where r.workspace_id = v_uid
+      and (v_include_inactive or r.is_active)
+      and (
+        v_q = ''
+        or (
+          v_q <> ''
+          and (
+            strpos(lower(concat_ws(' ',
+              r.network_owner_code, r.route_code, r.official_name, r.highway_class, r.aliases::text
+            )), v_q_lower) > 0
+            or (v_q_digits is not null and coalesce(nullif(ltrim(r.route_code, '0'), ''), '0') = v_q_digits)
+            or exists (
+              select 1 from visible_sections vs
+              where vs.route_id = r.id
+            )
+          )
+        )
+      )
+  )
+  select
+    coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'id', vr.id,
+          'workspace_id', vr.workspace_id,
+          'network_owner_code', vr.network_owner_code,
+          'route_code', vr.route_code,
+          'official_name', vr.official_name,
+          'highway_class', vr.highway_class,
+          'aliases', vr.aliases,
+          'is_active', vr.is_active,
+          'valid_from', vr.valid_from,
+          'valid_to', vr.valid_to,
+          'source_system', vr.source_system,
+          'source_dataset_version', vr.source_dataset_version,
+          'source_record_id', vr.source_record_id,
+          'source_updated_at', vr.source_updated_at,
+          'import_batch_id', vr.import_batch_id,
+          'created_at', vr.created_at,
+          'updated_at', vr.updated_at
+        )
+        order by vr.network_owner_code, vr.route_code, vr.id
+      )
+      from visible_routes vr
+    ), '[]'::jsonb),
+    coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'id', vs.id,
+          'workspace_id', vs.workspace_id,
+          'route_id', vs.route_id,
+          'section_code', vs.section_code,
+          'section_name', vs.section_name,
+          'origin_name', vs.origin_name,
+          'destination_name', vs.destination_name,
+          'km_start_m', vs.km_start_m,
+          'km_end_m', vs.km_end_m,
+          'reference_geom', vs.reference_geom,
+          'km_direction_status', vs.km_direction_status,
+          'geometry_revision', vs.geometry_revision,
+          'is_active', vs.is_active,
+          'valid_from', vs.valid_from,
+          'valid_to', vs.valid_to,
+          'source_system', vs.source_system,
+          'source_dataset_version', vs.source_dataset_version,
+          'source_record_id', vs.source_record_id,
+          'source_updated_at', vs.source_updated_at,
+          'import_batch_id', vs.import_batch_id,
+          'created_at', vs.created_at,
+          'updated_at', vs.updated_at
+        )
+        order by vs.route_code, vs.section_code, vs.km_start_m, vs.id
+      )
+      from visible_sections vs
+    ), '[]'::jsonb)
+  into v_routes, v_sections;
+
+  select coalesce((
+    select jsonb_agg(
+      jsonb_build_object(
+        'id', al.id,
+        'workspace_id', al.workspace_id,
+        'entity_kind', al.entity_kind,
+        'entity_id', al.entity_id,
+        'action', al.action,
+        'before_doc', al.before_doc,
+        'after_doc', al.after_doc,
+        'changed_at', al.changed_at
+      )
+      order by al.changed_at desc, al.id desc
+    )
+    from (
+      select
+        a.id,
+        a.workspace_id,
+        a.entity_kind,
+        a.entity_id,
+        a.action,
+        a.before_doc,
+        a.after_doc,
+        a.changed_at
+      from public.doh_highway_audit_log a
+      where a.workspace_id = v_uid
+      order by a.changed_at desc, a.id desc
+      limit 200
+    ) al
+  ), '[]'::jsonb)
+  into v_audit;
+
+  return jsonb_build_object(
+    'routes', v_routes,
+    'sections', v_sections,
+    'audit', v_audit
+  );
+end;
+$registry_body$;
+ fixed_digest text := '825610382087be3c7555a27532b2e00d';
+begin
+ if public_oid is null then raise exception 'ไม่พบฟังก์ชันอ่านทะเบียนทางหลวง'; end if;
+ if private_oid is not null then
+  -- Production: change the body behind the current public audit sanitizer only.
+  if (select md5(replace(prosrc,chr(13),'')) from pg_proc where oid=public_oid) is distinct from 'e7df0e3bd7ca981e950ba67d7feb484d' then
+   raise exception 'ฟังก์ชันอ่านทะเบียนทางหลวงสาธารณะไม่ตรงกับรุ่นที่ตรวจสอบ';
+  end if;
+  target_oid := private_oid;
+ else
+  -- A pristine ordered schema has no external wrapper; sanitize its public audit projection.
+  target_oid := public_oid;
+  new_body := replace(new_body, E'        ''workspace_id'', al.workspace_id,\n', '');
+  new_body := replace(new_body, E'        ''before_doc'', al.before_doc,\n', '');
+  new_body := replace(new_body, E'        ''after_doc'', al.after_doc,\n', '');
+  fixed_digest := '8f1635e7f51a2584e4524e1be590d805';
+ end if;
+ select prosrc, pg_get_functiondef(oid) into strict old_body, old_definition from pg_proc where oid=target_oid;
+ if md5(replace(old_body,chr(13),''))=fixed_digest then return; end if;
+ if md5(replace(old_body,chr(13),'')) <> 'e032d82d76755f6d34774be0d45235a9'
+    or strpos(old_definition,old_body)=0 or md5(new_body)<>fixed_digest then
+  raise exception 'ฟังก์ชันอ่านทะเบียนทางหลวงไม่ตรงกับรุ่นที่ตรวจสอบ';
+ end if;
+ -- Keep existing name/defaults, owner, ACL, security, search path and timeout.
+ -- requested_province remains a compatibility argument, not a section filter.
+ execute replace(old_definition, old_body, new_body);
+end
+$repair$;
 notify pgrst, 'reload schema';
 commit;
