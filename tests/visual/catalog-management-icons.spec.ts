@@ -30,7 +30,42 @@ for(const mode of ['light','dark'])test('catalog actions use shared pictograms a
  await eye.click();
  const detail=page.locator('#modal[open]');
  await expect(detail).toContainText('Synthetic catalog contractor');
+ await page.keyboard.press('Escape');
+ await expect(detail).toHaveCount(0);
+ await expect(eye).toBeFocused();
+ await eye.click();
  await detail.locator('[data-row-detail-close]').click();
+ await expect(eye).toBeFocused();
+
+ for(const [trigger,search] of [['#depreciation-reference','#depreciation-search'],['#work-catalog-reference','#work-catalog-search']]){
+  const opener=page.locator(trigger);
+  await opener.click();
+  await detail.locator(search).fill('100');
+  await detail.locator('[data-close]').evaluate(el=>el.setAttribute('aria-busy','true'));
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeVisible();
+  await detail.locator('[data-close]').evaluate(el=>el.removeAttribute('aria-busy'));
+  await page.keyboard.press('Escape');
+  await expect(detail).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await detail.locator('[data-close]').click();
+  await expect(detail).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  if(trigger==='#work-catalog-reference'){
+   await opener.click();
+   await detail.locator('[data-work-budget]').first().click();
+   const budget=detail.locator('#work-budget-form');
+   await expect(budget).toBeVisible();
+   await page.keyboard.press('Escape');
+   await expect(budget).toBeVisible();
+   await budget.locator('#work-budget-back').click();
+   await expect(detail.locator(search)).toBeVisible();
+   await page.keyboard.press('Escape');
+   await expect(detail).toHaveCount(0);
+   await expect(opener).toBeFocused();
+  }
+ }
  const add=page.locator('[data-catalog-add]'),row=page.getByRole('row').filter({hasText:'Synthetic catalog contractor'});
  const edit=row.locator('[data-catalog-edit]'),remove=row.locator('[data-catalog-delete]'),transfer=row.locator('[data-transfer-contractor]');
  for(const action of [add,edit,remove,transfer]){
@@ -54,6 +89,13 @@ for(const mode of ['light','dark'])test('catalog actions use shared pictograms a
   await action.click();
   const dialog=page.locator('dialog[open]').first();
   await expect(dialog).toBeVisible();
+  if(action===edit){
+   const name=dialog.locator('input[name="name"]');
+   await name.fill('Unsaved Synthetic Contractor');
+   await page.keyboard.press('Escape');
+   await expect(dialog).toBeVisible();
+   await expect(name).toHaveValue('Unsaved Synthetic Contractor');
+  }
   await dialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
   await expect(dialog).toHaveCount(0);
  }

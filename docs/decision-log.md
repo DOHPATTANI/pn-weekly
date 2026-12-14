@@ -729,3 +729,11 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14: Defer loading the asset-history diagram
 - Keep the route data loader, filters, map controls and dialog actions in the shell. Request the existing asset history renderer only when that view opens.
 - Retain the same precache, direct links and registry lookup. Roll back by reverting the lazy registration and regenerating the bundle; no storage or deployment workflow changes.
+
+### 2026-12-14 — Oil UI: startup navigation, read-only dialogs, and mobile Manage
+- Decision: keep the last explicit startup menu click until the first render binds normal navigation; do not bypass the existing view handlers or change what is read or written.
+- Decision: catalog detail and reference dialogs opt in to Escape and close through the normal close control, with focus restored to the opener when it is still usable. Forms, busy operations and nested confirmation keep their existing protection.
+- Decision: use one mobile grid adjustment for the Quality and Asset History selection bars, so Manage is at the right edge. Leave desktop layout and existing management behavior alone.
+- Rejected: global Escape-to-close, desktop-wide toolbar reordering, or changing the Supabase screen/RPC contract to solve UI timing. No deployment or database change.
+- Review follow-up: honor the current browser history route if Back/Forward occurs during startup; Back from the work-budget form carries the original catalog opener without submitting the form.
+- Verify: delayed-read browser test, catalog and archive focus/cancel checks, and mobile geometry under both themes. Roll back by reverting this patch and regenerating the app and stylesheet with the normal build process.

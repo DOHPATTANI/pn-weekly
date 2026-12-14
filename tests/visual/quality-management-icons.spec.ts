@@ -1,3 +1,4 @@
+import {expectMobileManageAtRight} from './mobile-manage-position';
 import {expect,test} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 const reports=['QA-A','QA-B'].map(id=>({id,title:id,start:'2026-02-02',end:'2026-02-08',year:2569,funding:'DOH',entries:{},locked:false}));
@@ -49,3 +50,22 @@ for(const mode of ['light','dark'])test('quality report and review controls reta
  await expect(page.locator('#app')).toHaveAttribute('data-screen','weekly');
  expect(writes).toEqual(['pn2_patch_workspace','pn2_patch_workspace']);
 });
+for(const width of [320,390])for(const mode of ['light','dark']){
+ test('quality management is rightmost at '+width+'px ('+mode+')',async({page},info)=>{
+  test.skip(info.project.name!=='mobile-390');
+  await page.setViewportSize({width,height:844});
+  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),mode);
+  const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],contractors:[],reports,settings:{}}));
+  await page.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(['127.0.0.1','localhost'].includes(url.hostname))return route.continue();
+   const rpc=url.pathname.split('/').at(-1);
+   if(['pn2_load_screen','pn2_load_scope'].includes(rpc??''))return route.fulfill({json:workspace});
+   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
+   return route.abort();
+  });
+  await page.goto('/quality');
+  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+  await expectMobileManageAtRight(page,'quality');
+ });
+}
