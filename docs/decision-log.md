@@ -775,6 +775,10 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Scope: contract editor and focused regressions; no schema, access, or release mechanism change. Revert this PR for UI rollback; no database rollback.
 - Responsive amendment: desktop title and Add share the heading; the shared table toolbar owns row count and Manage. In mobile mode Add lives once in the final visible record card (empty-state fallback), and Manage reveals row actions at the bottom right. Use the centralized Add plus glyph and the green/white semantic button tone, existing blue view, amber edit, and red delete icon styles; icons retain accessible names. Confirmation remains shared across a table/card or child overlay; cancel never modifies the draft. No contractor master changes.
 
+### 2026-12-14: weekly details use Manage on every viewport
+- Closed and draft weekly tables share the management cell. A closed report gets the existing eye action only; no edit/delete or storage permissions change. Remove the duplicate control from compact read-only cards; keep the contract badge and status.
+- Verify both sides of the 640/850px breakpoints and the reported 818px width. Roll back by reverting this focused presentation change.
+
 ### 2026-12-14 — Archive report actions use the shared Manage disclosure
 - Decision: keep read, preview, and existing correction behind the archive table management controls instead of inline duplicate actions. Cancel hides the management controls without changing archived records.
 - Verification: Chromium and WebKit desktop/mobile synthetic reopen-and-edit and Escape checks. No new deletion capability, schema, permissions, or production data changes. Revert this PR for UI rollback.
