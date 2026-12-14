@@ -6,6 +6,7 @@ test('Shared Open Access policy: zero auth, zero permission checks, full edit/de
   const cloud = readFileSync('src/cloud-client.js', 'utf8');
   const rules = readFileSync('src/highway-rules.js', 'utf8');
   const ops = readFileSync('src/operations.js', 'utf8');
+  const controller = readFileSync('src/highway-controller.js', 'utf8');
   const hw = readFileSync('src/pages/highways.js', 'utf8');
   const pav = readFileSync('src/pavement-roadnet-dialog.js', 'utf8');
   const css = readFileSync('src/reference-shell.css', 'utf8');
@@ -25,6 +26,7 @@ test('Shared Open Access policy: zero auth, zero permission checks, full edit/de
     ['src/cloud-client.js', cloud],
     ['src/highway-rules.js', rules],
     ['src/operations.js', ops],
+    ['src/highway-controller.js', controller],
     ['src/pages/highways.js', hw],
     ['src/pavement-roadnet-dialog.js', pav],
   ]) {
@@ -45,9 +47,9 @@ test('Shared Open Access policy: zero auth, zero permission checks, full edit/de
   ]) {
     assert.ok(cloud.includes(fn), 'src/cloud-client.js must export ' + fn);
   }
-  assert.ok(ops.includes('cloud.toggleHighwayActiveCloud'), 'src/operations.js must wire segment delete to Supabase');
-  assert.ok(ops.includes('cloud.upsertHighwayPavementCloud'), 'src/operations.js must wire pavement upsert to Supabase');
-  assert.ok(ops.includes('cloud.upsertHighwayRowCloud'), 'src/operations.js must wire row upsert to Supabase');
+  assert.ok(controller.includes('cloud.toggleHighwayActiveCloud'), 'src/highway-controller.js must wire segment delete to Supabase');
+  assert.ok(controller.includes('cloud.upsertHighwayPavementCloud'), 'src/highway-controller.js must wire pavement upsert to Supabase');
+  assert.ok(controller.includes('cloud.upsertHighwayRowCloud'), 'src/highway-controller.js must wire row upsert to Supabase');
 
   // 4. Ensure Supabase highway RPCs grant anon access and do not check auth.uid()/auth.role()/auth.jwt()
   assert.doesNotMatch(schema, /auth\.(uid|role|jwt)\s*\(/i, 'supabase/schema.sql must not gate RPCs on Supabase Auth');

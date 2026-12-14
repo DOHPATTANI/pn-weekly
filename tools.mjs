@@ -61,7 +61,15 @@ async function sourceBundles(write=false){await compileTailwind(write);
    if(!pageSymbols.length)throw Error('Missing exported factory in '+target);
    return `import { ${pageSymbols.join(', ')} } from './${target}';\n`;
   }).join('');
- parts['app.js']=reportHeader+pageImports+"import {"+bundleSymbolList([...symbols,...roadnetUiBindings])+"} from './roadnet.js';\n"
+ const pavementPublic=Array.from(parts['pavement-ledger.js'].matchAll(/^export\s+(?:async\s+)?(?:function|class|const|let|var)\s+(\w+)/gm),m=>m[1]);
+ const pavementBindings=['PN_PAVEMENT_FORM_ENABLED','createPnPavementDialogs'];
+ if(!pavementPublic.length||new Set([...pavementPublic,...pavementBindings]).size!==pavementPublic.length+pavementBindings.length)
+  throw Error('Check the pavement module entry points before generating app.js');
+ parts['pavement-ledger.js']+='export {'+bundleSymbolList(pavementBindings)+'};\n';
+ const highwayHeader="import { createHighwayController } from './highway-controller.js';\n"
+  +"import {"+bundleSymbolList([...pavementPublic,...pavementBindings])+"} from './pavement-ledger.js';\n"
+  +'export {'+bundleSymbolList(pavementPublic)+'};\n';
+ parts['app.js']=highwayHeader+reportHeader+pageImports+"import {"+bundleSymbolList([...symbols,...roadnetUiBindings])+"} from './roadnet.js';\n"
   +'export {'+bundleSymbolList(symbols)+'};\n'+parts['app.js'];
  const {createHash:offlineCreateHash}=await import('node:crypto');
  const offlineHash=content=>offlineCreateHash('sha256').update(content).digest('hex');

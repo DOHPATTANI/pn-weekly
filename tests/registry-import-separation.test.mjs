@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mergeRegistrySources, parseRegistryCsv} from '../src/highway-import.js';
 
-const code=readFileSync(new URL('../src/operations.js',import.meta.url),'utf8');
+const code=readFileSync(new URL('../src/highway-controller.js',import.meta.url),'utf8');
 const take=(from,to)=>code.slice(code.indexOf(from),code.indexOf(to,code.indexOf(from)));
 const commit=take('async function commitRegistryBundleImport(){','async function commitHighwayImportBatch(batchId){');
 const read=take('function hwRecomputeRegistryBundle(){','function hwReparseCurrentImport(){');
@@ -25,7 +25,7 @@ function setup({useCloud=false,withZip=false,combined=false}={}){
   ensureHighwayRegistrySeed(){},render(){},loadHighwayRegistry:async()=>{},toast(){},isSameNetworkRoute:(a,b)=>a.networkOwnerCode===b.networkOwnerCode&&a.routeCode===b.routeCode,
   DEFAULT_HIGHWAY_CONFIG:{defaultProvince:'ปัตตานี'},uid:()=>99
  };
- return {imp,highwayState,writes,run:new Function(...Object.keys(ctx),commit+';return commitRegistryBundleImport;')(...Object.values(ctx))};
+ return {imp,highwayState,writes,run:new Function(...Object.keys(ctx),'host',commit+';return commitRegistryBundleImport;')(...Object.values(ctx),{...ctx,online:true})};
 }
 test('registry CSV changes keep the existing map line, direction, and revision locally',async()=>{
  const x=setup(); await x.run(); assert.equal(x.imp.error,'');
@@ -50,8 +50,8 @@ test('ZIP alone can change a line; simultaneous CSV and ZIP cannot commit, and t
 test('choosing CSV independently clears the prior ZIP and ignores a stale async ZIP read',async()=>{
  const highwayState={importState:{bundleZipParsed:zip,bundleZipFileName:'prior.zip'}};
  let acceptZip;
- const load=new Function('highwayState','render','mergeRegistrySources','parseRegistryCsv','parseShapefileZip',read+';return hwReadRegistryImportFile;')
-  (highwayState,()=>{},mergeRegistrySources,parseRegistryCsv,()=>new Promise(resolve=>{acceptZip=resolve;}));
+ const load=new Function('highwayState','host',read+';return hwReadRegistryImportFile;')
+  (highwayState,{render(){},mergeRegistrySources,parseRegistryCsv,parseShapefileZip:()=>new Promise(resolve=>{acceptZip=resolve;})});
  const old=load('zip',{name:'late.zip',arrayBuffer:async()=>new ArrayBuffer(0)});
  await Promise.resolve();
  await load('csv',{name:'new.csv',text:async()=>raw});

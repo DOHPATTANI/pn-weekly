@@ -3,7 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const source=readFileSync(new URL('../src/operations.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../src/highway-controller.js',import.meta.url),'utf8');
 const start=source.indexOf('async function commitRegistryBundleImport(){');
 const end=source.indexOf('async function commitHighwayImportBatch(',start);
 assert.ok(start>=0&&end>start);
@@ -22,7 +22,7 @@ async function run(sections,{zip=false,existing=[base]}={}){
   DEFAULT_HIGHWAY_CONFIG:{defaultProvince:'Fixture'},
   cloud:{upsertHighwayRouteCloud:async p=>{calls.push(['route',p]);return {route:{id:'r42'}};},
    upsertHighwaySectionCloud:async p=>calls.push(['section',p])}};
- await runInNewContext(handler+'\ncommitRegistryBundleImport()',context);
+ await runInNewContext(handler+'\ncommitRegistryBundleImport()',{...context,host:{...context,online:true}});
  return {calls,notices,imp};
 }
 
