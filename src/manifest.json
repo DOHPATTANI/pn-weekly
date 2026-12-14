@@ -68,7 +68,9 @@
   ],
   "weekly-page.js": [
     "src/pages/weekly.js",
-    "src/pages/weekly-table.js"
+    "src/pages/weekly-table.js",
+    "src/weekly-edit-handoff.js",
+    "src/weekly-scope-preview.js"
   ],
   "projects-page.js": [
     "src/pages/projects.js",
