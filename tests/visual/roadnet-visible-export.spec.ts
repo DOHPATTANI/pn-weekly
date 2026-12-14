@@ -24,7 +24,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
  await page.setViewportSize({width,height:900});
  const errors = [], unexpected = [];
  page.on('pageerror', error => errors.push(error.message));
- await page.route('**/*', async intercepted => {
+ await page.context().route('**/*', async intercepted => {
   const url = new URL(intercepted.request().url());
   if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
    return intercepted.continue();
@@ -67,7 +67,30 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   const importBtn=bar.locator(kind==='pavement'?'[data-hw-import-csv]':'[data-hw-go-import="row_csv"]');
   await expect(importBtn).toHaveText('นำเข้า CSV');
   await expect(bar.locator(kind==='pavement'?'[data-hw-add-pavement-entry]':'[data-hw-add-row-entry]')).toBeVisible();
-  await bar.locator('summary').filter({hasText:/^ส่งออก$/}).click();
+  const transfer=bar.locator('summary').filter({hasText:kind==='row'?/^นำเข้า\/ส่งออก$/:/^ส่งออก$/});
+  const add=bar.locator('[data-hw-add-row-entry]');
+  if(kind==='row'){
+   await expect(bar.locator('summary')).toHaveCount(1);
+   await expect(importBtn).toBeHidden();
+   await transfer.focus();await add.scrollIntoViewIfNeeded();
+   const relativeAdd=()=>add.evaluate(el=>{const b=el.getBoundingClientRect(),t=el.parentElement!.getBoundingClientRect();return {x:b.x-t.x,y:b.y-t.y,width:b.width,height:b.height};});
+   const before=await relativeAdd();
+   await transfer.press('Enter');
+   await expect(importBtn).toBeVisible();
+   const after=await relativeAdd();
+   expect(after).not.toBeNull();
+   for(const key of ['x','y','width','height'] as const)expect(Math.abs(before![key]-after![key])).toBeLessThan(1);
+   await add.click({trial:true});
+   // The export panel must not clip inside the table header on touch widths.
+   await bar.getByRole('button',{name:'ส่งออก GeoJSON',exact:true}).click({trial:true});
+   const panel=await bar.locator('.file-menu-items').boundingBox();
+   expect(panel!.x).toBeGreaterThanOrEqual(0);
+   expect(panel!.x+panel!.width).toBeLessThanOrEqual(width+1);
+   await transfer.press('Escape');await expect(importBtn).toBeHidden();await expect(transfer).toBeFocused();
+   await transfer.click();
+   await page.locator('#crumb').click();await expect(importBtn).toBeHidden();
+  }
+  await transfer.click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
   await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();

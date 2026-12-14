@@ -751,3 +751,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14 — Seal the common sticky rail against the dialog header
 - Decision: keep existing top breathing room inside the contract and pavement forms, not as uncovered scrollport space. This independently fixes the 14px content leak without adding or changing contract draft functionality.
 - Validation: focused synthetic 523px contract edit and 538px pavement add, both modes and Chromium/WebKit; no production writes. This release split avoids waiting for the independent contract child workflow review. Revert this CSS-only patch to roll back.
+
+### 2026-12-14 — Keep the ROW transfer menu independent of table styling
+- Decision: opt the ROW ledger into the existing anchored transfer menu so CSV import, CSV export, and GeoJSON export remain distinct actions under one button. Keep Add separate, fixed-size, and clickable while the menu is open. Other data sets and the existing CSV confirmation/overlap behavior are unchanged.
+- Release: regenerate matching bundles on the exact current main. Revert this isolated UI PR if the menu interferes with controls on mobile. No database, access, or write changes.
