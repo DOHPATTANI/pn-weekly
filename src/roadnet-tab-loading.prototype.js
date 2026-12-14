@@ -77,9 +77,9 @@ export function createRoadnetTabController({
  function ledger(kind, filters) {
   if (!enabled) return fallback('ledger', { kind, filters });
   const data = reads.snapshot(kind);
-  // A snapshot can be stale or in refresh; count only the same rows passed to
-  // the real filter projection, and expose status so the caller can label it.
-  return { ...data, count: data.rows === null ? null : filterVisible(kind, data.rows, filters).length };
+  // Keep stale rows visible, but never publish their count as current.
+  const projected = data.status === 'ready' ? filterVisible(kind, data.rows, filters) : null;
+  return { ...data, count: Array.isArray(projected) ? projected.length : null };
  }
  return { event, ledger };
 }
