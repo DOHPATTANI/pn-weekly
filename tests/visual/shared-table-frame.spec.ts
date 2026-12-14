@@ -4,7 +4,8 @@ import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 const route={id:'test-route',route_code:'0042',official_name:'สายทดสอบ',province_name:'ปัตตานี',is_active:true};
 const section={id:'test-section',route_id:route.id,section_code:'0201',section_name:'ตอนทดสอบ',km_start_m:10000,km_end_m:12000,is_active:true};
 const row={id:'test-segment',section_id:section.id,km_start_m:10000,km_end_m:12000,side:'both',is_active:true};
-const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projects:[],reports:[],years:[2569],contractors:[{id:'fixture-contractor',name:'Synthetic surface',code:'X1'}],
+const archived={id:'table-frame-archive-qa',title:'สัปดาห์ทดสอบ',start:'2026-11-24',end:'2026-11-30',reference:'2026-11-30',year:2569,funding:'DOH',locked:true,entries:{},snapshots:{}};
+const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projects:[],reports:[archived],years:[2569],contractors:[{id:'fixture-contractor',name:'Synthetic surface',code:'X1'}],
  settings:{highwayConfig:{features:{longdoMap:false}}}}));
 test.use({serviceWorkers:'block'});
 
@@ -22,7 +23,7 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
    if(!url.hostname.endsWith('.supabase.co'))return saved(input,init);
    const rpc=url.pathname.split('/').at(-1);
    const reply=(data:unknown)=>Promise.resolve(new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}}));
-   if(rpc==='pn2_load_screen')return reply(workspace);
+   if(['pn2_load_screen','pn2_load_scope','pn2_load_workspace','pn2_load_active_workspace'].includes(rpc??''))return reply(workspace);
    if(rpc==='pn2_load_branding')return reply({});
    if(rpc==='pn2_highway_list_registry')return reply({routes:[route],sections:[section],audit:[]});
    if(rpc==='pn2_highway_list_segments'){
@@ -135,6 +136,7 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
  for(const [view,searchId] of [['reports','archive-search'],['p301','p301-search']]){
   await page.setViewportSize({width:1659,height:900});
   await page.locator('.sidebar [data-view="'+view+'"]').click();
+  await expect(page.locator('#app')).toHaveAttribute('data-screen',view);
   await page.setViewportSize({width:390,height:844});
   const bar=page.locator('.table-density').filter({has:page.locator('#'+searchId)});
   await expect(bar).toHaveCount(1);
