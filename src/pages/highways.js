@@ -1030,7 +1030,7 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-pane-head">
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลเขตทาง">
       
-      ${transferMenu('นำเข้า', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button>`)}
+      ${transferMenu('นำเข้า', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button><button type="button" class="btn" data-hw-row-geometry-preview>ตรวจช่วงและแนวเส้น CSV (ไม่บันทึก)</button>`)}
       ${transferMenu('ส่งออก', `<button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button><button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`)}
       ${!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มบัญชีเขตทาง</button>':''}
      </div>

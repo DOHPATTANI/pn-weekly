@@ -89,6 +89,8 @@ jobs:
         run: npx --no-install playwright test tests/visual/startup-fiscal-scope.spec.ts --project desktop-reference --project mobile-390
       - name: Verify archived row deletion on desktop and mobile
         run: npx --no-install playwright test tests/visual/archive-row-delete.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify read-only right-of-way CSV geometry preview
+        run: npx --no-install playwright test tests/visual/row-csv-geometry-preview.spec.ts --project desktop-reference --project mobile-390
       - name: Verify pavement CSV preview and visible ledger exports
         run: npx --no-install playwright test tests/visual/roadnet-visible-export.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
       - name: Run highway search action-order checks

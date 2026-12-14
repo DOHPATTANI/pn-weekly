@@ -10246,3 +10246,9 @@ html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-tab
  #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .record-card-actions.management-column .row-actions {justify-content:flex-end!important;margin-inline:0!important;}
  #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .registry-job strong > .work-code {display:block;inline-size:max-content;max-inline-size:100%;margin-block-end:4px;}
 }
+
+.pn-row-geometry-figure{margin:8px 0;padding:8px;border:1px solid var(--border-control);border-radius:8px;background:var(--bg-surface);color:var(--text-primary)}
+.pn-row-geometry-figure svg{display:block;width:100%;height:auto;max-height:125px}
+.pn-row-geometry-figure polyline{fill:none;stroke:var(--primary);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pn-row-geometry-figure [data-line=old]{stroke:var(--status-warning-fg);stroke-dasharray:6 4;stroke-width:5}
+[data-row-geometry-preview] details{margin-block:6px;border:1px solid var(--border);padding:6px 10px;border-radius:8px}
