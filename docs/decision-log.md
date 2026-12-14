@@ -747,3 +747,8 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Decision: keep the reviewed comparison and kilometre range visible after a proven ROW overlap. Show a Thai recovery message and invalidate only the failed batch; a fresh review remains available. Do not expose database constraint names, individual internal identifiers, or server detail.
 - Verification: a synthetic staged receipt and exact mocked 23P01 exercise the real ROW import studio. Block a duplicate confirmation and allow clear/review again; existing validation, network, other datasets and normal commit behavior remain unchanged.
 - Impact: app error presentation only. No production data, extension, permission or migration change. A revert restores the previous UI; the database is unaffected.
+
+### 2026-12-14 — Contract child tables are confirmed draft edits
+- Decision: use the common per-table Manage disclosure and icon actions in the committee, supervisors, road ranges, and duration-adjustment sections of the contract editor. Put Add before Manage. The child overlay does not submit the parent or update master personnel.
+- Confirm each Save/Delete, mutate only the in-memory current draft, and persist via the existing confirmed parent save. Keep extension chain, existing approval behavior, picker validation, and type/role separation. Discarding the parent leaves stored values unchanged.
+- Scope: contract editor and focused regressions; no schema, access, or release mechanism change. Revert this PR for UI rollback; no database rollback.
