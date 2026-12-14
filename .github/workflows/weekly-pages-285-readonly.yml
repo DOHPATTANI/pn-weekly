@@ -55,7 +55,9 @@ jobs:
            check(!d.counts.pn2_load_weekly_scope_v2,'default hit preview RPC');
            console.log('default',JSON.stringify(d.counts), 'blocked', [...d.other].join());
            await d.context.close();
-           const query=new URLSearchParams({'weekly-scope-preview':'1','preview-report':scope.reportId,'preview-funding':scope.funding,'preview-year':String(scope.year),'preview-revision':String(rev)});
+           const candidate=data.reports?.filter(x=>x.locked===false&&x.id&&Number.isInteger(Number(x.year))).sort((a,b)=>String(b.end||'').localeCompare(String(a.end||'')))[0];
+           check(candidate,'the default read did not list an open report');
+           const query=new URLSearchParams({'weekly-scope-preview':'1','preview-report':candidate.id,'preview-funding':candidate.funding||'DOH','preview-year':String(candidate.year),'preview-revision':String(rev)});
            const n=await session('pinned',base+'/weekly?'+query);
            const result=n.p.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/pn2_load_weekly_scope_v2'),{timeout:30000});
            await n.go();
