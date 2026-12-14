@@ -330,8 +330,9 @@ test('one-sided pavement editor offers 0–4 and shows only the selected lane',a
 
 for(const outcome of ['save','scoped read fails','cancel'] as const)test('section lane equivalent: '+outcome,async({page})=>{
  const starting={...existing,road_type:'ทางหลัก',lanes_left:1,lanes_right:1,two_lane_distance_km:987};
- const frontage={...existing,id:'qa-frontage',km_start_m:10250,km_end_m:10750,side:'left',road_type:'ทางขนาน',lanes_left:1,lanes_right:0};
- const {writes,pavementReads,otherReads}=await visitPavement(page,[starting,frontage],true,outcome==='scoped read fails');
+ const frontage={...existing,id:'qa-frontage',km_start_m:10250,km_end_m:10750,side:'left',lane:'ทางขนาน',lanes_left:1,lanes_right:0};
+ const prior={...starting,id:'qa-prior-survey',survey_year:2568,lanes_left:4,lanes_right:4};
+ const {writes,pavementReads,otherReads}=await visitPavement(page,[starting,frontage,prior],true,outcome==='scoped read fails');
  const sectionTab=page.locator('[data-hw-tab="sections"]');
  const pavementTab=page.locator('[data-hw-tab="pavement"]');
  const metric=page.locator('[data-section-two-lane-distance]').first();

@@ -592,13 +592,15 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
   if(String(row.sectionId??row.section_id??'')!==String(section.id)||row.isActive===false||row.is_active===false||row.isReadOnlySample||(row.sourceSystem??row.source_system)==='synthetic_phase2_sample')continue;
   // Section KPI is mainline only. Blank legacy types follow the asset history main-road default.
   const normalizeKind=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
-  const kind=normalizeKind(row.roadType??row.road_type),form=normalizeKind(row.roadForm??row.road_form);
-  if([kind,form].some(v=>/ทางขนาน|ทางคู่ขนาน|^frontage(?: road)?$|^parallel(?: road)?$|u[- ]?turn|ทางกลับรถ/.test(v))||kind==='ทางอื่นๆ'||kind==='ทางอื่น ๆ')continue;
+  const kind=normalizeKind(row.roadType??row.road_type),form=normalizeKind(row.roadForm??row.road_form),legacyLane=normalizeKind(row.lane);
+  const separate=v=>/ทางขนาน|ทางคู่ขนาน|^frontage(?: road)?$|^parallel(?: road)?$|u[- ]?turn|ทางกลับรถ/.test(v)||['ทางอื่นๆ','ทางอื่น ๆ'].includes(v);
+  if(separate(kind)||separate(form)||(!kind&&!form&&separate(legacyLane)))continue;
   if(kind&&!['ทางหลัก','main road','mainline','main'].includes(kind)){result.unknownRoadType=true;result.incomplete=true;continue;}
   const a=value(row.kmStartM??row.km_start_m),b=value(row.kmEndM??row.km_end_m);
   if(a==null||b==null||!Number.isFinite(a)||!Number.isFinite(b)||a<start||b>end||b<=a){result.incomplete=true;continue;}
   const side=String(row.side??'').toLowerCase();
-  const record={side,left:count(row.lanesLeft??row.lanes_left),right:count(row.lanesRight??row.lanes_right),total:count(row.lanesTotal??row.lanes_total)};
+  const survey=value(row.surveyYear??row.survey_year),year=Number.isInteger(survey)&&survey>=1900&&survey<=2700?survey:null;
+  const record={side,year,left:count(row.lanesLeft??row.lanes_left),right:count(row.lanesRight??row.lanes_right),total:count(row.lanesTotal??row.lanes_total)};
   event(a).add.push(record);event(b).del.push(record);
  }
  const active=new Set(), points=[...events.keys()].sort((a,b)=>a-b);
@@ -606,7 +608,9 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
  for(let i=0;i<points.length-1;i++){
   const point=points[i],{add,del}=events.get(point);
   del.forEach(row=>active.delete(row));add.forEach(row=>active.add(row));
-  const rows=[...active], unknown=rows.some(row=>!['left','right','both'].includes(row.side));
+  // Extend the history diagram's latest-known-vintage rule to every clip interval; never combine years inside one interval.
+  let latest=null;for(const row of active)if(row.year!==null&&(latest===null||row.year>latest))latest=row.year;
+  const rows=[...active].filter(row=>row.year===latest),unknown=rows.some(row=>!['left','right','both'].includes(row.side));
   const left=rows.filter(row=>row.side==='left'||row.side==='both'),right=rows.filter(row=>row.side==='right'||row.side==='both');
   if(left.length>1||right.length>1){result.overlap=true;result.incomplete=true;continue;}
   const l=left[0]?.left??(!left.length&&right[0]?.left===0?0:null);
@@ -2386,7 +2390,7 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="a1ed1aeac08ceca1";
+const PN_OFFLINE_ID="ba24b43d9f3039d5";
 const PN_OFFLINE_DIGESTS={"styles.css":"47d9c44b69e6dfe7961cdcbf41e4379bbfc0aeb8f2f8c35284ff5037b4fae39a","roadnet.js":"8897cc5d9d3dcb2adbc130daf4c252dccc78abbbea5bfaa18dcf9e20d943952d","highway-page.js":"18d421eec5635999777ae3ca0852d9c7d8aae2fc697fd508feb6f901a3349eea","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"96aaa6566592dfb0e4885107ab29abd943f6275e0647bba9a24a917923b21051","projects-page.js":"9b877d7eeb95a947b6a9f23632414b0031ae2b0d08c57ede13b6564cf0a63661","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"4cb9cace6d68485fb45fc83d29d732107263382529967a4f46f9b4444ce93721","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"db53b9d52d1da9ab0c25a9524ec35b954236183fea5ba28130f1cec3d12fef13"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
