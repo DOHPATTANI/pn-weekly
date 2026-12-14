@@ -760,3 +760,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14 — Keep shared table borders and commands aligned
 - Decision: match the width of a table's scroll frame to its shared density toolbar, not the intrinsic width of a wide table. Stop reserving an empty scrollbar gutter only on eligible table wrappers while preserving horizontal scrolling and the existing dashboard/Weekly-specific layout where intentional.
 - Keep row count at the start and Manage at the end; retain search and current table capabilities. Regression samples actual pavement/ROW/control sections, contractors, and a dialog in both Chromium and WebKit. No business logic or access change; revert just this PR to undo the layout.
+
+### 2026-12-14 — Combine ROW transfer controls without stretching Add
+- Decision: let only the right-of-way ledger opt into an anchored variant of the existing shared transfer menu. Keep the three existing actions (CSV import, CSV/GeoJSON export) and the independent Add control. Do not change data, import confirmation, export allowlists or the other highway menus.
+- Regression: open and close the native disclosure, verify the button and menu hits at desktop and mobile, and preserve the reviewed overlap failure behavior. Revert this PR to return to two separate controls.
