@@ -779,6 +779,9 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Closed and draft weekly tables share the management cell. A closed report gets the existing eye action only; no edit/delete or storage permissions change. Remove the duplicate control from compact read-only cards; keep the contract badge and status.
 - Verify both sides of the 640/850px breakpoints and the reported 818px width. Roll back by reverting this focused presentation change.
 
+### 2026-12-14: extension references in draft child saves
+- Preserve an existing approval reference. When no reference exists, send an empty string instead of omitting the field, since the normalized database column rejects null. No data migration.
+
 ### 2026-12-14: only unpaid entries require weekly review
 - Use one saved-status predicate for the counters, unconfirmed filter, manual/bulk confirmation and archive confirmation issues. Paid entries stay unchanged in the full report, no proof request is required to exclude them from repeat confirmation. Keep data-integrity checks for incomplete records and the existing explicit paid correction flow.
 - Verify with 42 settled entries plus five pending, with no payment proof available. Publish the single scoped server confirmation and audited amendment guards before the matching UI. Exact server function anchor or fail without change. Roll back UI first and then the exact pre-change function definition; do not edit records or reconciliation history.
