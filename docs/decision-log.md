@@ -777,4 +777,4 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 
 ### 2026-12-14: only unpaid entries require weekly review
 - Use one saved-status predicate for the counters, unconfirmed filter, manual/bulk confirmation and archive confirmation issues. Paid entries stay unchanged in the full report, no proof request is required to exclude them from repeat confirmation. Keep data-integrity checks for incomplete records and the existing explicit paid correction flow.
-- Verify with 42 settled entries plus five pending, with no payment proof available. Revert this focused rule and UI change to roll back; no database migration.
+- Verify with 42 settled entries plus five pending, with no payment proof available. Publish the single scoped server confirmation guard before the matching UI. Exact server function anchor or fail without change. Roll back UI first and then the exact pre-change function definition; do not edit records or reconciliation history.

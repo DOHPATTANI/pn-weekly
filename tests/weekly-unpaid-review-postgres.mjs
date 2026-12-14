@@ -1,0 +1,38 @@
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
+import {applyWorkCodeCatalog,archivedWeeklyReport,createReport,normalizeState} from '../app.js';
+
+test('anon archive matches unpaid-review rules without a paid receipt',async()=>{
+ const db=new PGlite();
+ try{
+  await installPGliteSupabaseFixture(db);
+  await db.exec(await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8'));
+  const save=(payload,revision)=>db.transaction(async tx=>{
+   await tx.exec('set local role anon');
+   return (await tx.query('select public.pn2_save_workspace($1::jsonb,$2::bigint) as record',[JSON.stringify(payload),revision])).rows[0].record;
+  });
+  const projects=['QA-PAID','QA-UNPAID'].map(id=>({id,contract:id,title:'Synthetic review '+id,year:2569,funding:'DOH',category:'QA',start:'2026-01-01',end:'2026-12-31',duration:365,amount:100,extensions:[],contractor:'QA',supervisor:'QA'}));
+  const state=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects,reports:[],categories:[{id:'QA',name:'Synthetic'}],settings:{},audit:[]}));
+  const report=createReport(state,{start:'2026-10-13',end:'2026-10-19',reference:'2026-10-19'},2569,'DOH');
+  Object.assign(report.entries['QA-PAID'],{actual:100,plan:100,weekly:100,confirmed:false,payment:'เบิกจ่ายแล้ว',deliveryDate:'2026-10-13',acceptanceDate:'2026-10-15',paymentDate:'2026-10-16'});
+  Object.assign(report.entries['QA-UNPAID'],{actual:15,plan:50,weekly:15,confirmed:false,payment:'รอส่งมอบงาน'});
+  state.reports=[report];
+  const loaded=await save(state,0);
+  const revision=loaded.revision;
+  const proposed={...state,reports:[{...structuredClone(report),locked:true,snapshots:Object.fromEntries(state.projects.map(p=>[p.id,p]))}]};
+  await assert.rejects(save(proposed,revision),/ต้องยืนยันทุกโครงการที่ยังไม่เบิกจ่าย/);
+  report.entries['QA-UNPAID'].confirmed=true;
+  const next=archivedWeeklyReport(state,report.id);
+  assert.equal(next.entries['QA-PAID'].confirmed,false);
+  const bad=structuredClone(next);bad.entries['QA-PAID'].paymentDate='';
+  await assert.rejects(save({...state,reports:[bad]},revision),/เบิกจ่าย|วันที่/);
+  const saved=await save({...state,reports:[next]},revision);
+  assert.equal(saved.revision,revision+1);
+  const {rows}=await db.query('select contract_id,confirmed,payment_status from public.pn2_entries where report_id=$1 order by contract_id',[report.id]);
+  assert.deepEqual(rows.map(r=>[r.contract_id,r.confirmed,r.payment_status]),[['QA-PAID',false,'เบิกจ่ายแล้ว'],['QA-UNPAID',true,'รอส่งมอบงาน']]);
+ }finally{await db.close();}
+});
