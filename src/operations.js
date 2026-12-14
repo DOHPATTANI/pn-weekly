@@ -933,7 +933,7 @@ async function loadAssetHistory(){
 }
 function historyRows(){const active=activeHistoryAsset();return active?assetHistoryRows(historyPayload||state,{routeNumber:active.routeNumber,controlSection:active.controlSection,aliases:active.aliases,sectionId:active.id,year:historyYear==='all'?null:Number(historyYear),funding:historyFunding==='all'?null:historyFunding}):[];}
 /** Render assetHistory from the current validated scope. @returns {string} HTML; does not save business records. */
-const getAssetHistoryBindings=()=> ({ ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectAssetHighwayContext });
+const getAssetHistoryBindings=()=> ({ ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel, selectAssetHighwayContext });
 function assetHistory(){
  if(!PN_PAGES.assetHistory){
   loadAssetHistoryPage(getAssetHistoryBindings,()=>{if(view==='assetHistory')render();});
