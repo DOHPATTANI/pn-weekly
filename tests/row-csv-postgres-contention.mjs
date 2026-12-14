@@ -32,11 +32,22 @@ const basis = {
   section_code: '0302', expected_route_updated_at: baseAt, expected_section_updated_at: baseAt,
   expected_reference_revision: 5, side: 'left', geometry_source: 'supplied_geojson', geometry: loser,
 };
-const b = 'select pn_row_csv_test.commit_rows(' + json([
+const staleRows = [
   { ...basis, action: 'insert', km_start_m: 200, km_end_m: 300 },
   { ...basis, action: 'replace', row_id: 'old', km_start_m: 100, km_end_m: 200,
     expected_updated_at: baseAt, expected_geometry_revision: 3 },
-]) + ');';
+];
+const stale = '00000000-0000-4000-8000-000000000001';
+const fresh = '00000000-0000-4000-8000-000000000002';
+const claims = (id) => [id, ...['a','b','c'].map((v) => v.repeat(64))].map((v) => "'" + v + "'").join(',');
+const stage = (id, rows) => 'select pn_row_csv_test.stage_preview(' + claims(id) + ',' +
+  json({ candidates: rows.map((payload, i) => ({ rowNumber: i+1, payload })), shot: {}, csv: 'synthetic' }) + ');';
+const confirm = (id, rows) => 'select pn_row_csv_test.confirm_preview(' + claims(id) + ',' + json(rows) + ",'[]'::jsonb) as result;";
+const receipt = (id) => "select coalesce(receipt,'null'::jsonb) as receipt from pn_row_csv_test.preview_stage where handle='" + id + "';";
+const b = confirm(stale, [1,2]);
+const both = confirm(fresh, [1,2]);
+const different = confirm(fresh, [1]);
+const mismatch = /receipt selection mismatch/;
 const snapshot = "select jsonb_build_object('rows', (select count(*) from public.doh_highway_row_segments), 'audit', (select count(*) from public.doh_highway_audit_log), 'revision', geometry_revision, 'geometry', geometry, 'left', row_width_left_m, 'right', row_width_right_m, 'total', details->'row_width_m', 'law', legal_reference) as snapshot from public.doh_highway_row_segments where id='old';";
 const expected = (geometry, revision, audit) => ({
   rows: 1, audit, revision, geometry, left: 5, right: 9, total: 17, law: 'fixture law',
@@ -50,6 +61,8 @@ async function setup(exec) {
   }
   await exec(await readFile(new URL('./fixtures/row-csv-atomic-prototype.sql', import.meta.url), 'utf8'));
   await exec(seed);
+  await exec(stage(stale, staleRows));
+  await exec(stage(fresh, [staleRows[0], { ...staleRows[0], km_start_m: 300, km_end_m: 400 }]));
 }
 
 if (process.argv[2] === '--pglite-fixture') {
@@ -61,6 +74,19 @@ if (process.argv[2] === '--pglite-fixture') {
     await db.exec(a);
     await assert.rejects(db.exec(b), staleError);
     assert.deepEqual((await db.query(snapshot)).rows[0].snapshot, expected(winner, 4, 1));
+    assert.equal((await db.query(receipt(stale))).rows[0].receipt, null);
+    await db.exec('begin;');
+    assert.equal((await db.query(both)).rows[0].result.status, 'committed');
+    assert.ok((await db.query(receipt(fresh))).rows[0].receipt);
+    await db.exec('rollback;');
+    assert.equal((await db.query(receipt(fresh))).rows[0].receipt, null);
+    assert.deepEqual((await db.query(snapshot)).rows[0].snapshot, expected(winner, 4, 1));
+    const initial = (await db.query(both)).rows[0].result;
+    assert.equal(initial.status, 'committed');
+    assert.deepEqual((await db.query(both)).rows[0].result, { status: 'replayed', result: initial.result });
+    await assert.rejects(db.exec(different), mismatch);
+    assert.deepEqual((await db.query(receipt(fresh))).rows[0].receipt, { selected: [1,2], remaps: [], result: initial.result });
+    assert.deepEqual((await db.query(snapshot)).rows[0].snapshot, { ...expected(winner, 4, 1), rows: 3, audit: 3 });
     console.log('PGlite fixture SQL and rollback passed (sequential only; no contention claim)');
   } finally {
     await db.close();
@@ -129,10 +155,56 @@ if (process.argv[2] === '--pglite-fixture') {
     assert.equal(rejected.code, 3, rejected.stderr); // psql ON_ERROR_STOP, not timeout/disconnect.
     assert.match(rejected.stderr, staleError);
     assert.deepEqual(JSON.parse(await scalar(snapshot)), expected(winner, 4, 1));
+    assert.equal(JSON.parse(await scalar(receipt(stale))), null);
     console.log('PostgreSQL: candidate blocked on :highway_p2, rejected stale revision after commit, and rolled back its earlier selected insert and audit');
   } finally {
     writer.child.stdin.end();
     waiter?.child.stdin.end();
     await Promise.allSettled([writer.done, waiter?.done]);
+  }
+  // A successfully created receipt still rolls back together with its entire group.
+  const discarded = await scalar('begin;\n' + both + '\n' + receipt(fresh) + '\nrollback;');
+  const [provisional, provisionalReceipt] = discarded.split(/\r?\n/).map((line) => JSON.parse(line));
+  assert.equal(provisional.status, 'committed');
+  assert.deepEqual(provisionalReceipt, { selected: [1,2], remaps: [], result: provisional.result });
+  assert.equal(JSON.parse(await scalar(receipt(fresh))), null);
+  assert.deepEqual(JSON.parse(await scalar(snapshot)), expected(winner, 4, 1));
+
+  // Hold the receipt and writes invisible until the competing transaction has blocked.
+  const first = session();
+  let replay;
+  try {
+    first.child.stdin.write("set application_name='pn_fixture_receipt_first'; begin;\n" + both + '\n');
+    const holder = await poll(async () => Number(await scalar(
+      "select pid from pg_stat_activity where application_name='pn_fixture_receipt_first' and state='idle in transaction';",
+    )), 'first confirmation never reached its pre-commit barrier');
+    replay = session();
+    replay.child.stdin.end("set application_name='pn_fixture_receipt_replay'; set statement_timeout='20s';\n" + both + '\n');
+    const blocked = await poll(async () => Number(await scalar(
+      "select pid from pg_stat_activity where application_name='pn_fixture_receipt_replay' and " + holder + " = any(pg_blocking_pids(pid));",
+    )), 'same-handle replay never blocked on first confirmation');
+    assert.notEqual(holder, blocked);
+    assert.equal(JSON.parse(await scalar(receipt(fresh))), null);
+    assert.deepEqual(JSON.parse(await scalar(snapshot)), expected(winner, 4, 1));
+    first.child.stdin.end('commit;\n');
+    const committed = await first.done;
+    const repeated = await replay.done;
+    assert.equal(committed.code, 0, committed.stderr);
+    assert.equal(repeated.code, 0, repeated.stderr);
+    const initial = JSON.parse(committed.stdout.trim());
+    assert.equal(initial.status, 'committed');
+    assert.deepEqual(JSON.parse(repeated.stdout.trim()), { status: 'replayed', result: initial.result });
+    const mismatchSession = session();
+    mismatchSession.child.stdin.end(different + '\n');
+    const rejected = await mismatchSession.done;
+    assert.equal(rejected.code, 3, rejected.stderr);
+    assert.match(rejected.stderr, mismatch);
+    assert.deepEqual(JSON.parse(await scalar(receipt(fresh))), { selected: [1,2], remaps: [], result: initial.result });
+    assert.deepEqual(JSON.parse(await scalar(snapshot)), { ...expected(winner, 4, 1), rows: 3, audit: 3 });
+    console.log('PostgreSQL: same-handle replay returned the initial grouped result without repeat writes; other selection rejected');
+  } finally {
+    first.child.stdin.end();
+    replay?.child.stdin.end();
+    await Promise.allSettled([first.done, replay?.done]);
   }
 }

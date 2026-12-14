@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - name: Prove PostgreSQL two-session lock and atomic stale rollback
+      - name: Prove PostgreSQL two-session rollback and durable receipt replay
         env:
           PN_QA_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: node tests/row-csv-postgres-contention.mjs
