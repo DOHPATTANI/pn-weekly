@@ -55,3 +55,40 @@ test('weekly draft row actions live in the management column only',async({page},
  await expect(unpaid.locator('td.management-column')).toBeHidden();
  expect(writes).toEqual([]);
 });
+
+test('archived weekly reports render only one Manage eye and no inline details at every breakpoint',async({page})=>{
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(['localhost','127.0.0.1'].includes(url.hostname))return route.continue();
+  if(url.pathname.endsWith('/pn2_load_screen')||url.pathname.endsWith('/pn2_load_scope'))return route.fulfill({json:{...workspace,reports:[previous],loadedScope:{reportId:previous.id,funding:'DOH',year:2569}}});
+  if(url.pathname.endsWith('/pn2_load_branding'))return route.fulfill({json:{}});
+  return route.abort();
+ });
+ await page.goto('/weekly');
+ await expect(page.locator('#report-select')).toHaveValue(previous.id);
+ await expect(page.locator('select[data-entry=payment]').first()).toBeDisabled();
+ const table=page.locator('.weekly-table'),row=table.locator('tr[data-id="QA-UNPAID"]');
+ const manage=page.locator('.weekly-table-panel [data-selection-mode]');
+ const eye=row.locator('[data-row-details]');
+ for(const width of [320,390,640,641,768,818,850,851,1440,1659]){
+  await page.setViewportSize({width,height:900});
+  await expect(row.locator('td:not(.management-column) [data-row-details]')).toHaveCount(0);
+  await expect(page.locator('.pn-archived-card .pn-archived-open')).toHaveCount(0);
+  await expect(eye).toBeHidden();
+  await manage.click();
+  await expect(row.locator('.management-column [data-pn-icon-action=detail]')).toHaveCount(1);
+  await expect(eye).toBeVisible();
+  await expect(eye).toHaveAccessibleName(/ดูรายละเอียด/);
+  await expect(eye.locator('svg')).toBeVisible();
+  await expect(row.locator('[data-weekly-manage-delete],[data-weekly-manage-edit]')).toHaveCount(0);
+  if(width===390||width===818){
+   await eye.click();
+   await expect(page.locator('#modal[open] .row-detail')).toBeVisible();
+   await page.keyboard.press('Escape');
+   await expect(page.locator('#modal')).not.toBeVisible();
+   await expect(eye).toBeFocused();
+  }
+  await manage.click();
+  await expect(eye).toBeHidden();
+ }
+});

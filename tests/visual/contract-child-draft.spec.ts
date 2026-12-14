@@ -6,7 +6,7 @@ const fixture=()=>applyWorkCodeCatalog(normalizeState({version:1,revision:0,year
  contractRegistry:[{id:'QA-child-contract',year:2569,funding:'DOH',contract:'QA-CHILD/2569',title:'Synthetic draft isolation',sourceId:'123456',contractorId:'QA-contractor',contractorRaw:'Synthetic contractor',
  start:'2026-01-01',originalEnd:'2026-12-31',end:'2026-12-31',duration:365,contractValue:100000,payment:'รอส่งมอบงาน',
  personnelAssignments:[{group:'inspection',personId:'QA-person',name:'Synthetic Person',position:'Synthetic Position',duty:'ประธาน',ordinal:1}],
- extensions:[{id:'QA-ext',approved:false,sequence:1,type:'extend',days:7,previousEnd:'2026-12-31',end:'2026-12-31'}]}],settings:{}}));
+ extensions:[{id:'QA-ext',reference:'QA approval record',approved:false,sequence:1,type:'extend',days:7,previousEnd:'2026-12-31',end:'2026-12-31'}]}],settings:{}}));
 test.use({serviceWorkers:'block'});
 test('contract child edits confirm and remain local until the single parent save',async({page})=>{
  page.setDefaultTimeout(15000);
@@ -87,6 +87,7 @@ test('contract child edits confirm and remain local until the single parent save
  expect(record.originalEnd).toBe('2026-12-31');
  expect(record.extensions.map(x=>[x.type,x.days,x.approved])).toEqual([['extend',7,true],['reduce',2,true]]);
  expect(effectiveDays(record)).toBe(370);
+ expect(record.extensions.map(x=>x.reference)).toEqual(['QA approval record','']);
  expect(record.personnelAssignments.filter(x=>x.group==='inspection')).toEqual([]);
  expect(patches[0].changes.collections.supervisors?.remove??[]).toEqual([]);
  expect(unexpected).toEqual([]);
