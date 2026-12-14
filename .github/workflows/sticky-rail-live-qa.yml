@@ -1,0 +1,25 @@
+# Copy to .github/workflows/sticky-rail-live-qa.yml on this test branch only after
+# the exact #266 Pages release is confirmed. Do not copy to main.
+name: Live sticky rail disposable browser QA
+on:
+  push:
+    branches: [test/sticky-rail-live-proof]
+    paths: ['.github/workflows/sticky-rail-live-qa.yml']
+permissions:
+  contents: read
+jobs:
+  live-sticky-readonly:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - name: Probe exact public release using blocked production RPC
+        run: node tests/sticky-rail-live-proof.cjs
