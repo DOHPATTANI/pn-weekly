@@ -495,3 +495,36 @@ test('a filesystem-backed preview and exact receipt survive separate Node proces
   assert.deepEqual(await audit(),[],'parent fixture is isolated from filesystem copy');
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('gated client over durable SQL never treats a lost receipt as success or repeats a write',async()=>{
+ const {createRowCsvConfirmation}=await import('../src/row-csv-confirmation.js');
+ await seed();
+ const snap=await confirmationScope(),protocol='pn-weekly/row-geometry-confirm-v1';
+ let pool=makeDurableRowCsvConfirmationFixture({db,readScope:confirmationScope}), frozen, claim, sends=0, omit=false,wrong=false;
+ const client=createRowCsvConfirmation({capability:{protocol,enabled:true},stage:async ({csv,scope})=>{
+  frozen=await pool.preview(csv);
+  return {protocol,scope:wrong?{...scope,sectionId:'sectionB'}:frozen.scope,
+   previewId:frozen.handle,snapshotHash:frozen.previewHash,rows:frozen.rows};
+ },commit:async ({previewId,snapshotHash,selectedRows,remapRows})=>{
+  sends++;
+  claim={handle:previewId,scopeHash:frozen.scopeHash,requestHash:frozen.requestHash,previewHash:snapshotHash,selectedRows,remapRows};
+  const result=await pool.confirm(claim);
+  if(omit)throw Error('fixture transport lost response');
+  return {...result,protocol,scope:scoped,previewId,snapshotHash,selectedRows,remapRows};
+ }});
+ wrong=true;
+ await assert.rejects(client.preview(fixtureCsv,scoped),/ตรวจสอบ/);
+ wrong=false;
+ const stale=await client.preview(fixtureCsv,scoped);
+ await db.query("update public.doh_highway_row_segments set geometry_revision=geometry_revision+1 where id='old'");
+ assert.deepEqual(await client.confirm(stale.previewId,[2],[2]),{status:'stale'});
+ const fresh=await client.preview(fixtureCsv,scoped);omit=true;
+ await assert.rejects(client.confirm(fresh.previewId,[2],[2]),/lost response/);
+ await assert.rejects(client.confirm(fresh.previewId,[2],[2]),/หมดอายุ/);
+ assert.equal(sends,2);
+ const count=await audit();assert.equal(count.length,1);
+ pool=makeDurableRowCsvConfirmationFixture({db,readScope:()=>{throw Error('receipt lookup must not reread');}});
+ const received=await pool.confirm(claim);assert.equal(received.status,'replayed');
+ assert.deepEqual(await audit(),count);
+ assert.equal(snap.scope.sectionId,scoped.sectionId);
+});
