@@ -179,9 +179,10 @@ function requestedStartupFiscalYear(value){
 }
 // The static shell is interactive before the first workspace read finishes.
 const startupNav=new AbortController();let queuedView;
-const startupPath=location.pathname;
+let startupPath=location.pathname;
 document.addEventListener('click',event=>{const button=event.target.closest?.('button[data-view]:not(:disabled)');if(!button)return;if(button.onclick){queuedView=undefined;return;}queuedView=button;}, {capture:true,signal:startupNav.signal});
-window.addEventListener('popstate',()=>{queuedView=undefined;},{signal:startupNav.signal});
+const selectStartupRoute=()=>{startupPath=location.pathname;queuedView=undefined;view=pathToView();};
+window.addEventListener('popstate',selectStartupRoute,{signal:startupNav.signal});
 let storageWarning=false;async function cacheWorkspace(data,revision){const result=await writeStore(data,revision);storageWarning=result?.durable===false;return result;}
 try{const stored=await readStore({deferHistory:true});state=stored||clone(BOOTSTRAP);if(stored?.loadedScope){funding=stored.loadedScope.funding;year=stored.loadedScope.year;}if(cloud.config()&&navigator.onLine&&!(await readOutbox()).some(j=>j.kind!=='activity')){try{const remote=await loadWorkspace({funding:remembered.funding,year:requestedStartupFiscalYear(remembered.year)},{revalidate:view==='weekly'&&document.querySelector('meta[name="pn-weekly-revalidate"]')?.content===WEEKLY_REVALIDATION});if(remote){state=remote;funding=remote.loadedScope?.funding||funding;year=remote.loadedScope?.year||year;const cache=await cacheWorkspace(state);if(cache?.durable===false)storageWarning=true;}else state.revision=0;cloudMode=true;}catch(e){connectionError=e.message;cloudMode=false;}}}catch(e){startupNav.abort();$('#app').innerHTML='<div class="notice">เปิดข้อมูลไม่สำเร็จ กรุณาเปิดผ่าน HTTP server และตรวจสอบไฟล์ seed.json</div>';throw e;}
 normalizeState(state);if(!cloudMode)year=latestRegistryYear(state,funding);
