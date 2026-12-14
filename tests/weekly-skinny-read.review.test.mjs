@@ -64,3 +64,58 @@ test('checked-in scope supplies the skinny contract without changing the default
   assert.equal(await slim(),null,'inner join must not silently truncate totals');
  } finally {await db.close();}
 });
+
+test('normalized scan matches a safe inner projection but cannot reproduce raw dates, names or cold prior alone', async () => {
+ const db=new PGlite();
+ const load=p=>readFile(new URL(p,import.meta.url),'utf8');
+ try {
+  await db.exec(`create table public.pn2_reports(workspace_id uuid,id text,fiscal_year int,funding_source text,start_date date,end_date date,locked bool,imported bool,primary key(workspace_id,id));
+    create table public.pn2_entries(workspace_id uuid,report_id text,contract_id text,actual_percent numeric,payment_status text,payment_date date,acceptance_date date,confirmed bool,primary key(workspace_id,report_id,contract_id));
+    create table public.pn2_contracts(workspace_id uuid,id text,fiscal_year int,funding_source text,payload jsonb,primary key(workspace_id,id));
+    create table public.pn2_report_snapshots(workspace_id uuid,report_id text,payload jsonb,primary key(workspace_id,report_id));
+    create table public.pn2_contract_registry(workspace_id uuid,fiscal_year int,funding_source text,payload jsonb);
+    create table public.pn2_workspaces(workspace_id uuid,document jsonb,revision bigint);`);
+  const migration=await load('../supabase/migrations/20261018130524_focused_history_and_latest_registry_year.sql');
+  await db.exec(migration.match(/CREATE OR REPLACE FUNCTION public\.pn2_load_scope\([\s\S]+?END \$function\$\s*;/)[0]);
+  await db.exec(await load('./fixtures/weekly-skinny-read.review.sql'));
+  const uid='00000000-0000-0000-0000-000000000001', args=[uid,'DOH',2569,'cur','ordinary_online'];
+  const ids=['active','paid','legacy'];
+  const entry=(payment,paymentDate,actual=100)=>({payment,paymentDate,actual,weekly:1,plan:10,confirmed:false});
+  const entries={active:entry('รอเบิกจ่าย','',90),paid:entry('เบิกจ่ายแล้ว','2026-12-07'),legacy:entry('เบิกจ่ายแล้ว','')};
+  const report=(id,entries,extra={})=>({id,entries,year:2569,funding:'DOH',start:'2026-12-01',end:'2026-12-07',locked:false,...extra});
+  const projects=ids.map(id=>({id,title:id,year:2569,funding:'DOH'}));
+  const doc={years:[2569],fundingSources:[{id:'DOH'}],projects,
+   reports:[report('cur',entries),report('older',{active:entry('รอเบิกจ่าย','',33)},{end:'2026-11-01',locked:true})],
+   settings:{reportDisplayNames:{cur:{active:'ชื่อเฉพาะรอบ'}}}};
+  await db.query('insert into public.pn2_workspaces values ($1,$2,42)',[uid,doc]);
+  await db.query("insert into public.pn2_reports values ($1,'cur',2569,'DOH','2026-12-01','2026-12-07',false,false)",[uid]);
+  for(const p of projects){
+   await db.query("insert into public.pn2_contracts values($1,$2,2569,'DOH',$3)",[uid,p.id,p]);
+   const e=entries[p.id];
+   await db.query("insert into public.pn2_entries values($1,'cur',$2,$3,$4,nullif($5,'')::date,null,false)",[uid,p.id,e.actual,e.payment,e.paymentDate]);
+  }
+  const query=await load('./fixtures/weekly-skinny-inner-query.review.sql');
+  const direct=async(values=args)=>(await db.query(query,values)).rows[0]?.body;
+  const reference=async()=> (await db.query("select public.pn2_weekly_skinny_read_review('DOH',2569,'cur') body")).rows[0].body;
+  const dto=await reference();
+  assert.deepEqual(await direct(),{...Object.fromEntries(['all','confirmed','paid'].map(k=>[k,dto.totals[k]])), ids:dto.rows.map(r=>r.id)});
+  const active=dto.rows.find(r=>r.id==='active');
+  assert.equal(active.previous.actual,33);
+  assert.equal(active.nameContext.settings.reportDisplayNames.cur.active,'ชื่อเฉพาะรอบ');
+  assert.equal(projects[0].title,'active');
+  for(const mode of ['preview','manual','offline']) assert.equal(await direct([...args.slice(0,4),mode]),undefined);
+  assert.equal(await direct([uid,'ALT',2569,'cur','ordinary_online']),undefined);
+  const explain=(await db.query('explain (costs off) '+query,args)).rows.map(r=>r['QUERY PLAN']).join('\n');
+  assert.match(explain,/pn2_reports/);
+  assert.match(explain,/pn2_entries/);
+  assert.doesNotMatch(explain,/pn2_workspaces|pn2_load_scope/);
+  console.log(explain);
+  // A migrated date is typed; it cannot encode the invalid raw date that remains actionable in JSON.
+  doc.reports[0].entries.paid.paymentDate='2026-02-29';
+  await db.query('update public.pn2_workspaces set document=$1',[doc]);
+  assert.deepEqual((await direct()).ids,['active','legacy']);
+  assert.deepEqual((await reference()).rows.map(r=>r.id),['active','legacy','paid']);
+  await db.query("insert into public.pn2_report_snapshots values($1,'cur','{}')",[uid]);
+  assert.equal(await direct(),undefined);
+ } finally {await db.close();}
+});
