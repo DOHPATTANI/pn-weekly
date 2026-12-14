@@ -1,0 +1,174 @@
+diff --git a/src/operations.js b/src/operations.js
+index bca78e4..e387dd2 100644
+--- a/src/operations.js
++++ b/src/operations.js
+@@ -340,10 +340,11 @@ function mountContractFooter(){const form=$('#contract-form');if(!form)return;co
+ 
+ function alignEditorManagement(root){
+  for(const table of root.querySelectorAll('.personnel-edit-table,.segment-edit-table')){
+-  const head=table.tHead?.rows[0],body=table.tBodies[0];if(!head||!body||table.dataset.managementMounted)continue;table.dataset.managementMounted='true';table.classList.add('operational-table');const h=[...head.cells].find(x=>x.textContent.trim()==='จัดการ');if(h){h.classList.add('management-column');head.append(h);}
++  const head=table.tHead?.rows[0],body=table.tBodies[0];if(!head||!body||table.dataset.managementMounted)continue;table.dataset.managementMounted='true';table.classList.add('operational-table');if(table.hasAttribute('data-contract-child-managed'))continue;const h=[...head.cells].find(x=>x.textContent.trim()==='จัดการ');if(h){h.classList.add('management-column');head.append(h);}
+   const align=()=>{for(const button of body.querySelectorAll('.row-actions button')){const remove=/ลบ|นำ.*ออก/.test(button.textContent+' '+(button.getAttribute('aria-label')||''))||button.hasAttribute('data-remove-segment')||button.hasAttribute('data-remove-person');const label=button.getAttribute('aria-label')||button.textContent.trim()||(remove?'ลบ':'แก้ไข');button.className='pencil-action'+(remove?' danger-text':'');button.setAttribute('aria-label',label);button.title=label;button.innerHTML=miniIcon(remove?'delete':'edit');}for(const row of body.rows){if(row.cells.length!==head.cells.length)continue;const cell=row.querySelector('.row-actions')?.closest('td');if(cell&&cell!==row.cells[row.cells.length-1]){cell.classList.add('management-column');row.append(cell);}}};align();new MutationObserver(align).observe(body,{childList:true});
+  }
+ }
++const refreshReadTableRows=new WeakMap();
+ function mountReadTables(root){alignEditorManagement(root);
+  mountStandaloneTableManagement(root);
+  for(const table of root.querySelectorAll('.table-scroll > table')){
+@@ -351,12 +352,14 @@ function mountReadTables(root){alignEditorManagement(root);
+   table.dataset.readMounted='true';table.classList.add('operational-table');
+   const head=table.tHead?.rows[0],body=table.tBodies[0];if(!head||!body)continue;
+   const manage=findTableManagementHeading(table);alignTableManagementColumn(table,manage);
+-  const rows=[...body.rows].filter(r=>r.cells.length===head.cells.length&&!r.querySelector('.empty'));
++  const readRows=()=>[...body.rows].filter(r=>r.cells.length===head.cells.length&&!r.querySelector('.empty'));let rows=readRows();
+   const inline=!!table.closest('.contract-dossier')&&table.matches('.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]');
+   const bar=inline?null:document.createElement('div');let pageNo=1,sortIndex=-1,dir=1;if(bar){bar.className='table-density tw-table-toolbar';bar.innerHTML='<label>แสดง <select aria-label="จำนวนแถวต่อหน้า">'+[10,25,50,100].map(n=>'<option>'+n+'</option>').join('')+'</select> แถว</label><button type="button" class="btn" data-read-prev aria-label="หน้าก่อนหน้า">‹</button><span></span><button type="button" class="btn" data-read-next aria-label="หน้าถัดไป">›</button>';table.closest('.table-scroll').before(bar);}
+   const paint=()=>{if(inline){for(const row of rows)body.append(row);return;}const size=+bar.querySelector('select').value,max=Math.max(1,Math.ceil(rows.length/size));pageNo=Math.max(1,Math.min(max,pageNo));rows.forEach((row,i)=>{row.style.display=i>=(pageNo-1)*size&&i<pageNo*size?'':'none';body.append(row);});bar.querySelector('span').textContent='หน้า '+pageNo+' / '+max;bar.querySelector('[data-read-prev]').disabled=pageNo===1;bar.querySelector('[data-read-next]').disabled=pageNo===max;};
+   if(bar){bar.querySelector('select').onchange=()=>{pageNo=1;paint();};bar.querySelector('[data-read-prev]').onclick=()=>{pageNo--;paint();};bar.querySelector('[data-read-next]').onclick=()=>{pageNo++;paint();};}
+-  for(const h of head.cells){if(h===manage||h.querySelector('input')||h.colSpan>1||!h.textContent.trim())continue;const index=h.cellIndex,label=h.textContent;h.innerHTML='<button type="button" class="sort-head" aria-label="เรียงตาม'+esc(label)+'">'+esc(label)+svgIcon('sort')+'</button>';h.querySelector('button').onclick=()=>{dir=sortIndex===index?-dir:1;sortIndex=index;rows.sort((a,b)=>compareTableValues(a.cells[index]?.textContent,b.cells[index]?.textContent)*dir);for(const th of head.cells)th.removeAttribute('aria-sort');h.setAttribute('aria-sort',dir===1?'ascending':'descending');pageNo=1;paint();};}paint();
++  const sortRows=()=>{if(sortIndex>=0)rows.sort((a,b)=>compareTableValues(a.cells[sortIndex]?.textContent,b.cells[sortIndex]?.textContent)*dir);};
++  if(table.hasAttribute('data-contract-child-managed'))refreshReadTableRows.set(table,()=>{rows=readRows();sortRows();paint();});
++  for(const h of head.cells){if(h===manage||h.querySelector('input')||h.colSpan>1||!h.textContent.trim())continue;const index=h.cellIndex,label=h.textContent;h.innerHTML='<button type="button" class="sort-head" aria-label="เรียงตาม'+esc(label)+'">'+esc(label)+svgIcon('sort')+'</button>';h.querySelector('button').onclick=()=>{dir=sortIndex===index?-dir:1;sortIndex=index;sortRows();for(const th of head.cells)th.removeAttribute('aria-sort');h.setAttribute('aria-sort',dir===1?'ascending':'descending');pageNo=1;paint();};}paint();
+  }
+  sizeOperationalColumns(root);
+ }
+diff --git a/src/registry-dialogs.js b/src/registry-dialogs.js
+index 9e3e802..64f9dcc 100644
+--- a/src/registry-dialogs.js
++++ b/src/registry-dialogs.js
+@@ -122,7 +122,7 @@ function bindContractChildTables(form,record,draft){
+   const key=keyOf(section),{rows,display}=config[key],body=section.querySelector('tbody'),n=section.querySelector('thead tr').cells.length;
+   body.innerHTML=rows.map((row,i)=>{const cells=display(row,i),link=key==='segments'?hwSegmentLinkSummary(row):null;return '<tr>'+cells.map((value,j)=>j===0?'<th scope="row">'+esc(value??'')+'</th>':'<td>'+esc(value??'')+(j===3&&link?.linked?'<span class="hw-link-pill" title="'+esc(link.detailText||link.badgeText)+'">'+esc(link.badgeText)+'</span>':'')+'</td>').join('')+contractChildActions(i)+'</tr>';}).join('')||'<tr><td colspan="'+n+'" class="empty">ยังไม่มีรายการ</td></tr>';
+   section.querySelector('[data-contract-child-values]').innerHTML=key==='segments'?rows.map((x,i)=>serialize('seg_'+i+'_',[...segmentFields.map(([k])=>k),...segmentLinkFields,...(x.requireSection?['requireSection']:[])],x)).join(''):key==='extensions'?'':rows.map((x,i)=>serialize('person_'+key+'_'+i+'_',['group','name','position','ordinal','duty'],{...x,group:key})).join('');
+-  mountResponsiveRows(section);
++  refreshReadTableRows.get(body.closest('table'))?.();mountResponsiveRows(section);
+  };
+  const sections=[...parent.querySelectorAll('[data-contract-child-table]')],sectionFor=key=>sections.find(x=>keyOf(x)===key);
+  const syncPeople=key=>config[key].rows.sort((a,b)=>a.ordinal-b.ordinal).forEach((row,index)=>row.ordinal=index+1);
+@@ -145,7 +145,20 @@ function personnelLibraryDialog(role='inspection'){const people=state.supervisor
+ 
+ 
+ function registryDelete(id,opener){const r=state.contractRegistry.find(x=>x.id===id);if(!r)return;confirmAction('ยืนยันลบสัญญา '+r.contract,'นำสัญญานี้ออกจากทะเบียนและสัปดาห์ใหม่ หากมีรายงานเดิม ระบบจะเก็บประวัติรายงานนั้นไว้',async()=>{await mutate('ลบสัญญา '+r.contract,s=>deleteRegistryRecord(s,id));},{opener});}
+-function registryDetailDialog(id){const r=findRegistryRecord(id);if(!r)return;modal('รายละเอียดสัญญา',registryDetailHTML(state,r)+`<div class="dialog-actions record-actions"><button type="button" class="btn danger" id="detail-delete">ลบสัญญา</button><button type="button" class="btn" id="detail-close">ปิด</button><button type="button" class="btn primary" id="detail-edit">แก้ไขสัญญา</button></div>`);$('#modal').style.width='1040px';$('#detail-edit').onclick=()=>registryEditDialog(r.id);$('#detail-delete').onclick=e=>registryDelete(r.id,e.currentTarget);$('#detail-close').onclick=()=>$('#modal').close();$$('[data-toggle-detail-tools]').forEach(b=>b.onclick=()=>{const section=b.closest('section'),show=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(show));section.querySelectorAll('[data-detail-tools]').forEach(el=>el.hidden=!show);});$$('[data-manage-people]').forEach(b=>b.onclick=()=>{const group=b.dataset.managePeople;registryEditDialog(r.id);$('.personnel-editor [data-person-group="'+group+'"]').closest('section').scrollIntoView({block:'start'});});const openRoute=(index,remove=false)=>{registryEditDialog(r.id);const row=$('#segment-rows [data-segment-index="'+index+'"]');row?.querySelector(remove?'[data-remove-segment]':'[data-edit-segment]').click();};$$('[data-open-route-editor]').forEach(b=>b.onclick=()=>openRoute(+b.dataset.openRouteEditor));$$('[data-request-route-delete]').forEach(b=>b.onclick=()=>openRoute(+b.dataset.requestRouteDelete,true));$('#detail-add-route').onclick=()=>{registryEditDialog(r.id);$('#add-registry-segment').click();};}
++function registryDetailDialog(id){const r=findRegistryRecord(id);if(!r)return;modal('รายละเอียดสัญญา',registryDetailHTML(state,r)+`<div class="dialog-actions record-actions"><button type="button" class="btn danger" id="detail-delete">ลบสัญญา</button><button type="button" class="btn" id="detail-close">ปิด</button><button type="button" class="btn primary" id="detail-edit">แก้ไขสัญญา</button></div>`);$('#modal').style.width='1040px';$('#detail-edit').onclick=()=>registryEditDialog(r.id);$('#detail-delete').onclick=e=>registryDelete(r.id,e.currentTarget);$('#detail-close').onclick=()=>$('#modal').close();$$('[data-toggle-detail-tools]').forEach(b=>b.onclick=()=>{const section=b.closest('section'),show=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(show));section.querySelectorAll('[data-detail-tools]').forEach(el=>el.hidden=!show);});const openChild=(key,action,index)=>{
++ registryEditDialog(r.id);
++ const section=$('#modal [data-contract-child-table="'+key+'"]');if(!section)return;
++ if(action==='add'){section.querySelector('[data-contract-child-add]')?.click();return;}
++ const manage=section.querySelector('[data-selection-mode]');
++ if(manage?.getAttribute('aria-expanded')==='false')manage.click();
++ if(!action){manage?.focus({preventScroll:true});section.scrollIntoView({block:'start'});return;}
++ section.querySelector('[data-contract-child-'+action+'="'+index+'"]')?.click();
++ };
++ $$('[data-manage-people]').forEach(button=>button.onclick=()=>openChild(button.dataset.managePeople));
++ $$('[data-open-route-editor]').forEach(button=>button.onclick=()=>openChild('segments','edit',+button.dataset.openRouteEditor));
++ $$('[data-request-route-delete]').forEach(button=>button.onclick=()=>openChild('segments','delete',+button.dataset.requestRouteDelete));
++ $('#detail-add-route')?.addEventListener('click',()=>openChild('segments','add'));
++}
+ 
+ function registryMasterField(label,name,key,value,required=false,placeholder=''){return `<label class="field"><span>${label}${required?' <em class="req-mark" aria-hidden="true">*</em>':''}</span><div class="master-control"><input name="${name}" value="${esc(value||'')}" ${required?'required':''} ${placeholder?`placeholder="${esc(placeholder)}"`:''} list="registry-list-${key}" autocomplete="off" data-master-key="${key}"><button type="button" class="btn inline-add" data-registry-add-master="${key}" hidden>+ เพิ่มชื่อนี้</button></div><datalist id="registry-list-${key}"></datalist></label>`;}
+ function registryEditDialog(id){const existing=findRegistryRecord(id),r=existing||{id:'REG-'+uid(),year,funding,start:today(),end:today(),duration:90,extensions:[]};const childDraft={segments:clone(r.segments||[]),extensions:clone(r.extensions||[]),people:Object.fromEntries(Object.keys(contractPersonLabels).map(key=>[key,clone(assignmentDetails(state,r,key))]))};const masterName=(key,id)=>state[key].find(x=>x.id===id)?.name||'';const sec=(num,sid,title,desc,body)=>`<section class="form-section-card" id="cf-sec-${sid}" data-form-section tabindex="-1"><header class="form-section-head"><span class="form-step-badge" aria-hidden="true">${num}</span><div><h3>${title}</h3>${desc?`<p class="form-section-desc">${desc}</p>`:''}</div></header>${body}</section>`;const navItems=[['1','โครงการ'],['2','สัญญาและเวลา'],['3','งบประมาณ'],['4','เบิกจ่าย'],['5','ส่งมอบ/ตรวจรับ'],['6','ผู้รับจ้าง/บุคลากร'],['7','ช่วงทาง/ปริมาณ'],['8','หมายเหตุ']];modal(existing?'แก้ไขสัญญา · '+r.contract:'เพิ่มสัญญาใหม่',`<form id="contract-form" novalidate${existing?' data-confirm-save':''}><div class="form-guide-banner"><p class="hint">ช่องที่มีเครื่องหมาย <em class="req-mark">*</em> จำเป็นต้องกรอก · วันที่แสดงเป็น พ.ศ. และบันทึกเป็น ค.ศ. อัตโนมัติ</p></div><nav class="form-section-rail" aria-label="ข้ามไปยังหมวดข้อมูล">${navItems.map(([n,t],i)=>`<button type="button" class="btn form-nav-pill${i===0?' primary active':''}" aria-controls="cf-sec-${n}"${i===0?' aria-current="location"':''} data-form-jump="cf-sec-${n}">${n}. ${t}</button>`).join('')}</nav>${registryClassificationHTML(r)}${sec(1,'1','รายละเอียดโครงการ','เลือกหมวดงานด้านบนหรือกรอกรหัสงานและชื่องานเพื่อเชื่อมข้อมูลอัตโนมัติ',`<div class="form-grid">${field('ID Code จากแพลนเน็ต','sourceId',r.sourceId||'','text','placeholder="เช่น 69000123 (เว้นว่างได้)"')}${selectField('กลุ่มงบ','funding',state.fundingSources.map(x=>({value:x.id,label:x.name})),r.funding)}${selectField('ปีงบประมาณ','year',[...state.years].sort((a,b)=>b-a),r.year)}${registryMasterField('รหัสงาน','workCode','workCodes',r.workCode,false,'พิมพ์หรือเลือกรหัสงาน')}${registryMasterField('ประเภทงาน (เว้นว่างได้)','workTypeName','workTypes',masterName('workTypes',r.workTypeId),false,'เลือกประเภทงาน')}${registryMasterField('ลักษณะงาน / ชื่องาน','title','workNames',r.title,true,'พิมพ์หรือเลือกชื่องานตามสัญญา')}</div>`)}${sec(2,'2','สัญญาและระยะเวลา','ระบุเลขสัญญาและช่วงวันที่ตามสัญญา หากมีการขยายเวลา ให้ตรวจวันสิ้นสุดล่าสุดที่อนุมัติ',`<div class="form-grid">${field('เลขสัญญา *','contract',r.contract||'','text','required placeholder="เช่น ปน.1/2569"')}${field('วันที่ลงนาม','signedAt',r.signedAt||'','date')}${field('เริ่มต้นสัญญา *','start',r.start,'date','required')}${field('วันสิ้นสุดสัญญาล่าสุด *','end',r.end,'date','required')}${field('ระยะเวลาเดิม (วัน) *','duration',r.duration,'number','required min="1" step="1" placeholder="เช่น 90"')}</div>${existing?`<p class="hint">สิ้นสุดเดิม ${fmt(r.originalEnd||r.end)} · ขยายอนุมัติแล้ว ${(r.extensions||[]).filter(x=>x.approved).reduce((n,x)=>n+x.days,0)} วัน ใช้ปุ่มบันทึกการขยายสัญญาด้านล่างสำหรับเพิ่มการอนุมัติ</p>`:''}`)}${sec(3,'3','งบประมาณและวงเงิน','ระบุบัญชีงบประมาณและวงเงินเป็นตัวเลข (บาท) ไม่ต้องใส่เครื่องหมายจุลภาค',`<div class="form-grid">${registryMasterField('บัญชีงบประมาณ','budgetAccount','budgetAccounts',r.budgetAccount,false,'เช่น สป., สผ., สร.')}${['budgetAct','allocatedBudget'].map(k=>field(financeLabels.find(x=>x[0]===k)[1]+' (บาท)',k,r[k]??'','number','min="0" step="0.01" placeholder="0.00"')).join('')}${field('วงเงินค่างานตามสัญญา (บาท)','contractValue',r.contractValue??'','number','min="0" step="0.01" placeholder="0.00"')}${['poAmount','carryBudget'].map(k=>field(financeLabels.find(x=>x[0]===k)[1]+' (บาท)',k,r[k]??'','number','min="0" step="0.01" placeholder="0.00"')).join('')}</div>`)}${sec(4,'4','การเบิกจ่าย','บันทึกยอดเบิกจ่ายจริงและสถานะการเบิกจ่ายงวดสุดท้าย',`<div class="form-grid">${['paidFiscal','paidCarry'].map(k=>field(financeLabels.find(x=>x[0]===k)[1]+' (บาท)',k,r[k]??'','number','min="0" step="0.01" placeholder="0.00"')).join('')}${field('ยอดเบิกจ่ายรวมโครงการ (บาท)','actualCost',r.actualCost??'','number','min="0" step="0.01" placeholder="0.00"')}${field('วันที่เบิกเงินงวดสุดท้าย','finalPaymentDate',r.finalPaymentDate||'','date')}${selectField('สถานะเบิกจ่าย','payment',['รอส่งมอบงาน','รอเบิกจ่าย','เบิกจ่ายแล้ว'],r.payment||latestContractEntry(state,r)?.entry?.payment||'รอส่งมอบงาน')}</div><p class="hint">เดือน / ปีเบิกจ่ายตามต้นฉบับ: ${esc(r.paymentMonth||'ยังไม่ระบุ')} — ไม่ใช้แทนวันที่เบิกจ่ายจริง</p>`)}${sec(5,'5','ความก้าวหน้าและการส่งมอบ','ผลงานสะสมล่าสุด '+registryCurrent(state,r).currentActual+'% · ปรับผลงานรายสัปดาห์ได้ที่หน้าอัปเดตรายสัปดาห์',`<div class="form-grid">${field('วันส่งมอบงาน','deliveryDate',r.deliveryDate||'','date')}${field('วันตรวจรับงาน','acceptanceDate',r.acceptanceDate||'','date')}</div>`)}${sec(6,'6','ผู้รับจ้างและบุคลากร','ระบุชื่อผู้รับจ้าง คณะกรรมการตรวจรับพัสดุ และผู้ควบคุมงานของสัญญานี้',`${r.contractorNeedsReview?`<p class="notice">ชื่อผู้ดำเนินการตามต้นฉบับ: ${esc(r.contractorRaw)}</p>`:''}<div class="form-grid">${registryMasterField('ผู้รับจ้าง','contractorName','contractors',masterName('contractors',r.contractorId),true,'พิมพ์หรือเลือกชื่อผู้รับจ้าง')}</div>${personnelEditorHTML(r)}`)}${sec(7,'7','ช่วงทางและปริมาณงาน','ระบุปริมาณงานและสายทาง / กม. เพื่อเชื่อมโยงทะเบียนประวัติทรัพย์สินอัตโนมัติ',`<div class="form-grid">${field('ปริมาณงาน','quantity',r.quantity??'','number','min="0" step="0.0001" placeholder="เช่น 1.500"')}<label class="field">หน่วยนับ<div class="master-control"><input name="unit" list="registry-unit-options" value="${esc(r.unit||'')}" autocomplete="off" placeholder="เลือกหรือพิมพ์หน่วยนับ"></div><datalist id="registry-unit-options">${quantityUnits(state,r.unit).map(x=>`<option value="${esc(x.value||x)}">`).join('')}</datalist></label></div>${segmentsEditorHTML(r)}`)}${sec(8,'8','หมายเหตุและข้อมูลเพิ่มเติม','บันทึกข้อสังเกตหรือข้อมูลเพิ่มเติมของสัญญา',`<div class="form-grid">${field('หมายเหตุทะเบียน / รายงานล่าสุด','note',r.note||'','textarea')}${(state.settings.customFields||[]).map(c=>field(c.name,'extra_'+c.id,r.extras?.[c.id]||'')).join('')}</div><p class="hint">รายงานเก่าที่ปิดแล้วเก็บข้อมูล ณ สัปดาห์นั้นไว้ การแก้ทะเบียนใช้กับข้อมูลปัจจุบันและสัปดาห์ใหม่</p>`)}<p class="form-error" role="alert"></p><div class="dialog-actions">${existing?'<button type="button" class="btn danger" id="contract-delete">ลบสัญญา</button>':''}<button type="button" class="btn" data-cancel-contract>ยกเลิก</button><button type="submit" class="btn primary">บันทึกสัญญา</button></div></form>${existing?extensionRowsHTML(r):''}`,f=>mutate(existing?'แก้ไขทะเบียนสัญญา':'เพิ่มทะเบียนสัญญา',s=>{
+diff --git a/tests/visual/contract-child-entry-pagination.spec.ts b/tests/visual/contract-child-entry-pagination.spec.ts
+new file mode 100644
+index 0000000..324d4ae
+--- /dev/null
++++ b/tests/visual/contract-child-entry-pagination.spec.ts
+@@ -0,0 +1,99 @@
++import {expect,test,type Page} from '@playwright/test';
++import {addDays,applyWorkCodeCatalog,normalizeState} from '../../app.js';
++
++const id='QA-detail-contract',baseEnd='2026-12-31';
++function fixture(){
++ const segments=[{routeNumber:'0042',controlSection:'0201',sectionName:'First synthetic span',kmStart:'70+100',kmEnd:'70+200',direction:'LT'},
++  {routeNumber:'0042',controlSection:'0202',sectionName:'Second synthetic span',kmStart:'90+100',kmEnd:'90+200',direction:'RT'}];
++ let end=baseEnd;
++ const extensions=Array.from({length:12},(_,i)=>{const days=i+1,previousEnd=end;end=addDays(end,days);return {id:'QA-adjust-'+i,sequence:i+1,days,previousEnd,end,type:'extend',approved:true};});
++ return applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],reports:[],contractors:[{id:'C-QA',name:'QA contractor'}],
++ contractRegistry:[{id,contract:'QA-DETAIL/2569',year:2569,funding:'DOH',contractorId:'C-QA',title:'Synthetic child entry',start:'2026-01-01',originalEnd:baseEnd,end,duration:365,segments,extensions}],settings:{}}));
++}
++test.use({serviceWorkers:'block'});
++async function setup(page:Page){
++ const writes:string[]=[];
++ await page.route('**/*',route=>{
++  const url=new URL(route.request().url()),rpc=url.pathname.split('/').at(-1)??'';
++  if(['localhost','127.0.0.1'].includes(url.hostname))return route.continue();
++  if(rpc==='pn2_load_screen')return route.fulfill({json:fixture()});
++  if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
++  if(rpc==='pn2_highway_list_registry')return route.fulfill({json:{routes:[],sections:[],audit:[]}});
++  if(/^pn2_/.test(rpc)&&!/^pn2_(?:load_|highway_list_)/.test(rpc))writes.push(rpc);
++  return route.abort();
++ });
++ await page.goto('/projects',{waitUntil:'domcontentloaded'});
++ const manage=page.locator('.selection-toolbar[data-selection-for^="registry:"] [data-selection-mode]');
++ await manage.click();
++ return writes;
++}
++
++test('details open the exact requested draft span or independently disclosed personnel group',async({page})=>{
++ const writes=await setup(page),modal=page.locator('#modal'),popup=page.locator('[data-contract-child-popup]'),confirm=page.locator('[data-confirm-action-popup]');
++ const detail=()=>page.locator('[data-registry-view="'+id+'"]').click();
++ const dismissDraft=()=>modal.locator('[data-cancel-contract]').click();
++ const tools=()=>modal.locator('[data-toggle-detail-tools]').click();
++ await detail();await tools();
++ await modal.locator('[data-open-route-editor="1"]').click();
++ await expect(popup.locator('[name=seg_1_kmStart]')).toHaveValue('90+100');
++ await popup.locator('[name=seg_1_kmStart]').fill('90+110');
++ await popup.locator('[data-contract-child-save]').click();
++ await confirm.locator('[data-action-confirm-submit]').click();
++ await expect(modal.locator('[data-contract-child-table=segments] tbody')).toContainText('90+110');
++ await dismissDraft();
++
++ await detail();await tools();await modal.locator('[data-request-route-delete="1"]').click();
++ await expect(confirm).toBeVisible();
++ await confirm.locator('[data-action-confirm-submit]').click();
++ const spans=modal.locator('[data-contract-child-table=segments] tbody');
++ await expect(spans.locator('tr')).toHaveCount(1);
++ await expect(spans).toContainText('70+100');
++ await expect(spans).not.toContainText('90+100');
++ await dismissDraft();
++
++ await detail();await tools();await modal.locator('#detail-add-route').click();
++ await expect(popup.locator('[data-reg-route]')).toBeVisible();
++ await expect(popup.locator('[name=seg_2_kmStart]')).toHaveValue('');
++ await popup.getByRole('button',{name:'ยกเลิก',exact:true}).click();
++ await expect(spans.locator('tr')).toHaveCount(2);
++ await dismissDraft();
++
++ for(const key of ['inspection','supervision']){
++  await detail();await modal.locator('[data-manage-people="'+key+'"]').click();
++  const active=modal.locator('[data-contract-child-table="'+key+'"] [data-selection-mode]');
++  await expect(active).toHaveAttribute('aria-expanded','true');await expect(active).toBeFocused();
++  await expect(modal.locator('[data-contract-child-table="'+(key==='inspection'?'supervision':'inspection')+'"] [data-selection-mode]')).toHaveAttribute('aria-expanded','false');
++  await dismissDraft();
++ }
++ expect(writes).toEqual([]);
++});
++
++test('extension pagination and active sorting survive a confirmed child change',async({page})=>{
++ const writes=await setup(page);
++ await page.locator('[data-registry-edit="'+id+'"]').click();
++ const ext=page.locator('[data-contract-child-table=extensions]'),popup=page.locator('[data-contract-child-popup]');
++ const descending=ext.getByRole('button',{name:'เรียงตามจำนวนวัน'});
++ const visibleRows=ext.locator('tbody tr:visible');
++ const visibleDays=async()=>(await visibleRows.locator('td:nth-child(4)').allTextContents()).map(x=>Number(x.trim()));
++ await expect(visibleRows).toHaveCount(10);
++ await descending.click();await descending.click();
++ await expect(descending.locator('..')).toHaveAttribute('aria-sort','descending');
++ expect(await visibleDays()).toEqual([12,11,10,9,8,7,6,5,4,3]);
++ const next=ext.locator('[data-read-next]'),prev=ext.locator('[data-read-prev]');
++ await next.click();await expect(visibleRows).toHaveCount(2);
++ expect(await visibleDays()).toEqual([2,1]);
++ await ext.locator('[data-selection-mode]').click();
++ await visibleRows.first().locator('[data-contract-child-edit]').click();
++ await popup.locator('[name=days]').fill('15');
++ await popup.locator('[data-contract-child-save]').click();
++ await page.locator('[data-action-confirm-submit]').click();
++ await expect(popup).toHaveCount(0);
++ await expect(descending.locator('..')).toHaveAttribute('aria-sort','descending');
++ await expect(visibleRows).toHaveCount(2);
++ expect(await visibleDays()).toEqual([3,1]);
++ await expect(next).toBeDisabled();
++ await prev.click();await expect(visibleRows).toHaveCount(10);
++ expect(await visibleDays()).toEqual([15,12,11,10,9,8,7,6,5,4]);
++ await next.click();await expect(visibleRows).toHaveCount(2);
++ expect(writes).toEqual([]);
++});
