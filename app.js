@@ -45,9 +45,9 @@ import {
   buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, selectPavementViewModel, selectRowViewModel,
   formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption, selectSyncedRoadCatalogRows, createReferenceDraft,
   applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint,
-  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap, highwayStylePreviewForRegistry,
-  visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors, highwayPavementAdmin, highwayPavementDisplayColors,
-  parseHighwayLineStyle
+  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap, planRoadnetCsvGeometryChanges,
+  planRightOfWayCsvGeometryPreview, highwayStylePreviewForRegistry, visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors,
+  highwayPavementAdmin, highwayPavementDisplayColors, parseHighwayLineStyle
 } from './roadnet.js';
 export {
   canManageHighwayRoadManager, filterRoadnetSampleRegistry, filterRoadnetSampleSegments, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig,
@@ -63,7 +63,8 @@ export {
   buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, selectPavementViewModel, selectRowViewModel,
   formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption, selectSyncedRoadCatalogRows, createReferenceDraft,
   applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint,
-  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap
+  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap, planRoadnetCsvGeometryChanges,
+  planRightOfWayCsvGeometryPreview
 };
 /* PLANNET DOH v27.3.5 — JavaScript รวมไฟล์เดียว
 หมวด 1 กติกาข้อมูล / 2 รายงาน PDF–Excel / 3 ภาพ JPG / 4 ข้อมูลพื้นฐาน
@@ -2390,8 +2391,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="ba24b43d9f3039d5";
-const PN_OFFLINE_DIGESTS={"styles.css":"47d9c44b69e6dfe7961cdcbf41e4379bbfc0aeb8f2f8c35284ff5037b4fae39a","roadnet.js":"8897cc5d9d3dcb2adbc130daf4c252dccc78abbbea5bfaa18dcf9e20d943952d","highway-page.js":"18d421eec5635999777ae3ca0852d9c7d8aae2fc697fd508feb6f901a3349eea","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"96aaa6566592dfb0e4885107ab29abd943f6275e0647bba9a24a917923b21051","projects-page.js":"9b877d7eeb95a947b6a9f23632414b0031ae2b0d08c57ede13b6564cf0a63661","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"4cb9cace6d68485fb45fc83d29d732107263382529967a4f46f9b4444ce93721","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"db53b9d52d1da9ab0c25a9524ec35b954236183fea5ba28130f1cec3d12fef13"};
+const PN_OFFLINE_ID="95f8638ba819b879";
+const PN_OFFLINE_DIGESTS={"styles.css":"106f79538038ee1c8d2bd09744e90333c7dfd07f9306b43a83ba1460aed104cf","roadnet.js":"d73f4fa69145dfae28009b107f94ad2cc5900aa51ef89e27ad481109394cf0c0","highway-page.js":"06d92dc63b76ab12ec2f7dbee48a5420c19b57d120e0f50bb2d27c4e703d4303","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"96aaa6566592dfb0e4885107ab29abd943f6275e0647bba9a24a917923b21051","projects-page.js":"9b877d7eeb95a947b6a9f23632414b0031ae2b0d08c57ede13b6564cf0a63661","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"4cb9cace6d68485fb45fc83d29d732107263382529967a4f46f9b4444ce93721","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"de6480d994d0baf356130fb17180b4f0eae9e117d4913ff1eb17d69fcaac3711"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];

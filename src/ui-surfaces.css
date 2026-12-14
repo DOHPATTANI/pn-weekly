@@ -221,3 +221,9 @@ table[data-standalone-management] .management-column :is(.actions,.row-actions){
 }
 #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column{text-align:center!important}
 #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column :is(.actions,.row-actions){justify-content:center!important}
+
+.pn-row-geometry-figure{margin:8px 0;padding:8px;border:1px solid var(--border-control);border-radius:8px;background:var(--bg-surface);color:var(--text-primary)}
+.pn-row-geometry-figure svg{display:block;width:100%;height:auto;max-height:125px}
+.pn-row-geometry-figure polyline{fill:none;stroke:var(--primary);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pn-row-geometry-figure [data-line=old]{stroke:var(--status-warning-fg);stroke-dasharray:6 4;stroke-width:5}
+[data-row-geometry-preview] details{margin-block:6px;border:1px solid var(--border);padding:6px 10px;border-radius:8px}

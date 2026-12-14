@@ -1,5 +1,11 @@
 # Decision log
 
+## 2026-12-14 - CSV segment geometry reconciliation preview
+
+- Match pavement and right-of-way rows by selected route, control section, road part, side and exact station range, never CSV row number. A range change needs an explicit prior identity; ambiguous, overlapping or uncalibrated rows stop independently. Preserve the old line unless replacement was proposed from supplied GeoJSON or a verified reference. The preview retains old/new geometry and revision tokens; it does not write anything. Follow-up persistence must revalidate scope, revision and overlap in one transaction, preserve blank existing values, and retain a recoverable before-image. Roll back the preview by reverting this change.
+
+- Ported this read-only ROW preview to the extracted highway controller after #250 and #256. Only scoped current ROW reads are used, and a changed selection or registry revision invalidates a pending result. No public confirmation, writer, migration, or access changes.
+
 
 ## 2026-12-14 - Derive control-section lane equivalent from pavement
 
