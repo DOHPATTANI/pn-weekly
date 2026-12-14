@@ -855,3 +855,13 @@ test('pavement and right-of-way keep their own ordered fields with shared geomet
  assert.equal(row.totalRowWidthM,10);
  assert.equal(row.legalReference,'QA-ROW');
 });
+
+test('pavement sorts restored segments by station before year or insertion order', () => {
+ const registryData={routes:[{id:'r',route_code:'0042'}],sections:[{id:'s',route_id:'r',section_code:'0201',km_start_m:69590,km_end_m:80000}]};
+ const row=(id,km_start_m,km_end_m,survey_year)=>({id,section_id:'s',km_start_m,km_end_m,survey_year,side:'both',surface_type:'AC.'});
+ const before=row('first',69590,77300,2568), after=row('last',77811,78000,2568), restored=row('restored',77300,77811,2569);
+ const select=pavementSegments=>Selectors.selectPavementViewModel({registryData,pavementSegments,filters:{sectionId:'s'}}).filteredSegments.map(x=>x.id);
+ assert.deepEqual(select([after,before]),['first','last']);
+ assert.deepEqual(select([after,before,restored]),['first','restored','last']);
+ assert.deepEqual(select([restored,before,after]),['first','restored','last']);
+});
