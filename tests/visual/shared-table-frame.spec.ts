@@ -9,7 +9,7 @@ const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projec
 test.use({serviceWorkers:'block'});
 
 test('Roadnet shared table frame aligns at both edges and retains usable horizontal scroll',async({page},info)=>{
- test.skip(info.project.name!=='desktop-reference','Use one Chromium desktop process for the three explicit viewport sizes');
+ test.skip(info.project.name!=='desktop-reference','Use one Chromium desktop process for the four explicit viewport sizes');
  test.setTimeout(120000);
  const errors:string[]=[];
  page.on('pageerror',error=>errors.push(error.message));
@@ -42,7 +42,7 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
  await expect(page.locator('[data-hw-tab="pavement"]')).toBeVisible({timeout:35000});
  // Reproduce a Windows classic scrollbar rather than depending on overlay mode.
  await page.addStyleTag({content:'#app .table-scroll::-webkit-scrollbar{width:10px;height:10px}'});
- for(const width of [1659,819,390]){
+ for(const width of [1659,819,390,320]){
   await page.setViewportSize({width,height:900});
   for(const kind of ['pavement','row','sections']){
    await page.locator('[data-hw-tab="'+kind+'"]').click();
@@ -63,6 +63,8 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
      reserved:scroll.offsetWidth-scroll.clientWidth-parseFloat(getComputedStyle(scroll).borderLeftWidth)-parseFloat(getComputedStyle(scroll).borderRightWidth),
      label:Math.abs(label.left-frame.left-parseFloat(css.paddingLeft)-parseFloat(css.borderLeftWidth)),
      button:Math.abs(frame.right-button.right-parseFloat(css.paddingRight)-parseFloat(css.borderRightWidth)),
+     labelInset:label.left-frame.left,manageInset:frame.right-button.right,
+     contentGap:button.left-label.right,
      sameLine:Math.abs((label.top+label.bottom-button.top-button.bottom)/2)<=2,
      page:document.documentElement.scrollWidth};
    });
@@ -74,6 +76,9 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
    expect(metrics.reserved,context).toBeLessThanOrEqual(2);
    expect(metrics.label,context).toBeLessThanOrEqual(2);
    expect(metrics.button,context).toBeLessThanOrEqual(2);
+   expect(metrics.labelInset,context).toBeGreaterThanOrEqual(8);
+   expect(metrics.manageInset,context).toBeGreaterThanOrEqual(8);
+   expect(metrics.contentGap,context).toBeGreaterThanOrEqual(8);
    expect(metrics.sameLine,context).toBe(true);
    expect(metrics.page,context).toBeLessThanOrEqual(width+1);
    await manage.click();
@@ -106,12 +111,15 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
   const scroll=bar.nextElementSibling as HTMLElement;
   const css=getComputedStyle(bar);
   return {count:count.left-rect.left-parseFloat(css.paddingLeft),manage:rect.right-manage.right-parseFloat(css.paddingRight),
+   countInset:count.left-rect.left, manageInset:rect.right-manage.right,
    gutter:getComputedStyle(scroll).scrollbarGutter,search:!!bar.querySelector('#catalog-search')};
  });
  console.log(JSON.stringify({kind:'contractors',...catalogue}));
  expect(catalogue.search).toBe(true);
  expect(Math.abs(catalogue.count)).toBeLessThanOrEqual(2);
  expect(Math.abs(catalogue.manage)).toBeLessThanOrEqual(2);
+ expect(catalogue.countInset).toBeGreaterThanOrEqual(8);
+ expect(catalogue.manageInset).toBeGreaterThanOrEqual(8);
  expect(catalogue.gutter).toBe('auto');
  }
  await page.setViewportSize({width:1659,height:900});
