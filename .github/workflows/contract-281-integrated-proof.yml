@@ -1,0 +1,43 @@
+name: PN Weekly integrated registry and report browser proof
+on:
+  push:
+    branches: [test/contract-281-integrated-proof]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_PROOF_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --prefer-offline
+      - run: node tools.mjs verify-source && node tools.mjs build
+      - run: node --test tests/contract-hard-delete-ui.test.mjs tests/app-bundle-budget.test.mjs
+      - name: Run delete confirmation and weekly handoff in the chosen browser
+        run: |
+          cat > playwright.contract-proof.config.ts <<'CONFIG'
+          import {defineConfig} from '@playwright/test';
+          import base from './playwright.config';
+          const browserName = process.env.PN_PROOF_ENGINE === 'webkit' ? 'webkit' : 'chromium';
+          export default defineConfig({
+            ...base, reporter:'line', retries:0,
+            use:{...base.use,browserName,launchOptions:{}},
+            projects:base.projects?.filter(project=>project.name!=='tablet-768').map(project=>({
+              ...project,use:{...project.use,browserName,launchOptions:{}}
+            }))
+          });
+          CONFIG
+          npx --no-install playwright test --config=playwright.contract-proof.config.ts tests/visual/contract-hard-delete-ui.spec.ts tests/visual/weekly-shell-opt-in-handoff.spec.ts --workers=1
