@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as app from '../app.js';
+import { createProjectsRenderers } from '../src/pages/projects-table.js';
 
 const source = readFileSync(new URL('../src/registry-dialogs.js', import.meta.url), 'utf8');
 const operations = readFileSync(new URL('../src/operations.js',import.meta.url),'utf8');
@@ -41,17 +42,18 @@ export function createRegistryRender(s,options={},file=source) {
  const {funding='DOH',year=2569,sort={key:'contract',dir:1},query='',route='',registryFilter='',page=1,size=50}=options;
  const context={...app,state:s,view:'projects',funding,year,query,registryFilter,budgetFilter:'',page,registrySort:sort,
   compareTableValues:compare,registryColumnDefinitions:columnDefinitions,sortHead:(label,key)=>'<th data-sort="'+key+'">'+label+'</th>',
-  tableSize:()=>size,money:x=>String(x),managementActionIcon:name=>name,
+  tableSize:()=>size,money:x=>String(x),getPage:()=>page,setPage:()=>{},
   advancedFilterMatch:()=>true,sharedRegistryRows:rows=>{
    const index=app.createContractFilterIndex({registry:s.contractRegistry,workCodes:s.workCodes,supervisors:s.supervisors,contractors:s.contractors,stage:()=>''});
    return rows.filter(r=>index.matches({r},{query,route}));
   },
  };
  let calls=0;context.registryCurrent=(...args)=>{calls++;return app.registryCurrent(...args);};
- const bound=new Function(...Object.keys(context),
-  slice(file,'const iconButton=','const financeLabels=')+slice(file,'function registryColumnValue','function registryDelete')+
-  ';return {table:registryTable,summary:()=>registrySummary(sharedRegistryRows(registryVisibleRecords())),rows:registryVisibleRecords};')(...Object.values(context));
- return {...bound,calls:()=>calls};
+ const shell=new Function(...Object.keys(context),
+  slice(file,'const iconButton=','const financeLabels=')+
+  ';return {registryVisibleRecords,iconButton};')(...Object.values(context));
+ const renderers=createProjectsRenderers(()=>({...context,...shell}));
+ return {table:renderers.table,summary:()=>renderers.summary(context.sharedRegistryRows(shell.registryVisibleRecords())),rows:shell.registryVisibleRecords,calls:()=>calls};
 }
 
 function metadata(html,field) {
