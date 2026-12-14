@@ -3428,8 +3428,10 @@ export function selectPavementViewModel({
   .sort((a, b) =>
    a.routeCode.localeCompare(b.routeCode, 'th', { numeric: true }) ||
    a.sectionCode.localeCompare(b.sectionCode, 'th', { numeric: true }) ||
+   (a.kmStartM ?? Infinity) - (b.kmStartM ?? Infinity) ||
+   (a.kmEndM ?? Infinity) - (b.kmEndM ?? Infinity) ||
    (b.surveyYear ?? 0) - (a.surveyYear ?? 0) ||
-   (a.kmStartM ?? 0) - (b.kmStartM ?? 0)
+   a.id.localeCompare(b.id, 'en', { numeric: true })
   );
 
  const totalLengthM = filteredSegments.reduce((sum, s) => sum + (s.lengthM || 0), 0);

@@ -792,3 +792,5 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14: only unpaid entries require weekly review
 - Use one saved-status predicate for the counters, unconfirmed filter, manual/bulk confirmation and archive confirmation issues. Paid entries stay unchanged in the full report, no proof request is required to exclude them from repeat confirmation. Keep data-integrity checks for incomplete records and the existing explicit paid correction flow.
 - Verify with 42 settled entries plus five pending, with no payment proof available. Publish the single scoped server confirmation and audited amendment guards before the matching UI. Exact server function anchor or fail without change. Roll back UI first and then the exact pre-change function definition; do not edit records or reconciliation history.
+
+- 2026-12-14: Sort pavement display by route, control section and numeric start/end stations before survey year. Re-added ranges return to their station position regardless of insert order. Keep year filtering and database validation unchanged; rollback by reverting this UI-only change.
