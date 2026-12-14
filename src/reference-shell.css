@@ -3933,3 +3933,14 @@ html body.highways-shell header#executiveHeader.executive-header #notifications 
   min-block-size:44px;min-inline-size:44px;
  }
 }
+
+/* Archive uses shared management disclosure, with row count left of Manage on compact layouts. */
+@media screen and (max-width:850px){
+ #app.highways-ui .archive-panel .table-density>label:has(>[data-table-size="archive"]){
+  grid-column:1/3;justify-self:start;
+ }
+ #app.highways-ui .archive-panel .table-density>.selection-toolbar[data-selection-for^="reports:"]:not(.is-selecting){
+  grid-column:3;justify-self:end;
+ }
+}
+#app .archive-table .management-column .archive-actions{justify-content:center!important}
