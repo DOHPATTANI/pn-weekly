@@ -4,6 +4,9 @@ on:
     paths:
       - 'supabase/migrations/20261214150000_add_weekly_scoped_reader_v2.sql'
       - 'tests/weekly-read-v2-contract-postgres.mjs'
+      - 'src/weekly-edit-handoff.js'
+      - 'tests/weekly-edit-handoff.test.mjs'
+      - '.github/workflows/weekly-reader-v2-contract.yml'
 permissions:
   contents: read
 jobs:
@@ -17,5 +20,5 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --prefer-offline
-      - run: node --test tests/weekly-read-v2-contract-postgres.mjs
+      - run: node --test tests/weekly-read-v2-contract-postgres.mjs tests/weekly-edit-handoff.test.mjs
       - run: node tools.mjs verify-schema
