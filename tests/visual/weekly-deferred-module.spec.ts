@@ -5,18 +5,18 @@ const draft={id:'QA-WEEK',year:2569,funding:'DOH',locked:false,title:'ทดส�
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[p],reports:[draft],settings:{}}));
 async function go(page:Page,view:string){
  const dock=page.getByRole('navigation',{name:'เมนูหลักบนมือถือ'});
- const label=view==='weekly'?'รายสัปดาห์':'ภาพรวม';
+ const label=view==='weekly'?'รายสัปดาห์':view==='projects'?'สัญญา':'ภาพรวม';
  if(await dock.isVisible()){await dock.getByRole('button',{name:label,exact:true}).click();return;}
  const item=page.locator('.sidebar [data-view='+view+']').first();
  const menu=page.locator('#mobile-menu');
  if(await menu.isVisible() && await menu.getAttribute('aria-expanded')!=='true')await menu.click();
  await item.click();
 }
-async function useFixture(context){
- await context.route('**/*',route=>{
+async function useFixture(context,beforeRead?:()=>Promise<void>){
+ await context.route('**/*',async route=>{
   const u=new URL(route.request().url());
   if(['localhost','127.0.0.1'].includes(u.hostname))return route.continue();
-  if(/\/pn2_load_(?:screen|scope)$/.test(u.pathname))return route.fulfill({json:workspace});
+  if(/\/pn2_load_(?:screen|scope)$/.test(u.pathname)){await beforeRead?.();return route.fulfill({json:workspace});}
   if(u.pathname.endsWith('/pn2_load_branding'))return route.fulfill({json:{}});
   return route.abort();
  });
@@ -52,6 +52,28 @@ test.describe('weekly module load on navigation',()=>{
   expect(modules).toHaveLength(1);
   expect(writes).toEqual([]);
   expect(errors).toEqual([]);
+ });
+ test('browser Back during the first read wins over a queued sidebar click',async({page,context})=>{
+  let start!:()=>void,release!:()=>void;
+  const started=new Promise<void>(resolve=>{start=resolve;});
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await useFixture(context,async()=>{start();await pending;});
+  await page.addInitScript(()=>{
+   history.replaceState({view:'weekly'},'','/weekly');
+   history.pushState({view:'dashboard'},'','/dashboard');
+  });
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await started;
+  try {
+   await go(page,'projects');
+   await page.evaluate(()=>history.back());
+   await expect(page).toHaveURL(/\/weekly$/);
+  } finally {release();}
+  await expect(page.locator('.weekly-table')).toContainText('QA-187');
+  await expect(page).toHaveURL(/\/weekly$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.locator('.dash-kpis').first()).toBeVisible();
  });
  test('dashboard does not fetch it, weekly loads it once',async({page,context})=>{
   const reads:string[]=[],errors:string[]=[];

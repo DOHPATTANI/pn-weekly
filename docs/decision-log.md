@@ -735,4 +735,5 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Decision: catalog detail and reference dialogs opt in to Escape and close through the normal close control, with focus restored to the opener when it is still usable. Forms, busy operations and nested confirmation keep their existing protection.
 - Decision: use one mobile grid adjustment for the Quality and Asset History selection bars, so Manage is at the right edge. Leave desktop layout and existing management behavior alone.
 - Rejected: global Escape-to-close, desktop-wide toolbar reordering, or changing the Supabase screen/RPC contract to solve UI timing. No deployment or database change.
+- Review follow-up: honor the current browser history route if Back/Forward occurs during startup; Back from the work-budget form carries the original catalog opener without submitting the form.
 - Verify: delayed-read browser test, catalog and archive focus/cancel checks, and mobile geometry under both themes. Roll back by reverting this patch and regenerating the app and stylesheet with the normal build process.
