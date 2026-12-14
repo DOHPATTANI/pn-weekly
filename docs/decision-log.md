@@ -782,6 +782,9 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14: extension references in draft child saves
 - Preserve an existing approval reference. When no reference exists, send an empty string instead of omitting the field, since the normalized database column rejects null. No data migration.
 
+### 2026-12-14: hide personnel detail buttons in the contract dossier
+- Committee and supervision read-only tables now use the existing Manage disclosure for the eye icon; keep the heading edit shortcuts and no new mutations. Desktop centers the action; card layout keeps it at lower right. Revert the presentation change to roll back.
+
 ### 2026-12-14 — Archive report actions use the shared Manage disclosure
 - Decision: keep read, preview, and existing correction behind the archive table management controls instead of inline duplicate actions. Cancel hides the management controls without changing archived records.
 - Verification: Chromium and WebKit desktop/mobile synthetic reopen-and-edit and Escape checks. No new deletion capability, schema, permissions, or production data changes. Revert this PR for UI rollback.

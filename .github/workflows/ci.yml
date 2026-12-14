@@ -90,7 +90,7 @@ jobs:
       - name: Verify archive management disclosure and correction
         run: npx --no-install playwright test tests/visual/archive-detail-escape.spec.ts tests/visual/edit-archive-from-list.spec.ts --project desktop-reference --project mobile-390
       - name: Verify confirmed contract child drafts before a single parent save
-        run: npx --no-install playwright test tests/visual/contract-child-draft.spec.ts tests/visual/contract-child-entry-pagination.spec.ts --project desktop-reference --project mobile-390
+        run: npx --no-install playwright test tests/visual/contract-child-draft.spec.ts tests/visual/contract-child-entry-pagination.spec.ts tests/visual/contract-dossier-personnel-manage.spec.ts --project desktop-reference --project mobile-390
       - name: Run contract table management layout checks
         run: npx --no-install playwright test tests/visual/contract-management-icons.spec.ts
       - name: Verify saved funding and fiscal-year scope on startup
