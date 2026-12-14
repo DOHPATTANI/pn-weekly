@@ -1,5 +1,23 @@
 const fallback=reason=>({status:'use-existing-loader',reason});
 const key=({year,funding,reportId,includePaid=false},rev)=>JSON.stringify([year,funding,reportId,includePaid,rev]);
+/**
+ * Create an opt-in, display-only reader for an exact current weekly draft scope.
+ * @param {object} dependencies Injected cache, read, projection and legacy mutation adapters.
+ * @param {boolean} [dependencies.enabled=false] Explicit client opt-in; disabled never reads slices.
+ * @param {() => boolean} [dependencies.hasCapability] Whether the configured backend supports slices.
+ * @param {Function} dependencies.projectAt Project a row with its report-specific display context.
+ * @param {Function} dependencies.parsePaymentDate Recover the payment date from a previous note.
+ * @param {Function} dependencies.readSlice Fetch a weekly DTO for the requested year, funding, report and paid filter.
+ * @param {() => number} dependencies.getCurrentRevision Return the current workspace revision.
+ * @param {Function} dependencies.loadCompleteWorkspace Load an explicitly verified complete workspace at a revision.
+ * @param {Function} dependencies.runExistingMutation Save using only the complete workspace; never a slice.
+ * @param {() => boolean} dependencies.isOnline Report current connectivity for cache and write decisions.
+ * @param {object} [dependencies.durableCache] Optional async get/put/clear adapter for view snapshots.
+ * @returns {{state: object, open: Function, mutate: Function, invalidate: Function}} Read a cloned view,
+ * return a fallback for unsupported, unavailable, stale or offline-missing data, or report a superseded request.
+ * Successful reads update the revision-scoped view cache and may persist asynchronously; invalidation
+ * clears in-memory views. Mutations clear both caches before delegating, or require a full workspace without writing.
+ */
 export function createWeeklyViewCache({enabled=false,hasCapability=()=>false,projectAt,parsePaymentDate,readSlice,getCurrentRevision,loadCompleteWorkspace,runExistingMutation,isOnline,durableCache}){
  let generation=0,mutating=false;
  let visible={status:'idle'};
