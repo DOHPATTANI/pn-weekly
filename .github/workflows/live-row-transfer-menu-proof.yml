@@ -1,0 +1,63 @@
+name: Live ROW menu proof (read-only)
+on:
+  push:
+    branches: [test/live-row-transfer-menu-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Wait for the exact released Pages assets
+        run: |
+          node --input-type=module <<'PN_EOF'
+          import {createHash} from 'node:crypto';
+          const expected={"app.js":"a8e69328bc828f0406c0dcb6d80f5da730a00ed3","styles.css":"e243faebd6943da0c91ef9b5946fb1f91e51e9c2","highway-page.js":"d82844680718f0790f2804b149536667cf8a4700"};
+          const site='https://dohpattani.github.io/pn-weekly/';
+          for(let trial=0;trial<32;trial++){
+           const current=await Promise.all(Object.keys(expected).map(async name=>{
+            try{
+             const res=await fetch(site+name+'?rowRelease=1133fee-'+trial,{signal:AbortSignal.timeout(9000)});
+             if(!res.ok)return null;
+             const body=Buffer.from(await res.arrayBuffer());
+             return createHash('sha1').update('blob '+body.length+'\0').update(body).digest('hex');
+            }catch{return null;}
+           }));
+           if(current.every((sha,i)=>sha===Object.values(expected)[i])){console.log(JSON.stringify(expected));process.exit(0);}
+           await new Promise(r=>setTimeout(r,12000));
+          }
+          throw Error('Pages did not publish the matching release assets before the verification deadline');
+          PN_EOF
+      - name: Verify live menu actions and fixed Add geometry without downloads or writes
+        run: |
+          cat > playwright.pages-row.config.ts <<'PN_EOF'
+          import {defineConfig} from '@playwright/test';
+          export default defineConfig({testDir:'./tests/visual',testMatch:'roadnet-visible-export.spec.ts',
+            workers:2,timeout:60000,use:{serviceWorkers:'block'},projects:[
+             {name:'desktop-chromium',use:{browserName:'chromium',viewport:{width:1440,height:900}}},
+             {name:'tablet-chromium',use:{browserName:'chromium',viewport:{width:768,height:900},hasTouch:true}},
+             {name:'mobile-chromium',use:{browserName:'chromium',viewport:{width:390,height:844},isMobile:true,hasTouch:true}},
+             {name:'mobile-webkit',use:{browserName:'webkit',viewport:{width:390,height:844},isMobile:true,hasTouch:true}}
+            ]});
+          PN_EOF
+          node --input-type=module <<'PN_EOF'
+          import fs from 'node:fs';
+          const p='tests/visual/roadnet-visible-export.spec.ts';
+          const s=fs.readFileSync(p,'utf8');
+          const start=s.indexOf("test('five highway tabs use separate dataset file menus and no standalone import review tab'");
+          if(start<0)throw Error('Required interaction test missing');
+          const suffix=s.slice(start);
+          const next=suffix.replace("if(['127.0.0.1','localhost'].includes(url.hostname))return intercepted.continue();","if(url.origin==='https://dohpattani.github.io'&&url.pathname.startsWith('/pn-weekly/')&&intercepted.request().method()==='GET')return intercepted.continue();").replace("await page.goto('/highways');","await page.goto('https://dohpattani.github.io/pn-weekly/highways');");
+          if(next===suffix||!next.includes("dohpattani.github.io/pn-weekly/highways"))throw Error('Live route not installed');
+          fs.writeFileSync(p,s.slice(0,start)+next);
+          PN_EOF
+          npm exec -- playwright test --config=playwright.pages-row.config.ts --reporter=line -g 'five highway tabs use separate dataset file menus'
