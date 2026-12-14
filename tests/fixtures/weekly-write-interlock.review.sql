@@ -13,8 +13,8 @@ begin
   if p_mode is null or p_mode not in ('ordinary','manual') or jsonb_typeof(p_patch) is distinct from 'object' then
     raise exception 'invalid_write_shape';
   end if;
-  for item in select * from jsonb_each(p_patch) order by key loop
-    select * into old from scope_write_entries where report_id=p_report and contract_id=item.key for update;
+  for item in select key,value from jsonb_each(p_patch) order by key loop
+    select report_id,contract_id,locked,data into old from scope_write_entries where report_id=p_report and contract_id=item.key for update;
     if not found or old.locked then raise exception 'entry_not_editable'; end if;
     if jsonb_typeof(item.value) is distinct from 'object' then raise exception 'invalid_write_shape'; end if;
     if exists(select from jsonb_object_keys(item.value) k where k not in ('plan','weekly','actual','note','confirmed','payment','paymentDate'))
