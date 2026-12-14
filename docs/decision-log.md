@@ -785,6 +785,10 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14: hide personnel detail buttons in the contract dossier
 - Committee and supervision read-only tables now use the existing Manage disclosure for the eye icon; keep the heading edit shortcuts and no new mutations. Desktop centers the action; card layout keeps it at lower right. Revert the presentation change to roll back.
 
+### 2026-12-14 — Archive report actions use the shared Manage disclosure
+- Decision: keep read, preview, and existing correction behind the archive table management controls instead of inline duplicate actions. Cancel hides the management controls without changing archived records.
+- Verification: Chromium and WebKit desktop/mobile synthetic reopen-and-edit and Escape checks. No new deletion capability, schema, permissions, or production data changes. Revert this PR for UI rollback.
+
 ### 2026-12-14: only unpaid entries require weekly review
 - Use one saved-status predicate for the counters, unconfirmed filter, manual/bulk confirmation and archive confirmation issues. Paid entries stay unchanged in the full report, no proof request is required to exclude them from repeat confirmation. Keep data-integrity checks for incomplete records and the existing explicit paid correction flow.
 - Verify with 42 settled entries plus five pending, with no payment proof available. Publish the single scoped server confirmation and audited amendment guards before the matching UI. Exact server function anchor or fail without change. Roll back UI first and then the exact pre-change function definition; do not edit records or reconciliation history.

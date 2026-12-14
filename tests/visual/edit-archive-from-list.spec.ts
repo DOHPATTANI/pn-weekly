@@ -28,7 +28,10 @@ test('opens an archived week for correction and writes only its selected entry',
  });
  await page.goto('/reports');
  const action=page.locator('[data-open-report="'+archivedId+'"]');
- await expect(action).toHaveText('เปิดเพื่อแก้ไข');
+ await expect(action).toBeHidden();
+ await page.locator('.archive-panel [data-selection-mode]').click();
+ await expect(action).toHaveAccessibleName('เปิดเพื่อแก้ไข');
+ await expect(action).toHaveAttribute('data-edit-week-from-archive','');
  await action.click();
  const form=page.locator('#amend-form'),note=form.locator('[name=note]');
  await expect(note).toHaveValue('หมายเหตุเดิมทดสอบ');
