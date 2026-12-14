@@ -1,5 +1,10 @@
 # Decision log
 
+
+## 2026-12-14 - Derive control-section lane equivalent from pavement
+
+- Both section register and asset history derive the same value by exact section ID and exclusive chainage intervals. Keep explicitly absent lanes distinct from missing counts; disregard single-lane lengths for the lane-equivalent total, and flag gaps and overlaps. On successful form save, reload and replace only that section’s pavement rows; leave the displayed value unknown if refresh cannot be verified. No schema, persistence, or access change. Revert the view bindings, selector and scoped refresh together to roll back.
+
 ## 2026-12-14 - Verify standalone management surfaces
 
 - The native highway import dialog needs the same mobile open-column rule as contract dialogs. The Dashboard pending table has no dedicated management heading and retains its inline contract links. Covered independent personnel/work-span disclosures, quality action placement and import history in local browser fixtures.

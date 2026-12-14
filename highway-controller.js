@@ -250,7 +250,7 @@ async function removeLedgerFromEdit(opener,scope,record){
  }finally{session.clear();}
 }
 function pnPavementDialogs(){
- return (0, host.createPnPavementDialogs)({getView:()=>host.view,getHighwayState:()=>highwayState,loadHighwayRegistry,modal: host.modal,esc: host.esc,$: host.$,toast: host.toast,
+ return (0, host.createPnPavementDialogs)({getView:()=>host.view,getHighwayState:()=>highwayState,loadHighwayRegistry,refreshHighwayPavementSection,modal: host.modal,esc: host.esc,$: host.$,toast: host.toast,
   pnPublicCsvRequest,makeLedgerSaveSession: host.makeLedgerSaveSession,renderCsvReviewPanel: host.renderCsvReviewPanel,withButtonLock: host.withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit,
   formatControlSectionOption: host.formatControlSectionOption,renderIconAction: host.renderIconAction});
 }
@@ -694,10 +694,36 @@ async function loadHighwayPhase2Cloud(){
   typeof host.cloud.loadHighwayImportBatchCloud==='function'?host.cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
  ]);
  if(token!==highwayLoadToken||excluded!==highwayState.excludedSampleIds)return;
- if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments))highwayState.pavementSegments=stripSynthetic(pavRes.value.segments);
+ if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments)){highwayState.pavementSegments=stripSynthetic(pavRes.value.segments);highwayState.stalePavementSections?.clear();}
  if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=stripSynthetic(rowRes.value.segments);
  if(batchRes.status==='fulfilled'&&Array.isArray(batchRes.value?.batches))highwayState.importState.batches=batchRes.value.batches;
  return {pavement:pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments),row:rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments)};
+}
+const highwayPavementRefreshTokens=new Map();
+async function refreshHighwayPavementSection(sectionId){
+ const id=String(sectionId??'');
+ if(!id)return false;
+ const serial=(highwayPavementRefreshTokens.get(id)??0)+1;
+ highwayPavementRefreshTokens.set(id,serial);
+ try{
+  if(highwayLoadPromise)await highwayLoadPromise;
+  if(highwayPavementRefreshTokens.get(id)!==serial)return false;
+  const token=highwayLoadToken,excluded=highwayState.excludedSampleIds;
+  const result=await host.cloud.loadHighwaySegmentsCloud({sectionId:id,kind:'pavement'});
+  if(highwayPavementRefreshTokens.get(id)!==serial)return false;
+  if(token!==highwayLoadToken||excluded!==highwayState.excludedSampleIds||!Array.isArray(result?.segments))throw Error('Scoped pavement read superseded or incomplete');
+  const key=row=>String(row.sectionId??row.section_id??'');
+  if(result.segments.some(row=>key(row)!==id))throw Error('Scoped pavement read returned a different control section');
+  const prior=Array.isArray(highwayState.pavementSegments)?highwayState.pavementSegments:[];
+  highwayState.pavementSegments=[...prior.filter(row=>key(row)!==id),...(0, host.filterRoadnetSampleSegments)(result.segments,excluded)];
+  highwayState.stalePavementSections?.delete(id);
+  return true;
+ }catch{
+  if(highwayPavementRefreshTokens.get(id)===serial)(highwayState.stalePavementSections??=new Set()).add(id);
+  return false;
+ }finally{
+  if(highwayPavementRefreshTokens.get(id)===serial&&(host.view==='highways'||host.view==='assetHistory'))(0, host.render)();
+ }
 }
 async function loadHighwayRegistry(optionsOrForce=false){
  const opts=(optionsOrForce&&typeof optionsOrForce==='object')?optionsOrForce:{force:Boolean(optionsOrForce),silent:false};

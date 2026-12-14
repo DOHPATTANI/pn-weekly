@@ -10,8 +10,8 @@ const section={id:'qa-sec',route_id:road.id,section_code:'0201',section_name:'�
 const existing={id:'qa-pavement',section_id:section.id,km_start_m:10000,km_end_m:11000,survey_year:2569,surface_type:'AC.',width_m:7,side:'both',is_active:true};
 test.use({serviceWorkers:'block'});
 
-async function visitPavement(page:Page, rows:Record<string,unknown>[]) {
- const writes:any[]=[];
+async function visitPavement(page:Page, rows:Record<string,unknown>[], persist=false, failScopedAfterSave=false) {
+ const writes:any[]=[],pavementReads:(string|null)[]=[],otherReads:string[]=[];
  const appSource=await readFile(new URL('../../app.js',import.meta.url),'utf8');
  const oldConfig=/const DEFAULT_CONFIG=\{[^\n]+?\};/;
  const original=appSource.match(oldConfig)?.[0];
@@ -29,10 +29,15 @@ async function visitPavement(page:Page, rows:Record<string,unknown>[]) {
     if(req.headers.apikey!=='pn-fixture-only'){res.writeHead(403).end();return;}
     let body='';for await(const part of req)body+=part;const input=JSON.parse(body);
     if(rpc==='pn2_load_screen')return json(workspace);
-    if(rpc==='pn2_highway_list_registry')return json({routes:[road],sections:[section],audit:[]});
+    if(rpc==='pn2_highway_list_registry'){otherReads.push(rpc);return json({routes:[road],sections:[section],audit:[]});}
     if(rpc==='pn2_highway_list_import_batch')return json({batch:null,rows:[]});
-    if(rpc==='pn2_highway_list_segments')return json({segments:input.requested_kind==='pavement'?rows:[]});
-    if(rpc==='pn2_highway_upsert_pavement_segment'){writes.push(input.payload);return json({segment:{id:'qa-new'}});}
+    if(rpc==='pn2_highway_list_segments'){
+     if(input.requested_kind==='pavement')pavementReads.push(input.requested_section_id??null);
+     else otherReads.push(rpc);
+     if(failScopedAfterSave&&writes.length&&input.requested_kind==='pavement'&&input.requested_section_id===section.id){res.writeHead(503,{'Content-Type':'application/json'}).end(JSON.stringify({message:'Synthetic scoped read unavailable'}));return;}
+     return json({segments:input.requested_kind==='pavement'?rows:[]});
+    }
+    if(rpc==='pn2_highway_upsert_pavement_segment'){writes.push(input.payload);if(persist)rows[0]={...rows[0],...input.payload};return json({segment:{id:persist?rows[0].id:'qa-new'}});}
     res.writeHead(404).end();return;
    }
    if(req.method!=='GET'){res.writeHead(405).end();return;}
@@ -63,7 +68,7 @@ async function visitPavement(page:Page, rows:Record<string,unknown>[]) {
  await page.locator('[data-hw-tab="pavement"]').click();
  const table=page.locator('[data-hw-mobile-pane=table]');
  if(await table.isVisible())await table.click();
- return {writes,externalAttempts};
+ return {writes,externalAttempts,pavementReads,otherReads};
 }
 test('pavement detail and editor agree on equivalent distance without a stored total',async({page})=>{
  const row={...existing,lanes_left:2,lanes_right:1,two_lane_distance_km:null};
@@ -321,4 +326,48 @@ test('one-sided pavement editor offers 0–4 and shows only the selected lane',a
  expect(writes[0]).toMatchObject({id:existing.id,lanes_left:0,lanes_right:1,lane_details:[{lane:'R1',surface_type:'Conc.',shoulder_type:'Mod AC.'}]});
  await expect(form).toBeHidden();
  expect(externalAttempts.filter(host=>!['fonts.googleapis.com','fonts.gstatic.com'].includes(host))).toEqual([]);
+});
+
+for(const outcome of ['save','scoped read fails','cancel'] as const)test('section lane equivalent: '+outcome,async({page})=>{
+ const starting={...existing,road_type:'ทางหลัก',lanes_left:1,lanes_right:1,two_lane_distance_km:987};
+ const frontage={...existing,id:'qa-frontage',km_start_m:10250,km_end_m:10750,side:'left',lane:'ทางขนาน',lanes_left:1,lanes_right:0};
+ const prior={...starting,id:'qa-prior-survey',survey_year:2568,lanes_left:4,lanes_right:4};
+ const {writes,pavementReads,otherReads}=await visitPavement(page,[starting,frontage,prior],true,outcome==='scoped read fails');
+ const sectionTab=page.locator('[data-hw-tab="sections"]');
+ const pavementTab=page.locator('[data-hw-tab="pavement"]');
+ const metric=page.locator('[data-section-two-lane-distance]').first();
+ await sectionTab.click();
+ await expect(metric).toContainText('1.000');
+ await expect(metric).toContainText('(ทางหลัก)');
+ await pavementTab.click();
+ const table=page.locator('[data-hw-mobile-pane=table]');
+ if(await table.isVisible())await table.click();
+ await page.locator('[data-highway-table-manage]').click();
+ await page.locator('[data-hw-detail-pavement]').first().click();
+ await page.locator('[data-pav-detail-edit]').click();
+ const form=page.locator('#pn-roadnet-pavement-form');
+ await form.locator('[name="lanes_left"]').selectOption('3');
+ const previous=pavementReads.length, unrelated=otherReads.length;
+ if(outcome==='cancel'){
+  await form.locator('[data-pav-close]').click();
+  await expect(form).toBeHidden();
+  await sectionTab.click();
+  await expect(metric).toContainText('1.000');
+  expect(writes).toEqual([]);
+  expect(pavementReads.slice(previous)).toEqual([]);
+  expect(otherReads.length).toBe(unrelated);
+  return;
+ }
+ await form.locator('[type="submit"]').click();
+ await expect.poll(()=>writes.length).toBe(1);
+ await expect.poll(()=>pavementReads.slice(previous)).toEqual([section.id]);
+ expect(otherReads.length).toBe(unrelated);
+ await expect(form).toBeHidden();
+ await sectionTab.click();
+ if(outcome==='scoped read fails'){
+  await expect(metric).toContainText('ยังโหลดข้อมูลล่าสุด');
+  await expect(metric).not.toContainText(/1\.000|2\.000|987/);
+ }else await expect(metric).toContainText('2.000');
+ expect(writes).toHaveLength(1);
+ expect(pavementReads.slice(previous)).toEqual([section.id]);
 });
