@@ -17,15 +17,15 @@ for(const enabled of [false,true])test('weekly projection flag '+enabled+' and c
  await page.route('**/*',route=>{
   const url=new URL(route.request().url()),rpc=url.pathname.split('/').at(-1)??'';
   if(['localhost','127.0.0.1'].includes(url.hostname))return route.continue();
-  if(['pn2_load_screen','pn2_load_scope','pn2_revalidate_scope'].includes(rpc))return route.fulfill({json:workspace});
+  if(['pn2_load_screen','pn2_load_scope','pn2_revalidate_scope'].includes(rpc)){trace.push('legacy');return route.fulfill({json:workspace});}
   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
   if(rpc==='pn2_load_weekly_scope_v2'){trace.push('projection');return route.fulfill({json:{version:'weekly-scope-v2',status:'ready',revision:7,report:{id:current.id,fiscal_year:2569,funding_source:'DOH',locked:false},rows:[{id:ids[42],project:projects[42],entry:current.entries[ids[42]]}]}});}
   if(rpc==='pn2_load_workspace'){trace.push('full');return route.fulfill({json:seed});}
   if(/save|amend|patch|delete|commit/.test(rpc))writes.push(rpc);
   return route.abort();
  });
- await page.goto('/weekly'+(enabled?'?weekly-scope-preview=1':''));
- if(!enabled){await expect(page.locator('#report-select')).toHaveValue(current.id);expect(trace).toEqual([]);return;}
+ await page.goto('/weekly'+(enabled?'?weekly-scope-preview=1&preview-report=QA-CURRENT&preview-funding=DOH&preview-year=2569&preview-revision=7':''));
+ if(!enabled){await expect(page.locator('#report-select')).toHaveValue(current.id);expect(trace).toContain('legacy');expect(trace).not.toContain('projection');expect(trace).not.toContain('full');return;}
  const view=page.getByRole('region',{name:'รายสัปดาห์แบบอ่านอย่างเดียว'});
  await expect(view).toBeVisible();
  expect(trace).toEqual(['projection']);

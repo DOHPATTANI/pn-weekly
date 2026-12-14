@@ -184,9 +184,44 @@ document.addEventListener('click',event=>{const button=event.target.closest?.('b
 const selectStartupRoute=()=>{startupPath=location.pathname;queuedView=undefined;view=pathToView();};
 window.addEventListener('popstate',selectStartupRoute,{signal:startupNav.signal});
 let storageWarning=false;async function cacheWorkspace(data,revision){const result=await writeStore(data,revision);storageWarning=result?.durable===false;return result;}
-try{const stored=await readStore({deferHistory:true});state=stored||clone(BOOTSTRAP);if(stored?.loadedScope){funding=stored.loadedScope.funding;year=stored.loadedScope.year;}if(cloud.config()&&navigator.onLine&&!(await readOutbox()).some(j=>j.kind!=='activity')){try{const remote=await loadWorkspace({funding:remembered.funding,year:requestedStartupFiscalYear(remembered.year)},{revalidate:view==='weekly'&&document.querySelector('meta[name="pn-weekly-revalidate"]')?.content===WEEKLY_REVALIDATION});if(remote){state=remote;funding=remote.loadedScope?.funding||funding;year=remote.loadedScope?.year||year;const cache=await cacheWorkspace(state);if(cache?.durable===false)storageWarning=true;}else state.revision=0;cloudMode=true;}catch(e){connectionError=e.message;cloudMode=false;}}}catch(e){startupNav.abort();$('#app').innerHTML='<div class="notice">เปิดข้อมูลไม่สำเร็จ กรุณาเปิดผ่าน HTTP server และตรวจสอบไฟล์ seed.json</div>';throw e;}
+let weeklyColdIntent=null;
+async function tryWeeklyColdPreview(){
+ const params=new URLSearchParams(location.search), id=params.get('preview-report'), fund=params.get('preview-funding');
+ const y=requestedStartupFiscalYear(params.get('preview-year')), rawRev=params.get('preview-revision');
+ if(params.get('weekly-scope-preview')!=='1'||view!=='weekly'||!id||!fund||!y||!rawRev||!/^\d+$/.test(rawRev))return null;
+ const revision=Number(rawRev),connection=cloud.config(),path=location.pathname;
+ if(!Number.isSafeInteger(revision)||!connection||!navigator.onLine)return null;
+ const clean=()=>{try{const saved=JSON.parse(localStorage.getItem('pn-weekly-pending-edits')||'[]');return Array.isArray(saved)&&saved.length===0;}catch{return false;}};
+ const outboxClean=async()=>!(await readOutbox()).some(j=>j.kind!=='activity');
+ if(!clean()||!await outboxClean())return null;
+ const context=()=>navigator.onLine&&view==='weekly'&&location.pathname===path&&cloud.config()===connection&&clean()?
+  {view,online:true,connection,reportId:id,funding:fund,year:y,revision,dirty:false}:null;
+ const client=new AbortController();
+ let candidate,finished=false,full,resolve;
+ const chosen=new Promise(done=>{resolve=done;});
+ const finish=value=>{if(finished)return;finished=true;client.abort();candidate?.dispose();resolve(value);};
+ window.addEventListener('offline',()=>finish(null),{signal:client.signal});
+ window.addEventListener('popstate',()=>finish(null),{signal:client.signal});
+ document.addEventListener('click',e=>{if(e.target?.closest?.('[data-view],[data-brand-home]'))finish(null);},{capture:true,signal:client.signal});
+ const mount=document.createElement('div');$('#app').replaceChildren(mount);
+ void mountWeeklyReadonlyCandidate({root:mount,enabled:true,readContext:()=>finished?null:context(),
+  readProjection:s=>cloud.loadWeeklyProjectionCloud(s),loadFullWorkspace:async()=>{
+   if(!context()||!await outboxClean())return null;
+   const result=await cloud.loadFullCloud();
+   if(!context()||!await outboxClean())return null;
+   return result;
+  },
+  mayEdit:(workspace,reportId,pid)=>{const r=workspace.reports.find(row=>row.id===reportId);return !!r?.entries?.[pid]&&!weeklyInlinePaidLocked(r,r.entries[pid]);},
+  installFullWorkspace:d=>{validateLoadedWorkspace(d);full=d;return true;},
+  openEditor:({projectId})=>finish({workspace:full,projectId,reportId:id,funding:fund,year:y}),
+  openExisting:()=>finish(null)
+ }).then(value=>{candidate=value;if(finished)value?.dispose();else if(!value)finish(null);},()=>finish(null));
+ return chosen;
+}
+weeklyColdIntent=await tryWeeklyColdPreview().catch(()=>null);
+if(weeklyColdIntent){state=weeklyColdIntent.workspace;funding=weeklyColdIntent.funding;year=weeklyColdIntent.year;cloudMode=true;}else try{const stored=await readStore({deferHistory:true});state=stored||clone(BOOTSTRAP);if(stored?.loadedScope){funding=stored.loadedScope.funding;year=stored.loadedScope.year;}if(cloud.config()&&navigator.onLine&&!(await readOutbox()).some(j=>j.kind!=='activity')){try{const remote=await loadWorkspace({funding:remembered.funding,year:requestedStartupFiscalYear(remembered.year)},{revalidate:view==='weekly'&&document.querySelector('meta[name="pn-weekly-revalidate"]')?.content===WEEKLY_REVALIDATION});if(remote){state=remote;funding=remote.loadedScope?.funding||funding;year=remote.loadedScope?.year||year;const cache=await cacheWorkspace(state);if(cache?.durable===false)storageWarning=true;}else state.revision=0;cloudMode=true;}catch(e){connectionError=e.message;cloudMode=false;}}}catch(e){startupNav.abort();$('#app').innerHTML='<div class="notice">เปิดข้อมูลไม่สำเร็จ กรุณาเปิดผ่าน HTTP server และตรวจสอบไฟล์ seed.json</div>';throw e;}
 normalizeState(state);if(!cloudMode)year=latestRegistryYear(state,funding);
-selected=state.loadedScope?.reportId||state.reports.find(r=>r.end)?.id||state.reports[0]?.id;
+selected=weeklyColdIntent?.reportId||state.loadedScope?.reportId||state.reports.find(r=>r.end)?.id||state.reports[0]?.id;
 const report=()=>state.reports.find(r=>r.id===selected)||{id:'EMPTY',year,funding,title:'ยังไม่มีรายงาน',entries:{},snapshots:{},locked:true};
 const latestScopeReport=()=>state.reports.filter(r=>reportMatchesScope(state,r,year,funding)).sort((a,b)=>(b.end||b.reference||'').localeCompare(a.end||a.reference||''))[0];
 const toast=(text,error=false)=>{const t=$('#toast');t.textContent=text;if(error)operationFeedback('error',{problem:Error(text)});else if(/บันทึก|ยืนยัน.*แล้ว|ตรวจ.*แล้ว|นำเข้า.*แล้ว/.test(text))operationFeedback('success',{title:/รอส่ง|บนเครื่อง/.test(text)?'บันทึกบนเครื่องแล้ว · รอส่งฐานข้อมูล':'บันทึกสำเร็จ',detail:text});t.style.background=error?'#a74d43':'#173f34';t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',5000);};
@@ -1710,7 +1745,7 @@ function restoreWeeklyEditorFocus(focused){
 
 function weeklyReviewTotalText(r){const entries=Object.values(r.entries||{}).filter(weeklyReviewEligible);return 'ฉบับร่าง · ยืนยันแล้ว '+entries.filter(e=>e.confirmed).length+' / '+entries.length+' รายการ';}
 function getPageContext(){return {sharedContractFilters,sharedFilterSection,sharedRegistryRows,reportRowsMatching,state,year,funding,selected,filter,query,category,budgetFilter,dashboardRoute,dashboardSupervisor,dashboardStage,dashboardCompletion,dashboardPendingQuery,dashboardPendingMode,p301Filter,p301Query,p301StatusLabel,historyPayload,historyLoading,historyError,historyYear,historyFunding,historyRoute,historyControl,historySide,historyZoom,historyShowSegments,historyShowAllKm,historyQuery,historyRows,mergedAssetCatalog,highwayState,uiMode:resolveUiMode(),archiveQuery,importHistoryPage,historyPageData,auditQuery,auditFilter,qualityMode,cloudMode,cloud,outbox,catalogManager,getPage:()=>page,setPage:v=>{page=v;},getArchivePage:()=>archivePage,setArchivePage:v=>{archivePage=v;},getQualityPage:()=>qualityPage,setQualityPage:v=>{qualityPage=v;},header,periodBar,activeRows,latestScopeReport,report,weeklySummary,projectTable,registryVisibleRecords,registrySummary,registryTable,fileOperationsMenu,importResultCard,renderReferenceDashboardTools,renderDashboardVisualPanels,renderReferenceDashboardTable,archiveFilters,themeSettingsCard,field,selectField,miniIcon,missingPaymentDates,weeklyReviewTotalText,advancedFilterMatch,tableSize,weekLabel,archiveDateRange};}
-let weeklyProjectionRequested=new URLSearchParams(location.search).get('weekly-scope-preview')==='1',weeklyProjectionMount=null;
+let weeklyProjectionRequested=!new URLSearchParams(location.search).has('preview-report')&&new URLSearchParams(location.search).get('weekly-scope-preview')==='1',weeklyProjectionMount=null;
 function mountWeeklyProjectionShell(){
  weeklyProjectionMount?.dispose();weeklyProjectionMount=null;
  if(!weeklyProjectionRequested||view!=='weekly'||!cloudMode||!navigator.onLine||busy||scopePending||editDrafts.size||outbox.some(x=>x.kind!=='activity'))return;
