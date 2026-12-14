@@ -755,3 +755,8 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14 — Keep the ROW transfer menu independent of table styling
 - Decision: opt the ROW ledger into the existing anchored transfer menu so CSV import, CSV export, and GeoJSON export remain distinct actions under one button. Keep Add separate, fixed-size, and clickable while the menu is open. Other data sets and the existing CSV confirmation/overlap behavior are unchanged.
 - Release: regenerate matching bundles on the exact current main. Revert this isolated UI PR if the menu interferes with controls on mobile. No database, access, or write changes.
+
+### 2026-12-14 — Preserve exact unchanged ROW rows on CSV round trips
+- Decision: a matching section, side and exact station range is skipped if the supplied values equal those already stored. Blank cells retain existing data and a missing geometry object must not clear a registered line. The new range is inserted separately; explicit changed attributes remain auditable.
+- Test: export ten synthetic ROW records, insert one range between existing records, then compare the complete ten original database rows and remove only the inserted fixture. Test an explicit width edit with omitted geometry and blanks. Pavement imports, access grants, and user permissions are unchanged.
+- Rollback: restore the previously reviewed definition of `pn2_highway_commit_import(text)` in a distinct migration, without dropping any data. Keep the native active-overlap constraint work independent.
