@@ -40,3 +40,10 @@ for(const kind of ['pavement','row']){
   assert.deepEqual(full.geometry,cur.reference_geom);
  });
 }
+
+test('pavement map hides frontage roads while its table keeps their records',()=>{
+ const rows=[{...account,id:'main',road_type:'ทางหลัก'},{...account,id:'frontage',road_type:'ทางขนาน'}];
+ const vm=select('pavement',[prev,cur,next],rows);
+ assert.deepEqual(vm.filteredSegments.map(r=>r.id).sort(),['frontage','main']);
+ assert.deepEqual(vm.mapFeatures.map(r=>r.id),['main']);
+});

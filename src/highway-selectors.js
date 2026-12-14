@@ -791,7 +791,7 @@ export function selectPavementViewModel({
   : null;
 
  const mapFeatures = filteredSegments
-  .filter(s => s.hasGeometry)
+  .filter(s => s.hasGeometry && ![s.roadType,s.roadForm].some(kind => /ทางขนาน|ทางคู่ขนาน|^frontage(?: road)?$/i.test(kind)))
   .map(s => ({
    ...s,
    layerKind: 'pavement',
