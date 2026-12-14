@@ -87,6 +87,8 @@ jobs:
         run: npx --no-install playwright test tests/visual/contract-direct-section.spec.ts tests/visual/asset-pavement-diagram.spec.ts
       - name: Verify confirmed contract child drafts before a single parent save
         run: npx --no-install playwright test tests/visual/contract-child-draft.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify shared table and toolbar edges without clipping wide columns
+        run: npx --no-install playwright test tests/visual/shared-table-frame.spec.ts --project desktop-reference --workers=1
       - name: Run contract table management layout checks
         run: npx --no-install playwright test tests/visual/contract-management-icons.spec.ts
       - name: Verify saved funding and fiscal-year scope on startup

@@ -756,3 +756,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14 — Close the seam above sticky contract and pavement form tabs
 - Decision: move the top spacing inside the two supported forms rather than reserving a blank strip at the scrollport. The shared opaque rail covers the header-to-rail boundary while scrolling; the initial spacing and horizontal tab scroll remain.
 - Regression: synthetic 523px contract edit and 538px pavement add in both themes; scroll, hit-test the seam, and leave input state untouched. No permissions/data change. Revert this CSS-only PR to restore previous spacing.
+
+### 2026-12-14 — Keep shared table borders and commands aligned
+- Decision: match the width of a table's scroll frame to its shared density toolbar, not the intrinsic width of a wide table. Stop reserving an empty scrollbar gutter only on eligible table wrappers while preserving horizontal scrolling and the existing dashboard/Weekly-specific layout where intentional.
+- Keep row count at the start and Manage at the end; retain search and current table capabilities. Regression samples actual pavement/ROW/control sections, contractors, and a dialog in both Chromium and WebKit. No business logic or access change; revert just this PR to undo the layout.
