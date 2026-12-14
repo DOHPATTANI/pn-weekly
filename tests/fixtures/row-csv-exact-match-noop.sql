@@ -1,5 +1,21 @@
 -- Exact matched ROW fields only change when explicitly supplied and different.
 begin;
+
+-- Refuse to replace any unexpected definition. The two known baselines are the
+-- checked-in schema and the observed production pavement compatibility version.
+do $pn_row_preflight$
+declare current_body text;
+begin
+ select md5(prosrc) into current_body from pg_proc
+ where oid=to_regprocedure('public.pn2_highway_commit_import(text)');
+ if current_body is null or current_body not in (
+  'dd145e4d79387b3ff7a1529a023d5d02',
+  'f425d9fcdb5413d93b0a7a63d3a2ebbd',
+  '83eaae4215f2a9a579f2aa382c88d91a'
+ ) then
+  raise exception 'ระบบนำเข้าเปลี่ยนรุ่น กรุณาตรวจสอบก่อนปล่อยการแก้ไข';
+ end if;
+end $pn_row_preflight$;
 create or replace function public.pn2_highway_commit_import(requested_batch_id text)
 returns jsonb
 language plpgsql
@@ -97,6 +113,29 @@ begin
     from overlap_hits oh
     where r.id = oh.import_row_id;
 
+    -- Check the preview identity/revision before any change to current pavement records.
+    if exists (
+      select 1
+      from public.doh_highway_import_rows r
+      left join public.doh_highway_pavement_segments p
+        on p.workspace_id = v_uid and p.is_active
+       and p.section_id = r.normalized->>'section_id'
+       and p.survey_year = (r.normalized->>'survey_year')::integer
+       and p.side = coalesce(r.normalized->>'side','both')
+       and p.lane = coalesce(nullif(btrim(r.normalized->>'lane'),''),'all')
+       and p.km_start_m = (r.normalized->>'km_start_m')::integer
+       and p.km_end_m = (r.normalized->>'km_end_m')::integer
+      where r.workspace_id = v_uid and r.batch_id = v_batch_id
+        and jsonb_array_length(r.errors) = 0
+        and jsonb_typeof(r.normalized->'pavement_details_v2') = 'object'
+        and (
+          p.id is distinct from nullif(r.normalized->>'pavement_expected_id','')
+          or p.updated_at is distinct from nullif(r.normalized->>'pavement_expected_updated_at','')::timestamptz
+        )
+    ) then
+      raise exception 'ข้อมูลผิวทางเปลี่ยนหลังตรวจไฟล์ กรุณาตรวจข้อมูลก่อนนำเข้าอีกครั้ง';
+    end if;
+
     -- Exact KM match -> update existing active segment (bump geometry_revision if geometry changed)
     with exact_matches as (
       select distinct on (seg.id)
@@ -106,6 +145,23 @@ begin
         seg.section_id,
         r.normalized->>'surface_type' as new_surface_type,
         (r.normalized->>'width_m')::numeric(8,2) as new_width_m,
+        case when jsonb_typeof(r.normalized->'pavement_details_v2') = 'object' then (
+          select coalesce(jsonb_object_agg(d.key,d.value),'{}'::jsonb)
+          from jsonb_each(r.normalized->'pavement_details_v2') d
+          where case
+            when d.key in ('lanes_left','lanes_right') then jsonb_typeof(d.value) = 'number' and (d.value #>> '{}') ~ '^[0-4]$'
+            when d.key = 'median_width_m' then jsonb_typeof(d.value) = 'number' and (d.value #>> '{}') ~ '^[0-9]{1,4}(\.[0-9]{1,3})?$'
+            when d.key = 'lane_details' then case when jsonb_typeof(d.value) = 'array' then
+              jsonb_array_length(d.value) <= 8 and not exists (
+                select 1 from jsonb_array_elements(d.value) as detail_entry(value)
+                where jsonb_typeof(detail_entry.value) <> 'object' or coalesce(detail_entry.value->>'lane','') !~ '^[LR][1-4]$'
+                  or coalesce(length(detail_entry.value->>'surface_type'),0) > 60 or coalesce(length(detail_entry.value->>'shoulder_type'),0) > 60
+              ) else false end
+            when d.key in ('median_type','eq','mission','road_type','road_form','province_name','amphoe_name','tambon_name','note') then
+              jsonb_typeof(d.value) = 'string' and length(d.value #>> '{}') between 1 and (case when d.key='note' then 300 else 80 end)
+            else false
+          end
+        ) else null end as new_details,
         case when r.normalized ? 'geometry' and jsonb_typeof(r.normalized->'geometry') = 'object'
              then r.normalized->'geometry' else null end as new_geom,
         jsonb_build_object(
@@ -141,11 +197,12 @@ begin
     updated_segs as (
       update public.doh_highway_pavement_segments seg
       set
-        surface_type = em.new_surface_type,
-        width_m = em.new_width_m,
-        geometry = em.new_geom,
+        surface_type = case when em.new_details is not null then seg.surface_type else em.new_surface_type end,
+        width_m = case when em.new_details is not null then seg.width_m else em.new_width_m end,
+        details = case when em.new_details is not null then coalesce(seg.details,'{}'::jsonb) || em.new_details else seg.details end,
+        geometry = case when em.new_details is not null then seg.geometry else em.new_geom end,
         geometry_revision = case
-          when em.new_geom is distinct from seg.geometry then seg.geometry_revision + 1
+          when em.new_details is null and em.new_geom is distinct from seg.geometry then seg.geometry_revision + 1
           else seg.geometry_revision
         end,
         source_batch_id = v_batch_id,
@@ -206,6 +263,23 @@ begin
         (r.normalized->>'width_m')::numeric(8,2) as width_m,
         (r.normalized->>'km_start_m')::integer as km_start_m,
         (r.normalized->>'km_end_m')::integer as km_end_m,
+        case when jsonb_typeof(r.normalized->'pavement_details_v2') = 'object' then (
+          select coalesce(jsonb_object_agg(d.key,d.value),'{}'::jsonb)
+          from jsonb_each(r.normalized->'pavement_details_v2') d
+          where case
+            when d.key in ('lanes_left','lanes_right') then jsonb_typeof(d.value) = 'number' and (d.value #>> '{}') ~ '^[0-4]$'
+            when d.key = 'median_width_m' then jsonb_typeof(d.value) = 'number' and (d.value #>> '{}') ~ '^[0-9]{1,4}(\.[0-9]{1,3})?$'
+            when d.key = 'lane_details' then case when jsonb_typeof(d.value) = 'array' then
+              jsonb_array_length(d.value) <= 8 and not exists (
+                select 1 from jsonb_array_elements(d.value) as detail_entry(value)
+                where jsonb_typeof(detail_entry.value) <> 'object' or coalesce(detail_entry.value->>'lane','') !~ '^[LR][1-4]$'
+                  or coalesce(length(detail_entry.value->>'surface_type'),0) > 60 or coalesce(length(detail_entry.value->>'shoulder_type'),0) > 60
+              ) else false end
+            when d.key in ('median_type','eq','mission','road_type','road_form','province_name','amphoe_name','tambon_name','note') then
+              jsonb_typeof(d.value) = 'string' and length(d.value #>> '{}') between 1 and (case when d.key='note' then 300 else 80 end)
+            else false
+          end
+        ) else null end as new_details,
         case when r.normalized ? 'geometry' and jsonb_typeof(r.normalized->'geometry') = 'object'
              then r.normalized->'geometry' else null end as geometry
       from public.doh_highway_import_rows r
@@ -226,11 +300,11 @@ begin
     inserted_segs as (
       insert into public.doh_highway_pavement_segments (
         id, workspace_id, section_id, survey_year, side, lane, surface_type, width_m,
-        km_start_m, km_end_m, geometry, source_batch_id, is_active, geometry_revision
+        km_start_m, km_end_m, geometry, source_batch_id, is_active, geometry_revision, details
       )
       select
         nc.new_id, v_uid, nc.section_id, nc.survey_year, nc.side, nc.lane, nc.surface_type, nc.width_m,
-        nc.km_start_m, nc.km_end_m, nc.geometry, v_batch_id, true, 1
+        nc.km_start_m, nc.km_end_m, nc.geometry, v_batch_id, true, 1, coalesce(nc.new_details,'{}'::jsonb)
       from new_candidates nc
       returning
         id, section_id, survey_year, side, lane, surface_type, width_m,
