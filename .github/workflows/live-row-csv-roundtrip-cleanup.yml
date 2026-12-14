@@ -53,5 +53,5 @@ jobs:
           name: synthetic-row-visible-result-and-cleanup
           path: |
             pn-row-result.json
-            test-results/**/live-row-one-csv.png
+            test-results/**/live-row-after-*.png
           retention-days: 2

@@ -83,8 +83,17 @@ test('deployed ROW UI confirms against an isolated PostgreSQL fixture',async({pa
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.locator('table[data-table-owner="highways-row"]')).toContainText('12+050');
-  await page.screenshot({path:info.outputPath('live-row-one-csv.png')});
-  await info.attach('verified-roundtrip',{contentType:'application/json',body:JSON.stringify({exported:10,insertedCsvRow:5,range:'12+050 to 12+200',originalsUnchanged:true})});
+  await page.screenshot({path:info.outputPath('live-row-after-import.png')});
+  const remaining=await fixture.removeAdded();
+  expect(remaining.rows).toBe(10);expect(await fixture.originals()).toEqual(originals);
+  await page.reload();
+  await page.locator('button[data-view=highways]').filter({visible:true}).first().click();
+  await page.locator('[data-hw-tab=row]').click();
+  const view=page.locator('table[data-table-owner=highways-row]');
+  await expect(view.locator('tbody tr')).toHaveCount(10);
+  await expect(view).not.toContainText('12+050');
+  await page.screenshot({path:info.outputPath('live-row-after-removal.png')});
+  await info.attach('verified-roundtrip',{contentType:'application/json',body:JSON.stringify({exported:10,insertedCsvRow:5,range:'12+050 to 12+200',originalsUnchanged:true,remainingAfterRemoval:remaining.rows})});
   expect(unexpected).toEqual([]);
   expect([...verified]).toEqual(expect.arrayContaining(required));
  }finally{

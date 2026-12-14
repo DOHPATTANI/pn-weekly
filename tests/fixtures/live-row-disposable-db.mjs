@@ -29,6 +29,10 @@ export async function openLiveRowFixture(){
   const originals=()=>one("select jsonb_agg(to_jsonb(r) order by r.id) from doh_highway_row_segments r where r.id like 'synthetic-row-%'");
   return {
    route,section,counts,originals,
+   async removeAdded(){
+    const count=await one("with removed as (delete from doh_highway_row_segments where section_id='live-qa-section' and km_start_m=12050 and km_end_m=12200 and id not like 'synthetic-row-%' returning id) select count(*)::int from removed");
+    assert.equal(count,1);return counts();
+   },
    async rpc(name,args){
     switch(name){
      case 'pn2_highway_list_registry':return one('select pn2_highway_list_registry(null,null,false)');
