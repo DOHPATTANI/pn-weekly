@@ -34,3 +34,22 @@ test('inactive and synthetic rows do not mix with live rows; stale reads cannot 
  assert.equal(from([row(10000,12000,'both',2,2,{is_active:false}),row(10000,12000,'both',1,1,{source_system:'synthetic_phase2_sample'})]).km,null);
  assert.equal(from([row(10000,12000,'both',1,1)],{stalePavementSections:new Set([section.id])}).km,null);
 });
+
+test('frontage is excluded from mainline coverage without masking genuine duplicate lanes',()=>{
+ const main=row(10000,12000,'both',2,2,{road_type:'ทางหลัก'});
+ const frontage=row(10500,11500,'left',1,0,{road_type:'ทางขนาน'});
+ assert.equal(from([main]).km,4);
+ for(const separate of [frontage,{...frontage,road_type:'  Ｆｒｏｎｔａｇｅ　Ｒｏａｄ  '},{...frontage,road_type:'ทางหลัก',road_form:'ทางคู่ขนาน'},{...frontage,road_type:'ทางอื่นๆ',road_form:'U-turn'}]){
+  const actual=from([main,separate]);assert.equal(actual.km,4);assert.equal(actual.complete,true);assert.equal(actual.overlap,false);
+ }
+ assert.equal(from([main,{...frontage,road_type:'ทางหลัก'}]).overlap,true);
+ assert.equal(from([frontage]).km,null);
+});
+test('legacy blank roads are compatible; explicit unknown type is excluded and flagged without false overlap',()=>{
+ const legacy=row(10000,12000,'both',2,2,{road_type:'　 '});
+ assert.equal(from([legacy]).complete,true);
+ const unknown=row(10500,11500,'left',3,0,{roadType:'  Ｕｎｋｎｏｗｎ  '});
+ const actual=from([legacy,unknown]);
+ assert.equal(actual.km,4);assert.equal(actual.complete,false);assert.equal(actual.overlap,false);assert.equal(actual.unknownRoadType,true);
+ assert.equal(from([unknown]).km,null);
+});

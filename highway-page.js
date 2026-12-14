@@ -745,7 +745,7 @@ export const createHighwayPage = getBindings => ctx => {
   const value=selectControlSectionTwoLaneDistance(section,hs);
   const note=controlSectionTwoLaneCoverageLabel(value);
   if(value.km===null&&value.singleLane&&!value.incomplete&&!value.stale)return '<div class="sub" data-section-two-lane-distance>'+hwEsc(note)+'</div>';
-  return '<div class="sub" data-section-two-lane-distance>ระยะทางเทียบ 2 ช่อง: '+(value.km===null?'ไม่ระบุ':value.km.toFixed(3)+' กม.')+' · '+hwEsc(note)+'</div>';
+  return '<div class="sub" data-section-two-lane-distance>ระยะทางเทียบ 2 ช่อง (ทางหลัก): '+(value.km===null?'ไม่ระบุ':value.km.toFixed(3)+' กม.')+' · '+hwEsc(note)+'</div>';
  };
  const renderSectionsTab = () => {
   const routeOpts = vm.routeOptions || routes.map(r => ({ value: r.id, label: `ทล. ${r.routeCode} · ${r.officialName}` }));

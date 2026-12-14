@@ -396,12 +396,17 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
  const value=(v)=>(typeof v!=='number'&&typeof v!=='string')||String(v).trim()===''?null:Number(v);
  const count=v=>{const n=value(v);return Number.isInteger(n)&&n>=0&&n<=32?n:null;};
  const start=value(section?.kmStartM??section?.km_start_m),end=value(section?.kmEndM??section?.km_end_m);
- const result={km:null,complete:false,overlap:false,incomplete:false,singleLane:false,stale:highwayState?.stalePavementSections?.has(String(section?.id))??false};
+ const result={km:null,complete:false,overlap:false,incomplete:false,singleLane:false,unknownRoadType:false,stale:highwayState?.stalePavementSections?.has(String(section?.id))??false};
  if(result.stale||!section?.id||highwayState?.isSyntheticFallback||start==null||end==null||!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return result;
  const events=new Map([[start,{add:[],del:[]}],[end,{add:[],del:[]}]]);
  const event=m=>{if(!events.has(m))events.set(m,{add:[],del:[]});return events.get(m);};
  for(const row of highwayState?.pavementSegments??[]){
   if(String(row.sectionId??row.section_id??'')!==String(section.id)||row.isActive===false||row.is_active===false||row.isReadOnlySample||(row.sourceSystem??row.source_system)==='synthetic_phase2_sample')continue;
+  // Section KPI is mainline only. Blank legacy types follow the asset history main-road default.
+  const normalizeKind=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  const kind=normalizeKind(row.roadType??row.road_type),form=normalizeKind(row.roadForm??row.road_form);
+  if([kind,form].some(v=>/ทางขนาน|ทางคู่ขนาน|^frontage(?: road)?$|^parallel(?: road)?$|u[- ]?turn|ทางกลับรถ/.test(v))||kind==='ทางอื่นๆ'||kind==='ทางอื่น ๆ')continue;
+  if(kind&&!['ทางหลัก','main road','mainline','main'].includes(kind)){result.unknownRoadType=true;result.incomplete=true;continue;}
   const a=value(row.kmStartM??row.km_start_m),b=value(row.kmEndM??row.km_end_m);
   if(a==null||b==null||!Number.isFinite(a)||!Number.isFinite(b)||a<start||b>end||b<=a){result.incomplete=true;continue;}
   const side=String(row.side??'').toLowerCase();
@@ -429,6 +434,7 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
 }
 export function controlSectionTwoLaneCoverageLabel(summary){
  if(summary.stale)return 'บันทึกแล้ว แต่ยังโหลดข้อมูลล่าสุดไม่สำเร็จ';
+ if(summary.unknownRoadType&&!summary.overlap)return 'ไม่นับช่วงที่ไม่ทราบประเภททาง';
  if(summary.overlap)return 'ช่วงผิวทางซ้อนกัน ไม่นับช่วงที่ซ้อน';
  if(summary.km===null)return summary.singleLane&&!summary.incomplete?'ช่องเดียว: แสดงเฉพาะระยะทางจริง':'ข้อมูลบัญชีผิวทางยังไม่ครบ';
  if(summary.incomplete)return 'เฉพาะช่วงที่มีข้อมูล ยังไม่ครบตอนควบคุม';
