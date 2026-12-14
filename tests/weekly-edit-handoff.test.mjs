@@ -26,3 +26,13 @@ test('offline and scope change suppress stale handoff',async()=>{
  t.current={...t.current,connection:{}};receive(full());
  assert.equal((await p).reason,'superseded');assert.deepEqual(t.events,['load']);
 });
+
+test('in-place report navigation does not mutate the captured edit scope',async()=>{
+ let receive;const t=setup(()=>new Promise(r=>{receive=r;}));
+ const pending=t.g.begin('a');await Promise.resolve();
+ t.current.reportId='new-report';
+ const d=full();d.reports.push({...d.reports[0],id:'new-report'});
+ receive(d);
+ assert.equal((await pending).reason,'superseded');
+ assert.deepEqual(t.events,['load']);
+});

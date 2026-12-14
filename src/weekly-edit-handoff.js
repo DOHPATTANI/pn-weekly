@@ -10,7 +10,9 @@ const same=(a,b)=>!!a&&!!b&&a.connection===b.connection&&a.reportId===b.reportId
 export function createWeeklyEditHandoff({readContext,loadFullWorkspace,installFullWorkspace,openEditor}){
  let pending=null, generation=0;
  function begin(projectId){
-  const scope=readContext();
+  const current=readContext();
+  // Capture scalar scope values; the host may mutate its context object in place.
+  const scope=current?{...current}:current;
   if(!scope?.connection||!scope.reportId||!scope.funding||!Number.isSafeInteger(scope.year)||
      !Number.isSafeInteger(scope.revision)||typeof projectId!=='string'||!projectId)
     return Promise.resolve(fail('missing-scope'));
