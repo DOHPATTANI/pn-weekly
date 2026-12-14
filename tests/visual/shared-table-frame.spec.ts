@@ -131,6 +131,23 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
  await expect(modalFrame).toHaveCSS('scrollbar-gutter','auto');
  await page.keyboard.press('Escape');
  await expect(modal).toHaveCount(0);
+ // Actual search surfaces share a row for count and Manage on mobile.
+ for(const [view,searchId] of [['reports','archive-search'],['p301','p301-search']]){
+  await page.setViewportSize({width:1659,height:900});
+  await page.locator('.sidebar [data-view="'+view+'"]').click();
+  await page.setViewportSize({width:390,height:844});
+  const bar=page.locator('.table-density').filter({has:page.locator('#'+searchId)});
+  await expect(bar).toHaveCount(1);
+  const actual=await bar.evaluate(el=>{
+   const search=el.querySelector('.search-field,input.search')!.getBoundingClientRect();
+   const count=el.querySelector('label:has(>select[data-table-size])')!.getBoundingClientRect();
+   const manage=el.querySelector('.selection-toolbar [data-selection-mode]')!.getBoundingClientRect();
+   return {searchBottom:search.bottom,countTop:count.top,manageTop:manage.top,overlap:Math.min(count.bottom,manage.bottom)-Math.max(count.top,manage.top)};
+  });
+  expect(actual.searchBottom,JSON.stringify({view,...actual})).toBeLessThanOrEqual(Math.min(actual.countTop,actual.manageTop)+1);
+  expect(actual.overlap,JSON.stringify({view,...actual})).toBeGreaterThan(0);
+ }
+
 
  expect(errors).toEqual([]);
 

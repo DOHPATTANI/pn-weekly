@@ -752,8 +752,13 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Decision: keep existing top breathing room inside the contract and pavement forms, not as uncovered scrollport space. This independently fixes the 14px content leak without adding or changing contract draft functionality.
 - Validation: focused synthetic 523px contract edit and 538px pavement add, both modes and Chromium/WebKit; no production writes. This release split avoids waiting for the independent contract child workflow review. Revert this CSS-only patch to roll back.
 
+### 2026-12-14 — Keep the ROW transfer menu independent of table styling
+- Decision: opt the ROW ledger into the existing anchored transfer menu so CSV import, CSV export, and GeoJSON export remain distinct actions under one button. Keep Add separate, fixed-size, and clickable while the menu is open. Other data sets and the existing CSV confirmation/overlap behavior are unchanged.
+- Release: regenerate matching bundles on the exact current main. Revert this isolated UI PR if the menu interferes with controls on mobile. No database, access, or write changes.
+
 ### 2026-12-14 — Keep shared table borders and commands aligned
 - Decision: match the width of a table's scroll frame to its shared density toolbar, not the intrinsic width of a wide table. Stop reserving an empty scrollbar gutter only on eligible table wrappers while preserving horizontal scrolling and the existing dashboard/Weekly-specific layout where intentional.
 - Keep row count at the start and Manage at the end; retain search and current table capabilities. Regression samples actual pavement/ROW/control sections, contractors, and a dialog in both Chromium and WebKit. No business logic or access change; revert just this PR to undo the layout.
 
 - The operational table shell owns the responsive inset and column gap in `src/ui-surfaces.css`: desktop 16px inset / 12px gap; mobile at 640px and below 8px / 8px. Page-specific grids may position search or column settings but must not define separate inline padding. Weekly Update is the behavioral reference for management disclosure, not a page layout to duplicate. Row actions (center desktop, right inside mobile cards) and mobile checkboxes before the primary identifier belong to their shared renderers and are not changed by this shell patch.
+- Compact toolbars with full-width search reserve its own first row; the row count and inactive Manage stay together immediately below, including Reports and P.3-01.
