@@ -48,6 +48,13 @@ test('archive read dialogs dismiss by Escape without bypassing busy or form guar
  await expect(managed.locator('[data-preview-archive-report]')).toHaveAccessibleName('ดูตัวอย่างรายงาน');
  await expect(managed.locator('[data-open-report]')).toHaveAccessibleName('เปิดเพื่อแก้ไข');
  const mobile=info.project.name==='mobile-390';
+ const actionGeometry=await managed.evaluate(cell=>{
+  const controls=[...cell.querySelectorAll('[data-pn-icon-action]')].map(x=>x.getBoundingClientRect());
+  const frame=cell.getBoundingClientRect(),style=getComputedStyle(cell);
+  const left=frame.left+parseFloat(style.paddingLeft),right=frame.right-parseFloat(style.paddingRight);
+  return {rightGap:right-Math.max(...controls.map(x=>x.right)),centerGap:(left+right-Math.min(...controls.map(x=>x.left))-Math.max(...controls.map(x=>x.right)))/2};
+ });
+ expect(Math.abs(mobile?actionGeometry.rightGap:actionGeometry.centerGap)).toBeLessThanOrEqual(2);
  const opener=mobile?row.locator('[data-row-details]'):row.locator('[data-preview-archive-report]');
  const modal=page.locator('#modal');
  await expect(opener).toBeVisible();
