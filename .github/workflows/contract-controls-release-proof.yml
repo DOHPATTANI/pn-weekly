@@ -1,0 +1,48 @@
+name: Contract controls responsive release proof
+on:
+  push:
+    branches: [test/contract-controls-release-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        mode: [light, dark]
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_BROWSER: ${{ matrix.browser }}
+      PN_MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify approved control placement and draft-only confirmations
+        run: |
+          test "$(git hash-object app.js)" = 7c881cb1eb8f4944a3e9e0d4dac39489924face8
+          test "$(git hash-object styles.css)" = 9df4bb2273dc045664b18d10191285935c69e00c
+          cat > playwright.contract-release.config.ts <<'PN_EOF'
+          import {defineConfig} from '@playwright/test';
+          const browserName=process.env.PN_BROWSER as 'chromium'|'webkit';
+          const colorScheme=process.env.PN_MODE as 'light'|'dark';
+          export default defineConfig({testDir:'./tests/visual',timeout:60000,workers:1,use:{browserName,colorScheme,serviceWorkers:'block',baseURL:'http://127.0.0.1:4173'},
+           projects:[{name:'desktop-reference',use:{viewport:{width:1440,height:880}}},{name:'mobile-390',use:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}}],
+           webServer:{command:'PORT=4173 npm start',url:'http://127.0.0.1:4173',timeout:120000}});
+          PN_EOF
+          node --input-type=module <<'PN_EOF'
+          import fs from 'node:fs';
+          const p='tests/visual/contract-child-entry-pagination.spec.ts',s=fs.readFileSync(p,'utf8');
+          const a=" await page.goto('/projects',{waitUntil:'domcontentloaded'});";
+          if(s.split(a).length!==2)throw Error('missing contract fixture navigation');
+          const init=" await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),process.env.PN_MODE);";
+          fs.writeFileSync(p,s.replace(a,init+'\n'+a+"\n await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',process.env.PN_MODE!);"));
+          PN_EOF
+          npm exec -- playwright test tests/visual/contract-child-draft.spec.ts tests/visual/contract-child-entry-pagination.spec.ts --config=playwright.contract-release.config.ts --workers=1 --retries=0 --reporter=line
