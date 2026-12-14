@@ -1,0 +1,37 @@
+name: Weekly scoped write contention (QA only)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/weekly-scope-contention-qa.yml'
+      - 'tests/weekly-write-contention.py'
+      - 'tests/fixtures/weekly-write-interlock.review.sql'
+permissions:
+  contents: read
+jobs:
+  contention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: weekly_qa
+          POSTGRES_PASSWORD: disposable-weekly-qa
+          POSTGRES_DB: weekly_qa
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U weekly_qa -d weekly_qa"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install psql client
+        run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
+      - name: Prove lock ordering in disposable PostgreSQL 17
+        env:
+          WEEKLY_QA_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: python3 tests/weekly-write-contention.py
