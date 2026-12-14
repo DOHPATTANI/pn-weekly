@@ -1,14 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {PGlite} from '@electric-sql/pglite';
-import {installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
+import {createPGliteSupabaseFixture,installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
 
 const migration=new URL('../supabase/migrations/20261214141000_retire_control_section_metadata.sql',import.meta.url);
 const fields=['bureau_code','district_code','subdistrict_code','province_name','amphoe_name','tambon_name'];
 
 test('retire control-section metadata without changing records or breaking anonymous registry writes',async()=>{
- const db=new PGlite();
+ const db=await createPGliteSupabaseFixture();
  try{
   await installPGliteSupabaseFixture(db);
   const snapshot=await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8');

@@ -2,8 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
-import {PGlite} from '@electric-sql/pglite';
-import {installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
+import {createPGliteSupabaseFixture,installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
 
 const filename='20261214164000_repair_highway_registry_retired_metadata.sql';
 const snapshot=await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8');
@@ -35,7 +34,7 @@ $function$
 const fingerprints="select n.nspname,md5(p.prosrc) body_md5,p.proacl::text acl,p.proconfig,p.prosecdef,p.provolatile,pg_get_userbyid(p.proowner) owner from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.proname='pn2_highway_list_registry' and n.nspname in ('public','pn_roadnet_private') order by 1";
 const ids=xs=>xs.map(x=>x.id).sort();
 for(const privateWrapper of [false,true])test('registry repair preserves '+(privateWrapper?'deployed wrapper':'pristine reader')+' scope, codes, audit, and ACLs',async()=>{
- const db=new PGlite();
+ const db=await createPGliteSupabaseFixture();
  try{
   await installPGliteSupabaseFixture(db);
   await db.exec(snapshot.split('-- Source: '+filename)[0]);

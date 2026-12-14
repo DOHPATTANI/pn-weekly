@@ -10,6 +10,7 @@ const migrationNames = [
   '20261208130338_highway_phase2.sql',
   '20261212101000_highway_segment_open_writes.sql',
   '20261213192249_highway_row_stored_distance.sql',
+  '20261214112700_highway_row_csv_skip_unchanged.sql',
 ];
 const baseAt = '2026-12-11 07:30:00+00';
 const original = { type: 'LineString', coordinates: [[101,6],[101.02,6.01]] };
