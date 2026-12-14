@@ -6,12 +6,8 @@ const labels={
  loading:'กำลังโหลด', stale:'ข้อมูลยังไม่อัปเดต', error:'โหลดไม่สำเร็จ', ready:'ยังไม่ทราบจำนวน',
 };
 
-// No new RPC, requests or production import. The single ordinary selected-tab
-// read yields both rows and its own receipt, never a synthetic count-only read.
-export function createRoadnetBadgePrototype({request,readRegistry,isOnline=()=>true,filterRows,refreshImportHistory}){
- const initial=readRegistry()?.scopeKey??null;
- let activeScope=initial;
- const read=async({kind})=>{
+export function createVerifiedRoadnetLedgerRead(request,readRegistry){
+ return async({kind})=>{
   const before=readRegistry();
   if(!before?.scopeKey||before.registryScopeKey!==before.scopeKey)throw Error('Registry snapshot unavailable');
   const scopeKey=before.scopeKey;
@@ -23,6 +19,14 @@ export function createRoadnetBadgePrototype({request,readRegistry,isOnline=()=>t
   if(result?.kind!==kind||result.section_id!==null||!Array.isArray(result.segments))throw Error('Unverified ledger response');
   return {segments:result.segments,provenance:{scopeKey,request:body}};
  };
+}
+
+// No new RPC, requests or production import. The single ordinary selected-tab
+// read yields both rows and its own receipt, never a synthetic count-only read.
+export function createRoadnetBadgePrototype({request,readRegistry,isOnline=()=>true,filterRows,refreshImportHistory}){
+ const initial=readRegistry()?.scopeKey??null;
+ let activeScope=initial;
+ const read=createVerifiedRoadnetLedgerRead(request,readRegistry);
  const reads=createRoadnetLedgerReads(read,{isOnline,filter:filterRows});
  const controller=createRoadnetTabController({enabled:true,reads,isOnline,refreshImportHistory,
   filterVisible(kind,rows,filters,proof){
