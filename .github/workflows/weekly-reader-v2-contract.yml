@@ -1,0 +1,21 @@
+name: Isolated weekly reader contract
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261214150000_add_weekly_scoped_reader_v2.sql'
+      - 'tests/weekly-read-v2-contract-postgres.mjs'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: node --test tests/weekly-read-v2-contract-postgres.mjs
+      - run: node tools.mjs verify-schema
