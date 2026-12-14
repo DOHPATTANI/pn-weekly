@@ -58,7 +58,7 @@ begin
  select coalesce(jsonb_agg(v order by i) filter(where pid is null or (v->>'id') is distinct from pid),'[]') into project_items
  from jsonb_array_elements(olddoc->'projects') with ordinality a(v,i);
  if jsonb_array_length(olddoc->'contractRegistry')-jsonb_array_length(registry_items) is distinct from 1
- or jsonb_array_length(olddoc->'projects')-jsonb_array_length(project_items) is distinct from case when pid is null then 0 else 1 end
+ or jsonb_array_length(olddoc->'projects')-jsonb_array_length(project_items) is distinct from (case when pid is null then 0 else 1 end)
  then raise exception using errcode='40001',message='ทะเบียนกับข้อมูลหลักไม่ตรงกัน กรุณาโหลดข้อมูลใหม่'; end if;
 
  -- Clear the circular references by deferring the already-deferrable FKs for this transaction.

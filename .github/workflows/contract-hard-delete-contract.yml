@@ -2,7 +2,7 @@ name: Isolated contract registry physical deletion
 on:
   pull_request:
     paths:
-      - 'supabase/migrations/20261214160000_contract_registry_hard_delete_v1.sql'
+      - 'supabase/migrations/20261214161000_contract_registry_hard_delete_v1.sql'
       - 'tests/contract-hard-delete-postgres.mjs'
       - '.github/workflows/contract-hard-delete-contract.yml'
 permissions:
