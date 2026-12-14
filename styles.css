@@ -9052,11 +9052,14 @@ input[data-pn-calendar-anchor]{display:none!important}
 }
 #modal [data-form-section] { scroll-margin-block-start:80px; }
 
-/* Keep pinned form controls opaque across the dialog gutter while fields scroll. */
-#modal .dialog-body:has(> :is(#contract-form,#pn-roadnet-pavement-form)) { --pn-form-gutter:22px; }
-@media(max-width:700px) {
- #modal .dialog-body:has(> :is(#contract-form,#pn-roadnet-pavement-form)) { --pn-form-gutter:14px; }
+/* Move start padding from the scrollport into the form so no content passes above the pinned rail. */
+#modal .dialog-body:has(> :is(#contract-form,#pn-roadnet-pavement-form)) {
+ --pn-form-gutter:22px;--pn-form-start-gutter:18px;padding-block-start:0;
 }
+@media(max-width:700px) {
+ #modal .dialog-body:has(> :is(#contract-form,#pn-roadnet-pavement-form)) { --pn-form-gutter:14px;--pn-form-start-gutter:14px; }
+}
+#modal .dialog-body > :is(#contract-form,#pn-roadnet-pavement-form) { padding-block-start:var(--pn-form-start-gutter); }
 #modal #contract-form > :is(.form-section-rail,.dialog-actions),
 #modal #pn-roadnet-pavement-form :is(.form-section-rail,.dialog-actions) {
  margin-inline:calc(-1 * var(--pn-form-gutter));
@@ -10252,6 +10255,11 @@ html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-tab
 #app .hw-dataset-import-dialog>.dialog-body {max-height:calc(100dvh - 96px);overflow:auto}
 @media(max-width:640px){#app .hw-transfer-menu[open] {flex-basis:100%;min-width:0}#app .hw-transfer-menu>.file-menu-items>.btn {min-height:44px}}
 
+/* Opt-in anchored transfer panel: keep adjacent actions in place and uncovered. */
+#app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(>.hw-transfer-menu--anchored){align-items:flex-start;overflow:visible}
+#app .hw-transfer-menu--anchored[open]{flex-basis:auto;z-index:var(--z-dropdown)}
+html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--anchored>.file-menu-items{position:absolute!important;inset:calc(100% + 6px) auto auto 0!important;margin:0;width:max-content!important;max-width:calc(100vw - 32px)!important;max-height:60dvh;overflow:auto}
+
 /* Keep the real selection control in its table cell; lay it beside the mobile card heading. */
 @media screen and (max-width:640px) {
  #app.highways-ui[data-screen="projects"] .registry-table.mobile-records.selection-active > tbody > tr > td.record-card-selection:not([hidden]) {
@@ -10276,7 +10284,6 @@ table[data-standalone-management] .management-column :is(.actions,.row-actions){
 }
 #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column{text-align:center!important}
 #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column :is(.actions,.row-actions){justify-content:center!important}
-
 /* One Add control, two positions: heading on desktop, list footer on phones. */
 #modal [data-contract-child-responsive]{
  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-inline-size:0;

@@ -79,15 +79,14 @@ for(const mode of ['light','dark'])for(const narrow of [false,true])test('contra
     leftGap:r.left-b.getBoundingClientRect().left,rightGap:b.getBoundingClientRect().left+b.clientWidth-r.right,
     railColor:getComputedStyle(rail).backgroundColor,
     hit:rail.contains(document.elementFromPoint(r.left+2,r.top+2)),
-    scroll:b.scrollTop,padding:parseFloat(getComputedStyle(b).paddingTop)};
+    scroll:b.scrollTop};
   });
   expect(layout.scroll).toBeGreaterThan(0);
   expect(Math.abs(layout.leftGap)).toBeLessThanOrEqual(1);
   expect(Math.abs(layout.rightGap)).toBeLessThanOrEqual(1);
   expect(layout.railColor).not.toBe('rgba(0, 0, 0, 0)');
   expect(layout.hit).toBe(true);
-  expect(layout.top-layout.bodyTop).toBeGreaterThanOrEqual(-1);
-  expect(layout.top-layout.bodyTop).toBeLessThanOrEqual(layout.padding+1);
+ expect(Math.abs(layout.top-layout.bodyTop)).toBeLessThanOrEqual(1);
   expect(layout.target).toBeGreaterThanOrEqual(layout.bottom-1);
   if(narrow){
    await page.keyboard.press('Tab');
@@ -114,6 +113,8 @@ for(const theme of ['emerald','ocean','slate'])for(const mode of ['light','dark'
   if(name==='pn2_load_screen')return route.fulfill({json:workspace});
   if(name==='pn2_load_branding'||name==='pn2_record_activity')return route.fulfill({json:null});
   if(name==='pn2_highway_list_registry')return route.fulfill({json:{routes:[],sections:[],audit:[]}});
+  if(name==='pn2_highway_list_segments')return route.fulfill({json:{segments:[]}});
+  if(name==='pn2_highway_list_import_batch')return route.fulfill({json:{batch:null,rows:[]}});
   if(name==='pn2_highway_list_segments')return route.fulfill({json:{segments:[]}});
   if(name==='pn2_highway_list_import_batch')return route.fulfill({json:{batches:[]}});
   if(route.request().method()==='POST')writes.push(name);
@@ -144,5 +145,53 @@ for(const theme of ['emerald','ocean','slate'])for(const mode of ['light','dark'
  await confirm.getByRole('button',{name:'ยกเลิก'}).click();
  await expect(confirm).toHaveCount(0);
  await expect(main.locator('#detail-delete')).toBeFocused();
+ expect(writes).toEqual([]);
+});
+
+for(const mode of ['light','dark'])test('contract edit has no exposed seam above its sticky section rail at 523px ('+mode+')',async({page},info)=>{
+ test.skip(!['mobile-390','webkit-390'].includes(info.project.name));
+ await page.setViewportSize({width:523,height:810});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),mode);
+ const writes:string[]=[];
+ await page.route('**/*',route=>{
+  const request=route.request(), url=new URL(request.url()), name=url.pathname.split('/').at(-1)??'';
+  if(['127.0.0.1','localhost'].includes(url.hostname)&&request.method()==='GET')return route.continue();
+  if(['pn2_load_screen','pn2_load_scope','pn2_load_report_detail'].includes(name))return route.fulfill({json:workspace});
+  if(name==='pn2_load_branding')return route.fulfill({json:{}});
+  if(name==='pn2_highway_list_registry')return route.fulfill({json:{routes:[],sections:[],audit:[]}});
+  if(name==='pn2_highway_list_segments')return route.fulfill({json:{segments:[]}});
+  if(name==='pn2_highway_list_import_batch')return route.fulfill({json:{batch:null,rows:[]}});
+  if(!['GET','HEAD','OPTIONS'].includes(request.method()))writes.push(name);
+  return route.abort();
+ });
+ await page.goto('/projects');
+ await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+ await page.locator('.selection-toolbar[data-selection-for^="registry:"] [data-selection-mode]').click();
+ await page.locator('[data-registry-edit]').first().click();
+ const dialog=page.locator('#modal[open]');
+ const rail=dialog.getByRole('navigation',{name:'ข้ามไปยังหมวดข้อมูล'});
+ const before=await rail.evaluate(n=>({overflow:n.scrollWidth-n.clientWidth,rows:new Set([...n.children].map(c=>Math.round(c.getBoundingClientRect().top))).size}));
+ expect(before.rows).toBe(1);
+ expect(before.overflow).toBeGreaterThan(0);
+ const progress=dialog.getByRole('heading',{name:'ความก้าวหน้าและการส่งมอบ'});
+ await expect(progress).toBeAttached();
+ const seam=await progress.evaluate(h=>{
+  const d=h.closest('dialog')!, body=d.querySelector('.dialog-body')!, header=d.querySelector('.dialog-head')!, rail=d.querySelector('.form-section-rail')!;
+  const bodyTop=body.getBoundingClientRect().top;
+  body.scrollTop+=h.getBoundingClientRect().top-bodyTop;
+  const top=rail.getBoundingClientRect().top,hEnd=header.getBoundingClientRect().bottom;
+  const covered=[1,3,6,9,12].every(dy=>rail.contains(document.elementFromPoint(rail.getBoundingClientRect().left+20,hEnd+dy)));
+  return {gap:top-hEnd,rail:getComputedStyle(rail).backgroundColor,scroll:body.scrollTop,covered};
+ });
+ expect(seam.scroll).toBeGreaterThan(20);
+ expect(Math.abs(seam.gap)).toBeLessThanOrEqual(1);
+ expect(seam.covered).toBe(true);
+ expect(seam.rail).not.toBe('rgba(0, 0, 0, 0)');
+ await rail.getByRole('button').last().click();
+ await expect(rail.getByRole('button').last()).toHaveAttribute('aria-current','location');
+ expect(await rail.evaluate(n=>n.scrollLeft)).toBeGreaterThan(0);
+ await dialog.locator('[data-cancel-contract]').click();
+ await expect(dialog).toHaveCount(0);
  expect(writes).toEqual([]);
 });

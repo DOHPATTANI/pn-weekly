@@ -419,7 +419,7 @@ export const createHighwayPage = getBindings => ctx => {
   </div>
  `;
 
- const transferMenu=(label,content)=>`<details class="file-menu hw-transfer-menu"><summary class="btn">${label}</summary><div class="file-menu-items">${content}</div></details>`;
+ const transferMenu=(label,content,{anchored=false}={})=>`<details class="file-menu hw-transfer-menu${anchored?" hw-transfer-menu--anchored":""}"><summary class="btn">${label}</summary><div class="file-menu-items">${content}</div></details>`;
  const registryTransfer=()=>transferMenu('นำเข้า','<button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>')
   +transferMenu('ส่งออก',`<button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>ส่งออก CSV</button>`);
 
@@ -1036,8 +1036,7 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-pane-head">
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลเขตทาง">
       
-      ${transferMenu('นำเข้า', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button>`)}
-      ${transferMenu('ส่งออก', `<button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button><button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`)}
+      ${transferMenu('นำเข้า/ส่งออก', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button><button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button><button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`, {anchored:true})}
       ${!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มบัญชีเขตทาง</button>':''}
      </div>
     </div>

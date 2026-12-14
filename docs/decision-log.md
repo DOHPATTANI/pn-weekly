@@ -748,6 +748,14 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Verification: a synthetic staged receipt and exact mocked 23P01 exercise the real ROW import studio. Block a duplicate confirmation and allow clear/review again; existing validation, network, other datasets and normal commit behavior remain unchanged.
 - Impact: app error presentation only. No production data, extension, permission or migration change. A revert restores the previous UI; the database is unaffected.
 
+### 2026-12-14 — Seal the common sticky rail against the dialog header
+- Decision: keep existing top breathing room inside the contract and pavement forms, not as uncovered scrollport space. This independently fixes the 14px content leak without adding or changing contract draft functionality.
+- Validation: focused synthetic 523px contract edit and 538px pavement add, both modes and Chromium/WebKit; no production writes. This release split avoids waiting for the independent contract child workflow review. Revert this CSS-only patch to roll back.
+
+### 2026-12-14 — Keep the ROW transfer menu independent of table styling
+- Decision: opt the ROW ledger into the existing anchored transfer menu so CSV import, CSV export, and GeoJSON export remain distinct actions under one button. Keep Add separate, fixed-size, and clickable while the menu is open. Other data sets and the existing CSV confirmation/overlap behavior are unchanged.
+- Release: regenerate matching bundles on the exact current main. Revert this isolated UI PR if the menu interferes with controls on mobile. No database, access, or write changes.
+
 ### 2026-12-14 — Contract child tables are confirmed draft edits
 - Decision: use the common per-table Manage disclosure and icon actions in the committee, supervisors, road ranges, and duration-adjustment sections of the contract editor. Put Add before Manage. The child overlay does not submit the parent or update master personnel.
 - Confirm each Save/Delete, mutate only the in-memory current draft, and persist via the existing confirmed parent save. Keep extension chain, existing approval behavior, picker validation, and type/role separation. Discarding the parent leaves stored values unchanged.
