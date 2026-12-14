@@ -90,7 +90,7 @@ test('deployed ROW UI confirms against an isolated PostgreSQL fixture',async({pa
   await page.screenshot({path:info.outputPath('live-row-after-import.png')});
   const remaining=await fixture.removeAdded();
   expect(remaining.rows).toBe(10);expect(await fixture.originals()).toEqual(originals);
-  await page.reload();
+  await page.goto(site,{waitUntil:'domcontentloaded'});
   await page.locator('button[data-view=highways]').filter({visible:true}).first().click();
   await page.locator('[data-hw-tab=row]').click();
   const view=page.locator('table[data-table-owner=highways-row]');
