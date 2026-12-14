@@ -64,7 +64,7 @@ export async function pnSavePavementOnce(session,request){
  return result;
 }
 // Shared open-access add/edit form.
-function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
+function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,refreshHighwayPavementSection,modal,esc,$,toast,
  pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit}){
 async function openPnPavementForm(segment=null){
  const highwayState=getHighwayState();
@@ -258,11 +258,11 @@ async function openPnPavementForm(segment=null){
    const checked=pnValidatePavementForm(values,record.bounds);
    setBusy(true);
    try{
-    await pnSavePavementOnce(session,{...scope(),action:'form-review',patch:{values:checked,expected:record.expected}});
-    if(!form.isConnected)return;
-    form.closest('dialog')?.close();
-    toast('บันทึกบัญชีผิวทางแล้ว');
-    await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
+    const request={...scope(),action:'form-review',patch:{values:checked,expected:record.expected}};
+    await pnSavePavementOnce(session,request);
+    if(form.isConnected)form.closest('dialog')?.close();
+    const current=await refreshHighwayPavementSection(request.sectionId);
+    toast(current?'บันทึกบัญชีผิวทางแล้ว':'บันทึกบัญชีผิวทางแล้ว แต่ยังโหลดข้อมูลล่าสุดไม่สำเร็จ');
    }finally{if(form.isConnected)setBusy(false);}
   },err=>{errors.textContent=err.message;});
  };

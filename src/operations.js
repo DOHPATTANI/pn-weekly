@@ -413,7 +413,7 @@ async function removeLedgerFromEdit(opener,scope,record){
  }finally{session.clear();}
 }
 function pnPavementDialogs(){
- return createPnPavementDialogs({getView:()=>view,getHighwayState:()=>highwayState,loadHighwayRegistry,modal,esc,$,toast,
+ return createPnPavementDialogs({getView:()=>view,getHighwayState:()=>highwayState,loadHighwayRegistry,refreshHighwayPavementSection,modal,esc,$,toast,
   pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit});
 }
 function openPnRowArchiveDialog(row){
@@ -1519,7 +1519,7 @@ async function loadAssetHistory(){
 }
 function historyRows(){const active=activeHistoryAsset();return active?assetHistoryRows(historyPayload||state,{routeNumber:active.routeNumber,controlSection:active.controlSection,aliases:active.aliases,sectionId:active.id,year:historyYear==='all'?null:Number(historyYear),funding:historyFunding==='all'?null:historyFunding}):[];}
 /** Render assetHistory from the current validated scope. @returns {string} HTML; does not save business records. */
-const getAssetHistoryBindings=()=> ({ ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectAssetHighwayContext });
+const getAssetHistoryBindings=()=> ({ ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel, selectAssetHighwayContext });
 function assetHistory(){
  if(!PN_PAGES.assetHistory){
   loadAssetHistoryPage(getAssetHistoryBindings,()=>{if(view==='assetHistory')render();});
@@ -1682,10 +1682,37 @@ async function loadHighwayPhase2Cloud(){
   typeof cloud.loadHighwayImportBatchCloud==='function'?cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
  ]);
  if(token!==highwayLoadToken||excluded!==highwayState.excludedSampleIds)return;
- if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments))highwayState.pavementSegments=stripSynthetic(pavRes.value.segments);
+ if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments)){highwayState.pavementSegments=stripSynthetic(pavRes.value.segments);highwayState.stalePavementSections?.clear();}
  if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=stripSynthetic(rowRes.value.segments);
  if(batchRes.status==='fulfilled'&&Array.isArray(batchRes.value?.batches))highwayState.importState.batches=batchRes.value.batches;
  return {pavement:pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments),row:rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments)};
+}
+// A saved pavement record can only alter the scoped control section. Do not reread registry/ROW/imports.
+const highwayPavementRefreshTokens=new Map();
+async function refreshHighwayPavementSection(sectionId){
+ const id=String(sectionId??'');
+ if(!id)return false;
+ const serial=(highwayPavementRefreshTokens.get(id)??0)+1;
+ highwayPavementRefreshTokens.set(id,serial);
+ try{
+  if(highwayLoadPromise)await highwayLoadPromise;
+  if(highwayPavementRefreshTokens.get(id)!==serial)return false;
+  const token=highwayLoadToken,excluded=highwayState.excludedSampleIds;
+  const result=await cloud.loadHighwaySegmentsCloud({sectionId:id,kind:'pavement'});
+  if(highwayPavementRefreshTokens.get(id)!==serial)return false;
+  if(token!==highwayLoadToken||excluded!==highwayState.excludedSampleIds||!Array.isArray(result?.segments))throw Error('Scoped pavement read superseded or incomplete');
+  const key=row=>String(row.sectionId??row.section_id??'');
+  if(result.segments.some(row=>key(row)!==id))throw Error('Scoped pavement read returned a different control section');
+  const prior=Array.isArray(highwayState.pavementSegments)?highwayState.pavementSegments:[];
+  highwayState.pavementSegments=[...prior.filter(row=>key(row)!==id),...filterRoadnetSampleSegments(result.segments,excluded)];
+  highwayState.stalePavementSections?.delete(id);
+  return true;
+ }catch{
+  if(highwayPavementRefreshTokens.get(id)===serial)(highwayState.stalePavementSections??=new Set()).add(id);
+  return false;
+ }finally{
+  if(highwayPavementRefreshTokens.get(id)===serial&&(view==='highways'||view==='assetHistory'))render();
+ }
 }
 async function loadHighwayRegistry(optionsOrForce=false){
  const opts=(optionsOrForce&&typeof optionsOrForce==='object')?optionsOrForce:{force:Boolean(optionsOrForce),silent:false};

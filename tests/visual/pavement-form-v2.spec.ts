@@ -10,8 +10,8 @@ const section={id:'qa-sec',route_id:road.id,section_code:'0201',section_name:'à¸
 const existing={id:'qa-pavement',section_id:section.id,km_start_m:10000,km_end_m:11000,survey_year:2569,surface_type:'AC.',width_m:7,side:'both',is_active:true};
 test.use({serviceWorkers:'block'});
 
-async function visitPavement(page:Page, rows:Record<string,unknown>[]) {
- const writes:any[]=[];
+async function visitPavement(page:Page, rows:Record<string,unknown>[], persist=false) {
+ const writes:any[]=[],pavementReads:(string|null)[]=[],otherReads:string[]=[];
  const appSource=await readFile(new URL('../../app.js',import.meta.url),'utf8');
  const oldConfig=/const DEFAULT_CONFIG=\{[^\n]+?\};/;
  const original=appSource.match(oldConfig)?.[0];
@@ -29,10 +29,14 @@ async function visitPavement(page:Page, rows:Record<string,unknown>[]) {
     if(req.headers.apikey!=='pn-fixture-only'){res.writeHead(403).end();return;}
     let body='';for await(const part of req)body+=part;const input=JSON.parse(body);
     if(rpc==='pn2_load_screen')return json(workspace);
-    if(rpc==='pn2_highway_list_registry')return json({routes:[road],sections:[section],audit:[]});
+    if(rpc==='pn2_highway_list_registry'){otherReads.push(rpc);return json({routes:[road],sections:[section],audit:[]});}
     if(rpc==='pn2_highway_list_import_batch')return json({batch:null,rows:[]});
-    if(rpc==='pn2_highway_list_segments')return json({segments:input.requested_kind==='pavement'?rows:[]});
-    if(rpc==='pn2_highway_upsert_pavement_segment'){writes.push(input.payload);return json({segment:{id:'qa-new'}});}
+    if(rpc==='pn2_highway_list_segments'){
+     if(input.requested_kind==='pavement')pavementReads.push(input.requested_section_id??null);
+     else otherReads.push(rpc);
+     return json({segments:input.requested_kind==='pavement'?rows:[]});
+    }
+    if(rpc==='pn2_highway_upsert_pavement_segment'){writes.push(input.payload);if(persist)rows[0]={...rows[0],...input.payload};return json({segment:{id:persist?rows[0].id:'qa-new'}});}
     res.writeHead(404).end();return;
    }
    if(req.method!=='GET'){res.writeHead(405).end();return;}
@@ -63,7 +67,7 @@ async function visitPavement(page:Page, rows:Record<string,unknown>[]) {
  await page.locator('[data-hw-tab="pavement"]').click();
  const table=page.locator('[data-hw-mobile-pane=table]');
  if(await table.isVisible())await table.click();
- return {writes,externalAttempts};
+ return {writes,externalAttempts,pavementReads,otherReads};
 }
 test('pavement detail and editor agree on equivalent distance without a stored total',async({page})=>{
  const row={...existing,lanes_left:2,lanes_right:1,two_lane_distance_km:null};
@@ -321,4 +325,30 @@ test('one-sided pavement editor offers 0â€“4 and shows only the selected lane',a
  expect(writes[0]).toMatchObject({id:existing.id,lanes_left:0,lanes_right:1,lane_details:[{lane:'R1',surface_type:'Conc.',shoulder_type:'Mod AC.'}]});
  await expect(form).toBeHidden();
  expect(externalAttempts.filter(host=>!['fonts.googleapis.com','fonts.gstatic.com'].includes(host))).toEqual([]);
+});
+
+test('saving pavement refreshes only its section and the section shows the new lane equivalent',async({page})=>{
+ const starting={...existing,lanes_left:1,lanes_right:1,two_lane_distance_km:987};
+ const {writes,pavementReads,otherReads}=await visitPavement(page,[starting],true);
+ const sectionTab=page.locator('[data-hw-tab="sections"]');
+ const pavementTab=page.locator('[data-hw-tab="pavement"]');
+ const metric=page.locator('[data-section-two-lane-distance]').first();
+ await sectionTab.click();
+ await expect(metric).toContainText('1.000');
+ await pavementTab.click();
+ const table=page.locator('[data-hw-mobile-pane=table]');
+ if(await table.isVisible())await table.click();
+ await page.locator('[data-highway-table-manage]').click();
+ await page.locator('[data-hw-detail-pavement]').first().click();
+ await page.locator('[data-pav-detail-edit]').click();
+ const form=page.locator('#pn-roadnet-pavement-form');
+ await form.locator('[name="lanes_left"]').selectOption('3');
+ const previous=pavementReads.length, unrelated=otherReads.length;
+ await form.locator('[type="submit"]').click();
+ await expect.poll(()=>writes.length).toBe(1);
+ await expect.poll(()=>pavementReads.slice(previous)).toEqual([section.id]);
+ expect(otherReads.length).toBe(unrelated);
+ await expect(form).toBeHidden();
+ await sectionTab.click();
+ await expect(metric).toContainText('2.000');
 });

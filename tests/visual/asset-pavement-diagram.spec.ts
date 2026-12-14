@@ -70,6 +70,9 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(page.locator('.ah-contract-bar[data-coverage-only]')).toHaveCount(2);
  await expect(page.locator('.ah-contract-bar[data-coverage-only]').first()).toHaveAttribute('fill','none');
  await expect(page.locator('.ah-contract-overlay[aria-label*=ช่วงครอบคลุม]')).toHaveCount(2);
+ const metric=page.locator('[data-section-two-lane-distance]');
+ await expect(metric).toContainText('2.000');
+ await expect(metric.locator('..')).toContainText('ยังไม่ครบตอนควบคุม');
  const diagram = page.locator('.ah-diagram-card');
  await expect(page.locator('#roadnet-csv-trigger,#open-surface-ledger')).toHaveCount(0);
  await expect(diagram.getByText('สูงสุด 1 ช่อง', {exact:true})).toBeVisible();
