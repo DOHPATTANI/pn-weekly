@@ -3952,7 +3952,8 @@ html body.highways-shell header#executiveHeader.executive-header #notifications 
   grid-column:3;justify-self:end;
  }
 }
-#app .archive-table .management-column .archive-actions{justify-content:center!important}
+#app .archive-table .management-column:not(.record-card-actions) .archive-actions{justify-content:center!important}
+#app .archive-table .record-card-actions.management-column .archive-actions{justify-content:flex-end}
 /* The desktop shared toolbar assigns order independently of DOM order. */
 @media screen and (min-width:851px){
  #app.highways-ui .archive-panel .table-density>label:has(>[data-table-size="archive"]){order:3!important}
