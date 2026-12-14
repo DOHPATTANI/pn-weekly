@@ -774,3 +774,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Confirm each Save/Delete, mutate only the in-memory current draft, and persist via the existing confirmed parent save. Keep extension chain, existing approval behavior, picker validation, and type/role separation. Discarding the parent leaves stored values unchanged.
 - Scope: contract editor and focused regressions; no schema, access, or release mechanism change. Revert this PR for UI rollback; no database rollback.
 - Responsive amendment: desktop title and Add share the heading; the shared table toolbar owns row count and Manage. In mobile mode Add lives once in the final visible record card (empty-state fallback), and Manage reveals row actions at the bottom right. Use the centralized Add plus glyph and the green/white semantic button tone, existing blue view, amber edit, and red delete icon styles; icons retain accessible names. Confirmation remains shared across a table/card or child overlay; cancel never modifies the draft. No contractor master changes.
+
+### 2026-12-14: weekly details use Manage on every viewport
+- Closed and draft weekly tables share the management cell. A closed report gets the existing eye action only; no edit/delete or storage permissions change. Remove the duplicate control from compact read-only cards; keep the contract badge and status.
+- Verify both sides of the 640/850px breakpoints and the reported 818px width. Roll back by reverting this focused presentation change.

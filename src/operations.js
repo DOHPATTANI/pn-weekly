@@ -587,6 +587,7 @@ function mountRowDetails(root=document){
    button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';
    button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');
    weeklyActions.replaceChildren(button);
+   if(r.locked)continue;
    weeklyActions.insertAdjacentHTML('beforeend',renderIconAction('edit','data-weekly-manage-edit',row.dataset.id,{label:paid?'รายการเบิกจ่ายแล้วไม่แก้จากหน้านี้':'แก้ไขผลงานรายสัปดาห์',disabled:paid})+
     renderIconAction('delete','data-weekly-manage-delete',row.dataset.id,{label:paid?'รายการเบิกจ่ายแล้วไม่ลบจากหน้านี้':'ลบรายการออกจากรายงานสัปดาห์นี้'}));
    const edit=weeklyActions.querySelector('[data-weekly-manage-edit]');
@@ -628,7 +629,6 @@ function syncWeeklyArchivedCards(){
  const list=make('section','pn-archived-cards');list.setAttribute('aria-label','รายการรายงานสัปดาห์');
  archivedCardSource.set(list,table);list.dataset.rows=key;
  for(const row of rows){
-  const show=row.querySelector('[data-row-details]');
   const card=make('article','pn-archived-card'),head=make('div','pn-archived-card-head'),identity=make('div','pn-archived-identity');
   const contract=value(row,'.record-card-identity .contract-link,.record-card-identity .code')||(row.querySelector('.record-card-identity')?cellReadValue(row.querySelector('.record-card-identity')):'')||'';
   const contractAction=row.querySelector('[data-linked-contract]');
@@ -637,9 +637,7 @@ function syncWeeklyArchivedCards(){
   identity.append(badge);
   const expired=value(row,'.weekly-name-line .pill.warn,.pill.warn');
   if(expired)identity.append(make('span','pill warn pn-weekly-contract-expired',expired));
-  const details=make('button','btn pn-archived-open pn-management-action','ดูรายละเอียด');details.insertAdjacentHTML('afterbegin',miniIcon('eye'));
-  details.type='button';details.setAttribute('aria-label','ดูรายละเอียด '+contract);details.onclick=()=>{details.focus({preventScroll:true});show.click();};
-  head.append(identity,details);
+  head.append(identity);
   const names=make('div','pn-archived-people');
   for(const [kind,label] of [['contractor','ผู้รับจ้าง'],['supervisor','ผู้ควบคุมงาน']]){
    const line=make('div','pn-archived-person');

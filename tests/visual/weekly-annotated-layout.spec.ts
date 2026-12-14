@@ -240,11 +240,12 @@ for (const mode of ['light', 'dark']) {
    await expect(page.locator('.pn-archived-cards')).toHaveCount(1);
    await expect(compact.locator('.pn-archived-metrics')).toContainText('93.43%');
    expect(await compact.evaluate(node=>node.getBoundingClientRect().height)).toBeLessThan(260);
-   await compact.getByRole('button', {name:/ดูรายละเอียด/}).click();
-   await expect(page.locator('#modal')).toBeVisible();
-   await page.locator('#modal').getByRole('button', {name:'ปิดหน้าต่าง',exact:true}).first().click();
+   await expect(compact.getByRole('button', {name:/^ดูรายละเอียด/})).toHaveCount(0);
    await manage.getByRole('button', {name:'จัดการ',exact:true}).click();
    await expect(compact).toHaveCount(0);
+   await page.locator('.weekly-table .management-column [data-row-details]').first().click();
+   await expect(page.locator('#modal')).toBeVisible();
+   await page.locator('#modal').getByRole('button', {name:'ปิดหน้าต่าง',exact:true}).first().click();
    await expect(page.locator('.weekly-table')).toBeVisible();
    await manage.getByRole('button', {name:'ยกเลิกการเลือก',exact:true}).click();
    await expect(compact).toBeVisible();
@@ -665,17 +666,17 @@ test('archived mobile cards keep the approved badges and real detail action', as
  await page.locator('#report-select').selectOption(old.id);
  const card=page.locator('.pn-archived-cards>.pn-archived-card').first();
  await expect(card).toBeVisible();
- const action=card.locator('.pn-archived-open'),identity=card.locator('.pn-archived-identity');
+ const identity=card.locator('.pn-archived-identity');
+ await expect(card.getByRole('button',{name:/^ดูรายละเอียด/})).toHaveCount(0);
  const status=identity.getByText('หมดอายุสัญญา',{exact:true});
  await expect(status).toBeVisible();
  await expect(identity.locator('.pn-archived-contract + .pn-weekly-contract-expired')).toHaveText('หมดอายุสัญญา');
- const bb=await identity.locator('.pn-archived-contract').boundingBox(),ss=await status.boundingBox(),aa=await action.boundingBox();
+ const bb=await identity.locator('.pn-archived-contract').boundingBox(),ss=await status.boundingBox();
  expect(Math.abs(bb!.y+bb!.height/2-ss!.y-ss!.height/2)).toBeLessThanOrEqual(2);
- expect(aa!.height).toBeGreaterThanOrEqual(44);
- if(width===320)expect(aa!.y).toBeGreaterThanOrEqual(ss!.y+ss!.height);
  expect(await card.locator('input,textarea').count()).toBe(0);
  await expect(card.locator('.pn-archived-metrics')).toContainText('93.43%');
- await action.click();
+ await page.locator('.weekly-table-panel [data-selection-mode]').click();
+ await page.locator('.weekly-table .management-column [data-row-details]').first().click();
  await expect(page.locator('#modal')).toBeVisible();
 });
 
@@ -768,7 +769,8 @@ test('mobile search and weekly toolbar match compact density without shrinking t
  expect(await height(bar)).toBe(44);
  const week=page.locator('#report-select');
  await week.selectOption('qa-archived');
- const details=page.locator('.pn-archived-card .pn-archived-open').first();
+ await page.locator('.weekly-table-panel [data-selection-mode]').click();
+ const details=page.locator('.weekly-table .management-column [data-row-details]').first();
  await expect(details).toBeVisible();
  expect(await height(details)).toBeGreaterThanOrEqual(44);
 });
@@ -791,7 +793,8 @@ test('Escape restores focus from weekly tools and read-only project details', as
  await expect(trigger).toBeFocused();
  if(info.project.name==='mobile-390'){
   await page.locator('#report-select').selectOption('qa-archived');
-  const opener=page.locator('.pn-archived-card .pn-archived-open').first();
+  await page.locator('.weekly-table-panel [data-selection-mode]').click();
+  const opener=page.locator('.weekly-table .management-column [data-row-details]').first();
   await opener.click();
   await expect(page.locator('#modal[open] .row-detail')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -799,6 +802,7 @@ test('Escape restores focus from weekly tools and read-only project details', as
   await expect(opener).toBeFocused();
  }
  await page.goto('/projects');
+ await page.locator('.registry-density [data-selection-mode]').click();
  const entry=page.locator('.registry-table [data-registry-view]').filter({visible:true}).first();
  await entry.click();
  await expect(page.locator('#modal[open] .contract-dossier')).toBeVisible();
@@ -860,15 +864,14 @@ for (const mode of ['light', 'dark']) test(`phone weekly compact styling retains
  await expect(card).toBeVisible();
  const compact=await card.evaluate(el=>{
   const badge=el.querySelector('button.pn-archived-contract');
-  const details=el.querySelector('.pn-archived-open')!;
   return {padding:parseFloat(getComputedStyle(el).paddingBlockStart),
    badge:badge?.getBoundingClientRect().height,
-   detail:details.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1};
+   overflow:document.documentElement.scrollWidth>innerWidth+1};
  });
  expect(compact.padding).toBe(5.5);
  expect(compact.badge).toBeDefined();
  expect(compact.badge!).toBeGreaterThanOrEqual(44);
- expect(compact.detail).toBeGreaterThanOrEqual(44);
+ await expect(card.getByRole('button',{name:/^ดูรายละเอียด/})).toHaveCount(0);
  expect(compact.overflow).toBe(false);
  await page.setViewportSize({width:412,height:820});
  await page.locator('#report-select').selectOption('qa-draft');
@@ -921,8 +924,7 @@ for (const mode of ['light', 'dark']) test(`comparable mobile controls keep thei
  const clear=page.locator('#dashboard-clear');
  await expectCompact(clear);
  await page.locator('#report-select').selectOption('qa-archived');
- const detail=page.locator('button.pn-archived-open:visible').first();
- await expectCompact(detail);
+ await expect(page.locator('.pn-archived-card').first().getByRole('button',{name:/^ดูรายละเอียด/})).toHaveCount(0);
  await page.setViewportSize({width:768,height:844});
  const tabletManage=page.locator('.table-density button[data-selection-mode]:visible').first();
  await expect(tabletManage).toBeVisible();
