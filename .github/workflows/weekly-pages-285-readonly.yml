@@ -73,9 +73,11 @@ jobs:
            await btn.click({timeout:14000});
            await n.p.locator('#amend-form').waitFor({timeout:26000});
            check(n.counts.pn2_load_workspace===1,'expected exactly one full workspace');
-           await n.p.keyboard.press('Escape');
+           check(await n.p.locator('#amend-form [name=contractId]').inputValue()===dto.rows.find(row=>row.entry.payment!=='เบิกจ่ายแล้ว')?.id,'the editor selected a different contract');
+           await n.p.locator('#amend-form').getByRole('button',{name:'ยกเลิก',exact:true}).click({timeout:10000});
            await n.p.locator('#amend-form').waitFor({state:'hidden',timeout:10000});
            check(n.assets['app.js']==='65187d45137d362dd81781e7323f41c12eb8e0ce0ecf7d797d352dad9eea5072'&&n.assets['weekly-page.js']==='5524c828821d1fd97019a43b95ddfa22af5c0e8e8c029d21ef88d4e603531a06','actual browser asset hash mismatch');
+           check(n.other.size===0&&d.other.size===0,'unexpected attempted production writes');
            console.log('pinned edit handoff',JSON.stringify(n.counts),'blocked', [...n.other].join(),'actual browser hashes match');
            await n.context.close();
           } catch(e){console.error(String(e.message).split('\n')[0].replace(/\?.*$/,'?[redacted]'));process.exitCode=1} finally{await b.close()}
