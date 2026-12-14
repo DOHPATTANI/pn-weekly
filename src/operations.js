@@ -1730,7 +1730,7 @@ function mountWeeklyProjectionShell(){
   if(!mount.isConnected){result?.dispose();return;}
   if(!result){mount.remove();return;}
   weeklyProjectionMount=result;
-  for(const sibling of [...container.children])if(sibling!==mount){sibling.hidden=true;sibling.inert=true;}
+  for(const sibling of [...container.children])if(sibling!==mount){sibling.hidden=true;sibling.inert=true;sibling.style.setProperty('display','none','important');}
   mount.hidden=false;
  }).catch(()=>mount.remove());
 }

@@ -34,11 +34,8 @@ export async function mountWeeklyReadonlyCandidate({
  status.setAttribute('role','status');
  const fallback=el('button','เปิดหน้ารายสัปดาห์แบบเดิม');
  fallback.type='button';
- const table=el('table');
- const head=el('thead'), cols=el('tr');
- for(const title of ['สัญญา','ผลงานสะสม (%)','ดำเนินการ']){const th=el('th',title);th.scope='col';cols.append(th);}
- head.append(cols);table.append(head);
- const body=el('tbody');table.append(body);
+ const list=el('ul');
+ list.setAttribute('aria-label','รายการที่แสดง');
  const buttons=[];
  const handoff=createWeeklyEditHandoff({
   readContext:()=>active&&current()?readContext():null,
@@ -49,7 +46,7 @@ export async function mountWeeklyReadonlyCandidate({
  function dispose(){active=false;handoff.cancel();section.remove();}
  fallback.onclick=()=>{if(active&&current()){dispose();openExisting();}};
  for(const {id,project,entry} of dto.rows){
-  const tr=el('tr'), action=el('td');
+  const row=el('li'), action=el('div');
   const button=el('button','แก้ไข');button.type='button';
   button.setAttribute('aria-label','แก้ไข '+(project.contract||project.title||id));
   // Paid corrections stay on the existing UI.
@@ -70,9 +67,9 @@ export async function mountWeeklyReadonlyCandidate({
     for(const b of buttons)b.disabled=!current();
    };
   }
-  tr.append(el('td',project.contract||project.title||id),el('td',entry.actual??'—'),action);
-  body.append(tr);
+  row.append(el('strong',project.contract||project.title||id),el('p','ผลงานสะสม (%) '+(entry.actual??'—')),action);
+  list.append(row);
  }
- section.append(status,fallback,table);root.replaceChildren(section);
+ section.append(status,fallback,list);root.replaceChildren(section);
  return {dispose};
 }

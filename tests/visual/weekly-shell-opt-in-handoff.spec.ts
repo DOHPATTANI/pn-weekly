@@ -29,7 +29,13 @@ for(const enabled of [false,true])test('weekly projection flag '+enabled+' and c
  const view=page.getByRole('region',{name:'รายสัปดาห์แบบอ่านอย่างเดียว'});
  await expect(view).toBeVisible();
  expect(trace).toEqual(['projection']);
- await view.getByRole('button',{name:'แก้ไข '+ids[42]}).click();
+ const edit=view.getByRole('button',{name:'แก้ไข '+ids[42]});
+ await edit.scrollIntoViewIfNeeded();
+ await expect.poll(()=>edit.evaluate(button=>{
+  const r=button.getBoundingClientRect();
+  return button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+ })).toBe(true);
+ await edit.click();
  await expect(page.locator('#amend-form')).toBeVisible();
  expect(trace).toEqual(['projection','full']);expect(writes).toEqual([]);
 });
