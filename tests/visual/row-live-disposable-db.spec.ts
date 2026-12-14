@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {readFile,rm} from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+import {tokenizeCsv} from '../../roadnet.js';
 import {openLiveRowFixture} from '../fixtures/live-row-disposable-db.mjs';
 
 const site='https://dohpattani.github.io/pn-weekly/';
@@ -57,20 +58,23 @@ test('deployed ROW UI confirms against an isolated PostgreSQL fixture',async({pa
   await page.locator('[data-hw-export=row-csv]').click();
   const download=await promise, temp=await download.path();
   const csv=await readFile(temp!,'utf8'); await rm(temp!,{force:true});
-  const [header,...lines]=csv.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
+  const parsed=tokenizeCsv(csv,',');
+  expect(parsed.unterminatedQuote).toBe(false);
+  const [cols,...lines]=parsed.rows;
   expect(lines).toHaveLength(10);
-  const cols=header.split(',').map(x=>x.replaceAll('"','').trim());
-  const cells=lines[3].match(/"(?:[^"]|"")*"|[^,]+|(?<=,)(?=,)/g);
-  if(!cells||cells.length!==cols.length)throw Error('unexpected synthetic CSV column shape');
+  const cells=[...lines[3]];
+  expect(cells.length,JSON.stringify(cols)).toBe(cols.length);
   for(const [key,value] of Object.entries({km_start:'12+050',km_end:'12+200',length_m:'150',legal_reference:'synthetic-added-only'})){
-   const i=cols.indexOf(key);expect(i,key).toBeGreaterThanOrEqual(0);cells[i]='"'+value+'"';
+   const i=cols.indexOf(key);expect(i,key).toBeGreaterThanOrEqual(0);cells[i]=value;
   }
-  lines.splice(4,0,cells.join(','));
+  lines.splice(4,0,cells);
+  const encode=(row:string[])=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',');
+  const stagedCsv=[cols,...lines].map(encode).join('\r\n')+'\r\n';
   const importButton=page.locator('[data-hw-go-import=row_csv]');
   if(!await importButton.isVisible())await trigger.click();
   await importButton.click();
   const dialog=page.locator('[data-hw-import-dialog]'),compare=dialog.locator('[data-table-owner=highways-import-preview]');
-  await dialog.locator('#hw-import-file').setInputFiles({name:'synthetic-roundtrip.csv',mimeType:'text/csv',buffer:Buffer.from([header,...lines].join('\r\n')+'\r\n')});
+  await dialog.locator('#hw-import-file').setInputFiles({name:'synthetic-roundtrip.csv',mimeType:'text/csv',buffer:Buffer.from(stagedCsv)});
   await expect(compare).toContainText('12+050');
   await dialog.locator('[data-hw-action=stage-import]').click();
   const confirm=dialog.locator('[data-hw-action=commit-import]');
