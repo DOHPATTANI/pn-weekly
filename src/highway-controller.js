@@ -255,19 +255,19 @@ function openPnRowArchiveDialog(row){
   <p role="alert" data-row-archive-error></p><div data-row-archive-panel></div>
   <div class="dialog-actions record-actions"><button type="button" class="btn" data-row-archive-cancel>ยกเลิก</button></div>
  </section>`);
- const host=(0, host.$)('#pn-row-archive');if(!host)return;
- const panel=host.querySelector('[data-row-archive-panel]'),error=host.querySelector('[data-row-archive-error]'),dialog=host.closest('dialog');
+ const archiveRoot=(0, host.$)('#pn-row-archive');if(!archiveRoot)return;
+ const panel=archiveRoot.querySelector('[data-row-archive-panel]'),error=archiveRoot.querySelector('[data-row-archive-error]'),dialog=archiveRoot.closest('dialog');
  const session=(0, host.makeLedgerSaveSession)(pnPublicCsvRequest);
- host.querySelector('[data-row-archive-cancel]').onclick=()=>{session.clear();dialog.close();};
+ archiveRoot.querySelector('[data-row-archive-cancel]').onclick=()=>{session.clear();dialog.close();};
  void (async()=>{
   try{
    const source=await pnPublicCsvRequest('review',{...scope,action:'form-load'});
-   if(!host.isConnected||!dialog.open)return;
+   if(!archiveRoot.isConnected||!dialog.open)return;
    const current=source.manualRecord;
    if(!current?.expected||current.segmentId!==scope.segmentId||current.sectionId!==scope.sectionId)
     throw Error(source.rows?.[0]?.reason||'ไม่พบช่วงเขตทางที่เลือก');
    const state=await session.preview({...scope,action:'form-remove',patch:{expected:current.expected}});
-   if(!host.isConnected||!dialog.open||!state)return;
+   if(!archiveRoot.isConnected||!dialog.open||!state)return;
    panel.innerHTML=(0, host.renderCsvReviewPanel)({rows:state.review.rows,manual:true,allowConfirm:state.canConfirm});
    const confirm=panel.querySelector('[data-hw-action="confirm-csv-review"]');
    if(confirm){confirm.textContent='ยืนยันลบออกจากบัญชี';confirm.classList.add('danger');
@@ -276,9 +276,9 @@ function openPnRowArchiveDialog(row){
      if(outcome?.status!=='saved'){panel.replaceChildren();throw Error('ข้อมูลเปลี่ยนหลังตรวจ กรุณาเปิดช่วงล่าสุดแล้วตรวจใหม่');}
      dialog.close();(0, host.toast)('นำช่วงออกจากบัญชีเขตทางแล้ว ประวัติยังอยู่');
      await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
-    },e=>{if(host.isConnected&&dialog.open)error.textContent=e.message;});
+    },e=>{if(archiveRoot.isConnected&&dialog.open)error.textContent=e.message;});
    }
-  }catch(err){if(host.isConnected&&dialog.open)error.textContent=err.message;}
+  }catch(err){if(archiveRoot.isConnected&&dialog.open)error.textContent=err.message;}
  })();
 }
 // Open-access manual entry on /highways.
@@ -545,18 +545,18 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
    bindReview(panel);
   }
  };
- async function confirm(id,host){
-  const button=host.querySelector('[data-hw-action="confirm-csv-review"]');
+ async function confirm(id,reviewRoot){
+  const button=reviewRoot.querySelector('[data-hw-action="confirm-csv-review"]');
   let retryReview=false;
   await (0, host.withButtonLock)(button,async()=>{
    const response=await session.confirm(id);
    if(!response||!form.isConnected)return;
    if(response.status==='needs_confirmation'){
-    if(host instanceof HTMLDialogElement)host.close();
+    if(reviewRoot instanceof HTMLDialogElement)reviewRoot.close();
     show(response);return;
    }
    if(response.status!=='saved')throw Error('ยังไม่ได้บันทึก กรุณาตรวจใหม่อีกครั้ง');
-   if(host instanceof HTMLDialogElement)host.close();
+   if(reviewRoot instanceof HTMLDialogElement)reviewRoot.close();
    const kind=form.elements.kind.value,sectionId=form.elements.sectionId.value;
    const summary='บันทึกลงทะเบียนแล้ว '+response.committed+' รายการ'+(response.skipped?' · ไม่บันทึก '+response.skipped+' รายการ':'');
    if(host.view==='highways'&&(kind==='pavement'||kind==='row')&&highwayState.tab===kind){
@@ -568,7 +568,7 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
    (0, host.operationFeedback)('success',{title:'บันทึกสำเร็จ',detail:summary});
    const refreshed=await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
    if(!refreshed?.[kind])(0, host.operationFeedback)('success',{title:'บันทึกสำเร็จ',detail:summary+' · ตารางยังโหลดข้อมูลล่าสุดไม่สำเร็จ กรุณาโหลดหน้าใหม่ ไม่ต้องนำเข้าซ้ำ'});
-  },e=>{retryReview=true;if(host instanceof HTMLDialogElement)host.close();note.textContent=e.message+' · กดตรวจข้อมูลอีกครั้งก่อนยืนยัน';});
+  },e=>{retryReview=true;if(reviewRoot instanceof HTMLDialogElement)reviewRoot.close();note.textContent=e.message+' · กดตรวจข้อมูลอีกครั้งก่อนยืนยัน';});
   if(retryReview){for(const action of form.querySelectorAll('[data-hw-action="confirm-csv-review"],[data-csv-accept-partial]'))action.disabled=true;note.scrollIntoView({block:'nearest'});}
  }
  prepare.onclick=()=>(0, host.withButtonLock)(prepare,async()=>{
@@ -991,7 +991,7 @@ function bindHighwayRoadManager(){
   };
   return;
  }
- const panel=dialog.querySelector('[data-hw-manager-tools]'), host=dialog.querySelector('[data-hw-manager-map]');
+ const panel=dialog.querySelector('[data-hw-manager-tools]'), mapHost=dialog.querySelector('[data-hw-manager-map]');
  const select=dialog.querySelector('#hw-manager-section'), hint=dialog.querySelector('[data-hw-manager-selection]');
  const mapPane=(0, host.$)('#hw-longdo-map')?.closest('.hw-map-pane');
  const moved=[];
@@ -1021,9 +1021,9 @@ function bindHighwayRoadManager(){
   else sync();
  };
  const show=()=>{
-  if(dialog.open||!mapPane||!panel||!host)return;
+  if(dialog.open||!mapPane||!panel||!mapHost)return;
   highwayState.roadManagerOpen=true;
-  place(mapPane,host);
+  place(mapPane,mapHost);
   sync();
   dialog.showModal();
   resize();
