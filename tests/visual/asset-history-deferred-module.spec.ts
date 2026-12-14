@@ -1,3 +1,4 @@
+import {expectMobileManageAtRight} from './mobile-manage-position';
 import {test,expect} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 const asset={id:'qa-hist',routeNumber:'42',controlSection:'0201',sectionName:'QA History Asset'};
@@ -46,3 +47,15 @@ test('direct asset history route opens from precache while offline',async({page,
  await page.goto('/asset-history',{waitUntil:'domcontentloaded'});
  await expect(page.getByRole('heading',{name:'ประวัติทรัพย์สิน',exact:true})).toBeVisible({timeout:20000});
 });
+
+for(const width of [320,390])for(const mode of ['light','dark']){
+ test('asset history management is rightmost at '+width+'px ('+mode+')',async({page},info)=>{
+  test.skip(info.project.name!=='mobile-390');
+  await page.setViewportSize({width,height:844});
+  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),mode);
+  await mock(page);
+  await page.goto('/asset-history');
+  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+  await expectMobileManageAtRight(page,'assetHistory');
+ });
+}

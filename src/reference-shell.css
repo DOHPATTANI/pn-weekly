@@ -3883,3 +3883,18 @@ html body.highways-shell header#executiveHeader.executive-header #notifications 
  #app.highways-ui [data-table-owner="highways-row"].mobile-records > tbody > tr > .record-card-actions{display:flex!important;grid-column:1/-1}
  #app.highways-ui [data-table-owner="highways-row"].mobile-records > tbody > tr > .record-card-actions > .mobile-cell-value{inline-size:100%}
 }
+/* Mobile Quality / Asset History keep page size beside the rightmost Manage action. */
+@media screen and (max-width:640px){
+ #app.highways-ui .table-density:has(>label>select:is([data-table-size="quality"],[data-table-size="assetHistory"])):has(>.selection-toolbar:not(.is-selecting)){
+  padding-inline:8px!important;column-gap:8px!important;
+ }
+ #app.highways-ui .table-density:has(>label>select:is([data-table-size="quality"],[data-table-size="assetHistory"])):has(>.selection-toolbar:not(.is-selecting))>label{
+  order:3;grid-column:2;
+ }
+ #app.highways-ui .table-density:has(>label>select:is([data-table-size="quality"],[data-table-size="assetHistory"]))>.selection-toolbar:not(.is-selecting){
+  order:4;grid-column:3;justify-self:end;
+ }
+ #app.highways-ui .table-density:has(>label>select:is([data-table-size="quality"],[data-table-size="assetHistory"]))>.selection-toolbar:not(.is-selecting)>[data-selection-mode]{
+  min-block-size:44px;min-inline-size:44px;
+ }
+}
