@@ -8978,7 +8978,7 @@ WITH target AS (
  SELECT e.key contract_id,e.value entry,p.item project,
  (e.value->>'plan')::numeric plan_percent,(e.value->>'weekly')::numeric weekly_percent,
  (e.value->>'actual')::numeric actual_percent,(e.value->>'confirmed')::boolean confirmed,
- nullif(e.value->>'paymentDate','') payment_date,
+ nullif(e.value->>'paymentDate','') payment_date,t.end_date AS report_end,
  CASE WHEN (e.value->>'actual')::numeric<>100 THEN 'ongoing'
       WHEN e.value->>'payment'='เบิกจ่ายแล้ว' THEN 'paid'
       WHEN e.value->>'payment'='รอเบิกจ่าย' THEN 'pay' ELSE 'deliver' END AS status
@@ -8986,12 +8986,19 @@ WITH target AS (
  CROSS JOIN LATERAL (SELECT v item FROM jsonb_array_elements(t.document->'projects') v WHERE v->>'id'=e.key LIMIT 1) p
  WHERE p.item->'year'=to_jsonb(requested_year) AND coalesce(nullif(p.item->>'funding',''),'DOH')=requested_funding
 ), date_quality AS MATERIALIZED (
- SELECT entries.*,CASE
-  WHEN payment_date ~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
-    AND substring(payment_date,1,4)<>'0000'
-   THEN substring(payment_date,9,2)::integer <= extract(day FROM
-    make_date(substring(payment_date,1,4)::integer,substring(payment_date,6,2)::integer,1)+interval '1 month - 1 day')
-   ELSE false END AS payment_date_valid
+ -- Mirror the canonical paid-carry date requirements before hiding a row.
+ SELECT entries.*, weekly_percent BETWEEN 0 AND 100
+  AND entry->>'deliveryDate' <= entry->>'acceptanceDate'
+  AND entry->>'acceptanceDate' <= payment_date
+  AND payment_date <= report_end
+  AND NOT EXISTS (
+   SELECT 1 FROM unnest(ARRAY[entry->>'deliveryDate',entry->>'acceptanceDate',payment_date,report_end]) AS d(value)
+   WHERE CASE
+    WHEN value ~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' AND left(value,4)<>'0000'
+    THEN substring(value,9,2)::integer > extract(day FROM
+     make_date(left(value,4)::integer,substring(value,6,2)::integer,1)+interval '1 month - 1 day')
+    ELSE true END
+  ) AS paid_carry_dates_valid
  FROM entries
 ), total AS (
  SELECT jsonb_build_object('all',count(*),'confirmed',count(*) FILTER(WHERE confirmed),
@@ -9003,8 +9010,7 @@ WITH target AS (
  'avgActual',coalesce(avg(actual_percent),0),
  'missingPaymentDate',count(*) FILTER(WHERE entry->>'payment'='เบิกจ่ายแล้ว' AND payment_date IS NULL)) AS value FROM date_quality
 ), shown AS MATERIALIZED (
- SELECT * FROM date_quality WHERE status<>'paid' OR NOT payment_date_valid
- OR (entry->>'acceptanceDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND payment_date<entry->>'acceptanceDate')
+ SELECT * FROM date_quality WHERE status<>'paid' OR paid_carry_dates_valid IS NOT TRUE
 ), projected AS (
  SELECT e.contract_id,jsonb_build_object('id',e.contract_id,'project',e.project,
  'entry',e.entry,

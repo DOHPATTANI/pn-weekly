@@ -6,6 +6,10 @@ const same=(a,b)=>!!a&&!!b&&a.connection===b.connection&&a.reportId===b.reportId
  * Own the first edit click after a read-only weekly projection.
  * Never send a projection to a writer. Install a verified canonical workspace
  * synchronously, then open the original editor. An action is not a save command.
+ * `begin(projectId)` resolves asynchronously with the outcome. Concurrent calls in
+ * the same scope share the first intent's promise; they do not switch projects.
+ * `installFullWorkspace(data, scope)` must return literal `true` synchronously
+ * after installation. A promise or any other value leaves the editor closed.
  */
 export function createWeeklyEditHandoff({readContext,loadFullWorkspace,installFullWorkspace,openEditor}){
  let pending=null, generation=0;

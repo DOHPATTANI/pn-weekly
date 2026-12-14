@@ -22,6 +22,8 @@ Checks: npm test, node --test tests/dashboard-contract.mjs, npm run qa, npm run 
 
 Focused checks: `node --test tests/weekly-revalidation.test.mjs tests/paid-carry.review.test.mjs` and `node tests/weekly-revalidation.browser.mjs`. The paid queue is a separate capability: `tests/visual/weekly-paid-saved-queue.spec.ts` and `tests/weekly-manual-paid-edit.browser.mjs`.
 
+The separate `pn2_load_weekly_scope_v2` reader is dormant in the default shell and serves a display-only projection for an exact, unlocked draft. A paid row with missing, invalid or out-of-order lifecycle dates stays visible; unsupported or mismatched scopes use the ordinary loader. The projection is never a save payload: editing begins only after the canonical full workspace has been verified and installed.
+
 ### Archived report row removal
 
 Archived weekly row details can permanently remove one selected entry when the authoritative report-detail response advertises archive-row removal v1 for the current report and revision. The server refuses stale, mixed, cross-report or predecessor-changing operations. Contract registry, other reports and existing audit history are not rewritten. A per-report marker prevents the exact removed entry from being linked again; ordinary linking still applies to other entries.

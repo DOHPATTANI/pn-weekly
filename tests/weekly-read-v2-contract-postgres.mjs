@@ -6,7 +6,7 @@ import {PGlite} from '@electric-sql/pglite';
 test('new versioned viewer is additive and fails closed for an invalid draft scope',async()=>{
  const db=new PGlite();
  const active={actual:50,weekly:10,plan:100,confirmed:false,payment:'รอส่งมอบงาน'};
- const paid={...active,actual:100,payment:'เบิกจ่ายแล้ว',paymentDate:'2026-12-05'};
+ const paid={...active,actual:100,payment:'เบิกจ่ายแล้ว',deliveryDate:'2026-12-02',acceptanceDate:'2026-12-04',paymentDate:'2026-12-05'};
  const report={id:'draft',start:'2026-12-01',end:'2026-12-07',reference:'2026-12-07',locked:false,year:2569,funding:'DOH',entries:{active,paid}};
  const doc={revision:7,loadedScope:{funding:'DOH',year:2569,reportId:'draft',previousEntries:{active:{actual:37}}},projects:[{id:'active',year:2569,funding:'DOH'},{id:'paid',year:2569,funding:'DOH'}],reports:[report],contractRegistry:[],supervisors:[],settings:{}};
  try{
@@ -28,6 +28,17 @@ test('new versioned viewer is additive and fails closed for an invalid draft sco
    assert.equal((await call(null)).status,'use-existing-loader');
    await db.exec('reset role');
   }
+  for(const changes of [
+   {deliveryDate:'2026-12-06'}, {acceptanceDate:'2026-12-06'}, {paymentDate:'2026-12-08'},
+   {deliveryDate:'2026-11-31'}, {acceptanceDate:'2026-02-29'}, {deliveryDate:null}, {weekly:101}
+  ]){
+   report.entries.paid={...paid,...changes};await set();
+   const response=await call();
+   assert.equal(response.status,'ready');
+   assert.deepEqual(response.rows.map(r=>r.id),['active','paid'],JSON.stringify(changes));
+   assert.equal(response.totals.reviewRequired,1);
+  }
+  report.entries.paid=paid;await set();
   const acl=(await db.query("select has_function_privilege('unrelated','public.pn2_load_weekly_scope_v2(text,integer,text)','execute') allowed")).rows[0];
   assert.equal(acl.allowed,false);
   doc.projects.pop();await set();assert.equal((await call()).status,'use-existing-loader');
