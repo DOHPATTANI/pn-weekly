@@ -1,10 +1,14 @@
-name: Weekly scoped write contention (QA only)
+name: Weekly scoped read and write (QA only)
 on:
   pull_request:
     paths:
       - '.github/workflows/weekly-scope-contention-qa.yml'
       - 'tests/weekly-write-contention.py'
       - 'tests/fixtures/weekly-write-interlock.review.sql'
+      - 'tests/weekly-native-read-parity.py'
+      - 'tests/fixtures/weekly-skinny-read.review.sql'
+      - 'tests/fixtures/weekly-targeted-read.review.sql'
+      - 'supabase/migrations/20261018130524_focused_history_and_latest_registry_year.sql'
 permissions:
   contents: read
 jobs:
@@ -35,3 +39,7 @@ jobs:
         env:
           WEEKLY_QA_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python3 tests/weekly-write-contention.py
+      - name: Verify weekly read parity in disposable PostgreSQL 17
+        env:
+          WEEKLY_QA_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: python3 tests/weekly-native-read-parity.py
