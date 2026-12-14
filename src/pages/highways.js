@@ -298,10 +298,12 @@ export const createHighwayPage = getBindings => ctx => {
      mapFeatures: []
     };
 
+ const deferredRowStatus=hs.deferredRowStatus;
+ const hasCurrentRow=deferredRowStatus==null||deferredRowStatus==='ready';
  const rowVm = typeof selectRowViewModel === 'function'
   ? selectRowViewModel({
      registryData: hs.registryData,
-     rowSegments: hs.rowSegments || [],
+     rowSegments: hasCurrentRow||deferredRowStatus==='cached' ? (hs.rowSegments || []) : [],
      filters: hs.rowFilters,
      selectedSegmentId: hs.selectedRowId,
      config: state?.settings?.highwayConfig
@@ -415,7 +417,7 @@ export const createHighwayPage = getBindings => ctx => {
    <button type="button" role="tab" aria-selected="${activeTab === 'routes'}" class="${activeTab === 'routes' ? 'active' : ''}" data-hw-tab="routes">ทะเบียนสายทาง <span class="hw-tab-count">${routes.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'sections'}" class="${activeTab === 'sections' ? 'active' : ''}" data-hw-tab="sections">ตอนควบคุม <span class="hw-tab-count">${sections.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'pavement'}" class="${activeTab === 'pavement' ? 'active' : ''}" data-hw-tab="pavement">บัญชีผิวทาง <span class="hw-tab-count">${pavSegments.length}</span></button>
-   <button type="button" role="tab" aria-selected="${activeTab === 'row'}" class="${activeTab === 'row' ? 'active' : ''}" data-hw-tab="row">เขตทาง <span class="hw-tab-count">${rowSegs.length}</span></button>
+   <button type="button" role="tab" aria-selected="${activeTab === 'row'}" class="${activeTab === 'row' ? 'active' : ''}" data-hw-tab="row">เขตทาง ${hasCurrentRow?'<span class="hw-tab-count">'+rowSegs.length+'</span>':'<span class="sr-only">ยังไม่ทราบจำนวนเขตทาง</span>'}</button>
   </div>
  `;
 
@@ -977,6 +979,11 @@ export const createHighwayPage = getBindings => ctx => {
  };
 
  const renderRowTab = () => {
+  if(!hasCurrentRow){
+   const cached=deferredRowStatus==='cached';
+   const message=cached?'แสดงข้อมูลที่โหลดไว้':deferredRowStatus==='loading'?'กำลังโหลดบัญชีเขตทาง…':'ยังไม่สามารถโหลดบัญชีเขตทาง กรุณาลองเปิดแท็บอีกครั้ง';
+   return '<p class="notice" role="status">'+message+'</p>'+(cached?'<ul>'+rowSegs.map(row=>'<li>'+hwEsc(row.sectionName??row.sectionCode??'')+' · '+hwEsc(row.kmStartLabel??row.kmStartM??'')+' – '+hwEsc(row.kmEndLabel??row.kmEndM??'')+'</li>').join('')+'</ul>':'');
+  }
   const rf = hs.rowFilters || {};
   const mapCollapsed = Boolean(hs.rowMapCollapsed);
   const mobilePane = hs.mobilePane === 'map' ? 'map' : 'table';

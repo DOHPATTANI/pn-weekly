@@ -41,6 +41,8 @@ async function pnPublicCsvRequest(action,payload){
  if(action==='review'){
   const dataset=payload?.dataset||(payload?.kind==='row'?'row':'pavement');
   if(payload?.kind==='csv'||(payload?.csv&&!payload?.action)){
+   if(dataset==='row'&&deferredRowReads()&&!await ensureDeferredRow(true))
+    throw Error('ยังไม่สามารถตรวจบัญชีเขตทางล่าสุด กรุณาลองใหม่');
    const sec=sections.find(s=>String(s.id)===String(payload.sectionId));
    if(!sec)throw Error('ไม่พบตอนควบคุมที่เลือก');
    if(dataset==='pavement'&&(0, host.isPavementExchangeCsv)(payload.csv)){
@@ -452,16 +454,40 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   finally{if(form.isConnected)setBusy(false);}
  },e=>{error.textContent=e.message;});
  form.addEventListener('submit',e=>e.preventDefault());
- els.dataset.onchange=els.sectionId.onchange=()=>{syncSegment();void load();};
+ let scopeSequence=0;
+ function syncManualScope(selectedId=''){
+  const version=++scopeSequence,scope=ownScope();
+  if(!deferredRowReads()||scope.dataset!=='row'||!scope.sectionId){
+   syncSegment();
+   if(selectedId&&Array.from(els.segmentId.options).some(x=>x.value===selectedId))els.segmentId.value=selectedId;
+   return void load();
+  }
+  els.segmentId.replaceChildren(new Option('เลือกช่วงทาง',''));
+  void load();
+  els.segmentId.disabled=true;
+  status.textContent='กำลังโหลดบัญชีเขตทาง…';
+  void ensureDeferredRow().then(ready=>{
+   if(!form.isConnected||version!==scopeSequence||scope.dataset!==els.dataset.value||scope.sectionId!==els.sectionId.value)return;
+   if(!ready){status.textContent='';error.textContent='ยังไม่สามารถโหลดบัญชีเขตทาง กรุณาลองใหม่';return;}
+   const matches=syncSegment();
+   if(selectedId&&Array.from(els.segmentId.options).some(x=>x.value===selectedId))els.segmentId.value=selectedId;
+   if(!matches)status.textContent='ไม่มีช่วงเขตทางในตอนควบคุมนี้';
+   else void load();
+  });
+ }
+ els.dataset.onchange=els.sectionId.onchange=()=>syncManualScope();
  els.segmentId.onchange=()=>void load();
  form.addEventListener('input',e=>{if(!busy&&e.target.matches('[data-manual-field]')){rowWidths();resetReview();}});
 
  els.dataset.value=activeTab;
  if(Array.from(els.sectionId.options).some(x=>x.value===startSection))els.sectionId.value=startSection;
- syncSegment();
- if(selectedSegment && Array.from(els.segmentId.options).some(x=>x.value===selectedSegment.id)){
-  els.segmentId.value=selectedSegment.id;
-  void load();
+ if(deferredRowReads())syncManualScope(selectedSegment?.id);
+ else{
+  syncSegment();
+  if(selectedSegment&&Array.from(els.segmentId.options).some(x=>x.value===selectedSegment.id)){
+   els.segmentId.value=selectedSegment.id;
+   void load();
+  }
  }
 
 }
@@ -601,6 +627,7 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
 }
 
 const highwayState={
+ get deferredRowStatus(){return rowStatus();},
  tab:'search',
  mobilePane:'table',
  loading:false,
@@ -682,22 +709,62 @@ function ensureHighwayRegistrySeed(){
   highwayState.isSyntheticFallback=false;
  }
 }
-async function loadHighwayPhase2Cloud(){
+// Opt-in is factory-injected for isolated testing only; the live host does not
+// supply it. Scope must track the real registry and cloud connection generation.
+const deferredRowReads=()=>host.deferRowReads===true&&typeof host.rowReadScope==='function';
+let pendingDeferredRow=null,rowReceipt=null;
+function rowScope(){
+ const key=host.rowReadScope();
+ return key==null?null:{key,token:highwayLoadToken,excluded:highwayState.excludedSampleIds};
+}
+const sameRowScope=(a,b)=>!!a&&!!b&&a.key===b.key&&a.token===b.token&&a.excluded===b.excluded;
+function rowStatus(){
+ if(!deferredRowReads())return null;
+ const now=rowScope();
+ if(sameRowScope(pendingDeferredRow?.scope,now))return 'loading';
+ if(!sameRowScope(rowReceipt?.scope,now))return host.online?'idle':'offline';
+ return !host.online&&rowReceipt.status==='ready'?'cached':rowReceipt.status;
+}
+function ensureDeferredRow(refresh=false){
+ if(!deferredRowReads())return Promise.resolve(false);
+ const scope=rowScope();
+ if(!scope||!host.cloudMode||!host.online||highwayState.isSyntheticFallback||
+    typeof host.cloud.loadHighwaySegmentsCloud!=='function')return Promise.resolve(false);
+ if(sameRowScope(pendingDeferredRow?.scope,scope))return pendingDeferredRow.promise;
+ if(!refresh&&sameRowScope(rowReceipt?.scope,scope)&&rowReceipt.status==='ready')return Promise.resolve(true);
+ const pending={scope};
+ pendingDeferredRow=pending;
+ pending.promise=Promise.resolve().then(()=>host.cloud.loadHighwaySegmentsCloud({kind:'row'})).then(result=>{
+  if(pendingDeferredRow!==pending||!sameRowScope(rowScope(),scope))return false;
+  if(result?.kind!=='row'||result.section_id!==null||!Array.isArray(result.segments))throw Error('ROW snapshot not verified');
+  highwayState.rowSegments=(0, host.filterRoadnetSampleSegments)(result.segments,scope.excluded);
+  rowReceipt={scope,status:'ready'};
+  return true;
+ }).catch(()=>{
+  if(pendingDeferredRow===pending&&sameRowScope(rowScope(),scope))rowReceipt={scope,status:'error'};
+  return false;
+ }).finally(()=>{if(pendingDeferredRow===pending)pendingDeferredRow=null;});
+ return pending.promise;
+}
+
+async function loadHighwayPhase2Cloud({allowDeferredRow=false}={}){
  if(!(host.cloudMode&&host.online&&!highwayState.isSyntheticFallback))return;
  const token=highwayLoadToken,excluded=highwayState.excludedSampleIds;
  const stripSynthetic=rows=>(0, host.filterRoadnetSampleSegments)(rows,excluded);
  highwayState.pavementSegments=stripSynthetic(highwayState.pavementSegments);
  highwayState.rowSegments=stripSynthetic(highwayState.rowSegments);
+ const useDeferred=deferredRowReads();
+ const readyRow=()=>useDeferred?(allowDeferredRow&&highwayState.tab!=='row'&&!rowReceipt?null:ensureDeferredRow(true)):typeof host.cloud.loadHighwaySegmentsCloud==='function'?host.cloud.loadHighwaySegmentsCloud({kind:'row'}):null;
  const [pavRes,rowRes,batchRes]=await Promise.allSettled([
   typeof host.cloud.loadHighwaySegmentsCloud==='function'?host.cloud.loadHighwaySegmentsCloud({kind:'pavement'}):Promise.resolve(null),
-  typeof host.cloud.loadHighwaySegmentsCloud==='function'?host.cloud.loadHighwaySegmentsCloud({kind:'row'}):Promise.resolve(null),
+  readyRow(),
   typeof host.cloud.loadHighwayImportBatchCloud==='function'?host.cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
  ]);
  if(token!==highwayLoadToken||excluded!==highwayState.excludedSampleIds)return;
  if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments)){highwayState.pavementSegments=stripSynthetic(pavRes.value.segments);highwayState.stalePavementSections?.clear();}
- if(rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=stripSynthetic(rowRes.value.segments);
+ if(!useDeferred&&rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=stripSynthetic(rowRes.value.segments);
  if(batchRes.status==='fulfilled'&&Array.isArray(batchRes.value?.batches))highwayState.importState.batches=batchRes.value.batches;
- return {pavement:pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments),row:rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments)};
+ return {pavement:pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments),row:rowRes.status==='fulfilled'&&(useDeferred?rowRes.value===true:Array.isArray(rowRes.value?.segments))};
 }
 const highwayPavementRefreshTokens=new Map();
 async function refreshHighwayPavementSection(sectionId){
@@ -746,7 +813,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
      highwayState.excludedSampleIds=excluded;
      highwayState.isSyntheticFallback=false;
      highwayHasRegistrySnapshot=true;
-     const refreshed=await loadHighwayPhase2Cloud();
+     const refreshed=await loadHighwayPhase2Cloud({allowDeferredRow:!force});
      if(token!==highwayLoadToken)return;
      highwayState.loaded=true;
      return refreshed;
@@ -1730,6 +1797,7 @@ function bindHighways(){
  (0, host.$$)('[data-hw-tab]').forEach(btn=>btn.onclick=()=>{
   if(btn.disabled||false)return;
   highwayState.tab=btn.dataset.hwTab;
+  if(highwayState.tab==='row'&&deferredRowReads())void ensureDeferredRow().then(()=>{if(host.view==='highways'&&highwayState.tab==='row')(0,host.render)();});
   highwayState.browseMapFocusSectionId=null;
   (0, host.render)();
  });
@@ -2199,5 +2267,5 @@ function bindHighways(){
  }
  bindHighwayRoadManager();
 }
-return { bindHighways, ensureHighwayRegistrySeed, highwayState, highways, loadHighwayRegistry, openHighwayRouteDialog, openHighwaySectionDialog, openPnPublicCsvDialog, toggleHighwayActiveRecord };
+return { bindHighways, ensureHighwayRegistrySeed, highwayState, highways, loadHighwayRegistry, openPnPublicManualDialog, rowStatus, openHighwayRouteDialog, openHighwaySectionDialog, openPnPublicCsvDialog, toggleHighwayActiveRecord };
 }
