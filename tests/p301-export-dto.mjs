@@ -1,9 +1,8 @@
-import { installPGliteSupabaseFixture } from './pglite-supabase-fixture.mjs';
-import {PGlite} from '@electric-sql/pglite';
+import { createPGliteSupabaseFixture, installPGliteSupabaseFixture } from './pglite-supabase-fixture.mjs';
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {p301Record} from '../app.js';
-const db=new PGlite();
+const db=createPGliteSupabaseFixture();
 try{
  await installPGliteSupabaseFixture(db);
  await db.exec(await fs.readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8'));

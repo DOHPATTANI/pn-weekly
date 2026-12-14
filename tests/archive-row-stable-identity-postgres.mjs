@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile,readdir} from 'node:fs/promises';
-import {PGlite} from '@electric-sql/pglite';
-import {installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
+import {createPGliteSupabaseFixture,installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
 import * as A from '../app.js';
 const lf=s=>s.replace(/\r\n/g,'\n');
 const schemaSnapshot=lf(await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8'));
@@ -18,7 +17,7 @@ const schema=integratedAt<0?schemaSnapshot:schemaSnapshot.slice(0,integratedAt);
 const makeProject=(id,funding='DOH')=>({id,contract:id+'/2569',title:'Sealed '+id,year:2569,funding,category:'QA',start:'2026-01-01',end:'2027-03-01',originalEnd:'2027-03-01',duration:425,extensions:[],contractor:'Sealed contractor',supervisor:'Sealed staff',extras:{}});
 const entry={plan:40,weekly:25,actual:25,note:'never a real record',payment:'รอส่งมอบงาน',confirmed:true};
 for(const scenario of ['frozen-id','unique-exact-alias','conflicting-frozen-id'])test('sealed official schema: '+scenario,async()=>{
- const db=new PGlite();
+ const db=createPGliteSupabaseFixture();
  const sql=async(q,params=[])=> (await db.query(q,params)).rows[0];
  try {
   await installPGliteSupabaseFixture(db);

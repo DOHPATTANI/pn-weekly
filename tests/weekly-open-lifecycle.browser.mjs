@@ -1,7 +1,7 @@
-import { installPGliteSupabaseFixture } from './pglite-supabase-fixture.mjs';
+import { createPGliteSupabaseFixture, installPGliteSupabaseFixture } from './pglite-supabase-fixture.mjs';
 import fs from 'node:fs/promises';import path from 'node:path';const root=process.cwd();
 import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
- const {PGlite}=await import('@electric-sql/pglite'),{chromium}=await import('playwright'),{default:assert}=await import('node:assert/strict'),A=await import('../app.js');
+ const {chromium}=await import('playwright'),{default:assert}=await import('node:assert/strict'),A=await import('../app.js');
  await fs.mkdir('work/v26',{recursive:true});const schema=await fs.readFile(path.join(root,'supabase/schema.sql'),'utf8');
 
  const projects=Array.from({length:1},(_,i)=>({id:'P-QA-'+i,contract:(i+1)+'/2569',year:2569,funding:i<42?'DOH':'PROVINCE',title:'งานทดสอบหน้าจอ ติดตั้งอุปกรณ์อำนวยความปลอดภัย ทางหลวงหมายเลข '+[42,43,409,410,418,4092,4157][i%7],category:'CAT-QA',start:'2026-01-01',end:'2026-12-31',originalEnd:'2026-12-31',duration:365,extensions:[],contractor:'ผู้รับจ้างทดสอบ '+(i%25+1),supervisor:'ผู้ควบคุมทดสอบ '+(i%16+1),extras:{}}));
@@ -15,7 +15,7 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
  const {default:http}=await import('node:http'),auditMime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'},server=http.createServer(async(req,res)=>{try{let name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name.startsWith('/pn-weekly/'))name=name.slice('/pn-weekly'.length);name=name.replace(/^\/+/,'');const allowed=['index.html','404.html',...bundleAssets,'THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];const target=(!name||!path.extname(name))?'index.html':name;if(!allowed.includes(target)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',auditMime[path.extname(target)]||'application/octet-stream');res.end(await fs.readFile(path.join(root,target)));}catch{res.writeHead(500);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({headless:true,...chromiumLaunchOptions(chromium)}),results=[];
  try{for(const width of(process.env.PN_QA_WIDTHS||'1500,375').split(',').map(Number)){
- const db=new PGlite();
+ const db=createPGliteSupabaseFixture();
  try{
  await installPGliteSupabaseFixture(db);
  await db.exec(schema);

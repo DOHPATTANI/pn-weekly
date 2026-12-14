@@ -4,8 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {extname} from 'node:path';
 import {chromium,webkit} from 'playwright';
 import {chromiumLaunchOptions} from '../tools/test-runtime.mjs';
-import {PGlite} from '@electric-sql/pglite';
-import {installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
+import {createPGliteSupabaseFixture,installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
 import * as A from '../app.js';
 
 const fixtures=(locked,rawPaidNote=false)=>{
@@ -44,7 +43,7 @@ const schema=await readFile('supabase/schema.sql','utf8');
 try{
  for(const [locked,width,gate,oldDrafts] of [[false,375,false,false],[false,375,true,false],[true,1440,true,false],[false,375,false,true]]){
   enableFixtureReceipt=gate;
-  const db=new PGlite();
+  const db=createPGliteSupabaseFixture();
   try{
    await installPGliteSupabaseFixture(db);
    await db.exec(schema);
