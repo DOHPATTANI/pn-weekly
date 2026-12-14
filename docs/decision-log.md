@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-14 — Defer the P.3-01 asset registry renderer
+
+- Keep the existing renderer, report/export handlers and business data unchanged. Load the renderer on /p301 and retain the existing offline precache. Verify initial-route isolation, direct navigation, offline entry, and asset-registry controls. Roll back by reverting this change.
+
 ## 2026-12-11 — Publish the packaging-only change on the verified main
 
 - After confirming protected release `3ff1e7ce` served the expected app, retest only the exclusion of prototype files against current main. Keep the production workflow, offline shell, data, and authorization unchanged. The build still includes all operational assets.
