@@ -56,7 +56,7 @@ for(const mode of ['single','bulk','blocked'] as const)test('confirmed registry 
  const expected=mode==='bulk'?{requested_registry_ids:ids,expected_revision:7}:{requested_registry_id:ids[0],expected_revision:7};
  const expectedRpc=mode==='bulk'?'pn2_delete_registry_contracts_v1':'pn2_delete_registry_contract_v1';
  if(mode==='blocked'){
-  await expect(modal.getByText(/ประวัติอ้างอิง/)).toBeVisible();
+  await expect(modal.locator('.form-error')).toContainText('จึงไม่ได้ลบรายการใด');
   await expect(rows).toHaveCount(2);
   expect(fullReads).toBe(1);
  }else{
