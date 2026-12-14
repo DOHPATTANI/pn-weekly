@@ -802,6 +802,7 @@ test('Escape restores focus from weekly tools and read-only project details', as
   await expect(opener).toBeFocused();
  }
  await page.goto('/projects');
+ await page.locator('.registry-density [data-selection-mode]').click();
  const entry=page.locator('.registry-table [data-registry-view]').filter({visible:true}).first();
  await entry.click();
  await expect(page.locator('#modal[open] .contract-dossier')).toBeVisible();
