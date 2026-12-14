@@ -1,0 +1,19 @@
+name: Control section retention and write proof
+on:
+  push:
+    branches: [test/control-section-retirement-sql-proof]
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: node --test tests/control-section-retirement-postgres.mjs
+      - run: node tools.mjs verify-schema
