@@ -59,7 +59,8 @@ test('deployed contract UI with exact isolated PostgreSQL patch and readback',as
  if(process.env.PN262_LIVE_HASH_APPROVED!==verified['app.js'])throw Error('Deployment not confirmed by release coordinator; no browser navigation sent');
  const db=await isolate();
  try{
- const before=await snapshot(db),patches=[],unexpected=[],seen=new Set(),attempted=new Set();let reads=0,success=0;
+ let before=await snapshot(db),bootstrapOpen=true,bootstraps=0;
+ const patches=[],unexpected=[],seen=new Set(),attempted=new Set();let reads=0,success=0;
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),name=url.pathname.split('/').at(-1)??'';
   if(url.origin===liveOrigin){
@@ -76,6 +77,12 @@ test('deployed contract UI with exact isolated PostgreSQL patch and readback',as
   if(req.method()!=='POST'||!Object.hasOwn(allowed,name)){unexpected.push(name);return route.abort();}
   try{
    const b=req.postDataJSON();
+   if(name==='pn2_import_changes'&&b.source?.fileName==='เชื่อมโยงทะเบียนสัญญาอัตโนมัติ'){
+    if(!bootstrapOpen||bootstraps)throw Error('Unexpected repeat of fixture bootstrap');
+    bootstraps++;
+    const result=await rpc(db,name,allowed[name](b));
+    return route.fulfill({json:result,headers:{'access-control-allow-origin':'*'}});
+   }
    if((name==='pn2_import_changes'||name==='pn2_patch_workspace')){
     if(patches.length)throw Error('Second parent save attempt');
     const current=await snapshot(db);
@@ -90,7 +97,10 @@ test('deployed contract UI with exact isolated PostgreSQL patch and readback',as
  });
  await page.addInitScript(()=>{if(location.pathname==='/pn-weekly/')sessionStorage.setItem('pn-spa-redirect','/pn-weekly/projects');});
  const openProjects=()=>page.goto(liveOrigin+'/pn-weekly/',{waitUntil:'domcontentloaded',timeout:30000});
+ const bootstrap=page.waitForResponse(response=>response.url().endsWith('/pn2_import_changes')&&response.request().postDataJSON()?.source?.fileName==='เชื่อมโยงทะเบียนสัญญาอัตโนมัติ');
  await openProjects();
+ expect((await bootstrap).ok(),'fixture startup normalization').toBe(true);
+ bootstrapOpen=false;expect(bootstraps).toBe(1);before=await snapshot(db);
  const mainManage=page.locator('.selection-toolbar[data-selection-for^="registry:"] [data-selection-mode]');
  const editContract=async()=>{const button=page.locator('[data-registry-edit]').first();if(!await button.isVisible())await mainManage.click();await button.click();await expect(page.locator('#contract-form')).toBeVisible();};
  await editContract();
@@ -180,6 +190,6 @@ test('deployed contract UI with exact isolated PostgreSQL patch and readback',as
  await expect(ext.locator('tbody tr')).toHaveCount(2);
  await expect(people.locator('tbody')).toContainText('ยังไม่มีรายการ');
  expect(success).toBe(1);
- console.log(JSON.stringify({verifiedAssetCount:seen.size,requestsForwardedToProductionSupabase:0,parentWrites:success,realScreenReads:reads+1,revisionDelta:after.revision-before.revision,auditDelta:after.audit-before.audit,peopleRetained:after.legacyPeople}));
+ console.log(JSON.stringify({verifiedAssetCount:seen.size,requestsForwardedToProductionSupabase:0,parentWrites:success,realScreenReads:reads+1,fixtureStartupNormalizations:bootstraps,revisionDelta:after.revision-before.revision,auditDelta:after.audit-before.audit,peopleRetained:after.legacyPeople}));
  } finally {await page.unrouteAll({behavior:'wait'});await db.close();console.log('Disposable in-memory PostgreSQL closed; no persisted database or production records.');}
 });
