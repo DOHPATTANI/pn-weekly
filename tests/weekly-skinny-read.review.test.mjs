@@ -130,7 +130,7 @@ test('normalized scan matches a safe inner projection but cannot reproduce raw d
   assert.equal(await direct(),undefined);
   assert.equal(await candidate(),null);
 
-  if(process.env.WEEKLY_SKINNY_BENCH==='1'){
+  if(process.env.WEEKLY_SKINNY_BENCH==='1'||process.env.WEEKLY_SKINNY_TRANSPORT==='1'){
    await db.exec("delete from public.pn2_report_snapshots where report_id='cur'");
    const payment=entry('เบิกจ่ายแล้ว','2026-12-07');
    const pending=entry('รอเบิกจ่าย','',65);
@@ -155,6 +155,10 @@ test('normalized scan matches a safe inner projection but cannot reproduce raw d
    assert.equal(await candidate('offline'),null);
    assert.equal(await candidate('manual'),null);
    assert.equal(await candidate('edit'),null);
+   if(process.env.WEEKLY_SKINNY_TRANSPORT==='1'){
+    const {syntheticWeeklyTransport}=await import('./fixtures/weekly-skinny-transport-bench.mjs');
+    await syntheticWeeklyTransport(variants,{broad,targeted:candidate});
+   }
    const calls=[['broad',broad],['reference',reference],['targeted',candidate]];
    const latencies=Object.fromEntries(calls.map(([name])=>[name,[]]));
    for(let round=0;round<14;round++){

@@ -34,3 +34,15 @@ PowerShell: set the environment variable WEEKLY_SKINNY_BENCH to 1 and run node -
 | public.pn2_weekly_targeted_read_review (no legacy loader) | 2864 | 6.934 |
 
 This run shows 96.14% fewer uncompressed serialized bytes than broad; it does not show a faster query than broad in PGlite. The targeted function is faster than the wrapper for this one synthetic run. Wrapper and candidate deep-equal across the whole DTO at this size, and manual/offline/edit routes return fallback; the regular fixture still verifies fallback for raw-date divergence and existing snapshot. Do not infer site speed, real PostgreSQL time, memory, transfer compression or a reason to activate. Native disposable benchmarking and request/transfer round-trip measures are separate.
+
+## Opt-in compressed transport measurement (not a performance gate)
+Run the same command with WEEKLY_SKINNY_TRANSPORT=1. The synthetic fixture starts a loopback HTTP server, executes the actual test readers pn2_load_scope and pn2_weekly_targeted_read_review per request, gzips their parsed/serialized JSON with Node zlib, and uses actual fetch and JSON parsing. The server adds 80 ms of fixed response delay to both routes and paces the compressed bytes in 256-byte chunks against the same two bandwidth profiles. This is measured, server-paced loopback traffic, not browser network emulation, remote site, TLS, database hosting or real production data. Seven measured requests per variant/profile after two warmups, alternating order; each decoded response was checked against its expected projection. The underlying PGlite workload and Node version are as above.
+
+Broad to targeted: 74124 to 2864 raw JSON bytes and 2955 to 656 gzip body bytes (77.8% fewer compressed payload bytes). Headers are excluded. Medians in milliseconds:
+
+| Synthetic shaping | Broad DB | Targeted DB | Broad HTTP | Targeted HTTP |
+| --- | ---: | ---: | ---: | ---: |
+| 80 ms + 125000 B/s | 5.894 | 7.241 | 123.526 | 108.932 |
+| 80 ms + 32000 B/s | 5.772 | 7.593 | 187.460 | 123.327 |
+
+DB column measures the fixture db.query wall time including PGlite client decoding, HTTP includes request, gzip, pacing and client decoding. The targeted SQL took longer than broad in both profiles, while paced transfer ended earlier; no DB or live website speed claim. No native PostgreSQL 17 load run was performed; the existing native two-session writer QA is a different fixture. No timing assertion or CI/deploy changes.
