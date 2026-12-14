@@ -21,7 +21,16 @@ for(const mode of ['light','dark'])test('catalog actions use shared pictograms a
  await page.goto('/catalog');
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
  await page.locator('[data-catalog-tab="contractors"]').click();
- await page.locator('.selection-toolbar[data-selection-for="catalog:contractors"] [data-selection-mode]').click();
+ const manage=page.locator('.selection-toolbar[data-selection-for="catalog:contractors"] [data-selection-mode]');
+ const detailCell=page.locator('table[data-table-owner=catalog] tr[data-select-id="QA-contractor"] td.management-column');
+ await expect(detailCell).toBeHidden();
+ await manage.click();
+ const eye=detailCell.locator('[data-pn-icon-action="detail"]');
+ await expect(eye).toBeVisible();
+ await eye.click();
+ const detail=page.locator('#modal[open]');
+ await expect(detail).toContainText('Synthetic catalog contractor');
+ await detail.locator('[data-row-detail-close]').click();
  const add=page.locator('[data-catalog-add]'),row=page.getByRole('row').filter({hasText:'Synthetic catalog contractor'});
  const edit=row.locator('[data-catalog-edit]'),remove=row.locator('[data-catalog-delete]'),transfer=row.locator('[data-transfer-contractor]');
  for(const action of [add,edit,remove,transfer]){
@@ -48,5 +57,7 @@ for(const mode of ['light','dark'])test('catalog actions use shared pictograms a
   await dialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
   await expect(dialog).toHaveCount(0);
  }
+ await manage.click();
+ await expect(detailCell).toBeHidden();
  expect(mutations).toEqual([]);
 });

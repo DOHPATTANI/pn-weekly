@@ -69,6 +69,8 @@ jobs:
         run: npx --no-install playwright test tests/visual/sidebar-light-contrast.spec.ts
       - name: Verify shared selection toolbar and mobile contract cards
         run: npx --no-install playwright test tests/visual/selection-toolbar.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify per-table management disclosure in dialogs and catalog
+        run: npx --no-install playwright test tests/visual/standalone-table-management.spec.ts tests/visual/catalog-management-icons.spec.ts --project desktop-reference --project mobile-390
       - name: Run responsive settings layout checks
         run: npx --no-install playwright test tests/visual/settings-responsive-width.spec.ts
       - name: Run pinned dialog and right-of-way form regressions

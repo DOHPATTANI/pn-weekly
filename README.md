@@ -2,6 +2,14 @@
 
 Vanilla ESM application with generated app.js/styles.css from src/manifest.json. Read Rules.md and AGENTS.md before changes. Main user documentation is MANUAL.md.
 
+### Highway and pavement runtime modules
+
+- Edit `src/highway-controller.js` for shared highway registry state, loading, map/table bindings and ledger workflows; it generates `highway-controller.js`. Page renderers remain in `src/pages/`.
+- Edit `src/pavement-roadnet-form.js`, `src/ledger-review.js` or `src/pavement-roadnet-dialog.js` for pavement form logic, ledger review controls or add/edit dialogs respectively; these generate `pavement-ledger.js`.
+- The shell in `src/operations.js` creates the controller and supplies services and mutable shell values through live getters. Do not snapshot the active view, connectivity or selected scope; the controller owns its own registry state and calls shell services for effects.
+
+After editing a source file, run `node tools.mjs source` and `node tools.mjs verify-source`. The order and generated outputs are declared in `src/manifest.json`; do not edit the generated modules directly.
+
 Dashboard v27.3 pure projections and view models are in src/dashboard-selectors.js. See docs/DASHBOARD-DOCUMENT-v27.1.md and DESIGN.md for the flexible dashboard design mapping, and tests/dashboard-contract.mjs for focused invariants. Existing persistence/schema/report owners remain unchanged.
 
 Dashboard layouts are UI-only presets in `DASHBOARD_LAYOUT_PRESETS`: `operational` is the default and `executive` omits optional presentation panels. Both use the same live view model and do not alter stored data, calculations, exports, or reports.
