@@ -15,7 +15,9 @@ const next=projects[1].id;
 
 async function selectRow(page:Page,id:string,mobile:boolean){
  if(mobile){
-  await page.locator('.pn-archived-card').filter({hasText:id===target?projects[0].contract:projects[1].contract}).locator('.pn-archived-open').click();
+  const table=page.locator('.weekly-table');
+  if(!await table.evaluate(el=>el.classList.contains('selection-active')))await page.locator('.weekly-table-panel [data-selection-mode]').click();
+  await table.locator('tr[data-id="'+id+'"] .management-column [data-row-details]').click();
  }else{
   const row=page.locator('.weekly-table tr[data-id="'+id+'"]');
   await row.focus();await page.keyboard.press('Enter');
