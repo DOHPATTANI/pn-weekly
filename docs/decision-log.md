@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-14 — One-sided pavement entries and main-road map
+
+- Zero indicates no lanes on that side; at least one lane is required. Only existing lanes expose surface and shoulder fields. A one-lane entry shows actual km only in the editor. Keep the database and existing distance formula. The pavement map omits frontage lines but keeps their table records. Revert this patch to restore the previous presentation.
+
 ## 2026-12-14 — Defer the report archive renderer
 
 - Load the archive renderer only when the archive route opens, keeping precache, report selection, search, preview, and edit behavior unchanged. No RPC, data, or deployment workflow changes. Revert this change to restore eager loading.

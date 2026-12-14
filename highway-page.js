@@ -950,7 +950,7 @@ export const createHighwayPage = getBindings => ctx => {
       <p class="sub">เลือกแถวเพื่อดูตำแหน่งบนแผนที่</p>
      </div>
      <div class="actions">
-      <button type="button" class="btn hw-btn-sm" data-hw-action="focus-pavement-map" ${selSeg?.hasGeometry ? '' : 'disabled'}>ซูมช่วงที่เลือก</button>
+      <button type="button" class="btn hw-btn-sm" data-hw-action="focus-pavement-map" ${pavVm.mapFeatures.some(s=>s.id===selSeg?.id) ? '' : 'disabled'}>ซูมช่วงที่เลือก</button>
      </div>
     </div>
     <div class="hw-map-legend" aria-label="คำอธิบายสีประเภทผิวทาง">

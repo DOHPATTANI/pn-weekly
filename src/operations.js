@@ -2136,11 +2136,12 @@ function focusHighwayPhase2FeatureOnMap(tabKind,featureId,switchMobile=false){
    :`ทล. ${item.routeCode} ตอน ${item.sectionCode} · ${item.sideLabel} (ซ้าย ${item.rowWidthLeftM??'–'} / ขวา ${item.rowWidthRightM??'–'} ม.)`;
  }
  const focusBtn=$('#app .hw-map-pane [data-hw-action^="focus-"]');
- if(focusBtn)focusBtn.disabled=!item?.hasGeometry;
+ const mapItem=isPav?vm.mapFeatures.find(s=>s.id===item?.id):item;
+ if(focusBtn)focusBtn.disabled=!mapItem?.hasGeometry;
  if(highwayMapHandle){
   updateHighwayMap(highwayMapHandle,{layerMode:tabKind,features:vm.mapFeatures,selectedSectionId:featureId});
   if(item){
-   const zoomed=zoomToHighwaySection(highwayMapHandle,item);
+   const zoomed=mapItem&&zoomToHighwaySection(highwayMapHandle,mapItem);
    if(!item.hasGeometry||!zoomed){
     if(!item.hasGeometry)toast('ช่วงที่เลือกยังไม่มีแนวเส้น GeoJSON — แสดงตารางข้อมูลต่อเนื่อง');
    }
@@ -2772,8 +2773,8 @@ function bindHighways(){
   }else if(act==='focus-pavement-map'){
    if(highwayState.pavementMapCollapsed)setHighwayMapCollapsed(false);
    const pavVm=hwPavementViewModel();
-   const target=pavVm.selectedSegment||pavVm.mapFeatures[0]||pavVm.filteredSegments[0];
-   if(!target)return toast('ไม่มีช่วงผิวทางในรายการ',true);
+   const target=pavVm.mapFeatures.find(s=>s.id===pavVm.selectedSegment?.id)||pavVm.mapFeatures[0];
+   if(!target)return toast('ไม่มีแนวเส้นทางหลักตามตัวกรอง',true);
    focusHighwayPhase2FeatureOnMap('pavement',target.id,window.innerWidth<=900);
   }else if(act==='reset-row'){
    highwayState.rowFilters={sectionId:'',side:'',widthMin:'',widthMax:'',query:''};
