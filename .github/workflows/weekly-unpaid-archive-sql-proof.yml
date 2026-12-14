@@ -1,0 +1,36 @@
+name: Candidate unpaid review archive
+on:
+  push:
+    branches: [test/weekly-unpaid-archive-sql-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_ENGINE: ${{ matrix.engine }}
+      PN_REVIEW_TEST_ORIGIN: http://127.0.0.1:4184
+      PN_REVIEW_ASSETS: '{"app.js":"758bff3fd2b8a3890b6ed5af48c14187316f136e","styles.css":"68e682a406f65cd1eeb780c9ffc3af21c86c5461","weekly-page.js":"bf436de454609c8a4898db169845b4be53682f59"}'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node tools.mjs build
+      - name: Confirm five unpaid items and verify audited archive in disposable SQL
+        run: |
+          cat > playwright.weekly-sql-proof.config.ts <<'EOF'
+          import {defineConfig} from '@playwright/test';
+          const browserName=process.env.PN_ENGINE==='webkit'?'webkit':'chromium';
+          export default defineConfig({testDir:'tests/visual',timeout:100000,webServer:{command:'PORT=4184 npm start',url:'http://127.0.0.1:4184',timeout:120000},use:{browserName,locale:'th-TH',timezoneId:'Asia/Bangkok',viewport:browserName==='webkit'?{width:390,height:900}:{width:1440,height:900},hasTouch:browserName==='webkit',isMobile:browserName==='webkit'}});
+          EOF
+          npm exec -- playwright test tests/visual/weekly-unpaid-archive-sql.qa.spec.ts --config=playwright.weekly-sql-proof.config.ts --workers=1 --retries=0 --reporter=line
