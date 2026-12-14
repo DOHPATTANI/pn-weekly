@@ -20,7 +20,7 @@ const ACTION_GLYPHS=Object.freeze({
  close:'<path d="m6 6 12 12M18 6 6 18"/>',
 });
 export const miniIcon=name=>Object.hasOwn(ACTION_GLYPHS,name)?'<svg class="pn-action-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACTION_GLYPHS[name]+'</svg>':'';
-const ICON_ACTIONS=Object.freeze({map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"]});
+const ICON_ACTIONS=Object.freeze({map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"],preview:["archive","ดูตัวอย่างรายงาน"],open:["open","เปิดข้อมูลรายสัปดาห์"]});
 export function renderIconAction(action,attribute,value,options={}){
  const [icon,defaultLabel]=ICON_ACTIONS[action];
  const label=esc(options.label??defaultLabel),extra=options.className?' '+esc(options.className):'';
