@@ -16,7 +16,7 @@ jobs:
     env:
       PN_ENGINE: ${{ matrix.engine }}
       PN_REVIEW_TEST_ORIGIN: http://127.0.0.1:4184
-      PN_REVIEW_ASSETS: '{"app.js":"758bff3fd2b8a3890b6ed5af48c14187316f136e","styles.css":"68e682a406f65cd1eeb780c9ffc3af21c86c5461","weekly-page.js":"bf436de454609c8a4898db169845b4be53682f59"}'
+      PN_REVIEW_ASSETS: '{"app.js":"895ee29335af506640052f2381be9e3e46f27822","styles.css":"272d1337d6f1ee9a6b221ad1b720e8bd6542d632","weekly-page.js":"bf436de454609c8a4898db169845b4be53682f59"}'
     steps:
       - uses: actions/checkout@v4
         with:

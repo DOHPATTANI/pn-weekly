@@ -819,6 +819,7 @@ test('Escape closes the archived report preview and returns to its row', async (
   return route.abort();
  });
  await page.goto('/reports');
+ await page.locator('.archive-panel [data-selection-mode]').click();
  const open=page.locator('[data-preview-archive-report]').filter({visible:true}).first();
  await open.click();
  await expect(page.locator('#modal[open] .report-preview--document')).toBeVisible();
