@@ -9052,11 +9052,14 @@ input[data-pn-calendar-anchor]{display:none!important}
 }
 #modal [data-form-section] { scroll-margin-block-start:80px; }
 
-/* Keep pinned form controls opaque across the dialog gutter while fields scroll. */
-#modal .dialog-body:has(> :is(#contract-form,#pn-roadnet-pavement-form)) { --pn-form-gutter:22px; }
-@media(max-width:700px) {
- #modal .dialog-body:has(> :is(#contract-form,#pn-roadnet-pavement-form)) { --pn-form-gutter:14px; }
+/* Move start padding from the scrollport into the form so no content passes above the pinned rail. */
+#modal .dialog-body:has(> :is(#contract-form,#pn-roadnet-pavement-form)) {
+ --pn-form-gutter:22px;--pn-form-start-gutter:18px;padding-block-start:0;
 }
+@media(max-width:700px) {
+ #modal .dialog-body:has(> :is(#contract-form,#pn-roadnet-pavement-form)) { --pn-form-gutter:14px;--pn-form-start-gutter:14px; }
+}
+#modal .dialog-body > :is(#contract-form,#pn-roadnet-pavement-form) { padding-block-start:var(--pn-form-start-gutter); }
 #modal #contract-form > :is(.form-section-rail,.dialog-actions),
 #modal #pn-roadnet-pavement-form :is(.form-section-rail,.dialog-actions) {
  margin-inline:calc(-1 * var(--pn-form-gutter));

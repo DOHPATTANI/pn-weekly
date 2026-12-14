@@ -1518,7 +1518,7 @@ export const createHighwayPage = getBindings => ctx => {
       </div>
       <div class="actions">
        <button type="button" class="btn primary" data-hw-action="stage-import" ${(!summary?.canStage || imp.busy || activeBatch?.status === 'staged') ? 'disabled' : ''}>1. พักข้อมูล (Stage)</button>
-       <button type="button" class="btn primary" data-hw-action="commit-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>2. ยืนยันนำเข้า (Commit)</button>
+       <button type="button" class="btn primary" data-hw-action="commit-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy || imp.blockedRowBatches?.has(activeBatch.id)) ? 'disabled' : ''}>2. ยืนยันนำเข้า (Commit)</button>
        <button type="button" class="btn danger" data-hw-action="discard-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>ยกเลิกชุดนำเข้า (Discard)</button>
       </div>
      </div>
@@ -1558,7 +1558,7 @@ export const createHighwayPage = getBindings => ctx => {
          <td>
           <div class="row-actions">
            <button type="button" class="btn hw-btn-sm" data-hw-open-batch="${hwEsc(b.id)}">เปิดดู</button>
-           ${b.status === 'staged' ? `<button type="button" class="btn hw-btn-sm primary" data-hw-commit-batch="${hwEsc(b.id)}">Commit</button><button type="button" class="btn hw-btn-sm danger" data-hw-discard-batch="${hwEsc(b.id)}">Discard</button>` : ''}
+           ${b.status === 'staged' ? `<button type="button" class="btn hw-btn-sm primary" data-hw-commit-batch="${hwEsc(b.id)}" ${imp.blockedRowBatches?.has(b.id) ? 'disabled' : ''}>Commit</button><button type="button" class="btn hw-btn-sm danger" data-hw-discard-batch="${hwEsc(b.id)}">Discard</button>` : ''}
           </div>
          </td>
         </tr>`;

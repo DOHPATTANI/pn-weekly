@@ -1069,6 +1069,20 @@ export function reusableReportDetail(data,cached){
  if(Object.keys(report.entries||{}).some(id=>!Object.hasOwn(report.snapshots,id)))return null;
  return structuredClone({report,revision:cached.revision,previousEntries:prior.previousEntries||{}});
 }
+/** Parse HTTP RPC failures without retaining server detail, hint, or row identifiers. */
+export function cloudRpcResponseError(name,data,status){
+ const message=data?.message||data?.error_description||'เชื่อมต่อฐานข้อมูลไม่สำเร็จ HTTP '+status;
+ const code=typeof data?.code==='string'&&/^[0-9A-Z]{5}$/.test(data.code)?data.code:undefined;
+ const rowRpc=name==='pn2_highway_upsert_row_segment'||name==='pn2_highway_toggle_active'||name==='pn2_highway_commit_import';
+ const rowOverlap=rowRpc&&((code==='23P01'&&/\bdoh_highway_row_active_interval_excl\b/.test(message))||
+  (code==='P0001'&&/^ช่วง กม\. ทับซ้อนกับข้อมูลเขตทางที่ใช้งานอยู่ \([^\r\n]+\)$/.test(message)));
+ const err=Error(rowOverlap?'ช่วง กม. เขตทางทับซ้อนกับรายการที่ใช้งานอยู่ กรุณาตรวจช่วง กม. และฝั่งทางแล้วตรวจข้อมูลใหม่':
+  /statement timeout/i.test(message)?'ฐานข้อมูลใช้เวลานานเกินกำหนด กรุณาโหลดข้อมูลล่าสุดและตรวจสถานะก่อนลองอีกครั้ง':message);
+ err.status=status;
+ if(code)err.code=code;
+ if(rowOverlap)err.rowOverlap=true;
+ return err;
+}
 export const cloud=(()=>{
 const DEFAULT_CONFIG={"url": "https://iiuearxdsbilcpsfzhyp.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlpdWVhcnhkc2JpbGNwc2Z6aHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE3ODAyMTksImV4cCI6MjEwNzM1NjIxOX0.NlmieOWIm9medTsUzHkQdEvUySj-tat4KwIDOsCVvxg"};let runtimeOverride;const KEY='pn-weekly-cloud';
 const config=()=>runtimeOverride===undefined?DEFAULT_CONFIG:runtimeOverride;
@@ -1101,7 +1115,11 @@ async function requestOnce(name,body,xClientInfo){
  let data;try{
  const total=knownTransferSize(res.headers);if(res.body&&total>0){const reader=res.body.getReader(),decoder=new TextDecoder();let received=0,text='';while(true){const part=await reader.read();if(part.done)break;received+=part.value.length;text+=decoder.decode(part.value,{stream:true});if(close&&request.current===token)operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังตรวจผลบันทึก',detail:'กำลังรับข้อมูลจากระบบ',progress:Math.min(99,received/total*100)});}text+=decoder.decode();data=JSON.parse(text);}else data=await res.json();
  }catch{throw Error('Supabase ตอบกลับไม่ถูกต้อง HTTP '+res.status);}
- if(!res.ok){const message=data.message||data.error_description||'เชื่อมต่อฐานข้อมูลไม่สำเร็จ HTTP '+res.status,err=Error(/statement timeout/i.test(message)?'ฐานข้อมูลใช้เวลานานเกินกำหนด กรุณาโหลดข้อมูลล่าสุดและตรวจสถานะก่อนลองอีกครั้ง':message);err.status=res.status;err.problem=toProblemDetails(err,res.status,'/rest/v1/rpc/'+name);throw err;}
+ if(!res.ok){
+  const err=cloudRpcResponseError(name,data,res.status);
+  err.problem=toProblemDetails(err,res.status,'/rest/v1/rpc/'+name);
+  throw err;
+ }
  return data;
  }catch(e){e.problem||=toProblemDetails(e,e.status||503,'/rest/v1/rpc/'+name);throw e;}
  finally{clearTimeout(timer);if(request.current===token){close?.();request.close=undefined;}}
@@ -2390,8 +2408,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="faa1cb4821440537";
-const PN_OFFLINE_DIGESTS={"styles.css":"65ada0c9b6ce4ce3976a6d701062fd0581a4b18d98d5da9e01a5bbbbf8f101f6","roadnet.js":"8897cc5d9d3dcb2adbc130daf4c252dccc78abbbea5bfaa18dcf9e20d943952d","highway-page.js":"18d421eec5635999777ae3ca0852d9c7d8aae2fc697fd508feb6f901a3349eea","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"96aaa6566592dfb0e4885107ab29abd943f6275e0647bba9a24a917923b21051","projects-page.js":"9b877d7eeb95a947b6a9f23632414b0031ae2b0d08c57ede13b6564cf0a63661","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"4cb9cace6d68485fb45fc83d29d732107263382529967a4f46f9b4444ce93721","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"db53b9d52d1da9ab0c25a9524ec35b954236183fea5ba28130f1cec3d12fef13"};
+const PN_OFFLINE_ID="e7e60bbecf08f4f2";
+const PN_OFFLINE_DIGESTS={"styles.css":"d8122d4d12f95ce1bdc3b70db098c74ce9d45935a813e2701ad312932734832c","roadnet.js":"8897cc5d9d3dcb2adbc130daf4c252dccc78abbbea5bfaa18dcf9e20d943952d","highway-page.js":"3af7cc6f1cb7403e97e13d28bc658132cfa8f8003e7d1124f4072bd2da397937","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"96aaa6566592dfb0e4885107ab29abd943f6275e0647bba9a24a917923b21051","projects-page.js":"9b877d7eeb95a947b6a9f23632414b0031ae2b0d08c57ede13b6564cf0a63661","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"4cb9cace6d68485fb45fc83d29d732107263382529967a4f46f9b4444ce93721","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"b883e086586bc62bccbdfa081d2af537b6f69cd109014d2652b638a8c45e226c"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
