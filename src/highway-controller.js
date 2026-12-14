@@ -1673,7 +1673,23 @@ async function openHighwayImportBatch(batchId){
   (0, host.render)();
  }
 }
-function exportHighwaySegments(target){
+function highwayLedgerSelectionKind(key){
+ return key==='highway-ledger:pavement'?'pavement':key==='highway-ledger:row'?'row':null;
+}
+function exportHighwaySelection(key,ids){
+ const kind=highwayLedgerSelectionKind(key);
+ if(!kind||!Array.isArray(ids)||!ids.length||host.view!=='highways'||highwayState.tab!==kind||highwayState.isSyntheticFallback)return;
+ return exportHighwaySegments(kind+'-csv',new Set(ids.map(String)));
+}
+function editHighwaySelection(key,ids){
+ const kind=highwayLedgerSelectionKind(key);
+ if(!kind||ids.length!==1||host.view!=='highways'||highwayState.tab!==kind||highwayState.isSyntheticFallback)return;
+ const model=kind==='pavement'?hwPavementViewModel():hwRowViewModel();
+ const row=(model.filteredSegments??[]).find(item=>String(item.id)===String(ids[0])&&!item.isReadOnlySample);
+ if(!row)return (0,host.toast)('รายการไม่อยู่ในตัวกรองปัจจุบัน',true);
+ return host.PN_PAVEMENT_FORM_ENABLED&&kind==='pavement'?pnPavementDialogs().openPnPavementForm(row):openPnPublicManualDialog(row,kind);
+}
+function exportHighwaySegments(target,selectedIds=null){
  if(target==='registry-csv'){
   if(highwayState.isSyntheticFallback)return (0, host.toast)('ไม่มีข้อมูลทะเบียนจริงสำหรับส่งออก',true);
   const model=hwViewModel();
@@ -1697,6 +1713,7 @@ function exportHighwaySegments(target){
   rows=srcRows.filter(r=>r.normalized&&!(r.errors||[]).length).map(r=>r.normalized);
   baseName='ข้อมูลนำเข้าที่ผ่านเกณฑ์';
  }
+  if(selectedIds)rows=rows.filter(row=>selectedIds.has(String(row.id))&&!row.isReadOnlySample);
   if(!rows.length)return (0, host.toast)('ไม่มีข้อมูลสำหรับส่งออก',true);
  // Preserve the existing CSV filename contract.
  baseName=(0, host.datasetExportStem)(baseName,rows);
@@ -2225,5 +2242,5 @@ function bindHighways(){
  }
  bindHighwayRoadManager();
 }
-return { bindHighways, ensureHighwayRegistrySeed, highwayState, highways, loadHighwayRegistry, openHighwayRouteDialog, openHighwaySectionDialog, openPnPublicCsvDialog, toggleHighwayActiveRecord };
+return { bindHighways, ensureHighwayRegistrySeed, highwayState, highways, editHighwaySelection, exportHighwaySelection, loadHighwayRegistry, openHighwayRouteDialog, openHighwaySectionDialog, openPnPublicCsvDialog, toggleHighwayActiveRecord };
 }

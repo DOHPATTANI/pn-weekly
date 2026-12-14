@@ -189,6 +189,7 @@ const SELECTION_TOOLBAR_ACTIONS=Object.freeze({
 });
 
 const managementActionIcon=miniIcon;
+const isRoadnetLedgerSelection=key=>key==='highway-ledger:pavement'||key==='highway-ledger:row';
 export function selectionToolbarMarkup(key,weeklyLocked=false){
  const button=name=>{
   const [label,icon]=SELECTION_TOOLBAR_ACTIONS[name];
@@ -199,5 +200,5 @@ export function selectionToolbarMarkup(key,weeklyLocked=false){
  const review=key.startsWith('registry:')||(key.startsWith('catalog:')&&key!=='catalog:roadSections')||key==='quality';
  const remove=/^(reports:|registry:|expired:|catalog:)/.test(key);
  const markup=`<span role="status"></span><label class="select-all-label"><input type="checkbox" data-select-all aria-label="เลือกทั้งหมดทุกหน้าตามตัวกรอง"> เลือกทั้งหมด</label>${button('export')}${review?button('review'):''}${remove?button('delete'):''}`;
- return markup+(weekly?button('edit')+(weeklyLocked?'':button('confirm')):'')+manage;
+ return markup+(isRoadnetLedgerSelection(key)?button('edit'):'')+(weekly?button('edit')+(weeklyLocked?'':button('confirm')):'')+manage;
 }

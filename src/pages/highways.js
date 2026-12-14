@@ -361,6 +361,7 @@ export const createHighwayPage = getBindings => ctx => {
  const pagedPavements = pavSegments.slice((pavementPage - 1) * pageSize, pavementPage * pageSize);
 
  const rowSegs = rowVm.filteredSegments || [];
+ const roadnetSelection=(kind,rows)=>isSynthetic?'':('data-selection-key="highway-ledger:'+kind+'" data-selection-ids="'+hwEsc(JSON.stringify(rows.filter(row=>row.id&&!row.isReadOnlySample).map(row=>String(row.id))))+'"');
  const rowPages = Math.max(1, Math.ceil(rowSegs.length / pageSize));
  const rowPage = Math.max(1, Math.min(Number(hs.rowPage) || 1, rowPages));
  hs.rowPage = rowPage;
@@ -899,7 +900,7 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
     </div>
     <div class="table-scroll">
-     <table class="tbl operational-table hw-table" data-table-owner="highways-pavement" data-own-row-details>
+     <table class="tbl operational-table hw-table" data-table-owner="highways-pavement" data-own-row-details ${roadnetSelection('pavement',pavSegments)}>
       <thead>
        <tr>
         <th>สายทาง / ตอนควบคุม</th>
@@ -922,7 +923,7 @@ export const createHighwayPage = getBindings => ctx => {
         const roadInfo=[...new Set([seg.roadType,seg.roadForm].filter(Boolean))].join(' · ');
         const laneDetails=seg.laneDetails??seg.lane_details;
         const surfaces=[...new Set((Array.isArray(laneDetails)?laneDetails:[]).map(lane=>lane?.surface_type??lane?.surfaceType).filter(Boolean))];
-        return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-pavement="${hwEsc(seg.id)}"${colorAttr} tabindex="0" aria-selected="${isSel}">
+        return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-select-id="${hwEsc(seg.id)}" data-hw-select-pavement="${hwEsc(seg.id)}"${colorAttr} tabindex="0" aria-selected="${isSel}">
          <td class="hw-pav-route"><div class="hw-pav-heading"><strong>ทล. ${hwEsc(seg.routeCode)} · ${hwEsc(seg.sectionCode)}</strong></div><div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td class="tabular-nums hw-pav-chain"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">ระยะทาง ${hwEsc(seg.lengthKm.toFixed(3))} กม.</div></td>
          <td class="hw-pav-surface">${surfaces.map(surface=>`<span class="hw-surface-pill is-${/^ac\.?$/i.test(surface)?'ac':/^conc\.?$/i.test(surface)?'conc':'other'}">${hwEsc(surface)}</span>`).join(' ')}<div class="sub">${hwEsc(laneInfo)}${roadInfo ? ` · ${hwEsc(roadInfo)}` : ''}</div></td>
@@ -1042,7 +1043,7 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
     </div>
     <div class="table-scroll">
-     <table class="tbl operational-table hw-table" data-table-owner="highways-row">
+     <table class="tbl operational-table hw-table" data-table-owner="highways-row" ${roadnetSelection('row',rowSegs)}>
       <thead>
        <tr>
         <th>สายทาง / ตอน</th>
@@ -1057,7 +1058,7 @@ export const createHighwayPage = getBindings => ctx => {
       <tbody>
        ${pagedRows.map(seg => {
         const isSel = selRow?.id === seg.id;
-        return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-row="${hwEsc(seg.id)}" tabindex="0" aria-selected="${isSel}">
+        return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-select-id="${hwEsc(seg.id)}" data-hw-select-row="${hwEsc(seg.id)}" tabindex="0" aria-selected="${isSel}">
          <td><strong>ทล. ${hwEsc(seg.routeCode)}</strong> · ${hwEsc(seg.sectionCode)}<div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td><span class="hw-row-side-pill is-${hwEsc(seg.side)}">${hwEsc(seg.sideLabel)}</span></td>
          <td class="num tabular-nums"><strong>${seg.rowWidthLeftM ?? '–'} / ${seg.rowWidthRightM ?? '–'}</strong><div class="sub">${seg.totalRowWidthM != null ? `รวม ~${hwEsc(seg.totalRowWidthM)} ม.` : '–'}</div></td>
