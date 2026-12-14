@@ -8802,6 +8802,22 @@ html body.highways-shell header#executiveHeader.executive-header #notifications 
   min-block-size:44px;min-inline-size:44px;
  }
 }
+
+/* Archive uses shared management disclosure, with row count left of Manage on compact layouts. */
+@media screen and (max-width:850px){
+ #app.highways-ui .archive-panel .table-density>label:has(>[data-table-size="archive"]){
+  grid-column:1/3;justify-self:start;
+ }
+ #app.highways-ui .archive-panel .table-density>.selection-toolbar[data-selection-for^="reports:"]:not(.is-selecting){
+  grid-column:3;justify-self:end;
+ }
+}
+#app .archive-table .management-column .archive-actions{justify-content:center!important}
+/* The desktop shared toolbar assigns order independently of DOM order. */
+@media screen and (min-width:851px){
+ #app.highways-ui .archive-panel .table-density>label:has(>[data-table-size="archive"]){order:3!important}
+ #app.highways-ui .archive-panel .table-density>.selection-toolbar[data-selection-for^="reports:"]:not(.is-selecting){order:4!important}
+}
 /* Filter pattern confirmed in PN Weekly preview. Scope: dashboard, weekly and contract register. */
 @media screen {
  #app.highways-ui[data-screen="dashboard"] .pn-contract-controls > #category-filter {display:none!important}

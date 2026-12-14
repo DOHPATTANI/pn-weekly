@@ -764,3 +764,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-14 — Combine ROW transfer controls without stretching Add
 - Decision: let only the right-of-way ledger opt into an anchored variant of the existing shared transfer menu. Keep the three existing actions (CSV import, CSV/GeoJSON export) and the independent Add control. Do not change data, import confirmation, export allowlists or the other highway menus.
 - Regression: open and close the native disclosure, verify the button and menu hits at desktop and mobile, and preserve the reviewed overlap failure behavior. Revert this PR to return to two separate controls.
+
+### 2026-12-14 — Use central management actions for the archive list
+- Decision: keep distinct report detail, report preview, and open-for-edit actions in the existing disclosed Manage column. Preserve existing archive selection and mutation policy and existing reopen workflow; do not introduce a new report deletion action.
+- Verification: synthetic Chromium desktop/mobile confirmed layout, visible disclosure, keyboard dismissal and reopen regressions. No real write/export. Revert only this PR to restore the archive presentation.
