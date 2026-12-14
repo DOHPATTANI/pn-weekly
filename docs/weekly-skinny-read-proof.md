@@ -23,3 +23,14 @@ tests/fixtures/weekly-targeted-read.review.sql uses a STABLE function solely in 
 On the synthetic exact-scope case the candidate deep-equals the full reference DTO, including amounts, names, cold prior, IDs and whole totals; the intentionally inconsistent raw payment date returns NULL rather than hiding the row. A new aligned workspace revision reflects its new revision and equals the reference again. This targeted candidate is suitable for a disposable benchmark, not a production contract yet: cost/data tests at representative scale, ambiguous history and registry precedence, role/canonical writer parity, archive repair and concurrency remain separate gates. Do not use it for writes or promote the SQL fixture to a migration.
 
 If an authorized aggregate audit is wanted, reuse the candidate raw-vs-normalized current-entry CTE bounded to the exact eligible workspace/report. Select count(*) and COUNT(*) FILTER (WHERE normalized/raw membership or paid status differs), plus independent counts for null-safe paymentDate and acceptanceDate text mismatch. Do not emit keys, dates, names, raw entries or the document. This audit cannot establish name/prior correctness, and a zero mismatch count would only describe the measured revision.
+
+## Synthetic benchmark (COM-FEE, Node v26.13.1)
+PowerShell: set the environment variable WEEKLY_SKINNY_BENCH to 1 and run node --test --test-concurrency=1 tests/weekly-skinny-read.review.test.mjs. PGlite 0.5.9 PostgreSQL 18.6 wasm32 engine, not native PostgreSQL. Single connection, same forced report/fiscal year/funding/synthetic revision and engine, 185 rows (181 paid labels, one of those still needs a payment date); 5 visible. Rotate order; 3 warm-up calls per variant, 11 timed calls per variant. Report verbatim raw uncompressed UTF-8 JSON byte counts via Buffer.byteLength(JSON.stringify(result)) and the median of wall time spanning db.query plus response decoding. No external network, API, real user data, or setup/fixture insert cost included.
+
+| Runtime function | JSON bytes | Median ms |
+| --- | ---: | ---: |
+| public.pn2_load_scope (checked-in broad) | 74124 | 5.708 |
+| public.pn2_weekly_skinny_read_review (broad + exact DTO reference projection) | 2864 | 18.973 |
+| public.pn2_weekly_targeted_read_review (no legacy loader) | 2864 | 6.934 |
+
+This run shows 96.14% fewer uncompressed serialized bytes than broad; it does not show a faster query than broad in PGlite. The targeted function is faster than the wrapper for this one synthetic run. Wrapper and candidate deep-equal across the whole DTO at this size, and manual/offline/edit routes return fallback; the regular fixture still verifies fallback for raw-date divergence and existing snapshot. Do not infer site speed, real PostgreSQL time, memory, transfer compression or a reason to activate. Native disposable benchmarking and request/transfer round-trip measures are separate.

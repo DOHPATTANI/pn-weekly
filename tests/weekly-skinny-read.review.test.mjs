@@ -129,5 +129,48 @@ test('normalized scan matches a safe inner projection but cannot reproduce raw d
   await db.query("insert into public.pn2_report_snapshots values($1,'cur','{}')",[uid]);
   assert.equal(await direct(),undefined);
   assert.equal(await candidate(),null);
+
+  if(process.env.WEEKLY_SKINNY_BENCH==='1'){
+   await db.exec("delete from public.pn2_report_snapshots where report_id='cur'");
+   const payment=entry('เบิกจ่ายแล้ว','2026-12-07');
+   const pending=entry('รอเบิกจ่าย','',65);
+   const extra=Array.from({length:182},(_,i)=>{
+    const id='synthetic-'+String(i).padStart(3,'0');
+    return {id, title:'สัญญาทดสอบ '+id,year:2569,funding:'DOH',entry:i<3?pending:payment};
+   });
+   Object.assign(doc.reports[0].entries,Object.fromEntries(extra.map(x=>[x.id,x.entry])));
+   await db.query('update public.pn2_workspaces set document=$1,revision=44',[doc]);
+   await db.query(`insert into public.pn2_contracts
+    select $1,x->>'id',2569,'DOH',x-'entry' from jsonb_array_elements($2::jsonb) x`,[uid,extra]);
+   await db.query(`insert into public.pn2_entries
+    select $1,'cur',x->>'id',(x#>>'{entry,actual}')::numeric,x#>>'{entry,payment}',
+    nullif(x#>>'{entry,paymentDate}','')::date,null,false from jsonb_array_elements($2::jsonb) x`,[uid,extra]);
+   const broad=async()=> (await db.query("select public.pn2_load_scope('DOH',2569,'cur') body")).rows[0].body;
+   const variants={broad:await broad(), reference:await reference(), targeted:await candidate()};
+   assert.equal(Object.keys(variants.broad.reports[0].entries).length,185);
+   assert.equal(variants.reference.totals.all,185);
+   assert.equal(variants.reference.totals.paid,181);
+   assert.equal(variants.reference.rows.length,5);
+   assert.deepEqual(variants.targeted,variants.reference);
+   assert.equal(await candidate('offline'),null);
+   assert.equal(await candidate('manual'),null);
+   assert.equal(await candidate('edit'),null);
+   const calls=[['broad',broad],['reference',reference],['targeted',candidate]];
+   const latencies=Object.fromEntries(calls.map(([name])=>[name,[]]));
+   for(let round=0;round<14;round++){
+    const rotation=round%calls.length;
+    for(const [name,call] of [...calls.slice(rotation),...calls.slice(0,rotation)]){
+     const start=performance.now();
+     await call();
+     if(round>=3)latencies[name].push(performance.now()-start);
+    }
+   }
+   const median=ns=>[...ns].sort((a,b)=>a-b)[Math.floor(ns.length/2)];
+   const pg=(await db.query('select version() version')).rows[0].version;
+   const sizes=Object.fromEntries(Object.entries(variants).map(([k,v])=>[k,Buffer.byteLength(JSON.stringify(v))]));
+   console.log('WEEKLY BENCH '+JSON.stringify({runtime:'PGlite WASM (not native PostgreSQL)',node:process.version,pg,
+    syntheticRows:185,shown:5,paidByStatus:181,warmup:3,n:11,bytes:sizes,
+    medianMs:Object.fromEntries(Object.entries(latencies).map(([k,v])=>[k,Number(median(v).toFixed(3))]))}));
+  }
  } finally {await db.close();}
 });
