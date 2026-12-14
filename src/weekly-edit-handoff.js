@@ -10,9 +10,16 @@ const same=(a,b)=>!!a&&!!b&&a.connection===b.connection&&a.reportId===b.reportId
  * the same scope share the first intent's promise; they do not switch projects.
  * `installFullWorkspace(data, scope)` must return literal `true` synchronously
  * after installation. A promise or any other value leaves the editor closed.
+ * @param {object} callbacks Host integration for the current weekly screen.
+ * @param {() => ({connection: object,reportId:string,funding:string,year:number,revision:number,online:boolean}|null)} callbacks.readContext Current scope; its connection identity must stay stable.
+ * @param {() => Promise<object>} callbacks.loadFullWorkspace Reads the canonical workspace, not a projection.
+ * @param {(data:object,scope:object) => boolean} callbacks.installFullWorkspace Installs synchronously and returns literal true on success.
+ * @param {(target:{reportId:string,projectId:string,revision:number}) => void} callbacks.openEditor Opens the original editor; must not save.
+ * @returns {{begin:(projectId:string)=>Promise<object>,cancel:()=>void}} Edit trigger and pending-intent cancellation.
  */
 export function createWeeklyEditHandoff({readContext,loadFullWorkspace,installFullWorkspace,openEditor}){
  let pending=null, generation=0;
+ /** @param {string} projectId Canonical project to open. @returns {Promise<object>} First pending intent's result for the same scope; never saves. */
  function begin(projectId){
   const current=readContext();
   // Capture scalar scope values; the host may mutate its context object in place.
