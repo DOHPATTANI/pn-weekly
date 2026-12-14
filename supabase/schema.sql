@@ -9025,5 +9025,27 @@ end $delete$;
 
 revoke all on function public.pn2_delete_registry_contract_v1(text,bigint) from public;
 grant execute on function public.pn2_delete_registry_contract_v1(text,bigint) to anon, authenticated, service_role;
+-- Bulk selection is atomic and shares the same protection as one confirmed row.
+create or replace function public.pn2_delete_registry_contracts_v1(requested_registry_ids text[], expected_revision bigint)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+set statement_timeout = '15s'
+as $bulk$
+declare selected_id text; next_rev bigint:=expected_revision; count_removed integer:=0;
+begin
+ if coalesce(cardinality(requested_registry_ids),0) not between 1 and 20
+ or exists(select from unnest(requested_registry_ids) a(id) where nullif(btrim(id),'') is null)
+ or (select count(distinct a.id) from unnest(requested_registry_ids) a(id)) is distinct from cardinality(requested_registry_ids)::bigint
+ then raise exception using errcode='22023',message='โปรดเลือกสัญญาที่ไม่ซ้ำกัน 1 ถึง 20 รายการต่อครั้ง'; end if;
+ foreach selected_id in array requested_registry_ids loop
+  next_rev:=(public.pn2_delete_registry_contract_v1(selected_id,next_rev)->>'revision')::bigint;
+  count_removed:=count_removed+1;
+ end loop;
+ return jsonb_build_object('status','deleted','count',count_removed,'revision',next_rev);
+end $bulk$;
+revoke all on function public.pn2_delete_registry_contracts_v1(text[],bigint) from public;
+grant execute on function public.pn2_delete_registry_contracts_v1(text[],bigint) to anon, authenticated, service_role;
 notify pgrst,'reload schema';
 commit;

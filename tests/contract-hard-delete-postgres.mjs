@@ -23,6 +23,7 @@ test('permanent registry delete is revisioned and leaves historical references u
   await db.exec('set role anon');
   await assert.rejects(()=>call('remove',6),/ข้อมูลเปลี่ยน/);
   await assert.rejects(()=>call('historic',7),/ยังมีรายงาน/);
+  await assert.rejects(()=>db.query("select public.pn2_delete_registry_contracts_v1(array['remove','historic'],7)"),/ยังมีรายงาน/);
   assert.deepEqual((await call('remove',7)),{status:'deleted',registryId:'remove',revision:8});
   await db.exec('reset role');
   assert.deepEqual(await check(),['historic']);
