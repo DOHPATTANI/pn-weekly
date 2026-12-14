@@ -65,14 +65,15 @@ for(const mode of ['light','dark'])test('contract header and row pictograms pres
  }
  const edit=page.locator('[data-registry-edit]').first(),remove=page.locator('[data-registry-delete]').first();
  if(info.project.name==='mobile-390'){
-  for(const width of [320,360,390]){
+  for(const width of [320,360,390,425]){
    await page.setViewportSize({width,height:844});
    const geometry=await remove.evaluate(button=>{
     const cell=button.closest('td')!,a=button.getBoundingClientRect(),c=cell.getBoundingClientRect();
     const first=cell.querySelector('[data-registry-view]')!.getBoundingClientRect();
-    const centered=Math.abs((first.left+a.right)/2-(c.left+c.right)/2)<=2;
     const wrap=button.closest('.row-actions')!, w=wrap.getBoundingClientRect(), cs=getComputedStyle(wrap), cl=getComputedStyle(cell);
-    return {flags:[centered,a.width>=44&&a.height>=44,document.documentElement.scrollWidth<=innerWidth],cell:[c.left,c.right],wrap:[w.left,w.right,cs.justifyContent,cs.width],first:[first.left,first.right],last:[a.left,a.right],pad:[cl.paddingLeft,cl.paddingRight],vw:innerWidth};
+    const rightAligned=cs.justifyContent==='flex-end'&&Math.abs(c.right-parseFloat(cl.paddingRight)-a.right)<=2&&first.left>=c.left;
+    const buttons=[...wrap.querySelectorAll('button')].map(el=>el.getBoundingClientRect());
+    return {flags:[rightAligned,buttons.length===3&&buttons.every(b=>b.width>=44&&b.height>=44),document.documentElement.scrollWidth<=innerWidth],cell:[c.left,c.right],wrap:[w.left,w.right,cs.justifyContent,cs.width],first:[first.left,first.right],last:[a.left,a.right],pad:[cl.paddingLeft,cl.paddingRight],vw:innerWidth};
    });
    expect(geometry.flags,JSON.stringify(geometry)).toEqual([true,true,true]);
   }

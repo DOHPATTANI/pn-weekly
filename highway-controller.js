@@ -1,5 +1,13 @@
-// Runtime controller shared by highway screens and contract references.
-// Shell state is read through explicit live bindings; the controller never assigns shell variables.
+/**
+ * Creates the shared highway registry and ledger controller used by the shell and contract views.
+ * Factory construction creates controller-local state; returned operations may fetch data,
+ * render or bind DOM events, and invoke the existing confirmed write flows through host services.
+ * @param {object} host Shell services (cloud, rendering, dialogs, and actions) and live getters for
+ *   mutable values such as view, connectivity and funding. The caller in src/operations.js defines
+ *   the bindings; the controller reads them at action time and never assigns shell variables.
+ * @returns {object} Shared highwayState and operations that load/render the registry, bind its UI,
+ *   open route, section and import dialogs, and toggle active records.
+ */
 export function createHighwayController(host){
 const pendingOpenLedgerReviews=new Map();
 async function sha256Hex(text){

@@ -328,12 +328,12 @@ function alignEditorManagement(root){
  }
 }
 function mountReadTables(root){alignEditorManagement(root);
+ mountStandaloneTableManagement(root);
  for(const table of root.querySelectorAll('.table-scroll > table')){
   if(table.dataset.tableOwner||table.closest('.report-preview')||table.dataset.readMounted||table.matches('.personnel-edit-table,.segment-edit-table,.ah-ledger-edit-table')||table.classList.contains('import-history-table'))continue;
   table.dataset.readMounted='true';table.classList.add('operational-table');
   const head=table.tHead?.rows[0],body=table.tBodies[0];if(!head||!body)continue;
-  const manage=[...head.cells].find(h=>/^(จัดการ|ดำเนินการ)$/.test(h.textContent.trim()));
-  if(manage){const index=manage.cellIndex,count=head.cells.length;for(const row of [head,...body.rows])if(row.cells.length===count){const cell=row.cells[index];cell.classList.add('management-column');row.append(cell);}}
+  const manage=findTableManagementHeading(table);alignTableManagementColumn(table,manage);
   const rows=[...body.rows].filter(r=>r.cells.length===head.cells.length&&!r.querySelector('.empty'));
   const inline=!!table.closest('.contract-dossier')&&table.matches('.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]');
   const bar=inline?null:document.createElement('div');let pageNo=1,sortIndex=-1,dir=1;if(bar){bar.className='table-density tw-table-toolbar';bar.innerHTML='<label>แสดง <select aria-label="จำนวนแถวต่อหน้า">'+[10,25,50,100].map(n=>'<option>'+n+'</option>').join('')+'</select> แถว</label><button type="button" class="btn" data-read-prev aria-label="หน้าก่อนหน้า">‹</button><span></span><button type="button" class="btn" data-read-next aria-label="หน้าถัดไป">›</button>';table.closest('.table-scroll').before(bar);}
@@ -574,7 +574,12 @@ function mountRowDetails(root=document){
    continue;
   }
   const owner=table.dataset.tableOwner,actions=['highways-routes','highways-sections','highways-row'].includes(owner)?row.querySelector('.row-actions'):null;
+  const management=['catalog','quality','pending'].includes(owner)?(row.querySelector('.management-column')||row.cells[findTableManagementHeading(table)?.cellIndex]):null;
   if(actions){button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
+  else if(management){
+   const group=management.querySelector('.row-actions,.actions,.mobile-cell-value')||management;
+   button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');group.prepend(button);
+  }
   else (identity.querySelector(':scope>.mobile-cell-value')||identity).append(button);
  }}
 }
@@ -684,7 +689,7 @@ function mountResponsiveRows(root=document){
    }
   }
  }
- mountMobileInputs();mountRowDetails();syncWeeklyArchivedCards();syncAssetPreviewCards();
+ mountMobileInputs();mountStandaloneTableManagement($('#app'));mountRowDetails();syncWeeklyArchivedCards();syncAssetPreviewCards();
 }
 
 function mountMobileInputs(){for(const input of $$('#app input,#modal input,#app select,#modal select,#app textarea,#modal textarea')){
@@ -760,8 +765,7 @@ function mountTablePresentation(){
  for(const table of $$('#app table')){
   if(table.closest('.report-preview')||table.matches('.dash-v25-clean-table,.import-history-table')||!table.tHead||table.dataset.presentationMounted)continue;
   table.dataset.presentationMounted='true';table.classList.add('operational-table');
-  const headers=[...table.tHead.rows[0].cells];const manage=headers.find(h=>/^(จัดการ|ดำเนินการ)$/.test(h.textContent.trim()));
-  if(manage){const index=manage.cellIndex;for(const row of [table.tHead.rows[0],...table.tBodies[0].rows]){if(row.cells.length!==headers.length)continue;const cell=row.cells[index];cell.classList.add('management-column');row.append(cell);}manage.classList.add('management-column');}
+  const manage=findTableManagementHeading(table);alignTableManagementColumn(table,manage);
   // Sort the complete loaded master dataset before its owner slices pages.
   if(table.classList.contains('catalog-table')){let index=0;for(const h of table.tHead.rows[0].cells){if(h===manage||h.querySelector('input'))continue;const column=index++,tab=$('[data-catalog-tab].active')?.dataset.catalogTab,sort=tableSorts.get('catalog:'+tab);const label=h.textContent;h.setAttribute('aria-sort',sort?.index===column?(sort.dir===1?'ascending':'descending'):'none');h.innerHTML='<button type="button" class="sort-head" aria-label="เรียงตาม'+esc(label)+'">'+esc(label)+svgIcon('sort')+'</button>';h.querySelector('button').onclick=()=>{tableSorts.set('catalog:'+tab,{index:column,dir:sort?.index===column?-sort.dir:1});$('#catalog-search').dispatchEvent(new Event('input',{bubbles:true}));};}}
   const range=table.closest('.card')?.querySelector('.table-foot > span');if(range&&/^แสดง /.test(range.textContent))range.remove();const owner=table.dataset.tableOwner;if(['archive','quality','projects','expired','pending'].includes(owner)){let i=0;for(const h of table.tHead.rows[0].cells){if(h.querySelector('input')||h.matches('.management-column,[data-table-action-header]')||!h.textContent.trim())continue;const column=i++,label=h.textContent,sort=tableSorts.get(owner);h.setAttribute('aria-sort',sort?.index===column?(sort.dir===1?'ascending':'descending'):'none');h.innerHTML='<button type="button" class="sort-head" aria-label="เรียงตาม'+esc(label)+'">'+esc(label)+svgIcon('sort')+'</button>';h.querySelector('button').onclick=()=>{tableSorts.set(owner,{index:column,dir:sort?.index===column?-sort.dir:1});archivePage=qualityPage=1;render();};}}const scroll=table.closest('.table-scroll');if(owner&&scroll&&!table.classList.contains('dash-v25-clean-table')){const bar=document.createElement('div');bar.className='table-density'+(owner==='registry'?' registry-density':'');bar.innerHTML='<label>แสดง <select aria-label="จำนวนแถวต่อหน้า" data-table-size="'+owner+'">'+[10,25,50,100].map(n=>'<option '+(tableSize(owner)===n?'selected':'')+'>'+n+'</option>').join('')+'</select> แถว</label>';scroll.before(bar);mountHighwayManagementToolbar(table,bar,owner);bar.querySelector('select').onchange=e=>{setTableSize(owner,e.target.value);page=1;archivePage=1;qualityPage=1;expiredPage=1;if(owner==='catalog')$('#catalog-search').dispatchEvent(new Event('input',{bubbles:true}));else render();};}
