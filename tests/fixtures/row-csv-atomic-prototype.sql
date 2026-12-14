@@ -49,10 +49,10 @@ declare
   workspace constant uuid := '00000000-0000-0000-0000-000000000001';
   item jsonb; src text; row_action text; row_id text; side_name text;
   start_m integer; end_m integer; prior_start integer; prior_end integer;
-  route public.doh_highway_routes%rowtype;
-  section public.doh_highway_control_sections%rowtype;
-  old_row public.doh_highway_row_segments%rowtype;
-  new_row public.doh_highway_row_segments%rowtype;
+  route record;
+  section record;
+  old_row record;
+  new_row record;
   g jsonb; before_doc jsonb; provenance jsonb; new_details jsonb;
   left_m numeric(8,2); right_m numeric(8,2); total_m numeric(8,2); legal text;
   claimed_ids text[] := '{}'; claim_key jsonb; claimed_grains jsonb := '[]';
@@ -82,14 +82,17 @@ begin
     end_m := (item->>'km_end_m')::integer;
     if start_m >= end_m then raise exception 'invalid ROW station range'; end if;
 
-    select * into route from public.doh_highway_routes r
+    select r.id,r.route_code,r.network_owner_code,r.updated_at into route
+      from public.doh_highway_routes r
       where r.workspace_id=workspace and r.id=item->>'route_id' and r.is_active for share;
     if not found or route.route_code is distinct from item->>'route_code'
       or route.network_owner_code is distinct from item->>'network_owner_code'
       or route.updated_at is distinct from (item->>'expected_route_updated_at')::timestamptz then
       raise exception 'stale or inactive ROW route';
     end if;
-    select * into section from public.doh_highway_control_sections s
+    select s.id,s.route_id,s.section_code,s.updated_at,s.geometry_revision,s.km_start_m,s.km_end_m,
+      s.km_direction_status,s.reference_geom into section
+      from public.doh_highway_control_sections s
       where s.workspace_id=workspace and s.id=item->>'section_id' and s.is_active for share;
     if not found or section.route_id is distinct from route.id
       or section.section_code is distinct from item->>'section_code'
@@ -107,6 +110,7 @@ begin
     claimed_grains := claimed_grains || jsonb_build_array(claim_key);
 
     before_doc := null;
+    new_details := '{}'::jsonb;
     prior_start := start_m; prior_end := end_m;
     if row_action='remap' then
       if (item->>'previous_km_start_m') is null or (item->>'previous_km_start_m') !~ '^[0-9]{1,9}$'
@@ -123,7 +127,9 @@ begin
       raise exception 'ROW previous range applies only to an explicit remap';
     end if;
     if row_action in ('replace','remap') then
-      select * into old_row from public.doh_highway_row_segments r
+      select r.section_id,r.side,r.km_start_m,r.km_end_m,r.updated_at,r.geometry_revision,
+        r.geometry,r.details,to_jsonb(r) as audit_doc into old_row
+        from public.doh_highway_row_segments r
         where r.workspace_id=workspace and r.id=row_id and r.is_active for update;
       if not found or old_row.section_id is distinct from section.id
         or old_row.side is distinct from side_name
@@ -132,7 +138,8 @@ begin
         or old_row.geometry_revision is distinct from (item->>'expected_geometry_revision')::integer then
         raise exception 'stale or changed immutable ROW segment';
       end if;
-      before_doc := to_jsonb(old_row);
+      before_doc := old_row.audit_doc;
+      new_details := old_row.details;
     elsif row_id is not null or item ? 'expected_updated_at' or item ? 'expected_geometry_revision' then
       raise exception 'ROW insert cannot claim an existing revision';
     end if;
@@ -164,7 +171,6 @@ begin
     total_m := pn_row_csv_test.width(item->>'row_width_m');
     legal := nullif(btrim(item->>'legal_reference'),'');
     if length(legal)>2048 then raise exception 'ROW legal reference too long'; end if;
-    new_details := case when row_action in ('replace','remap') then old_row.details else '{}'::jsonb end;
     if total_m is not null then new_details := jsonb_set(new_details,'{row_width_m}',to_jsonb(total_m),true); end if;
 
     if row_action in ('replace','remap') then
@@ -174,18 +180,20 @@ begin
           row_width_left_m=coalesce(left_m,r.row_width_left_m),row_width_right_m=coalesce(right_m,r.row_width_right_m),
           legal_reference=coalesce(legal,r.legal_reference),details=new_details,
           updated_at=greatest(clock_timestamp(),r.updated_at+interval '1 microsecond')
-        where r.id=row_id and r.workspace_id=workspace returning * into strict new_row;
+        where r.id=row_id and r.workspace_id=workspace
+        returning r.id,r.updated_at,r.geometry_revision,to_jsonb(r) as audit_doc into strict new_row;
     else
-      insert into public.doh_highway_row_segments(id,workspace_id,section_id,km_start_m,km_end_m,side,
+      insert into public.doh_highway_row_segments as r(id,workspace_id,section_id,km_start_m,km_end_m,side,
         geometry,row_width_left_m,row_width_right_m,legal_reference,details)
         values('HWY-ROW-'||replace(gen_random_uuid()::text,'-',''),workspace,section.id,start_m,end_m,side_name,
-          g,left_m,right_m,legal,new_details) returning * into strict new_row;
+          g,left_m,right_m,legal,new_details)
+        returning r.id,r.updated_at,r.geometry_revision,to_jsonb(r) as audit_doc into strict new_row;
     end if;
     provenance := jsonb_build_object('route_id',route.id,'reference_revision',section.geometry_revision,
       'geometry_source',src,'station_calibration_verified',false);
     insert into public.doh_highway_audit_log(workspace_id,entity_kind,entity_id,action,before_doc,after_doc)
       values(workspace,'section',section.id,'row_csv_geometry_'||row_action,before_doc,
-        to_jsonb(new_row)||jsonb_build_object('_row_csv_geometry',provenance));
+        new_row.audit_doc||jsonb_build_object('_row_csv_geometry',provenance));
     results := results || jsonb_build_array(jsonb_build_object('id',new_row.id,
       'updated_at',new_row.updated_at,'geometry_revision',new_row.geometry_revision));
   end loop;
@@ -229,7 +237,7 @@ $fn$;
 create function pn_row_csv_test.confirm_preview(h uuid, s text, r text, p text, selected jsonb, remaps jsonb)
 returns jsonb language plpgsql set search_path=pg_catalog, public as $fn$
 declare
- rec pn_row_csv_test.preview_stage%rowtype;
+ rec record;
  choice jsonb;
  candidate jsonb;
  n integer;
@@ -239,7 +247,8 @@ declare
  payloads jsonb := '[]';
  result jsonb;
 begin
- select * into rec from pn_row_csv_test.preview_stage where handle=h for update;
+ select scope_hash,request_hash,preview_hash,superseded_at,expires_at,receipt,stage
+ into rec from pn_row_csv_test.preview_stage where handle=h for update;
  if not found or rec.scope_hash is distinct from s or rec.request_hash is distinct from r or rec.preview_hash is distinct from p then
    raise exception 'preview binding mismatch'; end if;
  if rec.superseded_at is not null or rec.expires_at<=clock_timestamp() then raise exception 'preview expired or superseded'; end if;
