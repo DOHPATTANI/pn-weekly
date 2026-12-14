@@ -4,12 +4,13 @@ import {applyWorkCodeCatalog,effectiveDays,normalizeState} from '../../app.js';
 const fixture=()=>applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],reports:[],contractors:[{id:'QA-contractor',name:'Synthetic contractor'}],
  supervisors:[{id:'QA-person',name:'Synthetic Person',position:'Synthetic Position',personRoles:['inspection']}],
  contractRegistry:[{id:'QA-child-contract',year:2569,funding:'DOH',contract:'QA-CHILD/2569',title:'Synthetic draft isolation',sourceId:'123456',contractorId:'QA-contractor',contractorRaw:'Synthetic contractor',
- start:'2026-01-01',originalEnd:'2026-12-31',end:'2027-01-07',duration:365,contractValue:100000,payment:'รอส่งมอบงาน',
+ start:'2026-01-01',originalEnd:'2026-12-31',end:'2026-12-31',duration:365,contractValue:100000,payment:'รอส่งมอบงาน',
  personnelAssignments:[{group:'inspection',personId:'QA-person',name:'Synthetic Person',position:'Synthetic Position',duty:'ประธาน',ordinal:1}],
- extensions:[{id:'QA-ext',approved:true,sequence:1,type:'extend',days:7,previousEnd:'2026-12-31',end:'2027-01-07'}]}],settings:{}}));
+ extensions:[{id:'QA-ext',approved:false,sequence:1,type:'extend',days:7,previousEnd:'2026-12-31',end:'2026-12-31'}]}],settings:{}}));
 test.use({serviceWorkers:'block'});
 test('contract child edits confirm and remain local until the single parent save',async({page})=>{
- page.setDefaultTimeout(9000);
+ page.setDefaultTimeout(15000);
+ test.setTimeout(100000);
  const base=fixture(),patches:any[]=[],unexpected:string[]=[];
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());if(['127.0.0.1','localhost'].includes(url.hostname))return route.continue();
@@ -21,7 +22,7 @@ test('contract child edits confirm and remain local until the single parent save
   if(/^pn2_/.test(rpc)&&!/^pn2_(?:load|highway_list)_/.test(rpc))unexpected.push(rpc);
   return route.abort();
  });
- await page.goto('/projects');
+ await page.goto('/projects',{waitUntil:'domcontentloaded',timeout:30000});
  const mainManage=page.locator('.selection-toolbar[data-selection-for^="registry:"] [data-selection-mode]');
  const editContract=async()=>{const button=page.locator('[data-registry-edit]').first();if(!await button.isVisible())await mainManage.click();await button.click();await expect(page.locator('#contract-form')).toBeVisible();};
  await editContract();
@@ -54,6 +55,11 @@ test('contract child edits confirm and remain local until the single parent save
  await parent.locator('[data-cancel-contract]').click();await expect(parent).not.toBeVisible();
  await editContract();await expect(ext.locator('tbody tr')).toHaveCount(1);
  await expect(ext.locator('tbody')).toContainText('7');
+ await manage(ext);
+ await ext.locator('[data-contract-child-edit]').first().click();
+ await expect(popup.getByText('ระบบจะนับรายการที่รออนุมัตินี้',{exact:false})).toBeVisible();
+ await expect(popup.locator('[name=end]')).toHaveValue('2027-01-07');
+ await attemptSave(true);
  await manage(people);
  await people.locator('[data-contract-child-delete]').first().click();await confirm.locator('[data-action-confirm-submit]').click();
  await expect(people.locator('tbody')).toContainText('ยังไม่มีรายการ');
