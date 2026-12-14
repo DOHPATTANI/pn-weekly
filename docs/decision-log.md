@@ -752,3 +752,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Decision: use the common per-table Manage disclosure and icon actions in the committee, supervisors, road ranges, and duration-adjustment sections of the contract editor. Put Add before Manage. The child overlay does not submit the parent or update master personnel.
 - Confirm each Save/Delete, mutate only the in-memory current draft, and persist via the existing confirmed parent save. Keep extension chain, existing approval behavior, picker validation, and type/role separation. Discarding the parent leaves stored values unchanged.
 - Scope: contract editor and focused regressions; no schema, access, or release mechanism change. Revert this PR for UI rollback; no database rollback.
+
+### 2026-12-14 — Close the seam above sticky contract and pavement form tabs
+- Decision: move the top spacing inside the two supported forms rather than reserving a blank strip at the scrollport. The shared opaque rail covers the header-to-rail boundary while scrolling; the initial spacing and horizontal tab scroll remain.
+- Regression: synthetic 523px contract edit and 538px pavement add in both themes; scroll, hit-test the seam, and leave input state untouched. No permissions/data change. Revert this CSS-only PR to restore previous spacing.
