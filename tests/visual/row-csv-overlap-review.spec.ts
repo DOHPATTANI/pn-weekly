@@ -1,0 +1,63 @@
+import {expect,test} from '@playwright/test';
+import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+
+const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:1,projects:[],contractors:[],years:[2569],reports:[],settings:{highwayConfig:{features:{longdoMap:false}}}}));
+const route={id:'fixture-route',route_code:'0042',official_name:'Synthetic road',is_active:true};
+const section={id:'fixture-section',route_id:route.id,section_code:'0201',section_name:'Synthetic section',km_start_m:10000,km_end_m:30000,is_active:true};
+test.use({serviceWorkers:'block'});
+test('ROW CSV rejected by overlap constraint keeps reviewed range and requires fresh review',async({page})=>{
+ const stages:Record<string,unknown>[]=[],commits:Record<string,unknown>[]=[],unexpected:string[]=[];
+ await page.route('**/*',req=>{
+  const url=new URL(req.request().url());
+  if(['127.0.0.1','localhost'].includes(url.hostname))return req.continue();
+  if(!url.hostname.endsWith('.supabase.co'))return req.abort();
+  const rpc=url.pathname.split('/').at(-1);
+  if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
+  if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[route],sections:[section],audit:[]}});
+  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{segments:[]}});
+  if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batches:[],rows:[]}});
+  if(rpc==='pn2_highway_stage_import'){
+   const payload=req.request().postDataJSON().payload;
+   stages.push(payload);
+   return req.fulfill({json:{batch:{id:'synthetic-batch',kind:'row_csv',status:'staged',row_count:1},rows:payload.rows}});
+  }
+  if(rpc==='pn2_highway_commit_import'){
+   commits.push(req.request().postDataJSON());
+   return req.fulfill({status:409,json:{code:'23P01',message:'conflicting key value violates exclusion constraint "doh_highway_row_active_interval_excl"',details:'PRIVATE-ROW-ID'}});
+  }
+  unexpected.push(rpc??'');return req.abort();
+ });
+ await page.goto('/highways');
+ await page.locator('[data-hw-tab=row]').click();
+ const mobileTable=page.locator('[data-hw-mobile-pane=table]');
+ if(await mobileTable.isVisible())await mobileTable.click();
+ await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า$/}).click();
+ const open=()=>page.locator('[data-hw-go-import=row_csv]').click();
+ await open();
+ const dialog=page.locator('[data-hw-import-dialog]');
+ const chooseFile=async()=>dialog.locator('#hw-import-file').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('route_code,section_code,km_start,km_end,side,row_width_left_m\n0042,0201,10+100,10+250,left,5\n')});
+ const stage=dialog.locator('[data-hw-action=stage-import]'),confirm=dialog.locator('[data-hw-action=commit-import]');
+ const compare=dialog.locator('[data-table-owner=highways-import-preview]'),range=/10\+100.*10\+250/;
+ await chooseFile();
+ await expect(compare).toContainText(range);
+ await expect(stage).toBeEnabled();
+ expect(stages).toEqual([]);expect(commits).toEqual([]);
+ await stage.click();await expect(confirm).toBeEnabled();
+ await confirm.click();
+ await expect(dialog).toBeVisible();await expect(compare).toContainText(range);
+ const warning=dialog.getByRole('alert').filter({hasText:'ช่วง กม. เขตทางทับซ้อน'});
+ await expect(warning).toBeVisible();
+ await expect(warning).toContainText('ตรวจช่วง กม. และฝั่งทาง');
+ await expect(dialog).not.toContainText(/PRIVATE-ROW-ID|doh_highway_row_active_interval_excl|23P01/);
+ await expect(confirm).toBeDisabled();
+ expect(stages).toHaveLength(1);expect(stages[0]).toMatchObject({kind:'row_csv',rows:[{normalized:{section_id:section.id,side:'left',km_start_m:10100,km_end_m:10250}}]});
+ expect(commits).toEqual([{requested_batch_id:'synthetic-batch'}]);
+ await dialog.locator('[data-hw-close-import-dialog]').click();
+ await expect(dialog).toBeHidden();
+ await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า$/}).click();
+ await open();
+ await dialog.locator('[data-hw-action=clear-import]').click();
+ await chooseFile();
+ await expect(stage).toBeEnabled();await expect(warning).toBeHidden();
+ expect(stages).toHaveLength(1);expect(commits).toHaveLength(1);expect(unexpected).toEqual([]);
+});

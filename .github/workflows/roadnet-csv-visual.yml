@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'tests/visual/roadnet-visible-export.spec.ts'
+      - 'tests/visual/row-csv-overlap-review.spec.ts'
+      - 'tests/row-overlap-error.test.mjs'
+      - 'src/cloud-client.js'
+      - 'src/highway-controller.js'
       - 'src/highway-import.js'
       - 'src/pages/highways.js'
       - '.github/workflows/roadnet-csv-visual.yml'
@@ -21,6 +25,8 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline
       - run: npm run test:visual -- roadnet-visible-export.spec.ts --retries=0
+      - run: node --test tests/row-overlap-error.test.mjs
+      - run: npm run test:visual -- row-csv-overlap-review.spec.ts --project desktop-reference --project mobile-390 --retries=0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
