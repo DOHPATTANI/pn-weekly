@@ -822,7 +822,7 @@ const ACTION_GLYPHS=Object.freeze({
  close:'<path d="m6 6 12 12M18 6 6 18"/>',
 });
 export const miniIcon=name=>Object.hasOwn(ACTION_GLYPHS,name)?'<svg class="pn-action-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACTION_GLYPHS[name]+'</svg>':'';
-const ICON_ACTIONS=Object.freeze({map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"]});
+const ICON_ACTIONS=Object.freeze({map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"],preview:["archive","ดูตัวอย่างรายงาน"],open:["open","เปิดข้อมูลรายสัปดาห์"]});
 export function renderIconAction(action,attribute,value,options={}){
  const [icon,defaultLabel]=ICON_ACTIONS[action];
  const label=esc(options.label??defaultLabel),extra=options.className?' '+esc(options.className):'';
@@ -2408,8 +2408,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="e6f528af669eeeba";
-const PN_OFFLINE_DIGESTS={"styles.css":"b908ffeb76cf518746e06260709126c728f6307da045e27e797d51b67e42c69a","roadnet.js":"8897cc5d9d3dcb2adbc130daf4c252dccc78abbbea5bfaa18dcf9e20d943952d","highway-page.js":"863370dd27fd19d09fe7ac10a6bf32c2bde1c0bb2a56a94b7a255ce05bd14115","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"134f5bb513ec2594c1aed1ad51cdb5243d6729a40edb0dbc039e99c051cf8459","projects-page.js":"9b877d7eeb95a947b6a9f23632414b0031ae2b0d08c57ede13b6564cf0a63661","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"4cb9cace6d68485fb45fc83d29d732107263382529967a4f46f9b4444ce93721","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"b883e086586bc62bccbdfa081d2af537b6f69cd109014d2652b638a8c45e226c"};
+const PN_OFFLINE_ID="28dd1370cf20d533";
+const PN_OFFLINE_DIGESTS={"styles.css":"80ff9ade20dac915a754ece2e6f92ecc4a7edfcf0a3d71d53952e40c2d295e41","roadnet.js":"8897cc5d9d3dcb2adbc130daf4c252dccc78abbbea5bfaa18dcf9e20d943952d","highway-page.js":"863370dd27fd19d09fe7ac10a6bf32c2bde1c0bb2a56a94b7a255ce05bd14115","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"134f5bb513ec2594c1aed1ad51cdb5243d6729a40edb0dbc039e99c051cf8459","projects-page.js":"9b877d7eeb95a947b6a9f23632414b0031ae2b0d08c57ede13b6564cf0a63661","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"4cb9cace6d68485fb45fc83d29d732107263382529967a4f46f9b4444ce93721","reports-page.js":"96e64a42c49838fef055ee3f520d23f4cd6ce7b9fddd3273577f32347d5b540d","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"b883e086586bc62bccbdfa081d2af537b6f69cd109014d2652b638a8c45e226c"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -3144,7 +3144,7 @@ function mountRowDetails(root=document){
    continue;
   }
   const owner=table.dataset.tableOwner,actions=['highways-routes','highways-sections','highways-row'].includes(owner)?row.querySelector('.row-actions'):null;
-  const management=(['catalog','quality','pending'].includes(owner)||table.hasAttribute('data-contract-dossier-personnel'))?(row.querySelector('.management-column')||row.cells[findTableManagementHeading(table)?.cellIndex]):null;
+  const management=(['catalog','quality','pending','archive'].includes(owner)||table.hasAttribute('data-contract-dossier-personnel'))?(row.querySelector('.management-column')||row.cells[findTableManagementHeading(table)?.cellIndex]):null;
   if(actions){button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
   else if(management){
    const group=management.querySelector('.row-actions,.actions')||management.querySelector('.mobile-cell-value')||management;
@@ -3341,7 +3341,7 @@ function mountTablePresentation(){
  for(const table of $$('#app table[data-selection-key]')){
   const key=table.dataset.selectionKey,toolbar=[...$$('#app .selection-toolbar')].find(t=>t.dataset.selectionFor===key);
   const density=table.closest('.table-scroll')?.previousElementSibling;
-  if(toolbar&&density?.classList.contains('table-density')){const size=density.querySelector(':scope > label');const owner=table.dataset.tableOwner;if(owner==='registry')density.append(toolbar);else density.insertBefore(toolbar,size);const search=owner==='registry'?$('#registry-search'):owner==='weekly'||owner==='projects'?$('#search'):owner==='catalog'?$('#catalog-search'):owner==='archive'?$('#archive-search'):owner==='p301'?$('#p301-search'):owner==='assetHistory'?$('#history-search'):null;const field=search?(search.closest('.search-field')||search):null;if(field)density.prepend(field);if(owner==='weekly'){const toggle=$('#app .filter-toggle');if(toggle&&field)field.after(toggle);else if(toggle)density.prepend(toggle);const tools=$('#app .command-search-row');if(tools&&!tools.querySelector('input,button,select'))tools.remove();}toolbar.classList.remove('beside-search');}
+  if(toolbar&&density?.classList.contains('table-density')){const size=density.querySelector(':scope > label');const owner=table.dataset.tableOwner;if(owner==='registry'||owner==='archive')density.append(toolbar);else density.insertBefore(toolbar,size);const search=owner==='registry'?$('#registry-search'):owner==='weekly'||owner==='projects'?$('#search'):owner==='catalog'?$('#catalog-search'):owner==='archive'?$('#archive-search'):owner==='p301'?$('#p301-search'):owner==='assetHistory'?$('#history-search'):null;const field=search?(search.closest('.search-field')||search):null;if(field)density.prepend(field);if(owner==='weekly'){const toggle=$('#app .filter-toggle');if(toggle&&field)field.after(toggle);else if(toggle)density.prepend(toggle);const tools=$('#app .command-search-row');if(tools&&!tools.querySelector('input,button,select'))tools.remove();}toolbar.classList.remove('beside-search');}
  }
  $$('#app .period-bar').forEach(p=>{p.classList.add('scope-command-bar','tw-scope-command-bar');const control=p.querySelector('.period-control');control?.classList.add('tw-period-control');p.querySelectorAll('.period-control > label').forEach(l=>l.classList.add('inline-period-field','tw-inline-period-field'));});sizeOperationalColumns();pinIdentityColumns();document.fonts?.ready.then(()=>{sizeOperationalColumns();pinIdentityColumns();});finishCommandLayout();labelOperationalCards();mountOperationalTableScroll();
 
@@ -3981,7 +3981,7 @@ function projects(){
 
 function archiveDateRange(start,end){if(!start||!end)return 'ยังไม่ระบุ';const a=new Date(start+'T00:00:00Z'),b=new Date(end+'T00:00:00Z');return a.getUTCFullYear()===b.getUTCFullYear()&&a.getUTCMonth()===b.getUTCMonth()?a.getUTCDate()+'–'+b.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):fmt(start)+' – '+fmt(end);}
 /** Render reports from the current validated scope. @returns {string} HTML; does not save business records. */
-const getReportsBindings=() => ({ esc, fmt, reportMatchesScope, rowsFor, sortTableRecords, miniIcon });
+const getReportsBindings=() => ({ esc, fmt, reportMatchesScope, rowsFor, sortTableRecords, renderIconAction });
 function reports(){
  if(!PN_PAGES.reports){
   loadReportsPage(getReportsBindings,()=>{if(view==='reports')render();});
