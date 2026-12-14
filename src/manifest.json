@@ -53,7 +53,8 @@
     "src/highway-import.js",
     "src/highway-selectors.js",
     "src/highway-reference-draft.js",
-    "src/highway-map.js"
+    "src/highway-map.js",
+    "src/highway-import-geometry.js"
   ],
   "highway-page.js": [
     "src/pages/highways.js"
