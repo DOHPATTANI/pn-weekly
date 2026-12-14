@@ -21,7 +21,7 @@ export function mountStandaloneTableManagement(root){
  for(const table of root?.querySelectorAll('table')||[]){
   if(table.dataset.selectionKey||table.hasAttribute('data-standalone-management'))continue;
   const owner=table.dataset.tableOwner;
-  const editableContractTable=table.closest('#modal-content')&&table.matches('.segment-edit-table,.personnel-edit-table');
+  const editableContractTable=table.closest('#modal-content')&&table.matches('.segment-edit-table,.personnel-edit-table,[data-contract-child-managed]');
   if(!editableContractTable&&!['pending','highways-import-batches'].includes(owner))continue;
   if(table.closest('.report-preview,.print-report,.p301-paper,.history-paper'))continue;
   const heading=findTableManagementHeading(table);
