@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planRoadnetCsvGeometryChanges } from '../roadnet.js';
+import { planRoadnetCsvGeometryChanges, planRightOfWayCsvGeometryPreview } from '../roadnet.js';
 
 const scope={routeId:'route-0042',sectionId:'0201',kind:'row',roadPart:'main',startM:70000,endM:74000};
 const segment=(startM,endM,side='both',other={})=>({...scope,startM,endM,side,...other});
@@ -83,5 +83,26 @@ test('an existing identity cannot be both retained and remapped by separate CSV 
  const unchanged=row(left);
  assert.deepEqual(review([unchanged,moved],[left,right]).map(r=>r.reason),[
   'duplicate-previous-match','duplicate-previous-match'
+ ]);
+});
+
+test('ROW CSV adapter treats blank widths and notes as preservation, updates only explicit columns, and keeps export totals display-only',()=>{
+ const existing=[{...left,widthLeftM:20,widthRightM:21,legalReference:'kept'}];
+ const lines=['route_code,section_code,km_start,km_end,side,row_width_left_m,row_width_right_m,row_width_m,legal_reference',
+ '0042,0201,70+000,71+000,both,25,,,'];
+ const rows=planRightOfWayCsvGeometryPreview(lines.join('\n'),{scope,routeCode:'0042',sectionCode:'0201',existing});
+ assert.equal(rows[0].status,'update-fields');
+ assert.deepEqual(rows[0].properties,{widthLeftM:25});
+ assert.deepEqual(rows[0].changes,[{field:'widthLeftM',before:20,after:25}]);
+ assert.deepEqual(rows[0].newGeometry,left.geometry);
+ assert.equal(existing[0].widthRightM,21);assert.equal(existing[0].legalReference,'kept');
+ assert.equal(planRightOfWayCsvGeometryPreview(lines[0]+'\n0042,0201,70+000,71+000,both,20,21,88,',{scope,routeCode:'0042',sectionCode:'0201',existing})[0].reason,'row-total-width-mismatch');
+});
+
+test('ROW CSV adapter preserves source row numbers and rejects incomplete remaps and wrong control sections',()=>{
+ const raw='route_code,section_code,km_start,km_end,side,previous_km_start,previous_km_end\n0042,0201,71+000,72+000,both,70+000,\n0042,0202,72+000,73+000,both,,\n0042,0201,70+000,71+000,both,,';
+ const out=planRightOfWayCsvGeometryPreview(raw,{scope,routeCode:'0042',sectionCode:'0201',existing:[left]});
+ assert.deepEqual(out.map(r=>[r.rowNumber,r.status,r.reason]),[
+  [2,'conflict','invalid-previous-range'],[3,'conflict','wrong-import-scope'],[4,'unchanged',undefined]
  ]);
 });

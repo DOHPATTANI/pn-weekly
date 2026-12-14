@@ -112,3 +112,81 @@ export function planRoadnetCsvGeometryChanges({scope, rows=[], existing=[], refe
   }catch(error){return issue(error.message);}
  });
 }
+
+// Accept the visible ROW export shape plus explicit optional remap/geometry columns.
+// This adapter reads and compares only; callers must use revision-checked persistence.
+export function planRightOfWayCsvGeometryPreview(input,{scope,routeCode,sectionCode,existing=[],reference=null}={}){
+ if(!scope||scope.kind!=='row'||typeof input!=='string'||new TextEncoder().encode(input).length>400000)
+  throw Error('invalid-row-csv');
+ const {rows,unterminatedQuote}=tokenizeCsv(input);
+ if(unterminatedQuote||rows.length<2)throw Error('invalid-row-csv');
+ const hdr=rows[0].map(v=>String(v??'').trim().toLowerCase());
+ if(new Set(hdr).size!==hdr.length||!['route_code','section_code','km_start','km_end'].every(k=>hdr.includes(k)))
+  throw Error('invalid-row-csv-header');
+ const normalizeCode=v=>String(v??'').normalize('NFKC').trim().replace(/^0+(?=\d)/,'');
+ const km=v=>{
+  const p=String(v??'').normalize('NFKC').trim().match(/^(\d+)\+(\d{1,3})$/);
+  return p?Number(p[1])*1000+Number(p[2]):NaN;
+ };
+ const numeric=v=>{
+  const t=String(v??'').trim();
+  if(!t)return undefined;
+  if(!/^\d{1,4}(?:\.\d{1,2})?$/.test(t)||Number(t)>1000)throw Error('invalid-row-width');
+  return Number(t);
+ };
+ const nonBlank=(v,max=200)=>{
+  const t=String(v??'').trim();
+  if(t.length>max)throw Error('row-field-too-long');
+  return t||undefined;
+ };
+ const expectedRoute=normalizeCode(routeCode),expectedSection=normalizeCode(sectionCode);
+ if(!expectedRoute||!expectedSection)throw Error('invalid-import-scope');
+ const decoded=rows.slice(1).map((cells,i)=>{
+  const raw=Object.fromEntries(hdr.map((name,j)=>[name,cells[j]??'']));
+  const rowNumber=i+2;
+  const same=normalizeCode(raw.route_code)===expectedRoute&&normalizeCode(raw.section_code)===expectedSection;
+  const side=String(raw.side||'both').trim().toLowerCase();
+  const prevStart=hasText(raw.previous_km_start),prevEnd=hasText(raw.previous_km_end);
+  if(prevStart!==prevEnd||(!prevStart&&hasText(raw.previous_side)))
+   return {rowNumber,issue:'invalid-previous-range'};
+  try{
+   if(cells.length!==hdr.length)throw Error('row-column-count-mismatch');
+   const properties=Object.fromEntries(Object.entries({
+    widthLeftM:numeric(raw.row_width_left_m),
+    widthRightM:numeric(raw.row_width_right_m),
+    legalReference:nonBlank(raw.legal_reference)
+   }).filter(([,v])=>v!==undefined));
+   if(hasText(raw.row_width_m)){
+    const total=numeric(raw.row_width_m);
+    if(properties.widthLeftM!==undefined&&properties.widthRightM!==undefined&&
+      Math.round((properties.widthLeftM+properties.widthRightM)*100)!==Math.round(total*100))
+     throw Error('row-total-width-mismatch');
+    // Display-only exported total is not authoritative when one or both sides are blank.
+   }
+   const item={...scope,sectionId:same?scope.sectionId:null,startM:km(raw.km_start),endM:km(raw.km_end),side,
+    ...(prevStart?{previous:{startM:km(raw.previous_km_start),endM:km(raw.previous_km_end),side:String(raw.previous_side||side).trim().toLowerCase()}}:{}),
+    ...(hasText(raw.geometry_geojson)?{geometry:raw.geometry_geojson}:{})};
+   return {rowNumber,properties,item};
+  }catch(e){return {rowNumber,issue:e.message};}
+ });
+ const items=decoded.filter(x=>x.item);
+ const planned=planRoadnetCsvGeometryChanges({scope,rows:items.map(x=>x.item),existing,reference});
+ let cursor=0;
+ return decoded.map(item=>{
+  if(item.issue)return {rowNumber:item.rowNumber,status:'conflict',reason:item.issue};
+  const r={...planned[cursor++],rowNumber:item.rowNumber};
+  if(r.status==='conflict')return r;
+  const old=existing.find(e=>e.id===r.rowId&&sameScope(e,scope))??null;
+  const changes=Object.entries(item.properties).flatMap(([field,after])=>{
+   const before=old?.[field]??null;
+   return before===after?[]:[{field,before,after}];
+  });
+  if(r.status==='unchanged'&&changes.length){
+   if(!old||!hasText(old.updatedAt)||!Number.isSafeInteger(old.geometryRevision)||old.geometryRevision<0)
+    return {rowNumber:item.rowNumber,status:'conflict',reason:'missing-existing-revision'};
+   return {...r,status:'update-fields',expectedUpdatedAt:old.updatedAt,expectedGeometryRevision:old.geometryRevision,
+    range:{startM:old.startM,endM:old.endM,side:old.side},changes,properties:item.properties};
+  }
+  return {...r,changes,properties:item.properties};
+ });
+}
