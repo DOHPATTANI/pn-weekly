@@ -4,6 +4,8 @@ on:
     paths:
       - 'tests/visual/roadnet-visible-export.spec.ts'
       - 'src/highway-import.js'
+      - 'src/highway-controller.js'
+      - 'tests/roadnet-row-runtime-intent.browser.mjs'
       - 'src/pages/highways.js'
       - '.github/workflows/roadnet-csv-visual.yml'
 permissions:
@@ -21,6 +23,8 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline
       - run: npm run test:visual -- roadnet-visible-export.spec.ts --retries=0
+      - name: Verify disabled ROW intent and synthetic first-open form
+        run: node tests/roadnet-row-runtime-intent.browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
