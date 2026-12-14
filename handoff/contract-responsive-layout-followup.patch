@@ -1,0 +1,167 @@
+--- a/src/registry-dialogs.js
++++ b/src/registry-dialogs.js
+@@ -50,10 +50,19 @@
+  return '<td class="management-column"><div class="row-actions">'+['detail','edit','delete'].map(action=>renderIconAction(action,'data-contract-child-'+action,index,{label:{detail:'ดูรายละเอียด',edit:'แก้ไข',delete:'ลบ'}[action]})).join('')+'</div></td>';
+ }
+ function contractChildTable(key,headings,add,tableClass='',label=''){
+- return '<section class="registry-section '+(key==='extensions'?'extension-records':'')+'" data-contract-child-table="'+key+'">'+(label?'<h4>'+label+'</h4>':'')+'<div class="table-density"><button type="button" class="btn" data-contract-child-add>+ '+add+'</button></div><div class="table-scroll"><table class="'+tableClass+'" data-own-row-details data-contract-child-managed><thead><tr>'+headings.map(h=>'<th scope="col">'+h+'</th>').join('')+'<th scope="col">จัดการ</th></tr></thead><tbody></tbody></table></div><div hidden data-contract-child-values></div></section>';
++ const responsive=key==='segments'||key==='inspection',button='<button type="button" class="btn pn-management-action contract-child-add" data-contract-child-add>'+miniIcon('add')+'<span>'+esc(add)+'</span></button>';
++ return '<section class="registry-section '+(key==='extensions'?'extension-records':'')+'" data-contract-child-table="'+key+'"'+(responsive?' data-contract-child-responsive':'')+'>'+(label?'<h4>'+esc(label)+'</h4>':'')+(responsive?button:'')+'<div class="table-density">'+(responsive?'':button)+'</div><div class="table-scroll"><table class="'+tableClass+'" data-own-row-details data-contract-child-managed><thead><tr>'+headings.map(h=>'<th scope="col">'+h+'</th>').join('')+'<th scope="col">จัดการ</th></tr></thead><tbody></tbody></table></div><div hidden data-contract-child-values></div></section>';
+ }
+-function segmentsEditorHTML(){return '<div class="route-editor">'+contractChildTable('segments',['สาย / ช่วง',...segmentFields.slice(0,6).map(([,label])=>label)],'เพิ่มสาย / ช่วงทาง','segment-edit-table')+'</div>';}
+-function personnelEditorHTML(){return '<div class="personnel-editor"><datalist id="personnel-full-names">'+state.supervisors.map(p=>'<option value="'+esc(p.name)+'">').join('')+'</datalist>'+[['inspection','คณะกรรมการตรวจรับพัสดุ'],['supervision','ผู้ควบคุมงาน']].map(([key,label])=>contractChildTable(key,['ลำดับ','ชื่อ–สกุล','ตำแหน่ง','บทบาท'],'เพิ่ม'+label,'personnel-edit-table',label)).join('')+'<p class="hint">ตำแหน่ง ลำดับ และบทบาทเก็บเฉพาะสัญญานี้</p></div>';}
++function placeContractChildAdd(section,reset=false){
++ if(!section?.hasAttribute('data-contract-child-responsive'))return;
++ const add=section.querySelector('[data-contract-child-add]'),footer=section.querySelector('[data-contract-add-footer]'),table=section.querySelector('table'),rows=[...table.tBodies[0].rows];
++ const last=(!reset&&matchMedia('(max-width:640px)').matches)?rows.findLast(row=>row.style.display!=='none'&&!row.hidden):null;
++ if(last&&footer?.parentElement===last)return;
++ if(footer){section.querySelector('h4').after(add);footer.remove();}
++ if(last){const cell=last.insertCell();cell.dataset.contractAddFooter='';cell.colSpan=table.tHead.rows[0].cells.length;cell.append(add);}
++}
++function segmentsEditorHTML(){return '<div class="route-editor">'+contractChildTable('segments',['สาย / ช่วง',...segmentFields.slice(0,6).map(([,label])=>label)],'เพิ่มช่วงทาง','segment-edit-table','ช่วงทาง')+'</div>';}
++function personnelEditorHTML(){return '<div class="personnel-editor"><datalist id="personnel-full-names">'+state.supervisors.map(p=>'<option value="'+esc(p.name)+'"></option>').join('')+'</datalist>'+[['inspection','คณะกรรมการตรวจรับพัสดุ','เพิ่มกรรมการ'],['supervision','ผู้ควบคุมงาน','เพิ่มผู้ควบคุมงาน']].map(([key,label,add])=>contractChildTable(key,['ลำดับ','ชื่อ–สกุล','ตำแหน่ง','บทบาท'],add,'personnel-edit-table',label)).join('')+'<p class="hint">ตำแหน่ง ลำดับ และบทบาทเก็บเฉพาะสัญญานี้</p></div>';}
+ function extensionRowsHTML(){return contractChildTable('extensions',['ครั้งที่','สิ้นสุดเดิม','ประเภท','จำนวนวัน','สิ้นสุดหลังปรับ'],'เพิ่มรายการ','','บันทึกการขยาย / ลดอายุสัญญา');}
+ function openContractChild(opener,{title,markup='',setup,save,remove,removeMessage,facts}){
+  const parent=$('#modal'),dialog=document.createElement('dialog');dialog.dataset.contractChildPopup='';dialog.className='pn-action-confirmation';
+@@ -120,11 +129,14 @@
+  const serialize=(prefix,keys,row)=>keys.map(k=>'<input type="hidden" name="'+prefix+k+'" value="'+esc(row[k]??'')+'">').join('');
+  const paint=section=>{
+   const key=keyOf(section),{rows,display}=config[key],body=section.querySelector('tbody'),n=section.querySelector('thead tr').cells.length;
++  placeContractChildAdd(section,true);
+   body.innerHTML=rows.map((row,i)=>{const cells=display(row,i),link=key==='segments'?hwSegmentLinkSummary(row):null;return '<tr>'+cells.map((value,j)=>j===0?'<th scope="row">'+esc(value??'')+'</th>':'<td>'+esc(value??'')+(j===3&&link?.linked?'<span class="hw-link-pill" title="'+esc(link.detailText||link.badgeText)+'">'+esc(link.badgeText)+'</span>':'')+'</td>').join('')+contractChildActions(i)+'</tr>';}).join('')||'<tr><td colspan="'+n+'" class="empty">ยังไม่มีรายการ</td></tr>';
+   section.querySelector('[data-contract-child-values]').innerHTML=key==='segments'?rows.map((x,i)=>serialize('seg_'+i+'_',[...segmentFields.map(([k])=>k),...segmentLinkFields,...(x.requireSection?['requireSection']:[])],x)).join(''):key==='extensions'?'':rows.map((x,i)=>serialize('person_'+key+'_'+i+'_',['group','name','position','ordinal','duty'],{...x,group:key})).join('');
+-  refreshReadTableRows.get(body.closest('table'))?.();mountResponsiveRows(section);
++  refreshReadTableRows.get(body.closest('table'))?.();mountResponsiveRows(section);placeContractChildAdd(section);
+  };
+  const sections=[...parent.querySelectorAll('[data-contract-child-table]')],sectionFor=key=>sections.find(x=>keyOf(x)===key);
++ const compact=matchMedia('(max-width:640px)'),moveAdd=()=>sections.filter(section=>section.isConnected).forEach(section=>placeContractChildAdd(section));compact.addEventListener('change',moveAdd);parent.addEventListener('close',()=>compact.removeEventListener('change',moveAdd),{once:true});
++
+  const syncPeople=key=>config[key].rows.sort((a,b)=>a.ordinal-b.ordinal).forEach((row,index)=>row.ordinal=index+1);
+  const repaint=key=>paint(sectionFor(key));
+  for(const section of sections){paint(section);section.addEventListener('click',event=>{
+--- a/src/operations.js
++++ b/src/operations.js
+@@ -348,18 +348,19 @@
+ function mountReadTables(root){alignEditorManagement(root);
+  mountStandaloneTableManagement(root);
+  for(const table of root.querySelectorAll('.table-scroll > table')){
+-  if(table.dataset.tableOwner||table.closest('.report-preview')||table.dataset.readMounted||table.matches('.personnel-edit-table,.segment-edit-table,.ah-ledger-edit-table')||table.classList.contains('import-history-table'))continue;
++  const responsive=!!table.closest('[data-contract-child-responsive]');
++  if(table.dataset.tableOwner||table.closest('.report-preview')||table.dataset.readMounted||(!responsive&&table.matches('.personnel-edit-table,.segment-edit-table'))||table.matches('.ah-ledger-edit-table,.import-history-table'))continue;
+   table.dataset.readMounted='true';table.classList.add('operational-table');
+   const head=table.tHead?.rows[0],body=table.tBodies[0];if(!head||!body)continue;
+   const manage=findTableManagementHeading(table);alignTableManagementColumn(table,manage);
+-  const readRows=()=>[...body.rows].filter(r=>r.cells.length===head.cells.length&&!r.querySelector('.empty'));let rows=readRows();
++  const readRows=()=>[...body.rows].filter(r=>r.cells.length-Number(!!r.querySelector('[data-contract-add-footer]'))===head.cells.length&&!r.querySelector('.empty'));let rows=readRows();
+   const inline=!!table.closest('.contract-dossier')&&table.matches('.record-routes,.personnel-read-table[data-pn-personnel-group="supervision"]');
+-  const bar=inline?null:document.createElement('div');let pageNo=1,sortIndex=-1,dir=1;if(bar){bar.className='table-density tw-table-toolbar';bar.innerHTML='<label>แสดง <select aria-label="จำนวนแถวต่อหน้า">'+[10,25,50,100].map(n=>'<option>'+n+'</option>').join('')+'</select> แถว</label><button type="button" class="btn" data-read-prev aria-label="หน้าก่อนหน้า">‹</button><span></span><button type="button" class="btn" data-read-next aria-label="หน้าถัดไป">›</button>';table.closest('.table-scroll').before(bar);}
+-  const paint=()=>{if(inline){for(const row of rows)body.append(row);return;}const size=+bar.querySelector('select').value,max=Math.max(1,Math.ceil(rows.length/size));pageNo=Math.max(1,Math.min(max,pageNo));rows.forEach((row,i)=>{row.style.display=i>=(pageNo-1)*size&&i<pageNo*size?'':'none';body.append(row);});bar.querySelector('span').textContent='หน้า '+pageNo+' / '+max;bar.querySelector('[data-read-prev]').disabled=pageNo===1;bar.querySelector('[data-read-next]').disabled=pageNo===max;};
++  const scroll=table.closest('.table-scroll'),bar=inline?null:responsive?scroll.previousElementSibling:document.createElement('div');let pageNo=1,sortIndex=-1,dir=1;if(bar){bar.classList.add('table-density','tw-table-toolbar');bar.insertAdjacentHTML('afterbegin','<label>แสดง <select aria-label="จำนวนแถวต่อหน้า">'+[10,25,50,100].map(n=>'<option>'+n+'</option>').join('')+'</select> แถว</label><button type="button" class="btn" data-read-prev aria-label="หน้าก่อนหน้า">‹</button><span></span><button type="button" class="btn" data-read-next aria-label="หน้าถัดไป">›</button>');if(!responsive)scroll.before(bar);}
++  const paint=()=>{if(inline){for(const row of rows)body.append(row);return;}const size=+bar.querySelector('select').value,max=Math.max(1,Math.ceil(rows.length/size));pageNo=Math.max(1,Math.min(max,pageNo));rows.forEach((row,i)=>{row.style.display=i>=(pageNo-1)*size&&i<pageNo*size?'':'none';body.append(row);});bar.querySelector('span').textContent='หน้า '+pageNo+' / '+max;bar.querySelector('[data-read-prev]').disabled=pageNo===1;bar.querySelector('[data-read-next]').disabled=pageNo===max;if(responsive)placeContractChildAdd(table.closest('[data-contract-child-responsive]'));};
+   if(bar){bar.querySelector('select').onchange=()=>{pageNo=1;paint();};bar.querySelector('[data-read-prev]').onclick=()=>{pageNo--;paint();};bar.querySelector('[data-read-next]').onclick=()=>{pageNo++;paint();};}
+   const sortRows=()=>{if(sortIndex>=0)rows.sort((a,b)=>compareTableValues(a.cells[sortIndex]?.textContent,b.cells[sortIndex]?.textContent)*dir);};
+   if(table.hasAttribute('data-contract-child-managed'))refreshReadTableRows.set(table,()=>{rows=readRows();sortRows();paint();});
+-  for(const h of head.cells){if(h===manage||h.querySelector('input')||h.colSpan>1||!h.textContent.trim())continue;const index=h.cellIndex,label=h.textContent;h.innerHTML='<button type="button" class="sort-head" aria-label="เรียงตาม'+esc(label)+'">'+esc(label)+svgIcon('sort')+'</button>';h.querySelector('button').onclick=()=>{dir=sortIndex===index?-dir:1;sortIndex=index;sortRows();for(const th of head.cells)th.removeAttribute('aria-sort');h.setAttribute('aria-sort',dir===1?'ascending':'descending');pageNo=1;paint();};}paint();
++  for(const h of head.cells){if(h===manage||h.querySelector('input')||h.colSpan>1||!h.textContent.trim())continue;const index=h.cellIndex,label=h.textContent;h.innerHTML='<button type="button" class="sort-head" aria-label="เรียงตาม'+esc(label)+'">'+esc(label)+svgIcon('sort')+'</button>';h.querySelector('button').onclick=()=>{dir=sortIndex===index?-dir:1;sortIndex=index;sortRows();for(const th of head.cells)th.removeAttribute('aria-sort');h.setAttribute('aria-sort',dir===1?'ascending':'descending');pageNo=1;paint();};if(bar&&table.closest('[data-contract-child-table="extensions"]')&&label.trim()==='จำนวนวัน'){const compact=document.createElement('button');compact.type='button';compact.className='btn contract-sort-mobile';compact.setAttribute('aria-label','เรียงตาม'+label);compact.textContent='เรียงตามจำนวนวัน';compact.onclick=()=>h.querySelector('button').click();bar.append(compact);}}paint();
+  }
+  sizeOperationalColumns(root);
+ }
+--- a/src/ui-surfaces.css
++++ b/src/ui-surfaces.css
+@@ -221,3 +221,26 @@
+ }
+ #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column{text-align:center!important}
+ #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column :is(.actions,.row-actions){justify-content:center!important}
++
++/* One Add control, two positions: heading on desktop, list footer on phones. */
++#modal [data-contract-child-responsive]{
++ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-inline-size:0;
++}
++#modal [data-contract-child-responsive]>h4{grid-area:1 / 1;margin:0}
++#modal [data-contract-child-responsive]>.contract-child-add{grid-area:1 / 2;justify-self:end;color:var(--primary-hover);background:color-mix(in srgb,var(--primary) 12%,var(--bg-surface));border-color:color-mix(in srgb,var(--primary) 36%,var(--border));}
++#modal [data-contract-child-responsive]>.table-density{grid-area:2 / 1 / 3 / -1;justify-content:flex-start}
++#modal [data-contract-child-responsive]>.table-density>[data-selection-mode]{margin-inline-start:auto}
++#modal [data-contract-child-responsive]>.table-scroll{grid-area:3 / 1 / 4 / -1;min-inline-size:0}
++#modal [data-contract-child-responsive] :is(.contract-child-add,[data-selection-mode]){min-block-size:44px;min-inline-size:100px;gap:6px}
++#modal .contract-sort-mobile{display:none!important}
++@media(max-width:640px){
++ #modal [data-contract-child-responsive]>h4{grid-column:1/-1}
++ #modal [data-contract-child-responsive] td[data-contract-add-footer]{display:flex!important;grid-column:1/-1;justify-content:flex-end;width:100%;border-block-start:1px solid var(--border)!important;padding-block-start:8px!important}
++ #modal [data-contract-child-responsive] td[data-contract-add-footer]::before{display:none!important}
++ #modal [data-contract-child-responsive] td[data-contract-add-footer]>.mobile-cell-value{display:flex;justify-content:flex-end;width:100%}
++ #modal [data-contract-child-responsive]>.table-density>label{display:none!important}
++ #modal [data-contract-child-responsive] table.standalone-management-open.mobile-records td.management-column{display:flex!important;grid-column:1/-1;justify-content:flex-end}
++ #modal [data-contract-child-responsive] table td.management-column .row-actions{justify-content:flex-end!important}
++ #modal section:has([data-toggle-detail-tools][aria-expanded="true"]) table.record-routes.mobile-records td.management-column[data-detail-tools]:not([hidden]){display:flex!important;grid-column:1/-1;justify-content:flex-end}
++ #modal .contract-sort-mobile{display:inline-flex!important;min-block-size:44px}
++}
+--- a/tests/visual/contract-child-entry-pagination.spec.ts
++++ b/tests/visual/contract-child-entry-pagination.spec.ts
+@@ -36,6 +36,11 @@
+  await detail();await tools();
+  await modal.locator('[data-open-route-editor="1"]').click();
+  await expect(popup.locator('[name=seg_1_kmStart]')).toHaveValue('90+100');
++ await popup.locator('[data-contract-child-remove]').click();
++ await expect(confirm).toBeVisible();
++ await confirm.locator('[data-action-confirm-cancel]').click();
++ await expect(popup.locator('[name=seg_1_kmStart]')).toHaveValue('90+100');
++ expect(writes).toEqual([]);
+  await popup.locator('[name=seg_1_kmStart]').fill('90+110');
+  await popup.locator('[data-contract-child-save]').click();
+  await confirm.locator('[data-action-confirm-submit]').click();
+@@ -72,12 +77,13 @@
+  const writes=await setup(page);
+  await page.locator('[data-registry-edit="'+id+'"]').click();
+  const ext=page.locator('[data-contract-child-table=extensions]'),popup=page.locator('[data-contract-child-popup]');
+- const descending=ext.getByRole('button',{name:'เรียงตามจำนวนวัน'});
++ const descending=ext.getByRole('button',{name:'เรียงตามจำนวนวัน',exact:true});
++ const sortHeading=ext.locator('thead button[aria-label="เรียงตามจำนวนวัน"]').locator('..');
+  const visibleRows=ext.locator('tbody tr:visible');
+  const visibleDays=async()=>(await visibleRows.locator('td:nth-child(4)').allTextContents()).map(x=>Number(x.trim()));
+  await expect(visibleRows).toHaveCount(10);
+  await descending.click();await descending.click();
+- await expect(descending.locator('..')).toHaveAttribute('aria-sort','descending');
++ await expect(sortHeading).toHaveAttribute('aria-sort','descending');
+  expect(await visibleDays()).toEqual([12,11,10,9,8,7,6,5,4,3]);
+  const next=ext.locator('[data-read-next]'),prev=ext.locator('[data-read-prev]');
+  await next.click();await expect(visibleRows).toHaveCount(2);
+@@ -88,7 +94,7 @@
+  await popup.locator('[data-contract-child-save]').click();
+  await page.locator('[data-action-confirm-submit]').click();
+  await expect(popup).toHaveCount(0);
+- await expect(descending.locator('..')).toHaveAttribute('aria-sort','descending');
++ await expect(sortHeading).toHaveAttribute('aria-sort','descending');
+  await expect(visibleRows).toHaveCount(2);
+  expect(await visibleDays()).toEqual([3,1]);
+  await expect(next).toBeDisabled();
+@@ -97,3 +103,30 @@
+  await next.click();await expect(visibleRows).toHaveCount(2);
+  expect(writes).toEqual([]);
+ });
++
++test('committee and span Add controls remain single, visible with an icon, and responsive',async({page})=>{
++ const writes=await setup(page);
++ await page.locator('[data-registry-edit="'+id+'"]').click();
++ for(const key of ['inspection','segments']){
++  const section=page.locator('[data-contract-child-table="'+key+'"]'),add=section.locator('[data-contract-child-add]');
++  await expect(add).toHaveCount(1);
++  await expect(add.locator('svg')).toBeVisible();
++  const layout=await section.evaluate(el=>{
++   const b=e=>e.getBoundingClientRect();
++   const add=b(el.querySelector('[data-contract-child-add]'));
++   const title=b(el.querySelector('h4'));
++   const scroll=b(el.querySelector('.table-scroll'));
++   const manage=b(el.querySelector('[data-selection-mode]'));
++   return {addY:add.top,addRight:add.right,titleY:title.top,titleBottom:title.bottom,tableBottom:scroll.bottom,manageY:manage.top, width:innerWidth};
++  });
++  if(layout.width<=640){
++   await expect(section.locator('tbody tr:visible').last().locator('[data-contract-child-add]')).toHaveCount(1);
++   await expect(add.locator('..')).toHaveAttribute('data-contract-add-footer','');
++  }
++  else {expect(layout.addY).toBeLessThan(layout.manageY);expect(layout.addY).toBeLessThan(layout.titleBottom);}
++  await add.click();
++  await expect(page.locator('[data-contract-child-popup]')).toBeVisible();
++  await page.locator('[data-contract-child-popup]').getByRole('button',{name:'ยกเลิก',exact:true}).click();
++ }
++ expect(writes).toEqual([]);
++});
