@@ -1,0 +1,26 @@
+name: Verify live pavement chainage order
+on:
+  push:
+    branches: [test/live-pavement-km-order-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 13
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - name: Confirm station order against exact public release using isolated inputs
+        run: node tests/proof-live-pavement-km-order.mjs
+        env:
+          ENGINE: ${{ matrix.engine }}
