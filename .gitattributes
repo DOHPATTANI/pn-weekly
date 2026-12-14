@@ -20,3 +20,5 @@
 /audit-page.js text eol=lf
 /settings-page.js text eol=lf
 /quality-page.js text eol=lf
+/highway-controller.js text eol=lf
+/pavement-ledger.js text eol=lf

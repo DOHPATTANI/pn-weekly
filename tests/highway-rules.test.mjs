@@ -787,7 +787,8 @@ test('selectCatalogReferenceMetrics counts active sections from registryData and
 test('configured Roadnet read paths do not include or fall back to synthetic records', async () => {
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  assert.doesNotMatch(app,/HWY-(?:R|S|PAV|ROW)-SAMPLE-|createPhase[12]Synthetic(?:Fixtures|Segments)/);
- const src=readFileSync(new URL('../src/operations.js',import.meta.url),'utf8');
+ const src=readFileSync(new URL('../src/highway-controller.js',import.meta.url),'utf8');
+ assert.doesNotMatch(src,/HWY-(?:R|S|PAV|ROW)-SAMPLE-|createPhase[12]Synthetic(?:Fixtures|Segments)/);
  const bundle=readFileSync(new URL('../roadnet.js',import.meta.url),'utf8');
  assert.doesNotMatch(bundle,/HWY-(?:R|S|PAV|ROW)-SAMPLE-|createPhase[12]Synthetic(?:Fixtures|Segments)/);
  const a=src.indexOf('function ensureHighwayRegistrySeed(');
@@ -799,12 +800,12 @@ test('configured Roadnet read paths do not include or fall back to synthetic rec
  ]){
   let calls=0,failedRefresh=false;
   const state={importState:{}};
-  const load=new Function('highwayState','navigator','cloud','view','render','PN_ROADNET_READ_ONLY','cloudMode','filterRoadnetSampleRegistry','filterRoadnetSampleSegments',
+  const load=new Function('highwayState','PN_ROADNET_READ_ONLY','host',
    'let highwayLoadToken=0,highwayLoadPromise=null,highwayHasRegistrySnapshot=false;'+src.slice(a,b)+';return loadHighwayRegistry;')(
-   state,{onLine:online},{config:()=>configured,
+   state,readOnly,{online,cloud:{config:()=>configured,
     async loadHighwayRegistryCloud(){calls++;if(failedRefresh||answer==='throw')throw Error('offline');return answer==='ok'?{routes:[{id:'real'}],sections:[]}:answer==='empty'?{routes:[],sections:[]}:null;},
     async loadHighwaySegmentsCloud({kind}){return {segments:[{id:kind+'-fixture'}]};}},
-   'elsewhere',()=>{},readOnly,configured,Rules.filterRoadnetSampleRegistry,Rules.filterRoadnetSampleSegments);
+   view:'elsewhere',render(){},cloudMode:configured,filterRoadnetSampleRegistry:Rules.filterRoadnetSampleRegistry,filterRoadnetSampleSegments:Rules.filterRoadnetSampleSegments});
   await load();
   assert.equal(state.error?'error':state.registryData.routes.length?'real':'empty',expected);
   assert.equal(calls,online&&configured?1:0);

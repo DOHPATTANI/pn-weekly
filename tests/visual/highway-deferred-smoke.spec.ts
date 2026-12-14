@@ -45,6 +45,12 @@ test('opens an unvisited highway menu offline after the shell is cached',async({
  await page.goto('/');
  await expect(page.locator('.dash-kpis').first()).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:15000}).toBe(true);
+ const cachedModules=await page.evaluate(async()=>{
+  const names=(await caches.keys()).filter(name=>name.startsWith('pn-weekly-shell-build-'));
+  const keys=await Promise.all(names.map(async name=>(await (await caches.open(name)).keys()).map(req=>new URL(req.url).pathname.split('/').at(-1))));
+  return keys.flat();
+ });
+ expect(cachedModules).toEqual(expect.arrayContaining(['highway-controller.js','pavement-ledger.js']));
  await context.setOffline(true);
  await openSidebarView(page,'highways');
  await expect(page.locator('[data-hw-tab=sections]')).toBeVisible({timeout:15000});

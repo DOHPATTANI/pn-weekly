@@ -65,7 +65,7 @@ export async function pnSavePavementOnce(session,request){
 }
 // Shared open-access add/edit form.
 function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,modal,esc,$,toast,
- pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit}){
+ pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit,formatControlSectionOption,renderIconAction}){
 async function openPnPavementForm(segment=null){
  const highwayState=getHighwayState();
  if(getView()!=='highways'||highwayState.isSyntheticFallback)return;

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as Rules from '../src/highway-rules.js';
 
-const source=readFileSync(new URL('../src/operations.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../src/highway-controller.js',import.meta.url),'utf8');
 const start=source.indexOf('function ensureHighwayRegistrySeed(');
 const end=source.indexOf('/** Render highways',start);
 assert.ok(start>=0&&end>start);
@@ -20,13 +20,13 @@ test('Roadnet keeps real data and removes explicitly marked samples and their kn
  const state={importState:{}};
  const navigator={onLine:true};
  const calls=[];let failRegistry=false;
- const loader=new Function('highwayState','navigator','cloud','view','render','cloudMode','filterRoadnetSampleRegistry','filterRoadnetSampleSegments',
+ const loader=new Function('highwayState','host',
  'let highwayLoadToken=0,highwayLoadPromise=null,highwayHasRegistrySnapshot=false;'+source.slice(start,end)+';return loadHighwayRegistry;')(
- state,navigator,{
+ state,{online:navigator.onLine,cloud:{
   async loadHighwayRegistryCloud(){calls.push('registry');if(failRegistry)throw Error('offline');return data;},
   async loadHighwaySegmentsCloud({kind}){calls.push(kind);return {segments};},
   async loadHighwayImportBatchCloud(){return {batches:[{id:'fixture-audit'}]};}
- },'elsewhere',()=>{},true,Rules.filterRoadnetSampleRegistry,Rules.filterRoadnetSampleSegments);
+ },view:'elsewhere',render(){},cloudMode:true,filterRoadnetSampleRegistry:Rules.filterRoadnetSampleRegistry,filterRoadnetSampleSegments:Rules.filterRoadnetSampleSegments});
  await loader();
  assert.deepEqual(state.registryData.routes.map(x=>x.id),['actual-route']);
  assert.deepEqual(state.registryData.sections.map(x=>x.id),['actual-section','unlinked-section']);

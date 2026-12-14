@@ -22,9 +22,6 @@
     "src/pages/asset-history-entry.js",
     "src/pages/p301-entry.js",
     "src/pages/reports-entry.js",
-    "src/pavement-roadnet-form.js",
-    "src/ledger-review.js",
-    "src/pavement-roadnet-dialog.js",
     "src/compact-filter-layout.js",
     "src/offline-app-precache.js",
     "src/table-management.js",
@@ -97,5 +94,13 @@
   ],
   "quality-page.js": [
     "src/pages/quality.js"
+  ],
+  "pavement-ledger.js": [
+    "src/pavement-roadnet-form.js",
+    "src/ledger-review.js",
+    "src/pavement-roadnet-dialog.js"
+  ],
+  "highway-controller.js": [
+    "src/highway-controller.js"
   ]
 }

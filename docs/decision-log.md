@@ -8,6 +8,10 @@
 
 - Reconciled draft #240 onto the deployed main after #247. Carry only per-table disclosure for contract editing, pending items and import batches, plus shared catalog and quality action placement. Preserve each selection toolbar and the later mobile card and theme patches. No mutation, schema, auth or release changes. Revert the disclosure module and callers to roll back.
 
+## 2026-12-14 - Highway controller and pavement ledger split
+
+- The verified main app bundle contained 7,466 physical lines. Move highway/ledger operations into a central controller with live shell bindings, and give pavement form/review code its own generated module. Preserve the public app API, original RPC behavior and service-worker versioned cache; the split does not, by itself, reduce the overall startup download. Require the app entry to stay below 5,000 lines and retain generated-source, route, form and offline checks. Roll back by reverting the split and its test changes together.
+
 ## 2026-12-14 - Mobile contract card command layout
 
 - Center each shared bulk-selection command as one icon and label group. On mobile contract cards, keep the existing 44px checkbox beside the number, align row actions to the right, and put the work code above the job title. Keep desktop table placement and actual commands unchanged. Revert this change to restore the previous layout.
