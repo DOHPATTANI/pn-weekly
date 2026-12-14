@@ -8,7 +8,7 @@
  * @returns {object} Shared highwayState and operations that load/render the registry, bind its UI,
  *   open route, section and import dialogs, and toggle active records.
  */
-export function createHighwayController(host){
+export function createHighwayController(host,{fixtureRowReads=false}={}){
  function rowCsvOverlapMessage(dataset,error){
   if(dataset!=='row')return '';
   if(error?.rowOverlap===true)return error.message;
@@ -83,6 +83,7 @@ async function pnPublicCsvRequest(action,payload){
   }
   const sec=sections.find(s=>String(s.id)===String(payload?.sectionId));
   if(!sec)throw Error('ไม่พบตอนควบคุมที่เลือก');
+  if(dataset==='row'&&deferredRowReads()&&rowStatus()!=='ready')throw Error('ยังไม่สามารถตรวจบัญชีเขตทางล่าสุด กรุณาลองใหม่');
   const list=dataset==='row'?(highwayState.rowSegments??[]):(highwayState.pavementSegments??[]);
   const seg=payload?.segmentId?list.find(x=>String(x.id)===String(payload.segmentId)):null;
   const bounds={km_start_m:Number(sec.kmStartM??sec.km_start_m??0),km_end_m:Number(sec.kmEndM??sec.km_end_m??0)};
@@ -731,13 +732,14 @@ function ensureHighwayRegistrySeed(){
   highwayState.isSyntheticFallback=false;
  }
 }
-// Opt-in is factory-injected for isolated testing only; the live host does not
-// supply it. Scope must track the real registry and cloud connection generation.
-const deferredRowReads=()=>host.deferRowReads===true&&typeof host.rowReadScope==='function';
-let pendingDeferredRow=null,rowReceipt=null;
+// Only isolated fixtures opt in via the factory argument; the live host does not
+// supply it. Opaque connection objects never leave the controller.
+const deferredRowReads=()=>fixtureRowReads===true;
+const rowConnection=()=>host.cloudMode&&typeof host.cloud.config==='function'?host.cloud.config():null;
+let pendingDeferredRow=null,rowReceipt=null,rowRegistryConnection=null,rowRegistryToken=null;
 function rowScope(){
- const key=host.rowReadScope();
- return key==null?null:{key,token:highwayLoadToken,excluded:highwayState.excludedSampleIds};
+ const key=rowConnection();
+ return key==null||key!==rowRegistryConnection||rowRegistryToken!==highwayLoadToken?null:{key,token:highwayLoadToken,excluded:highwayState.excludedSampleIds};
 }
 const sameRowScope=(a,b)=>!!a&&!!b&&a.key===b.key&&a.token===b.token&&a.excluded===b.excluded;
 function rowStatus(){
@@ -775,8 +777,8 @@ async function loadHighwayPhase2Cloud({allowDeferredRow=false}={}){
  const stripSynthetic=rows=>(0, host.filterRoadnetSampleSegments)(rows,excluded);
  highwayState.pavementSegments=stripSynthetic(highwayState.pavementSegments);
  highwayState.rowSegments=stripSynthetic(highwayState.rowSegments);
- const useDeferred=deferredRowReads();
- const readyRow=()=>useDeferred?(allowDeferredRow&&highwayState.tab!=='row'&&!rowReceipt?null:ensureDeferredRow(true)):typeof host.cloud.loadHighwaySegmentsCloud==='function'?host.cloud.loadHighwaySegmentsCloud({kind:'row'}):null;
+ const useDeferred=deferredRowReads()&&!!rowScope();
+ const readyRow=()=>useDeferred?(allowDeferredRow&&highwayState.tab!=='row'&&rowReceipt?.scope.key!==rowConnection()?null:ensureDeferredRow(true)):typeof host.cloud.loadHighwaySegmentsCloud==='function'?host.cloud.loadHighwaySegmentsCloud({kind:'row'}):null;
  const [pavRes,rowRes,batchRes]=await Promise.allSettled([
   typeof host.cloud.loadHighwaySegmentsCloud==='function'?host.cloud.loadHighwaySegmentsCloud({kind:'pavement'}):Promise.resolve(null),
   readyRow(),
@@ -827,11 +829,14 @@ async function loadHighwayRegistry(optionsOrForce=false){
  highwayLoadPromise=(async()=>{
   try{
    if(host.cloudMode&&host.online&&typeof host.cloud.loadHighwayRegistryCloud==='function'){
+    const requestedConnection=deferredRowReads()?rowConnection():null;
     const data=await host.cloud.loadHighwayRegistryCloud({province:null,query:null,includeInactive:true});
+    if(deferredRowReads()&&requestedConnection!==rowConnection())throw Error('ทะเบียนเปลี่ยนแหล่งข้อมูล กรุณาโหลดอีกครั้ง');
     if(token!==highwayLoadToken)return;
     if(data&&Array.isArray(data.routes)&&Array.isArray(data.sections)){
      const {registry,excluded}=(0, host.filterRoadnetSampleRegistry)(data);
      highwayState.registryData=registry;
+     rowRegistryConnection=requestedConnection; rowRegistryToken=token;
      highwayState.excludedSampleIds=excluded;
      highwayState.isSyntheticFallback=false;
      highwayHasRegistrySnapshot=true;

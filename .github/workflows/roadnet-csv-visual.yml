@@ -6,6 +6,7 @@ on:
       - 'tests/visual/row-csv-overlap-review.spec.ts'
       - 'tests/row-overlap-error.test.mjs'
       - 'tests/roadnet-row-runtime-intent.browser.mjs'
+      - 'tests/roadnet-row-runtime-host.test.mjs'
       - 'src/cloud-client.js'
       - 'src/highway-controller.js'
       - 'src/highway-import.js'
@@ -26,7 +27,7 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline
       - run: npm run test:visual -- roadnet-visible-export.spec.ts --retries=0
-      - run: node --test tests/row-overlap-error.test.mjs
+      - run: node --test tests/row-overlap-error.test.mjs tests/roadnet-row-runtime-host.test.mjs
       - name: Verify disabled ROW intent and synthetic first-open form
         run: node tests/roadnet-row-runtime-intent.browser.mjs
       - run: npm run test:visual -- row-csv-overlap-review.spec.ts --project desktop-reference --project mobile-390 --retries=0

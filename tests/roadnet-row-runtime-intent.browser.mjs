@@ -29,7 +29,7 @@ try{
   const routes=[{id:'r',route_code:'0042',official_name:'Synthetic route'}];
   const sections=[{id:'s',route_id:'r',section_code:'0201',km_start_m:0,km_end_m:5000}];
   const rows=[{id:'fixture-row',section_id:'s',km_start_m:1000,km_end_m:1200,side:'left',row_width_left_m:8,row_width_right_m:9}];
-  window.fixture={calls:[],writes:0,fail:false,epoch:'fixture-A'};
+  window.fixture={calls:[],writes:0,fail:false,connection:{id:'fixture-A'}};
   const opts={view:'highways',cloudMode:true,online:true,render:()=>{},year:2569,$,esc:String,
    DEFAULT_HIGHWAY_CONFIG:{defaultProvince:'ปัตตานี'},PN_PAVEMENT_FORM_FIELDS:[],formatControlSectionOption:()=> 'Synthetic section',
    formatKmPlusFromMetres,parseKmMetresStrict,makeLedgerSaveSession,
@@ -38,14 +38,14 @@ try{
    modal:(title,html)=>{const node=$('#modal');if(node.open)node.close();node.innerHTML=html;node.showModal();},
    withButtonLock:async(button,work,onError)=>{try{await work();}catch(e){onError(e);}},
    renderCsvReviewPanel:({rows})=>'<output data-proof-review>'+rows.map(item=>item.status+':'+item.label).join(',')+'</output>',
-   cloud:{loadHighwayRegistryCloud:async()=>({routes,sections,audit:[]}),
+   cloud:{config:()=>window.fixture.connection,loadHighwayRegistryCloud:async()=>({routes,sections,audit:[]}),
     loadHighwaySegmentsCloud:async({kind})=>{
      window.fixture.calls.push(kind);
      return kind==='row'&&window.fixture.fail?{}:{kind,section_id:null,segments:kind==='row'?rows:[]};},
     upsertHighwayRowCloud:async()=>{window.fixture.writes++;throw Error('must not write');},
     commitHighwayImportCloud:async()=>{window.fixture.writes++;throw Error('must not write');}
   }};
-  window.fixture.active=createHighwayController({...opts,deferRowReads:true,rowReadScope:()=>window.fixture.epoch});
+  window.fixture.active=createHighwayController(opts,{fixtureRowReads:true});
   window.fixture.legacy=createHighwayController(opts);
  });
  await page.evaluate(()=>window.fixture.active.loadHighwayRegistry({silent:true}));
@@ -71,14 +71,14 @@ try{
  assert.deepEqual(await page.evaluate(()=>window.fixture.calls),['pavement','row','row']);
  await page.locator('#pn-csv-form [data-close]').click();
 
- await page.evaluate(()=>{window.fixture.epoch='fixture-B';window.fixture.fail=true;
+ await page.evaluate(()=>{window.fixture.connection={id:'fixture-B'};window.fixture.fail=true;
   window.fixture.active.openPnPublicCsvDialog({rowEntry:true,sectionId:'s'});});
  await page.locator('[name=kmStart]').fill('0+200');
  await page.locator('[name=kmEnd]').fill('0+350');
  await page.locator('[data-csv-prepare]').click();
  await page.waitForFunction(()=>document.querySelector('[data-csv-message]').textContent.includes('ยังไม่สามารถตรวจบัญชีเขตทาง'));
  assert.equal(await page.locator('[data-proof-review]').count(),0);
- assert.equal(await page.evaluate(()=>window.fixture.active.rowStatus()),'error');
+ assert.equal(await page.evaluate(()=>window.fixture.active.rowStatus()),'idle');
  await page.evaluate(()=>{window.fixture.fail=false;window.fixture.calls=[];});
  await page.evaluate(()=>window.fixture.legacy.loadHighwayRegistry({silent:true}));
  assert.deepEqual(await page.evaluate(()=>window.fixture.calls),['pavement','row']);
