@@ -208,6 +208,29 @@ test('five highway tabs use separate dataset file menus and no standalone import
   const table=page.locator('[data-hw-mobile-pane=table]');
   if(await table.isVisible())await table.click();
   const groups=page.locator('.hw-transfer-menu:visible');
+  if(tab==='row'){
+   await expect(groups).toHaveCount(1);
+   const use=groups.locator('summary').filter({hasText:/^นำเข้า\/ส่งออก$/});
+   const csv=groups.getByRole('button',{name:'นำเข้า CSV',exact:true});
+   const add=page.getByRole('button',{name:'เพิ่มบัญชีเขตทาง',exact:true});
+   await expect(add).toBeVisible();
+   await expect(csv).toBeHidden();
+   const before=await add.boundingBox();
+   await use.click();
+   await expect(csv).toBeVisible();
+   await expect(groups.getByRole('button',{name:'ส่งออก CSV',exact:true})).toBeVisible();
+   await expect(groups.getByRole('button',{name:'ส่งออก GeoJSON',exact:true})).toBeVisible();
+   expect(await add.boundingBox()).toEqual(before);
+   await add.click({trial:true});
+   if((page.viewportSize()?.width??0)<=640)expect((await csv.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+   await csv.click();
+   const dialog=page.locator('[data-hw-import-dialog]');
+   await expect(dialog).toBeVisible();
+   await page.keyboard.press('Escape');
+   await expect(dialog).toBeHidden();
+   await expect(use).toBeFocused();
+   continue;
+  }
   await expect(groups).toHaveCount(2);
   const input=groups.filter({has:page.locator('summary').filter({hasText:/^นำเข้า$/})});
   const output=groups.filter({has:page.locator('summary').filter({hasText:/^ส่งออก$/})});
@@ -217,17 +240,8 @@ test('five highway tabs use separate dataset file menus and no standalone import
   await use.click();
   await expect(csv).toBeVisible();
   if((page.viewportSize()?.width??0)<=640)expect((await csv.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  if(tab==='row'){
-   await csv.click();
-   const dialog=page.locator('[data-hw-import-dialog]');
-   await expect(dialog).toBeVisible();
-   await page.keyboard.press('Escape');
-   await expect(dialog).toBeHidden();
-   await expect(use).toBeFocused();
-  }else{
-   await use.press('Escape');await expect(csv).toBeHidden();
-   await expect(use).toBeFocused();
-  }
+  await use.press('Escape');await expect(csv).toBeHidden();
+  await expect(use).toBeFocused();
   await output.locator('summary').click();
   await expect(output.getByRole('button',{name:/^ส่งออก CSV/})).toBeVisible();
   await output.locator('summary').press('Escape');
