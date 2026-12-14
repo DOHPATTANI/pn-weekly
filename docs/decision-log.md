@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-14 — Highway file action menus
+
+- Keep separate Import and Export controls with dataset-specific choices, and keep Add visible. Replace the standalone import-review tab with a dialog without changing preview and confirmation, source records, or database access. Revert this change to restore the previous toolbar and review tab.
+
 ## 2026-12-14 — One-sided pavement entries and main-road map
 
 - Zero indicates no lanes on that side; at least one lane is required. Only existing lanes expose surface and shoulder fields. A one-lane entry shows actual km only in the editor. Keep the database and existing distance formula. The pavement map omits frontage lines but keeps their table records. Revert this patch to restore the previous presentation.

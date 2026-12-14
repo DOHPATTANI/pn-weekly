@@ -186,3 +186,13 @@ html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-tab
 @media(max-width:640px){
  #app.highways-ui table[data-highway-management].is-highway-managing:is(.mobile-records,.mobile-record-table)>tbody>tr>td.management-column{display:flex!important;justify-content:center}
 }
+
+#app .hw-transfer-menu {position:relative}
+#app .hw-transfer-menu:not([open])>.file-menu-items {display:none!important}
+#app .hw-transfer-menu>.file-menu-items {position:static!important;inset:auto!important;margin-top:6px;min-inline-size:0;inline-size:max-content;max-inline-size:100%}
+#app .hw-transfer-menu[open] {align-self:flex-start}
+#app .hw-transfer-menu>.file-menu-items>.btn {justify-content:flex-start;min-height:36px}
+
+#app .hw-dataset-import-dialog {width:min(1040px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:hidden}
+#app .hw-dataset-import-dialog>.dialog-body {max-height:calc(100dvh - 96px);overflow:auto}
+@media(max-width:640px){#app .hw-transfer-menu[open] {flex-basis:100%;min-width:0}#app .hw-transfer-menu>.file-menu-items>.btn {min-height:44px}}

@@ -33,6 +33,7 @@ for(const testCase of ['long','eight-edits','save-fails'] as const){
  await page.locator('[data-hw-tab="pavement"]').click();
  const mobileTable=page.locator('[data-hw-mobile-pane=table]');
  if(await mobileTable.isVisible())await mobileTable.click();
+ await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า$/}).click();
  await page.locator('[data-hw-import-csv]').click();
  const form=page.locator('#pn-csv-form');
  await form.locator('[name=routeId]').selectOption(road.id);

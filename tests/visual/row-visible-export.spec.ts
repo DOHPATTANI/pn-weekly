@@ -44,6 +44,7 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
  await page.goto('/highways');
  for (const [kind,name] of [['row','เขตทาง.csv']]) {
   await page.locator('[data-hw-tab="'+kind+'"]').click();
+  await page.locator('.hw-transfer-menu summary').filter({hasText:/^ส่งออก$/}).click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
   await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();

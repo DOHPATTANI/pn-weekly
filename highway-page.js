@@ -370,7 +370,7 @@ export const createHighwayPage = getBindings => ctx => {
  const totalDbRoutes = vm.summaryCounts?.totalRouteCount ?? routes.length;
  const totalDbSections = vm.summaryCounts?.totalSectionCount ?? sections.length;
  const isLiveDbEmpty = !isSynthetic && !hs.loading && totalDbRoutes === 0 && totalDbSections === 0;
- const validTabs = ['search', 'routes', 'sections', 'pavement', 'row', 'import'];
+ const validTabs = ['search', 'routes', 'sections', 'pavement', 'row'];
  const activeTab = validTabs.includes(hs.tab)  ? hs.tab : 'search';
  const f = hs.filters || {};
  const activeProvince = f.province ?? cfg.defaultProvince ?? 'ปัตตานี';
@@ -393,7 +393,7 @@ export const createHighwayPage = getBindings => ctx => {
   ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · ${(hs.registryData?.routes?.length||hs.registryData?.sections?.length) ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด' : 'ยังไม่มีข้อมูลที่โหลดไว้บนอุปกรณ์นี้'}</div>` : typeof navigator!=='undefined'&&navigator.onLine===false&&!(hs.registryData?.routes?.length||hs.registryData?.sections?.length) ? '<div class="notice" role="alert">ออฟไลน์ · ยังไม่มีข้อมูลที่โหลดไว้บนอุปกรณ์นี้</div>' : isSynthetic ? '<p class="notice">แสดงข้อมูลตัวอย่างสำรอง ไม่ใช่ทะเบียนทางหลวงจริง</p>' : ''}
  `;
 
- const emptyReadyCardHTML = isLiveDbEmpty && activeTab !== 'import'
+ const emptyReadyCardHTML = isLiveDbEmpty
   ? `
    <section class="card hw-empty-ready-card" aria-label="ฐานข้อมูลพร้อมนำเข้า">
     <div class="hw-empty-ready-copy">
@@ -409,7 +409,6 @@ export const createHighwayPage = getBindings => ctx => {
   `
   : '';
 
- const stagedCount = (imp.batches || []).filter(b => b.status === 'staged').length + (imp.activeBatch?.status === 'staged' ? 1 : 0);
  const tabsHTML = `
   <div class="hw-tabs tabs" role="tablist" aria-label="หมวดทะเบียนทางหลวง">
    <button type="button" role="tab" aria-selected="${activeTab === 'search'}" class="${activeTab === 'search' ? 'active' : ''}" data-hw-tab="search">ค้นหาและสรุป</button>
@@ -417,9 +416,12 @@ export const createHighwayPage = getBindings => ctx => {
    <button type="button" role="tab" aria-selected="${activeTab === 'sections'}" class="${activeTab === 'sections' ? 'active' : ''}" data-hw-tab="sections">ตอนควบคุม <span class="hw-tab-count">${sections.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'pavement'}" class="${activeTab === 'pavement' ? 'active' : ''}" data-hw-tab="pavement">บัญชีผิวทาง <span class="hw-tab-count">${pavSegments.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'row'}" class="${activeTab === 'row' ? 'active' : ''}" data-hw-tab="row">เขตทาง <span class="hw-tab-count">${rowSegs.length}</span></button>
-   <button type="button" role="tab" aria-selected="${activeTab === 'import'}" class="${activeTab === 'import' ? 'active' : ''}" data-hw-tab="import">ตรวจนำเข้า ${imp.summary?.total ? `<span class="hw-tab-count">${imp.summary.total}</span>` : stagedCount ? `<span class="hw-tab-count">${stagedCount}</span>` : ''}</button>
   </div>
  `;
+
+ const transferMenu=(label,content)=>`<details class="file-menu hw-transfer-menu"><summary class="btn">${label}</summary><div class="file-menu-items">${content}</div></details>`;
+ const registryTransfer=()=>transferMenu('นำเข้า','<button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>')
+  +transferMenu('ส่งออก',`<button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>ส่งออก CSV</button>`);
 
  const renderSearchTab = () => {
   const provinceOpts = [...new Set(['ปัตตานี', ...(vm.provinceOptions || [])].filter(Boolean))];
@@ -485,6 +487,7 @@ export const createHighwayPage = getBindings => ctx => {
      <div>
       <h2>รายการตอนควบคุม</h2>
       <p class="sub">${sections.length} รายการ · คลิกแถวเพื่อซูมดูแนวเส้นบนแผนที่</p>
+       <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="นำเข้าและส่งออกทะเบียนทางหลวง">${registryTransfer()}</div>
      </div>
      <button type="button" class="btn" data-hw-manage-search aria-controls="hw-search-registry-table" aria-pressed="${hs.searchManageRows===true}">จัดการ</button>
     </div>
@@ -693,8 +696,7 @@ export const createHighwayPage = getBindings => ctx => {
    ${browseMap("routes", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนสายทาง">
     <div class="hw-pane-head"><div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการรายการทะเบียนสายทาง">
      
-     <button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button>
-     <button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic || !rawRoutes.length || !rawSections.length ? 'disabled' : ''}>ส่งออก CSV</button>
+      ${registryTransfer()}
      ${`<button type="button" class="btn primary" data-hw-action="add-route">เพิ่มสายทาง</button>`}
     </div></div>
     <div class="table-scroll">
@@ -769,8 +771,7 @@ export const createHighwayPage = getBindings => ctx => {
     ${kpiHTML}
     ${browseMap("sections", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนตอนควบคุม">
      <div class="hw-pane-head"><div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลตอนควบคุม">
-      <button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button>
-     <button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic || !rawRoutes.length || !rawSections.length ? 'disabled' : ''}>ส่งออก CSV</button>
+      ${registryTransfer()}
       ${`<button type="button" class="btn primary" data-hw-action="add-section">เพิ่มตอนควบคุม</button>`}
      </div></div>
    <div class="table-scroll">
@@ -886,9 +887,8 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-pane-head">
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลบัญชีผิวทาง">
       
-      <button type="button" class="btn" data-hw-import-csv>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="pavement_xml">นำเข้า XML/GML</button>
-      <button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV (เพื่อดูข้อมูล)</button>
-      ${`<button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
+      ${transferMenu('นำเข้า', `<button type="button" class="btn" data-hw-import-csv>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="pavement_xml">นำเข้า XML/GML</button>`)}
+      ${transferMenu('ส่งออก', `<button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV (เพื่อดูข้อมูล)</button><button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`)}
       ${PN_PAVEMENT_FORM_ENABLED&&!isSynthetic?'<button type="button" class="btn primary" data-hw-add-pavement-entry>เพิ่มบัญชีผิวทาง</button>':''}
      </div>
     </div>
@@ -1030,9 +1030,8 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-pane-head">
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลเขตทาง">
       
-      ${`<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button>`}
-      <button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button>
-      ${`<button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
+      ${transferMenu('นำเข้า', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button>`)}
+      ${transferMenu('ส่งออก', `<button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button><button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`)}
       ${!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มบัญชีเขตทาง</button>':''}
      </div>
     </div>
@@ -1108,7 +1107,7 @@ export const createHighwayPage = getBindings => ctx => {
   return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-row-layout>${tablePane}${mapPane}${hwMapEdgeButton('hw-row-map-pane',mapCollapsed,miniIcon)}</div>`;
  };
 
- const renderImportTab = () => {
+ const renderImportReview = () => {
   const impMod = globalThis.__PN_HIGHWAY_IMPORT__ || {};
   const baseMapping = impMod.DEFAULT_IMPORT_MAPPING || { maxFeatures: 25000, fields: {} };
   const overrides = imp.mappingOverrides || {};
@@ -1610,9 +1609,7 @@ export const createHighwayPage = getBindings => ctx => {
     ? renderPavementTab()
     : activeTab === 'row'
      ? renderRowTab()
-     : activeTab === 'import'
-      ? renderImportTab()
-      : renderSearchTab();
+     : renderSearchTab();
 
  return header(
   'ทะเบียนทางหลวง',
@@ -1622,8 +1619,8 @@ export const createHighwayPage = getBindings => ctx => {
   + tabsHTML
   + sourceNoticeHTML
   + emptyReadyCardHTML
-  + (activeTab === 'import' ? kpiHTML : '')
   + bodyHTML
+  + (hs.importDialogOpen?`<dialog class="hw-dataset-import-dialog" data-hw-import-dialog aria-labelledby="hw-dataset-import-title"><div class="dialog-head"><h2 id="hw-dataset-import-title">นำเข้าข้อมูลทะเบียนทางหลวง</h2><button type="button" class="btn pn-icon-action" data-hw-close-import-dialog aria-label="ปิดหน้าต่าง">${miniIcon('close')}</button></div><div class="dialog-body">${renderImportReview()}</div></dialog>`:'')
   + renderAuditDrawer();
 };
 
