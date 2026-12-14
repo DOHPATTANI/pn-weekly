@@ -78,5 +78,5 @@ const {createWeeklyViewCache}=await import('../src/weekly-scoped-read.js');
  online=false;assert.equal((await reader.open(request)).reason,'offline-cache-miss');
  online=true;revision++;assert.equal((await reader.open(request)).reason,'stale-revision');
  console.log('PASS client hydration from actual fixture SQL; stale and superseded blocked; online/offline caches isolated; locked/default-filter fallback preserved; existing writer receives only full workspace.');
- if(process.env.PN_WEEKLY_SCOPE_BROWSER==='1'){const {checkWeeklyBrowser}=await import('./weekly-scope-browser.fixture.mjs');await checkWeeklyBrowser({read,legacy});}
+ if(process.env.PN_WEEKLY_SCOPE_BROWSER==='1'){const {checkWeeklyBrowser}=await import('./fixtures/weekly-scope-browser.fixture.mjs');await checkWeeklyBrowser({read,legacy});}
 }finally{await db.close();}
