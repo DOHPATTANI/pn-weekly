@@ -1,5 +1,6 @@
 import {expect,type Page} from '@playwright/test';
 
+/** Assert mobile toolbar geometry, mode toggle, and retained focus. @param page Fixture page. @param owner Table-size scope. @returns Finished Playwright assertions. */
 export async function expectMobileManageAtRight(page: Page, owner: string){
  const size=page.locator('[data-table-size="'+owner+'"]');
  const density=size.locator('xpath=../..');
