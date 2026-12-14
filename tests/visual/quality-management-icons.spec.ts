@@ -23,10 +23,14 @@ for(const mode of ['light','dark'])test('quality report and review controls reta
  await page.goto('/quality');
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
  const manage=page.getByRole('button',{name:'จัดการ',exact:true});
+ await expect(page.locator('table[data-table-owner=quality] .management-column [data-quality-review]').first()).toBeHidden();
  await manage.click({timeout:4000});
  const row=page.locator('table[data-table-owner="quality"] tr').filter({hasText:'รอบวันที่ซ้ำตามต้นฉบับ'});
  const open=row.locator('[data-open-report]');
  const review=row.locator('[data-quality-review]');
+ await expect(row.locator('.management-column')).toContainText(await review.innerText());
+ await expect(row.locator('.management-column [data-open-report]')).toBeVisible();
+ await expect(row.locator('.management-column [data-quality-review]')).toBeVisible();
  for(const action of [open,review]){
   await expect(action).toHaveClass(/pn-management-action/);
   await expect(action.locator('svg')).toHaveAttribute('aria-hidden','true');

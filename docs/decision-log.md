@@ -1,5 +1,13 @@
 # Decision log
 
+## 2026-12-14 - Verify standalone management surfaces
+
+- The native highway import dialog needs the same mobile open-column rule as contract dialogs. The Dashboard pending table has no dedicated management heading and retains its inline contract links. Covered independent personnel/work-span disclosures, quality action placement and import history in local browser fixtures.
+
+## 2026-12-14 - Reconcile per-table management disclosure
+
+- Reconciled draft #240 onto the deployed main after #247. Carry only per-table disclosure for contract editing, pending items and import batches, plus shared catalog and quality action placement. Preserve each selection toolbar and the later mobile card and theme patches. No mutation, schema, auth or release changes. Revert the disclosure module and callers to roll back.
+
 ## 2026-12-14 - Mobile contract card command layout
 
 - Center each shared bulk-selection command as one icon and label group. On mobile contract cards, keep the existing 44px checkbox beside the number, align row actions to the right, and put the work code above the job title. Keep desktop table placement and actual commands unchanged. Revert this change to restore the previous layout.
