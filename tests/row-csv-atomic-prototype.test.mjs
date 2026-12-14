@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { planRightOfWayCsvGeometryPreview } from '../roadnet.js';
+import { makeRowCsvConfirmationFixture } from './fixtures/row-csv-confirmation-adapter.mjs';
 import { installPGliteSupabaseFixture } from './pglite-supabase-fixture.mjs';
 
 const db = new PGlite();
@@ -209,4 +210,148 @@ test('an explicitly selected CSV preview row reaches the transaction as the same
  assert.deepEqual(entry.after_doc.geometry,chosen.newGeometry);
  assert.equal(entry.before_doc.km_start_m,chosen.previousRange.startM);
  assert.equal(entry.after_doc.km_start_m,chosen.range.startM);
+});
+
+const scoped={routeId:'routeA',sectionId:'sectionA',kind:'row',roadPart:'section-ledger',startM:0,endM:500};
+const fixtureCsv='route_code,section_code,km_start,km_end,side,previous_km_start,previous_km_end,geometry_geojson,row_width_left_m,row_width_right_m,legal_reference\n'
+  +'0043,0302,0+150,0+250,left,0+100,0+200,"'+JSON.stringify(newGeom).replaceAll('"','""')+'",0,,\n'
+  +'0043,0302,0+300,0+400,right,,,,,,\n'
+  +'0043,0302,0+400,0+450,right,,,,,,\n'
+  +'0044,0303,0+300,0+400,left,,,,,,\n';
+async function confirmationScope(){
+ const rows=(await snapshot())??[];
+ return {scope:scoped,routeCode:'0043',sectionCode:'0302',proof:fixed,existing:rows
+  .filter(r=>r.section_id===scoped.sectionId)
+  .map(r=>({...scoped,id:r.id,side:r.side,startM:r.km_start_m,endM:r.km_end_m,geometry:r.geometry,
+      geometryRevision:r.geometry_revision,updatedAt:r.updated_at,widthLeftM:r.row_width_left_m,
+      widthRightM:r.row_width_right_m,legalReference:r.legal_reference}))};
+}
+async function seedComparison(){
+ await seed();
+ await db.query("insert into public.doh_highway_row_segments (id,section_id,side,km_start_m,km_end_m,geometry,geometry_revision,updated_at) values ('keep','sectionA','right',300,400,$1,2,$2)",[JSON.stringify(geom),baseAt]);
+}
+const choice=(preview,selectedRows=[2],remapRows=[2])=>({previewId:preview.id,selectedRows,remapRows});
+
+test('stale mixed CSV preview refreshes read-only and requires a new exact remap selection',async()=>{
+ await seedComparison();
+ let sent=0;
+ const adapter=makeRowCsvConfirmationFixture({readScope:confirmationScope,commitRows:rows=>{sent++;return call(...rows);}});
+ const original=await adapter.preview(fixtureCsv);
+ assert.deepEqual(original.rows.map(r=>[r.rowNumber,r.status]),[[2,'replace'],[3,'unchanged'],[4,'conflict'],[5,'conflict']]);
+ for(const claim of [choice(original,[2],[]),choice(original,[2,2],[2]),choice(original,[3],[]),choice(original,[4],[]),
+   choice(original,[5],[]),choice(original,[99],[]),{...choice(original),sectionId:'sectionB'},{...choice(original),previewId:'guessed-token'}])
+  await assert.rejects(adapter.confirm(claim),/unknown|selection|not actionable|explicit remap/);
+ assert.equal(sent,0);
+ assert.deepEqual(await audit(),[]);
+ const old=await row('old'), keep=await row('keep');
+ const revisedGeom={type:'LineString',coordinates:[[101,6],[101.023,6.013]]};
+ await db.query("update public.doh_highway_row_segments set geometry=$1,geometry_revision=geometry_revision+1,updated_at=$2 where id='old'",[JSON.stringify(revisedGeom),'2026-12-11 07:31:00+00']);
+ const afterOtherWriter=await snapshot();
+ const stale=await adapter.confirm(choice(original));
+ assert.equal(stale.status,'stale');
+ assert.notEqual(stale.preview.id,original.id);
+ assert.equal(sent,0,'stale confirmation only reads');
+ assert.deepEqual(stale.preview.rows[0].oldGeometry,revisedGeom);
+ assert.equal(stale.preview.rows[0].expectedGeometryRevision,old.geometry_revision+1);
+ assert.deepEqual(await snapshot(),afterOtherWriter);
+ await assert.rejects(adapter.confirm(choice(original)),/unknown or consumed/);
+ await assert.rejects(adapter.confirm(choice(stale.preview,[2],[])),/explicit remap/);
+ // UI edits cannot swap geometry or the old grain on the private preview snapshot.
+ stale.preview.rows[0].newGeometry=geom;
+ stale.preview.rows[0].rowId='keep';
+ stale.preview.scope.sectionId='sectionB';
+ const completed=await adapter.confirm(choice(stale.preview));
+ assert.equal(completed.status,'committed');
+ assert.equal(sent,1);
+ assert.equal(completed.result[0].id,'old');
+ const [entry]=await audit();
+ assert.equal(entry.action,'row_csv_geometry_remap');
+ assert.deepEqual(entry.before_doc.geometry,revisedGeom);
+ assert.deepEqual(entry.after_doc.geometry,newGeom);
+ assert.equal(entry.before_doc.km_start_m,100);
+ assert.equal(entry.after_doc.km_start_m,150);
+ assert.equal(entry.after_doc.row_width_left_m,0);
+ assert.equal(entry.after_doc.row_width_right_m,old.row_width_right_m);
+ assert.equal(entry.after_doc.legal_reference,old.legal_reference);
+ assert.deepEqual(await row('keep'),keep);
+ assert.equal((await snapshot()).length,2);
+ await assert.rejects(adapter.confirm(choice(stale.preview)),/unknown or consumed/);
+});
+
+test('a target scope switch never forwards an old confirmation to the transaction',async()=>{
+ await seedComparison();
+ let switched=false, sent=0;
+ const adapter=makeRowCsvConfirmationFixture({
+  readScope:async()=>switched?{
+   scope:{...scoped,routeId:'routeB',sectionId:'sectionB'},routeCode:'0044',sectionCode:'0303',existing:[],
+   proof:{...fixed,route_id:'routeB',section_id:'sectionB',route_code:'0044',section_code:'0303',expected_reference_revision:6}
+  }:confirmationScope(),
+  commitRows:rows=>{sent++;return call(...rows);}
+ });
+ const staged=await adapter.preview(fixtureCsv), before=await snapshot();
+ switched=true;
+ const refreshed=await adapter.confirm(choice(staged));
+ assert.equal(refreshed.status,'stale');
+ assert.equal(refreshed.preview.scope.sectionId,'sectionB');
+ assert.equal(refreshed.preview.rows[0].reason,'wrong-import-scope');
+ assert.equal(sent,0);
+ assert.deepEqual(await snapshot(),before);
+ assert.deepEqual(await audit(),[]);
+});
+
+test('a race after the adapter reread is rejected by SQL; never refreshed or retried implicitly',async()=>{
+ await seedComparison();
+ let sent=0;
+ const adapter=makeRowCsvConfirmationFixture({
+  readScope:confirmationScope,
+  async commitRows(rows){
+   sent++;
+   await db.query("update public.doh_highway_row_segments set row_width_right_m=12,updated_at=$1 where id='old'",['2026-12-11 07:32:00+00']);
+   return call(...rows);
+  }
+ });
+ const stage=await adapter.preview(fixtureCsv), before=await row('old');
+ await assert.rejects(adapter.confirm(choice(stage)),/stale or changed immutable/);
+ assert.equal(sent,1);
+ const after=await row('old');
+ assert.equal(after.row_width_right_m,12);
+ assert.equal(after.km_start_m,before.km_start_m);
+ assert.equal(after.geometry_revision,before.geometry_revision);
+ assert.deepEqual(after.geometry,before.geometry);
+ assert.deepEqual(await audit(),[]);
+ await assert.rejects(adapter.confirm(choice(stage)),/unknown or consumed/);
+ assert.equal(sent,1);
+});
+
+test('a newer review supersedes a confirmation that has not reached the transaction',async()=>{
+ await seedComparison();
+ let release, started;
+ const entering=new Promise(resolve=>{started=resolve;});
+ let oldRead;
+ let entered=0, sent=0;
+ const adapter=makeRowCsvConfirmationFixture({
+  async readScope(){
+   const seq=++entered;
+   const input=await confirmationScope();
+   if(seq!==2)return input;
+   oldRead=new Promise(resolve=>{release=resolve;});
+   started();
+   await oldRead;
+   return input;
+  },
+  commitRows:rows=>{sent++;return call(...rows);}
+ });
+ const first=await adapter.preview(fixtureCsv);
+ const original=await snapshot();
+ const trying=adapter.confirm(choice(first));
+ await entering;
+ const newest=await adapter.preview(fixtureCsv);
+ release();
+ await assert.rejects(trying,/preview superseded/);
+ assert.equal(sent,0);
+ assert.deepEqual(await snapshot(),original);
+ assert.deepEqual(await audit(),[]);
+ const completed=await adapter.confirm(choice(newest));
+ assert.equal(completed.status,'committed');
+ assert.equal(sent,1);
 });
