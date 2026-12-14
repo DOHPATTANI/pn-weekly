@@ -125,6 +125,17 @@ test('committee and span Add controls remain single, visible with an icon, and r
   if(layout.width<=640){
    await expect(section.locator('tbody tr:visible').last().locator('[data-contract-child-add]')).toHaveCount(1);
    await expect(add.locator('..')).toHaveAttribute('data-contract-add-footer','');
+   await section.locator('[data-selection-mode]').click();
+   const cell=section.locator('tbody tr:visible td.management-column').first();
+   await expect(cell).toBeVisible();
+   const inset=await cell.evaluate(el=>{
+    const actions=el.querySelectorAll('.row-actions button');
+    const right=el.getBoundingClientRect().right-parseFloat(getComputedStyle(el).paddingRight);
+    return {gap:Math.abs(right-actions[actions.length-1].getBoundingClientRect().right), width:el.getBoundingClientRect().width/el.closest('tr')!.getBoundingClientRect().width};
+   });
+   expect(inset.gap).toBeLessThanOrEqual(2);
+   expect(inset.width).toBeGreaterThan(.7);
+
   }
   else {expect(layout.addY).toBeLessThan(layout.manageY);expect(layout.addY).toBeLessThan(layout.titleBottom);}
   await add.click();

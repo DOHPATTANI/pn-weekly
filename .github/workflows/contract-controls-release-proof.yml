@@ -27,8 +27,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify approved control placement and draft-only confirmations
         run: |
-          test "$(git hash-object app.js)" = 5ecfa246d11e99495d83fdbeaf9b040ae0fe5a44
-          test "$(git hash-object styles.css)" = db3a073c6325503663c3364b53396cb880567c99
+          test "$(git hash-object app.js)" = 1b94bb0e487230db7a7ee46787a2e67996a27d78
+          test "$(git hash-object styles.css)" = 90cc9869a226ccdd845ee1061a90153e13acaea6
           cat > playwright.contract-release.config.ts <<'PN_EOF'
           import {defineConfig} from '@playwright/test';
           const browserName=process.env.PN_BROWSER as 'chromium'|'webkit';

@@ -10366,7 +10366,7 @@ html body.highways-shell :is(#app.highways-ui,#modal) :is(.table-density,.pn-sta
  #modal [data-contract-child-responsive] td[data-contract-add-footer]::before{display:none!important}
  #modal [data-contract-child-responsive] td[data-contract-add-footer]>.mobile-cell-value{display:flex;justify-content:flex-end;width:100%}
  #modal [data-contract-child-responsive]>.table-density>label{display:none!important}
- #modal [data-contract-child-responsive] table.standalone-management-open.mobile-records td.management-column{display:flex!important;grid-column:1/-1;justify-content:flex-end}
+ #modal [data-contract-child-responsive] table.standalone-management-open.mobile-records td.management-column{display:flex!important;grid-column:1/-1;width:100%!important;min-inline-size:0;justify-content:flex-end!important}
  #modal [data-contract-child-responsive] table td.management-column .row-actions{justify-content:flex-end!important}
  #modal section:has([data-toggle-detail-tools][aria-expanded="true"]) table.record-routes.mobile-records td.management-column[data-detail-tools]:not([hidden]){display:flex!important;grid-column:1/-1;justify-content:flex-end}
  #modal .contract-sort-mobile{display:inline-flex!important;min-block-size:44px}
