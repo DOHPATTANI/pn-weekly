@@ -3944,3 +3944,8 @@ html body.highways-shell header#executiveHeader.executive-header #notifications 
  }
 }
 #app .archive-table .management-column .archive-actions{justify-content:center!important}
+/* The desktop shared toolbar assigns order independently of DOM order. */
+@media screen and (min-width:851px){
+ #app.highways-ui .archive-panel .table-density>label:has(>[data-table-size="archive"]){order:3!important}
+ #app.highways-ui .archive-panel .table-density>.selection-toolbar[data-selection-for^="reports:"]:not(.is-selecting){order:4!important}
+}
