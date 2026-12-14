@@ -1,0 +1,38 @@
+name: Weekly detail placement cross-browser
+on:
+  push:
+    branches: [test/weekly-detail-manage-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_BROWSER: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify draft and locked tables across widths
+        run: |
+          cat > playwright.weekly-proof.config.ts <<'EOF'
+          import {defineConfig} from '@playwright/test';
+          const browserName=process.env.PN_BROWSER==='webkit'?'webkit':'chromium';
+          export default defineConfig({
+            testDir:'tests/visual',timeout:90000,
+            use:{baseURL:'http://127.0.0.1:4173',browserName,timezoneId:'Asia/Bangkok',locale:'th-TH'},
+            projects:[{name:'desktop-reference',use:{viewport:{width:1659,height:900},colorScheme:'light'}},{name:'mobile-390',use:{viewport:{width:390,height:844},isMobile:true,hasTouch:true,colorScheme:'dark'}}],
+            webServer:{command:'PORT=4173 npm start',url:'http://127.0.0.1:4173',timeout:120000},
+          });
+          EOF
+          npm exec -- playwright test tests/visual/weekly-management-column.spec.ts --config=playwright.weekly-proof.config.ts --workers=1 --retries=0 --reporter=line
