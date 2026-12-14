@@ -99,7 +99,8 @@ test('deployed contract UI with exact isolated PostgreSQL patch and readback',as
  const openProjects=()=>page.goto(liveOrigin+'/pn-weekly/',{waitUntil:'domcontentloaded',timeout:30000});
  const bootstrap=page.waitForResponse(response=>response.url().endsWith('/pn2_import_changes')&&response.request().postDataJSON()?.source?.fileName==='เชื่อมโยงทะเบียนสัญญาอัตโนมัติ');
  await openProjects();
- expect((await bootstrap).ok(),'fixture startup normalization').toBe(true);
+ const bootResult=await bootstrap;
+ expect(bootResult.ok(),'fixture startup normalization: '+(bootResult.ok()?'':await bootResult.text())).toBe(true);
  bootstrapOpen=false;expect(bootstraps).toBe(1);before=await snapshot(db);
  const mainManage=page.locator('.selection-toolbar[data-selection-for^="registry:"] [data-selection-mode]');
  const editContract=async()=>{const button=page.locator('[data-registry-edit]').first();if(!await button.isVisible())await mainManage.click();await button.click();await expect(page.locator('#contract-form')).toBeVisible();};
