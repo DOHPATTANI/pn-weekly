@@ -769,6 +769,12 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Rollback: restore the previously reviewed definition of `pn2_highway_commit_import(text)` in a distinct migration, without dropping any data. Keep the native active-overlap constraint work independent.
 - Production preflight found a deployed pavement compatibility revision absent from the repository baseline. The new function preserves that deployed pavement branch exactly, including expected ID and revision protection. A body fingerprint blocks unknown baselines; keep the exact pre-change definition and ACL available for rollback. The ROW behavior and Open Access grants remain unchanged except for the deliberate no-op fix.
 
+### 2026-12-14 — Contract child tables are confirmed draft edits
+- Decision: use the common per-table Manage disclosure and icon actions in the committee, supervisors, road ranges, and duration-adjustment sections of the contract editor. Put Add before Manage. The child overlay does not submit the parent or update master personnel.
+- Confirm each Save/Delete, mutate only the in-memory current draft, and persist via the existing confirmed parent save. Keep extension chain, existing approval behavior, picker validation, and type/role separation. Discarding the parent leaves stored values unchanged.
+- Scope: contract editor and focused regressions; no schema, access, or release mechanism change. Revert this PR for UI rollback; no database rollback.
+- Responsive amendment: desktop title and Add share the heading; the shared table toolbar owns row count and Manage. In mobile mode Add lives once in the final visible record card (empty-state fallback), and Manage reveals row actions at the bottom right. Use the centralized Add plus glyph and the green/white semantic button tone, existing blue view, amber edit, and red delete icon styles; icons retain accessible names. Confirmation remains shared across a table/card or child overlay; cancel never modifies the draft. No contractor master changes.
+
 ### 2026-12-14: weekly details use Manage on every viewport
 - Closed and draft weekly tables share the management cell. A closed report gets the existing eye action only; no edit/delete or storage permissions change. Remove the duplicate control from compact read-only cards; keep the contract badge and status.
 - Verify both sides of the 640/850px breakpoints and the reported 818px width. Roll back by reverting this focused presentation change.

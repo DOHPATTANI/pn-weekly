@@ -20,10 +20,10 @@ test('each contract span chooses its official section, station range and own sid
  await page.goto('/projects');
  await page.locator('[data-action=new-project]').filter({visible:true}).first().click();
  const form=page.locator('#contract-form');
- const add=form.locator('#add-registry-segment');
+ const add=form.locator('[data-contract-child-table=segments] [data-contract-child-add]');
  for(const [i,start,end,side] of [[0,'70+000','71+000','LT+RT'],[1,'72+000','73+000','LT']] as const){
   await add.click();
-  const line=form.locator('[data-segment-editor-for="'+i+'"]');
+  const line=page.locator('[data-contract-child-popup]');
   await expect(line.getByText('แนะนำตอนควบคุมจากทะเบียน HDMS')).toHaveCount(0);
   await line.locator('[data-reg-route]').selectOption('qa-route');
   await line.locator('[data-reg-section]').selectOption('qa-section');
@@ -31,7 +31,9 @@ test('each contract span chooses its official section, station range and own sid
   await line.locator('[name=seg_'+i+'_kmStart]').fill(start);
   await line.locator('[name=seg_'+i+'_kmEnd]').fill(end);
   await line.locator('[name=seg_'+i+'_direction]').selectOption(side);
-  await line.locator('[data-finish-segment]').click();
+  await line.locator('[data-contract-child-save]').click();
+  await page.locator('[data-action-confirm-submit]').click();
+  await expect(line).toHaveCount(0);
  }
  const raw=await form.evaluate(n=>Array.from(new FormData(n as HTMLFormElement)));
  const fd=new FormData();for(const [k,v] of raw)if(typeof v==='string')fd.append(k,v);
