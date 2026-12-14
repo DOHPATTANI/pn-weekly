@@ -23,6 +23,36 @@ async function useFixture(context){
 }
 test.describe('weekly module load on navigation',()=>{
  test.use({serviceWorkers:'block'});
+ test('a click during the first delayed read opens weekly without a second click',async({page,context})=>{
+  let start!:()=>void,release!:()=>void;
+  const started=new Promise<void>(resolve=>{start=resolve;});
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  const writes:string[]=[],errors:string[]=[],modules:string[]=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/weekly-page.js'))modules.push(request.url());});
+  await context.route('**/*',async route=>{
+   const request=route.request(),u=new URL(request.url()),rpc=u.pathname.split('/').at(-1);
+   if(['localhost','127.0.0.1'].includes(u.hostname)&&['GET','HEAD'].includes(request.method()))return route.continue();
+   if(rpc==='pn2_load_screen'){start();await pending;return route.fulfill({json:workspace});}
+   if(rpc==='pn2_load_scope')return route.fulfill({json:workspace});
+   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
+   if(!['GET','HEAD','OPTIONS'].includes(request.method()))writes.push(u.pathname);
+   return route.abort();
+  });
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await started;
+  try {
+   await go(page,'weekly');
+   expect(new URL(page.url()).pathname).not.toMatch(/\/weekly$/);
+   expect(modules).toHaveLength(0);
+  } finally {release();}
+  await expect(page).toHaveURL(/\/weekly$/);
+  await expect(page.locator('.weekly-table')).toContainText('QA-187');
+  await expect(page.locator('[data-view=weekly][aria-current=page]').first()).toBeAttached();
+  expect(modules).toHaveLength(1);
+  expect(writes).toEqual([]);
+  expect(errors).toEqual([]);
+ });
  test('dashboard does not fetch it, weekly loads it once',async({page,context})=>{
   const reads:string[]=[],errors:string[]=[];
   page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/weekly-page.js'))reads.push(r.url());});
