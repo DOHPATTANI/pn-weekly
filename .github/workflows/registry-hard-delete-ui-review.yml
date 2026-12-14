@@ -1,0 +1,23 @@
+name: Registry hard-delete isolated UI proof
+on:
+  push:
+    branches: [test/registry-hard-delete-ui]
+permissions:
+  contents: read
+jobs:
+  isolated-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/contract-hard-delete-ui.test.mjs
+      - run: node tools.mjs source && node tools.mjs verify-source && node tools.mjs build
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npx --no-install playwright test tests/visual/contract-hard-delete-ui.spec.ts --project=desktop-reference --project=mobile-390 --workers=1 --retries=0
