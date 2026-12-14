@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-14 - Mobile contract card command layout
+
+- Center each shared bulk-selection command as one icon and label group. On mobile contract cards, keep the existing 44px checkbox beside the number, align row actions to the right, and put the work code above the job title. Keep desktop table placement and actual commands unchanged. Revert this change to restore the previous layout.
+
 ## 2026-12-14 — Light mobile navigation contrast
 
 - Keep the light drawer on an opaque theme surface and use the active light palette for text, icons and selection. This prevents light-on-light text and protects contrast regardless of what sits behind the drawer. Desktop, dark mode and the bottom dock keep their existing styles. Revert this CSS and its regression test to restore the prior drawer.

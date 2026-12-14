@@ -196,3 +196,17 @@ html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-tab
 #app .hw-dataset-import-dialog {width:min(1040px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:hidden}
 #app .hw-dataset-import-dialog>.dialog-body {max-height:calc(100dvh - 96px);overflow:auto}
 @media(max-width:640px){#app .hw-transfer-menu[open] {flex-basis:100%;min-width:0}#app .hw-transfer-menu>.file-menu-items>.btn {min-height:44px}}
+
+/* Keep the real selection control in its table cell; lay it beside the mobile card heading. */
+@media screen and (max-width:640px) {
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records.selection-active > tbody > tr > td.record-card-selection:not([hidden]) {
+  display:flex!important;grid-area:1 / 1;align-self:center;justify-self:start;
+  align-items:center;justify-content:flex-start;inline-size:44px!important;width:44px!important;
+  border:0!important;padding:0!important;z-index:1;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records.selection-active > tbody > tr > td.record-card-selection::before {display:none!important;}
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records.selection-active > tbody > tr:has(>td.record-card-selection:not([hidden])) > td.record-card-identity {padding-inline-start:48px!important;}
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .record-card-actions.management-column {justify-content:flex-end!important;}
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .record-card-actions.management-column .row-actions {justify-content:flex-end!important;margin-inline:0!important;}
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .registry-job strong > .work-code {display:block;inline-size:max-content;max-inline-size:100%;margin-block-end:4px;}
+}
