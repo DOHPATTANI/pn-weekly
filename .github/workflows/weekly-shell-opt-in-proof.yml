@@ -16,3 +16,14 @@ jobs:
       - run: npm ci --prefer-offline
       - run: node tools.mjs verify-source && node tools.mjs build
       - run: npx playwright test tests/visual/weekly-shell-opt-in-handoff.spec.ts --project desktop-reference --project mobile-390 --retries=0
+  browser-webkit:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --prefer-offline
+      - run: node tools.mjs verify-source && node tools.mjs build
+      - run: DEBUG=pw:browser npx playwright test --config=playwright.weekly-webkit.config.ts tests/visual/weekly-shell-opt-in-handoff.spec.ts --retries=0
