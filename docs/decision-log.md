@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-14 — Defer the report archive renderer
+
+- Load the archive renderer only when the archive route opens, keeping precache, report selection, search, preview, and edit behavior unchanged. No RPC, data, or deployment workflow changes. Revert this change to restore eager loading.
+
 ## 2026-12-14 — Defer the P.3-01 asset registry renderer
 
 - Keep the existing renderer, report/export handlers and business data unchanged. Load the renderer on /p301 and retain the existing offline precache. Verify initial-route isolation, direct navigation, offline entry, and asset-registry controls. Roll back by reverting this change.
