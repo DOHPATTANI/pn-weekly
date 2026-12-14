@@ -36,32 +36,17 @@ jobs:
           node tools.mjs verify-source
           test "$(git hash-object app.js)" = 3c79728fc29950abdea51e01f45d9adc410731ad
           node --test tests/app-bundle-budget.test.mjs tests/open-access-guard.test.mjs
-      - name: Compare completed registry startup with main CI environment
-        run: npx --no-install playwright test tests/visual/contract-registry-bootstrap.qa.spec.ts --project desktop-reference --workers=1 --retries=0 --reporter=line
-      - name: Capture why mobile controls are hidden
+      - name: Apply the approved responsive card and confirmation followup
         if: matrix.version == 'candidate'
         run: |
-          node --input-type=module <<'PN_EOF'
-          import fs from 'node:fs';
-          const p='tests/visual/contract-child-entry-pagination.spec.ts';
-          const s=fs.readFileSync(p,'utf8');
-          const show=`async function logVisiblePath(target, name){
-            console.log('CONTRACT_MOBILE_DIAG '+JSON.stringify(await target.evaluateAll((els, name)=>({
-             name,width:innerWidth,matches:els.map(e=>{
-              const p=[];
-              for(let n=e;n&&p.length<9;n=n.parentElement){const c=getComputedStyle(n), b=n.getBoundingClientRect();
-               p.push({tag:n.tagName,cls:n.className,hidden:n.hidden,display:c.display,visibility:c.visibility,w:Math.round(b.width),h:Math.round(b.height),open:n.open??null});
-              }
-              return p;
-             })
-            }),name)));
-          }`;
-          let q=s.replace("test('details open the exact requested draft span",show+"\n\ntest('details open the exact requested draft span");
-          q=q.replace(" await modal.locator('[data-open-route-editor=\"1\"]').click();"," await logVisiblePath(modal.locator('[data-open-route-editor=\"1\"]'),'detail-span-edit');\n await modal.locator('[data-open-route-editor=\"1\"]').click();");
-          q=q.replace(" await descending.click();await descending.click();"," await logVisiblePath(ext.locator('button').filter({hasText:/จำนวนวัน/}),'extension-sort-text');\n await logVisiblePath(ext.locator('button[aria-label*=\"จำนวนวัน\"]'),'extension-sort-accessible');\n await descending.click();await descending.click();");
-          if((q.match(/await logVisiblePath\(/g)||[]).length!==3)throw Error('Diagnostic anchor missing');
-          fs.writeFileSync(p,q);
-          PN_EOF
+          printf '%s  %s\n' 5a84bddd14c96af74f566d558116f2306a448b6878e117391a94a17179499a32 handoff/contract-responsive-layout-followup.patch | sha256sum -c -
+          git apply handoff/contract-responsive-layout-followup.patch
+          node tools.mjs source
+          node tools.mjs verify-source
+          test "$(git hash-object app.js)" = a701076d37b6a5c058821423acc17795f5e55bb4
+          node --test tests/app-bundle-budget.test.mjs tests/open-access-guard.test.mjs
+      - name: Compare completed registry startup with main CI environment
+        run: npx --no-install playwright test tests/visual/contract-registry-bootstrap.qa.spec.ts --project desktop-reference --workers=1 --retries=0 --reporter=line
       - name: Validate contract drafts and saved navigation on Chromium
         if: matrix.version == 'candidate'
         run: npx --no-install playwright test tests/visual/contract-child-draft.spec.ts tests/visual/contract-child-entry-pagination.spec.ts --project desktop-reference --project mobile-390 --workers=1 --retries=0 --timeout=25000 --reporter=line
