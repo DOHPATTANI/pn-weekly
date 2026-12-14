@@ -2,7 +2,7 @@ name: Contract editor review QA (isolated)
 on:
   push:
     branches: [wip/contract-detail-pagination-handoff]
-    paths: ['.github/workflows/contract-review-local-qa.yml', 'handoff/contract-detail-pagination-source.patch']
+    paths: ['.github/workflows/contract-review-local-qa.yml', 'handoff/contract-detail-pagination-v2-source.patch']
 permissions:
   contents: read
 jobs:
@@ -30,11 +30,11 @@ jobs:
       - name: Apply and verify the candidate source patch
         if: matrix.version == 'candidate'
         run: |
-          printf '%s  %s\n' d6b5e7b9acb8fd4e4c452fb4d0f4668ccb980970fa3d59dfdac43f13066a99b4 handoff/contract-detail-pagination-source.patch | sha256sum -c -
-          git apply handoff/contract-detail-pagination-source.patch
+          printf '%s  %s\n' 70fb321fc751204d34d0aae5a55e595db90f74462a1171678046aad0ab69a6f6 handoff/contract-detail-pagination-v2-source.patch | sha256sum -c -
+          git apply handoff/contract-detail-pagination-v2-source.patch
           node tools.mjs source
           node tools.mjs verify-source
-          test "$(git hash-object app.js)" = c609387446244d8dfa100bc03c521e0290094386
+          test "$(git hash-object app.js)" = 3c79728fc29950abdea51e01f45d9adc410731ad
           node --test tests/app-bundle-budget.test.mjs tests/open-access-guard.test.mjs
       - name: Compare completed registry startup with main CI environment
         run: npx --no-install playwright test tests/visual/contract-registry-bootstrap.qa.spec.ts --project desktop-reference --workers=1 --retries=0 --reporter=line
