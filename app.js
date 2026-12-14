@@ -2408,8 +2408,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="3698e3c386ca2998";
-const PN_OFFLINE_DIGESTS={"styles.css":"437a4c262d277eb3c246b7e05de4c9a504bff65472c9f9a972868249e077a028","roadnet.js":"8897cc5d9d3dcb2adbc130daf4c252dccc78abbbea5bfaa18dcf9e20d943952d","highway-page.js":"863370dd27fd19d09fe7ac10a6bf32c2bde1c0bb2a56a94b7a255ce05bd14115","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"d60aaa6c0d383c2f7ca904a033534b3f85da7842757ca4abe587c33b29e3627c","projects-page.js":"9b877d7eeb95a947b6a9f23632414b0031ae2b0d08c57ede13b6564cf0a63661","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"4cb9cace6d68485fb45fc83d29d732107263382529967a4f46f9b4444ce93721","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"b883e086586bc62bccbdfa081d2af537b6f69cd109014d2652b638a8c45e226c"};
+const PN_OFFLINE_ID="b09b1c88ab3a9328";
+const PN_OFFLINE_DIGESTS={"styles.css":"437a4c262d277eb3c246b7e05de4c9a504bff65472c9f9a972868249e077a028","roadnet.js":"8897cc5d9d3dcb2adbc130daf4c252dccc78abbbea5bfaa18dcf9e20d943952d","highway-page.js":"863370dd27fd19d09fe7ac10a6bf32c2bde1c0bb2a56a94b7a255ce05bd14115","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"274c506c890ec6e677a935e201248353af0cd048178167fe21c93cc449bfc233","projects-page.js":"9b877d7eeb95a947b6a9f23632414b0031ae2b0d08c57ede13b6564cf0a63661","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"4cb9cace6d68485fb45fc83d29d732107263382529967a4f46f9b4444ce93721","reports-page.js":"26f0e1cf9f3c4db0f4908cb37f2de2344eae937f1d9bba1375ee6c25d4c4eb35","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"b883e086586bc62bccbdfa081d2af537b6f69cd109014d2652b638a8c45e226c"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -3134,6 +3134,7 @@ function mountRowDetails(root=document){
    button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';
    button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');
    weeklyActions.replaceChildren(button);
+   if(r.locked)continue;
    weeklyActions.insertAdjacentHTML('beforeend',renderIconAction('edit','data-weekly-manage-edit',row.dataset.id,{label:paid?'รายการเบิกจ่ายแล้วไม่แก้จากหน้านี้':'แก้ไขผลงานรายสัปดาห์',disabled:paid})+
     renderIconAction('delete','data-weekly-manage-delete',row.dataset.id,{label:paid?'รายการเบิกจ่ายแล้วไม่ลบจากหน้านี้':'ลบรายการออกจากรายงานสัปดาห์นี้'}));
    const edit=weeklyActions.querySelector('[data-weekly-manage-edit]');
@@ -3175,7 +3176,6 @@ function syncWeeklyArchivedCards(){
  const list=make('section','pn-archived-cards');list.setAttribute('aria-label','รายการรายงานสัปดาห์');
  archivedCardSource.set(list,table);list.dataset.rows=key;
  for(const row of rows){
-  const show=row.querySelector('[data-row-details]');
   const card=make('article','pn-archived-card'),head=make('div','pn-archived-card-head'),identity=make('div','pn-archived-identity');
   const contract=value(row,'.record-card-identity .contract-link,.record-card-identity .code')||(row.querySelector('.record-card-identity')?cellReadValue(row.querySelector('.record-card-identity')):'')||'';
   const contractAction=row.querySelector('[data-linked-contract]');
@@ -3184,9 +3184,7 @@ function syncWeeklyArchivedCards(){
   identity.append(badge);
   const expired=value(row,'.weekly-name-line .pill.warn,.pill.warn');
   if(expired)identity.append(make('span','pill warn pn-weekly-contract-expired',expired));
-  const details=make('button','btn pn-archived-open pn-management-action','ดูรายละเอียด');details.insertAdjacentHTML('afterbegin',miniIcon('eye'));
-  details.type='button';details.setAttribute('aria-label','ดูรายละเอียด '+contract);details.onclick=()=>{details.focus({preventScroll:true});show.click();};
-  head.append(identity,details);
+  head.append(identity);
   const names=make('div','pn-archived-people');
   for(const [kind,label] of [['contractor','ผู้รับจ้าง'],['supervisor','ผู้ควบคุมงาน']]){
    const line=make('div','pn-archived-person');
