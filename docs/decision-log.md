@@ -779,6 +779,9 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Closed and draft weekly tables share the management cell. A closed report gets the existing eye action only; no edit/delete or storage permissions change. Remove the duplicate control from compact read-only cards; keep the contract badge and status.
 - Verify both sides of the 640/850px breakpoints and the reported 818px width. Roll back by reverting this focused presentation change.
 
+### 2026-12-14: extension references in draft child saves
+- Preserve an existing approval reference. When no reference exists, send an empty string instead of omitting the field, since the normalized database column rejects null. No data migration.
+
 ### 2026-12-14 — Archive report actions use the shared Manage disclosure
 - Decision: keep read, preview, and existing correction behind the archive table management controls instead of inline duplicate actions. Cancel hides the management controls without changing archived records.
 - Verification: Chromium and WebKit desktop/mobile synthetic reopen-and-edit and Escape checks. No new deletion capability, schema, permissions, or production data changes. Revert this PR for UI rollback.
