@@ -1,0 +1,22 @@
+name: Isolated contract registry physical deletion
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261214161000_contract_registry_hard_delete_v1.sql'
+      - 'tests/contract-hard-delete-postgres.mjs'
+      - '.github/workflows/contract-hard-delete-contract.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: node --test tests/contract-hard-delete-postgres.mjs
+      - run: node tools.mjs verify-schema
