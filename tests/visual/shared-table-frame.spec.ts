@@ -113,6 +113,7 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
   const css=getComputedStyle(bar);
   return {count:count.left-rect.left-parseFloat(css.paddingLeft),manage:rect.right-manage.right-parseFloat(css.paddingRight),
    countInset:count.left-rect.left, manageInset:rect.right-manage.right,
+   overlap:Math.min(count.bottom,manage.bottom)-Math.max(count.top,manage.top),
    gutter:getComputedStyle(scroll).scrollbarGutter,search:!!bar.querySelector('#catalog-search')};
  });
  console.log(JSON.stringify({kind:'contractors',...catalogue}));
@@ -121,6 +122,7 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
  expect(Math.abs(catalogue.manage)).toBeLessThanOrEqual(2);
  expect(catalogue.countInset).toBeGreaterThanOrEqual(8);
  expect(catalogue.manageInset).toBeGreaterThanOrEqual(8);
+ if(viewport===390)expect(catalogue.overlap).toBeGreaterThan(0);
  expect(catalogue.gutter).toBe('auto');
  }
  await page.setViewportSize({width:1659,height:900});
@@ -132,21 +134,24 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
  await expect(modalFrame).toHaveCSS('scrollbar-gutter','auto');
  await page.keyboard.press('Escape');
  await expect(modal).toHaveCount(0);
- // Actual search surfaces share a row for count and Manage on mobile.
+ // Compact filtering may move search above the toolbar; count and Manage still share a row.
  for(const [view,searchId] of [['reports','archive-search'],['p301','p301-search']]){
   await page.setViewportSize({width:1659,height:900});
   await page.locator('.sidebar [data-view="'+view+'"]').click();
   await expect(page.locator('#app')).toHaveAttribute('data-screen',view);
   await page.setViewportSize({width:390,height:844});
-  const bar=page.locator('.table-density').filter({has:page.locator('#'+searchId)});
+  const search=page.locator('#'+searchId);
+  await expect(search).toBeVisible();
+  const bar=page.locator('.table-density').filter({has:page.locator('.selection-toolbar[data-selection-for^="'+view+':"]')});
   await expect(bar).toHaveCount(1);
   const actual=await bar.evaluate(el=>{
-   const search=el.querySelector('.search-field,input.search')!.getBoundingClientRect();
    const count=el.querySelector('label:has(>select[data-table-size])')!.getBoundingClientRect();
    const manage=el.querySelector('.selection-toolbar [data-selection-mode]')!.getBoundingClientRect();
-   return {searchBottom:search.bottom,countTop:count.top,manageTop:manage.top,overlap:Math.min(count.bottom,manage.bottom)-Math.max(count.top,manage.top)};
+   return {countTop:count.top,manageTop:manage.top,overlap:Math.min(count.bottom,manage.bottom)-Math.max(count.top,manage.top)};
   });
-  expect(actual.searchBottom,JSON.stringify({view,...actual})).toBeLessThanOrEqual(Math.min(actual.countTop,actual.manageTop)+1);
+  const searchBox=await search.boundingBox();
+  expect(searchBox).not.toBeNull();
+  expect(searchBox!.y+searchBox!.height,JSON.stringify({view,...actual,searchBox})).toBeLessThanOrEqual(Math.min(actual.countTop,actual.manageTop)+1);
   expect(actual.overlap,JSON.stringify({view,...actual})).toBeGreaterThan(0);
  }
 
