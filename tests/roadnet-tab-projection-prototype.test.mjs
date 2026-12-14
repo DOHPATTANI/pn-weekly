@@ -20,10 +20,12 @@ const row=[{...base,id:'ra',side:'left',row_width_left_m:12,legal_reference:'ป
  {...base,id:'rc',section_id:'s202',side:'both',row_width_left_m:10,row_width_right_m:20},
  {...base,id:'rd',is_active:false,side:'left',row_width_left_m:17}];
 const scopeKey='workspace:test|registry:v3';
-const scope={scopeKey,registryScopeKey:scopeKey,ledgerScopeKey:scopeKey,registryData};
+const request = kind => ({ requested_kind: kind, requested_section_id: null, requested_survey_year: null });
+const scope={scopeKey,registryScopeKey:scopeKey,ledgerScopeKey:scopeKey,registryData,ledgerRequest:request('pavement')};
+const scopeFor = kind => ({ ...scope, ledgerRequest: request(kind) });
 
 test('canonical pavement and ROW projections retain legacy counts across mixed DTO casing, survey years, Thai query, section, side and width',()=>{
- const adapt=createRoadnetFilterProjection(()=>scope);
+ const adapt=createRoadnetFilterProjection(scopeFor);
  const suites=[
   ['pavement',pav,selectPavementViewModel,[{}, {sectionId:'s201'}, {surveyYear:'2569'}, {surveyYear:'2568',side:'left',surfaceType:'ac'}, {query:'ทล. 42'}, {query:'บ้านกลาง'}, {surveyYear:'9999'}]],
   ['row',row,selectRowViewModel,[{}, {sectionId:'s201',side:'left'}, {widthMin:'11',widthMax:'15'}, {query:'ประกาศ'}, {query:'ทล.43'}, {widthMin:'90'}]]
@@ -40,13 +42,13 @@ test('mismatched scopes and incomplete legacy registry yield unknown, and valid 
  for (const invalid of [{...scope,ledgerScopeKey:'workspace:other'}, {...scope,registryScopeKey:'old'}, {...scope,registryData:{}}]) {
   assert.equal(createRoadnetFilterProjection(()=>invalid)('pavement',pav,{}),null);
  }
- assert.deepEqual(createRoadnetFilterProjection(()=>scope)('pavement',[],{}),[]);
+ assert.deepEqual(createRoadnetFilterProjection(scopeFor)('pavement',[],{}),[]);
 });
 
 test('cached rows remain visible but count is withheld until save or reconnect refresh completes successfully',async()=>{
  let resolve;
  const reads=createRoadnetLedgerReads(()=>new Promise(r=>{resolve=r;}));
- const controller=createRoadnetTabController({enabled:true,reads,filterVisible:createRoadnetFilterProjection(()=>scope)});
+ const controller=createRoadnetTabController({enabled:true,reads,filterVisible:createRoadnetFilterProjection(scopeFor)});
  const startup=controller.event('startup',{tab:'pavement'});await Promise.resolve();
  assert.equal(controller.ledger('pavement').count,null);
  resolve({segments:pav});await startup;
@@ -61,4 +63,18 @@ test('cached rows remain visible but count is withheld until save or reconnect r
  assert.equal(controller.ledger('pavement').count,null);
  resolve({segments:[]});await reconnect;
  assert.equal(controller.ledger('pavement').count,0);
+});
+
+test('badge provenance rejects partial, missing or wrong-kind RPC reads',()=>{
+ const cases = [
+  undefined, {}, request('row'),
+  {...request('pavement'),requested_section_id:'s201'},
+  {...request('pavement'),requested_survey_year:2568},
+  {...request('pavement'),requested_section_id:undefined}
+ ];
+ for (const ledgerRequest of cases) {
+  const project=createRoadnetFilterProjection(()=>({...scope,ledgerRequest}));
+  assert.equal(project('pavement',pav,{sectionId:'s201',surveyYear:2568}),null);
+ }
+ assert.equal(createRoadnetFilterProjection(scopeFor)('pavement',pav,{sectionId:'s201',surveyYear:2568}).length,1);
 });
