@@ -489,18 +489,19 @@ export function weeklyVerifiedPaidCarryIds(response,scope,report){
 export function weeklyUpdateQueueRows(rows,verifiedPaidIds,showAll=false){
  return showAll||!verifiedPaidIds.size?rows:rows.filter(({p})=>!verifiedPaidIds.has(p.id));
 }
+/** @returns {boolean} True only for saved entries that still belong in the weekly review queue. */
+export const weeklyReviewEligible=entry=>Boolean(entry&&entry.payment!=='เบิกจ่ายแล้ว');
 /**
- * Check all archive prerequisites; only verified paid rows may skip repeat confirmation.
+ * Check all archive prerequisites. Paid rows skip repeat confirmation, not data integrity checks.
  * @param {object} s Workspace containing linked projects.
  * @param {object} r Report proposed for archive.
  * @param {object} [previousEntries] Earlier entries keyed by project id.
- * @param {Set<string>} [verifiedPaidCarry] Verified ids for the proposed report and revision.
  * @returns {Array<{projectId:string,contract:string,kind:string,message:string}>} Unresolved issues without changing the report.
  */
-export function weeklyArchiveIssues(s,r,previousEntries={},verifiedPaidCarry=new Set()){
+export function weeklyArchiveIssues(s,r,previousEntries={}){
  if(!r)return [{projectId:'',contract:'',kind:'report',message:'ไม่พบรายงาน กรุณาโหลดข้อมูลล่าสุด'}];
  const issues=[];if(!Object.keys(r.entries||{}).length)issues.push({projectId:'',contract:'',kind:'report',message:'ยังไม่มีรายการในรายงาน กรุณาเพิ่มสัญญาก่อน'});
- for(const [id,e]of Object.entries(r.entries||{})){const contract=s.projects.find(p=>p.id===id)?.contract||r.snapshots?.[id]?.contract||id,add=(kind,message)=>issues.push({projectId:id,contract,kind,message});if(!e.confirmed&&!(verifiedPaidCarry.has(id)&&weeklyPaidCarryCandidate(e,r.end)))add('confirmation','ยังไม่ได้ยืนยันรายการ');try{validateEntry(e,previousEntries[id]||{actual:0});}catch(error){add('entry',error.message);}try{validateDates(e);}catch(error){add('dates',error.message);}if(e.payment==='เบิกจ่ายแล้ว'&&!e.paymentDate)add('dates','กรุณาระบุวันที่เบิกจ่าย');if(!s.projects.some(p=>p.id===id))add('report','ไม่พบข้อมูลสัญญา กรุณาโหลดข้อมูลล่าสุด');}
+ for(const [id,e]of Object.entries(r.entries||{})){const contract=s.projects.find(p=>p.id===id)?.contract||r.snapshots?.[id]?.contract||id,add=(kind,message)=>issues.push({projectId:id,contract,kind,message});if(!e.confirmed&&weeklyReviewEligible(e))add('confirmation','ยังไม่ได้ยืนยันรายการ');try{validateEntry(e,previousEntries[id]||{actual:0});}catch(error){add('entry',error.message);}try{validateDates(e);}catch(error){add('dates',error.message);}if(e.payment==='เบิกจ่ายแล้ว'&&!e.paymentDate)add('dates','กรุณาระบุวันที่เบิกจ่าย');if(!s.projects.some(p=>p.id===id))add('report','ไม่พบข้อมูลสัญญา กรุณาโหลดข้อมูลล่าสุด');}
  return issues;
 }
 /**
@@ -508,11 +509,10 @@ export function weeklyArchiveIssues(s,r,previousEntries={},verifiedPaidCarry=new
  * @param {object} s Workspace containing reports and projects.
  * @param {string} id Report to archive.
  * @param {object} [previousEntries] Earlier entries keyed by project id.
- * @param {Set<string>} [verifiedPaidCarry] Verified ids for the report and revision.
  * @returns {object} Locked snapshot ready for the normal save path, or throws for unresolved issues.
  */
-export function archivedWeeklyReport(s,id,previousEntries={},verifiedPaidCarry=new Set()){
- const r=s.reports.find(x=>x.id===id);if(!r||r.locked)throw Error('รายงานถูกเก็บแล้วหรือไม่พบรายงาน กรุณาโหลดล่าสุด');const issues=weeklyArchiveIssues(s,r,previousEntries,verifiedPaidCarry);if(issues.length)throw Error(issues.map(x=>x.contract+': '+x.message).join(' · '));const next=clone(r);next.snapshots||={};for(const pid of Object.keys(next.entries))next.snapshots[pid]=clone(s.projects.find(p=>p.id===pid));next.settingsSnapshot=reportSettingsSnapshot(s.settings);next.locked=true;next.lockedAt=new Date().toISOString();return next;
+export function archivedWeeklyReport(s,id,previousEntries={}){
+ const r=s.reports.find(x=>x.id===id);if(!r||r.locked)throw Error('รายงานถูกเก็บแล้วหรือไม่พบรายงาน กรุณาโหลดล่าสุด');const issues=weeklyArchiveIssues(s,r,previousEntries);if(issues.length)throw Error(issues.map(x=>x.contract+': '+x.message).join(' · '));const next=clone(r);next.snapshots||={};for(const pid of Object.keys(next.entries))next.snapshots[pid]=clone(s.projects.find(p=>p.id===pid));next.settingsSnapshot=reportSettingsSnapshot(s.settings);next.locked=true;next.lockedAt=new Date().toISOString();return next;
 }
 export function normalizeState(s){
  s.projects||=[];s.reports||=[];s.categories||=[];s.years||=[];s.settings||={};s.audit||=[];
