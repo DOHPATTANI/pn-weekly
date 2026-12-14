@@ -1,0 +1,37 @@
+name: Contract editor review QA (isolated)
+on:
+  push:
+    branches: [wip/contract-detail-pagination-handoff]
+    paths: ['.github/workflows/contract-review-local-qa.yml', 'handoff/contract-detail-pagination-source.patch']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - name: Apply and verify the exact held source patch
+        run: |
+          printf '%s  %s\n' d6b5e7b9acb8fd4e4c452fb4d0f4668ccb980970fa3d59dfdac43f13066a99b4 handoff/contract-detail-pagination-source.patch | sha256sum -c -
+          git apply --check handoff/contract-detail-pagination-source.patch
+          git apply handoff/contract-detail-pagination-source.patch
+          node tools.mjs source
+          node tools.mjs verify-source
+          test "$(git hash-object app.js)" = c609387446244d8dfa100bc03c521e0290094386
+          node --test tests/app-bundle-budget.test.mjs tests/open-access-guard.test.mjs
+          node tools.mjs build
+      - name: Validate contract drafts and saved navigation on Chromium
+        run: npx --no-install playwright test tests/visual/contract-child-draft.spec.ts tests/visual/contract-child-entry-pagination.spec.ts --project desktop-reference --project mobile-390 --workers=1 --retries=0
+      - name: Validate the same fixture on WebKit
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const f=fs.readFileSync("playwright.config.ts","utf8"), a=String.fromCharCode(39); const q=f.replace("browserName: "+a+"chromium"+a,"browserName: "+a+"webkit"+a).replace("launchOptions: chromiumLaunchOptions(chromium),","").replace("devices["+a+"Desktop Chrome"+a+"]","devices["+a+"Desktop Safari"+a+"]"); if(q===f) process.exit(1); fs.writeFileSync("playwright.wip-webkit.ts",q);'
+          npx --no-install playwright test tests/visual/contract-child-draft.spec.ts tests/visual/contract-child-entry-pagination.spec.ts --config playwright.wip-webkit.ts --project desktop-reference --project mobile-390 --workers=1 --retries=0
