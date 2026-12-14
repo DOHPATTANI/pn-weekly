@@ -6,7 +6,7 @@ const fixture=()=>applyWorkCodeCatalog(normalizeState({version:1,revision:0,year
  contractRegistry:[{id:'QA-child-contract',year:2569,funding:'DOH',contract:'QA-CHILD/2569',title:'Synthetic draft isolation',sourceId:'123456',contractorId:'QA-contractor',contractorRaw:'Synthetic contractor',
  start:'2026-01-01',originalEnd:'2026-12-31',end:'2026-12-31',duration:365,contractValue:100000,payment:'รอส่งมอบงาน',
  committeeIds:['QA-person'],personnelAssignments:[{group:'inspection',personId:'QA-person',name:'Synthetic Person',position:'Synthetic Position',duty:'ประธาน',ordinal:1}],
- extensions:[{id:'QA-ext',approved:false,sequence:1,type:'extend',days:7,previousEnd:'2026-12-31',end:'2026-12-31'}]}],settings:{}}));
+ extensions:[{id:'QA-ext',reference:'QA approval record',approved:false,sequence:1,type:'extend',days:7,previousEnd:'2026-12-31',end:'2026-12-31'}]}],settings:{}}));
 
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
