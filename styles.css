@@ -3130,6 +3130,8 @@ body:has(> main > #app) {
  #app .table-density>.search-field{flex:1 1 280px;min-width:180px}
  #app .table-density>.selection-toolbar{margin-inline-start:auto}
  #app .table-scroll{scrollbar-gutter:stable;overscroll-behavior-x:contain;overscroll-behavior-y:auto}
+ /* A paginated table shares its frame with a non-scrolling toolbar; reserve space only for a real scrollbar. */
+ :is(#app,#modal) :is(.table-density:has(>label>select[data-table-size]),.pn-standalone-table-controls,.tw-table-toolbar)+.table-scroll:has(>table){scrollbar-gutter:auto;min-inline-size:0;max-inline-size:100%}
  #app :is(.command-menu-panel,.file-menu-items,.advanced-filter-panel) :is(button,a,summary,select,input){scroll-margin:8px}
  html{--z-base:0;--z-sticky:80;--z-dropdown:100;--z-dropdown-submenu:120;--z-popover:130;--z-navigation:300;--z-modal-backdrop:1490;--z-modal:1500;--z-toast:1600;--z-tour:1700}
  #toast{z-index:var(--z-toast)}
