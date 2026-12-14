@@ -1,0 +1,41 @@
+name: Actual contract personnel Manage after release
+on:
+  push:
+    branches: [test/live-contract-dossier-manage-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Wait for live personnel release
+        run: |
+          for i in $(seq 1 120); do
+            curl -fsSL 'https://dohpattani.github.io/pn-weekly/app.js' -o /tmp/dossier-app.js
+            if [ "$(git hash-object /tmp/dossier-app.js)" = 'cb6c0ad9b8012ba47f8a2d759bcb4d6df62e0677' ]; then exit 0; fi
+            sleep 6
+          done
+          exit 1
+      - name: Inspect actual personnel actions with read-only test data
+        run: |
+          cat > playwright.dossier-live.config.ts <<'EOF'
+          import {defineConfig} from '@playwright/test';
+          const browserName=process.env.PN_ENGINE==='webkit'?'webkit':'chromium';
+          export default defineConfig({testDir:'tests/visual',timeout:100000,use:{browserName,locale:'th-TH',timezoneId:'Asia/Bangkok'},projects:[{name:'desktop-reference',use:{viewport:{width:1440,height:900}}},{name:'mobile-390',use:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}}]});
+          EOF
+          npm exec -- playwright test tests/visual/dossier-personnel-live.qa.spec.ts --config=playwright.dossier-live.config.ts --workers=1 --retries=0 --reporter=line
