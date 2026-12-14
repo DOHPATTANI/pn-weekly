@@ -13,3 +13,9 @@ Run **node --test tests/row-csv-atomic-prototype.test.mjs**. The harness applies
 ## Before any release
 
 The advisory locks coordinate cooperating writers; the existing exact-key unique index does not prevent all ambiguous overlapping intervals from other entry points. Audit all mutation/activation entry points and rehearse lock ordering, later-row failure and concurrent replacements using separate PostgreSQL sessions before exposing a production contract. PGlite tests check acquired locks and rollback in one session, not two-session contention. Do not assume existing data has no both-side overlaps. Bind confirmed selections and complete preview snapshots to the final transaction, validate and rate-limit input bytes, define audit retention and privileged restoration, and preserve the current access rules. Migration, RPC capability, UI and live rollout are intentionally out of scope for this prototype.
+
+### Two-session PostgreSQL evidence (draft CI only)
+
+The standalone PR-only workflow starts a private disposable PostgreSQL service (no published port, production credentials, deploy or writes outside the fixture). Session A uses the existing Open Access ROW upsert to change the fixture row inside an uncommitted transaction. The observer proves distinct session B is waiting on A's exact workspace advisory lock by matching both pg_locks tags and grant states. After A commits, B must return the stale-revision error, not a timeout; only A's row revision and audit remain, including after B attempted an adjacent insert first.
+
+COM-FEE: run node tests/row-csv-postgres-contention.mjs --pglite-fixture for the sequential SQL rehearsal only. Real lock evidence is pending the first hosted run; PGlite is not a two-session substitute. This covers one legacy ROW writer versus the candidate, not all writer pairs or production lock availability.
