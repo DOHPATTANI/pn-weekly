@@ -10253,7 +10253,7 @@ table[data-standalone-management]:not(.standalone-management-open) .management-c
 table[data-standalone-management] .management-column{text-align:center!important}
 table[data-standalone-management] .management-column :is(.actions,.row-actions){justify-content:center!important}
 @media(max-width:700px){
- #modal table[data-standalone-management].standalone-management-open.mobile-records > tbody > tr > td.management-column{display:flex!important;justify-content:center}
+ :is(#modal,[data-hw-import-dialog]) table[data-standalone-management].standalone-management-open.mobile-records > tbody > tr > td.management-column{display:flex!important;justify-content:center}
 }
 #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column{text-align:center!important}
 #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column :is(.actions,.row-actions){justify-content:center!important}
