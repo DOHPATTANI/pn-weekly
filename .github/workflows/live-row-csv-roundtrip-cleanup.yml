@@ -1,0 +1,57 @@
+name: Real Pages ROW export / insert CSV roundtrip
+on:
+  push:
+    branches: [test/live-row-csv-roundtrip-cleanup]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PLAYWRIGHT_BASE_URL: https://dohpattani.github.io/pn-weekly/
+      PN_ROW_LIVE_RELEASE_MANIFEST: /tmp/pn-row-live-release-manifest.json
+      PLAYWRIGHT_JSON_OUTPUT_FILE: pn-row-result.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Pin expected bytes from checked-in #269 release
+        run: |
+          test "$(git hash-object app.js)" = a8e69328bc828f0406c0dcb6d80f5da730a00ed3
+          test "$(git hash-object styles.css)" = e243faebd6943da0c91ef9b5946fb1f91e51e9c2
+          test "$(git hash-object highway-page.js)" = d82844680718f0790f2804b149536667cf8a4700
+          node tools.mjs build
+          node --input-type=module <<'PN_EOF'
+          import fs from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const entries=fs.readdirSync('dist',{recursive:true,withFileTypes:true}).filter(x=>x.isFile());
+          const manifest={};
+          for(const e of entries){
+           const file=e.parentPath+'/'+e.name,name=file.slice('dist/'.length);
+           manifest[name]=createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+          }
+          fs.writeFileSync(process.env.PN_ROW_LIVE_RELEASE_MANIFEST,JSON.stringify(manifest));
+          PN_EOF
+      - name: Export ten disposable rows, insert the fifth CSV row, and verify exact cleanup
+        run: |
+          npm exec -- playwright test tests/visual/row-live-disposable-db.spec.ts --project=desktop-reference --workers=1 --retries=0 --reporter=line,json
+          node --input-type=module <<'PN_EOF'
+          import fs from 'node:fs';
+          const r=JSON.parse(fs.readFileSync('pn-row-result.json','utf8'));
+          function visit(suites){for(const f of suites??[]){for(const spec of f.specs??[]){for(const test of spec.tests??[]){for(const result of test.results??[]){for(const a of result.attachments??[]){if(a.body)console.log(a.name,Buffer.from(a.body,'base64').toString('utf8'));}}}} visit(f.suites);}}
+          visit(r.suites);
+          PN_EOF
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: synthetic-row-visible-result-and-cleanup
+          path: |
+            pn-row-result.json
+            test-results/**/live-row-one-csv.png
+          retention-days: 2
