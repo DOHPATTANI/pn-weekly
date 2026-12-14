@@ -1,0 +1,37 @@
+name: Archive management disclosure standalone QA
+on:
+  push:
+    branches: [test/archive-disclosure-standalone-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node tools.mjs verify-source
+      - name: Check archived report details, Escape, and reopen for edit
+        run: |
+          cat > playwright.archive-proof.config.ts <<'PN_EOF'
+          import {defineConfig} from '@playwright/test';
+          const browserName=process.env.PN_BROWSER as 'chromium'|'webkit';
+          export default defineConfig({testDir:'./tests/visual',timeout:70000,workers:1,use:{browserName,serviceWorkers:'block',baseURL:'http://127.0.0.1:4173'},
+           projects:[{name:'desktop-reference',use:{viewport:{width:1440,height:880}}},{name:'mobile-390',use:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}}],
+           webServer:{command:'PORT=4173 npm start',url:'http://127.0.0.1:4173',timeout:120000}});
+          PN_EOF
+          npm exec -- playwright test tests/visual/archive-detail-escape.spec.ts tests/visual/edit-archive-from-list.spec.ts --config=playwright.archive-proof.config.ts --workers=1 --retries=0 --reporter=line
+          npm exec -- playwright test tests/visual/weekly-annotated-layout.spec.ts --config=playwright.archive-proof.config.ts --workers=1 --retries=0 --reporter=line -g 'Escape closes the archived report preview'
