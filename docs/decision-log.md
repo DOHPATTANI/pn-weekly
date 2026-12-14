@@ -769,6 +769,12 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Rollback: restore the previously reviewed definition of `pn2_highway_commit_import(text)` in a distinct migration, without dropping any data. Keep the native active-overlap constraint work independent.
 - Production preflight found a deployed pavement compatibility revision absent from the repository baseline. The new function preserves that deployed pavement branch exactly, including expected ID and revision protection. A body fingerprint blocks unknown baselines; keep the exact pre-change definition and ACL available for rollback. The ROW behavior and Open Access grants remain unchanged except for the deliberate no-op fix.
 
+### 2026-12-14 — Contract child tables are confirmed draft edits
+- Decision: use the common per-table Manage disclosure and icon actions in the committee, supervisors, road ranges, and duration-adjustment sections of the contract editor. Put Add before Manage. The child overlay does not submit the parent or update master personnel.
+- Confirm each Save/Delete, mutate only the in-memory current draft, and persist via the existing confirmed parent save. Keep extension chain, existing approval behavior, picker validation, and type/role separation. Discarding the parent leaves stored values unchanged.
+- Scope: contract editor and focused regressions; no schema, access, or release mechanism change. Revert this PR for UI rollback; no database rollback.
+- Responsive amendment: desktop title and Add share the heading; the shared table toolbar owns row count and Manage. In mobile mode Add lives once in the final visible record card (empty-state fallback), and Manage reveals row actions at the bottom right. Use the centralized Add plus glyph and the green/white semantic button tone, existing blue view, amber edit, and red delete icon styles; icons retain accessible names. Confirmation remains shared across a table/card or child overlay; cancel never modifies the draft. No contractor master changes.
+
 ### 2026-12-14 — Archive report actions use the shared Manage disclosure
 - Decision: keep read, preview, and existing correction behind the archive table management controls instead of inline duplicate actions. Cancel hides the management controls without changing archived records.
 - Verification: Chromium and WebKit desktop/mobile synthetic reopen-and-edit and Escape checks. No new deletion capability, schema, permissions, or production data changes. Revert this PR for UI rollback.
