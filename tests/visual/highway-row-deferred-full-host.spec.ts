@@ -65,20 +65,36 @@ for (const deferRow of [false,true]) test('actual app shell Roadnet '+(deferRow?
 
 test('public page eager baseline captures RPC counts, not business data',async({page})=>{
  test.skip(process.env.PN_ROW_PUBLIC_BASELINE!=='1','Opt in to a guarded read-only visit to production');
- const url='https://dohpattani.github.io/pn-weekly/highways';
- const reads:string[]=[];
+ const origin='https://dohpattani.github.io',entry=origin+'/pn-weekly/highways';
+ const rpcPath=/^\/rest\/v1\/rpc\/(pn2_(?:load_[a-z0-9_]+|highway_list_(?:registry|segments|import_batch)))$/;
+ const segmentOf=(req: import('@playwright/test').Request)=>{
+  const url=new URL(req.url());
+  if(req.method()!=='POST'||!url.hostname.endsWith('.supabase.co')||rpcPath.exec(url.pathname)?.[1]!=='pn2_highway_list_segments')return null;
+  const kind=req.postDataJSON()?.requested_kind;
+  return kind==='row'||kind==='pavement'?kind:null;
+ };
+ const requests:string[]=[], responses:{kind:string,status:number}[]=[], denied:string[]=[];
+ const failures:string[]=[];
+ page.on('response',res=>{const kind=segmentOf(res.request());if(kind)responses.push({kind,status:res.status()});});
+ page.on('requestfailed',req=>{const kind=segmentOf(req);if(kind)failures.push(kind);});
  await page.route('**/*',async r=>{
-  const req=r.request(),u=new URL(req.url());
-  if(req.method()==='GET'&&u.origin==='https://dohpattani.github.io'&&u.pathname.startsWith('/pn-weekly/'))return r.continue();
-  const rpc=u.pathname.match(/^\/rest\/v1\/rpc\/(pn2_(?:load_[a-z0-9_]+|highway_list_(?:registry|segments|import_batch)))$/)?.[1];
-  if(req.method()==='POST'&&u.hostname.endsWith('.supabase.co')&&rpc){
-   if(rpc==='pn2_highway_list_segments')reads.push(req.postDataJSON().requested_kind);
+  const req=r.request(),u=new URL(req.url()),method=req.method();
+  if(method==='GET'&&u.origin===origin&&u.pathname.startsWith('/pn-weekly/'))return r.continue();
+  const rpc=rpcPath.exec(u.pathname)?.[1];
+  if(u.hostname.endsWith('.supabase.co')&&rpc&&(method==='OPTIONS'||method==='POST')){
+   const kind=segmentOf(req);if(kind)requests.push(kind);
    return r.continue();
   }
+  if(u.pathname.includes('/rest/v1/rpc/'))denied.push(method+':'+u.pathname.split('/').at(-1));
   return r.abort();
  });
- await page.goto(url);
- await expect.poll(()=>reads.filter(r=>r==='pavement').length).toBe(1);
- await expect.poll(()=>reads.filter(r=>r==='row').length).toBe(1);
- console.log(JSON.stringify({baseline:'public only',beforeRowTab:reads}));
+ try{
+  await page.goto(entry,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#app[data-screen="highways"] [data-hw-tab="search"]')).toBeVisible({timeout:20000});
+  await expect.poll(()=>responses.filter(x=>x.status>=200&&x.status<300).map(x=>x.kind).sort(),{timeout:18000}).toEqual(['pavement','row']);
+  expect(requests.sort()).toEqual(['pavement','row']);
+ }finally{
+  const app=await page.locator('script[type="module"][src*="app.js"]').first().getAttribute('src',{timeout:3000}).catch(()=>null);
+  console.log(JSON.stringify({baseline:'public only',page:new URL(page.url()).pathname,app,requests,responses,failures,denied}));
+ }
 });

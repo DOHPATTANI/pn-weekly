@@ -27,8 +27,6 @@ jobs:
       - name: Browser proof with synthetic RPCs
         run: npx --no-install playwright test --config=playwright.pn253-proof.config.ts --grep 'actual app shell'
       - name: Guarded public read-only baseline
-        if: ${{ always() }}
-        continue-on-error: true
         env:
           PN_ROW_PUBLIC_BASELINE: '1'
         run: npx --no-install playwright test --config=playwright.pn253-proof.config.ts --project=chromium-mobile --grep 'public page eager baseline'
