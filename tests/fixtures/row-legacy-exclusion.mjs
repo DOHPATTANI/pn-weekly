@@ -11,9 +11,20 @@ const prep=(file,rows)=>"select public.pn2_highway_stage_import("+cast({kind:'ro
 const commit=id=>'select public.pn2_highway_commit_import('+literal(id)+');';
 const read="select jsonb_build_object('rows',(select count(*) from doh_highway_row_segments),'audit',(select count(*) from doh_highway_audit_log),'receipt',(select count(*) from pn_row_csv_test.preview_stage where receipt is not null),'batches',(select jsonb_object_agg(file_name,status) from doh_highway_import_batches));";
 
+/** Verify the migration and actual legacy write paths only in a disposable database.
+ * @param {object} connection Hosted fixture adapters.
+ * @param {Function} connection.scalar Execute SQL in the isolated container.
+ * @param {Function} connection.reject Assert SQLSTATE 23P01 with no commit.
+ * @param {Function} [connection.race] Coordinate two real PostgreSQL clients.
+ * @returns {Promise<void>} All atomicity and compatibility assertions.
+ */
 export async function verifyLegacyRowExclusion({scalar,reject,race}){
- await scalar('create extension if not exists btree_gist;');
- await scalar(await readFile(new URL('./row-active-exclusion.review.sql',import.meta.url),'utf8'));
+ const migration=await readFile(new URL('../../supabase/migrations/20261214111500_highway_row_active_interval_guard.sql',import.meta.url),'utf8');
+ await scalar('create schema if not exists extensions;');
+ await scalar(migration);
+ await scalar(migration); // Reapplying is an intentional no-op.
+ const constraint=await scalar("select count(*) from pg_constraint where conrelid='public.doh_highway_row_segments'::regclass and conname='doh_highway_row_active_interval_excl' and contype='x';");
+ assert.equal(constraint,'1');
  await scalar("insert into doh_highway_row_segments(id,section_id,side,km_start_m,km_end_m,is_active) values ('inactive-cross','sectionA','both',430,440,false);");
  const batch=async (file,rows)=>{
   await scalar(prep(file,rows));
