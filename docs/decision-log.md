@@ -768,3 +768,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Test: export ten synthetic ROW records, insert one range between existing records, then compare the complete ten original database rows and remove only the inserted fixture. Test an explicit width edit with omitted geometry and blanks. Pavement imports, access grants, and user permissions are unchanged.
 - Rollback: restore the previously reviewed definition of `pn2_highway_commit_import(text)` in a distinct migration, without dropping any data. Keep the native active-overlap constraint work independent.
 - Production preflight found a deployed pavement compatibility revision absent from the repository baseline. The new function preserves that deployed pavement branch exactly, including expected ID and revision protection. A body fingerprint blocks unknown baselines; keep the exact pre-change definition and ACL available for rollback. The ROW behavior and Open Access grants remain unchanged except for the deliberate no-op fix.
+
+### 2026-12-14: weekly details use Manage on every viewport
+- Closed and draft weekly tables share the management cell. A closed report gets the existing eye action only; no edit/delete or storage permissions change. Remove the duplicate control from compact read-only cards; keep the contract badge and status.
+- Verify both sides of the 640/850px breakpoints and the reported 818px width. Roll back by reverting this focused presentation change.
