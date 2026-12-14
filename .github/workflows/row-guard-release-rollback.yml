@@ -1,0 +1,62 @@
+name: ROW release rollback proof
+
+on:
+  push:
+    branches: [test/row-guard-release-rollback]
+
+permissions:
+  contents: read
+
+jobs:
+  fixture-contention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pn_fixture
+          POSTGRES_DB: pn_row_contention_fixture
+          POSTGRES_PASSWORD: disposable_fixture_only
+        options: >-
+          --health-cmd "pg_isready -U pn_fixture -d pn_row_contention_fixture"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Prove PostgreSQL two-session rollback and durable receipt replay
+        env:
+          PN_QA_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/row-csv-postgres-contention.mjs
+      - name: Rehearse exact bounded production rollback in the disposable fixture
+        env:
+          PN_FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -eu
+          pg() { docker exec -i "$PN_FIXTURE_CONTAINER" psql -U pn_fixture -d pn_row_contention_fixture -X -qAt -v ON_ERROR_STOP=1 "$@"; }
+          exists="select count(*) from pg_constraint where conname='doh_highway_row_active_interval_excl' and conrelid='public.doh_highway_row_segments'::regclass;"
+          rows="select md5(coalesce(string_agg(md5(to_jsonb(s)::text),',' order by id),''))::text from public.doh_highway_row_segments s;"
+          fns="select md5(coalesce(string_agg(md5(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,'')),',' order by p.oid),'')) from pg_proc p where p.proname in ('pn2_load_weekly_scope_v2','pn2_highway_list_registry','pn2_highway_upsert_row_segment','pn2_highway_commit_import');"
+          test "$(pg -c "$exists")" = 1
+          before="$(pg -c "$rows")"
+          funcs="$(pg -c "$fns")"
+          pg <<'ROLLBACK_SQL'
+          begin;
+          set local lock_timeout='2s';
+          set local statement_timeout='20s';
+          alter table public.doh_highway_row_segments drop constraint doh_highway_row_active_interval_excl restrict;
+          notify pgrst, 'reload schema';
+          commit;
+          ROLLBACK_SQL
+          test "$(pg -c "$exists")" = 0
+          test "$(pg -c "$rows")" = "$before"
+          test "$(pg -c "$fns")" = "$funcs"
+          test "$(pg -c "select count(*) from pg_extension where extname='btree_gist';")" = 1
+          echo 'Rollback removed only the guard; interval rows, covered functions and extension were preserved.'
