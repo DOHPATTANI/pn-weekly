@@ -1,0 +1,35 @@
+
+import {expect,test} from '@playwright/test';
+import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+const ids=Array.from({length:47},(_,i)=>i<42?'QA-PAID-'+i:'QA-UNPAID-'+i);
+const projects=ids.map(id=>({id,contract:id,title:'Synthetic '+id,year:2569,funding:'DOH',category:'QA',start:'2026-01-01',end:'2026-12-31',duration:365,extensions:[],contractor:'QA',supervisor:'QA'}));
+const paid={plan:100,weekly:0,actual:100,note:'Synthetic settled',payment:'เบิกจ่ายแล้ว',paymentDate:'2026-10-08',deliveryDate:'2026-10-05',acceptanceDate:'2026-10-06',confirmed:false};
+const previousUnpaid={plan:50,weekly:10,actual:25,note:'Synthetic pending',payment:'รอส่งมอบงาน',confirmed:false};
+const previousEntries=Object.fromEntries(ids.map((id,i)=>[id,i<42?{...paid}:{...previousUnpaid}]));
+const previous={id:'QA-PRIOR',title:'Synthetic prior weekly report',start:'2026-10-06',end:'2026-10-12',reference:'2026-10-12',year:2569,funding:'DOH',locked:true,entries:previousEntries,snapshots:Object.fromEntries(projects.map(p=>[p.id,p]))};
+const current={id:'QA-CURRENT',title:'Synthetic current weekly report',start:'2026-10-13',end:'2026-10-19',reference:'2026-10-19',year:2569,funding:'DOH',locked:false,entries:Object.fromEntries(ids.map((id,i)=>[id,i<42?{...paid}:{...previousUnpaid,weekly:5,actual:30}]))};
+const seed=applyWorkCodeCatalog(normalizeState({version:1,revision:7,years:[2569],projects,categories:[{id:'QA',name:'Synthetic'}],settings:{},reports:[current,previous],audit:[]}));
+const workspace={...seed,loadedScope:{reportId:current.id,funding:'DOH',year:2569,previousEntries}};
+test.use({serviceWorkers:'block'});
+
+for(const enabled of [false,true])test('weekly projection flag '+enabled+' and canonical edit handoff',async({page})=>{
+ const trace:string[]=[],writes:string[]=[];
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url()),rpc=url.pathname.split('/').at(-1)??'';
+  if(['localhost','127.0.0.1'].includes(url.hostname))return route.continue();
+  if(['pn2_load_screen','pn2_load_scope','pn2_revalidate_scope'].includes(rpc))return route.fulfill({json:workspace});
+  if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
+  if(rpc==='pn2_load_weekly_scope_v2'){trace.push('projection');return route.fulfill({json:{version:'weekly-scope-v2',status:'ready',revision:7,report:{id:current.id,fiscal_year:2569,funding_source:'DOH',locked:false},rows:[{id:ids[42],project:projects[42],entry:current.entries[ids[42]]}]}});}
+  if(rpc==='pn2_load_workspace'){trace.push('full');return route.fulfill({json:seed});}
+  if(/save|amend|patch|delete|commit/.test(rpc))writes.push(rpc);
+  return route.abort();
+ });
+ await page.goto('/weekly'+(enabled?'?weekly-scope-preview=1':''));
+ if(!enabled){await expect(page.locator('#report-select')).toHaveValue(current.id);expect(trace).toEqual([]);return;}
+ const view=page.getByRole('region',{name:'รายสัปดาห์แบบอ่านอย่างเดียว'});
+ await expect(view).toBeVisible();
+ expect(trace).toEqual(['projection']);
+ await view.getByRole('button',{name:'แก้ไข '+ids[42]}).click();
+ await expect(page.locator('#amend-form')).toBeVisible();
+ expect(trace).toEqual(['projection','full']);expect(writes).toEqual([]);
+});
