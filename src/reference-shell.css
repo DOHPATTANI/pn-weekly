@@ -3530,6 +3530,14 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   grid-column:3;justify-self:end;
  }
 }
+
+/* A full-width search owns row 1; count and Manage share row 2 on small screens. */
+@media screen and (max-width:850px){
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):has(>:is(.search-field,input.search)):not(:has(>:is(.filter-toggle,.weekly-control-tools)))>:is(.search-field,input.search){grid-row:1;}
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):has(>:is(.search-field,input.search)):not(:has(>:is(.filter-toggle,.weekly-control-tools)))>:is(label:has(>select[data-table-size]),.selection-toolbar:not(.is-selecting)){grid-row:2;}
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):has(>:is(.search-field,input.search)):not(:has(>:is(.filter-toggle,.weekly-control-tools)))>.selection-toolbar.is-selecting{grid-row:3;}
+}
+
 #app.highways-ui[data-screen="highways"] .table-density.hw-table-management-toolbar:has(>label>select[data-table-size]) {
  display:flex!important;justify-content:space-between!important;
 }

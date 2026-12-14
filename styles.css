@@ -8399,6 +8399,14 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   grid-column:3;justify-self:end;
  }
 }
+
+/* A full-width search owns row 1; count and Manage share row 2 on small screens. */
+@media screen and (max-width:850px){
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):has(>:is(.search-field,input.search)):not(:has(>:is(.filter-toggle,.weekly-control-tools)))>:is(.search-field,input.search){grid-row:1;}
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):has(>:is(.search-field,input.search)):not(:has(>:is(.filter-toggle,.weekly-control-tools)))>:is(label:has(>select[data-table-size]),.selection-toolbar:not(.is-selecting)){grid-row:2;}
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):has(>:is(.search-field,input.search)):not(:has(>:is(.filter-toggle,.weekly-control-tools)))>.selection-toolbar.is-selecting{grid-row:3;}
+}
+
 #app.highways-ui[data-screen="highways"] .table-density.hw-table-management-toolbar:has(>label>select[data-table-size]) {
  display:flex!important;justify-content:space-between!important;
 }
@@ -10293,6 +10301,11 @@ html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-tab
 #app .hw-dataset-import-dialog {width:min(1040px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:hidden}
 #app .hw-dataset-import-dialog>.dialog-body {max-height:calc(100dvh - 96px);overflow:auto}
 @media(max-width:640px){#app .hw-transfer-menu[open] {flex-basis:100%;min-width:0}#app .hw-transfer-menu>.file-menu-items>.btn {min-height:44px}}
+
+/* Opt-in anchored transfer panel: keep adjacent actions in place and uncovered. */
+#app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(>.hw-transfer-menu--anchored){align-items:flex-start;overflow:visible}
+#app .hw-transfer-menu--anchored[open]{flex-basis:auto;z-index:var(--z-dropdown)}
+html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--anchored>.file-menu-items{position:absolute!important;inset:calc(100% + 6px) auto auto 0!important;margin:0;width:max-content!important;max-width:calc(100vw - 32px)!important;max-height:60dvh;overflow:auto}
 
 /* Keep the real selection control in its table cell; lay it beside the mobile card heading. */
 @media screen and (max-width:640px) {
