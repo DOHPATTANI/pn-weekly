@@ -52,6 +52,19 @@ for(const mode of ['light','dark'])test('catalog actions use shared pictograms a
   await detail.locator('[data-close]').click();
   await expect(detail).toHaveCount(0);
   await expect(opener).toBeFocused();
+  if(trigger==='#work-catalog-reference'){
+   await opener.click();
+   await detail.locator('[data-work-budget]').first().click();
+   const budget=detail.locator('#work-budget-form');
+   await expect(budget).toBeVisible();
+   await page.keyboard.press('Escape');
+   await expect(budget).toBeVisible();
+   await budget.locator('#work-budget-back').click();
+   await expect(detail.locator(search)).toBeVisible();
+   await page.keyboard.press('Escape');
+   await expect(detail).toHaveCount(0);
+   await expect(opener).toBeFocused();
+  }
  }
  const add=page.locator('[data-catalog-add]'),row=page.getByRole('row').filter({hasText:'Synthetic catalog contractor'});
  const edit=row.locator('[data-catalog-edit]'),remove=row.locator('[data-catalog-delete]'),transfer=row.locator('[data-transfer-contractor]');
