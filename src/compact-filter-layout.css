@@ -466,17 +466,18 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
 @media(max-width:600px){
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density{
   display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;
-  gap:var(--pn-control-gap,8px);padding:6px 10px!important;min-inline-size:0;
+  row-gap:var(--pn-control-gap,8px);padding-block:6px!important;min-inline-size:0;
  }
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>:is(.search-field,#catalog-search,[role="status"]){
   grid-column:1/-1;inline-size:100%;min-inline-size:0;margin:0!important;
  }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>:is(.search-field,#catalog-search){grid-row:1;}
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar:not(.is-selecting){
-  grid-column:1;justify-self:start;margin:0!important;
+  grid-column:2;grid-row:2;justify-self:end;margin:0!important;
  }
- html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting{grid-column:1/-1;justify-self:stretch}
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting{grid-column:1/-1;grid-row:3;justify-self:stretch}
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>label:has(>select[data-table-size]){
-  display:flex;align-items:center;gap:5px;grid-column:2;justify-self:end;margin-inline-end:40px;
+  display:flex;align-items:center;gap:5px;grid-column:1;grid-row:2;justify-self:start;margin-inline:0!important;
   min-block-size:var(--pn-control-touch-size,44px);white-space:nowrap;
  }
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density :is(button[data-selection-mode],select[data-table-size]){
