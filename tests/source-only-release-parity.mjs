@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+const offlineEngine=process.env.PN_SOURCE_BUILD_OFFLINE_ENGINE;
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const manifest=JSON.parse(await readFile(path.join(repo,'src/manifest.json'),'utf8'));
 const generated=Object.keys(manifest).sort();
@@ -50,6 +51,7 @@ try{
  await symlink(deps,at('node_modules'),process.platform==='win32'?'junction':'dir');
  run('build');
  const standard=await snapshot(at('dist'));
+ if(offlineEngine)await cp(at('dist'),at('standard'),{recursive:true});
  await rm(at('dist'),{recursive:true});
 
  // This gates publication even if a tracked bundle was accidentally edited.
@@ -82,6 +84,19 @@ try{
  for(const name of ['app.js','styles.css']) assert.ok(html.includes('"'+name+'?v='+regenerated[name].slice(0,16)+'"'),'Versioned entry mismatch for '+name);
  console.log('Source-only parity: '+Object.keys(regenerated).length+' artifact SHA-256 matches; '+members.length+' offline digests; app and CSS fingerprints match.');
  console.log('Failure gates passed: stale bundle, missing generated outputs and missing source manifest produced no dist.');
+ if(offlineEngine){
+  for(const name of ['highway-controller.js','pavement-ledger.js']){
+   const [input]=manifest[name];
+   assert.ok(input?.startsWith('src/'));
+   await appendFile(at(input),'\n// Second-release source fixture: '+name+'\n');
+  }
+  for(const name of [...generated,'src/tailwind.generated.css'])await rm(at(name),{force:true});
+  await rm(at('dist'),{recursive:true});
+  run('source');
+  run('build');
+  const {verifySourceOnlyOffline}=await import('./source-only-release-offline.mjs');
+  await verifySourceOnlyOffline(at('standard'),at('dist'),{standard,regenerated:await snapshot(at('dist'))},offlineEngine);
+ }
 }finally{
  // Never recursively traverse the dependency junction or remove the real checkout.
  await rm(at('node_modules'),{force:true});
