@@ -1,0 +1,51 @@
+name: Shared responsive table shell cross-browser proof
+on:
+  push:
+    branches: [test/shared-table-responsive-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        theme: [light, dark]
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_BROWSER: ${{ matrix.browser }}
+      PN_MODE: ${{ matrix.theme }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check central frame, insets, and independent internal scroll
+        run: |
+          cat > playwright.shared-proof.config.ts <<'PN_EOF'
+          import {defineConfig} from '@playwright/test';
+          const mode=process.env.PN_MODE as 'light'|'dark';
+          const browserName=process.env.PN_BROWSER as 'chromium'|'webkit';
+          export default defineConfig({
+           testDir:'./tests/visual',testMatch:'shared-table-frame.spec.ts',workers:1,
+           projects:[{name:'desktop-reference',use:{browserName,colorScheme:mode,viewport:{width:1366,height:900}}}],
+           use:{baseURL:'http://127.0.0.1:4173',serviceWorkers:'block'},
+           webServer:{command:'PORT=4173 npm start',url:'http://127.0.0.1:4173',timeout:120000}
+          });
+          PN_EOF
+          node --input-type=module <<'PN_EOF'
+          import fs from 'node:fs';
+          const f='tests/visual/shared-table-frame.spec.ts';
+          const s=fs.readFileSync(f,'utf8');
+          const line=" await page.goto('/highways',{waitUntil:'domcontentloaded'});";
+          if(s.split(line).length!==2)throw Error('Cannot locate proof navigation');
+          fs.writeFileSync(f,s.replace(line,` await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),process.env.PN_MODE);
+          ${line}
+           await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',process.env.PN_MODE!);`));
+          PN_EOF
+          npm exec -- playwright test --config=playwright.shared-proof.config.ts --reporter=line
