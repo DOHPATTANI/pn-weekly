@@ -3130,6 +3130,8 @@ body:has(> main > #app) {
  #app .table-density>.search-field{flex:1 1 280px;min-width:180px}
  #app .table-density>.selection-toolbar{margin-inline-start:auto}
  #app .table-scroll{scrollbar-gutter:stable;overscroll-behavior-x:contain;overscroll-behavior-y:auto}
+ /* A paginated table shares its frame with a non-scrolling toolbar; reserve space only for a real scrollbar. */
+ :is(#app,#modal) :is(.table-density:has(>label>select[data-table-size]),.pn-standalone-table-controls,.tw-table-toolbar)+.table-scroll:has(>table){scrollbar-gutter:auto;min-inline-size:0;max-inline-size:100%}
  #app :is(.command-menu-panel,.file-menu-items,.advanced-filter-panel) :is(button,a,summary,select,input){scroll-margin:8px}
  html{--z-base:0;--z-sticky:80;--z-dropdown:100;--z-dropdown-submenu:120;--z-popover:130;--z-navigation:300;--z-modal-backdrop:1490;--z-modal:1500;--z-toast:1600;--z-tour:1700}
  #toast{z-index:var(--z-toast)}
@@ -8372,6 +8374,50 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  }
 }
 
+/* A compact density-only toolbar shares the scrolling table’s two edges. */
+/* The contract registry owns a dedicated count / columns / Manage grid. */
+#app.highways-ui .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):not(:has(>:is(.search-field,input.search,.filter-toggle,.weekly-control-tools,.selection-toolbar.is-selecting))) {
+ display:flex!important;justify-content:space-between!important;
+}
+#app.highways-ui .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):not(:has(>:is(.search-field,input.search,.filter-toggle,.weekly-control-tools,.selection-toolbar.is-selecting)))>label {
+ order:-1;margin-inline:0 auto!important;justify-content:flex-start;
+}
+/* Keep search/filter tools responsive without forcing the page size to the right. */
+@media screen {
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size])>label {
+  order:-1;margin-inline:0 auto!important;justify-content:flex-start;
+ }
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size])>.selection-toolbar {
+  order:2;margin-inline-start:auto!important;justify-content:flex-end;
+ }
+}
+@media screen and (max-width:850px){
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size])>label {
+  grid-column:1;justify-self:start;
+ }
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size])>.selection-toolbar:not(.is-selecting){
+  grid-column:3;justify-self:end;
+ }
+}
+
+/* A full-width search owns row 1; count and Manage share row 2 on small screens. */
+@media screen and (max-width:850px){
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):has(>:is(.search-field,input.search)):not(:has(>:is(.filter-toggle,.weekly-control-tools)))>:is(.search-field,input.search){grid-row:1;}
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):has(>:is(.search-field,input.search)):not(:has(>:is(.filter-toggle,.weekly-control-tools)))>:is(label:has(>select[data-table-size]),.selection-toolbar:not(.is-selecting)){grid-row:2;}
+ #app.highways-ui:not([data-screen="weekly"]) .table-density:where(:not(.registry-density)):has(>label>select[data-table-size]):has(>:is(.search-field,input.search)):not(:has(>:is(.filter-toggle,.weekly-control-tools)))>.selection-toolbar.is-selecting{grid-row:3;}
+}
+
+#app.highways-ui[data-screen="highways"] .table-density.hw-table-management-toolbar:has(>label>select[data-table-size]) {
+ display:flex!important;justify-content:space-between!important;
+}
+#app.highways-ui[data-screen="highways"] .table-density.hw-table-management-toolbar>label {
+ order:-1;margin-inline:0 auto!important;justify-content:flex-start;
+}
+#app.highways-ui[data-screen="highways"] .table-density.hw-table-management-toolbar>[data-highway-table-manage] {
+ order:1;margin-inline-start:auto!important;
+}
+
+
 
 /* Compact executive header keeps all routed pages on the same accessible grid. */
 @media screen {
@@ -9995,17 +10041,18 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
 @media(max-width:600px){
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density{
   display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;
-  gap:var(--pn-control-gap,8px);padding:6px 10px!important;min-inline-size:0;
+  row-gap:var(--pn-control-gap,8px);padding-block:6px!important;min-inline-size:0;
  }
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>:is(.search-field,#catalog-search,[role="status"]){
   grid-column:1/-1;inline-size:100%;min-inline-size:0;margin:0!important;
  }
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>:is(.search-field,#catalog-search){grid-row:1;}
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar:not(.is-selecting){
-  grid-column:1;justify-self:start;margin:0!important;
+  grid-column:2;grid-row:2;justify-self:end;margin:0!important;
  }
- html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting{grid-column:1/-1;justify-self:stretch}
+ html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>.selection-toolbar.is-selecting{grid-column:1/-1;grid-row:3;justify-self:stretch}
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>label:has(>select[data-table-size]){
-  display:flex;align-items:center;gap:5px;grid-column:2;justify-self:end;margin-inline-end:40px;
+  display:flex;align-items:center;gap:5px;grid-column:1;grid-row:2;justify-self:start;margin-inline:0!important;
   min-block-size:var(--pn-control-touch-size,44px);white-space:nowrap;
  }
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density :is(button[data-selection-mode],select[data-table-size]){
@@ -10284,3 +10331,21 @@ table[data-standalone-management] .management-column :is(.actions,.row-actions){
 }
 #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column{text-align:center!important}
 #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column :is(.actions,.row-actions){justify-content:center!important}
+
+/* Shared operational table shell. Page grids may arrange their slots, not set their own insets. */
+body.highways-shell {
+ --pn-table-shell-inset:var(--space-4,16px);
+ --pn-table-shell-gap:var(--space-3,12px);
+}
+@media(max-width:640px){
+ body.highways-shell {
+  --pn-table-shell-inset:var(--space-2,8px);
+  --pn-table-shell-gap:var(--space-2,8px);
+ }
+}
+html body.highways-shell :is(#app.highways-ui,#modal) :is(.table-density,.pn-standalone-table-controls,.tw-table-toolbar):has(+.table-scroll>table) {
+ box-sizing:border-box;
+ min-inline-size:0;
+ padding-inline:var(--pn-table-shell-inset)!important;
+ column-gap:var(--pn-table-shell-gap)!important;
+}

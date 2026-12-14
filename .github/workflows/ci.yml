@@ -85,6 +85,8 @@ jobs:
         run: npx --no-install playwright test tests/visual/weekly-deferred-module.spec.ts tests/visual/projects-deferred-module.spec.ts tests/visual/asset-history-deferred-module.spec.ts tests/visual/p301-deferred-module.spec.ts tests/visual/reports-deferred-module.spec.ts
       - name: Run direct contract span and coverage regressions
         run: npx --no-install playwright test tests/visual/contract-direct-section.spec.ts tests/visual/asset-pavement-diagram.spec.ts
+      - name: Verify shared table and toolbar edges without clipping wide columns
+        run: npx --no-install playwright test tests/visual/shared-table-frame.spec.ts --project desktop-reference --workers=1
       - name: Run contract table management layout checks
         run: npx --no-install playwright test tests/visual/contract-management-icons.spec.ts
       - name: Verify saved funding and fiscal-year scope on startup
