@@ -747,3 +747,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Decision: keep the reviewed comparison and kilometre range visible after a proven ROW overlap. Show a Thai recovery message and invalidate only the failed batch; a fresh review remains available. Do not expose database constraint names, individual internal identifiers, or server detail.
 - Verification: a synthetic staged receipt and exact mocked 23P01 exercise the real ROW import studio. Block a duplicate confirmation and allow clear/review again; existing validation, network, other datasets and normal commit behavior remain unchanged.
 - Impact: app error presentation only. No production data, extension, permission or migration change. A revert restores the previous UI; the database is unaffected.
+
+### 2026-12-14 — Seal the common sticky rail against the dialog header
+- Decision: keep existing top breathing room inside the contract and pavement forms, not as uncovered scrollport space. This independently fixes the 14px content leak without adding or changing contract draft functionality.
+- Validation: focused synthetic 523px contract edit and 538px pavement add, both modes and Chromium/WebKit; no production writes. This release split avoids waiting for the independent contract child workflow review. Revert this CSS-only patch to roll back.
