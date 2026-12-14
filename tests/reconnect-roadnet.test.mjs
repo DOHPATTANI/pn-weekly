@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { mergeRegistrySources } from '../src/highway-import.js';
 
 const src=fs.readFileSync(new URL('../src/operations.js',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+const roadnet=fs.readFileSync(new URL('../src/highway-controller.js',import.meta.url),'utf8');
 const start=src.indexOf('let networkEpoch=0;');
 const end=src.indexOf("window.addEventListener('offline'",start);
 const source=src.slice(start,end);
@@ -59,6 +60,6 @@ test('Roadnet keeps names separate, uses paired recorded codes and never invents
  const [withCodes]=mergeRegistrySources([r],[{...r,district_code:'0313',depot_code:'031305'}]).sections;
  assert.equal(withCodes.district_code,'0313');assert.equal(withCodes.subdistrict_code,'031305');
  assert.equal(withCodes.source_record_id,'0313/0042/0201/0-1000');
- assert.match(src,/district_code:sec\.district_code\?\?existing\?\.districtCode\?\?existing\?\.district_code\?\?null/);
- assert.match(src,/subdistrict_code:sec\.subdistrict_code\?\?existing\?\.subdistrictCode\?\?existing\?\.subdistrict_code\?\?null/);
+ assert.match(roadnet,/district_code:sec\.district_code\?\?existing\?\.districtCode\?\?existing\?\.district_code\?\?null/);
+ assert.match(roadnet,/subdistrict_code:sec\.subdistrict_code\?\?existing\?\.subdistrictCode\?\?existing\?\.subdistrict_code\?\?null/);
 });
