@@ -9,6 +9,13 @@
  *   open route, section and import dialogs, and toggle active records.
  */
 export function createHighwayController(host){
+ function rowCsvOverlapMessage(dataset,error){
+  if(dataset!=='row')return '';
+  if(error?.rowOverlap===true)return error.message;
+  if(/^ช่วง กม\. ทับซ้อนกับข้อมูลเขตทางที่ใช้งานอยู่ \([^\r\n]+\)$/.test(error?.message||''))
+   return 'ช่วง กม. เขตทางทับซ้อนกับรายการที่ใช้งานอยู่ กรุณาตรวจช่วง กม. และฝั่งทางแล้วตรวจข้อมูลใหม่';
+  return '';
+ }
 const pendingOpenLedgerReviews=new Map();
 async function sha256Hex(text){
  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
@@ -555,7 +562,7 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
  };
  async function confirm(id,reviewRoot){
   const button=reviewRoot.querySelector('[data-hw-action="confirm-csv-review"]');
-  let retryReview=false;
+  let retryReview=false,keepComparison=false;
   await (0, host.withButtonLock)(button,async()=>{
    const response=await session.confirm(id);
    if(!response||!form.isConnected)return;
@@ -576,8 +583,22 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
    (0, host.operationFeedback)('success',{title:'บันทึกสำเร็จ',detail:summary});
    const refreshed=await loadHighwayRegistry({force:true,silent:true,renderAfter:true});
    if(!refreshed?.[kind])(0, host.operationFeedback)('success',{title:'บันทึกสำเร็จ',detail:summary+' · ตารางยังโหลดข้อมูลล่าสุดไม่สำเร็จ กรุณาโหลดหน้าใหม่ ไม่ต้องนำเข้าซ้ำ'});
-  },e=>{retryReview=true;if(reviewRoot instanceof HTMLDialogElement)reviewRoot.close();note.textContent=e.message+' · กดตรวจข้อมูลอีกครั้งก่อนยืนยัน';});
-  if(retryReview){for(const action of form.querySelectorAll('[data-hw-action="confirm-csv-review"],[data-csv-accept-partial]'))action.disabled=true;note.scrollIntoView({block:'nearest'});}
+  },e=>{
+   retryReview=true;
+   const overlap=rowCsvOverlapMessage(form.elements.kind.value,e);
+   keepComparison=Boolean(overlap)&&reviewRoot instanceof HTMLDialogElement;
+   if(reviewRoot instanceof HTMLDialogElement&&!keepComparison)reviewRoot.close();
+   note.textContent=(overlap||e.message)+' · กดตรวจข้อมูลอีกครั้งก่อนยืนยัน';
+   if(keepComparison){
+    const warning=document.createElement('p');warning.className='notice';warning.setAttribute('role','alert');
+    warning.textContent=note.textContent;reviewRoot.prepend(warning);
+    reviewRoot.querySelector('[data-csv-review-close]')?.focus();
+   }
+  });
+  if(retryReview){
+   for(const action of form.querySelectorAll('[data-hw-action="confirm-csv-review"],[data-csv-accept-partial]'))action.disabled=true;
+   if(!keepComparison)note.scrollIntoView({block:'nearest'});
+  }
  }
  prepare.onclick=()=>(0, host.withButtonLock)(prepare,async()=>{
   clear();
@@ -1591,7 +1612,7 @@ async function commitHighwayImportBatch(batchId){
   }
   (0, host.toast)(`ยืนยันนำเข้าสำเร็จ ${res.committed??0} แถว (ข้าม ${res.skipped??0} แถว)`);
  }catch(e){
-  imp.error=e.message||'ยืนยันนำเข้าไม่สำเร็จ';
+  imp.error=rowCsvOverlapMessage(imp.activeBatch?.kind==='row_csv'?'row':'',e)||e.message||'ยืนยันนำเข้าไม่สำเร็จ';
   (0, host.toast)(imp.error,true);
  }finally{
   imp.busy=false;

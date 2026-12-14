@@ -27,6 +27,20 @@ export function reusableReportDetail(data,cached){
  if(Object.keys(report.entries||{}).some(id=>!Object.hasOwn(report.snapshots,id)))return null;
  return structuredClone({report,revision:cached.revision,previousEntries:prior.previousEntries||{}});
 }
+/** Parse HTTP RPC failures without retaining server detail, hint, or row identifiers. */
+export function cloudRpcResponseError(name,data,status){
+ const message=data?.message||data?.error_description||'เชื่อมต่อฐานข้อมูลไม่สำเร็จ HTTP '+status;
+ const code=typeof data?.code==='string'&&/^[0-9A-Z]{5}$/.test(data.code)?data.code:undefined;
+ const rowRpc=name==='pn2_highway_upsert_row_segment'||name==='pn2_highway_toggle_active'||name==='pn2_highway_commit_import';
+ const rowOverlap=rowRpc&&((code==='23P01'&&/\bdoh_highway_row_active_interval_excl\b/.test(message))||
+  (code==='P0001'&&/^ช่วง กม\. ทับซ้อนกับข้อมูลเขตทางที่ใช้งานอยู่ \([^\r\n]+\)$/.test(message)));
+ const err=Error(rowOverlap?'ช่วง กม. เขตทางทับซ้อนกับรายการที่ใช้งานอยู่ กรุณาตรวจช่วง กม. และฝั่งทางแล้วตรวจข้อมูลใหม่':
+  /statement timeout/i.test(message)?'ฐานข้อมูลใช้เวลานานเกินกำหนด กรุณาโหลดข้อมูลล่าสุดและตรวจสถานะก่อนลองอีกครั้ง':message);
+ err.status=status;
+ if(code)err.code=code;
+ if(rowOverlap)err.rowOverlap=true;
+ return err;
+}
 export const cloud=(()=>{
 const DEFAULT_CONFIG={"url": "https://iiuearxdsbilcpsfzhyp.supabase.co", "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlpdWVhcnhkc2JpbGNwc2Z6aHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE3ODAyMTksImV4cCI6MjEwNzM1NjIxOX0.NlmieOWIm9medTsUzHkQdEvUySj-tat4KwIDOsCVvxg"};let runtimeOverride;const KEY='pn-weekly-cloud';
 const config=()=>runtimeOverride===undefined?DEFAULT_CONFIG:runtimeOverride;
@@ -59,7 +73,11 @@ async function requestOnce(name,body,xClientInfo){
  let data;try{
  const total=knownTransferSize(res.headers);if(res.body&&total>0){const reader=res.body.getReader(),decoder=new TextDecoder();let received=0,text='';while(true){const part=await reader.read();if(part.done)break;received+=part.value.length;text+=decoder.decode(part.value,{stream:true});if(close&&request.current===token)operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังตรวจผลบันทึก',detail:'กำลังรับข้อมูลจากระบบ',progress:Math.min(99,received/total*100)});}text+=decoder.decode();data=JSON.parse(text);}else data=await res.json();
  }catch{throw Error('Supabase ตอบกลับไม่ถูกต้อง HTTP '+res.status);}
- if(!res.ok){const message=data.message||data.error_description||'เชื่อมต่อฐานข้อมูลไม่สำเร็จ HTTP '+res.status,err=Error(/statement timeout/i.test(message)?'ฐานข้อมูลใช้เวลานานเกินกำหนด กรุณาโหลดข้อมูลล่าสุดและตรวจสถานะก่อนลองอีกครั้ง':message);err.status=res.status;err.problem=toProblemDetails(err,res.status,'/rest/v1/rpc/'+name);throw err;}
+ if(!res.ok){
+  const err=cloudRpcResponseError(name,data,res.status);
+  err.problem=toProblemDetails(err,res.status,'/rest/v1/rpc/'+name);
+  throw err;
+ }
  return data;
  }catch(e){e.problem||=toProblemDetails(e,e.status||503,'/rest/v1/rpc/'+name);throw e;}
  finally{clearTimeout(timer);if(request.current===token){close?.();request.close=undefined;}}
