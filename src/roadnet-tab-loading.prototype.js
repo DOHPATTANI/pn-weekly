@@ -42,3 +42,44 @@ export function createRoadnetLedgerReads(read, { isOnline = () => true, filter =
  }
  return { load, snapshot, invalidate };
 }
+
+// Keep the existing controller fully authoritative unless explicitly enabled.
+// filterVisible must call the same view-model projection used for badges.
+export function createRoadnetTabController({
+ enabled = false, reads, filterVisible, fallback, refreshImportHistory, isOnline = () => true
+}) {
+ let active = 'search';
+ const wanted = new Set();
+ const load = kind => {
+  wanted.add(kind);
+  return reads.load(kind);
+ };
+ async function event(type, { tab = active, kind, registryChanged = false } = {}) {
+  if (!enabled) return fallback(type, { tab, kind, registryChanged });
+  if (type === 'startup' || type === 'tab') {
+   active = tab;
+   return kinds.has(tab) ? load(tab) : undefined;
+  }
+  if (!['save', 'import', 'reconnect'].includes(type)) throw new TypeError('Unsupported roadnet event');
+  // Changed registry identity invalidates even in-flight rows from the old scope.
+  if (registryChanged) for (const name of kinds) reads.invalidate(name, { clear: true });
+  else if (kinds.has(kind)) reads.invalidate(kind);
+  else for (const name of wanted) reads.invalidate(name);
+  const refresh = registryChanged || type === 'reconnect' || !kinds.has(kind)
+   ? [...wanted] : wanted.has(kind) ? [kind] : [];
+  if (kinds.has(active) && (registryChanged || !kinds.has(kind) || active === kind) && !refresh.includes(active)) refresh.push(active);
+  return Promise.all([
+   ...refresh.map(load),
+   // Keep existing import-history policy; this is not a heavy-ledger scope change.
+   ...((type === 'import' || type === 'reconnect') && refreshImportHistory && isOnline() ? [refreshImportHistory(type)] : [])
+  ]);
+ }
+ function ledger(kind, filters) {
+  if (!enabled) return fallback('ledger', { kind, filters });
+  const data = reads.snapshot(kind);
+  // A snapshot can be stale or in refresh; count only the same rows passed to
+  // the real filter projection, and expose status so the caller can label it.
+  return { ...data, count: data.rows === null ? null : filterVisible(kind, data.rows, filters).length };
+ }
+ return { event, ledger };
+}
