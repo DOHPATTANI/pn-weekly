@@ -1,4 +1,13 @@
-// An early-entry coordinator. It does not construct or mutate workspace state.
+/** Start the existing route or a read-only weekly projection, without mutating workspace.
+ * @param {object} options Scoped startup dependencies.
+ * @param {string} options.view Requested route.
+ * @param {boolean} [options.enabled=false] Enable opt-in read shaping.
+ * @param {Function} options.getCapability Resolve version, exact scope, and revision.
+ * @param {Function} options.createReader Bind a reader to the verified scope.
+ * @param {Function} options.showProjection Render rows and register first-action handoff.
+ * @param {Function} options.startExisting Reuse the verified full workspace path once.
+ * @returns {Promise<object>} Existing-loader result or a read-only revision receipt.
+ */
 export async function startWeeklyScopedEntry({
  view, enabled=false, getCapability, createReader, showProjection, startExisting
 }){

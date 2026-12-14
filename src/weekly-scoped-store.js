@@ -1,5 +1,9 @@
-// Independent from the canonical workspace IDB and outbox. Keep only the latest
-// successful projection on disk (memory cache handles navigation in a tab).
+/** Create a cache independent of canonical workspace state and outbox.
+ * @param {object} options Cache inputs.
+ * @param {IDBFactory} options.indexedDB Web storage implementation.
+ * @param {string} options.namespace Exact workspace namespace.
+ * @returns {object} Latest-projection get, put, and clear operations.
+ */
 export function createWeeklyScopedStore({indexedDB, namespace}){
  if(!namespace)throw Error('A workspace-scoped cache namespace is required');
  let promise;

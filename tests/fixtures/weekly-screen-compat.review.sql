@@ -66,7 +66,7 @@ WITH target AS (
 ), projected AS (
  SELECT e.contract_id,jsonb_build_object('id',e.contract_id,'project',e.project,
  'entry',e.entry,
- 'previous',coalesce(earlier.entry,t.document#>ARRAY['settings','reportBaselines',t.id,e.contract_id]),
+ 'previous',coalesce(earlier.entry,t.document#>ARRAY['loadedScope','previousEntries',e.contract_id],t.document#>ARRAY['settings','reportBaselines',t.id,e.contract_id]),
  'nameContext',jsonb_build_object('reports',names.reports,'settings',names.settings||
   jsonb_build_object('reportNameHistory',jsonb_build_object(e.contract_id,t.document#>ARRAY['settings','reportNameHistory',e.contract_id])),
  'contractRegistry',case when registry.value is null then '[]'::jsonb else jsonb_build_array(registry.value) end,'supervisors',staff.value)) AS value

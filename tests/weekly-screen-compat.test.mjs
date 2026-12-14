@@ -9,6 +9,9 @@ const scope={funding:'DOH',year:2569,reportId:'current'};
 const r={id:'current',year:2569,funding:'DOH',locked:false,start:'2026-12-01',end:'2026-12-07',reference:'2026-12-07',entries:{}};
 const doc={years:[2569],fundingSources:[{id:'DOH'}],settings:{logo:'unchanged',reportDisplayNames:{current:{p1:'alias'}},reportBaselines:{current:{p2:{actual:10}}}},projects:[],
  reports:[r,{...r,id:'locked',locked:true,end:'2026-11-30',entries:{p1:{actual:20}}}],contractRegistry:[],amendments:[{id:1}],importHistory:[{id:9}]};
+const cold={...r,id:'cold-history',locked:true,start:'2026-10-01',end:'2026-10-07',entries:{p3:{actual:37}}};
+doc.reports.push(cold,...Array.from({length:6},(_,i)=>({...r,id:'recent-empty-'+i,locked:true,start:'2026-11-01',end:'2026-11-0'+(i+2),entries:{}})));
+doc.settings.reportBaselines.current.p3={actual:5};
 for(let i=1;i<=12;i++){
  const id='p'+i;doc.projects.push({id,year:2569,funding:'DOH',title:id});
  r.entries[id]={plan:100,weekly:10,actual:i<3?50:100,payment:i<3?'รอส่งมอบงาน':'เบิกจ่ายแล้ว',paymentDate:i<=3?'':'2026-12-05',confirmed:i>3};
@@ -53,6 +56,10 @@ try {
  assert.deepEqual(projected.rows.map(x=>x.id),['p1','p2','p3']);
  assert.equal(projected.totals.all,12);assert.equal(projected.totals.paid,10);assert.equal(projected.totals.missingPaymentDate,1);
  assert.equal(projected.rows[0].previous.actual,20);assert.equal(projected.rows[1].previous.actual,10);
+ const ordinaryCurrent=JSON.parse(ordinary[0]);
+ assert.equal(ordinaryCurrent.reports.find(x=>x.id==='cold-history')?.entries?.p3,undefined,'cold history was unloaded');
+ assert.equal(ordinaryCurrent.loadedScope.previousEntries.p3.actual,37);
+ assert.equal(projected.rows.find(x=>x.id==='p3').previous.actual,37,'cold prior data wins over conflicting baseline');
  assert.equal(projected.rows[0].nameContext.settings.reportDisplayNames.current.p1,'alias');
  const variant=structuredClone(doc);
  variant.reports[0].entries.p6.actual=80;

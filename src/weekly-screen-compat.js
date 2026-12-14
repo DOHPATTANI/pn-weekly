@@ -1,5 +1,11 @@
 export const WEEKLY_SCREEN_MARKER='pn-weekly/weekly-scope-v2';
 const args=({funding,year,reportId})=>({requested_funding:funding??null,requested_year:year??null,requested_report:reportId??null});
+/** Build the early opt-in screen loader with canonical fallback.
+ * @param {object} dependencies Request and shape check helpers.
+ * @param {Function} dependencies.request Existing read RPC adapter.
+ * @param {Function} dependencies.isWorkspace Validate the legacy workspace response.
+ * @returns {Function} Async starter returning an existing workspace or an exact projection.
+ */
 export function createWeeklyScreenStartup({request,isWorkspace}){
  return async (scope,{enabled=false,ordinaryScope=scope,reusableLegacy=isWorkspace}={})=>{
   const body=args(scope);
