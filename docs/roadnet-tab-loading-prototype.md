@@ -1,4 +1,4 @@
-﻿# Roadnet ledger request deferral: isolated prototype
+# Roadnet ledger request deferral: isolated prototype
 
 Baseline: app-refactor Draft #250, 168b99c. This branch is not wired into the web runtime.
 
@@ -28,3 +28,9 @@ No count endpoint is assumed. The current read shape is pn2_highway_list_registr
 Current SQL scopes by workspace, returns active segment rows and can narrow by section; the survey-year restriction applies to pavement only. It does not implement client side/surface/query/width filters. A count based on routes, section counts, a partial segments array, or an estimated ratio is not a replacement. The adapter intentionally rejects partial reads even when the requested badge's section or survey year happens to match; the full current source snapshot is the only supported evidence.
 
 An exact cold badge without ledger rows would require a separate, versioned authoritative count capability with workspace/registry identity and data freshness, kind, filter identity, and demonstrated parity with all existing selector semantics. This is a prerequisite for promising cold exact counts, not an endpoint proposal or runtime dependency. Until such evidence exists, keep the existing eager behavior as the production default; if evaluating deferred reads, leave unopened badges blank/pending and fetch only when the corresponding tab opens.
+
+## Verified legacy-envelope adapter (still dormant)
+
+The isolated badge adapter calls exactly the existing pn2_highway_list_segments RPC once for the opened ledger, captures the actual outgoing request envelope in that ledger cache entry, and checks the returned kind and section_id before admitting rows. The current RPC echoes kind and section_id, but not survey year (which is observed from the captured request). Canonical selectors recalculate only a current full snapshot with the matching registry epoch; one warm offline copy remains usable, but shows an empty badge with a cached-data description instead of implying the count is current. Reconnect invalidates relevant snapshots and reapplies the current filter; save/import invalidate only the affected tab, and a confirmed scope change clears previous visits, rows and stale in-flight results.
+
+Integration still needs the host to provide an opaque epoch bound to the same workspace connection and registry generation for registry and ledger, pass through the canonical sample exclusion policy, and connect the view to these badge descriptions and real controller events. Live startup currently eagerly fills pavement/ROW arrays reused by control-section and asset-history views/maps; deferring them requires verifying those consumers and their section-only refresh/invalidation behavior, not just tab counts. This adapter is intentionally absent from src/manifest.json and adds no RPC, deployment or database dependency. It shows a real zero only after the selected ledger reports a successful authoritative empty projection, not before a load or while offline/stale.

@@ -1,4 +1,4 @@
-﻿const kinds = new Set(['pavement', 'row']);
+const kinds = new Set(['pavement', 'row']);
 
 // Opt-in prototype; this is not imported by the runtime until page/cache parity
 // is verified. A skipped read is never equivalent to a loaded empty ledger.
@@ -11,7 +11,7 @@ export function createRoadnetLedgerReads(read, { isOnline = () => true, filter =
  const records = new Map();
  function entry(kind) {
   if (!kinds.has(kind)) throw new TypeError('Unsupported road ledger');
-  if (!records.has(kind)) records.set(kind, { rows: null, pending: null, error: null, stale: false });
+  if (!records.has(kind)) records.set(kind, { rows: null, pending: null, error: null, stale: false, provenance: null });
   return records.get(kind);
  }
  function snapshot(kind) {
@@ -21,7 +21,7 @@ export function createRoadnetLedgerReads(read, { isOnline = () => true, filter =
  }
  function invalidate(kind, { clear = false } = {}) {
   const old = entry(kind);
-  records.set(kind, { rows: clear ? null : old.rows, pending: null, error: null, stale: true });
+  records.set(kind, { rows: clear ? null : old.rows, pending: null, error: null, stale: true, provenance: null });
  }
  function load(kind) {
   const data = entry(kind);
@@ -32,6 +32,7 @@ export function createRoadnetLedgerReads(read, { isOnline = () => true, filter =
    if (records.get(kind) !== data) return;
    if (!Array.isArray(result?.segments)) throw new TypeError('Ledger response missing segments');
    data.rows = filter(result.segments, kind);
+   data.provenance = result.provenance ?? null;
    data.stale = false;
   }).catch(error => {
    if (records.get(kind) === data) data.error = error;
@@ -40,7 +41,7 @@ export function createRoadnetLedgerReads(read, { isOnline = () => true, filter =
   }).then(() => snapshot(kind));
   return data.pending;
  }
- return { load, snapshot, invalidate };
+ return { load, snapshot, invalidate, provenance: kind => entry(kind).provenance };
 }
 
 // Keep the existing controller fully authoritative unless explicitly enabled.
@@ -56,7 +57,9 @@ export function createRoadnetTabController({
  };
  async function event(type, { tab = active, kind, registryChanged = false } = {}) {
   if (!enabled) return fallback(type, { tab, kind, registryChanged });
+  if (registryChanged) wanted.clear();
   if (type === 'startup' || type === 'tab') {
+   if (registryChanged) for (const name of kinds) reads.invalidate(name, { clear: true });
    active = tab;
    return kinds.has(tab) ? load(tab) : undefined;
   }
@@ -78,7 +81,7 @@ export function createRoadnetTabController({
   if (!enabled) return fallback('ledger', { kind, filters });
   const data = reads.snapshot(kind);
   // Keep stale rows visible, but never publish their count as current.
-  const projected = data.status === 'ready' ? filterVisible(kind, data.rows, filters) : null;
+  const projected = data.status === 'ready' ? filterVisible(kind, data.rows, filters, reads.provenance?.(kind)) : null;
   return { ...data, count: Array.isArray(projected) ? projected.length : null };
  }
  return { event, ledger };
