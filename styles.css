@@ -4398,6 +4398,10 @@ body:has(> main > #app) {
  #app.highways-ui[data-screen="highways"] .hw-road-manager-entry{justify-content:flex-start}
  #app.highways-ui[data-screen="highways"] .hw-road-manager-body{grid-template-columns:minmax(0,1fr);padding:.75rem}
  #app.highways-ui[data-screen="highways"] .hw-road-manager{width:calc(100% - 1rem);max-height:calc(100dvh - 1rem)}
+ /* Keep Close in the dialog flow above the mobile scrollport, not over the map. */
+ #app.highways-ui[data-screen="highways"] .hw-road-manager[open]{display:flex;flex-direction:column;overflow:hidden}
+ #app.highways-ui[data-screen="highways"] .hw-road-manager-head{flex:none;background:var(--bg-elevated)}
+ #app.highways-ui[data-screen="highways"] .hw-road-manager-body{min-block-size:0;overflow:auto;overscroll-behavior:contain}
 }
 
 /* Roadnet data in PN Weekly's mobile-first owner dialog, not a spreadsheet layout. */
