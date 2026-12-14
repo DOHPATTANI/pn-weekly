@@ -762,3 +762,7 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 
 - The operational table shell owns the responsive inset and column gap in `src/ui-surfaces.css`: desktop 16px inset / 12px gap; mobile at 640px and below 8px / 8px. Page-specific grids may position search or column settings but must not define separate inline padding. Weekly Update is the behavioral reference for management disclosure, not a page layout to duplicate. Row actions (center desktop, right inside mobile cards) and mobile checkboxes before the primary identifier belong to their shared renderers and are not changed by this shell patch.
 - Compact toolbars with full-width search reserve its own first row; the row count and inactive Manage stay together immediately below, including Reports and P.3-01.
+
+### 2026-12-14 — Archive report actions use the shared Manage disclosure
+- Decision: keep read, preview, and existing correction behind the archive table management controls instead of inline duplicate actions. Cancel hides the management controls without changing archived records.
+- Verification: Chromium and WebKit desktop/mobile synthetic reopen-and-edit and Escape checks. No new deletion capability, schema, permissions, or production data changes. Revert this PR for UI rollback.
