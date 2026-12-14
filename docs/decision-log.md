@@ -737,3 +737,8 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - Rejected: global Escape-to-close, desktop-wide toolbar reordering, or changing the Supabase screen/RPC contract to solve UI timing. No deployment or database change.
 - Review follow-up: honor the current browser history route if Back/Forward occurs during startup; Back from the work-budget form carries the original catalog opener without submitting the form.
 - Verify: delayed-read browser test, catalog and archive focus/cancel checks, and mobile geometry under both themes. Roll back by reverting this patch and regenerating the app and stylesheet with the normal build process.
+
+### 2026-12-14 — Keep the road manager close control visible on mobile
+- Decision: in the mobile road manager only, keep the header above the dialog's independently scrolling content rather than pinning a button over the map. Keep the existing Close/Escape handling, modal semantics, map instance and desktop layout.
+- Verification: focus and exact map element return to the opener on Close/Escape; end scroll still exposes the complete map and a clickable Close control. Cover 320/390px and desktop layouts in light and dark modes; adapt historical map tests to the already shipped Manage and CSV disclosure patterns, not the production behavior.
+- Impact: only dialog layout and regression fixtures, no data, import or access change. Roll back by reverting this PR; no database rollback needed.
