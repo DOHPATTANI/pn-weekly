@@ -98,6 +98,12 @@ test('normalized scan matches a safe inner projection but cannot reproduce raw d
   const direct=async(values=args)=>(await db.query(query,values)).rows[0]?.body;
   const reference=async()=> (await db.query("select public.pn2_weekly_skinny_read_review('DOH',2569,'cur') body")).rows[0].body;
   const dto=await reference();
+  const candidateSql=await load('./fixtures/weekly-targeted-read.review.sql');
+  assert.doesNotMatch(candidateSql,/pn2_load_scope|pn2_load_screen/);
+  await db.exec(candidateSql);
+  const candidate=async(intent='ordinary_online')=>(await db.query("select public.pn2_weekly_targeted_read_review('DOH',2569,'cur',$1) body",[intent])).rows[0].body;
+  assert.deepEqual(await candidate(),dto);
+  for(const intent of ['preview','manual','offline','edit'])assert.equal(await candidate(intent),null);
   assert.deepEqual(await direct(),{...Object.fromEntries(['all','confirmed','paid'].map(k=>[k,dto.totals[k]])), ids:dto.rows.map(r=>r.id)});
   const active=dto.rows.find(r=>r.id==='active');
   assert.equal(active.previous.actual,33);
@@ -115,7 +121,13 @@ test('normalized scan matches a safe inner projection but cannot reproduce raw d
   await db.query('update public.pn2_workspaces set document=$1',[doc]);
   assert.deepEqual((await direct()).ids,['active','legacy']);
   assert.deepEqual((await reference()).rows.map(r=>r.id),['active','legacy','paid']);
+  assert.equal(await candidate(),null,'raw and normalized payment evidence diverge');
+  doc.reports[0].entries.paid.paymentDate='2026-12-07';
+  await db.query('update public.pn2_workspaces set document=$1,revision=43',[doc]);
+  assert.deepEqual(await candidate(),await reference());
+  assert.equal((await candidate()).revision,43);
   await db.query("insert into public.pn2_report_snapshots values($1,'cur','{}')",[uid]);
   assert.equal(await direct(),undefined);
+  assert.equal(await candidate(),null);
  } finally {await db.close();}
 });
