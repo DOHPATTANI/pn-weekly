@@ -52,3 +52,32 @@ test('scoped write model guards authoritative payment state and atomically rolls
    ? {...r,data:{...r.data,note:'deliberate correction'}} : r));
  } finally { await db.close(); }
 });
+
+test('real outbox rebase accepts disjoint fields on newly paid row; fixture vetoes the resulting fresh-revision bulk confirmation', async () => {
+ const {rebaseOfflineDelta}=await import('../src/master-data.js');
+ const {readFile}=await import('node:fs/promises');
+ const db=new PGlite();
+ try {
+  const before={note:'original',confirmed:false,payment:'waiting',paymentDate:''};
+  const paid={...before,payment:'paid',paymentDate:'2026-12-14'};
+  const report=(a,z)=>({id:'r',entries:{a_unpaid:a,z_paid:z}});
+  const base={revision:7,reports:[report(before,before)]};
+  const current={revision:8,reports:[report(before,paid)]};
+  const selected={...before,confirmed:true};
+  const delta={collections:{reports:{upsert:[report(selected,selected)],remove:[]}},values:{}};
+  const rebased=rebaseOfflineDelta(base,current,delta);
+  assert.deepEqual(rebased.conflicts,[]);
+  const merged=rebased.changes.collections.reports.upsert[0].entries;
+  assert.deepEqual(merged.z_paid,{...paid,confirmed:true});
+  await db.exec(await readFile(new URL('./fixtures/weekly-write-interlock.review.sql',import.meta.url),'utf8'));
+  await db.exec("insert into scope_write_revision values (1,8)");
+  for(const [id,data] of Object.entries(current.reports[0].entries))
+   await db.query("insert into scope_write_entries(report_id,contract_id,data) values ('r',$1,$2)",[id,data]);
+  // The guarded mutation receives the changed fields, not the full paid snapshot.
+  const patch=Object.fromEntries(Object.entries(merged).map(([id,e])=>[id,{confirmed:e.confirmed}]));
+  await assert.rejects(db.query("select scope_write_review('r',$1,'ordinary',$2)",[current.revision,patch]),/paid_entry_requires_manual/);
+  assert.equal(Number((await db.query("select rev from scope_write_revision")).rows[0].rev),8);
+  assert.deepEqual(Object.fromEntries((await db.query("select contract_id,data from scope_write_entries")).rows.map(r=>[r.contract_id,r.data])),
+   current.reports[0].entries);
+ } finally { await db.close(); }
+});
