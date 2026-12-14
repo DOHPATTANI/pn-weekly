@@ -679,6 +679,7 @@ const highwayState={
   previewFilter:'all',
   activeBatch:null,
   activeBatchRows:[],
+  blockedRowBatches:new Set(),
   batches:[],
   bundleCsvFileName:'',
   bundleCsvText:'',
@@ -1596,8 +1597,8 @@ async function commitRegistryBundleImport(){
  }
 }
 async function commitHighwayImportBatch(batchId){
-
  const imp=highwayState.importState;
+ if(imp.blockedRowBatches.has(batchId))return;
  imp.busy=true;imp.error='';(0, host.render)();
  try{
   const useCloud=host.cloudMode&&host.online&&!highwayState.isSyntheticFallback&&typeof host.cloud.commitHighwayImportCloud==='function';
@@ -1612,8 +1613,12 @@ async function commitHighwayImportBatch(batchId){
   }
   (0, host.toast)(`ยืนยันนำเข้าสำเร็จ ${res.committed??0} แถว (ข้าม ${res.skipped??0} แถว)`);
  }catch(e){
-  imp.error=rowCsvOverlapMessage(imp.activeBatch?.kind==='row_csv'?'row':'',e)||e.message||'ยืนยันนำเข้าไม่สำเร็จ';
-  (0, host.toast)(imp.error,true);
+  const failed=imp.activeBatch?.id===batchId?imp.activeBatch:imp.batches.find(batch=>batch.id===batchId);
+  const overlap=rowCsvOverlapMessage(failed?.kind==='row_csv'||e.rowOverlap?'row':'',e);
+  if(overlap)imp.blockedRowBatches.add(batchId);
+  imp.error=overlap?overlap+' · กรุณาตรวจไฟล์และพักข้อมูลเป็นชุดใหม่ก่อนยืนยัน':e.message||'ยืนยันนำเข้าไม่สำเร็จ';
+  // Keep the studio's accessible inline alert from being obscured by duplicate feedback.
+  if(!overlap||!highwayState.importDialogOpen)(0, host.toast)(imp.error,true);
  }finally{
   imp.busy=false;
   (0, host.render)();
