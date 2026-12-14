@@ -16,6 +16,7 @@ export async function openLiveRowFixture(){
  try{
   await installPGliteSupabaseFixture(db);
   for(const m of migrations)await db.exec(await readFile(new URL('../../supabase/migrations/'+m,import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('./row-csv-exact-match-noop.sql',import.meta.url),'utf8'));
   await db.exec(`create extension btree_gist;
    alter table doh_highway_row_segments add constraint doh_highway_row_active_interval_excl
     exclude using gist (workspace_id with =,section_id with =,int4range(km_start_m,km_end_m,'[)') with &&,
@@ -24,8 +25,8 @@ export async function openLiveRowFixture(){
    insert into doh_highway_routes (id,route_code,official_name) values ('live-qa-route','0042','Synthetic QA route');
    insert into doh_highway_control_sections(id,route_id,section_code,section_name,km_start_m,km_end_m)
     values ('live-qa-section','live-qa-route','0201','Synthetic QA section',10000,30000);
-   insert into doh_highway_row_segments (id,section_id,side,km_start_m,km_end_m,row_width_left_m,row_width_right_m,legal_reference)
-    select 'synthetic-row-'||n,'live-qa-section','both',10000+n*600,10200+n*600,5,5,'fixture-'||n from generate_series(0,9) n;`);
+   insert into doh_highway_row_segments (id,section_id,side,km_start_m,km_end_m,row_width_left_m,row_width_right_m,legal_reference,geometry)
+    select 'synthetic-row-'||n,'live-qa-section','both',10000+n*600,10200+n*600,5,5,'fixture-'||n,'{"type":"LineString","coordinates":[[101,6],[101.001,6.001]]}'::jsonb from generate_series(0,9) n;`);
   const originals=()=>one("select jsonb_agg(to_jsonb(r) order by r.id) from doh_highway_row_segments r where r.id like 'synthetic-row-%'");
   return {
    route,section,counts,originals,

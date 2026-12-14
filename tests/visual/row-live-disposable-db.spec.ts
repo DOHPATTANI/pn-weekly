@@ -84,7 +84,7 @@ test('deployed ROW UI confirms against an isolated PostgreSQL fixture',async({pa
   expect(ledger.segments).toContainEqual(expect.objectContaining({section_id:fixture.section,km_start_m:12050,km_end_m:12200,side:'both'}));
   expect(await fixture.originals()).toEqual(originals);
   expect(stageNames).toEqual(['synthetic-roundtrip.csv']);expect(commitIds).toHaveLength(1);
-  await page.keyboard.press('Escape');
+  await dialog.locator('[data-hw-close-import-dialog]').click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('table[data-table-owner="highways-row"]')).toContainText('12+050');
   await page.screenshot({path:info.outputPath('live-row-after-import.png')});

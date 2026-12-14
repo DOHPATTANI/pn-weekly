@@ -48,7 +48,7 @@ jobs:
           visit(r.suites);
           PN_EOF
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: always()
         with:
           name: synthetic-row-visible-result-and-cleanup
           path: |
