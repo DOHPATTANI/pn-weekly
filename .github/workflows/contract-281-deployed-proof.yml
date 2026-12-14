@@ -1,0 +1,95 @@
+name: PN Weekly deployed contract controls and server rollback
+on:
+  push:
+    branches: [test/contract-281-deployed-proof]
+permissions:
+  contents: read
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --prefer-offline
+      - name: Verify additive server rollback in a disposable database
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {createPGliteSupabaseFixture,installPGliteSupabaseFixture} from './tests/pglite-supabase-fixture.mjs';
+          const db=await createPGliteSupabaseFixture();
+          try {
+            await installPGliteSupabaseFixture(db);
+            await db.exec(await readFile('supabase/schema.sql','utf8'));
+            const fns=async()=>(await db.query("select proname,pg_get_function_identity_arguments(p.oid) as arguments,md5(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,'')) hash from pg_proc p where pronamespace='public'::regnamespace order by proname,arguments")).rows;
+            const before=await fns();
+            const workspace=async()=>(await db.query("select count(*) as n,md5(coalesce(string_agg(md5(to_jsonb(w)::text),',' order by workspace_id),'')) hash from public.pn2_workspaces w")).rows;
+            const pre=await workspace();
+            const key=/^pn2_delete_registry_contracts?_v1$/;
+            assert.equal(before.filter(x=>key.test(x.proname)).length,2);
+            await db.exec(`begin; set local lock_timeout='2s'; set local statement_timeout='10s';
+              drop function public.pn2_delete_registry_contracts_v1(text[],bigint) restrict;
+              drop function public.pn2_delete_registry_contract_v1(text,bigint) restrict;
+              notify pgrst,'reload schema'; commit;`);
+            assert.deepEqual(await fns(),before.filter(x=>!key.test(x.proname)));
+            assert.deepEqual(await workspace(),pre);
+            console.log('Rollback withdrew both new RPCs only; existing functions and fixture data unchanged.');
+          } finally {await db.close();}
+          NODE
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    env:
+      PN_PROOF_ENGINE: ${{ matrix.engine }}
+      PLAYWRIGHT_BASE_URL: https://dohpattani.github.io
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --prefer-offline
+      - name: Match Pages to the merged files, then test only with intercepted synthetic data
+        run: |
+          node --input-type=module <<'NODE'
+          import {createHash} from 'node:crypto';
+          const expected={'app.js':'2d5ad983e847921ed89e566579c222b0d27c3277','projects-page.js':'55e5765f3a6e260324f09fe4a66c425a6b9a5c9c'};
+          for(let i=0;i<37;i++){
+           const same=await Promise.all(Object.entries(expected).map(async([name,digest])=>{
+            try {const r=await fetch('https://dohpattani.github.io/pn-weekly/'+name+'?verify=5a9e6a9',{cache:'no-store',signal:AbortSignal.timeout(6000)});const data=Buffer.from(await r.arrayBuffer());return r.ok&&createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex')===digest;}catch{return false;}
+           }));
+           if(same.every(Boolean)){console.log('Both deployed bundles match the verified Git tree.');break;}
+           if(i===36)throw Error('Pages has not published the verified bundles yet');
+           await new Promise(done=>setTimeout(done,8000));
+          }
+          NODE
+          cat > playwright.contract-live.config.ts <<'CONFIG'
+          import {defineConfig} from '@playwright/test';
+          import base from './playwright.config';
+          const browserName=process.env.PN_PROOF_ENGINE==='webkit'?'webkit':'chromium';
+          export default defineConfig({...base,reporter:'line',retries:0,use:{...base.use,browserName,launchOptions:{}},
+            projects:base.projects?.filter(p=>p.name!=='tablet-768').map(p=>({...p,use:{...p.use,browserName,launchOptions:{}}}))});
+          CONFIG
+          node --input-type=module <<'NODE'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const p='tests/visual/contract-hard-delete-ui.spec.ts';
+          const original=readFileSync(p,'utf8');
+          const local="if(['127.0.0.1','localhost'].includes(u.hostname))return request.continue();";
+          const live="if(u.origin==='https://dohpattani.github.io')return request.request().method()==='GET'&&u.pathname.startsWith('/pn-weekly/')?request.continue():request.abort();";
+          const spec=original.replace(local,live).replace("await page.goto('/projects');","await page.goto('/pn-weekly/projects');");
+          if(!spec.includes(live)||!spec.includes("page.goto('/pn-weekly/projects')")||spec.includes(local))throw Error('Could not restrict network requests');
+          writeFileSync('tests/visual/contract-hard-delete-pages-proof.spec.ts',spec);
+          NODE
+          npx --no-install playwright test --config=playwright.contract-live.config.ts tests/visual/contract-hard-delete-pages-proof.spec.ts --workers=1
