@@ -1,0 +1,80 @@
+name: PN Weekly deployed read-only handoff
+on:
+  push:
+    branches: [test/weekly-pages-285-readonly]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Verify exact deployed files and read-only handoff
+        run: |
+          node --input-type=module <<'PN_SMOKE'
+          import {createRequire} from 'node:module';
+          import {createHash} from 'node:crypto';
+          const {chromium}=createRequire(process.cwd()+'/package.json')('playwright');
+          const origin='https://dohpattani.github.io',base=origin+'/pn-weekly';
+          
+          const known=new Set(['pn2_load_screen','pn2_load_scope','pn2_load_workspace','pn2_load_weekly_scope_v2','pn2_load_branding','pn2_load_report_detail']);
+          const b=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+          async function session(name,url){
+           const context=await b.newContext({serviceWorkers:'block'});
+           const counts={}, other=new Set(), assets={};
+           await context.route('**/*',r=>{
+            const q=r.request(), u=new URL(q.url()), rpc=u.pathname.split('/').at(-1);
+            if(q.method()==='GET'&&u.origin===origin&&u.pathname.startsWith('/pn-weekly/'))return r.continue();
+            if(u.protocol==='https:'&&/^[a-z0-9]+\.supabase\.co$/.test(u.hostname)&&u.pathname.startsWith('/rest/v1/rpc/')&&known.has(rpc)&&['POST','OPTIONS'].includes(q.method())){
+             if(q.method()==='POST')counts[rpc]=(counts[rpc]||0)+1;
+             return r.continue();
+            }
+            if(q.method()==='POST')other.add(rpc);
+            return r.abort();
+           });
+           const p=await context.newPage();
+           p.on('response',async r=>{const a=new URL(r.url()).pathname.split('/').at(-1);if(['app.js','weekly-page.js'].includes(a))try{assets[a]=createHash('sha256').update(await r.body()).digest('hex');}catch{};});
+           return {context,p,counts,other,assets,go:()=>p.goto(url,{waitUntil:'domcontentloaded',timeout:35000})};
+          }
+          const check=(x,m)=>{if(!x)throw Error(m);};
+          try{
+           const d=await session('default',base+'/weekly');
+           const baseline=d.p.waitForResponse(r=>/\/pn2_load_(screen|scope)$/.test(new URL(r.url()).pathname)&&r.ok(),{timeout:35000});
+           await d.go();
+           const data=await(await baseline).json();
+           const scope=data.loadedScope, rev=data.revision;
+           check(scope?.reportId&&scope.funding&&Number.isInteger(scope.year)&&Number.isSafeInteger(rev),'default did not produce usable scope');
+           await d.p.locator('#report-select').waitFor({timeout:15000});
+           check(!d.counts.pn2_load_weekly_scope_v2,'default hit preview RPC');
+           console.log('default',JSON.stringify(d.counts), 'blocked', [...d.other].join());
+           await d.context.close();
+           const query=new URLSearchParams({'weekly-scope-preview':'1','preview-report':scope.reportId,'preview-funding':scope.funding,'preview-year':String(scope.year),'preview-revision':String(rev)});
+           const n=await session('pinned',base+'/weekly?'+query);
+           const result=n.p.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/pn2_load_weekly_scope_v2'),{timeout:30000});
+           await n.go();
+           const r=await result;
+           const dto=await r.json();
+           console.log('projection',r.status(),dto.status,'rowCount',dto.rows?.length,'sameRev',dto.revision===rev);
+           check(r.ok()&&dto.status==='ready'&&dto.revision===rev,'pinned projection not ready or stale');
+           const view=n.p.getByRole('region',{name:'รายสัปดาห์แบบอ่านอย่างเดียว'});
+           await view.waitFor({timeout:15000});
+           check(n.counts.pn2_load_weekly_scope_v2===1&&!n.counts.pn2_load_screen&&!n.counts.pn2_load_scope&&!n.counts.pn2_load_workspace,'early default or full RPC');
+           const btn=view.getByRole('button',{name:/^แก้ไข /}).first();
+           await btn.scrollIntoViewIfNeeded({timeout:10000});
+           await btn.click({timeout:14000});
+           await n.p.locator('#amend-form').waitFor({timeout:26000});
+           check(n.counts.pn2_load_workspace===1,'expected exactly one full workspace');
+           await n.p.keyboard.press('Escape');
+           await n.p.locator('#amend-form').waitFor({state:'hidden',timeout:10000});
+           check(n.assets['app.js']==='65187d45137d362dd81781e7323f41c12eb8e0ce0ecf7d797d352dad9eea5072'&&n.assets['weekly-page.js']==='5524c828821d1fd97019a43b95ddfa22af5c0e8e8c029d21ef88d4e603531a06','actual browser asset hash mismatch');
+           console.log('pinned edit handoff',JSON.stringify(n.counts),'blocked', [...n.other].join(),'actual browser hashes match');
+           await n.context.close();
+          } catch(e){console.error(String(e.message).split('\n')[0].replace(/\?.*$/,'?[redacted]'));process.exitCode=1} finally{await b.close()}
+          PN_SMOKE
