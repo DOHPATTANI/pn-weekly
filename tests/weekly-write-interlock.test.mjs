@@ -81,3 +81,37 @@ test('real outbox rebase accepts disjoint fields on newly paid row; fixture veto
    current.reports[0].entries);
  } finally { await db.close(); }
 });
+
+test('typed intent isolates lifecycle and binds a changed paid correction to the reviewed row, revision and exact diff', async () => {
+ const db=new PGlite();
+ try {
+  for(const file of ['weekly-write-interlock.review.sql','weekly-write-typed-contract.review.sql'])
+   await db.exec(await readFile(new URL('./fixtures/'+file,import.meta.url),'utf8'));
+  await db.exec("insert into scope_write_revision values (1,7)");
+  const row={actual:100,note:'original',payment:'รอเบิกจ่าย',paymentDate:'',deliveryDate:'2026-12-10',acceptanceDate:'2026-12-12'};
+  for(const id of ['active','target']) await db.query("insert into scope_write_entries (report_id,contract_id,data) values ('r',$1,$2)",[id,row]);
+  const write=(rev,intent,patch,review=null)=>db.query("select scope_write_typed('r',$1,$2,$3,$4) rev",[rev,intent,patch,review]);
+  const snapshot=async()=> (await db.query("select (select rev from scope_write_revision) rev, contract_id,data from scope_write_entries order by contract_id")).rows;
+  const diff={note:'corrected'};
+  await assert.rejects(write(7,'ordinary_single',{active:{confirmed:true},target:{confirmed:true}}),/invalid_write_shape/);
+  await assert.rejects(write(7,'ordinary_single',{target:{paymentDate:'2026-12-14'}}),/payment_lifecycle/);
+  await assert.rejects(write(7,'mark_paid',{target:{paymentDate:'2026-12-11'}}),/lifecycle_invalid/);
+  assert.equal(Number((await write(7,'mark_paid',{target:{paymentDate:'2026-12-14'}})).rows[0].rev),8);
+  const paid=await snapshot();
+  await assert.rejects(write(8,'ordinary_bulk',{active:{confirmed:true},target:{confirmed:true}}),/paid_entry_requires_manual/);
+  assert.deepEqual(await snapshot(),paid);
+  const fingerprint=(await db.query("select encode(sha256(convert_to(data::text,'UTF8')),'hex') fp from scope_write_entries where contract_id='target'")).rows[0].fp;
+  const review={reportId:'r',contractId:'target',revision:8,previousFingerprint:fingerprint,diff,confirmed:true};
+  for(const modified of [{diff:{note:'different'}},{contractId:'active'},{previousFingerprint:'0'.repeat(64)},{confirmed:false}])
+   await assert.rejects(write(8,'paid_note_correction',{target:diff},{...review,...modified}),/review_mismatch/);
+  await assert.rejects(write(8,'paid_note_correction',{target:{note:'original'}},null),/empty_correction/);
+  assert.deepEqual(await snapshot(),paid);
+  await write(8,'ordinary_single',{active:{confirmed:true}});
+  await assert.rejects(write(8,'paid_note_correction',{target:diff},review),/stale_revision/);
+  await assert.rejects(write(9,'paid_note_correction',{target:diff},review),/review_mismatch/);
+  assert.equal(Number((await write(9,'paid_note_correction',{target:diff},{...review,revision:9})).rows[0].rev),10);
+  await assert.rejects(write(10,'paid_note_correction',{target:diff},{...review,revision:10}),/empty_correction/);
+  const corrected=await snapshot();
+  assert.deepEqual(corrected,paid.map(x=>({...x,rev:10,data:x.contract_id==='target'?{...x.data,...diff}:{...x.data,confirmed:true}})));
+ } finally { await db.close(); }
+});
