@@ -10,7 +10,7 @@ const section={id:'qa-sec',route_id:road.id,section_code:'0201',section_name:'�
 const existing={id:'qa-pavement',section_id:section.id,km_start_m:10000,km_end_m:11000,survey_year:2569,surface_type:'AC.',width_m:7,side:'both',is_active:true};
 test.use({serviceWorkers:'block'});
 
-async function visitPavement(page:Page, rows:Record<string,unknown>[], persist=false) {
+async function visitPavement(page:Page, rows:Record<string,unknown>[], persist=false, failScopedAfterSave=false) {
  const writes:any[]=[],pavementReads:(string|null)[]=[],otherReads:string[]=[];
  const appSource=await readFile(new URL('../../app.js',import.meta.url),'utf8');
  const oldConfig=/const DEFAULT_CONFIG=\{[^\n]+?\};/;
@@ -34,6 +34,7 @@ async function visitPavement(page:Page, rows:Record<string,unknown>[], persist=f
     if(rpc==='pn2_highway_list_segments'){
      if(input.requested_kind==='pavement')pavementReads.push(input.requested_section_id??null);
      else otherReads.push(rpc);
+     if(failScopedAfterSave&&writes.length&&input.requested_kind==='pavement'&&input.requested_section_id===section.id){res.writeHead(503,{'Content-Type':'application/json'}).end(JSON.stringify({message:'Synthetic scoped read unavailable'}));return;}
      return json({segments:input.requested_kind==='pavement'?rows:[]});
     }
     if(rpc==='pn2_highway_upsert_pavement_segment'){writes.push(input.payload);if(persist)rows[0]={...rows[0],...input.payload};return json({segment:{id:persist?rows[0].id:'qa-new'}});}
@@ -327,9 +328,9 @@ test('one-sided pavement editor offers 0–4 and shows only the selected lane',a
  expect(externalAttempts.filter(host=>!['fonts.googleapis.com','fonts.gstatic.com'].includes(host))).toEqual([]);
 });
 
-test('saving pavement refreshes only its section and the section shows the new lane equivalent',async({page})=>{
+for(const outcome of ['save','scoped read fails','cancel'] as const)test('section lane equivalent: '+outcome,async({page})=>{
  const starting={...existing,lanes_left:1,lanes_right:1,two_lane_distance_km:987};
- const {writes,pavementReads,otherReads}=await visitPavement(page,[starting],true);
+ const {writes,pavementReads,otherReads}=await visitPavement(page,[starting],true,outcome==='scoped read fails');
  const sectionTab=page.locator('[data-hw-tab="sections"]');
  const pavementTab=page.locator('[data-hw-tab="pavement"]');
  const metric=page.locator('[data-section-two-lane-distance]').first();
@@ -344,11 +345,26 @@ test('saving pavement refreshes only its section and the section shows the new l
  const form=page.locator('#pn-roadnet-pavement-form');
  await form.locator('[name="lanes_left"]').selectOption('3');
  const previous=pavementReads.length, unrelated=otherReads.length;
+ if(outcome==='cancel'){
+  await form.locator('[data-pav-close]').click();
+  await expect(form).toBeHidden();
+  await sectionTab.click();
+  await expect(metric).toContainText('1.000');
+  expect(writes).toEqual([]);
+  expect(pavementReads.slice(previous)).toEqual([]);
+  expect(otherReads.length).toBe(unrelated);
+  return;
+ }
  await form.locator('[type="submit"]').click();
  await expect.poll(()=>writes.length).toBe(1);
  await expect.poll(()=>pavementReads.slice(previous)).toEqual([section.id]);
  expect(otherReads.length).toBe(unrelated);
  await expect(form).toBeHidden();
  await sectionTab.click();
- await expect(metric).toContainText('2.000');
+ if(outcome==='scoped read fails'){
+  await expect(metric).toContainText('ยังโหลดข้อมูลล่าสุด');
+  await expect(metric).not.toContainText(/1\.000|2\.000|987/);
+ }else await expect(metric).toContainText('2.000');
+ expect(writes).toHaveLength(1);
+ expect(pavementReads.slice(previous)).toEqual([section.id]);
 });
