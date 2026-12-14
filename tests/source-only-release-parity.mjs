@@ -84,6 +84,19 @@ try{
  for(const name of ['app.js','styles.css']) assert.ok(html.includes('"'+name+'?v='+regenerated[name].slice(0,16)+'"'),'Versioned entry mismatch for '+name);
  console.log('Source-only parity: '+Object.keys(regenerated).length+' artifact SHA-256 matches; '+members.length+' offline digests; app and CSS fingerprints match.');
  console.log('Failure gates passed: stale bundle, missing generated outputs and missing source manifest produced no dist.');
+ const handoffOutput=process.env.PN_QA_HANDOFF_DIR;
+ if(handoffOutput||process.env.PN_QA_TEST_HANDOFF==='1'){
+  const {rehearseHandoff,writeHandoff}=await import('./source-only-artifact-handoff.mjs');
+  if(process.env.PN_QA_TEST_HANDOFF==='1')await rehearseHandoff(at('dist'),scratch,regenerated);
+  if(handoffOutput){
+   assert.ok(path.isAbsolute(handoffOutput),'Use an absolute, isolated QA artifact folder');
+   assert.ok(process.env.GITHUB_OUTPUT,'Producer digest needs an independent job output');
+   const manifestHash=await writeHandoff({dist:at('dist'),output:handoffOutput,verified:regenerated,
+    commit:process.env.GITHUB_SHA,comparisonBase:process.env.PN_QA_COMPARISON_BASE});
+   await appendFile(process.env.GITHUB_OUTPUT,'manifest_sha256='+manifestHash+'\n');
+  }
+ }
+
  if(offlineEngine){
   for(const name of ['highway-controller.js','pavement-ledger.js']){
    const [input]=manifest[name];

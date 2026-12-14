@@ -4,21 +4,68 @@ on:
     paths:
       - '.github/workflows/pn-source-only-parity.yml'
       - 'tests/source-only-release-parity.mjs'
+      - 'tests/source-only-artifact-handoff.mjs'
 permissions:
   contents: read
 jobs:
   artifact-parity:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
+    outputs:
+      candidate_manifest_sha256: ${{ steps.verified-candidate.outputs.manifest_sha256 }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check Linux parity and package its single verified candidate
+        id: verified-candidate
+        env:
+          PN_QA_TEST_HANDOFF: "1"
+          PN_QA_HANDOFF_DIR: ${{ runner.temp }}/pn-source-only-handoff
+          PN_QA_COMPARISON_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tests/source-only-release-parity.mjs
+      - name: Submit QA-only artifact (never a deploy input)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pn-source-only-qa-candidate
+          path: ${{ runner.temp }}/pn-source-only-handoff
+          if-no-files-found: error
+          retention-days: 3
+  windows-parity:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: node tests/source-only-release-parity.mjs
+  verify-download:
+    needs: artifact-parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: pn-source-only-qa-candidate
+          path: ${{ runner.temp }}/pn-source-only-received
+      - name: Verify received paths and bytes (no install or build)
+        env:
+          PN_QA_MANIFEST_SHA256: ${{ needs.artifact-parity.outputs.candidate_manifest_sha256 }}
+          PN_QA_COMPARISON_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tests/source-only-artifact-handoff.mjs "$RUNNER_TEMP/pn-source-only-received"
