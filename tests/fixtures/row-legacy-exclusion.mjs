@@ -19,7 +19,7 @@ const read="select jsonb_build_object('rows',(select count(*) from doh_highway_r
  * @returns {Promise<void>} All atomicity and compatibility assertions.
  */
 export async function verifyLegacyRowExclusion({scalar,reject,race}){
- const migration=await readFile(new URL('../../supabase/migrations/20261214111500_highway_row_active_interval_guard.sql',import.meta.url),'utf8');
+ const migration=await readFile(new URL('../../supabase/migrations/20261214120300_highway_row_active_interval_guard.sql',import.meta.url),'utf8');
  await scalar('create schema if not exists extensions;');
  await scalar(migration);
  await scalar(migration); // Reapplying is an intentional no-op.
