@@ -1,9 +1,14 @@
 import { PGlite } from '@electric-sql/pglite';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { planRightOfWayCsvGeometryPreview } from '../roadnet.js';
-import { makeRowCsvConfirmationFixture } from './fixtures/row-csv-confirmation-adapter.mjs';
+import { makeRowCsvConfirmationFixture,makeDurableRowCsvConfirmationFixture } from './fixtures/row-csv-confirmation-adapter.mjs';
 import { installPGliteSupabaseFixture } from './pglite-supabase-fixture.mjs';
 
 const db = new PGlite();
@@ -34,7 +39,7 @@ before(async()=>{
 });
 after(()=>db.close());
 async function seed(){
-  await db.exec('truncate public.doh_highway_audit_log, public.doh_highway_row_segments, public.doh_highway_pavement_segments, public.doh_highway_control_sections, public.doh_highway_routes restart identity;');
+  await db.exec('truncate pn_row_csv_test.preview_stage, public.doh_highway_audit_log, public.doh_highway_row_segments, public.doh_highway_pavement_segments, public.doh_highway_control_sections, public.doh_highway_routes restart identity;');
   await db.query("insert into public.doh_highway_routes(id,route_code,official_name,updated_at) values ('routeA','0043','Synthetic route A',$1),('routeB','0044','Synthetic route B',$1)",[baseAt]);
   await db.query("insert into public.doh_highway_control_sections (id,route_id,section_code,section_name,km_start_m,km_end_m,reference_geom,geometry_revision,km_direction_status,updated_at) values ('sectionA','routeA','0302','Section A',0,500,$1,5,'ascending',$2),('sectionB','routeB','0303','Section B',0,500,$1,6,'ascending',$2)",[JSON.stringify(geom),baseAt]);
   await db.query("insert into public.doh_highway_row_segments (id,section_id,side,km_start_m,km_end_m,geometry,geometry_revision,row_width_left_m,row_width_right_m,legal_reference,details,updated_at) values ('old','sectionA','left',100,200,$1,3,5,9,'legacy law',$2,$3)",[JSON.stringify(geom),JSON.stringify({row_width_m:17,legacy:'keep'}),baseAt]);
@@ -354,4 +359,139 @@ test('a newer review supersedes a confirmation that has not reached the transact
  const completed=await adapter.confirm(choice(newest));
  assert.equal(completed.status,'committed');
  assert.equal(sent,1);
+});
+
+const durableClaim=(preview,selectedRows=[2],remapRows=[2])=>({
+ handle:preview.handle,scopeHash:preview.scopeHash,requestHash:preview.requestHash,
+ previewHash:preview.previewHash,selectedRows,remapRows
+});
+const durableReceipt=async(handle)=>(await db.query(
+ 'select receipt,superseded_at is not null as superseded from pn_row_csv_test.preview_stage where handle=$1::uuid',[handle]
+)).rows[0];
+
+test('durable preview survives recreating every adapter and atomically receipts exact grouped replay',async()=>{
+ await seedComparison();
+ const untouched=await row('keep');
+ const stage=await makeDurableRowCsvConfirmationFixture({db,readScope:confirmationScope}).preview(fixtureCsv);
+ const newInstance=()=>makeDurableRowCsvConfirmationFixture({db,readScope:confirmationScope});
+ for(const key of ['scopeHash','requestHash','previewHash']){
+   await assert.rejects(newInstance().confirm({...durableClaim(stage),[key]:'0'.repeat(64)}),/binding mismatch/);
+ }
+ for(const claim of [durableClaim(stage,[2],[]),durableClaim(stage,[3],[]),durableClaim(stage,[4],[]),durableClaim(stage,[5],[]),
+                    durableClaim(stage,[2,2],[2]),durableClaim(stage,[2],[2,2]),{...durableClaim(stage),line:geom}]){
+  await assert.rejects(newInstance().confirm(claim),/confirmation required|not actionable|invalid grouped|binding mismatch/);
+ }
+ assert.equal((await durableReceipt(stage.handle)).receipt,null);
+ assert.deepEqual(await audit(),[]);
+ // The displayed DTO can be modified, but the transaction only uses persisted candidates.
+ stage.rows[0].newGeometry=geom;stage.rows[0].range={startM:2,endM:3,side:'right'};
+ const first=await newInstance().confirm(durableClaim(stage));
+ assert.equal(first.status,'committed');
+ const saved=await row('old');
+ assert.deepEqual(saved.geometry,newGeom);
+ assert.equal(saved.km_start_m,150);
+ assert.equal(saved.km_end_m,250);
+ assert.equal(saved.row_width_left_m,0);
+ assert.equal(saved.row_width_right_m,9);
+ assert.equal(saved.legal_reference,'legacy law');
+ assert.deepEqual(await row('keep'),untouched);
+ const receipt=(await durableReceipt(stage.handle)).receipt, beforeReplay=await snapshot();
+ assert.deepEqual(receipt.result,first.result);
+ const recovered=await makeDurableRowCsvConfirmationFixture({db,readScope:()=>{throw Error('receipt must not reread');}})
+  .confirm(durableClaim(stage));
+ assert.deepEqual(recovered,{status:'replayed',result:first.result});
+ await assert.rejects(newInstance().confirm(durableClaim(stage,[2,3],[2])),/receipt selection mismatch/);
+ assert.deepEqual(await snapshot(),beforeReplay);
+ assert.equal((await audit()).length,1);
+});
+
+test('durable stale refresh atomically supersedes the old handle; additional instance requires an explicit new confirmation',async()=>{
+ await seedComparison();
+ const build=()=>makeDurableRowCsvConfirmationFixture({db,readScope:confirmationScope});
+ const old=await build().preview(fixtureCsv);
+ await db.query("update public.doh_highway_row_segments set updated_at=$1,row_width_right_m=13 where id='old'",['2026-12-11 07:36:00+00']);
+ const externallyChanged=await snapshot();
+ const refresh=await build().confirm(durableClaim(old));
+ assert.equal(refresh.status,'stale');
+ assert.notEqual(refresh.preview.handle,old.handle);
+ assert.equal(refresh.preview.requestHash,old.requestHash);
+ assert.notEqual(refresh.preview.previewHash,old.previewHash);
+ assert.equal((await durableReceipt(old.handle)).superseded,true);
+ assert.equal((await durableReceipt(refresh.preview.handle)).receipt,null);
+ await assert.rejects(build().confirm(durableClaim(old)),/expired or superseded/);
+ await assert.rejects(build().confirm(durableClaim(refresh.preview,[2],[])),/confirmation required/);
+ assert.deepEqual(await snapshot(),externallyChanged,'refresh is read-only on ledger and audit');
+ assert.deepEqual(await audit(),[]);
+ assert.equal((await build().confirm(durableClaim(refresh.preview))).status,'committed');
+ assert.equal((await row('old')).row_width_right_m,13);
+});
+
+test('an expired durable handle fails closed after restart without reading scope or writing ledger',async()=>{
+ await seedComparison();
+ const stage=await makeDurableRowCsvConfirmationFixture({db,readScope:confirmationScope}).preview(fixtureCsv);
+ await db.query("update pn_row_csv_test.preview_stage set expires_at=clock_timestamp()-interval '1 second' where handle=$1::uuid",[stage.handle]);
+ const before=await snapshot();
+ const reopened=makeDurableRowCsvConfirmationFixture({db,readScope:()=>{throw Error('expiry must precede reread');}});
+ await assert.rejects(reopened.confirm(durableClaim(stage)),/expired or superseded/);
+ assert.deepEqual(await snapshot(),before);
+ assert.deepEqual(await audit(),[]);
+ assert.equal((await durableReceipt(stage.handle)).receipt,null);
+});
+
+test('durable receipt rolls back with the whole group when SQL rejects a race after preview reread',async()=>{
+ await seedComparison();
+ const geometry='"'+JSON.stringify(newGeom).replaceAll('"','""')+'"';
+ const csv=fixtureCsv+'0043,0302,0+460,0+490,right,,,'+geometry+',,,\n';
+ const stage=await makeDurableRowCsvConfirmationFixture({db,readScope:confirmationScope}).preview(csv);
+ assert.equal(stage.rows.find(r=>r.rowNumber===6).status,'insert');
+ let submitted=0;
+ const raceDb={query:async(sql,params)=>{
+  if(sql.includes('select pn_row_csv_test.confirm_preview(')){
+   submitted++;
+   // Simulates a competing persisted change after the read and before BEGIN.
+   await db.query("update public.doh_highway_row_segments set row_width_right_m=14,updated_at=$1 where id='old'",['2026-12-11 07:38:00+00']);
+  }
+  return db.query(sql,params);
+ }};
+ const before=await row('old');
+ const resumed=makeDurableRowCsvConfirmationFixture({db:raceDb,readScope:confirmationScope});
+ await assert.rejects(resumed.confirm(durableClaim(stage,[6,2],[2])),/stale or changed immutable/);
+ assert.equal(submitted,1);
+ const after=await row('old');
+ assert.equal(after.row_width_right_m,14);
+ assert.equal(after.km_start_m,before.km_start_m);
+ assert.deepEqual(after.geometry,before.geometry);
+ assert.equal((await snapshot()).length,2);
+ assert.deepEqual(await audit(),[]);
+ assert.equal((await durableReceipt(stage.handle)).receipt,null);
+});
+
+test('a filesystem-backed preview and exact receipt survive separate Node processes',async()=>{
+ await seedComparison();
+ // Start from the disposable fixture SQL and copy only its test data into a new temp database.
+ const parent=await makeDurableRowCsvConfirmationFixture({db,readScope:confirmationScope}).preview(fixtureCsv);
+ const claim=durableClaim(parent);
+ const dir=await mkdtemp(join(tmpdir(),'pn-row-preview-pglite-'));
+ const fixtureFile=join(dir,'database');
+ try{
+  const disk=new PGlite(fixtureFile,{loadDataDir:await db.dumpDataDir('none')});
+  try{
+   await disk.waitReady;
+   assert.equal((await disk.query('select count(*)::integer as count from pn_row_csv_test.preview_stage')).rows[0].count,1);
+  }finally{await disk.close();}
+  const worker="import {PGlite} from '@electric-sql/pglite';\nimport {makeDurableRowCsvConfirmationFixture} from './tests/fixtures/row-csv-confirmation-adapter.mjs';\nconst [path,json,mode]=process.argv.slice(1);\nconst {claim,scoped,fixed}=JSON.parse(json);\nconst db=new PGlite(path);\ntry{\n const out=await makeDurableRowCsvConfirmationFixture({db,readScope:async()=>{\n  if(mode==='replay')throw Error('replay must not reread');\n  const {rows}=await db.query(\"select to_jsonb(r) as data from public.doh_highway_row_segments r where section_id=$1 order by id\",[scoped.sectionId]);\n  return {scope:scoped,routeCode:'0043',sectionCode:'0302',proof:fixed,existing:rows.map(({data:r})=>({...scoped,id:r.id,side:r.side,\n    startM:r.km_start_m,endM:r.km_end_m,geometry:r.geometry,geometryRevision:r.geometry_revision,updatedAt:r.updated_at,\n    widthLeftM:r.row_width_left_m,widthRightM:r.row_width_right_m,legalReference:r.legal_reference}))};\n }}).confirm(claim);\n const {rows:[{count:auditCount}]}=await db.query('select count(*)::integer as count from public.doh_highway_audit_log');\n console.log(JSON.stringify({pid:process.pid,out,auditCount}));\n}finally{await db.close();}";
+  const run=async mode=>{
+   const {stdout}=await promisify(execFile)(process.execPath,['--input-type=module','-e',worker,fixtureFile,JSON.stringify({claim,scoped,fixed}),mode],
+    {cwd:fileURLToPath(new URL('../',import.meta.url)),timeout:30000});
+   return JSON.parse(stdout);
+  };
+  const first=await run('confirm'), recovered=await run('replay');
+  assert.notEqual(first.pid,process.pid);
+  assert.notEqual(recovered.pid,process.pid);
+  assert.equal(first.out.status,'committed');
+  assert.deepEqual(recovered.out,{status:'replayed',result:first.out.result});
+  assert.equal(first.auditCount,1);
+  assert.equal(recovered.auditCount,1);
+  assert.deepEqual(await audit(),[],'parent fixture is isolated from filesystem copy');
+ }finally{await rm(dir,{recursive:true,force:true});}
 });

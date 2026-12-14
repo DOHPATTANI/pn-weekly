@@ -1,5 +1,5 @@
 // Fixture-only preview/confirm handoff. Not imported by the app or an RPC.
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {planRightOfWayCsvGeometryPreview} from '../../roadnet.js';
 
@@ -75,6 +75,72 @@ export function makeRowCsvConfirmationFixture({readScope,commitRows}){
    // SQL takes revision locks again. Never auto-retry a stale transaction.
    const result=await commitRows(rows.map(row=>mapRow(row,stage.shot.claims)));
    return {status:'committed',result};
+  }
+ };
+}
+
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const HASH=/^[0-9a-f]{64}$/;
+const ordered=value=>Array.isArray(value)?value.map(ordered):
+ value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,ordered(value[k])])):value;
+const hash=value=>createHash('sha256').update(JSON.stringify(ordered(value))).digest('hex');
+
+function prepareDurable(csv,input){
+ const shot=snapshot(csv,input);
+ const doc={csv,shot,candidates:shot.rows.filter(row=>eligible.has(row.status)).map(row=>({
+  rowNumber:row.rowNumber,payload:mapRow(row,shot.claims)
+ }))};
+ const scopeHash=hash(shot.scope),requestHash=hash({scope:shot.scope,csv}),previewHash=hash({requestHash,shot});
+ return {handle:randomUUID(),scopeHash,requestHash,previewHash,doc};
+}
+
+const stageParams=x=>[x.handle,x.scopeHash,x.requestHash,x.previewHash,JSON.stringify(x.doc)];
+const presentation=x=>({
+ handle:x.handle,scopeHash:x.scopeHash,requestHash:x.requestHash,previewHash:x.previewHash,
+ scope:structuredClone(x.doc.shot.scope),rows:structuredClone(x.doc.shot.rows)
+});
+
+/**
+ * Disposable fixture adapter: two independent instances share only the DB.
+ * Scope reads are trusted fixture inputs. No process-local authorization cache,
+ * runtime imports, or real endpoints.
+ */
+export function makeDurableRowCsvConfirmationFixture({db,readScope}){
+ const readClaim=async claim=>{
+  if(!claim||Object.keys(claim).sort().join('|')!=='handle|previewHash|remapRows|requestHash|scopeHash|selectedRows'||
+   !UUID.test(claim.handle??'')||![claim.scopeHash,claim.requestHash,claim.previewHash].every(x=>HASH.test(x??'')))
+   throw Error('preview binding mismatch');
+  const {handle,scopeHash,requestHash,previewHash,selectedRows,remapRows}=structuredClone(claim);
+  if(!seat(selectedRows)||selectedRows.length<1||selectedRows.length>250||!seat(remapRows)||remapRows.length>250)
+   throw Error('invalid grouped selection');
+  const params=[handle,scopeHash,requestHash,previewHash,JSON.stringify(selectedRows),JSON.stringify(remapRows)];
+  const {rows:[stored]}=await db.query(
+   'select stage, receipt is not null as committed, expires_at>clock_timestamp() and superseded_at is null as usable from pn_row_csv_test.preview_stage where handle=$1::uuid and scope_hash=$2 and request_hash=$3 and preview_hash=$4',
+   params.slice(0,4));
+  if(!stored)throw Error('preview binding mismatch');
+  if(!stored.usable)throw Error('preview expired or superseded');
+  return {stored,params};
+ };
+ const confirmAtomic=async params=>(await db.query(
+  'select pn_row_csv_test.confirm_preview($1::uuid,$2,$3,$4,$5::jsonb,$6::jsonb) as result',params)).rows[0].result;
+ return {
+  async preview(csv){
+   const stage=prepareDurable(csv,await readScope());
+   await db.query('select pn_row_csv_test.stage_preview($1::uuid,$2,$3,$4,$5::jsonb)',stageParams(stage));
+   return presentation(stage);
+  },
+  async confirm(claim){
+   const {stored,params}=await readClaim(claim);
+   // For a known receipt, do not hit mutable current inputs or run writes again.
+   if(stored.committed)return confirmAtomic(params);
+   const fresh=prepareDurable(stored.stage.csv,await readScope());
+   if(fresh.previewHash!==params[3]){
+    await db.query('select pn_row_csv_test.rotate_preview($1::uuid,$2,$3::uuid,$4,$5,$6,$7::jsonb)',
+     [params[0],params[3],...stageParams(fresh)]);
+    return {status:'stale',preview:presentation(fresh)};
+   }
+   // Revision/overlap checks remain inside the same transaction as issuance of the receipt.
+   return confirmAtomic(params);
   }
  };
 }

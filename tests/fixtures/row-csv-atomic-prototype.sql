@@ -193,3 +193,88 @@ begin
   return results;
 end;
 $fn$;
+
+-- Synthetic persistent staging/receipt boundary. This schema is loaded only by tests.
+create table pn_row_csv_test.preview_stage (
+ handle uuid primary key,
+ scope_hash text not null check(scope_hash ~ '^[0-9a-f]{64}$'),
+ request_hash text not null check(request_hash ~ '^[0-9a-f]{64}$'),
+ preview_hash text not null check(preview_hash ~ '^[0-9a-f]{64}$'),
+ stage jsonb not null,
+ expires_at timestamptz not null,
+ superseded_at timestamptz,
+ receipt jsonb
+);
+
+create function pn_row_csv_test.stage_preview(h uuid, s text, r text, p text, doc jsonb)
+returns void language plpgsql set search_path=pg_catalog, public as $fn$
+begin
+ if jsonb_typeof(doc->'candidates') is distinct from 'array' or jsonb_typeof(doc->'shot') is distinct from 'object'
+   or jsonb_typeof(doc->'csv') is distinct from 'string' then raise exception 'invalid fixture snapshot'; end if;
+ insert into pn_row_csv_test.preview_stage(handle,scope_hash,request_hash,preview_hash,stage,expires_at)
+ values(h,s,r,p,doc,clock_timestamp()+interval '5 minutes');
+end;
+$fn$;
+
+create function pn_row_csv_test.rotate_preview(old_h uuid, old_p text, new_h uuid, s text, r text, p text, doc jsonb)
+returns void language plpgsql set search_path=pg_catalog, public as $fn$
+begin
+ update pn_row_csv_test.preview_stage set superseded_at=clock_timestamp()
+ where handle=old_h and preview_hash=old_p and receipt is null and superseded_at is null and expires_at>clock_timestamp();
+ if not found then raise exception 'preview expired or superseded'; end if;
+ perform pn_row_csv_test.stage_preview(new_h,s,r,p,doc);
+end;
+$fn$;
+
+create function pn_row_csv_test.confirm_preview(h uuid, s text, r text, p text, selected jsonb, remaps jsonb)
+returns jsonb language plpgsql set search_path=pg_catalog, public as $fn$
+declare
+ rec pn_row_csv_test.preview_stage%rowtype;
+ choice jsonb;
+ candidate jsonb;
+ n integer;
+ confirmed integer[] := '{}';
+ wanted integer[] := '{}';
+ claimed integer[] := '{}';
+ payloads jsonb := '[]';
+ result jsonb;
+begin
+ select * into rec from pn_row_csv_test.preview_stage where handle=h for update;
+ if not found or rec.scope_hash is distinct from s or rec.request_hash is distinct from r or rec.preview_hash is distinct from p then
+   raise exception 'preview binding mismatch'; end if;
+ if rec.superseded_at is not null or rec.expires_at<=clock_timestamp() then raise exception 'preview expired or superseded'; end if;
+ if jsonb_typeof(selected) is distinct from 'array' or jsonb_typeof(remaps) is distinct from 'array'
+   or jsonb_array_length(selected) not between 1 and 250 or jsonb_array_length(remaps)>250 then
+   raise exception 'invalid grouped selection'; end if;
+ if rec.receipt is not null then
+   if rec.receipt->'selected' is distinct from selected or rec.receipt->'remaps' is distinct from remaps then
+     raise exception 'receipt selection mismatch'; end if;
+   return jsonb_build_object('status','replayed','result',rec.receipt->'result');
+ end if;
+ for choice in select value from jsonb_array_elements(selected) loop
+   if jsonb_typeof(choice) is distinct from 'number' or choice::text !~ '^[1-9][0-9]{0,8}$' then
+     raise exception 'invalid grouped selection'; end if;
+   n:=choice::text::integer;
+   if n=any(claimed) then raise exception 'duplicate grouped selection'; end if;
+   claimed:=array_append(claimed,n);
+   select c into candidate from jsonb_array_elements(rec.stage->'candidates') c
+     where (c->>'rowNumber')::integer=n;
+   if not found then raise exception 'row not actionable in durable preview'; end if;
+   if candidate->'payload'->>'action'='remap' then wanted:=array_append(wanted,n); end if;
+   payloads:=payloads||jsonb_build_array(candidate->'payload');
+ end loop;
+ for choice in select value from jsonb_array_elements(remaps) loop
+   if jsonb_typeof(choice) is distinct from 'number' or choice::text !~ '^[1-9][0-9]{0,8}$' then
+     raise exception 'invalid remap confirmation'; end if;
+   n:=choice::text::integer;
+   if n=any(confirmed) then raise exception 'duplicate remap confirmation'; end if;
+   confirmed:=array_append(confirmed,n);
+ end loop;
+ if not(wanted <@ confirmed and confirmed <@ wanted) then raise exception 'explicit remap confirmation required'; end if;
+ result:=pn_row_csv_test.commit_rows(payloads);
+ -- The receipt and complete grouped write share the same transaction.
+ update pn_row_csv_test.preview_stage set receipt=jsonb_build_object('selected',selected,'remaps',remaps,'result',result)
+ where handle=h;
+ return jsonb_build_object('status','committed','result',result);
+end;
+$fn$;
