@@ -1,0 +1,55 @@
+name: Live shared table frame verification
+on:
+  push:
+    branches: [test/live-shared-table-frame-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 17
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Wait until actual Pages serves the exact merged application assets
+        run: |
+          node --input-type=module <<'PN_EOF'
+          import {createHash} from 'node:crypto';
+          const expected={'app.js':'392b77347634936534943f3862546b58a8ba560a','styles.css':'350f2bc3120ebc9c2b3cb3f850e98eb3287d9c0e'};
+          for(let trial=0;trial<45;trial++){
+           const actual=await Promise.all(Object.keys(expected).map(async f=>{try{
+            const r=await fetch('https://dohpattani.github.io/pn-weekly/'+f+'?tableProof=d01c13a-'+trial,{signal:AbortSignal.timeout(7500)});
+            if(!r.ok)return null;
+            const b=Buffer.from(await r.arrayBuffer());return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+           }catch{return null;}}));
+           if(actual.every((v,i)=>v===Object.values(expected)[i])){console.log(JSON.stringify(expected));process.exit(0);}
+           await new Promise(r=>setTimeout(r,12000));
+          }
+          throw Error('Pages has not published the exact merged assets');
+          PN_EOF
+      - name: Verify actual frame geometry and compact Reports and P301 controls without real writes
+        env:
+          PLAYWRIGHT_BASE_URL: https://dohpattani.github.io/pn-weekly/
+        run: |
+          node --input-type=module <<'PN_EOF'
+          import fs from 'node:fs';
+          const p='tests/visual/shared-table-frame.spec.ts';
+          const s=fs.readFileSync(p,'utf8');
+          const a=s.indexOf(' await page.route('),b=s.indexOf(' await expect(page.locator(',a);
+          if(a<0||b<0)throw Error('release geometry fixture anchors missing');
+          const insert=` await page.route('**/*',r=>{
+            const u=new URL(r.request().url());return r.request().method()==='GET'&&u.origin==='https://dohpattani.github.io'&&u.pathname.startsWith('/pn-weekly/') ? r.continue() : r.abort();
+           });
+           await page.setViewportSize({width:1659,height:900});
+           await page.goto('https://dohpattani.github.io/pn-weekly/',{waitUntil:'domcontentloaded'});
+           await page.locator('.sidebar [data-view="highways"]').click();
+          `;
+          fs.writeFileSync(p,s.slice(0,a)+insert+s.slice(b));
+          PN_EOF
+          npm exec -- playwright test tests/visual/shared-table-frame.spec.ts --project=desktop-reference --workers=1 --retries=0 --reporter=line
