@@ -781,3 +781,6 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 
 ### 2026-12-14: extension references in draft child saves
 - Preserve an existing approval reference. When no reference exists, send an empty string instead of omitting the field, since the normalized database column rejects null. No data migration.
+
+### 2026-12-14: hide personnel detail buttons in the contract dossier
+- Committee and supervision read-only tables now use the existing Manage disclosure for the eye icon; keep the heading edit shortcuts and no new mutations. Desktop centers the action; card layout keeps it at lower right. Revert the presentation change to roll back.
