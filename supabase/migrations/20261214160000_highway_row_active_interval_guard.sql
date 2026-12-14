@@ -70,4 +70,5 @@ begin
  is 'PN Weekly ROW active interval guard v1';
 end
 $guard$;
+notify pgrst, 'reload schema';
 commit;

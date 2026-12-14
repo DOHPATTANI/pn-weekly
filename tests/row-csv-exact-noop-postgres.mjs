@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
-import {PGlite} from '@electric-sql/pglite';
-import {installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
+import {createPGliteSupabaseFixture,installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
 
 test('ROW CSV inserts the new interval without rewriting unchanged exact matches',async()=>{
- const db=new PGlite(),shape={type:'LineString',coordinates:[[101,6],[101.001,6.001]]};
+ const db=await createPGliteSupabaseFixture(),shape={type:'LineString',coordinates:[[101,6],[101.001,6.001]]};
  const one=async(sql,params=[])=>Object.values((await db.query(sql,params)).rows[0])[0];
  const originals=()=>one("select jsonb_agg(to_jsonb(r) order by r.id) from doh_highway_row_segments r where r.id like 'round-original-%'");
  const build=(id,rows)=>one('select pn2_highway_stage_import($1::jsonb)',[JSON.stringify({

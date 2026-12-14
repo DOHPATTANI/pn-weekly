@@ -1,3 +1,12 @@
+/** Construct a disposable PostgreSQL-compatible fixture with packaged extensions.
+ * @returns {Promise<PGlite>} In-memory fixture; caller owns installation and cleanup.
+ */
+export async function createPGliteSupabaseFixture(){
+ const {PGlite}=await import('@electric-sql/pglite');
+ const {btree_gist}=await import('@electric-sql/pglite/contrib/btree_gist');
+ return new PGlite({extensions:{btree_gist}});
+}
+
 // Managed Supabase Auth prerequisites for disposable PGlite snapshots only.
 export async function installPGliteSupabaseFixture(db) {
   await db.exec(`
@@ -5,6 +14,7 @@ export async function installPGliteSupabaseFixture(db) {
     CREATE ROLE authenticated;
     CREATE ROLE service_role;
     CREATE SCHEMA auth;
+    CREATE SCHEMA extensions;
     CREATE TABLE auth.users(id uuid PRIMARY KEY, email_confirmed_at timestamptz,
       deleted_at timestamptz, is_anonymous boolean, banned_until timestamptz);
     CREATE TABLE auth.sessions(id uuid PRIMARY KEY,
