@@ -20,6 +20,8 @@ const allowed={
  pn2_load_screen:b=>[b.requested_funding??null,b.requested_year??null,b.requested_report??null],
  pn2_load_scope:b=>[b.requested_funding??null,b.requested_year??null,b.requested_report??null],
  pn2_load_branding:b=>[b.known_hash??''],
+ pn2_load_active_workspace:()=>[],
+ pn2_import_changes:b=>[b.changes,b.expected_revision,b.source],
  pn2_highway_list_registry:b=>[b.requested_province??null,b.requested_query??null,b.requested_include_inactive??false],
  pn2_patch_workspace:b=>[b.changes,b.expected_revision,b.action]
 };
@@ -74,14 +76,14 @@ test('deployed contract UI with exact isolated PostgreSQL patch and readback',as
   if(req.method()!=='POST'||!Object.hasOwn(allowed,name)){unexpected.push(name);return route.abort();}
   try{
    const b=req.postDataJSON();
-   if(name==='pn2_patch_workspace'){
+   if((name==='pn2_import_changes'||name==='pn2_patch_workspace')){
     if(patches.length)throw Error('Second parent save attempt');
     const current=await snapshot(db);
     if(current.revision!==before.revision||current.audit!==before.audit)throw Error('Unexpected early database change');
     patches.push(b);
    }
    const result=await rpc(db,name,allowed[name](b));
-   if(name==='pn2_patch_workspace')success++;
+   if((name==='pn2_import_changes'||name==='pn2_patch_workspace'))success++;
    if(name==='pn2_load_screen')reads++;
    return route.fulfill({json:result,headers:{'access-control-allow-origin':'*'}});
   }catch(e){unexpected.push(name+': '+e.message);return route.fulfill({status:400,json:{message:e.message}});}
