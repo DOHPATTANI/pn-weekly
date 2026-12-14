@@ -466,7 +466,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
 @media(max-width:600px){
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density{
   display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;
-  gap:var(--pn-control-gap,8px);padding:6px 10px!important;min-inline-size:0;
+  row-gap:var(--pn-control-gap,8px);padding-block:6px!important;min-inline-size:0;
  }
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .basic-data>.table-density>:is(.search-field,#catalog-search,[role="status"]){
   grid-column:1/-1;inline-size:100%;min-inline-size:0;margin:0!important;

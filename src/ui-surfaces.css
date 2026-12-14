@@ -221,3 +221,21 @@ table[data-standalone-management] .management-column :is(.actions,.row-actions){
 }
 #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column{text-align:center!important}
 #app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column :is(.actions,.row-actions){justify-content:center!important}
+
+/* Shared operational table shell. Page grids may arrange their slots, not set their own insets. */
+body.highways-shell {
+ --pn-table-shell-inset:var(--space-4,16px);
+ --pn-table-shell-gap:var(--space-3,12px);
+}
+@media(max-width:640px){
+ body.highways-shell {
+  --pn-table-shell-inset:var(--space-2,8px);
+  --pn-table-shell-gap:var(--space-2,8px);
+ }
+}
+html body.highways-shell :is(#app.highways-ui,#modal) :is(.table-density,.pn-standalone-table-controls,.tw-table-toolbar):has(+.table-scroll>table) {
+ box-sizing:border-box;
+ min-inline-size:0;
+ padding-inline:var(--pn-table-shell-inset)!important;
+ column-gap:var(--pn-table-shell-gap)!important;
+}
