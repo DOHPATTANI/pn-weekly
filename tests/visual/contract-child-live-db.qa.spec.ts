@@ -57,7 +57,7 @@ test('deployed contract UI with exact isolated PostgreSQL patch and readback',as
  if(process.env.PN262_LIVE_HASH_APPROVED!==verified['app.js'])throw Error('Deployment not confirmed by release coordinator; no browser navigation sent');
  const db=await isolate();
  try{
- const before=await snapshot(db),patches=[],unexpected=[],seen=new Set();let reads=0,success=0;
+ const before=await snapshot(db),patches=[],unexpected=[],seen=new Set(),attempted=new Set();let reads=0,success=0;
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),name=url.pathname.split('/').at(-1)??'';
   if(url.origin===liveOrigin){
@@ -69,6 +69,7 @@ test('deployed contract UI with exact isolated PostgreSQL patch and readback',as
    seen.add(name);return route.fulfill({response,body:bytes,headers:{...response.headers(),'cache-control':'no-store'}});
   }
   if(!url.hostname.endsWith('.supabase.co'))return route.abort();
+  attempted.add(name);
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'apikey,authorization,content-type,x-client-info,prefer'}});
   if(req.method()!=='POST'||!Object.hasOwn(allowed,name)){unexpected.push(name);return route.abort();}
   try{
@@ -146,7 +147,7 @@ test('deployed contract UI with exact isolated PostgreSQL patch and readback',as
  await expect(confirm).toHaveCount(1);
  expect(patches).toEqual([]);
  await confirm.locator('[data-action-confirm-submit]').click();
- await expect.poll(()=>patches.length, {message: 'approved parent save should send exactly one synthetic update'}).toBe(1);
+ try{await expect.poll(()=>patches.length, {message: 'approved parent save should send exactly one synthetic update',timeout:12000}).toBe(1);}catch(error){console.log(JSON.stringify({rpcNames:[...attempted],unexpected,formError:await page.locator('#contract-form .form-error').textContent({timeout:1000}).catch(()=>null),formStatus:await page.locator('#contract-form .form-status').textContent({timeout:1000}).catch(()=>null)}));throw error;}
  const record=patches[0].changes.collections.contractRegistry.upsert[0];
  expect(record.end).toBe('2027-01-05');
  expect(record.originalEnd).toBe('2026-12-31');
