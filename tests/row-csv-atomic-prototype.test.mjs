@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { planRightOfWayCsvGeometryPreview } from '../roadnet.js';
 import { installPGliteSupabaseFixture } from './pglite-supabase-fixture.mjs';
 
 const db = new PGlite();
@@ -148,4 +149,64 @@ test('acquires both existing workspace transaction locks and releases them on ro
   assert.equal(await owned(),0);
   assert.deepEqual(await snapshot(),before);
   assert.deepEqual(await audit(),[]);
+});
+
+test('remap requires explicit old stations and a new line, preserves the record ID and audits both ranges', async()=>{
+ await seed();
+ const initial=await row('old');
+ const payload=replace({action:'remap',km_start_m:150,km_end_m:250,previous_km_start_m:100,previous_km_end_m:200});
+ for(const edit of [{previous_km_end_m:undefined},{previous_km_end_m:199},{geometry_source:'preserve_existing',geometry:undefined},{side:'right'}]){
+  await assert.rejects(call({...payload,...edit}),/explicit previous|immutable|distinct verified/);
+  assert.deepEqual(await row('old'),initial);
+ }
+ const [{id,geometry_revision}]=await call(payload);
+ assert.equal(id,'old');assert.equal(geometry_revision,4);
+ const result=await row(id);
+ assert.equal(result.km_start_m,150);assert.equal(result.km_end_m,250);
+ assert.deepEqual(result.geometry,newGeom);
+ assert.equal(result.row_width_left_m,initial.row_width_left_m);
+ const [entry]=await audit();
+ assert.equal(entry.action,'row_csv_geometry_remap');
+ assert.equal(entry.before_doc.km_start_m,100);assert.equal(entry.after_doc.km_start_m,150);
+ await assert.rejects(call(payload),/stale/);
+});
+
+test('a field-only correction explicitly preserves old geometry and revision',async()=>{
+ await seed();
+ const old=await row('old');
+ await assert.rejects(call(options({side:'right',geometry_source:'preserve_existing',geometry:undefined})),/keep-line action/);
+ const [res]=await call(replace({geometry_source:'preserve_existing',geometry:undefined,row_width_right_m:'12'}));
+ const newer=await row(res.id);
+ assert.equal(newer.geometry_revision,old.geometry_revision);
+ assert.deepEqual(newer.geometry,old.geometry);
+ assert.equal(newer.row_width_right_m,12);
+ assert.equal(newer.row_width_left_m,old.row_width_left_m);
+});
+
+test('an explicitly selected CSV preview row reaches the transaction as the same old and new ranges', async()=>{
+ await seed();
+ const selected=await row('old');
+ const scope={routeId:'routeA',sectionId:'sectionA',kind:'row',roadPart:'section-ledger',startM:0,endM:500};
+ const record={...scope,id:selected.id,side:selected.side,startM:selected.km_start_m,endM:selected.km_end_m,
+   geometry:selected.geometry,geometryRevision:selected.geometry_revision,updatedAt:selected.updated_at};
+ const encoded='"'+JSON.stringify(newGeom).replaceAll('"','""')+'"';
+ const csv='route_code,section_code,km_start,km_end,side,previous_km_start,previous_km_end,geometry_geojson\n0043,0302,0+150,0+250,left,0+100,0+200,'+encoded;
+ const preview=planRightOfWayCsvGeometryPreview(csv,{scope,routeCode:'0043',sectionCode:'0302',existing:[record]});
+ assert.equal(preview[0].status,'replace');
+ assert.deepEqual(preview[0].oldGeometry,selected.geometry);
+ assert.deepEqual(preview[0].newGeometry,newGeom);
+ const chosen=preview.find(r=>r.rowNumber===2);
+ const payload={...fixed,action:'remap',row_id:chosen.rowId,side:chosen.range.side,
+  km_start_m:chosen.range.startM,km_end_m:chosen.range.endM,
+  previous_km_start_m:chosen.previousRange.startM,previous_km_end_m:chosen.previousRange.endM,
+  expected_updated_at:chosen.expectedUpdatedAt,expected_geometry_revision:chosen.expectedGeometryRevision,
+  geometry_source:'supplied_geojson',geometry:chosen.newGeometry};
+ assert.deepEqual(await audit(),[],'preview did not write');
+ const [result]=await call(payload);
+ const [entry]=await audit();
+ assert.equal(result.id,chosen.rowId);
+ assert.deepEqual(entry.before_doc.geometry,chosen.oldGeometry);
+ assert.deepEqual(entry.after_doc.geometry,chosen.newGeometry);
+ assert.equal(entry.before_doc.km_start_m,chosen.previousRange.startM);
+ assert.equal(entry.after_doc.km_start_m,chosen.range.startM);
 });

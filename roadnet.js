@@ -4865,6 +4865,7 @@ export function planRoadnetCsvGeometryChanges({scope, rows=[], existing=[], refe
   if(row.previous){
    if(!validSpan(row.previous)||row.previous.startM<scope.startM||row.previous.endM>scope.endM)
     return issue('invalid-previous-range');
+   if(row.previous.side!==row.side)return issue('previous-side-mismatch');
    // Only take declared span/side from CSV, never override the chosen dataset or road identity.
    previousSlot={...row,startM:row.previous.startM,endM:row.previous.endM,side:row.previous.side};
   }
@@ -4890,6 +4891,7 @@ export function planRoadnetCsvGeometryChanges({scope, rows=[], existing=[], refe
     rowNumber,status:prior?'replace':'insert',rowId:prior?.id??null,
     expectedUpdatedAt:prior?.updatedAt??null,expectedGeometryRevision:prior?.geometryRevision??null,
     oldGeometry:before,newGeometry:after.line,source:after.source,referenceRevision:after.sourceRevision,
+    ...(moving?{previousRange:{startM:prior.startM,endM:prior.endM,side:prior.side}}:{}),
     range:{startM:row.startM,endM:row.endM,side:row.side}
    };
   }catch(error){return issue(error.message);}

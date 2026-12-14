@@ -48,7 +48,7 @@ language plpgsql set search_path = pg_catalog, public as $fn$
 declare
   workspace constant uuid := '00000000-0000-0000-0000-000000000001';
   item jsonb; src text; row_action text; row_id text; side_name text;
-  start_m integer; end_m integer;
+  start_m integer; end_m integer; prior_start integer; prior_end integer;
   route public.doh_highway_routes%rowtype;
   section public.doh_highway_control_sections%rowtype;
   old_row public.doh_highway_row_segments%rowtype;
@@ -71,9 +71,9 @@ begin
     row_id := nullif(btrim(item->>'row_id'),'');
     side_name := item->>'side';
     src := item->>'geometry_source';
-    if row_action is null or row_action not in ('insert','replace')
+    if row_action is null or row_action not in ('insert','replace','remap')
       or side_name is null or side_name not in ('left','right','both')
-      or src is null or src not in ('supplied_geojson','registered_full_line')
+      or src is null or src not in ('supplied_geojson','registered_full_line','preserve_existing')
       or (item->>'km_start_m') is null or (item->>'km_start_m') !~ '^[0-9]{1,9}$'
       or (item->>'km_end_m') is null or (item->>'km_end_m') !~ '^[0-9]{1,9}$' then
       raise exception 'invalid ROW action, side, bounds or source';
@@ -107,12 +107,27 @@ begin
     claimed_grains := claimed_grains || jsonb_build_array(claim_key);
 
     before_doc := null;
-    if row_action='replace' then
+    prior_start := start_m; prior_end := end_m;
+    if row_action='remap' then
+      if (item->>'previous_km_start_m') is null or (item->>'previous_km_start_m') !~ '^[0-9]{1,9}$'
+        or (item->>'previous_km_end_m') is null or (item->>'previous_km_end_m') !~ '^[0-9]{1,9}$' then
+        raise exception 'ROW remap needs explicit previous station range';
+      end if;
+      prior_start := (item->>'previous_km_start_m')::integer;
+      prior_end := (item->>'previous_km_end_m')::integer;
+      if prior_start < section.km_start_m or prior_end > section.km_end_m or prior_start >= prior_end
+        or (prior_start=start_m and prior_end=end_m) or src='preserve_existing' then
+        raise exception 'ROW remap needs a distinct verified target with a new line';
+      end if;
+    elsif item ? 'previous_km_start_m' or item ? 'previous_km_end_m' then
+      raise exception 'ROW previous range applies only to an explicit remap';
+    end if;
+    if row_action in ('replace','remap') then
       select * into old_row from public.doh_highway_row_segments r
         where r.workspace_id=workspace and r.id=row_id and r.is_active for update;
       if not found or old_row.section_id is distinct from section.id
         or old_row.side is distinct from side_name
-        or old_row.km_start_m is distinct from start_m or old_row.km_end_m is distinct from end_m
+        or old_row.km_start_m is distinct from prior_start or old_row.km_end_m is distinct from prior_end
         or old_row.updated_at is distinct from (item->>'expected_updated_at')::timestamptz
         or old_row.geometry_revision is distinct from (item->>'expected_geometry_revision')::integer then
         raise exception 'stale or changed immutable ROW segment';
@@ -130,7 +145,12 @@ begin
          and r.km_start_m<end_m and start_m<r.km_end_m) then
       raise exception 'overlapping or ambiguous ROW segment';
     end if;
-    if src='registered_full_line' then
+    if src='preserve_existing' then
+      if row_action<>'replace' or item ? 'geometry' then
+        raise exception 'ROW keep-line action cannot insert, remap, or supply a line';
+      end if;
+      g := old_row.geometry;
+    elsif src='registered_full_line' then
       if start_m<>section.km_start_m or end_m<>section.km_end_m
         or section.km_direction_status<>'ascending' or item ? 'geometry' then
         raise exception 'ROW registered geometry needs the exact ascending full section and no supplied line';
@@ -144,12 +164,13 @@ begin
     total_m := pn_row_csv_test.width(item->>'row_width_m');
     legal := nullif(btrim(item->>'legal_reference'),'');
     if length(legal)>2048 then raise exception 'ROW legal reference too long'; end if;
-    new_details := case when row_action='replace' then old_row.details else '{}'::jsonb end;
+    new_details := case when row_action in ('replace','remap') then old_row.details else '{}'::jsonb end;
     if total_m is not null then new_details := jsonb_set(new_details,'{row_width_m}',to_jsonb(total_m),true); end if;
 
-    if row_action='replace' then
+    if row_action in ('replace','remap') then
       update public.doh_highway_row_segments r
-        set geometry=g, geometry_revision=r.geometry_revision+(g is distinct from r.geometry)::integer,
+        set km_start_m=start_m,km_end_m=end_m,geometry=g,
+          geometry_revision=r.geometry_revision+((g is distinct from r.geometry) or row_action='remap')::integer,
           row_width_left_m=coalesce(left_m,r.row_width_left_m),row_width_right_m=coalesce(right_m,r.row_width_right_m),
           legal_reference=coalesce(legal,r.legal_reference),details=new_details,
           updated_at=greatest(clock_timestamp(),r.updated_at+interval '1 microsecond')

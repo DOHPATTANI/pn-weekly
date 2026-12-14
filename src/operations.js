@@ -645,7 +645,7 @@ function renderRowGeometryPreview(items){
  const labels={'insert':'เพิ่มช่วง','replace':'แทนแนวเส้น','update-fields':'เปลี่ยนเฉพาะค่าที่ระบุ','unchanged':'คงเดิม','conflict':'ต้องตรวจเพิ่มเติม'};
  const reasons={
   'wrong-import-scope':'สายทางหรือตอนควบคุมไม่ตรงกับที่เลือก','invalid-segment-range':'ช่วง กม. ไม่ถูกต้องหรืออยู่นอกตอนควบคุม',
-  'invalid-previous-range':'ต้องระบุ กม. ต้นและปลายเดิมให้ครบ','ambiguous-existing-match':'พบข้อมูลเดิมมากกว่าหนึ่งรายการ',
+  'invalid-previous-range':'ต้องระบุ กม. ต้นและปลายเดิมให้ครบ','previous-side-mismatch':'ไม่สามารถย้ายข้อมูลข้ามฝั่งทางผ่านการจับคู่ช่วงเดิม','ambiguous-existing-match':'พบข้อมูลเดิมมากกว่าหนึ่งรายการ',
   'overlapping-csv-rows':'ช่วงในไฟล์ซ้ำหรือทับกัน','duplicate-previous-match':'หลายแถวอ้างถึงข้อมูลเดิมเดียวกัน',
   'missing-explicit-match':'ไม่พบช่วงเดิมที่ระบุ','overlapping-existing-range':'ทับช่วงเดิมที่ไม่ได้จับคู่',
   'invalid-supplied-geometry':'แนวเส้น GeoJSON ในไฟล์ไม่ถูกต้อง','invalid-existing-geometry':'แนวเส้นเดิมต้องตรวจเพิ่มเติม',
