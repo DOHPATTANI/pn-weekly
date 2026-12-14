@@ -2,21 +2,22 @@ import {expect,test,type Page} from '@playwright/test';
 import {addDays,applyWorkCodeCatalog,normalizeState} from '../../app.js';
 
 const id='QA-detail-contract',baseEnd='2026-12-31';
-function fixture(){
+function fixture(withCommittee=false){
  const segments=[{routeNumber:'0042',controlSection:'0201',sectionName:'First synthetic span',kmStart:'70+100',kmEnd:'70+200',direction:'LT'},
   {routeNumber:'0042',controlSection:'0202',sectionName:'Second synthetic span',kmStart:'90+100',kmEnd:'90+200',direction:'RT'}];
  let end=baseEnd;
  const extensions=Array.from({length:12},(_,i)=>{const days=i+1,previousEnd=end;end=addDays(end,days);return {id:'QA-adjust-'+i,sequence:i+1,days,previousEnd,end,type:'extend',approved:true};});
  return applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],reports:[],contractors:[{id:'C-QA',name:'QA contractor'}],
- contractRegistry:[{id,contract:'QA-DETAIL/2569',year:2569,funding:'DOH',contractorId:'C-QA',title:'Synthetic child entry',start:'2026-01-01',originalEnd:baseEnd,end,duration:365,segments,extensions}],settings:{}}));
+ supervisors:withCommittee?[{id:'QA-position-person',name:'Synthetic positioning person',position:'Synthetic role',personRoles:['inspection']}]:[],
+ contractRegistry:[{...(withCommittee?{personnelAssignments:[{group:'inspection',personId:'QA-position-person',name:'Synthetic positioning person',position:'Synthetic role',duty:'ประธาน',ordinal:1}]}:{}),id,contract:'QA-DETAIL/2569',year:2569,funding:'DOH',contractorId:'C-QA',title:'Synthetic child entry',start:'2026-01-01',originalEnd:baseEnd,end,duration:365,segments,extensions}],settings:{}}));
 }
 test.use({serviceWorkers:'block'});
-async function setup(page:Page){
+async function setup(page:Page,withCommittee=false){
  const writes:string[]=[];
  await page.route('**/*',route=>{
   const url=new URL(route.request().url()),rpc=url.pathname.split('/').at(-1)??'';
   if(['localhost','127.0.0.1'].includes(url.hostname))return route.continue();
-  if(rpc==='pn2_load_screen')return route.fulfill({json:fixture()});
+  if(rpc==='pn2_load_screen')return route.fulfill({json:fixture(withCommittee)});
   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
   if(rpc==='pn2_highway_list_registry')return route.fulfill({json:{routes:[],sections:[],audit:[]}});
   if(/^pn2_/.test(rpc)&&!/^pn2_(?:load_|highway_list_)/.test(rpc))writes.push(rpc);
@@ -105,7 +106,7 @@ test('extension pagination and active sorting survive a confirmed child change',
 });
 
 test('committee and span Add controls remain single, visible with an icon, and responsive',async({page})=>{
- const writes=await setup(page);
+ const writes=await setup(page,true);
  await page.locator('[data-registry-edit="'+id+'"]').click();
  for(const key of ['inspection','segments']){
   const section=page.locator('[data-contract-child-table="'+key+'"]'),add=section.locator('[data-contract-child-add]');
