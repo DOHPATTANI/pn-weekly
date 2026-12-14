@@ -1,5 +1,13 @@
 # Decision log
 
+## 2026-12-14 - Verify standalone management surfaces
+
+- The native highway import dialog needs the same mobile open-column rule as contract dialogs. The Dashboard pending table has no dedicated management heading and retains its inline contract links. Covered independent personnel/work-span disclosures, quality action placement and import history in local browser fixtures.
+
+## 2026-12-14 - Reconcile per-table management disclosure
+
+- Reconciled draft #240 onto the deployed main after #247. Carry only per-table disclosure for contract editing, pending items and import batches, plus shared catalog and quality action placement. Preserve each selection toolbar and the later mobile card and theme patches. No mutation, schema, auth or release changes. Revert the disclosure module and callers to roll back.
+
 ## 2026-12-14 - Highway controller and pavement ledger split
 
 - The verified main app bundle contained 7,466 physical lines. Move highway/ledger operations into a central controller with live shell bindings, and give pavement form/review code its own generated module. Preserve the public app API, original RPC behavior and service-worker versioned cache; the split does not, by itself, reduce the overall startup download. Require the app entry to stay below 5,000 lines and retain generated-source, route, form and offline checks. Roll back by reverting the split and its test changes together.
