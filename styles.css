@@ -10378,3 +10378,12 @@ html body.highways-shell :is(#app.highways-ui,#modal) :is(.table-density,.pn-sta
  color:var(--pn-add-fg)!important;background:var(--pn-add-bg)!important;border-color:var(--pn-add-bg)!important;
 }
 :is(#app,#modal) .btn[data-pn-command-tone="add"]:not(:disabled):hover{--pn-add-bg:#14532d}
+
+/* Personnel in the read-only contract dossier use the shared management column. */
+#modal table[data-contract-dossier-personnel] .management-column .row-actions{inline-size:100%}
+@media(max-width:640px){
+ #modal table[data-contract-dossier-personnel].standalone-management-open td.management-column{
+  grid-column:1/-1;width:100%!important;min-width:0!important;justify-content:flex-end!important
+ }
+ #modal table[data-contract-dossier-personnel] .management-column .row-actions{justify-content:flex-end!important}
+}
