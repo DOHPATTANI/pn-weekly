@@ -1,10 +1,11 @@
-import {PGlite} from '@electric-sql/pglite';
-import {btree_gist} from '@electric-sql/pglite/contrib/btree_gist';
-
 /** Construct a disposable PostgreSQL-compatible fixture with packaged extensions.
- * @returns {PGlite} In-memory fixture; caller owns installation and cleanup.
+ * @returns {Promise<PGlite>} In-memory fixture; caller owns installation and cleanup.
  */
-export function createPGliteSupabaseFixture(){return new PGlite({extensions:{btree_gist}});}
+export async function createPGliteSupabaseFixture(){
+ const {PGlite}=await import('@electric-sql/pglite');
+ const {btree_gist}=await import('@electric-sql/pglite/contrib/btree_gist');
+ return new PGlite({extensions:{btree_gist}});
+}
 
 // Managed Supabase Auth prerequisites for disposable PGlite snapshots only.
 export async function installPGliteSupabaseFixture(db) {

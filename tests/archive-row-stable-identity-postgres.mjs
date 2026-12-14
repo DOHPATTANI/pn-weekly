@@ -17,7 +17,7 @@ const schema=integratedAt<0?schemaSnapshot:schemaSnapshot.slice(0,integratedAt);
 const makeProject=(id,funding='DOH')=>({id,contract:id+'/2569',title:'Sealed '+id,year:2569,funding,category:'QA',start:'2026-01-01',end:'2027-03-01',originalEnd:'2027-03-01',duration:425,extensions:[],contractor:'Sealed contractor',supervisor:'Sealed staff',extras:{}});
 const entry={plan:40,weekly:25,actual:25,note:'never a real record',payment:'รอส่งมอบงาน',confirmed:true};
 for(const scenario of ['frozen-id','unique-exact-alias','conflicting-frozen-id'])test('sealed official schema: '+scenario,async()=>{
- const db=createPGliteSupabaseFixture();
+ const db=await createPGliteSupabaseFixture();
  const sql=async(q,params=[])=> (await db.query(q,params)).rows[0];
  try {
   await installPGliteSupabaseFixture(db);

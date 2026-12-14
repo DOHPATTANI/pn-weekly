@@ -2,7 +2,7 @@ import { createPGliteSupabaseFixture, installPGliteSupabaseFixture } from './pgl
 import fs from 'node:fs/promises';import path from 'node:path';const root=process.cwd();
 import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
  const {chromium}=await import('playwright'),{default:assert}=await import('node:assert/strict'),A=await import('../app.js');
- await fs.mkdir('work/v26',{recursive:true});const db=createPGliteSupabaseFixture();await installPGliteSupabaseFixture(db);await db.exec(await fs.readFile(path.join(root,'supabase/schema.sql'),'utf8'));
+ await fs.mkdir('work/v26',{recursive:true});const db=await createPGliteSupabaseFixture();await installPGliteSupabaseFixture(db);await db.exec(await fs.readFile(path.join(root,'supabase/schema.sql'),'utf8'));
 
  const projects=Array.from({length:50},(_,i)=>({id:'P-QA-'+i,contract:(i+1)+'/2569',year:2569,funding:i<42?'DOH':'PROVINCE',title:'งานทดสอบหน้าจอ ติดตั้งอุปกรณ์อำนวยความปลอดภัย ทางหลวงหมายเลข '+[42,43,409,410,418,4092,4157][i%7],category:'CAT-QA',start:'2026-01-01',end:'2026-12-31',originalEnd:'2026-12-31',duration:365,extensions:[],contractor:'ผู้รับจ้างทดสอบ '+(i%25+1),supervisor:'ผู้ควบคุมทดสอบ '+(i%16+1),extras:{}}));
  const seed=A.normalizeState({version:1,years:[2569],projects,categories:[{id:'CAT-QA',name:'ทดสอบ'}],settings:{organization:'แขวงทางหลวงปัตตานี · ข้อมูลทดสอบ',title:'รายงานทดสอบ'},reports:[],audit:[],importHistory:[]});

@@ -2,7 +2,7 @@ import { createPGliteSupabaseFixture, installPGliteSupabaseFixture } from './pgl
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {p301Record} from '../app.js';
-const db=createPGliteSupabaseFixture();
+const db=await createPGliteSupabaseFixture();
 try{
  await installPGliteSupabaseFixture(db);
  await db.exec(await fs.readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8'));

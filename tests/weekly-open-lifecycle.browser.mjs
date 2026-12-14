@@ -15,7 +15,7 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
  const {default:http}=await import('node:http'),auditMime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'},server=http.createServer(async(req,res)=>{try{let name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name.startsWith('/pn-weekly/'))name=name.slice('/pn-weekly'.length);name=name.replace(/^\/+/,'');const allowed=['index.html','404.html',...bundleAssets,'THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];const target=(!name||!path.extname(name))?'index.html':name;if(!allowed.includes(target)){res.writeHead(404);return res.end();}res.setHeader('Content-Type',auditMime[path.extname(target)]||'application/octet-stream');res.end(await fs.readFile(path.join(root,target)));}catch{res.writeHead(500);res.end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({headless:true,...chromiumLaunchOptions(chromium)}),results=[];
  try{for(const width of(process.env.PN_QA_WIDTHS||'1500,375').split(',').map(Number)){
- const db=createPGliteSupabaseFixture();
+ const db=await createPGliteSupabaseFixture();
  try{
  await installPGliteSupabaseFixture(db);
  await db.exec(schema);

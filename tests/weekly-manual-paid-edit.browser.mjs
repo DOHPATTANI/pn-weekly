@@ -43,7 +43,7 @@ const schema=await readFile('supabase/schema.sql','utf8');
 try{
  for(const [locked,width,gate,oldDrafts] of [[false,375,false,false],[false,375,true,false],[true,1440,true,false],[false,375,false,true]]){
   enableFixtureReceipt=gate;
-  const db=createPGliteSupabaseFixture();
+  const db=await createPGliteSupabaseFixture();
   try{
    await installPGliteSupabaseFixture(db);
    await db.exec(schema);
