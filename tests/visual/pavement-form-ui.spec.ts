@@ -106,6 +106,7 @@ test('right-of-way edit groups fields, preserves kilometre values and previews w
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[road],sections:[control],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
+  if(rpc==='pn2_highway_pavement_distance_v1')return req.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{kind:req.request().postDataJSON().requested_kind,section_id:null,segments:req.request().postDataJSON().requested_kind==='row'?[row]:[]}});
   if(rpc?.startsWith('pn2_highway_'))writes.push(rpc);
   return req.abort();
@@ -169,7 +170,8 @@ for(const mode of ['light','dark'])test('pavement add has no exposed seam above 
   if(['pn2_load_screen','pn2_load_scope','pn2_load_report_detail'].includes(rpc))return route.fulfill({json:workspace});
   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
   if(rpc==='pn2_highway_list_registry')return route.fulfill({json:{routes:[road],sections:[control],audit:[]}});
-  if(rpc==='pn2_highway_list_segments')return route.fulfill({json:{segments:[]}});
+  if(rpc==='pn2_highway_pavement_distance_v1')return route.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
+  if(rpc==='pn2_highway_list_segments')return route.fulfill({json:{kind:request.postDataJSON().requested_kind,section_id:null,segments:[]}});
   if(rpc==='pn2_highway_list_import_batch')return route.fulfill({json:{batch:null,rows:[]}});
   if(!['GET','HEAD','OPTIONS'].includes(request.method()))writes.push(rpc);
   return route.abort();
