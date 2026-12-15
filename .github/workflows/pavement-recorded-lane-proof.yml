@@ -1,0 +1,42 @@
+name: Shared count-first pavement tables and one-sided saves
+on:
+  push:
+    branches: [test/pn-pavement-count-first-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        theme: [light, dark]
+    env:
+      PN_ROW_DETAIL_ENGINE: ${{ matrix.engine }}
+      PN_ASSET_TEST_THEME: ${{ matrix.theme }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: node tools.mjs source && node tools.mjs verify-source && node tools.mjs build && git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code
+      - name: Desktop and mobile layouts, including zero-sided and undocumented lane examples
+        run: |
+          for width in 1363 1440 390; do
+            profile=desktop-reference
+            if [ "$width" = 390 ]; then profile=mobile-390; fi
+            PN_ASSET_TEST_WIDTH="$width" PLAYWRIGHT_HTML_REPORT="lane-proof/${width}" npx --no-install playwright test -c playwright.pavement-recorded-proof.config.ts tests/visual/asset-pavement-ledger-parity.spec.ts --project="$profile" --reporter=html --retries=0
+          done
+      - name: Synthetic Add and Edit with explicit zero on either side and zero-zero rejected
+        run: npx --no-install playwright test -c playwright.pavement-recorded-proof.config.ts tests/visual/asset-pavement-diagram.spec.ts tests/visual/pavement-form-v2.spec.ts --grep 'Asset diagram reads|one-sided pavement|pavement browse keeps|pavement detail and editor agree' --retries=0
+      - name: Separate CSV exact-preview one-sided regression
+        run: npx --no-install playwright test -c playwright.pavement-recorded-proof.config.ts tests/visual/pavement-csv-review.spec.ts --project=desktop-reference --grep 'pavement CSV long' --retries=0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lane-proof-${{ matrix.engine }}-${{ matrix.theme }}
+          path: lane-proof/
