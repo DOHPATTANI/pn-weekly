@@ -21,6 +21,7 @@ for(const mode of ['light','dark'])test('ROW cards share the record actions and 
   if(!url.hostname.endsWith('.supabase.co'))return req.abort();
   const rpc=url.pathname.split('/').at(-1)!;
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
+  if(rpc==='pn2_highway_pavement_distance_v1')return req.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[road],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
   if(rpc==='pn2_highway_list_segments'&&req.request().postDataJSON().requested_kind==='row')return req.fulfill({json:{kind:'row',section_id:null,segments:[row]}});

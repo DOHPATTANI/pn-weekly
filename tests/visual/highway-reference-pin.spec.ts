@@ -129,6 +129,7 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
   if(!url.hostname.endsWith('.supabase.co'))return request.abort();
   const rpc=url.pathname.split('/').at(-1);
   if(rpc==='pn2_load_screen')return request.fulfill({json:workspace});
+  if(rpc==='pn2_highway_pavement_distance_v1')return request.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route,otherRoute],sections:[section,otherSection],audit:[]}});
   if(rpc==='pn2_highway_list_segments')return request.fulfill({json:{kind:request.request().postDataJSON()?.requested_kind,section_id:null,segments:request.request().postDataJSON()?.requested_kind==='pavement'?pavement:[]}});
   if(rpc==='pn2_highway_list_import_batch')return request.fulfill({json:{batch:null,rows:[]}});
@@ -402,6 +403,7 @@ test('account maps reuse registry centreline without per-row geography and keep 
   if(!url.hostname.endsWith('.supabase.co'))return request.abort();
   const name=url.pathname.split('/').at(-1);
   if(name==='pn2_load_screen')return request.fulfill({json:workspace});
+  if(name==='pn2_highway_pavement_distance_v1')return request.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(name==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[focus],audit:[]}});
   if(name==='pn2_highway_list_segments')return request.fulfill({json:{kind:request.request().postDataJSON()?.requested_kind,section_id:null,segments:request.request().postDataJSON()?.requested_kind==='pavement'?pav:roadRows}});
   if(name==='pn2_highway_list_import_batch')return request.fulfill({json:{batch:null,rows:[]}});
@@ -460,6 +462,7 @@ test('registry map colors and midpoint labels follow the current tab and zoom', 
   if(url.hostname==='api.longdo.com'&&url.pathname.startsWith('/map3/'))return request.fulfill({contentType:'text/javascript',body:mockLongdo});
   const rpc=url.pathname.split('/').at(-1);
   if(rpc==='pn2_load_screen')return request.fulfill({json:workspace});
+  if(rpc==='pn2_highway_pavement_distance_v1')return request.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[section,next],audit:[]}});
   if(rpc==='pn2_highway_list_segments')return request.fulfill({json:{kind:request.request().postDataJSON()?.requested_kind,section_id:null,segments:request.request().postDataJSON()?.requested_kind==='pavement'?[...pavement,{...pavement[0],id:'pav-same'},{...pavement[0],id:'pav-unknown',subdistrict_name:''}]:[]}});
   return request.abort();
@@ -514,6 +517,7 @@ test('four highway maps keep the edge toggle and map utilities', async ({page}, 
   if(url.hostname==='api.longdo.com'&&url.pathname.startsWith('/map3/'))return request.fulfill({contentType:'text/javascript',body:mockLongdo});
   const rpc=url.pathname.split('/').at(-1);
   if(rpc==='pn2_load_screen')return request.fulfill({json:workspace});
+  if(rpc==='pn2_highway_pavement_distance_v1')return request.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_segments')return request.fulfill({json:{kind:request.request().postDataJSON()?.requested_kind,section_id:null,segments:request.request().postDataJSON()?.requested_kind==='pavement'?pavement:[]}});
   return request.abort();
@@ -572,6 +576,7 @@ for(const mode of ['light','dark'])for(const width of [320,390,1440]){
    if(url.hostname.endsWith('.supabase.co')){
     if(['pn2_load_screen','pn2_load_scope','pn2_load_report_detail'].includes(rpc))return routeRequest.fulfill({json:workspace});
     if(rpc==='pn2_load_branding')return routeRequest.fulfill({json:{}});
+    if(rpc==='pn2_highway_pavement_distance_v1')return routeRequest.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
     if(rpc==='pn2_highway_list_registry')return routeRequest.fulfill({json:{routes:[route,otherRoute],sections:[section,otherSection],audit:[]}});
     if(rpc==='pn2_highway_list_segments')return routeRequest.fulfill({json:{segments:[]}});
     if(rpc==='pn2_highway_list_import_batch')return routeRequest.fulfill({json:{batch:null,rows:[]}});
