@@ -82,6 +82,27 @@ for (const [name, engine, viewport] of [
   await matches.first().waitFor({timeout:15000});
   assert((await matches.first().innerText()).includes('โคกโพธิ์'));
   assert.equal(await page.locator('#ah-pavement-table').getByRole('button',{name:/ดูรายละเอียด/}).count(),0);
+  const expectedLedger=[
+   ['69+759','77+300','2 (1/1)','โคกโพธิ์','โคกโพธิ์'],
+   ['77+300','77+811','8 (4/4)','โคกโพธิ์','โคกโพธิ์'],
+   ['77+811','78+700','8 (4/4)','โคกโพธิ์','โคกโพธิ์'],
+   ['78+700','79+610','2 (1/1)','มะกรูด','โคกโพธิ์'],
+   ['79+610','81+870','4 (2/2)','มะกรูด','โคกโพธิ์'],
+   ['81+870','83+605','2 (1/1)','มะกรูด','โคกโพธิ์'],
+   ['83+605','87+600','4 (2/2)','นาเกตุ','โคกโพธิ์'],
+   ['87+600','88+280','4 (2/2)','บ่อทอง','หนองจิก'],
+   ['88+280','89+919','4 (2/2)','บ่อทอง','หนองจิก'],
+   ['89+919','90+000','4 (2/2)','บางเขา','หนองจิก']
+  ];
+  const shown=await page.locator('#ah-pavement-table tbody tr').evaluateAll(rows=>rows.map(row=>[...row.cells].map(c=>c.textContent.trim())));
+  assert.equal(shown.length,expectedLedger.length);
+  expectedLedger.forEach(([start,end,lanes,tambon,amphoe],i)=>{
+   assert.equal(shown[i][0],start+' – '+end,'ช่วง กม. แถว '+(i+1));
+   assert.equal(shown[i][2],lanes,'จำนวนช่องแถว '+(i+1));
+   assert.equal(shown[i][6],tambon+' / '+amphoe+' / ปัตตานี','พื้นที่แถว '+(i+1));
+   assert.equal(shown[i][7],'บัญชีผิวทาง');
+  });
+  console.log('0042/0201: all 10 ranges, lane totals/directions and administrative areas match the read-only canonical sample.');
   const version=await page.locator('script[src*="app.js?v="]').getAttribute('src');
   assert.deepEqual(blocked,[]);
   console.log(JSON.stringify({expected,browser:name,version,metrics,kpi,assetRows:await page.locator('#ah-pavement-table tbody tr').count()}));
