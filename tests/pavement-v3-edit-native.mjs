@@ -99,3 +99,46 @@ try{
  writer.child.kill();
  waiter?.child.kill();
 }
+
+const [beforeReverseMain,beforeReverse]=await snapshot();
+const reverse={...staged,updated_at:beforeReverse.updated_at,mission:'csv wins first',note:''};
+await stage('reverse',reverse);
+await stage('reverse-stale-preview',{...reverse,mission:'stale csv'});
+const winner=session();let formWaiter;
+try{
+ winner.child.stdin.write("set application_name='pn_pav_csv_first'; begin; "+confirm('reverse')+"\n");
+ const winnerPid=await poll(async()=>Number(await scalar("select s.pid from pg_stat_activity s join pg_locks l on l.pid=s.pid where application_name='pn_pav_csv_first' and s.state='idle in transaction' and l.locktype='advisory' and l.granted;")),'CSV never reached the locked transaction barrier');
+ formWaiter=session();
+ formWaiter.child.stdin.end("set application_name='pn_pav_form_wait'; set statement_timeout='18s';\n\\set VERBOSITY verbose\n"+call({...reverse,note:'stale form',mission:null})+'\n');
+ const formPid=await poll(async()=>Number(await scalar("select pid from pg_stat_activity where application_name='pn_pav_form_wait' and wait_event_type='Lock' and wait_event='advisory' and "+winnerPid+"=any(pg_blocking_pids(pid));")),'form never actually waited behind CSV');
+ assert.notEqual(winnerPid,formPid);
+ assert.deepEqual(await snapshot(),[beforeReverseMain,beforeReverse]);
+ assert.equal(await receipt('reverse'),'null');
+ winner.child.stdin.end('commit;\n');
+ const [first,second]=await Promise.all([winner.done,formWaiter.done]);
+ assert.equal(first.code,0,first.stderr);
+ assert.notEqual(second.code,0);
+ assert.match(second.stderr,/40001.*stale or wrong-type target/);
+ assert.equal(await receipt('reverse'),'["parallel-id"]');
+ assert.deepEqual(JSON.parse(await scalar(confirm('reverse'))),[beforeReverse.id]);
+ const [committedMain,committedParallel]=await snapshot();
+ assert.deepEqual(committedMain,main);
+ assert.equal(committedParallel.id,beforeReverse.id);
+ assert.equal(committedParallel.details.mission,'csv wins first');
+ assert.equal(committedParallel.details.note,beforeReverse.details.note);
+ await assert.rejects(scalar(confirm('reverse-stale-preview')),/stale review/);
+ assert.equal(await receipt('reverse-stale-preview'),'null');
+ assert.deepEqual(await snapshot(),[main,committedParallel]);
+ await scalar(call({...reverse,updated_at:committedParallel.updated_at,note:'fresh form',mission:''}));
+ const [finalMain,finalParallel]=await snapshot();
+ assert.deepEqual(finalMain,main);
+ assert.equal(finalParallel.id,beforeReverse.id);
+ assert.equal(finalParallel.road_type_key,'parallel');
+ assert.equal(finalParallel.lane,'all');
+ assert.equal(finalParallel.details.mission,'csv wins first');
+ assert.equal(finalParallel.details.note,'fresh form');
+ console.log('PASS reverse: CSV PID '+winnerPid+' blocked form PID '+formPid+'; stale form and stale CSV rejected; fresh form retained winning CSV value, same ID and intact main.');
+}finally{
+ winner.child.kill();
+ formWaiter?.child.kill();
+}
