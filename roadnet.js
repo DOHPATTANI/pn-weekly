@@ -3301,9 +3301,11 @@ function _hwSelNumOrNull(val) {
 function _hwSelLedgerSegment(seg, idx, prefix, sectionById, registrySlice, rules) {
  const sectionId = String(seg.sectionId ?? seg.section_id ?? '');
  const sec = sectionById.get(sectionId) || null;
- const routeCode = rules.normalizeHighwayCodeInput(seg.routeCode ?? seg.route_code) || sec?.routeCode || '';
- const sectionCode = rules.normalizeHighwayCodeInput(seg.sectionCode ?? seg.section_code) || sec?.sectionCode || '';
- const sectionName = rules.normalizeHighwayCodeInput(seg.sectionName ?? seg.section_name) || sec?.sectionName || '';
+ // Pavement receipts can carry historical labels; current registry fields are authoritative when the ID matches.
+ const current = prefix === 'PAV' ? sec : null;
+ const routeCode = current?.routeCode || rules.normalizeHighwayCodeInput(seg.routeCode ?? seg.route_code) || sec?.routeCode || '';
+ const sectionCode = current?.sectionCode || rules.normalizeHighwayCodeInput(seg.sectionCode ?? seg.section_code) || sec?.sectionCode || '';
+ const sectionName = current?.sectionName ?? (rules.normalizeHighwayCodeInput(seg.sectionName ?? seg.section_name) || sec?.sectionName || '');
  const kmStartM = rules.parseKmMetresStrict(seg.kmStartM ?? seg.km_start_m);
  const kmEndM = rules.parseKmMetresStrict(seg.kmEndM ?? seg.km_end_m);
  const lengthM = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM ? kmEndM - kmStartM : (Number(seg.length_m ?? seg.lengthM) || 0);
@@ -3913,36 +3915,38 @@ export function selectSyncedRoadCatalogRows(registryData = {}) {
 
 // The register and Asset History share these four cells; actions belong to the register only.
 export const pavementTablePresentation = Object.freeze({
+ laneLabel(lane, withSide=true) {
+  const key=/^([LR])([1-9]\d*)$/.exec(lane);
+  return (key&&withSide?(key[1]==='L'?'ซ้ายทาง ':'ขวาทาง '):'')+'ช่อง '+(key?key[2]:lane);
+ },
  headings: Object.freeze(['สายทาง / ตอนควบคุม','ช่วง กม.','ชนิดผิวทาง / ช่องจราจร','พื้นที่']),
  cells(seg, esc, showRecordedDetails=false) {
   const admin=highwayPavementAdmin(seg);
   const area=[admin.tambon && 'ต.' + admin.tambon,admin.amphoe && 'อ.' + admin.amphoe,admin.province && 'จ.' + admin.province].filter(Boolean).join(' · ');
-  const split=[seg.lanesLeft != null && `ซ้าย ${seg.lanesLeft}`,seg.lanesRight != null && `ขวา ${seg.lanesRight}`].filter(Boolean).join(' / ');
-  const derived=showRecordedDetails && seg.lanesLeft != null && seg.lanesRight != null ? seg.lanesLeft+seg.lanesRight : null;
-  const total=seg.lanesTotal ?? derived;
-  const laneInfo=total != null ? `${total} ช่อง${split ? ` · ${split}` : ''}` : (split || (showRecordedDetails ? 'ไม่ระบุจำนวนช่อง' : seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง'));
-  const roadInfo=[...new Set([seg.roadType,seg.roadForm].filter(Boolean))].join(' · ');
+  const {lanesLeft,lanesRight}=seg;
+  const total=seg.lanesTotal ?? (lanesLeft!=null && lanesRight!=null ? lanesLeft+lanesRight : null);
+  const laneInfo=[total!=null ? total+' ช่องจราจร' : 'ไม่ระบุจำนวนช่อง',lanesLeft!=null && 'ซ้าย '+lanesLeft,lanesRight!=null && 'ขวา '+lanesRight,
+   ...new Set([seg.roadType,seg.roadForm].filter(Boolean))].filter(Boolean).join(' · ');
   const laneDetails=seg.laneDetails??seg.lane_details;
   const lanes=Array.isArray(laneDetails)?laneDetails:[];
-  const surfaces=[...new Set(lanes.map(lane=>lane?.surface_type??lane?.surfaceType).filter(Boolean))];
-  const aggregate=seg.surfaceType && seg.surfaceType!=='ไม่ระบุ' ? seg.surfaceType : '';
-  if(showRecordedDetails && !surfaces.length && aggregate)surfaces.push(aggregate);
-  let recorded='';
-  if(showRecordedDetails){
-   const sides={L:[],R:[],other:[]};
+  const laneGroups=[['L','ซ้ายทาง',lanesLeft],['R','ขวาทาง',lanesRight]].map(([side,label,count])=>{
+   if(count===0)return '';
+   const entries=new Map(), laneCode=new RegExp('^'+side+'[1-9][0-9]*$');
    for(const item of lanes){
-    const surface=item?.surface_type??item?.surfaceType,lane=item?.lane;
-    if(typeof lane==='string'&&lane&&surface)(sides[lane[0]]||sides.other).push(lane+':'+surface);
+    const value=item?.surface_type??item?.surfaceType;
+    if(laneCode.test(item?.lane)&&value)entries.set(item.lane,[...new Set([...(entries.get(item.lane)??[]),value])]);
    }
-   const perLane=Object.values(sides).filter(group=>group.length).map(group=>group.join(' ')).join(' / ');
-   const width=seg.widthM==null?'':`ผิวทาง ${{both:'รวม ',left:'ซ้าย ',right:'ขวา '}[seg.side]||''}${seg.widthM} ม.`;
-   const median=[seg.medianType,seg.medianWidthM==null?'':`${seg.medianWidthM} ม.`].filter(Boolean).join(' · ');
-   const extras=[width,median,aggregate&&!surfaces.includes(aggregate)?`ผิวรวม ${aggregate}`:''].filter(Boolean).join(' · ');
-   recorded=[perLane,extras].filter(Boolean).map(line=>`<div class="sub">${esc(line)}</div>`).join('');
-  }
+   const recorded=[...entries].filter(([,values])=>values.length===1).sort(([a],[b])=>+a.slice(1)-+b.slice(1));
+   return recorded.length ? `<div class="hw-pav-lanes"><span class="hw-pav-lane-side">${label}</span><ul aria-label="${label}">${recorded.map(([key,[surface]])=>
+    `<li class="hw-pav-lane-chip" aria-label="${pavementTablePresentation.laneLabel(key)} (${key}): ${esc(surface)}"><span>${key}</span><strong>${esc(surface)}</strong></li>`
+   ).join('')}</ul></div>` : '';
+  }).join('');
+  const width=seg.widthM==null?'':`ผิวทาง ${{both:'รวม ',left:'ซ้าย ',right:'ขวา '}[seg.side]||''}${seg.widthM} ม.`;
+  const median=[seg.medianType,seg.medianWidthM==null?'':`${seg.medianWidthM} ม.`].filter(Boolean).join(' · ');
+  const extras=showRecordedDetails?[width,median].filter(Boolean).join(' · '):'';
   return `<td class="hw-pav-route"><div class="hw-pav-heading"><strong>ทล. ${esc(seg.routeCode)} · ${esc(seg.sectionCode)}</strong></div><div class="sub">${esc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
    <td class="tabular-nums hw-pav-chain"><strong>${esc(seg.kmStartLabel)} – ${esc(seg.kmEndLabel)}</strong><div class="sub">ระยะทาง ${esc(seg.lengthKm.toFixed(3))} กม.</div></td>
-   <td class="hw-pav-surface">${surfaces.map(surface=>`<span class="hw-surface-pill is-${/^ac\.?$/i.test(surface)?'ac':/^conc\.?$/i.test(surface)?'conc':'other'}">${esc(surface)}</span>`).join(' ')}<div class="sub">${esc(laneInfo)}${roadInfo ? ` · ${esc(roadInfo)}` : ''}${showRecordedDetails&&['left','right'].includes(seg.side) ? ` · ${esc(seg.sideLabel)}` : ''}</div>${recorded}</td>
+   <td class="hw-pav-surface"><strong class="hw-pav-lane-count">จำนวนช่องจราจร</strong><div class="sub hw-pav-lane-summary">${esc(laneInfo)}</div>${laneGroups}${extras ? `<div class="sub">${esc(extras)}</div>` : ''}</td>
    <td class="hw-pav-location">${esc(area || '–')}</td>`;
  }
 });

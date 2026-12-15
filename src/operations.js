@@ -1085,7 +1085,7 @@ const {
  get cloud(){return cloud;},
  get cloudMode(){return cloudMode;},
  get confirmAction(){return confirmAction;},
- get createPnPavementDialogs(){return createPnPavementDialogs;},
+ get createPnPavementDialogs(){return deps=>createPnPavementDialogs({...deps,pavementTablePresentation});},
  get datasetExportStem(){return datasetExportStem;},
  get destroyHighwayMap(){return destroyHighwayMap;},
  get download(){return download;},
