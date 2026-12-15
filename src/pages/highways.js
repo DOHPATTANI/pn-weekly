@@ -357,6 +357,7 @@ export const createHighwayPage = getBindings => ctx => {
  const pagedSections = sections.slice((sectionsPage - 1) * pageSize, sectionsPage * pageSize);
 
  const pavSegments = pavVm.filteredSegments || [];
+ const pavementMapIds = new Set(pavVm.mapFeatures.map(seg=>seg.id));
  const pavPages = Math.max(1, Math.ceil(pavSegments.length / pageSize));
  const pavementPage = Math.max(1, Math.min(Number(hs.pavementPage) || 1, pavPages));
  hs.pavementPage = pavementPage;
@@ -833,7 +834,9 @@ export const createHighwayPage = getBindings => ctx => {
   const mapCollapsed=hs.pavementMapCollapsed === true;
   const pf = hs.pavementFilters || {};
   const mobilePane = hs.mobilePane === 'map' ? 'map' : 'table';
-  const pavGeomCount = (pavVm.mapFeatures || []).length;
+  const pavGeomCount = pavVm.mapFeatures.length;
+  const mapSurfaceCounts = {ac:0,conc:0,dst:0,other:0};
+  for(const seg of pavVm.mapFeatures)mapSurfaceCounts[seg.surfaceTone]++;
   const selSeg = pavVm.selectedSegment;
 
   const filterBar = `
@@ -917,7 +920,8 @@ export const createHighwayPage = getBindings => ctx => {
         const admin=highwayPavementAdmin(seg);
         const area=[admin.tambon && 'ต.' + admin.tambon,admin.amphoe && 'อ.' + admin.amphoe,admin.province && 'จ.' + admin.province].filter(Boolean).join(' · ');
         const canEditRow=!isSynthetic && !seg.isReadOnlySample;
-        const displayColor=seg.hasGeometry ? segmentColors.get(String(seg.id)) : null;
+        const canMap=pavementMapIds.has(seg.id);
+        const displayColor=canMap ? segmentColors.get(String(seg.id)) : null;
         const colorAttr=displayColor ? ` data-hw-pavement-swatch="${hwEsc(seg.id)}" style="--hw-route-color:${hwEsc(displayColor)}"` : '';
         const split=[seg.lanesLeft != null && `ซ้าย ${seg.lanesLeft}`,seg.lanesRight != null && `ขวา ${seg.lanesRight}`].filter(Boolean).join(' / ');
         const laneInfo = seg.lanesTotal != null ? `${seg.lanesTotal} ช่อง${split ? ` · ${split}` : ''}` : (split || (seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง'));
@@ -930,7 +934,7 @@ export const createHighwayPage = getBindings => ctx => {
          <td class="hw-pav-surface">${surfaces.map(surface=>`<span class="hw-surface-pill is-${/^ac\.?$/i.test(surface)?'ac':/^conc\.?$/i.test(surface)?'conc':'other'}">${hwEsc(surface)}</span>`).join(' ')}<div class="sub">${hwEsc(laneInfo)}${roadInfo ? ` · ${hwEsc(roadInfo)}` : ''}</div></td>
          <td class="hw-pav-location">${hwEsc(area || '–')}</td>
          <td class="hw-pav-commands"><div class="row-actions hw-pav-actions">
-          ${renderIconAction('map','data-hw-map-pavement',seg.id)}
+          ${canMap ? renderIconAction('map','data-hw-map-pavement',seg.id) : ''}
           ${renderIconAction('detail','data-hw-detail-pavement',seg.id)}
           ${canEditRow ? renderIconAction('edit','data-hw-edit-pavement',seg.id) : ''}
           ${canEditRow&&PN_PAVEMENT_FORM_ENABLED ? renderIconAction('delete','data-hw-remove-pavement',seg.id) : ''}
@@ -955,17 +959,17 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-pane-head">
      <div>
       <h2>แผนที่ชั้นข้อมูลผิวทาง (Pavement Layer)</h2>
-      <p class="sub">เลือกแถวเพื่อดูตำแหน่งบนแผนที่</p>
+      <p class="sub">เลือกแถวทางหลักเพื่อดูตำแหน่งบนแผนที่</p>
      </div>
      <div class="actions">
       <button type="button" class="btn hw-btn-sm" data-hw-action="focus-pavement-map" ${pavVm.mapFeatures.some(s=>s.id===selSeg?.id) ? '' : 'disabled'}>ซูมช่วงที่เลือก</button>
      </div>
     </div>
     <div class="hw-map-legend" aria-label="คำอธิบายสีประเภทผิวทาง">
-     <span class="hw-legend-chip"><i class="hw-swatch is-ac"></i>AC. / แอสฟัลต์ (${pavVm.surfaceCounts?.ac || 0})</span>
-     <span class="hw-legend-chip"><i class="hw-swatch is-conc"></i>Conc. / คอนกรีต (${pavVm.surfaceCounts?.conc || 0})</span>
-     <span class="hw-legend-chip"><i class="hw-swatch is-dst"></i>DST. / ราดยางผิวทาง (${pavVm.surfaceCounts?.dst || 0})</span>
-     <span class="hw-legend-chip"><i class="hw-swatch is-other"></i>อื่นๆ (${pavVm.surfaceCounts?.other || 0})</span>
+     <span class="hw-legend-chip"><i class="hw-swatch is-ac"></i>AC. / แอสฟัลต์ (${mapSurfaceCounts.ac})</span>
+     <span class="hw-legend-chip"><i class="hw-swatch is-conc"></i>Conc. / คอนกรีต (${mapSurfaceCounts.conc})</span>
+     <span class="hw-legend-chip"><i class="hw-swatch is-dst"></i>DST. / ราดยางผิวทาง (${mapSurfaceCounts.dst})</span>
+     <span class="hw-legend-chip"><i class="hw-swatch is-other"></i>อื่นๆ (${mapSurfaceCounts.other})</span>
     </div>
     <div class="hw-map-stage">
      ${hwMapUtilities(miniIcon)}

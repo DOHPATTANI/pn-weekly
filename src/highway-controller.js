@@ -1250,15 +1250,16 @@ function focusHighwayPhase2FeatureOnMap(tabKind,featureId,switchMobile=false){
  const isPav=tabKind==='pavement';
  if(isPav)highwayState.selectedPavementId=featureId;
  else highwayState.selectedRowId=featureId;
- if(switchMobile)highwayState.mobilePane='map';
  const vm=isPav?hwPavementViewModel():hwRowViewModel();
  const item=vm.filteredSegments.find(s=>s.id===featureId)||vm.selectedSegment;
+ const mapItem=isPav?vm.mapFeatures.find(s=>s.id===item?.id):item;
+ if(switchMobile&&(!isPav||mapItem))highwayState.mobilePane='map';
  if(highwayState.tab!==tabKind){
   highwayState.tab=tabKind;
   (0, host.render)();
   return;
  }
- if(switchMobile){
+ if(switchMobile&&(!isPav||mapItem)){
   const split=(0, host.$)('#app .hw-split-layout');
   split?.classList.toggle('is-mobile-map',true);
   split?.classList.toggle('is-mobile-table',false);
@@ -1278,14 +1279,13 @@ function focusHighwayPhase2FeatureOnMap(tabKind,featureId,switchMobile=false){
  const sub=(0, host.$)('#app .hw-map-pane .hw-pane-head .sub');
  if(sub&&item){
   sub.textContent=isPav
-   ?`ทล. ${item.routeCode} ตอน ${item.sectionCode} · ${item.surfaceType} (${item.kmStartLabel} – ${item.kmEndLabel})`
+   ?(mapItem?`ทล. ${item.routeCode} ตอน ${item.sectionCode} · ${item.surfaceType} (${item.kmStartLabel} – ${item.kmEndLabel})`:'รายการนี้แสดงเฉพาะในตารางบัญชีผิวทาง')
    :`ทล. ${item.routeCode} ตอน ${item.sectionCode} · ${item.sideLabel} (ซ้าย ${item.rowWidthLeftM??'–'} / ขวา ${item.rowWidthRightM??'–'} ม.)`;
  }
  const focusBtn=(0, host.$)('#app .hw-map-pane [data-hw-action^="focus-"]');
- const mapItem=isPav?vm.mapFeatures.find(s=>s.id===item?.id):item;
  if(focusBtn)focusBtn.disabled=!mapItem?.hasGeometry;
  if(highwayMapHandle){
-  (0, host.updateHighwayMap)(highwayMapHandle,{layerMode:tabKind,features:vm.mapFeatures,selectedSectionId:featureId});
+  (0, host.updateHighwayMap)(highwayMapHandle,{layerMode:tabKind,features:vm.mapFeatures,selectedSectionId:isPav?mapItem?.id??null:featureId});
   if(item){
    const zoomed=mapItem&&(0, host.zoomToHighwaySection)(highwayMapHandle,mapItem);
    if(!item.hasGeometry||!zoomed){

@@ -22,8 +22,8 @@ const section = {id:'qa-sec',route_id:route.id,section_code:'0201',section_name:
 const otherRoute = {id:'qa-road-other',route_code:'0043',official_name:'อีกสายทดสอบ',province_name:'ปัตตานี'};
 const otherSection = {...section,id:'qa-sec-other',route_id:otherRoute.id,section_code:'0301',section_name:'อีกตอน'};
 const pavement = [
- {id:'pav-first', subdistrict_name:'บางเขา', district_name:'หนองจิก', province_name:'ปัตตานี', section_id:section.id, km_start_m:10000, km_end_m:11000, surface_type:'AC', survey_year:2569, geometry:section.reference_geom},
- {id:'pav-second', subdistrict_name:'บ่อทอง', district_name:'หนองจิก', province_name:'ปัตตานี', section_id:section.id, km_start_m:11000, km_end_m:12000, surface_type:'AC', survey_year:2569, geometry:section.reference_geom},
+ {id:'pav-first', subdistrict_name:'บางเขา', district_name:'หนองจิก', province_name:'ปัตตานี', section_id:section.id, km_start_m:10000, km_end_m:11000, surface_type:'AC', road_type:'ทางหลัก', survey_year:2569, geometry:section.reference_geom},
+ {id:'pav-second', subdistrict_name:'บ่อทอง', district_name:'หนองจิก', province_name:'ปัตตานี', section_id:section.id, km_start_m:11000, km_end_m:12000, surface_type:'AC', road_type:'ทางหลัก', survey_year:2569, geometry:section.reference_geom},
 ];
 const mockLongdo = `
  class Overlay {constructor(points, options){this.points=points;this.options=options;}location(){return this.points;}}
@@ -385,6 +385,13 @@ test('account maps reuse registry centreline without per-row geography and keep 
   {id:'row-right',section_id:focus.id,km_start_m:10110,km_end_m:10220,side:'right',row_width_right_m:20}
  ];
  const pav=pavement.map((x,i)=>({...x,km_start_m:10000+i*110,km_end_m:10110+i*110,geometry:null}));
+ pav.push(
+  {...pav[0],id:'pav-parallel-same-km',road_type:'ทางขนาน',surface_type:'Conc.'},
+  {...pav[0],id:'pav-unknown',road_type:'',surface_type:'DST.'},
+  {...pav[0],id:'pav-uturn',road_form:'U-turn',surface_type:'Conc.'},
+  {...pav[0],id:'pav-no-line',km_start_m:10220,km_end_m:10330}
+ );
+
  const unexpected=[];
  await page.route('**/*',async request=>{
   const url=new URL(request.request().url());
@@ -407,8 +414,23 @@ test('account maps reuse registry centreline without per-row geography and keep 
  await expect(p.getByText(/แนวทะเบียน · ช่วง กม. โดยประมาณ/)).toHaveCount(0);
  const color=await p.evaluate(el=>el.style.getPropertyValue('--hw-route-color'));
  await page.locator('[data-highway-table-manage]').click();
+ const notMapped=['pav-parallel-same-km','pav-unknown','pav-uturn','pav-no-line'];
+ for(const id of notMapped){
+  const row=page.locator(`[data-hw-select-pavement="${id}"]`);
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('button',{name:'ดูบนแผนที่',exact:true})).toHaveCount(0);
+  await expect(page.locator(`[data-qa-pavement-stroke="${id}"]`)).toHaveCount(0);
+ }
+ const parallel=page.locator('[data-hw-select-pavement="pav-parallel-same-km"]');
+ await expect(parallel).toContainText('ทางขนาน');
+ await expect(parallel).toContainText('10+000');
+ await parallel.locator('td').first().click();
+ await expect(parallel).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#hw-pavement-map-pane [data-hw-action="focus-pavement-map"]')).toBeDisabled();
  await p.getByRole('button',{name:'ดูบนแผนที่',exact:true}).click();
  await expect(page.locator('[data-qa-pavement-stroke="pav-first"]')).toHaveAttribute('stroke',color);
+ await expect(page.locator('[data-qa-pavement-stroke="pav-second"]')).toHaveCount(1);
+ for(const id of notMapped)await expect(page.locator(`[data-qa-pavement-stroke="${id}"]`)).toHaveCount(0);
 
  await page.locator('[data-hw-tab="row"]').click();
  const switchTable=page.locator('[data-hw-mobile-pane="table"]');
