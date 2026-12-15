@@ -61,7 +61,10 @@ for (const theme of ['light','dark']) {
   const nav=page.locator('button[data-view="highways"]');
   await expect(nav).toBeAttached();
   await expect.poll(()=>nav.evaluate(button=>typeof button.onclick)).toBe('function');
-  if(!await nav.isVisible())await page.locator('#mobile-menu').click();
+  if(await nav.evaluate(button=>Boolean(button.closest('[inert]')))){
+   await page.locator('#mobile-menu').click();
+   await expect(page.locator('#app-sidebar')).not.toHaveAttribute('inert');
+  }
   await nav.click();
   await expect(page).toHaveURL(site+root+'highways');
   await expect(page.locator('html')).toHaveAttribute('data-ui-mode',theme);
