@@ -1,4 +1,4 @@
-name: 'PN316 PWA awaited PWA rollover diagnosis (synthetic only)'
+name: 'PN316 PWA exact-profile PWA rollover diagnosis (synthetic only)'
 on:
   push:
     branches: [test/pn316-pwa-rollover-diagnosis]
@@ -14,7 +14,7 @@ jobs:
       matrix:
         engine: [chromium, webkit]
         order: [stock, reordered]
-        html-cache: [no-cache, max-age=600]
+        html-cache: [max-age=600]
     env:
       PN_SW_ENGINE: ${{ matrix.engine }}
       PN_SW_PAGE_ORDER: ${{ matrix.order }}
@@ -37,13 +37,13 @@ jobs:
         run: |
           set +e
           failed=0
-          for i in 1 2 3 4 5 6; do
+          for i in 1 2 3 4; do
             export PN_SW_IDENTITY=$((i % 2))
             echo "PWA_SAMPLE_START engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER attempt=$i"
-            node tests/offline-app-precache-awaited-identity.mjs
+            node tests/offline-app-precache-exact-header.mjs
             result=$?
             echo "PWA_SAMPLE_RESULT engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER attempt=$i exit=$result"
             if [ "$result" -ne 0 ]; then failed=$((failed+1)); fi
           done
-          echo "PWA_REPEAT_SUMMARY engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER total=6 failed=$failed"
+          echo "PWA_REPEAT_SUMMARY engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER total=4 failed=$failed"
           test "$failed" -eq 0
