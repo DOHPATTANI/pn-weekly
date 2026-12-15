@@ -1,0 +1,25 @@
+name: Highway form groups proof
+on:
+  push:
+    branches: [test/pn-highway-form-groups]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      PN_FORM_GROUPS_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: node tools.mjs verify-source && node tools.mjs build
+      - run: npx --no-install playwright test -c playwright.highway-form-groups.config.ts tests/visual/highway-form-groups.spec.ts --retries=0
