@@ -1,0 +1,30 @@
+name: Verify published Asset History ledger rows
+on:
+  push:
+    branches: [test/asset-ledger-302-published]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - name: Require byte-exact deployed assets
+        run: |
+          for i in $(seq 1 50); do
+            good=1
+            for file in app.js asset-history-page.js styles.css; do
+              curl -fsSL --max-time 15 "https://dohpattani.github.io/pn-weekly/$file?proof=302-$i" -o /tmp/pn302-actual && cmp -s "$file" /tmp/pn302-actual || good=0
+            done
+            if [ "$good" = 1 ]; then echo "All three files match #302."; exit 0; fi
+            sleep 12
+          done
+          exit 1
+      - name: Read-only actual Pages and Supabase pavement comparison (Chromium and WebKit)
+        run: node pavement-published-readonly.mjs
