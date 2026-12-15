@@ -1,0 +1,44 @@
+name: Asset pavement table parity proof
+on:
+  push:
+    branches: [test/pn-asset-pavement-table-parity]
+permissions:
+  contents: read
+jobs:
+  table-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      PN_ROW_DETAIL_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          test "$(git -c safe.directory="$PWD" rev-parse HEAD^)" = "1f7c6a138b02aafe1d0e29d46de961ad58b98254"
+          git -c safe.directory="$PWD" diff --exit-code HEAD^ HEAD -- app.js asset-history-page.js src/ tests/
+          test "$(git -c safe.directory="$PWD" hash-object app.js)" = de39599f2280b8ea3d8a58ddf7c82e3dfbf616fa
+      - run: npm ci --prefer-offline
+      - run: |
+          node tools.mjs source && node tools.mjs verify-source && node tools.mjs build
+          git -c safe.directory="$PWD" diff --exit-code
+          test "$(git -c safe.directory="$PWD" hash-object app.js)" = de39599f2280b8ea3d8a58ddf7c82e3dfbf616fa
+          wc -l app.js
+      - run: node --test tests/asset-diagram-pavement.test.mjs tests/pavement-exchange.test.mjs
+      - run: npx --no-install playwright test -c playwright.asset-pavement-proof.config.ts tests/visual/asset-pavement-diagram.spec.ts tests/visual/asset-pavement-ledger-parity.spec.ts --retries=0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pavement-table-parity-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
