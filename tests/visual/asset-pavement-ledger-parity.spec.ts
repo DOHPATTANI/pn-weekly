@@ -34,7 +34,7 @@ test('virtual diagram and pavement detail table use canonical locality and per-l
  const diagram=page.locator('#roadViewport');
  await expect(diagram.getByText('สูงสุด 4 ช่อง',{exact:true})).toHaveCount(2);
  await expect(diagram.locator('title').filter({hasText:/ต\.โคกโพธิ์.*อ\.โคกโพธิ์.*จ\.ปัตตานี/})).toHaveCount(1);
- await expect(diagram.locator('title').filter({hasText:/ต\.มะกรูด.*อ\.โคกโพธิ์/})).toHaveCount(1);
+ await expect(diagram.locator('title').filter({hasText:/^ต\.มะกรูด.*อ\.โคกโพธิ์.*จ\.ปัตตานี.*78\+700/})).toHaveCount(1);
  await expect(diagram.locator('title').filter({hasText:/77\+300.*77\+811.*L4:ไม่ระบุ.*R4:ไม่ระบุ/})).toHaveCount(1);
  await expect(diagram.locator('rect[fill="url(#concSlabPat)"]')).toHaveCount(1);
  await page.locator('#toggle-ah-segments').click();
