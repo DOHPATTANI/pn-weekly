@@ -128,6 +128,7 @@ for (const [name, engine, viewport] of [
   const selector=page.locator('#hw-pav-section');
   const sectionId=await selector.locator('option').filter({hasText:/0042.*0201.*นาจวก/}).first().getAttribute('value',{timeout:20000});
   assert(sectionId,'canonical section option has a section ID');
+  if(!await selector.isVisible())await page.locator('section[aria-label="ตัวกรองบัญชีผิวทาง"] [data-pn-fold-toggle]').click();
   await selector.selectOption(sectionId);
   await registry.locator('tbody tr').filter({hasText:/89\+919.*90\+000/}).first().waitFor({timeout:15000});
   const registered=await readRows(registry);
@@ -144,7 +145,10 @@ for (const [name, engine, viewport] of [
   const select=page.locator('select[name="historyAsset"]');
   const value=await select.locator('option').filter({hasText:/0042.*0201.*นาจวก/}).first().getAttribute('value',{timeout:20000});
   assert(value);
-  if(await select.inputValue()!==value)await select.selectOption(value,{force:true});
+  if(await select.inputValue()!==value){
+   if(!await select.isVisible())await page.locator('.ah-filter-card [data-pn-fold-toggle]').click();
+   await select.selectOption(value);
+  }
   const diagram=page.locator('#roadViewport');
   await diagram.waitFor({timeout:20000});
   assert((await diagram.locator('title').filter({hasText:/77\+300.*77\+811.*L4 ไม่ระบุ.*R4 ไม่ระบุ/}).count())>0);
