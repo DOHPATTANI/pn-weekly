@@ -1,0 +1,21 @@
+name: PN301 published PWA status smoke
+on:
+  push:
+    branches: [test/pn301-published-smoke]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - name: Build expected Pages artifacts from exact source
+        run: node tools.mjs build
+      - name: Verify exact published index and app, then smoke Chromium and WebKit
+        run: node tests/pn301-published-smoke.mjs
