@@ -32,4 +32,4 @@ jobs:
           PN_MOBILE_ENGINE: ${{ matrix.engine }}
         shell: bash
         run: |
-          npx --no-install playwright test --config=playwright.pn-mobile-audit.config.ts --retries=0 --workers=1 --reporter=line weekly-paid-saved-queue
+          npx --no-install playwright test --config=playwright.pn-mobile-audit.config.ts --retries=0 --workers=1 --reporter=line qa-weekly-current-review-policy
