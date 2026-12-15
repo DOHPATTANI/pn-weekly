@@ -84,6 +84,7 @@ async function pnPublicCsvRequest(action,payload){
   const sec=sections.find(s=>String(s.id)===String(payload?.sectionId));
   if(!sec)throw Error('ไม่พบตอนควบคุมที่เลือก');
   if(dataset==='row'&&deferredRowReads()&&rowStatus()!=='ready')throw Error('ยังไม่สามารถตรวจบัญชีเขตทางล่าสุด กรุณาลองใหม่');
+  if(dataset==='pavement'&&!await ensurePavementForEdit())throw Error('ยังไม่สามารถโหลดบัญชีผิวทางล่าสุด กรุณาลองใหม่');
   const list=dataset==='row'?(highwayState.rowSegments??[]):(highwayState.pavementSegments??[]);
   const seg=payload?.segmentId?list.find(x=>String(x.id)===String(payload.segmentId)):null;
   const bounds={km_start_m:Number(sec.kmStartM??sec.km_start_m??0),km_end_m:Number(sec.kmEndM??sec.km_end_m??0)};
@@ -308,6 +309,8 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  const sections=(state.registryData?.sections??[]).filter(s=>s.is_active!==false&&s.isActive!==false);
  const routes=state.registryData?.routes??[];
  const activeTab=selectedDataset??(state.tab==='row'?'row':'pavement');
+ if(activeTab==='pavement'&&!await ensurePavementForEdit()){(0,host.toast)('ยังไม่สามารถโหลดบัญชีผิวทางล่าสุด กรุณาลองใหม่',true);return;}
+ if(host.view!=='highways')return;
  const startSection=String(selectedSegment?.sectionId ?? (activeTab==='row'?state.rowFilters:state.pavementFilters)?.sectionId ?? '');
  const rowEdit=activeTab==='row'&&Boolean(selectedSegment?.id)&&sections.some(s=>String(s.id)===startSection);
  const sectionChoices=sections.map(s=>{
@@ -465,7 +468,8 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  let scopeSequence=0;
  function syncManualScope(selectedId=''){
   const version=++scopeSequence,scope=ownScope();
-  if(!deferredRowReads()||scope.dataset!=='row'||!scope.sectionId){
+  const isRow=scope.dataset==='row',deferred=isRow?deferredRowReads():Boolean(pavementStatus());
+  if(!deferred||!scope.sectionId){
    syncSegment();
    if(selectedId&&Array.from(els.segmentId.options).some(x=>x.value===selectedId))els.segmentId.value=selectedId;
    return void load();
@@ -473,13 +477,14 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   els.segmentId.replaceChildren(new Option('เลือกช่วงทาง',''));
   void load();
   els.segmentId.disabled=true;
-  status.textContent='กำลังโหลดบัญชีเขตทาง…';
-  void ensureDeferredRow().then(ready=>{
+  const name=isRow?'เขตทาง':'ผิวทาง';
+  status.textContent='กำลังโหลดบัญชี'+name+'…';
+  void (isRow?ensureDeferredRow():ensurePavementForEdit()).then(ready=>{
    if(!form.isConnected||version!==scopeSequence||scope.dataset!==els.dataset.value||scope.sectionId!==els.sectionId.value)return;
-   if(!ready){status.textContent='';error.textContent='ยังไม่สามารถโหลดบัญชีเขตทาง กรุณาลองใหม่';return;}
+   if(!ready){status.textContent='';error.textContent='ยังไม่สามารถโหลดบัญชี'+name+' กรุณาลองใหม่';return;}
    const matches=syncSegment();
    if(selectedId&&Array.from(els.segmentId.options).some(x=>x.value===selectedId))els.segmentId.value=selectedId;
-   if(!matches)status.textContent='ไม่มีช่วงเขตทางในตอนควบคุมนี้';
+   if(!matches)status.textContent='ไม่มีช่วง'+name+'ในตอนควบคุมนี้';
    else void load();
   });
  }
@@ -489,7 +494,7 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
 
  els.dataset.value=activeTab;
  if(Array.from(els.sectionId.options).some(x=>x.value===startSection))els.sectionId.value=startSection;
- if(deferredRowReads())syncManualScope(selectedSegment?.id);
+ if(deferredRowReads()||pavementStatus())syncManualScope(selectedSegment?.id);
  else{
   syncSegment();
   if(selectedSegment&&Array.from(els.segmentId.options).some(x=>x.value===selectedSegment.id)){
@@ -817,6 +822,11 @@ function readFullPavement(scope,refresh=false){
  });
  return receipt.promise;
 }
+function ensurePavementForEdit(){
+ if(!pavementStatus())return true;
+ const scope=pavementScope();
+ return Boolean(host.online&&scope)&&readFullPavement(scope);
+}
 function readPavementDistance(scope){
  if(sameRowScope(pavementDistanceRequest?.scope,scope))return pavementDistanceRequest.promise;
  const receipt={scope,promise:null};pavementDistanceRequest=receipt;
@@ -825,7 +835,7 @@ function readPavementDistance(scope){
   if(data?.kind!=='pavement-distance-v1'||!Array.isArray(data.segments))throw Error('Invalid pavement distance projection');
   pavementDistance={scope,segments:(0,host.filterRoadnetSampleSegments)(data.segments,scope.excluded)};
   return true;
- }).catch(()=>sameRowScope(pavementScope(),scope)&&readFullPavement(scope));
+ }).catch(()=>pavementDistanceRequest===receipt&&sameRowScope(pavementScope(),scope)&&readFullPavement(scope));
  return receipt.promise;
 }
 function readInitialPavement(scope){
@@ -875,6 +885,13 @@ async function refreshHighwayPavementSection(sectionId){
  if(!id)return false;
  const serial=(highwayPavementRefreshTokens.get(id)??0)+1;
  highwayPavementRefreshTokens.set(id,serial);
+ // A canonical mutation makes pending reads unreliable; never let them repopulate old caches.
+ const scope=pavementScope();
+ if(scope){
+  pavementDistance=null;pavementDistanceRequest=null;
+  if(pavementFull?.status==='loading')pavementFull=null;
+  if(pavementDiagram?.id===id)pavementDiagram=null;
+ }
  try{
   if(highwayLoadPromise)await highwayLoadPromise;
   if(highwayPavementRefreshTokens.get(id)!==serial)return false;
@@ -884,8 +901,13 @@ async function refreshHighwayPavementSection(sectionId){
   if(token!==highwayLoadToken||excluded!==highwayState.excludedSampleIds||!Array.isArray(result?.segments))throw Error('Scoped pavement read superseded or incomplete');
   const key=row=>String(row.sectionId??row.section_id??'');
   if(result.segments.some(row=>key(row)!==id))throw Error('Scoped pavement read returned a different control section');
-  const prior=Array.isArray(highwayState.pavementSegments)?highwayState.pavementSegments:[];
-  highwayState.pavementSegments=[...prior.filter(row=>key(row)!==id),...(0, host.filterRoadnetSampleSegments)(result.segments,excluded)];
+  const rows=(0, host.filterRoadnetSampleSegments)(result.segments,excluded);
+  if(!scope||pavementStatus()==='ready'){
+   const prior=Array.isArray(highwayState.pavementSegments)?highwayState.pavementSegments:[];
+   highwayState.pavementSegments=[...prior.filter(row=>key(row)!==id),...rows];
+  }else if(sameRowScope(pavementScope(),scope)&&(!pavementDiagram||pavementDiagram.id===id)){
+   pavementDiagram={scope,id,status:'ready',segments:rows};
+  }
   highwayState.stalePavementSections?.delete(id);
   return true;
  }catch{

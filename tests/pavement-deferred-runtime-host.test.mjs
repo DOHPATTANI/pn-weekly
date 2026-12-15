@@ -69,3 +69,40 @@ test('direct Asset History asks only for the selected section and derives the sa
  assert.deepEqual(c.highwayState.pavementSegments,[]);
  assert.deepEqual(selectControlSectionTwoLaneDistance(section,c.highwayState),selectControlSectionTwoLaneDistance(section,{pavementSegments:[detail]}));
 });
+
+test('manual editor never opens with a thin or incomplete ledger',async()=>{
+ const {c,host,log}=fixture();
+ await c.loadHighwayRegistry({silent:true});
+ const baseline=host.cloud.loadHighwaySegmentsCloud;
+ let modal=0,toast='';
+ Object.assign(host,{modal(){modal++;},toast(message){toast=message;},esc:String,formatControlSectionOption:()=>'',$:()=>null});
+ host.cloud.loadHighwaySegmentsCloud=async()=>{log.push('rejected full');return {kind:'pavement-distance-v1',segments:[summary]};};
+ await c.openPnPublicManualDialog();
+ assert.equal(modal,0);
+ assert.match(toast,/โหลดบัญชีผิวทาง/);
+ assert.deepEqual(c.highwayState.pavementSegments,[]);
+ host.cloud.loadHighwaySegmentsCloud=baseline;
+ await c.openPnPublicManualDialog();
+ assert.equal(modal,1);
+ assert.deepEqual(log,['summary','rejected full','pavement']);
+ assert.deepEqual(c.highwayState.pavementSegments,[detail]);
+});
+
+test('scoped readback after a save stays outside a full ledger that was never loaded',async()=>{
+ const {c,host}=fixture();
+ host.view='assetHistory';
+ await c.loadHighwayRegistry({silent:true});
+ await c.loadAssetPavementSection(section.id);
+ let refresh;
+ const add={};
+ Object.assign(host,{$:selector=>selector==='[data-hw-add-pavement-entry]'?add:null,$$:()=>[],
+  destroyHighwayMap(){},createPnPavementDialogs(deps){refresh=deps.refreshHighwayPavementSection;return{openPnPavementForm(){}};}});
+ c.bindHighways();
+ add.onclick();
+ const changed={...detail,lanes_right:1};
+ host.cloud.loadHighwaySegmentsCloud=async({kind,sectionId})=>({kind,section_id:sectionId,segments:[changed]});
+ assert.equal(await refresh(section.id),true);
+ assert.deepEqual(c.highwayState.pavementSegments,[]);
+ assert.deepEqual(c.highwayState.pavementDiagramSnapshot.segments,[changed]);
+ assert.deepEqual(selectControlSectionTwoLaneDistance(section,c.highwayState),selectControlSectionTwoLaneDistance(section,{pavementSegments:[changed]}));
+});
