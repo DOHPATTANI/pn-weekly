@@ -37,7 +37,7 @@ test('browser runtime protects catalog associations and explicitly checks regist
    projects:[{id:'P',contract:'QA-P/2569',title:'งานสร้างข้อมูลกลางครั้งแรก',year:2569,funding:'DOH',start:r.start,end:r.end,duration:r.duration,workCode:'0042',workTypeId:'T1'}],
    workTypes:[{id:'T1',name:'ประเภทใหม่'}],workCodes:[{id:'WX',name:'0042'}]});
   const newMaster=projectOnly.workNames.find(w=>w.id===projectOnly.projects[0].workNameId);
-  const batchState=(second)=>{const items=A.previewRegistryImport(s,[{...row,id:''},{...second,id:''}],2569,'DOH');
+  const batchState=(second)=>{const csv=A.registryCSV([{...row,id:''},{...second,id:''}]);const items=A.previewRegistryImport(s,A.parseRegistryCSV(csv),2569,'DOH');
    const [out]=A.applyRegistryImport(s,items,{0:'overwrite',1:'overwrite'}).state.contractRegistry;
    return [out.workCodeId,out.budgetAccountId];};
   const repeatedBatch=batchState(row),revertedBatch=batchState({...row,workCode:r.workCode,budgetAccount:r.budgetAccount}),
