@@ -1,0 +1,25 @@
+name: PN316 exact published ROW current registry proof (read only)
+on:
+  push:
+    branches: [test/pn316-row-published-readonly]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: node row-registry-labels-published-readonly.mjs
+        env:
+          PN316_ENGINE: ${{ matrix.engine }}
+          PN316_PINS: '{"app.js":"da40a3071c3905f66a395865e7ff776688deb0db","styles.css":"593179d246f8fb681706b4d65d542ce2ebe900e3","roadnet.js":"ccdd8e2a133eb6ff3090360d1599a58ccb614ab9","highway-controller.js":"85e2b14a5a52343158b656f2dd95c3f1b4027b1a","highway-page.js":"2d976e465a222feff67da4dee75c7e93b326353f"}'
