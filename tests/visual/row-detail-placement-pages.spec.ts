@@ -19,14 +19,16 @@ test.use({serviceWorkers:'block'});
 test('published #299 uses Manage or the preview row end without submitting a pavement import',async({page},info)=>{
  // Caller releases this only after independent deployment verification. No browser navigation without two exact hashes.
  for(const [asset,hash] of Object.entries(expected))expect(hash,asset).toMatch(/^[0-9a-f]{40}$/);
- const checked=new Set<string>(),assetErrors:string[]=[],unknownRpc:string[]=[],blockedWrites:string[]=[],appErrors:string[]=[];
+ const checked=new Set<string>(),assetErrors:string[]=[],unknownRpc:string[]=[],blockedWrites:string[]=[],appErrors:string[]=[],documents:string[]=[];
  page.on('pageerror',err=>appErrors.push(err.name)); // Never print fixture rows, request payloads, cookies or headers.
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),name=url.pathname.split('/').at(-1)??'';
   if(url.origin===site&&url.pathname.startsWith(root)&&req.method()==='GET'){
    const staticAsset=/\.(?:js|css|ttf|woff2?|png|ico|svg|webmanifest)$/i.test(url.pathname);
-   if(!staticAsset&&url.pathname!==root+'highways'&&url.pathname!==root+'highways/')return route.abort();
+   const shellDoc=req.isNavigationRequest()&&[root,root+'index.html',root+'highways',root+'highways/'].includes(url.pathname);
+   if(!staticAsset&&!shellDoc)return route.abort();
    const fromPages=await route.fetch({maxRedirects:0});
+   if(shellDoc)documents.push(url.pathname+' status '+fromPages.status());
    if(fromPages.status()>=300&&fromPages.status()<400){assetErrors.push(name+':redirect');return route.abort();}
    const pin=expected[name as keyof typeof expected];
    if(pin){const bytes=await fromPages.body();if(!fromPages.ok()||gitBlob(bytes)!==pin){assetErrors.push(name+':hash mismatch');return route.abort();}checked.add(name);}
@@ -48,6 +50,9 @@ test('published #299 uses Manage or the preview row end without submitting a pav
  });
  try{
   await page.goto(site+root+'highways',{waitUntil:'domcontentloaded'});
+  // GitHub Pages serves 404.html for direct paths, then restores the path via the root app shell.
+  await expect.poll(()=>assetErrors.length?'asset error':checked.has('app.js')&&checked.has('styles.css')?'ready':'waiting',{timeout:15000}).toBe('ready');
+  await expect(page).toHaveURL(site+root+'highways');
   const tablePane=page.locator('[data-hw-mobile-pane=table]');
   await page.locator('[data-hw-tab="routes"]').click();
   if(await tablePane.isVisible())await tablePane.click();
@@ -84,7 +89,7 @@ test('published #299 uses Manage or the preview row end without submitting a pav
   expect([...checked].sort()).toEqual(Object.keys(expected).sort());
   console.log(JSON.stringify({browser:info.project.use.browserName,viewport:page.viewportSize(),pinned:Object.fromEntries(Object.entries(expected)),managementRows:1,previewRows:await compare.count(),supabaseExternalRequests:0,stageOrConfirmAttempts:0}));
  }catch(err){
-  console.log(JSON.stringify({browser:info.project.use.browserName,checked:[...checked],assetErrors,unknownRpc,blockedWrites,appErrors}));
+  console.log(JSON.stringify({browser:info.project.use.browserName,path:new URL(page.url()).pathname,documents,checked:[...checked],assetErrors,unknownRpc,blockedWrites,appErrors}));
   throw err;
  }
 });
