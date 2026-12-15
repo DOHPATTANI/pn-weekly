@@ -145,12 +145,12 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
   await expect(sep).toBeHidden();
   const detail=row.locator('[data-row-details]');
   await expect(detail).toBeVisible();
-  await expect(detail).toHaveCSS('grid-column-start','2');
-  const boxes=await Promise.all([link.boundingBox(),detail.boundingBox(),title.boundingBox(),meta.boundingBox()]);
-  const [l,d,t,m]=boxes.map(box=>box!);
-  expect(d.x).toBeGreaterThanOrEqual(l.x+l.width-1);
-  expect(t.y).toBeGreaterThanOrEqual(Math.max(l.y+l.height,d.y+d.height)-1);
+  await expect(row.locator('td:not(:last-child) [data-row-details]')).toHaveCount(0);
+  await expect(row.locator('td:last-child [data-row-details]')).toHaveCount(1);
+  const [l,d,t,m]= (await Promise.all([link.boundingBox(),detail.boundingBox(),title.boundingBox(),meta.boundingBox()])).map(box=>box!);
+  expect(t.y).toBeGreaterThanOrEqual(l.y+l.height-1);
   expect(m.y).toBeGreaterThanOrEqual(t.y+t.height-1);
+  expect(d.y).toBeGreaterThanOrEqual(m.y+m.height-1);
   await detail.click();
   await expect(page.locator('#modal[open]')).toBeVisible();
   await page.locator('#modal [data-close]').click();

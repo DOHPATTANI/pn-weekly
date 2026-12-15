@@ -2854,9 +2854,6 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
    grid-column: 1; grid-row: 1; justify-self: start; min-width: 0; max-width: 100%;
    white-space: normal; overflow-wrap: anywhere; text-align: start;
   }
-  #app.highways-ui[data-screen="assetHistory"] .asset-history-table .record-card-identity [data-row-details] {
-   grid-column: 2; grid-row: 1; justify-self: end; min-height: 44px;
-  }
   #app.highways-ui[data-screen="assetHistory"] .asset-history-table :is(.ah-contract-title,.ah-row-meta) {
    grid-column: 1 / -1; min-width: 0; margin-top: 0; overflow-wrap: anywhere;
   }
@@ -3966,3 +3963,5 @@ html body.highways-shell header#executiveHeader.executive-header #notifications 
  #app.highways-ui .archive-panel .table-density>label:has(>[data-table-size="archive"]){order:3!important}
  #app.highways-ui .archive-panel .table-density>.selection-toolbar[data-selection-for^="reports:"]:not(.is-selecting){order:4!important}
 }
+
+:is(#app,#modal) button.pn-row-detail-tail { display:flex; margin-inline-start:auto; margin-block-start:4px; }
