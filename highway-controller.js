@@ -1025,16 +1025,14 @@ function openHighwayRouteDialog(routeId=''){
  const aliasesVal=existing&&Array.isArray(existing.aliases)?existing.aliases.join(', '):'';
  const validFromVal=existing?(existing.validFrom??existing.valid_from??''):'';
  const validToVal=existing?(existing.validTo??existing.valid_to??''):'';
- const classOpts=['ทางหลวงแผ่นดิน','ทางหลวงพิเศษ','ทางหลวงสัมปทาน','ทางหลวงท้องถิ่น'];
- if(classVal&&!classOpts.includes(classVal))classOpts.push(classVal);
- (0, host.modal)(existing?`แก้ไขสายทาง · ทล. ${codeVal}`:'เพิ่มสายทางหลวง',`<form id="hw-route-form"><p class="hint">รหัสสายทางคงเลขศูนย์นำหน้า (เช่น 0043) และแยกไม่ซ้ำตามเจ้าของโครงข่าย</p><div class="form-grid">${(0, host.field)('เจ้าของโครงข่าย','networkOwnerCode',ownerVal,'text','required maxlength="30"')}${(0, host.field)('หมายเลขทางหลวง (คงเลขศูนย์นำหน้า)','routeCode',codeVal,'text','required maxlength="30"')}${(0, host.field)('ชื่อสายทางทางการ','officialName',nameVal,'text','required maxlength="300"')}${(0, host.selectField)('ประเภททางหลวง','highwayClass',classOpts,classVal)}${(0, host.field)('ชื่อเรียกอื่น (คั่นด้วยจุลภาค)','aliases',aliasesVal,'text','maxlength="400"')}${(0, host.field)('วันเริ่มมีผล','validFrom',validFromVal||'','date')}${(0, host.field)('วันสิ้นสุดผลบังคับ','validTo',validToVal||'','date')}</div><p class="form-error" role="alert"></p>${(0, host.buttons)(existing?'บันทึกการแก้ไขสายทาง':'เพิ่มสายทาง')}</form>`,async f=>{
-  const networkOwnerCode=(0, host.normalizeHighwayCodeInput)(f.get('networkOwnerCode'))||'DOH';
+ (0, host.modal)(existing?`แก้ไขสายทาง · ทล. ${codeVal}`:'เพิ่มสายทางหลวง',`<form id="hw-route-form"><p class="hint">รหัสสายทางคงเลขศูนย์นำหน้า (เช่น 0043)</p><div class="form-grid">${(0, host.field)('หมายเลขทางหลวง (คงเลขศูนย์นำหน้า)','routeCode',codeVal,'text','required maxlength="30"')}${(0, host.field)('ชื่อสายทางทางการ','officialName',nameVal,'text','required maxlength="300"')}${(0, host.field)('ชื่อเรียกอื่น (คั่นด้วยจุลภาค)','aliases',aliasesVal,'text','maxlength="400"')}</div><p class="form-error" role="alert"></p>${(0, host.buttons)(existing?'บันทึกการแก้ไขสายทาง':'เพิ่มสายทาง')}</form>`,async f=>{
+  const networkOwnerCode=ownerVal;
   const routeCode=(0, host.normalizeHighwayCodeInput)(f.get('routeCode'));
   const officialName=(0, host.normalizeHighwayCodeInput)(f.get('officialName'));
-  const highwayClass=(0, host.normalizeHighwayCodeInput)(f.get('highwayClass'))||'ทางหลวงแผ่นดิน';
+  const highwayClass=classVal;
   const aliases=String(f.get('aliases')||'').split(',').map(x=>(0, host.normalizeHighwayCodeInput)(x)).filter(Boolean);
-  const validFrom=String(f.get('validFrom')||'').trim()||null;
-  const validTo=String(f.get('validTo')||'').trim()||null;
+  const validFrom=validFromVal||null;
+  const validTo=validToVal||null;
   if(!routeCode)throw Error('กรุณาระบุหมายเลขทางหลวง');
   if(!officialName)throw Error('กรุณาระบุชื่อสายทางทางการ');
   if(validFrom&&validTo&&validTo<validFrom)throw Error('วันสิ้นสุดผลบังคับต้องไม่น้อยกว่าวันเริ่มมีผล');
@@ -1066,12 +1064,12 @@ function openHighwaySectionDialog(sectionId=''){
  const sections=highwayState.registryData.sections||[];
  if(!routes.length)return (0, host.toast)('กรุณาเพิ่มสายทางหลวงก่อนเพิ่มตอนควบคุม',true);
  const existing=sectionId?sections.find(s=>s.id===sectionId):null;
- const routeOpts=routes.map(r=>({value:r.id,label:`${r.networkOwnerCode??r.network_owner_code??'DOH'} · ทล.${r.routeCode??r.route_code??''} · ${r.officialName??r.official_name??''}`}));
+ const routeOpts=routes.map(r=>({value:r.id,label:`ทล.${r.routeCode??r.route_code??''} · ${r.officialName??r.official_name??''}`}));
  const curRouteId=existing?(existing.routeId??existing.route_id??routes[0].id):(highwayState.filters.routeId||routes[0].id);
  const curKmStart=existing?(0, host.formatKmPlusFromMetres)(existing.kmStartM??existing.km_start_m):'0+000';
  const curKmEnd=existing?(0, host.formatKmPlusFromMetres)(existing.kmEndM??existing.km_end_m):'';
  const curGeom=existing?(existing.referenceGeom??existing.reference_geom??null):null;
- (0, host.modal)(existing?`แก้ไขตอนควบคุม · ${existing.sectionCode??existing.section_code??''}`:'เพิ่มตอนควบคุมทางหลวง',`<form id="hw-section-form"><p class="hint">กม. ใช้รูปแบบเช่น 0+000 หรือ 94+952 (ต้องมี กม.สิ้นสุด มากกว่า กม.เริ่มต้น) · พิกัด GeoJSON ใช้ [lon, lat]</p><div class="form-grid">${(0, host.selectField)('สายทางอ้างอิง','routeId',routeOpts,curRouteId)}${(0, host.field)('รหัสตอนควบคุม (คงเลขศูนย์นำหน้า)','sectionCode',existing?(existing.sectionCode??existing.section_code??''):'','text','required maxlength="30"')}${(0, host.field)('ชื่อตอนควบคุม','sectionName',existing?(existing.sectionName??existing.section_name??''):'','text','required maxlength="300"')}${(0, host.field)('ต้นทาง','originName',existing?(existing.originName??existing.origin_name??''):'','text','maxlength="200"')}${(0, host.field)('ปลายทาง','destinationName',existing?(existing.destinationName??existing.destination_name??''):'','text','maxlength="200"')}${(0, host.field)('กม. เริ่มต้น','kmStartText',curKmStart==='–'?'':curKmStart,'text','required placeholder="เช่น 0+000 หรือ 94+952"')}${(0, host.field)('กม. สิ้นสุด','kmEndText',curKmEnd==='–'?'':curKmEnd,'text','required placeholder="เช่น 98+427"')}${(0, host.selectField)('ทิศอ้างอิง กม.','kmDirectionStatus',[{value:'ascending',label:'กม. เพิ่มขึ้นตามแนว (ascending)'},{value:'reversed',label:'กม. ย้อนทิศ (reversed)'},{value:'unconfirmed',label:'รอยืนยัน (unconfirmed)'}],existing?(existing.kmDirectionStatus??existing.km_direction_status??'unconfirmed'):'unconfirmed')}${(0, host.field)('รหัสสำนัก (สทล.)','bureauCode',existing?(existing.bureauCode??existing.bureau_code??''):'','text','maxlength="60"')}${(0, host.field)('รหัสแขวงทางหลวง','districtCode',existing?(existing.districtCode??existing.district_code??''):'','text','maxlength="60"')}${(0, host.field)('รหัสหมวดทางหลวง','subdistrictCode',existing?(existing.subdistrictCode??existing.subdistrict_code??''):'','text','maxlength="60"')}${(0, host.field)('จังหวัด','provinceName',existing?(existing.provinceName??existing.province_name??host.DEFAULT_HIGHWAY_CONFIG.defaultProvince):host.DEFAULT_HIGHWAY_CONFIG.defaultProvince,'text','required maxlength="100"')}${(0, host.field)('อำเภอ','amphoeName',existing?(existing.amphoeName??existing.amphoe_name??''):'','text','maxlength="120"')}${(0, host.field)('ตำบล','tambonName',existing?(existing.tambonName??existing.tambon_name??''):'','text','maxlength="120"')}${(0, host.field)('แนวเส้น GeoJSON (LineString / MultiLineString — เว้นว่างได้)','referenceGeomText',curGeom?JSON.stringify(curGeom):'','textarea','rows="3" placeholder=\'{"type":"LineString","coordinates":[[101.1824,6.8421],[101.2112,6.8519]]}\'')}</div><p class="form-error" role="alert"></p>${(0, host.buttons)(existing?'บันทึกการแก้ไขตอนควบคุม':'เพิ่มตอนควบคุม')}</form>`,async f=>{
+ (0, host.modal)(existing?`แก้ไขตอนควบคุม · ${existing.sectionCode??existing.section_code??''}`:'เพิ่มตอนควบคุมทางหลวง',`<form id="hw-section-form"><p class="hint">กม. ใช้รูปแบบเช่น 0+000 หรือ 94+952 (ต้องมี กม.สิ้นสุด มากกว่า กม.เริ่มต้น) · พิกัด GeoJSON ใช้ [lon, lat]</p><div class="form-grid">${(0, host.selectField)('สายทางอ้างอิง','routeId',routeOpts,curRouteId)}${(0, host.field)('รหัสตอนควบคุม (คงเลขศูนย์นำหน้า)','sectionCode',existing?(existing.sectionCode??existing.section_code??''):'','text','required maxlength="30"')}${(0, host.field)('ชื่อตอนควบคุม','sectionName',existing?(existing.sectionName??existing.section_name??''):'','text','required maxlength="300"')}${(0, host.field)('ต้นทาง','originName',existing?(existing.originName??existing.origin_name??''):'','text','maxlength="200"')}${(0, host.field)('ปลายทาง','destinationName',existing?(existing.destinationName??existing.destination_name??''):'','text','maxlength="200"')}${(0, host.field)('กม. เริ่มต้น','kmStartText',curKmStart==='–'?'':curKmStart,'text','required placeholder="เช่น 0+000 หรือ 94+952"')}${(0, host.field)('กม. สิ้นสุด','kmEndText',curKmEnd==='–'?'':curKmEnd,'text','required placeholder="เช่น 98+427"')}${(0, host.selectField)('ทิศอ้างอิง กม.','kmDirectionStatus',[{value:'ascending',label:'กม. เพิ่มขึ้นตามแนว (ascending)'},{value:'reversed',label:'กม. ย้อนทิศ (reversed)'},{value:'unconfirmed',label:'รอยืนยัน (unconfirmed)'}],existing?(existing.kmDirectionStatus??existing.km_direction_status??'unconfirmed'):'unconfirmed')}${(0, host.field)('แนวเส้น GeoJSON (LineString / MultiLineString — เว้นว่างได้)','referenceGeomText',curGeom?JSON.stringify(curGeom):'','textarea','rows="3" placeholder=\'{"type":"LineString","coordinates":[[101.1824,6.8421],[101.2112,6.8519]]}\'')}</div><p class="form-error" role="alert"></p>${(0, host.buttons)(existing?'บันทึกการแก้ไขตอนควบคุม':'เพิ่มตอนควบคุม')}</form>`,async f=>{
   const candidate={
    ...(existing?{id:existing.id}:{}),
    routeId:f.get('routeId'),
@@ -1082,19 +1080,14 @@ function openHighwaySectionDialog(sectionId=''){
    kmStartM:f.get('kmStartText'),
    kmEndM:f.get('kmEndText'),
    kmDirectionStatus:f.get('kmDirectionStatus'),
-   bureauCode:f.get('bureauCode'),
-   districtCode:f.get('districtCode'),
-   subdistrictCode:f.get('subdistrictCode'),
-   provinceName:f.get('provinceName'),
-   amphoeName:f.get('amphoeName'),
-   tambonName:f.get('tambonName'),
    referenceGeom:String(f.get('referenceGeomText')||'').trim()||null,
    isActive:existing?(existing.isActive??existing.is_active??true)!==false:true
   };
   const check=(0, host.validateControlSectionInput)(candidate,routes,sections);
   if(!check.valid)throw Error(check.error);
   if(check.warnings?.length)(0, host.toast)(check.warnings[0],false);
-  const payload={...check.normalized,sourceSystem:existing?(existing.sourceSystem??existing.source_system??'manual'):'manual'};
+  const {bureauCode,districtCode,subdistrictCode,provinceName,amphoeName,tambonName,...normalized}=check.normalized;
+  const payload={...normalized,...(existing?{validFrom:existing.validFrom??existing.valid_from??null,validTo:existing.validTo??existing.valid_to??null}:{}),sourceSystem:existing?(existing.sourceSystem??existing.source_system??'manual'):'manual'};
   if(host.cloudMode&&host.online&&!highwayState.isSyntheticFallback&&typeof host.cloud.upsertHighwaySectionCloud==='function'){
    await host.cloud.upsertHighwaySectionCloud(payload);
    await loadHighwayRegistry(true);
