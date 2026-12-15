@@ -43,3 +43,17 @@ test('picks latest exact range only, rejects inconsistent lanes, preserves stati
  assert.equal(item.withLaneCounts, false);
  assert.equal(project([{ ...row, km_start_m: 69759.25 }])[0].startStr, '69+759.25');
 });
+
+test('projects current ledger locality and partial lane records without fabricating widths or a fourth surface', () => {
+ const base={...row,km_start_m:77300,km_end_m:77811,width_m:null,lanes_left:4,lanes_right:4,median_type:'เกาะกลางแบบดินถมยกขึ้น',median_width_m:1.4,
+  road_type:'ทางหลัก',tambon_name:'โคกโพธิ์',amphoe_name:'โคกโพธิ์',province_name:'ปัตตานี',
+  lane_details:['L1','L2','L3','R1','R2','R3'].map(lane=>({lane,surface_type:'AC.'}))};
+ const [a,b]=project([base,{...base,km_start_m:77811,km_end_m:78700,laneDetails:[
+  {lane:'L1',surfaceType:'Conc.'},{lane:'L2',surfaceType:'AC.'},{lane:'L2',surfaceType:'DST.'},{lane:'R3',surfaceType:'AC.'},
+ ]}]);
+ assert.deepEqual([a.startStr,a.endStr,b.startStr,b.endStr],['77+300','77+811','77+811','78+700']);
+ assert.deepEqual([a.tambon,a.amphoe,a.province,a.medianWidth,a.widthM],['โคกโพธิ์','โคกโพธิ์','ปัตตานี',1.4,null]);
+ assert.deepEqual([a.leftLanes,a.rightLanes,a.lanes],[4,4,8]);
+ assert.deepEqual([a.leftLaneSurfaces,a.rightLaneSurfaces],[['AC.','AC.','AC.',null],['AC.','AC.','AC.',null]]);
+ assert.deepEqual([b.leftLaneSurfaces,b.rightLaneSurfaces],[['Conc.',null,null,null],[null,null,'AC.',null]]);
+});

@@ -224,11 +224,11 @@ export const createAssetHistoryPage = getBindings => ctx => {
   }
 
   let markingsSvg = '', mediansSvg = '', segHoverSvg = '';
-  const laneFillAttr = sf => sf === 'Conc.' ? 'url(#concSlabPat)' : sf === 'DST.' ? 'url(#dstChipPat)' : 'none';
+  const laneFillAttr = sf => /^conc\.?$/i.test(sf || '') ? 'url(#concSlabPat)' : /^dst\.?$/i.test(sf || '') ? 'url(#dstChipPat)' : 'none';
+  const formatLaneList = (lanes,side) => (lanes || []).map((sf,i)=>side+(i+1)+':'+(sf ?? 'ไม่ระบุ')).join(' ');
   segGeom.forEach((g, idx) => {
    const prev = segGeom[idx - 1], next = segGeom[idx + 1];
-   const lDesc = (g.leftLaneSurfaces || []).map((sf, i) => `L${i + 1}:${sf}`).join(' ');
-   const rDesc = (g.rightLaneSurfaces || []).map((sf, i) => `R${i + 1}:${sf}`).join(' ');
+   const lDesc = formatLaneList(g.leftLaneSurfaces,'L'), rDesc = formatLaneList(g.rightLaneSurfaces,'R');
    const segTip = `กม.${g.startStr} – ${g.endStr} (${Number(g.length || 0).toFixed(3)} กม.) | ${g.lanes} ช่อง [${lDesc} | ${rDesc}] | ${g.medianType} (${g.medianWidth} ม.) | ต.${g.tambon} อ.${g.amphoe}${g.note ? ' | ' + g.note : ''}`;
    const yLeftInner = centerY - g.medH / 2, yRightInner = centerY + g.medH / 2;
 
@@ -345,8 +345,8 @@ export const createAssetHistoryPage = getBindings => ctx => {
   };
 
   const cleanAdminLabel = str => !str || str === '-' ? 'ไม่ระบุ' : /^(tambon|amphoe)\d+/i.test(str) ? 'ไม่ระบุชื่อ (รหัสใน RoadNet)' : str;
-  const adminGroups = [];
-  (mainSegs.length ? mainSegs : allSegs).forEach(seg => {
+  const adminGroups = [], mainAdmin = allSegs.filter(seg=>!seg.roadClass||seg.roadClass==='ทางหลัก');
+  (mainAdmin.length ? mainAdmin : allSegs).forEach(seg => {
    const tbNorm = /^(tambon)\d+/i.test(String(seg.tambon || '')) ? 'ไม่ระบุชื่อตำบล' : (seg.tambon || '-');
    const apNorm = cleanAdminLabel(seg.amphoe);
    const key = `${tbNorm}|${apNorm}|${cleanAdminLabel(seg.province)}`;
@@ -448,7 +448,7 @@ export const createAssetHistoryPage = getBindings => ctx => {
     </button>
    </div>
 
-   ${historyShowSegments ? `<div id="ah-pavement-table" class="table-scroll ah-subtable-wrap" role="region" aria-labelledby="toggle-ah-segments" tabindex="0"><table><thead><tr><th>ช่วง กม.</th><th>ประเภททาง</th><th>ช่อง (ซ้าย/ขวา)</th><th>ความกว้างผิวทาง</th><th>ฉนวนกั้นกลาง</th><th>ชนิดผิวทาง</th><th>ตำบล / อำเภอ / จังหวัด</th><th>ที่มา</th></tr></thead><tbody>${allSegs.map(seg => `<tr><td class="tabular-nums">${esc(seg.startStr)} – ${esc(seg.endStr)}</td><td>${esc(seg.roadFeature || seg.roadClass || 'ไม่ระบุ')}</td><td class="tabular-nums">${esc(seg.lanes ?? 'ไม่ระบุ')} (${esc(seg.leftLanes ?? '–')}/${esc(seg.rightLanes ?? '–')})</td><td>${esc(widthLabel(seg))}</td><td>${esc(seg.medianType || 'ไม่ระบุ')} · ${esc(metres(seg.medianWidth))}</td><td>${esc(seg.surface || 'ไม่ระบุ')}${seg.leftLaneSurfaces?.length || seg.rightLaneSurfaces?.length ? ' · L:[' + esc((seg.leftLaneSurfaces || []).join(',')) + '] R:[' + esc((seg.rightLaneSurfaces || []).join(',')) + ']' : ''}</td><td>${esc(cleanAdminLabel(seg.tambon))} / ${esc(cleanAdminLabel(seg.amphoe))} / ${esc(cleanAdminLabel(seg.province))}</td><td>บัญชีผิวทาง</td></tr>`).join('')}</tbody></table></div>` : '<div id="ah-pavement-table" hidden></div>'}
+   ${historyShowSegments ? `<div id="ah-pavement-table" class="table-scroll ah-subtable-wrap" role="region" aria-labelledby="toggle-ah-segments" tabindex="0"><table data-own-row-details><thead><tr><th>ช่วง กม.</th><th>ประเภททาง</th><th>ช่อง (ซ้าย/ขวา)</th><th>ความกว้างผิวทาง</th><th>ฉนวนกั้นกลาง</th><th>ชนิดผิวทาง</th><th>ตำบล / อำเภอ / จังหวัด</th><th>ที่มา</th></tr></thead><tbody>${allSegs.map(seg => `<tr><td class="tabular-nums">${esc(seg.startStr)} – ${esc(seg.endStr)}</td><td>${esc(seg.roadFeature || seg.roadClass || 'ไม่ระบุ')}</td><td class="tabular-nums">${esc(seg.lanes ?? 'ไม่ระบุ')} (${esc(seg.leftLanes ?? '–')}/${esc(seg.rightLanes ?? '–')})</td><td>${esc(widthLabel(seg))}</td><td>${esc(seg.medianType || 'ไม่ระบุ')} · ${esc(metres(seg.medianWidth))}</td><td>${esc(seg.surface || 'ไม่ระบุ')}${seg.leftLaneSurfaces?.length || seg.rightLaneSurfaces?.length ? ' · ' + esc([formatLaneList(seg.leftLaneSurfaces,'L'),formatLaneList(seg.rightLaneSurfaces,'R')].filter(Boolean).join(' / ')) : ''}</td><td>${esc(cleanAdminLabel(seg.tambon))} / ${esc(cleanAdminLabel(seg.amphoe))} / ${esc(cleanAdminLabel(seg.province))}</td><td>บัญชีผิวทาง</td></tr>`).join('')}</tbody></table></div>` : '<div id="ah-pavement-table" hidden></div>'}
 
    ${historyShowAllKm ? `<div id="ah-readable-km" class="highway-readable-list ah-km-grid" role="region" aria-labelledby="toggle-ah-all-km">${shown.map(r => `<div class="ah-km-item tabular-nums"><strong>${esc(r.contract)}</strong> · ปี ${r.year} · <em>${esc(r.side)}</em> · ${esc(r.segments.map(s => 'กม.' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(', '))}</div>`).join('') || '<p class="hint">ไม่มีรายการ</p>'}</div>` : '<div id="ah-readable-km" hidden></div>'}
   </section>`;

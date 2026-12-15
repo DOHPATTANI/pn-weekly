@@ -1540,7 +1540,7 @@ function bindListSearches(){
  const schedule=e=>{if(e.isComposing)return;clearTimeout(listSearchTimer);clearTimeout(searchTimer);if(!input.value){void run().catch(e=>toast(e.message,true));return;}listSearchTimer=setTimeout(()=>void run().catch(e=>toast(e.message,true)),id==='audit-search'?300:120);};input.oninput=schedule;input.oncompositionend=schedule;
  }
 }
-function refreshListResults(id){
+function refreshListResults(id,{keepBudgetStrip=false}={}){
  const focused=document.getElementById(id),caret=focused?.selectionStart,end=focused?.selectionEnd;
  if(view==='dashboard'){const markup=document.createElement('template');markup.innerHTML=dashboard();const current=$('#app .dashboard-shell'),fresh=markup.content.querySelector('.dashboard-shell');if(current&&fresh){if($('#institutional-scope #funding-select'))fresh.querySelector('#funding-select')?.remove();if($('#institutional-scope #year'))fresh.querySelector('#year')?.remove();const tools=fresh.querySelector('.dash-reference-tools'),bar=fresh.querySelector('.dash-v25-filter');if(tools&&bar)bar.append(tools);const retainedSearch=current.querySelector('#search'),freshSearch=fresh.querySelector('#search');if(retainedSearch&&freshSearch)freshSearch.replaceWith(retainedSearch.closest('.search-field')||retainedSearch);current.replaceWith(fresh);bind();bindReferenceDashboardControls();mountSelections();mountTablePresentation();mountPNCompactFilters($('#app'),view);bindListSearches();if(focused?.isConnected){focused.focus({preventScroll:true});focused.setSelectionRange(caret,end);}scheduleOperationalLayout();}return;}
  const template=document.createElement('template');template.innerHTML=id==='audit-search'?audit():view==='projects'?registryTable():view==='reports'?reports():view==='p301'?p301():projectTable(activeRows(),view==='weekly',view==='dashboard');
@@ -1551,7 +1551,7 @@ function refreshListResults(id){
  if(view==='weekly'){
   const target=$('#app .weekly-summary');if(target){target.outerHTML=weeklySummary(activeRows());
    $$('#app .weekly-summary [data-filter]').forEach(button=>button.onclick=()=>{dashboardStage=button.dataset.filter;filter='all';page=1;render();});}
- }else if(view==='projects'){
+ }else if(view==='projects'&&!keepBudgetStrip){
   const target=$('#app .registry-summary');if(target)target.outerHTML=registrySummary(sharedRegistryRows(registryVisibleRecords()));
  }
  if(view==='projects'){const metrics=$('[data-reference-metrics=projects]');if(metrics)metrics.outerHTML=renderReferenceMetrics(selectRegistryReferenceMetrics(state,sharedRegistryRows(registryVisibleRecords())),'projects');}
