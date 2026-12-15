@@ -413,3 +413,18 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table bu
 /* Paid-carry verification is separate from manual confirmation and the lifecycle badge. */
 [data-paid-carry-row][hidden],[data-paid-carry-count][hidden],[data-paid-saved-show-all][hidden]{display:none!important}
 [data-paid-carry-row]{font-weight:650}
+
+/* One weekly edit command; creating a week stays the main action. */
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .operational-dock #save-weekly-drafts:not([data-weekly-update="save"]){
+ background:var(--bg-elevated)!important;color:var(--text-primary)!important;
+ border:1px solid var(--border-control)!important;box-shadow:none;
+}
+#app.highways-ui[data-screen="weekly"] .operational-dock #save-weekly-drafts > svg,
+#app.highways-ui[data-screen="weekly"] .operational-dock [data-action="new-report"] > svg{flex:none}
+@media screen and (max-width:640px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock > :is([data-action="new-report"],[data-action="lock"]){grid-column:1/-1}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock > .weekly-batch-tools:not([hidden]){
+  grid-column:auto;display:flex;min-width:0;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock #save-weekly-drafts{flex:1;flex-wrap:nowrap;min-width:0}
+}
