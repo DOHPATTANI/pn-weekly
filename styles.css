@@ -6568,25 +6568,41 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
  #app.highways-ui .weekly-bento-card strong { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
  #app.highways-ui .weekly-bento-card small { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
  #app.highways-ui .registry-ribbon-host { margin-bottom: 14px; }
- #app.highways-ui .budget-summary-grid {
-  display: grid !important;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 10px !important;
+ #app.highways-ui[data-screen="projects"] .budget-summary-grid{
+  display:grid!important;gap:10px!important;grid-template-columns:none!important;
+  grid-auto-flow:column;grid-auto-columns:minmax(11rem,1fr);
+  overflow-x:auto;overscroll-behavior-inline:contain;padding:4px;scroll-padding-inline:4px;
  }
- #app.highways-ui .budget-summary-card {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: flex-start !important;
-  gap: 2px !important;
-  padding: 10px 14px !important;
-  min-height: 0 !important;
-  min-width: 0 !important;
-  text-align: left !important;
-  cursor: pointer;
+ #app.highways-ui[data-screen="projects"] .budget-summary-card{
+  --budget-tone:var(--status-neutral-fg);
+  display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:2px!important;
+  position:relative;grid-column:auto!important;text-align:end!important;
+  min-block-size:44px!important;min-inline-size:0!important;padding:12px 14px!important;cursor:pointer;
+  background:color-mix(in srgb,var(--budget-tone) 9%,var(--bg-elevated))!important;
+  border-inline-start:3px solid var(--budget-tone)!important;
  }
- #app.highways-ui .budget-summary-card > span:first-child { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
- #app.highways-ui .budget-summary-card strong { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
- #app.highways-ui .budget-summary-card .sub { font-size: 11px !important; }
+ #app.highways-ui .budget-summary-card strong{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+ #app.highways-ui .budget-summary-card .sub{font-size:11px!important}
+ #app.highways-ui[data-screen="projects"] .budget-summary-card:nth-child(5n+2){--budget-tone:var(--status-warning-fg)}
+ #app.highways-ui[data-screen="projects"] .budget-summary-card:nth-child(5n+3){--budget-tone:var(--status-info-fg)}
+ #app.highways-ui[data-screen="projects"] .budget-summary-card:nth-child(5n+4){--budget-tone:var(--status-success-fg)}
+ #app.highways-ui[data-screen="projects"] .budget-summary-card:nth-child(5n+5){--budget-tone:light-dark(#6247a8,#ac93ec)}
+ #app.highways-ui[data-screen="projects"] .budget-summary-card:nth-child(5n+6){--budget-tone:var(--status-danger-fg)}
+ #app.highways-ui[data-screen="projects"] .budget-card-label{
+  display:inline-flex;align-items:baseline;justify-content:flex-end;gap:6px;max-inline-size:100%;overflow-wrap:anywhere;
+  color:var(--text-primary);font-size:12px;font-weight:600;
+ }
+ #app.highways-ui[data-screen="projects"] .budget-card-label::before{
+  content:"";display:inline-block;inline-size:.52em;block-size:.52em;flex:none;border-radius:50%;background:var(--budget-tone);
+ }
+ #app.highways-ui[data-screen="projects"] .budget-summary-card.selected::after{
+  content:"";position:absolute;inset-block-start:12px;inset-inline-start:10px;
+  inline-size:5px;block-size:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);
+ }
+ #app.highways-ui[data-screen="projects"] .budget-summary-card.selected .budget-card-label{padding-inline-start:14px}
+ @media(max-width:640px){
+  #app.highways-ui[data-screen="projects"] .budget-summary-grid{grid-auto-columns:minmax(11rem,56%)}
+ }
  #app.highways-ui .registry-panel-shell,
  #app.highways-ui .weekly-table-panel,
  #app.highways-ui .p301-register,
@@ -7613,7 +7629,6 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui .ah-filters-4,
   #app.highways-ui .ah-kpi-grid,
   #app.highways-ui[data-screen="highways"] .hw-kpi-grid,
-  #app.highways-ui .budget-summary-grid,
   #app.highways-ui .quality-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   #app.highways-ui[data-screen="highways"] .hw-import-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #app.highways-ui .weekly-bento-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
@@ -7763,7 +7778,6 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   #app.highways-ui .reference-metrics,
   #app.highways-ui .dash-budget-overview,
   #app.highways-ui .ah-kpi-grid,
-  #app.highways-ui .budget-summary-grid,
   #app.highways-ui .weekly-bento-grid,
   #app.highways-ui .quality-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
   #app.highways-ui .ah-filters-4,
