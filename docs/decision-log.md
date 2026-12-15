@@ -812,3 +812,11 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - 2026-12-14: Sort pavement display by route, control section and numeric start/end stations before survey year. Re-added ranges return to their station position regardless of insert order. Keep year filtering and database validation unchanged; rollback by reverting this UI-only change.
 
 - 2026-12-14: Retire six unused control-section administration/locality fields from the active schema. Replace the exact existing write/activation functions in the same transaction before dropping columns; preserve route/section IDs, geometry and pavement locality. Before production, retain a restricted rollback checkpoint keyed by section ID only and rehearse restore. Snapshot drift aborts the migration; no CASCADE, data backfill or new access gates.
+
+### 2026-12-15: Keep current contract-segment links workspace-bound
+
+- Add only a nullable composite foreign key on the normalized contract-segment projection. Keep existing IDs, raw contract segments, grouped asset identities, settings catalogs and archived snapshots unchanged. Deactivation stays allowed; no cascade into contract data on physical section deletion.
+- Read-only PN Weekly check: 252 payload segments and 252 projected rows; no explicit section or route IDs, missing projections, invalid explicit links, or affected parent contracts. Existing code matching found 245 unique, 2 ambiguous, 4 blank and 1 unmatched; unresolved entries stay null. This is point-in-time evidence.
+- The existing form and API keep the explicit payload link. The FK protects its workspace-bound projection. Uniquely inferred legacy links are storage-only; do not silently promote them to operator selections or change asset-history grouping.
+- Rollout gate: finish #308 separately; replay route retirement then this migration for fresh and upgraded disposable databases, rerun production aggregates immediately before release, and require the full CI and scoped SQL review. If local and remote migration history disagree, stop; do not repair or force it in this change.
+- Rollback is a new migration dropping the new trigger, FK, indexes, nullable column and both helper functions, with schema reload. No source payload or historical records need restoring. The fixture exercises this unwind.
