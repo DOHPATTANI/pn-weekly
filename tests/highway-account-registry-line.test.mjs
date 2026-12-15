@@ -6,7 +6,7 @@ const line=(...coords)=>({type:'LineString',coordinates:coords.map(x=>[x,6.75])}
 const prev={id:'lower',route_id:'route',km_start_m:0,km_end_m:2208,reference_geom:line(100.98,101)};
 const cur={id:'this',route_id:'route',km_start_m:2208,km_end_m:4416,reference_geom:line(101,101.01,101.02)};
 const next={id:'higher',route_id:'route',km_start_m:4416,km_end_m:6624,reference_geom:line(101.02,101.04)};
-const account={id:'A',section_id:cur.id,km_start_m:2208,km_end_m:3312,side:'left',survey_year:2569,surface_type:'AC'};
+const account={id:'A',section_id:cur.id,km_start_m:2208,km_end_m:3312,side:'left',survey_year:2569,surface_type:'AC',road_type:'ทางหลัก'};
 const select=(kind,sections,segments=[account],filters={})=>(kind==='pavement'?selectPavementViewModel:selectRowViewModel)({
  registryData:{sections,routes:[{id:'route',route_code:'0042'}]},[kind==='pavement'?'pavementSegments':'rowSegments']:segments,filters
 });
