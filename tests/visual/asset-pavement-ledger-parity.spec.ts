@@ -45,7 +45,7 @@ test('virtual diagram and pavement detail table use canonical locality and per-l
  await expect(row.locator('td').nth(2)).toHaveText('8 (4/4)');
  await expect(row.locator('td').nth(3)).toHaveText('ไม่ระบุ');
  await expect(row.locator('td').nth(4)).toContainText('1.4 ม.');
- await expect(row.locator('td').nth(5)).toContainText('L4:ไม่ระบุ');
+ await expect(row.locator('td').nth(5)).toHaveText('AC. · L1:Conc L2:AC. L3:AC. / R1:AC. R2:AC. R3:AC.');
  await expect(row.locator('td').nth(6)).toHaveText('โคกโพธิ์ / โคกโพธิ์ / ปัตตานี');
  await expect(table.getByRole('button',{name:/ดูรายละเอียด/})).toHaveCount(0);
  await expect(table.locator('[data-row-details]')).toHaveCount(0);
