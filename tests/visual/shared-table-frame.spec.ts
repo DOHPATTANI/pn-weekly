@@ -26,6 +26,7 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
    if(['pn2_load_screen','pn2_load_scope','pn2_load_workspace','pn2_load_active_workspace'].includes(rpc??''))return reply(workspace);
    if(rpc==='pn2_load_branding')return reply({});
    if(rpc==='pn2_highway_list_registry')return reply({routes:[route],sections:[section],audit:[]});
+   if(rpc==='pn2_highway_pavement_distance_v1')return reply({kind:'pavement-distance-v1',segments:[]});
    if(rpc==='pn2_highway_list_segments'){
     const kind=JSON.parse(String(init?.body??'{}')).requested_kind;
     return reply({kind,section_id:null,segments:[kind==='pavement'

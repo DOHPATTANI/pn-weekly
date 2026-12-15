@@ -4,7 +4,7 @@ import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projects:[],contractors:[],years:[2569],reports:[],settings:{highwayConfig:{features:{longdoMap:false}}}}));
 const road={id:'qa-route',route_code:'0042',official_name:'สายทดสอบ',is_active:true};
 const section={id:'qa-sec',route_id:road.id,section_code:'0201',section_name:'ตอนทดสอบ',province_name:'ปัตตานี',km_start_m:10000,km_end_m:12000,is_active:true};
-const existing={id:'qa-pavement',section_id:section.id,km_start_m:10000,km_end_m:11000,side:'both',is_active:true};
+const existing={id:'qa-pavement',section_id:section.id,km_start_m:10000,km_end_m:11000,side:'both',is_active:true,road_type:'ทางหลัก',geometry:{type:'LineString',coordinates:[[101.25,6.8691],[101.251,6.8691]]}};
 
 async function inspectAction(button:Locator,min:number){
  const result=await button.evaluate(el=>{
@@ -36,7 +36,11 @@ for(const mode of ['light','dark'])test('pavement action icons stay centered and
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[road],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
-  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{segments:req.request().postDataJSON().requested_kind==='pavement'?[existing]:[]}});
+  if(rpc==='pn2_highway_pavement_distance_v1')return req.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
+  if(rpc==='pn2_highway_list_segments'){
+   const {requested_kind:kind,requested_section_id:section_id}=req.request().postDataJSON();
+   return req.fulfill({json:{kind,section_id:section_id??null,segments:kind==='pavement'&&(!section_id||section_id===existing.section_id)?[existing]:[]}});
+  }
   unexpected.push(rpc);return req.abort();
  });
  if(info.project.name==='mobile-390')await page.setViewportSize({width:320,height:844});
@@ -45,6 +49,7 @@ for(const mode of ['light','dark'])test('pavement action icons stay centered and
  await page.locator('[data-hw-tab="pavement"]').click();
  const table=page.locator('[data-hw-mobile-pane=table]');
  if(await table.isVisible())await table.click();
+ await page.locator('[data-highway-table-manage]').click();
  const actions=page.locator('[data-hw-select-pavement="qa-pavement"] .hw-pav-actions');
  await expect(actions.locator('[data-pn-icon-action]')).toHaveCount(4);
  const min=await page.evaluate(()=>matchMedia('(max-width:640px),(pointer:coarse)').matches?44:36);

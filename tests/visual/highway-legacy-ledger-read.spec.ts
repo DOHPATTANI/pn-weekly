@@ -29,11 +29,12 @@ test('fresh Roadnet ledger reads do not show explicitly marked legacy samples',a
   if(method==='pn2_load_screen')return request.fulfill({json:workspace});
   if(method==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[section],audit:[]}});
   if(method==='pn2_highway_list_import_batch')return request.fulfill({json:{batches:[]}});
+  if(method==='pn2_highway_pavement_distance_v1')return request.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(method==='pn2_highway_list_segments'){
-   const kind=request.request().postDataJSON().requested_kind;
+   const {requested_kind:kind,requested_section_id:section_id}=request.request().postDataJSON();
    reads.push(kind);
    const valid={...canonical,id:'qa-'+kind+'-canonical'};
-   return request.fulfill({json:{segments:[valid,...samples.map(({key,marker},i)=>({...valid,id:'qa-'+kind+'-'+key,km_start_m:13000+i*2000,km_end_m:14000+i*2000,...marker}))]}});
+   return request.fulfill({json:{kind,section_id:section_id??null,segments:[valid,...samples.map(({key,marker},i)=>({...valid,id:'qa-'+kind+'-'+key,km_start_m:13000+i*2000,km_end_m:14000+i*2000,...marker}))]}});
   }
   forbidden.push(method);
   return request.abort();

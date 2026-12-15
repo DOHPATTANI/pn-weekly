@@ -417,7 +417,7 @@ export const createHighwayPage = getBindings => ctx => {
    <button type="button" role="tab" aria-selected="${activeTab === 'search'}" class="${activeTab === 'search' ? 'active' : ''}" data-hw-tab="search">ค้นหาและสรุป</button>
    <button type="button" role="tab" aria-selected="${activeTab === 'routes'}" class="${activeTab === 'routes' ? 'active' : ''}" data-hw-tab="routes">ทะเบียนสายทาง <span class="hw-tab-count">${routes.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'sections'}" class="${activeTab === 'sections' ? 'active' : ''}" data-hw-tab="sections">ตอนควบคุม <span class="hw-tab-count">${sections.length}</span></button>
-   <button type="button" role="tab" aria-selected="${activeTab === 'pavement'}" class="${activeTab === 'pavement' ? 'active' : ''}" data-hw-tab="pavement">บัญชีผิวทาง <span class="hw-tab-count">${pavSegments.length}</span></button>
+   <button type="button" role="tab" aria-selected="${activeTab === 'pavement'}" class="${activeTab === 'pavement' ? 'active' : ''}" data-hw-tab="pavement">บัญชีผิวทาง <span class="hw-tab-count">${hs.deferredPavementStatus&&hs.deferredPavementStatus!=='ready'?'…':pavSegments.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'row'}" class="${activeTab === 'row' ? 'active' : ''}" data-hw-tab="row">เขตทาง ${hasCurrentRow?'<span class="hw-tab-count">'+rowSegs.length+'</span>':'<span class="sr-only">ยังไม่ทราบจำนวนเขตทาง</span>'}</button>
   </div>
  `;
@@ -830,6 +830,9 @@ export const createHighwayPage = getBindings => ctx => {
  };
 
  const renderPavementTab = () => {
+  if(hs.deferredPavementStatus&&hs.deferredPavementStatus!=='ready')
+   return hs.deferredPavementStatus==='error'?'<p class="notice" role="alert">โหลดบัญชีผิวทางไม่สำเร็จ กรุณาเลือกแท็บบัญชีผิวทางเพื่อลองใหม่</p>':'<p class="notice" role="status">กำลังโหลดบัญชีผิวทาง…</p>';
+
   const segmentColors=highwayPavementDisplayColors(hs);
   const mapCollapsed=hs.pavementMapCollapsed === true;
   const pf = hs.pavementFilters || {};

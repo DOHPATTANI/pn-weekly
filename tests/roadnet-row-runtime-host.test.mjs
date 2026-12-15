@@ -20,7 +20,7 @@ function setup({enabled=false,connection=A}={}){
 }
 test('the shell opts in to deferred ROW; compatibility mode is eager without a deferred receipt',async()=>{
  const shell=await readFile(new URL('../src/operations.js',import.meta.url),'utf8');
- assert.match(shell,/createHighwayController\(\{[\s\S]*?\},\{deferRowReads:true\}\);/);
+ assert.match(shell,/createHighwayController\(\{[\s\S]*?\},\{deferRowReads:true,deferPavementReads:true\}\);/);
  const ordinary=setup();
  await ordinary.controller.loadHighwayRegistry({silent:true});
  assert.deepEqual(ordinary.calls,['A:pavement','A:row']);

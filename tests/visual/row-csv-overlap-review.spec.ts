@@ -14,6 +14,7 @@ for(const stale of [false,true])test('ROW CSV '+(stale?'rejects a stale review w
   const rpc=url.pathname.split('/').at(-1);
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[route],sections:[section],audit:[]}});
+  if(rpc==='pn2_highway_pavement_distance_v1')return req.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{kind:req.request().postDataJSON().requested_kind,section_id:null,segments:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batches:[],rows:[]}});
   if(rpc==='pn2_highway_stage_row_csv_v1'){

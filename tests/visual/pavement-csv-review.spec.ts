@@ -24,7 +24,8 @@ for(const testCase of ['long','eight-edits','save-fails','same-km-types'] as con
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[road],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
-  if(rpc==='pn2_highway_list_segments'){const pv=req.request().postDataJSON().requested_kind==='pavement';if(pv&&commits.length)refreshed++;return req.fulfill({json:{pavement_details_csv_v2:true,segments:pv?existing:[]}});}
+  if(rpc==='pn2_highway_pavement_distance_v1')return req.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
+  if(rpc==='pn2_highway_list_segments'){const {requested_kind:kind,requested_section_id:section_id}=req.request().postDataJSON(),pv=kind==='pavement';if(pv&&commits.length)refreshed++;return req.fulfill({json:{kind,section_id:section_id??null,pavement_details_csv_v2:true,segments:pv?existing.filter(row=>!section_id||row.section_id===section_id):[]}});}
   if(rpc==='pn2_highway_stage_import'){staged.push(req.request().postDataJSON().payload);return req.fulfill({json:{batch:{id:'synthetic-batch'}}});}
   if(rpc==='pn2_highway_commit_import'){commits.push(req.request().postDataJSON());return testCase==='save-fails'?req.fulfill({status:409,json:{message:'ข้อมูลเปลี่ยนระหว่างตรวจ'}}):req.fulfill({json:{committed:count,skipped:0}});}
   if(rpc==='pn2_record_activity')return req.fulfill({json:null});
