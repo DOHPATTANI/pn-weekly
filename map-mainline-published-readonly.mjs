@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, webkit, expect } from '@playwright/test';
 import { applyWorkCodeCatalog, normalizeState } from './app.js';
 
@@ -130,6 +131,45 @@ const records=[
 ];
 const forbiddenMap=records.slice(2).map(r=>r.id);
 const checksum = b => createHash('sha1').update('blob '+b.length+'\x00').update(b).digest('hex');
+// A deployment that is still catching up is not a UI regression. Check exact hosted bytes first.
+async function waitForPublishedAssets() {
+ const deadline=Date.now()+14*60*1000;
+ let last;
+ while(Date.now()<deadline){
+  try{
+   const stamp=Date.now();
+   const fetchFresh=async href=>{
+    const url=new URL(href,scope+'/');
+    assert.equal(url.hostname,pagesHost);
+    assert(url.pathname.startsWith('/pn-weekly/'));
+    url.searchParams.set('pnMainlineProof',String(stamp));
+    const res=await fetch(url,{signal:AbortSignal.timeout(15000),redirect:'error',headers:{'cache-control':'no-cache'}});
+    assert.equal(res.status,200,url.pathname);
+    return res;
+   };
+   const html=await (await fetchFresh(scope+'/')).text();
+   const appTag=html.match(/<script\b[^>]*\bsrc=["']([^"']*\bapp\.js\?v=[^"']+)["'][^>]*>/i)?.[1];
+   assert(appTag,'Published root does not reference a versioned app.js');
+   const scopeRoot=new URL(scope+'/');
+   const script=new URL(appTag,scopeRoot);
+   const appVersion=script.searchParams.get('v');
+   assert.equal(script.pathname,'/pn-weekly/app.js');
+   assert(appVersion);
+   const observed=Object.fromEntries(await Promise.all(Object.keys(expected).map(async file=>{
+    const res=await fetchFresh(file==='app.js'?script:new URL(file,scopeRoot));
+    return [file,checksum(Buffer.from(await res.arrayBuffer()))];
+   })));
+   assert.deepEqual(observed,expected,'Pages asset digests are not the exact candidate yet');
+   console.log(JSON.stringify({pagesRoot:'ready',appVersion,observed}));
+   return appVersion;
+  }catch(err){
+   last=err;
+   console.log('Waiting for the exact Pages deployment: '+String(err).split('\n')[0]);
+   await delay(15000);
+  }
+ }
+ throw new Error('Exact Pages assets did not become current before the browser UI gate',{cause:last});
+}
 const rpcPayload = (name, req) => {
  if (name==='pn2_load_screen') return workspace;
  if (name==='pn2_highway_list_registry') return {routes:[route],sections:[focus],audit:[]};
@@ -141,6 +181,7 @@ const rpcPayload = (name, req) => {
 };
 const name=process.env.PN_MAP_ENGINE;
 assert(['chromium','webkit'].includes(name), 'Set PN_MAP_ENGINE=chromium or webkit');
+const appVersion=await waitForPublishedAssets();
 const browser=await ({chromium,webkit}[name]).launch();
 try{
  for(const width of [1440,390]){
@@ -165,11 +206,20 @@ try{
    page.on('pageerror',e=>errors.push(e.message));
    page.on('response',res=>{
     const url=new URL(res.url()),f=url.pathname.split('/').at(-1);
-    if(url.hostname===pagesHost&&url.pathname.startsWith('/pn-weekly/')&&Object.hasOwn(expected,f)){
-     checks.set(f,res.body().then(bytes=>({sha:checksum(bytes),status:res.status()}),error=>({error:String(error)})));
+    if(url.hostname===pagesHost&&url.pathname.startsWith('/pn-weekly/')&&Object.hasOwn(expected,f)&&(f!=='app.js'||url.searchParams.has('v'))){
+     checks.set(f,res.body().then(bytes=>({sha:checksum(bytes),status:res.status(),...(f==='app.js'?{version:url.searchParams.get('v')}:{})}),error=>({error:String(error)})));
     }
    });
-   await page.goto(scope+'/highways');
+   await page.goto(scope+'/highways?pnMainlineProof='+Date.now(),{waitUntil:'domcontentloaded'});
+   const appSrc=await page.locator('script[src*="app.js?v="]').first().getAttribute('src',{timeout:20000});
+   assert(appSrc,'Production highways document did not load app.js');
+   assert.equal(new URL(appSrc,page.url()).searchParams.get('v'),appVersion,'Old production browser document; do not run UI assertions');
+   await expect.poll(()=>[...checks.keys()].sort(),{timeout:45000,message:'The actual browser must load all four exact Pages assets before UI interaction'}).toEqual(Object.keys(expected).sort());
+   const observed={};
+   for(const [file,sha] of Object.entries(expected)){
+    observed[file]=await checks.get(file);
+    assert.deepEqual(observed[file],{sha,status:200,...(file==='app.js'?{version:appVersion}:{})},file+' differs from the exact candidate; do not run UI assertions');
+   }
    await page.locator('[data-hw-tab="pavement"]').click();
    const switchTable=page.locator('[data-hw-mobile-pane="table"]');
    if(await switchTable.isVisible())await switchTable.click();
@@ -195,12 +245,6 @@ try{
    for(const id of forbiddenMap)await expect(page.locator('[data-qa-pavement-stroke="'+id+'"]')).toHaveCount(0);
    assert.deepEqual(forbidden,[]);
    assert.deepEqual(errors,[]);
-   const observed={};
-   for(const [file,sha] of Object.entries(expected)){
-    assert(checks.has(file), 'Current page did not fetch '+file);
-    observed[file]=await checks.get(file);
-    assert.deepEqual(observed[file],{status:200,sha},file+' differs from the exact candidate');
-   }
    console.log(JSON.stringify({browser:name,width,browserLoaded:observed,ledgerRows:6,mainStrokes:['pav-first','pav-second'],excludedStrokes:forbiddenMap,liveSupabaseRequests:0}));
   }finally{await context.close();}
  }
