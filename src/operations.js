@@ -1136,7 +1136,7 @@ const {
  get withButtonLock(){return withButtonLock;},
  get year(){return year;},
  get zoomToHighwaySection(){return zoomToHighwaySection;}
-});
+},{deferRowReads:true});
 async function p301DefaultsDialog(){await ensureScope();await document.fonts.load('16px "TH SarabunPSK"');const records=registryRecords(state,year,funding).map(r=>p301Record(state,r)).filter(r=>r.recognitionType!=='expense').sort((a,b)=>String(b.signedAt||b.acquisitionDate).localeCompare(String(a.signedAt||a.acquisitionDate)));p301LayoutDialog(records.slice(0,1),true);}
 
 function depreciationCatalogDialog(code='',opener){

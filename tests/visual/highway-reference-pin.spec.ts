@@ -396,7 +396,7 @@ test('account maps reuse registry centreline without per-row geography and keep 
   const name=url.pathname.split('/').at(-1);
   if(name==='pn2_load_screen')return request.fulfill({json:workspace});
   if(name==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[focus],audit:[]}});
-  if(name==='pn2_highway_list_segments')return request.fulfill({json:{segments:request.request().postDataJSON()?.requested_kind==='pavement'?pav:roadRows}});
+  if(name==='pn2_highway_list_segments')return request.fulfill({json:{kind:request.request().postDataJSON()?.requested_kind,section_id:null,segments:request.request().postDataJSON()?.requested_kind==='pavement'?pav:roadRows}});
   if(name==='pn2_highway_list_import_batch')return request.fulfill({json:{batch:null,rows:[]}});
   unexpected.push(name);return request.fulfill({status:403,json:{message:'Only fixture reads allowed'}});
  });

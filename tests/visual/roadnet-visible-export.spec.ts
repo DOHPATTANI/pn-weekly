@@ -35,7 +35,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   if (rpc==='pn2_highway_list_registry') return intercepted.fulfill({json:{routes:[route],sections:[section],audit:[]}});
   if (rpc==='pn2_highway_list_segments') {
    const kind = intercepted.request().postDataJSON().requested_kind;
-   return intercepted.fulfill({json:{segments:ledgers[kind]||[]}});
+   return intercepted.fulfill({json:{kind,section_id:null,segments:ledgers[kind]||[]}});
   }
   if(rpc==='pn2_highway_list_import_batch') return intercepted.fulfill({json:{batches:[]}});
   unexpected.push(rpc);
@@ -196,7 +196,7 @@ test('five highway tabs use separate dataset file menus and no standalone import
   const name=url.pathname.split('/').at(-1);
   if(name==='pn2_load_screen')return intercepted.fulfill({json:workspace});
   if(name==='pn2_highway_list_registry')return intercepted.fulfill({json:{routes:[route],sections:[section],audit:[]}});
-  if(name==='pn2_highway_list_segments'){const req=intercepted.request().postDataJSON();return intercepted.fulfill({json:{segments:ledgers[req.requested_kind]??[]}});}
+  if(name==='pn2_highway_list_segments'){const req=intercepted.request().postDataJSON();return intercepted.fulfill({json:{kind:req.requested_kind,section_id:null,segments:ledgers[req.requested_kind]??[]}});}
   if(name==='pn2_highway_list_import_batch')return intercepted.fulfill({json:{batches:[]}});
   unexpected.push(name??'unknown');return intercepted.abort();
  });

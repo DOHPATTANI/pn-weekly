@@ -785,46 +785,65 @@ test('selectCatalogReferenceMetrics counts active sections from registryData and
 
 
 test('configured Roadnet read paths do not include or fall back to synthetic records', async () => {
- const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
- assert.doesNotMatch(app,/HWY-(?:R|S|PAV|ROW)-SAMPLE-|createPhase[12]Synthetic(?:Fixtures|Segments)/);
- const src=readFileSync(new URL('../src/highway-controller.js',import.meta.url),'utf8');
- assert.doesNotMatch(src,/HWY-(?:R|S|PAV|ROW)-SAMPLE-|createPhase[12]Synthetic(?:Fixtures|Segments)/);
- const bundle=readFileSync(new URL('../roadnet.js',import.meta.url),'utf8');
- assert.doesNotMatch(bundle,/HWY-(?:R|S|PAV|ROW)-SAMPLE-|createPhase[12]Synthetic(?:Fixtures|Segments)/);
- const a=src.indexOf('function ensureHighwayRegistrySeed(');
- const b=src.indexOf('/** Render highways',a);
- assert(a>=0&&b>a);
- for(const readOnly of [false,true]) for(const [online,configured,answer,expected] of [
-  [true,true,'ok','real'],[true,true,'empty','empty'],[true,true,'bad','error'],
-  [true,true,'throw','error'],[false,true,'ok','error'],[true,false,'ok','error'],
+ for(const name of ['app.js','src/highway-controller.js','roadnet.js']){
+  const source=readFileSync(new URL('../'+name,import.meta.url),'utf8');
+  assert.doesNotMatch(source,/HWY-(?:R|S|PAV|ROW)-SAMPLE-|createPhase[12]Synthetic(?:Fixtures|Segments)/);
+ }
+ // Run the actual factory: a detached source fragment loses controller-local
+ // rollout, registry-token and connection bindings and can report a false load error.
+ const {createHighwayController}=await import('../src/highway-controller.js');
+ const markedRoute={id:'fixture-route',source_system:'synthetic_phase1_sample'};
+ const markedSection={id:'fixture-section',route_id:markedRoute.id};
+ for(const deferRowReads of [false,true]) for(const [online,configured,answer,expected] of [
+  [true,true,'ok','real'],[true,true,'empty','empty'],[true,true,'sample-only','empty'],
+  [true,true,'bad','error'],[true,true,'throw','error'],[false,true,'ok','error'],[true,false,'ok','error'],
  ]){
+  const label=JSON.stringify({deferRowReads,online,configured,answer});
+  const config=configured?Object.freeze({url:'https://fixture.supabase.co',key:'fixture-only'}):null;
+  const reads=[];
   let calls=0,failedRefresh=false;
-  const state={importState:{}};
-  const load=new Function('highwayState','PN_ROADNET_READ_ONLY','host',
-   'let highwayLoadToken=0,highwayLoadPromise=null,highwayHasRegistrySnapshot=false;'+src.slice(a,b)+';return loadHighwayRegistry;')(
-   state,readOnly,{online,cloud:{config:()=>configured,
-    async loadHighwayRegistryCloud(){calls++;if(failedRefresh||answer==='throw')throw Error('offline');return answer==='ok'?{routes:[{id:'real'}],sections:[]}:answer==='empty'?{routes:[],sections:[]}:null;},
-    async loadHighwaySegmentsCloud({kind}){return {segments:[{id:kind+'-fixture'}]};}},
-   view:'elsewhere',render(){},cloudMode:configured,filterRoadnetSampleRegistry:Rules.filterRoadnetSampleRegistry,filterRoadnetSampleSegments:Rules.filterRoadnetSampleSegments});
-  await load();
-  assert.equal(state.error?'error':state.registryData.routes.length?'real':'empty',expected);
-  assert.equal(calls,online&&configured?1:0);
+  const cloud={config:()=>config,async loadHighwayRegistryCloud(){
+   calls++;
+   if(failedRefresh||answer==='throw')throw Error('offline');
+   if(answer==='bad')return null;
+   return {routes:answer==='ok'?[{id:'real'},markedRoute]:answer==='sample-only'?[markedRoute]:[],
+    sections:answer==='empty'?[]:[markedSection]};
+  },async loadHighwaySegmentsCloud({kind}){
+   reads.push(kind);
+   const segments=[
+    ...(answer==='ok'?[{id:kind+'-fixture'}]:[]),
+    {id:kind+'-marked',sourceSystem:'synthetic_phase2_sample'},
+    {id:kind+'-orphan',section_id:markedSection.id},
+   ].filter(row=>answer!=='empty'||row.sourceSystem);
+   return deferRowReads?{kind,section_id:null,segments}:{segments};
+  }};
+  const host={online,cloud,view:'elsewhere',render(){},cloudMode:configured,DEFAULT_HIGHWAY_CONFIG:Rules.DEFAULT_HIGHWAY_CONFIG,
+   filterRoadnetSampleRegistry:Rules.filterRoadnetSampleRegistry,filterRoadnetSampleSegments:Rules.filterRoadnetSampleSegments};
+  const controller=deferRowReads?createHighwayController(host,{deferRowReads:true}):createHighwayController(host);
+  const state=controller.highwayState;
+  state.tab='row'; // Exercise both ledger reads, not merely the admission guard.
+  await controller.loadHighwayRegistry();
+  assert.equal(state.error?'error':state.registryData.routes.length?'real':'empty',expected,label+': '+state.error);
+  assert.equal(calls,online&&configured?1:0,label);
+  assert.deepEqual(reads,expected==='error'?[]:['pavement','row'],label);
+  assert.deepEqual(state.registryData.sections,[],label);
+  assert.equal(state.isSyntheticFallback,false,label);
   if(expected==='real'){
-   const before=structuredClone(state.registryData);
-   const pavement=structuredClone(state.pavementSegments);
-   const row=structuredClone(state.rowSegments);
-   assert.equal(pavement[0].id,'pavement-fixture');
-   assert.equal(row[0].id,'row-fixture');
+   assert.deepEqual(state.registryData.routes,[{id:'real'}]);
+   assert.deepEqual(state.pavementSegments,[{id:'pavement-fixture'}]);
+   assert.deepEqual(state.rowSegments,[{id:'row-fixture'}]);
+   const snapshot=structuredClone([state.registryData,state.pavementSegments,state.rowSegments]);
    failedRefresh=true;
-   await load(true);
-   assert.ok(state.error);
-   assert.deepEqual(state.registryData,before);
-   assert.deepEqual(state.pavementSegments,pavement);
-   assert.deepEqual(state.rowSegments,row);
+   await controller.loadHighwayRegistry(true);
+   assert.match(state.error,/offline/);
+   assert.deepEqual([state.registryData,state.pavementSegments,state.rowSegments],snapshot,label);
+  }else{
+   assert.deepEqual(state.registryData.routes,[],label);
+   assert.deepEqual(state.pavementSegments,[],label);
+   assert.deepEqual(state.rowSegments,[],label);
   }
  }
 });
-
 
 test('pavement and right-of-way keep their own ordered fields with shared geometry and identity', () => {
  const geometry={type:'LineString', coordinates:[[101,6.7],[101.01,6.7]]};

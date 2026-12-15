@@ -35,7 +35,7 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
   if (rpc==='pn2_highway_list_registry') return intercepted.fulfill({json:{routes:[route],sections:[section],audit:[]}});
   if (rpc==='pn2_highway_list_segments') {
    const kind = intercepted.request().postDataJSON().requested_kind;
-   return intercepted.fulfill({json:{segments:ledgers[kind]||[]}});
+   return intercepted.fulfill({json:{kind,section_id:null,segments:ledgers[kind]||[]}});
   }
   if(rpc==='pn2_highway_list_import_batch') return intercepted.fulfill({json:{batches:[]}});
   unexpected.push(rpc);

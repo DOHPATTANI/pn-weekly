@@ -23,7 +23,7 @@ for(const mode of ['light','dark'])test('ROW cards share the record actions and 
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[road],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
-  if(rpc==='pn2_highway_list_segments'&&req.request().postDataJSON().requested_kind==='row')return req.fulfill({json:{segments:[row]}});
+  if(rpc==='pn2_highway_list_segments'&&req.request().postDataJSON().requested_kind==='row')return req.fulfill({json:{kind:'row',section_id:null,segments:[row]}});
   if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{segments:[]}});
   unexpected.push(rpc);return req.abort();
  });
