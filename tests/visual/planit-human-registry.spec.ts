@@ -43,3 +43,48 @@ test('human Excel text IDs and contractor CSV preview use only confirmed synthet
  await expect(modal.locator('[data-contractor-remember="1"]')).not.toBeChecked();
  expect(writes).toEqual([]);
 });
+
+for(const type of ['system','g3'] as const)test('uploads an actual '+type+' XLSX into registry preview without writes',async({page},info)=>{
+ test.skip(!['desktop-reference','mobile-390'].includes(info.project.name));
+ const writes:string[]=[];
+ await page.route('**/*',route=>{
+  const u=new URL(route.request().url()),rpc=u.pathname.split('/').at(-1)||'';
+  if(['localhost','127.0.0.1'].includes(u.hostname))return route.continue();
+  if(rpc==='pn2_load_screen'||rpc==='pn2_load_scope')return route.fulfill({json:workspace});
+  if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
+  if(rpc.startsWith('pn2_'))writes.push(rpc);
+  return route.abort();
+ });
+ await page.goto('/projects');
+ const payload=await page.evaluate(async type=>{
+  const url='/app.js',A=await import(url);
+  const base={title:'Synthetic workbook',year:2569,funding:'DOH',start:'2026-10-01',end:'2026-10-07',duration:7};
+  const rows=[{...base,sourceId:'000012',contract:'010/2569',workCode:'00123',contractorRaw:'หจก.ทดสอบ'},
+   {...base,sourceId:'000013',contract:'011/2569',workCode:'00124',contractorRaw:'ชื่อใหม่จากสมุดงาน'}];
+  const s={contractors:[],supervisors:[],workTypes:[]};
+  const book=type==='system'
+   ? A.registryXLSX(A.registryHumanRows(s,rows),{columns:A.registryHumanColumns})
+   : A.registryXLSX(rows,{columns:A.plannetColumns,plannet:true,year:2569});
+  return Array.from(new Uint8Array(await book.arrayBuffer()));
+ },type);
+ await page.locator('#app .file-menu>summary').filter({visible:true}).first().click();
+ const submenu=type==='system'?'รูปแบบระบบ':'นำเข้าจากแหล่งภายนอก';
+ await page.locator('#app .file-submenu>summary').filter({hasText:submenu,visible:true}).first().click();
+ const action=type==='system'?'import-registry-csv':'convert-g3';
+ await page.locator(`[data-action="${action}"]`).filter({visible:true}).first().click();
+ const modal=page.locator('#modal[open]');
+ await modal.locator('#registry-file').setInputFiles({
+  name:`synthetic-${type}.xlsx`,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(payload)
+ });
+ await modal.locator('#load-registry-file').click();
+ const table=modal.locator('#registry-import-preview tbody');
+ await expect(table.locator('tr')).toHaveCount(2);
+ await expect(table.locator('tr').first()).toContainText('010/2569');
+ await expect(table.locator('[data-contractor-choice="0"]')).toHaveValue('CTR-A');
+ await expect(table.locator('[data-contractor-choice="0"] option:checked')).toHaveText('ห้างหุ้นส่วนทดสอบ');
+ await expect(table.locator('tr').last()).toContainText('011/2569');
+ await expect(table.locator('[data-contractor-choice="1"]')).toHaveValue('');
+ await expect(table.locator('[data-contractor-choice="1"] option').first()).toContainText('บันทึกเป็นชื่อรอตรวจ');
+ await expect(modal.locator('#commit-registry-import')).toBeVisible();
+ expect(writes).toEqual([]);
+});
