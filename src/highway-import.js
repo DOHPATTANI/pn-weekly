@@ -1604,7 +1604,7 @@ export function isPavementExchangeCsv(input){
  const {rows}=tokenizeCsv(input);
  return (rows[0]??[]).some(value=>/^(lanes_left|lanes_right|median_type|province_name|[lr][1-4]_(surface|shoulder)_type)$/i.test(value.trim()));
 }
-export function planPavementExchangeCsv(input, section, route, segments, fallbackYear){
+export function planPavementExchangeCsv(input, section, route, segments, fallbackYear, {separateRoadTypes=false}={}){
  const code=value=>String(value??'').normalize('NFKC').trim().replace(/^0+(?=\d)/,'');
  const val=(row,key)=>_hwiPick(row,key,key.replace(/_([a-z])/g,(_,c)=>c.toUpperCase()));
  const rows=[], reviewRows=[];
@@ -1621,10 +1621,21 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
   if(result.length>max)throw Error('ข้อความยาวเกินกำหนด');
   return result||null;
  };
+ const roadKind=value=>_hwiNorm(value).replace(/^'(?=[=+@\\-\\t\\r])/,'');
+ const exact=(start,end,side)=>ids.filter(s=>!s?.isReadOnlySample&&(s.is_active??s.isActive)!==false&&String(val(s,'section_id'))===sectionId&&
+  Number(val(s,'km_start_m'))===start&&Number(val(s,'km_end_m'))===end&&(s.side||'both')===side);
+ const group=(raw,start,end,side)=>{
+  if(!separateRoadTypes)return '';
+  const asked=roadKind(raw.road_type);
+  if(asked)return asked;
+  const matches=exact(start,end,side);
+  return matches.length===1?roadKind(val(matches[0],'road_type')):'';
+ };
  const inputRows=readPavementExchangeCsv(input), duplicates=new Map();
  for(const raw of inputRows){
   if(code(raw.route_code)!==code(val(route,'route_code'))||code(raw.section_code)!==code(val(section,'section_code')))continue;
-  const key=[km(raw.km_start),km(raw.km_end),String(raw.side||'both').trim().toLowerCase()].join('|');
+  const start=km(raw.km_start),end=km(raw.km_end),side=String(raw.side||'both').trim().toLowerCase();
+  const key=[start,end,side,group(raw,start,end,side)].join('|');
   duplicates.set(key,(duplicates.get(key)||0)+1);
  }
  for(const [i,raw] of inputRows.entries()){
@@ -1634,11 +1645,13 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
    const start=km(raw.km_start),end=km(raw.km_end),side=String(raw.side||'both').trim().toLowerCase();
    if(!(Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>=lo&&end<=hi&&end>start))throw Error('ช่วง กม. ไม่ถูกต้องหรืออยู่นอกตอนควบคุม');
    if(!['left','right','both'].includes(side))throw Error('ฝั่งทางต้องเป็น left, right หรือ both');
-   const key=[start,end,side].join('|');
-   if(duplicates.get(key)>1)throw Error('ช่วง กม. และฝั่งทางซ้ำในไฟล์');
-   const matches=ids.filter(s=>!s?.isReadOnlySample&&(s.is_active??s.isActive)!==false&&String(val(s,'section_id'))===sectionId&&
-    Number(val(s,'km_start_m'))===start&&Number(val(s,'km_end_m'))===end&&(s.side||'both')===side);
-   if(matches.length>1)throw Error('พบข้อมูลเดิมหลายรายการในช่วงเดียวกัน ไม่สามารถเลือกรายการที่จะเขียนทับ');
+   const kind=group(raw,start,end,side),explicitKind=roadKind(raw.road_type);
+   const key=[start,end,side,kind].join('|');
+   if(duplicates.get(key)>1)throw Error(separateRoadTypes?'ช่วง กม. ฝั่งทาง และประเภททางซ้ำในไฟล์':'ช่วง กม. และฝั่งทางซ้ำในไฟล์');
+   if(separateRoadTypes&&explicitKind&&!['ทางหลัก','ทางขนาน'].includes(explicitKind))throw Error('ประเภททางต้องเป็นทางหลักหรือทางขนาน');
+   const matches=exact(start,end,side).filter(s=>!separateRoadTypes||!explicitKind||roadKind(val(s,'road_type'))===kind);
+   if(matches.length>1)throw Error(separateRoadTypes?'พบข้อมูลเดิมหลายรายการในช่วงเดียวกัน กรุณาระบุประเภททางให้ตรงกับรายการเดิม':'พบข้อมูลเดิมหลายรายการในช่วงเดียวกัน ไม่สามารถเลือกรายการที่จะเขียนทับ');
+   if(separateRoadTypes&&!matches.length&&!explicitKind)throw Error('กรุณาระบุประเภททางสำหรับรายการใหม่');
    const existing=matches[0], details={};
    for(const field of PN_PAV_CSV_DETAILS){
     const value=text(raw[field],field==='note'?300:80);

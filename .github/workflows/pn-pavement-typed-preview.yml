@@ -1,0 +1,17 @@
+name: Typed pavement CSV preview (not enabled)
+on:
+  push:
+    branches: [test/pn-pavement-typed-preview]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --prefer-offline
+      - run: node --test tests/pavement-typed-preview-proof.test.mjs
