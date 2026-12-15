@@ -1,0 +1,26 @@
+name: PN Weekly PWA old tabs and offline update proof
+on:
+  push:
+    branches: [test/pn-pwa-rollover-proof]
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: git fetch --depth=1 origin 73c9a47970a719b96f73b29cbd7026682a6f7219
+      - run: npm ci --prefer-offline
+      - run: node tools.mjs build
+      - run: node tests/offline-app-precache.browser.mjs
+        env:
+          PN_SW_ENGINE: ${{ matrix.browser }}
