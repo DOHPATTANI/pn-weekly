@@ -23,6 +23,7 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
  const width = widths[info.project.name] ?? page.viewportSize()!.width;
  await page.setViewportSize({width,height:900});
  const errors = [], unexpected = [];
+ let summaryReads=0;
  page.on('pageerror', error => errors.push(error.message));
  await page.route('**/*', async intercepted => {
   const url = new URL(intercepted.request().url());
@@ -33,6 +34,11 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
   const rpc = url.pathname.split('/').at(-1);
   if (rpc==='pn2_load_screen') return intercepted.fulfill({json:workspace});
   if (rpc==='pn2_highway_list_registry') return intercepted.fulfill({json:{routes:[route],sections:[section],audit:[]}});
+  if (rpc==='pn2_highway_pavement_distance_v1') {
+   summaryReads++;
+   const {id,section_id,side,km_start_m,km_end_m,is_active,survey_year}=ledgers.pavement[0];
+   return intercepted.fulfill({json:{kind:'pavement-distance-v1',segments:[{id,section_id,side,km_start_m,km_end_m,is_active,survey_year}]}});
+  }
   if (rpc==='pn2_highway_list_segments') {
    const kind = intercepted.request().postDataJSON().requested_kind;
    return intercepted.fulfill({json:{kind,section_id:null,segments:ledgers[kind]||[]}});
@@ -68,4 +74,5 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
  }
  expect(errors).toEqual([]);
  expect(unexpected).toEqual([]);
+ expect(summaryReads).toBe(1);
 });

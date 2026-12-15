@@ -10,7 +10,7 @@ const workspace=applyWorkCodeCatalog(normalizeState({
 const route={id:'qa-route',route_code:'0042',official_name:'QA fixture',is_active:true};
 const section={id:'qa-section',route_id:route.id,section_code:'0201',section_name:'QA fixture',
  km_start_m:10000,km_end_m:20000,is_active:true};
-const canonical={section_id:section.id,side:'both',km_start_m:10000,km_end_m:12000,is_active:true,
+const canonical={section_id:section.id,section_name:'QA stale title',route_code:'0077',section_code:'0999',side:'both',km_start_m:10000,km_end_m:12000,is_active:true,
  row_width_left_m:8,row_width_right_m:9};
 const hostAnchor=' get zoomToHighwaySection(){return zoomToHighwaySection;}\n},{deferRowReads:true,deferPavementReads:true});';
 
@@ -63,6 +63,11 @@ for (const deferRow of [false,true]) test('actual app shell Roadnet '+(deferRow?
  expect(reads.filter(r=>r==='pavement')).toHaveLength(1);
  expect(reads.filter(r=>r==='row')).toHaveLength(deferRow?0:1);
  await show('row');
+ const row=page.locator('[data-hw-select-row="qa-row"]');
+ await expect(row).toContainText('QA fixture');
+ await expect(row).toContainText('0042');
+ await expect(row).toContainText('0201');
+ await expect(row).not.toContainText(/QA stale title|0077|0999|qa-section/);
  expect(reads).toEqual(deferRow?['pavement','row']:['row','pavement']);
  await show('pavement');
  await show('row');
