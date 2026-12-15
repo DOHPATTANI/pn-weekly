@@ -1,11 +1,4 @@
 /* === PLANNET DOH v24.1 Master UI/UX & UX Engine 2.3 Upgrade === */
-:root {
-  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
-  --ease-in-out-quint: cubic-bezier(0.83, 0, 0.17, 1);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-top: env(safe-area-inset-top, 0px);
-}
 
 /* 1. Bento KPI Cards & Tabular Numerals (dashboard & p301) */
 .stat,
@@ -15,10 +8,9 @@
 .icon-button,
 .p301-summary > div {
   transition:
-    transform 180ms var(--ease-spring),
-    box-shadow 180ms var(--ease-out-quart),
-    background-color 150ms ease,
-    border-color 150ms ease;
+    transform var(--dur-short) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
 }
 
 .stat,
@@ -34,19 +26,16 @@ td .code,
 
 .stat:hover,
 .p301-summary > div:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px -8px rgba(20, 93, 71, 0.14);
+  border-color: var(--primary);
 }
 
 /* 2. Sticky Command Bar & Unified Scope Controls (dashboard, weekly, reports) */
 .scope-command-bar,
 .dashboard-scope-frame {
   position: sticky;
-  top: 0;
-  z-index: 8;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  top: var(--operational-shell-top);
+  z-index: var(--z-scope);
+  background: var(--bg-surface);
 }
 
 .command-menu > summary {
@@ -58,7 +47,7 @@ td .code,
   display: none;
 }
 
-/* 3. Unified Filter, Search & Density Toolbar (all 9 views) */
+/* 3. Unified Filter, Search & Density Toolbar (all views) */
 .table-density,
 .p301-table-tools,
 .filters {
@@ -66,7 +55,7 @@ td .code,
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .search-field {
@@ -82,17 +71,17 @@ td .code,
 #catalog-search,
 #registry-search,
 #archive-search {
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color var(--dur-micro) var(--ease-out);
 }
 
-.search-field input:focus,
-.search:focus,
-#catalog-search:focus,
-#registry-search:focus,
-#archive-search:focus {
-  border-color: var(--green, #145d47);
-  box-shadow: 0 0 0 3px rgba(20, 93, 71, 0.14);
-  outline: none;
+.search-field input:focus-visible,
+.search:focus-visible,
+#catalog-search:focus-visible,
+#registry-search:focus-visible,
+#archive-search:focus-visible {
+  border-color: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .basic-data .filters input#catalog-search {
@@ -104,7 +93,7 @@ td .code,
 .register-summary .summary-items {
   overflow-x: auto;
   scrollbar-width: thin;
-  padding-bottom: 4px;
+  padding-bottom: var(--space-1);
 }
 
 /* 5. Button Lock Spinner & Non-Intrusive Top-Right Morphing Feedback */
@@ -125,7 +114,7 @@ button[data-loading="true"]::after,
   display: inline-block;
   width: 14px;
   height: 14px;
-  margin-left: 6px;
+  margin-left: var(--space-2);
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
@@ -135,25 +124,25 @@ button[data-loading="true"]::after,
 
 #operation-feedback {
   transition:
-    opacity 180ms var(--ease-out-quart),
-    transform 220ms var(--ease-spring),
-    background-color 180ms ease,
-    border-color 180ms ease;
+    opacity var(--dur-short) var(--ease-out-quart),
+    transform var(--dur-short) var(--ease-out),
+    background-color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out);
 }
 
 #operation-feedback[data-phase="loading"] {
-  border-color: #b78435;
+  border-color: var(--status-warning-fg);
 }
 
 #operation-feedback[data-phase="success"] {
-  border-color: #145d47;
+  border-color: var(--status-success-fg);
 }
 
 #operation-feedback[data-phase="error"] {
-  border-color: #a92a2a;
+  border-color: var(--status-danger-fg);
 }
 
-/* 6. UX Engine 2.3 — 5 Iron Rules for 375px Mobile & Touch Devices */
+/* 6. UX Engine 2.3 — 375px Mobile & Touch Devices */
 .sidebar {
   height: 100dvh;
   max-height: 100dvh;
@@ -168,7 +157,7 @@ button[data-loading="true"]::after,
 #modal .dialog-actions,
 #contract-form .dialog-actions,
 .save-status-bar {
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(var(--space-4) + var(--safe-bottom));
 }
 
 @media (pointer: coarse) {
@@ -205,7 +194,7 @@ button[data-loading="true"]::after,
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .register-summary .summary-count {
@@ -219,3 +208,17 @@ button[data-loading="true"]::after,
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .stat,
+  .card,
+  .summary-count,
+  .btn,
+  .icon-button,
+  .p301-summary > div,
+  #operation-feedback,
+  button[data-loading="true"]::after,
+  .btn[aria-busy="true"]::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -9,280 +9,518 @@
   --pn-ui-danger-ink: var(--status-danger-fg);
   --pn-ui-danger-surface: var(--status-danger-bg);
  }
- :root[data-ui-effective-mode] :is(dialog,[role="dialog"],.command-menu-panel,.tour-card) {
-  color:var(--pn-ui-ink);background-color:var(--pn-ui-surface);border-color:var(--pn-ui-line);
- }
- :root[data-ui-effective-mode] :is(#modal,dialog,[role="dialog"]) :is(.dialog-head,.layout-save-bar) {
-  color:var(--pn-ui-ink);background-color:var(--pn-ui-surface);border-color:var(--pn-ui-line);
- }
- :root[data-ui-effective-mode] :is(#modal,dialog,[role="dialog"]) .card:not(:is(.notice,.is-warning,.is-danger,.success,.pill,.pn-pav-detail-hero,.print-report,.p301-paper,.history-paper,.report-preview,.report-preview *,.print-report *,.p301-paper *,.history-paper *)) {
-  color:var(--pn-ui-ink);background-color:var(--pn-ui-surface);border-color:var(--pn-ui-line);
- }
- :root[data-ui-effective-mode] :is(#modal,dialog,[role="dialog"]) :is(.form-error,.inline-save-error,.danger-text) {
-  color:var(--pn-ui-danger-ink);
- }
- :root[data-ui-effective-mode] :is(.pn-action-confirmation,.record-actions,.pn-shared-table-actions) .btn.danger {
-  color:var(--pn-ui-danger-ink);background-color:var(--pn-ui-danger-surface);border-color:var(--pn-ui-danger-ink);
- }
- :root[data-ui-effective-mode] :is(#app,#modal) :is(.card,.panel,.table-scroll,.form-section-card,.record-section):not(:is(.notice,.is-warning,.is-danger,.success,.pill,.print-report,.p301-paper,.history-paper,.report-preview,.dash-v25-card)) {
-  color: var(--pn-ui-ink); border-color: var(--pn-ui-line);
- }
- :root[data-ui-effective-mode] :is(#app,#modal) :is(.table-scroll,.form-section-card,.record-section):not(.notice):not(:is(.print-report,.p301-paper,.history-paper,.report-preview) *) {
+ :root[data-ui-effective-mode] :is(dialog, [role="dialog"], .command-menu-panel, .tour-card) {
+  color: var(--pn-ui-ink);
   background-color: var(--pn-ui-surface);
- }
- :root[data-ui-effective-mode] :is(#app,#modal) table:not(.main-report,.p301-accessible,.report-preview table,.print-report table,.p301-paper table,.history-paper table) {
-  color: var(--pn-ui-ink); border-color: var(--pn-ui-line);
- }
- :root[data-ui-effective-mode] :is(#app,#modal) table:not(.main-report,.p301-accessible,.report-preview table,.print-report table,.p301-paper table,.history-paper table) :is(thead th,tbody td) {
   border-color: var(--pn-ui-line);
  }
- :root[data-ui-effective-mode] :is(#modal,dialog,[role="dialog"]) :is(.hint,.sub):not(.form-error,.status-danger,.status-success) { color: var(--pn-ui-hint); }
- .pn-action-confirmation {
-  width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
-  margin: auto; padding: 0; overflow: auto; color: var(--pn-ui-ink);
-  background: var(--pn-ui-surface); border: 1px solid var(--pn-ui-line); border-radius: 16px;
+ :root[data-ui-effective-mode] :is(#modal, dialog, [role="dialog"]) :is(.dialog-head, .layout-save-bar) {
+  color: var(--pn-ui-ink);
+  background-color: var(--pn-ui-surface);
+  border-color: var(--pn-ui-line);
  }
- .pn-action-confirmation::backdrop { background:var(--backdrop-scrim); }
- .pn-action-confirmation .dialog-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
- .pn-action-confirmation :is(.dialog-actions .btn,.dialog-head .pn-icon-action) { min-height:44px; min-width:44px; }
+ :root[data-ui-effective-mode] :is(#modal, dialog, [role="dialog"]) .card:not(:is(.notice, .is-warning, .is-danger, .success, .pill, .pn-pav-detail-hero, .print-report, .p301-paper, .history-paper, .report-preview, .report-preview *, .print-report *, .p301-paper *, .history-paper *)) {
+  color: var(--pn-ui-ink);
+  background-color: var(--pn-ui-surface);
+  border-color: var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#modal, dialog, [role="dialog"]) :is(.form-error, .inline-save-error, .danger-text) {
+  color: var(--pn-ui-danger-ink);
+ }
+ :root[data-ui-effective-mode] :is(.pn-action-confirmation, .record-actions, .pn-shared-table-actions) .btn.danger {
+  color: var(--pn-ui-danger-ink);
+  background-color: var(--pn-ui-danger-surface);
+  border-color: var(--pn-ui-danger-ink);
+ }
+ :root[data-ui-effective-mode] :is(#app, #modal) :is(.card, .panel, .table-scroll, .form-section-card, .record-section):not(:is(.notice, .is-warning, .is-danger, .success, .pill, .print-report, .p301-paper, .history-paper, .report-preview, .dash-v25-card)) {
+  color: var(--pn-ui-ink);
+  border-color: var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#app, #modal) :is(.table-scroll, .form-section-card, .record-section):not(.notice):not(:is(.print-report, .p301-paper, .history-paper, .report-preview) *) {
+  background-color: var(--pn-ui-surface);
+ }
+ /* Surface ladder (Gate 4): tables inside single-layer panels/cards drop nested outer frames. */
+ :root[data-ui-effective-mode] #app.highways-ui :is(.card, .registry-panel, .hw-table-pane) > .table-scroll:not(:is(.print-report, .p301-paper, .history-paper, .report-preview) *),
+ :root[data-ui-effective-mode] #app.highways-ui .registry-panel-shell > .registry-panel {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+ }
+ /* Inline SVG icons & table sort direction indicators */
+ .pn-inline-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.15em;
+ }
+ .sort-head .sort-direction {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: var(--space-1);
+ }
+ :root[data-ui-effective-mode] :is(#app, #modal) table:not(.main-report, .p301-accessible, .report-preview table, .print-report table, .p301-paper table, .history-paper table) {
+  color: var(--pn-ui-ink);
+  border-color: var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#app, #modal) table:not(.main-report, .p301-accessible, .report-preview table, .print-report table, .p301-paper table, .history-paper table) :is(thead th, tbody td) {
+  border-color: var(--pn-ui-line);
+ }
+ :root[data-ui-effective-mode] :is(#modal, dialog, [role="dialog"]) :is(.hint, .sub):not(.form-error, .status-danger, .status-success) {
+  color: var(--pn-ui-hint);
+ }
+ .pn-action-confirmation {
+  width: min(480px, calc(100% - var(--space-6)));
+  max-height: calc(100dvh - var(--space-6));
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: var(--pn-ui-ink);
+  background: var(--pn-ui-surface);
+  border: 1px solid var(--pn-ui-line);
+  border-radius: var(--radius-lg, 14px);
+ }
+ .pn-action-confirmation::backdrop { background: var(--backdrop-scrim); }
+ .pn-action-confirmation .dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+ }
+ .pn-action-confirmation :is(.dialog-actions .btn, .dialog-head .pn-icon-action) {
+  min-height: 44px;
+  min-width: 44px;
+ }
 }
 
 /* One screen-table heading alignment; printed/export previews keep their own layout. */
 @media screen {
- :is(#app,#modal) table:is([data-table-owner],.operational-table):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *) > thead > tr > th {
-  text-align:center;
+ :is(#app, #modal) table:is([data-table-owner], .operational-table):not(.main-report, .p301-accessible, :is(.print-report, .report-preview, .p301-paper, .history-paper) *) > thead > tr > th {
+  text-align: center;
  }
- :is(#app,#modal) table:is([data-table-owner],.operational-table):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *) > thead > tr > th > .sort-head {
-  justify-content:center;
- }
-}
-
-/* Give desktop tables clear scan lines while keeping existing row/status colors. */
-@media screen and (min-width: 1024px){
- :is(#app,#modal) table:is(.operational-table,[data-table-owner]):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *){
-  --pn-table-divider:color-mix(in srgb,var(--pn-ui-ink) 16%,var(--pn-ui-surface));
-  --pn-table-head-bg:color-mix(in srgb,var(--pn-ui-elevated) 84%,var(--pn-ui-line));
- }
- :is(#app,#modal) table:is(.operational-table,[data-table-owner]):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *) > thead > tr > th{
-  background-color:var(--pn-table-head-bg);border-bottom:1px solid var(--pn-table-divider);
-  padding-block:10px;font-weight:650;vertical-align:middle;
- }
- :is(#app,#modal) table:is(.operational-table,[data-table-owner]):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *) > thead > tr > th:not(:last-child){
-  border-inline-end:1px solid var(--pn-table-divider);
- }
- :is(#app,#modal) table:is(.operational-table,[data-table-owner]):not(.main-report,.p301-accessible,:is(.print-report,.report-preview,.p301-paper,.history-paper) *) > tbody > tr:not(:last-child) > :is(td,th){
-  border-bottom:1px solid var(--pn-table-divider);
+ :is(#app, #modal) table:is([data-table-owner], .operational-table):not(.main-report, .p301-accessible, :is(.print-report, .report-preview, .p301-paper, .history-paper) *) > thead > tr > th > .sort-head {
+  justify-content: center;
  }
 }
 
+/* Give desktop tables clear horizontal scan lines while keeping existing row/status colors. */
+@media screen and (min-width: 1024px) {
+ :is(#app, #modal) table:is(.operational-table, [data-table-owner]):not(.main-report, .p301-accessible, :is(.print-report, .report-preview, .p301-paper, .history-paper) *) {
+  --pn-table-divider: color-mix(in srgb, var(--pn-ui-ink) 14%, var(--pn-ui-surface));
+  --pn-table-head-bg: color-mix(in srgb, var(--pn-ui-elevated) 84%, var(--pn-ui-line));
+ }
+ :is(#app, #modal) table:is(.operational-table, [data-table-owner]):not(.main-report, .p301-accessible, :is(.print-report, .report-preview, .p301-paper, .history-paper) *) > thead > tr > th {
+  background-color: var(--pn-table-head-bg);
+  border-bottom: 1px solid var(--pn-table-divider);
+  padding-block: var(--space-3);
+  font-weight: 650;
+  vertical-align: middle;
+ }
+ :is(#app, #modal) table:is(.operational-table, [data-table-owner]):not(.main-report, .p301-accessible, :is(.print-report, .report-preview, .p301-paper, .history-paper) *) > thead > tr > th:not(:last-child) {
+  border-inline-end: 1px solid var(--pn-table-divider);
+ }
+ :is(#app, #modal) table:is(.operational-table, [data-table-owner]):not(.main-report, .p301-accessible, :is(.print-report, .report-preview, .p301-paper, .history-paper) *) > tbody > tr:not(:last-child) > :is(td, th) {
+  border-bottom: 1px solid var(--pn-table-divider);
+ }
+}
 
 /* CSV confirmation stays outside the independently scrollable comparison. */
-#pn-csv-form :is(.pn-csv-form-actions,.pn-csv-confirm-actions){display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
-#pn-csv-form .pn-csv-review-scroll{max-block-size:min(34dvh,340px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--pn-ui-line);border-radius:8px;}
-#pn-csv-form .pn-csv-review-scroll table{min-inline-size:450px;}
-#pn-csv-form .pn-csv-review-scroll th{position:sticky;inset-block-start:0;background:var(--pn-ui-elevated);z-index:1;text-align:start;}
-#pn-csv-form .pn-csv-review-scroll td{white-space:normal;overflow-wrap:anywhere;}
-#pn-csv-form :is(.pn-csv-form-actions,.pn-csv-confirm-actions)>button{min-block-size:44px;}
+#pn-csv-form :is(.pn-csv-form-actions, .pn-csv-confirm-actions) {
+ display: flex;
+ justify-content: flex-end;
+ gap: var(--space-2);
+ flex-wrap: wrap;
+}
+#pn-csv-form .pn-csv-review-scroll {
+ max-block-size: min(34dvh, 340px);
+ overflow: auto;
+ overscroll-behavior: contain;
+ border: 1px solid var(--pn-ui-line);
+ border-radius: var(--radius-sm, 8px);
+}
+#pn-csv-form .pn-csv-review-scroll table { min-inline-size: 450px; }
+#pn-csv-form .pn-csv-review-scroll th {
+ position: sticky;
+ inset-block-start: 0;
+ background: var(--pn-ui-elevated);
+ z-index: 1;
+ text-align: start;
+}
+#pn-csv-form .pn-csv-review-scroll td {
+ white-space: normal;
+ overflow-wrap: anywhere;
+}
+#pn-csv-form :is(.pn-csv-form-actions, .pn-csv-confirm-actions) > button { min-block-size: 44px; }
 
 /* Center ordinary column headers on screen, without altering data-cell or print alignment. */
 @media screen {
- #pn-csv-form .pn-csv-review-scroll > table > thead > tr > th{text-align:center;}
+ #pn-csv-form .pn-csv-review-scroll > table > thead > tr > th { text-align: center; }
 }
 
 /* Pavement detail follows the active dialog palette instead of legacy white cards. */
 @media screen {
  #modal #pn-pavement-detail .pn-pav-form-section:not(.pn-pav-detail-hero) {
-  background:var(--pn-ui-surface);color:var(--pn-ui-ink);border-color:var(--pn-ui-line);
+  background: var(--pn-ui-surface);
+  color: var(--pn-ui-ink);
+  border-color: var(--pn-ui-line);
  }
  #modal #pn-pavement-detail .pn-pav-detail-hero {
-  background:var(--pn-ui-elevated);color:var(--pn-ui-ink);border:1px solid var(--pn-ui-line);
+  background: var(--pn-ui-elevated);
+  color: var(--pn-ui-ink);
+  border: 1px solid var(--pn-ui-line);
  }
- #modal #pn-pavement-detail .pn-pav-detail-hero :is(.pn-pav-totals > div,.pill) {border-color:var(--pn-ui-line);}
- #modal #pn-pavement-detail .pn-pav-detail-hero :is(.sub,.pill) {color:var(--pn-ui-hint);}
+ #modal #pn-pavement-detail .pn-pav-detail-hero :is(.pn-pav-totals > div, .pill) { border-color: var(--pn-ui-line); }
+ #modal #pn-pavement-detail .pn-pav-detail-hero :is(.sub, .pill) { color: var(--pn-ui-hint); }
 }
 
 /* Contract list: native row count, shared column command, then management. */
 @media screen {
  #app.highways-ui[data-screen="projects"] .registry-density {
-  --registry-command-row:1;display:grid!important;grid-template-columns:minmax(max-content,1fr) 44px minmax(0,auto)!important;
-  align-items:center!important;justify-content:stretch!important;
+  --registry-command-row: 1;
+  display: grid !important;
+  grid-template-columns: minmax(max-content, 1fr) 44px minmax(0, auto) !important;
+  align-items: center !important;
+  justify-content: stretch !important;
  }
- #app.highways-ui[data-screen="projects"] .registry-density:has(> :is(.search-field,input.search)) {--registry-command-row:2;}
- #app.highways-ui[data-screen="projects"] .registry-density > :is(.search-field,input.search) {grid-column:1/-1;grid-row:1;}
+ #app.highways-ui[data-screen="projects"] .registry-density:has(> :is(.search-field, input.search)) {
+  --registry-command-row: 2;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-density > :is(.search-field, input.search) {
+  grid-column: 1 / -1;
+  grid-row: 1;
+ }
  #app.highways-ui[data-screen="projects"] .registry-density > label:has(select[data-table-size="registry"]) {
-  grid-column:1!important;grid-row:var(--registry-command-row)!important;justify-self:start!important;justify-content:flex-start!important;margin-inline:0!important;inline-size:max-content!important;
+  grid-column: 1 !important;
+  grid-row: var(--registry-command-row) !important;
+  justify-self: start !important;
+  justify-content: flex-start !important;
+  margin-inline: 0 !important;
+  inline-size: max-content !important;
  }
- #app.highways-ui[data-screen="projects"] .registry-density > #registry-column-settings {grid-column:2!important;grid-row:var(--registry-command-row)!important;justify-self:end;inline-size:44px!important;min-inline-size:44px!important;}
- #app.highways-ui[data-screen="projects"] .registry-density .registry-column-label {display:none!important;}
+ #app.highways-ui[data-screen="projects"] .registry-density > #registry-column-settings {
+  grid-column: 2 !important;
+  grid-row: var(--registry-command-row) !important;
+  justify-self: end;
+  inline-size: 44px !important;
+  min-inline-size: 44px !important;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-density .registry-column-label { display: none !important; }
  #app.highways-ui[data-screen="projects"] .registry-density > .selection-toolbar {
-  grid-column:3!important;grid-row:var(--registry-command-row)!important;justify-self:end;justify-content:flex-end;min-inline-size:0;
+  grid-column: 3 !important;
+  grid-row: var(--registry-command-row) !important;
+  justify-self: end;
+  justify-content: flex-end;
+  min-inline-size: 0;
  }
- #app.highways-ui[data-screen="projects"] .registry-table .management-column {text-align:center!important;}
- #app.highways-ui[data-screen="projects"] .registry-table.selection-active:not(.mobile-records) .management-column {min-inline-size:162px!important;}
+ #app.highways-ui[data-screen="projects"] .registry-table .management-column { text-align: center !important; }
+ #app.highways-ui[data-screen="projects"] .registry-table.selection-active:not(.mobile-records) .management-column {
+  min-inline-size: 162px !important;
+ }
  #app.highways-ui[data-screen="projects"] .registry-table .management-column .row-actions {
-  width:100%;justify-content:center!important;gap:8px;
+  width: 100%;
+  justify-content: center !important;
+  gap: var(--space-2);
  }
  #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .record-card-actions.management-column {
-  justify-content:center!important;
+  justify-content: center !important;
  }
- #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .management-column .row-actions {margin-inline:auto!important;}
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .management-column .row-actions {
+  margin-inline: auto !important;
+ }
  #app.highways-ui[data-screen="projects"] .registry-latest-progress .track > span {
-  background:var(--status-success-fg)!important;
+  background: var(--status-success-fg) !important;
  }
 }
-@media screen and (max-width:850px) {
+@media screen and (max-width: 850px) {
  #app.highways-ui[data-screen="projects"] .registry-density > .selection-toolbar.is-selecting {
-  grid-column:1/-1!important;grid-row:calc(var(--registry-command-row) + 1)!important;justify-self:end;
+  grid-column: 1 / -1 !important;
+  grid-row: calc(var(--registry-command-row) + 1) !important;
+  justify-self: end;
  }
- #app.highways-ui[data-screen="projects"] .registry-density:has(>.selection-toolbar.is-selecting) > #registry-column-settings {grid-column:3!important;}
-}
-
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density {
- display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center!important;
-}
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>label {
- flex:none!important;order:-20!important;margin-inline:0!important;
-}
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>:is(.weekly-control-tools,.selection-toolbar) {
- order:10!important;margin-inline-start:0!important;justify-content:flex-end!important;min-width:0;
-}
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>.selection-toolbar {
- order:30!important;margin-inline-start:auto!important;
-}
-#app .weekly-table .management-column {text-align:center!important}
-#app .weekly-table .management-column .row-actions {justify-content:center!important}
-@media(max-width:640px){
- #app .weekly-table.selection-active:is(.mobile-records,.mobile-record-table)>tbody>tr>td.management-column {display:flex!important;justify-content:center}
-}
-
-@media(max-width:640px){
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density:not(:has(.selection-toolbar.is-selecting)){
-  flex-wrap:nowrap!important;--pn-table-shell-gap:4px;
+ #app.highways-ui[data-screen="projects"] .registry-density:has(> .selection-toolbar.is-selecting) > #registry-column-settings {
+  grid-column: 3 !important;
  }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>label {margin-inline:auto 0!important}
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>:is(.weekly-control-tools,.selection-toolbar) {margin-inline-start:0!important;flex:0 1 auto!important}
 }
 
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel > .table-density {
+ display: flex !important;
+ flex-direction: row !important;
+ justify-content: space-between !important;
+ align-items: center !important;
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel > .table-density > label {
+ flex: none !important;
+ order: -20 !important;
+ margin-inline: 0 !important;
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel > .table-density > :is(.weekly-control-tools, .selection-toolbar) {
+ order: 10 !important;
+ margin-inline-start: 0 !important;
+ justify-content: flex-end !important;
+ min-width: 0;
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel > .table-density > .selection-toolbar {
+ order: 30 !important;
+ margin-inline-start: auto !important;
+}
+#app .weekly-table .management-column { text-align: center !important; }
+#app .weekly-table .management-column .row-actions { justify-content: center !important; }
+@media (max-width: 640px) {
+ #app .weekly-table.selection-active:is(.mobile-records, .mobile-record-table) > tbody > tr > td.management-column {
+  display: flex !important;
+  justify-content: center;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel > .table-density:not(:has(.selection-toolbar.is-selecting)) {
+  flex-wrap: nowrap !important;
+  --pn-table-shell-gap: var(--space-1);
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel > .table-density > label {
+  margin-inline: auto 0 !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel > .table-density > :is(.weekly-control-tools, .selection-toolbar) {
+  margin-inline-start: 0 !important;
+  flex: 0 1 auto !important;
+ }
+}
 
 @media screen {
- #app.highways-ui [data-table-owner="highways-search"] .hw-search-manage-cell {text-align:center!important;}
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-manage-cell { text-align: center !important; }
  #app.highways-ui [data-table-owner="highways-search"] .hw-search-row-actions {
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:center!important;gap:8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center !important;
+  gap: var(--space-2);
  }
- #app.highways-ui [data-table-owner="highways-search"] .hw-search-row-actions > button {min-block-size:44px;min-inline-size:44px;}
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-row-actions > button {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+ }
 }
 
-@media screen and (max-width:640px) {
- #app.highways-ui [data-table-owner="highways-search"]:is(.mobile-records,.mobile-record-table) > tbody > tr > td.hw-search-manage-cell {
-  grid-column:1/-1;display:flex!important;justify-content:center!important;
+@media screen and (max-width: 640px) {
+ #app.highways-ui [data-table-owner="highways-search"]:is(.mobile-records, .mobile-record-table) > tbody > tr > td.hw-search-manage-cell {
+  grid-column: 1 / -1;
+  display: flex !important;
+  justify-content: center !important;
  }
- #app.highways-ui [data-table-owner="highways-search"] .hw-search-manage-cell::before {display:none!important;}
+ #app.highways-ui [data-table-owner="highways-search"] .hw-search-manage-cell::before { display: none !important; }
 }
 
 /* Page size and row actions share one rail on every Highway Registry table. */
-#app .hw-table-management-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#app .hw-table-management-toolbar>label{margin-inline-end:auto}
-#app .hw-table-management-toolbar>[data-highway-table-manage]{flex:none}
-html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-table-owner][data-highway-management]:not(.is-highway-managing) > :is(thead,tbody) > tr > :is(th,td).management-column{display:none!important}
-#app.highways-ui table[data-highway-management] :is(th,td).management-column{text-align:center!important}
-#app.highways-ui table[data-highway-management] td.management-column :is(.row-actions,.actions){justify-content:center!important}
-@media(max-width:640px){
- #app.highways-ui table[data-highway-management].is-highway-managing:is(.mobile-records,.mobile-record-table)>tbody>tr>td.management-column{display:flex!important;justify-content:center}
- #app.highways-ui table[data-highway-management][data-table-owner="highways-row"].is-highway-managing.mobile-records td.record-card-actions .row-actions{justify-content:flex-end!important}
+#app .hw-table-management-toolbar {
+ display: flex;
+ justify-content: space-between;
+ align-items: center;
+ gap: var(--space-2);
+}
+#app .hw-table-management-toolbar > label { margin-inline-end: auto; }
+#app .hw-table-management-toolbar > [data-highway-table-manage] { flex: none; }
+html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-table-owner][data-highway-management]:not(.is-highway-managing) > :is(thead, tbody) > tr > :is(th, td).management-column {
+ display: none !important;
+}
+#app.highways-ui table[data-highway-management] :is(th, td).management-column { text-align: center !important; }
+#app.highways-ui table[data-highway-management] td.management-column :is(.row-actions, .actions) {
+ justify-content: center !important;
+}
+@media (max-width: 640px) {
+ #app.highways-ui table[data-highway-management].is-highway-managing:is(.mobile-records, .mobile-record-table) > tbody > tr > td.management-column {
+  display: flex !important;
+  justify-content: center;
+ }
+ #app.highways-ui table[data-highway-management][data-table-owner="highways-row"].is-highway-managing.mobile-records td.record-card-actions .row-actions {
+  justify-content: flex-end !important;
+ }
 }
 
-#app .hw-transfer-menu {position:relative}
-#app .hw-transfer-menu:not([open])>.file-menu-items {display:none!important}
-#app .hw-transfer-menu>.file-menu-items {position:static!important;inset:auto!important;margin-top:6px;min-inline-size:0;inline-size:max-content;max-inline-size:100%}
-#app .hw-transfer-menu[open] {align-self:flex-start}
-#app .hw-transfer-menu>.file-menu-items>.btn {justify-content:flex-start;min-height:36px}
+#app .hw-transfer-menu { position: relative; }
+#app .hw-transfer-menu:not([open]) > .file-menu-items { display: none !important; }
+#app .hw-transfer-menu > .file-menu-items {
+ position: static !important;
+ inset: auto !important;
+ margin-top: var(--space-2);
+ min-inline-size: 0;
+ inline-size: max-content;
+ max-inline-size: 100%;
+}
+#app .hw-transfer-menu[open] { align-self: flex-start; }
+#app .hw-transfer-menu > .file-menu-items > .btn {
+ justify-content: flex-start;
+ min-height: 36px;
+}
 
-#app .hw-dataset-import-dialog {width:min(1040px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:hidden}
-#app .hw-dataset-import-dialog>.dialog-body {max-height:calc(100dvh - 96px);overflow:auto}
-@media(max-width:640px){#app .hw-transfer-menu[open] {flex-basis:100%;min-width:0}#app .hw-transfer-menu>.file-menu-items>.btn {min-height:44px}}
+#app .hw-dataset-import-dialog {
+ width: min(1040px, calc(100% - var(--space-6)));
+ max-height: calc(100dvh - var(--space-6));
+ overflow: hidden;
+}
+#app .hw-dataset-import-dialog > .dialog-body {
+ max-height: calc(100dvh - 96px);
+ overflow: auto;
+}
+@media (max-width: 640px) {
+ #app .hw-transfer-menu[open] { flex-basis: 100%; min-width: 0; }
+ #app .hw-transfer-menu > .file-menu-items > .btn { min-height: 44px; }
+}
 
 /* Opt-in anchored transfer panel: keep adjacent actions in place and uncovered. */
-#app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(>.hw-transfer-menu--anchored){align-items:flex-start;overflow:visible}
-#app .hw-transfer-menu--anchored[open]{flex-basis:auto;z-index:var(--z-dropdown)}
-html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--anchored>.file-menu-items{position:absolute!important;inset:calc(100% + 6px) auto auto 0!important;margin:0;width:max-content!important;max-width:calc(100vw - 32px)!important;max-height:60dvh;overflow:auto}
+#app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(> .hw-transfer-menu--anchored) {
+ align-items: flex-start;
+ overflow: visible;
+}
+#app .hw-transfer-menu--anchored[open] { flex-basis: auto; z-index: var(--z-dropdown); }
+html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--anchored > .file-menu-items {
+ position: absolute !important;
+ inset: calc(100% + var(--space-2)) auto auto 0 !important;
+ margin: 0;
+ width: max-content !important;
+ max-width: calc(100% - var(--space-8)) !important;
+ max-height: 60dvh;
+ overflow: auto;
+}
 
 /* Keep the real selection control in its table cell; lay it beside the mobile card heading. */
-@media screen and (max-width:640px) {
+@media screen and (max-width: 640px) {
  #app.highways-ui[data-screen="projects"] .registry-table.mobile-records.selection-active > tbody > tr > td.record-card-selection:not([hidden]) {
-  display:flex!important;grid-area:1 / 1;align-self:center;justify-self:start;
-  align-items:center;justify-content:flex-start;inline-size:44px!important;width:44px!important;
-  border:0!important;padding:0!important;z-index:1;
+  display: flex !important;
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: start;
+  align-items: center;
+  justify-content: flex-start;
+  inline-size: 44px !important;
+  width: 44px !important;
+  border: 0 !important;
+  padding: 0 !important;
+  z-index: 1;
  }
- #app.highways-ui[data-screen="projects"] .registry-table.mobile-records.selection-active > tbody > tr > td.record-card-selection::before {display:none!important;}
- #app.highways-ui[data-screen="projects"] .registry-table.mobile-records.selection-active > tbody > tr:has(>td.record-card-selection:not([hidden])) > td.record-card-identity {padding-inline-start:48px!important;}
- #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .record-card-actions.management-column {justify-content:flex-end!important;}
- #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .record-card-actions.management-column .row-actions {justify-content:flex-end!important;margin-inline:0!important;}
- #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .registry-job strong > .work-code {display:block;inline-size:max-content;max-inline-size:100%;margin-block-end:4px;}
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records.selection-active > tbody > tr > td.record-card-selection::before {
+  display: none !important;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records.selection-active > tbody > tr:has(> td.record-card-selection:not([hidden])) > td.record-card-identity {
+  padding-inline-start: var(--space-12) !important;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .record-card-actions.management-column {
+  justify-content: flex-end !important;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .record-card-actions.management-column .row-actions {
+  justify-content: flex-end !important;
+  margin-inline: 0 !important;
+ }
+ #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .registry-job strong > .work-code {
+  display: block;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  margin-block-end: var(--space-1);
+ }
 }
 
 /* Use the shared management disclosure for action-only operational tables. */
-.pn-standalone-table-controls{display:flex;justify-content:flex-end}
-table[data-standalone-management]:not(.standalone-management-open) .management-column{display:none!important}
-table[data-standalone-management] .management-column{text-align:center!important}
-table[data-standalone-management] .management-column :is(.actions,.row-actions){justify-content:center!important}
-@media(max-width:700px){
- :is(#modal,[data-hw-import-dialog]) table[data-standalone-management].standalone-management-open.mobile-records > tbody > tr > td.management-column{display:flex!important;justify-content:center}
+.pn-standalone-table-controls { display: flex; justify-content: flex-end; }
+table[data-standalone-management]:not(.standalone-management-open) .management-column { display: none !important; }
+table[data-standalone-management] .management-column { text-align: center !important; }
+table[data-standalone-management] .management-column :is(.actions, .row-actions) { justify-content: center !important; }
+@media (max-width: 700px) {
+ :is(#modal, [data-hw-import-dialog]) table[data-standalone-management].standalone-management-open.mobile-records > tbody > tr > td.management-column {
+  display: flex !important;
+  justify-content: center;
+ }
 }
-#app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column{text-align:center!important}
-#app :is([data-table-owner="catalog"],[data-table-owner="quality"],[data-table-owner="pending"]) .management-column :is(.actions,.row-actions){justify-content:center!important}
+#app :is([data-table-owner="catalog"], [data-table-owner="quality"], [data-table-owner="pending"]) .management-column {
+ text-align: center !important;
+}
+#app :is([data-table-owner="catalog"], [data-table-owner="quality"], [data-table-owner="pending"]) .management-column :is(.actions, .row-actions) {
+ justify-content: center !important;
+}
 
 /* Shared operational table shell. Page grids may arrange their slots, not set their own insets. */
 body.highways-shell {
- --pn-table-shell-inset:var(--space-4,16px);
- --pn-table-shell-gap:var(--space-3,12px);
+ --pn-table-shell-inset: var(--space-4);
+ --pn-table-shell-gap: var(--space-3);
 }
-@media(max-width:640px){
+@media (max-width: 640px) {
  body.highways-shell {
-  --pn-table-shell-inset:var(--space-2,8px);
-  --pn-table-shell-gap:var(--space-2,8px);
+  --pn-table-shell-inset: var(--space-2);
+  --pn-table-shell-gap: var(--space-2);
  }
 }
-html body.highways-shell :is(#app.highways-ui,#modal) :is(.table-density,.pn-standalone-table-controls,.tw-table-toolbar):has(+.table-scroll>table) {
- box-sizing:border-box;
- min-inline-size:0;
- padding-inline:var(--pn-table-shell-inset)!important;
- column-gap:var(--pn-table-shell-gap)!important;
-}
-/* One Add control, two positions: heading on desktop, list footer on phones. */
-#modal [data-contract-child-responsive]{
- display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-inline-size:0;
-}
-#modal [data-contract-child-responsive]>h4{grid-area:1 / 1;margin:0}
-#modal [data-contract-child-responsive]>.contract-child-add{grid-area:1 / 2;justify-self:end}
-#modal [data-contract-child-responsive]>.table-density{grid-area:2 / 1 / 3 / -1;justify-content:flex-start}
-#modal [data-contract-child-responsive]>.table-density>[data-selection-mode]{margin-inline-start:auto}
-#modal [data-contract-child-responsive]>.table-scroll{grid-area:3 / 1 / 4 / -1;min-inline-size:0}
-#modal [data-contract-child-responsive] :is(.contract-child-add,[data-selection-mode]){min-block-size:44px;min-inline-size:100px;gap:6px}
-#modal .contract-sort-mobile{display:none!important}
-@media(max-width:640px){
- #modal [data-contract-child-responsive]>h4{grid-column:1/-1}
- #modal [data-contract-child-responsive] td[data-contract-add-footer]{display:flex!important;grid-column:1/-1;justify-content:flex-end;width:100%;border-block-start:1px solid var(--border)!important;padding-block-start:8px!important}
- #modal [data-contract-child-responsive] td[data-contract-add-footer]::before{display:none!important}
- #modal [data-contract-child-responsive] td[data-contract-add-footer]>.mobile-cell-value{display:flex;justify-content:flex-end;width:100%}
- #modal [data-contract-child-responsive]>.table-density>label{display:none!important}
- #modal [data-contract-child-responsive] table.standalone-management-open.mobile-records td.management-column{display:flex!important;grid-column:1/-1;width:100%!important;min-inline-size:0;justify-content:flex-end!important}
- #modal [data-contract-child-responsive] table td.management-column .row-actions{justify-content:flex-end!important}
- #modal section:has([data-toggle-detail-tools][aria-expanded="true"]) table.record-routes.mobile-records td.management-column[data-detail-tools]:not([hidden]){display:flex!important;grid-column:1/-1;justify-content:flex-end}
- #modal .contract-sort-mobile{display:inline-flex!important;min-block-size:44px}
+html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-standalone-table-controls, .tw-table-toolbar):has(+ .table-scroll > table) {
+ box-sizing: border-box;
+ min-inline-size: 0;
+ padding-inline: var(--pn-table-shell-inset) !important;
+ column-gap: var(--pn-table-shell-gap) !important;
 }
 
-/* Semantic add action: explicit text and plus icon share accessible white ink. */
-:is(#app,#modal) .btn[data-pn-command-tone="add"]{
- --pn-add-bg:#166534;--pn-add-fg:#fff;
- color:var(--pn-add-fg)!important;background:var(--pn-add-bg)!important;border-color:var(--pn-add-bg)!important;
+/* One Add control, two positions: heading on desktop, list footer on phones. */
+#modal [data-contract-child-responsive] {
+ display: grid;
+ grid-template-columns: minmax(0, 1fr) auto;
+ gap: var(--space-2);
+ align-items: center;
+ min-inline-size: 0;
 }
-:is(#app,#modal) .btn[data-pn-command-tone="add"]:not(:disabled):hover{--pn-add-bg:#14532d}
+#modal [data-contract-child-responsive] > h4 { grid-area: 1 / 1; margin: 0; }
+#modal [data-contract-child-responsive] > .contract-child-add { grid-area: 1 / 2; justify-self: end; }
+#modal [data-contract-child-responsive] > .table-density { grid-area: 2 / 1 / 3 / -1; justify-content: flex-start; }
+#modal [data-contract-child-responsive] > .table-density > [data-selection-mode] { margin-inline-start: auto; }
+#modal [data-contract-child-responsive] > .table-scroll { grid-area: 3 / 1 / 4 / -1; min-inline-size: 0; }
+#modal [data-contract-child-responsive] :is(.contract-child-add, [data-selection-mode]) {
+ min-block-size: 44px;
+ min-inline-size: 100px;
+ gap: var(--space-2);
+}
+#modal .contract-sort-mobile { display: none !important; }
+@media (max-width: 640px) {
+ #modal [data-contract-child-responsive] > h4 { grid-column: 1 / -1; }
+ #modal [data-contract-child-responsive] td[data-contract-add-footer] {
+  display: flex !important;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  width: 100%;
+  border-block-start: 1px solid var(--border) !important;
+  padding-block-start: var(--space-2) !important;
+ }
+ #modal [data-contract-child-responsive] td[data-contract-add-footer]::before { display: none !important; }
+ #modal [data-contract-child-responsive] td[data-contract-add-footer] > .mobile-cell-value {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+ }
+ #modal [data-contract-child-responsive] > .table-density > label { display: none !important; }
+ #modal [data-contract-child-responsive] table.standalone-management-open.mobile-records td.management-column {
+  display: flex !important;
+  grid-column: 1 / -1;
+  width: 100% !important;
+  min-inline-size: 0;
+  justify-content: flex-end !important;
+ }
+ #modal [data-contract-child-responsive] table td.management-column .row-actions { justify-content: flex-end !important; }
+ #modal section:has([data-toggle-detail-tools][aria-expanded="true"]) table.record-routes.mobile-records td.management-column[data-detail-tools]:not([hidden]) {
+  display: flex !important;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+ }
+ #modal .contract-sort-mobile { display: inline-flex !important; min-block-size: 44px; }
+}
+
+/* Semantic add action: explicit text and plus icon share accessible ink via theme tokens. */
+:is(#app, #modal) .btn[data-pn-command-tone="add"] {
+ color: var(--pn-add-fg, var(--on-primary)) !important;
+ background: var(--pn-add-bg, var(--primary)) !important;
+ border-color: var(--pn-add-bg, var(--primary)) !important;
+}
+:is(#app, #modal) .btn[data-pn-command-tone="add"]:not(:disabled):hover {
+ background: var(--pn-add-bg-hover, var(--primary-hover)) !important;
+ border-color: var(--pn-add-bg-hover, var(--primary-hover)) !important;
+}
 
 /* Personnel in the read-only contract dossier use the shared management column. */
-#modal table[data-contract-dossier-personnel] .management-column .row-actions{inline-size:100%}
-@media(max-width:640px){
- #modal table[data-contract-dossier-personnel].standalone-management-open td.management-column{
-  grid-column:1/-1;width:100%!important;min-width:0!important;justify-content:flex-end!important
+#modal table[data-contract-dossier-personnel] .management-column .row-actions { inline-size: 100%; }
+@media (max-width: 640px) {
+ #modal table[data-contract-dossier-personnel].standalone-management-open td.management-column {
+  grid-column: 1 / -1;
+  width: 100% !important;
+  min-width: 0 !important;
+  justify-content: flex-end !important;
  }
- #modal table[data-contract-dossier-personnel] .management-column .row-actions{justify-content:flex-end!important}
+ #modal table[data-contract-dossier-personnel] .management-column .row-actions { justify-content: flex-end !important; }
 }

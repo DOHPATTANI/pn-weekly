@@ -10,7 +10,7 @@ export const createProjectsPage = getBindings => ctx => {
   + importResultCard(state, 'contractRegistry')
   + `<div class="registry-ribbon-host">${periodBar(false)}${registrySummary(sharedRegistryRows(rows))}</div>`
   + sharedFilterSection()
-  + `<div class="card registry-panel-shell"><div class="registry-control-tools"><input id="registry-search" class="search" aria-label="ค้นหาทะเบียน" placeholder="ค้นหา ID Code เลขสัญญา ชื่องาน ผู้รับจ้าง (กด /)" value="${esc(query)}"><div id="registry-control-tools"></div></div>${registryTable(rows)}</div>`;
+  + `<div class="card registry-panel-shell"><div class="registry-control-tools"><input id="registry-search" class="search" type="search" aria-label="ค้นหาทะเบียน" placeholder="ค้นหา ID Code เลขสัญญา ชื่องาน ผู้รับจ้าง (กด /)" value="${esc(query)}"><div id="registry-control-tools"></div></div>${registryTable(rows)}</div>`;
 };
 
 // The cold path is loaded only when a registry action needs it.

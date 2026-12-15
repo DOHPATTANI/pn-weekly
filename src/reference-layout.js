@@ -12,9 +12,9 @@ function renderPnStatusIcon(key, className){
  const path=PN_STATUS_ART[key];
  return path?`<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`:'';
 }
-const REFERENCE_TONE_COLORS={forest:'#0f766e',green:'#42b997',blue:'#56aee0',amber:'#d6a653',violet:'#a855f7',red:'#e47882',slate:'#94a3b8'};
+const REFERENCE_TONE_COLORS={forest:'var(--tone-forest, var(--primary))',green:'var(--tone-green, var(--status-success-fg))',blue:'var(--tone-blue, var(--status-info-fg))',amber:'var(--tone-amber, var(--status-warning-fg))',violet:'var(--tone-violet, var(--status-delivery-fg))',red:'var(--tone-red, var(--status-danger-fg))',slate:'var(--tone-slate, var(--text-muted))'};
 /** Render crisp SVG progress ring matching plannet_doh_(2).html .v282-ring without external libraries. */
-function kpiRingSVG(ratio,color='#42b997'){
+function kpiRingSVG(ratio,color='var(--tone-green, var(--primary))'){
  if(!Number.isFinite(Number(ratio)))return '';
  const pct=Math.max(0,Math.min(100,Number(ratio)||0));
  return `<svg class="v282-ring" viewBox="0 0 64 64" role="img" aria-label="${pct.toFixed(1)}%"><circle cx="32" cy="32" r="25" fill="none" stroke="${esc(color)}" stroke-opacity=".18" stroke-width="5"/><circle cx="32" cy="32" r="25" fill="none" stroke="${esc(color)}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(pct*1.5708).toFixed(2)} 157.08" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" fill="${esc(color)}" font-size="12" font-weight="700">${Math.round(pct)}%</text></svg>`;
@@ -38,12 +38,12 @@ function renderScopeBudgetStrip(b){
  */
 function renderReferenceMetrics(metrics,owner){
  return `<section class="reference-metrics v282-kpi-grid" data-reference-metrics="${esc(owner)}" aria-label="ตัวเลขสรุป">${metrics.map((m,i)=>{
-  const fallbackColor=['#56aee0','#42b997','#d6a653','#e47882'][i%4];
+  const fallbackColor=['var(--tone-blue, var(--status-info-fg))','var(--tone-green, var(--status-success-fg))','var(--tone-amber, var(--status-warning-fg))','var(--tone-red, var(--status-danger-fg))'][i%4];
   const color=REFERENCE_TONE_COLORS[m.tone]||fallbackColor;
   const tag=m.filterKey?'button':'article';
   const attrs=m.filterKey?`type="button" data-p301-filter="${esc(m.filterKey)}" aria-pressed="${m.active?'true':'false'}"`:'';
   const progressBar=Number.isFinite(m.progress)?`<div class="v282-progress-track" aria-hidden="true"><span class="v283-progress" style="width:${Math.min(100,Math.max(0,m.progress))}%;background:${color}"></span>${Number.isFinite(m.target)?`<i class="weekly-metric-target" style="inset-inline-start:${Math.min(100,Math.max(0,m.target))}%"></i>`:''}</div>`:'';
-  return `<${tag} ${attrs} class="card relative overflow-hidden reference-metric v282-kpi v283-enter ${esc(m.tone)} ${m.active?'active':''} ${Number.isFinite(Number(m.ratio))?'has-ring':''}"><span class="v282-top-accent tone-${esc(m.tone)}" aria-hidden="true"></span>${Number.isFinite(Number(m.ratio))?kpiRingSVG(m.ratio,color):''}<div class="reference-metric-copy v282-kpi-copy"><h3>${esc(m.label)}</h3><div class="v"><b>${esc(m.value)}</b></div>${progressBar}<div class="s">${esc(m.detail)}</div></div></${tag}>`;
+  return `<${tag} ${attrs} class="card relative overflow-hidden reference-metric v282-kpi v283-enter ${esc(m.tone)} ${m.active?'active':''} ${Number.isFinite(Number(m.ratio))?'has-ring':''}"><span class="v282-top-accent tone-${esc(m.tone)}" aria-hidden="true"></span>${Number.isFinite(Number(m.ratio))?kpiRingSVG(m.ratio,color):''}<div class="reference-metric-copy v282-kpi-copy"><span class="kpi-label">${esc(m.label)}</span><div class="v"><b>${esc(m.value)}</b></div>${progressBar}<div class="s">${esc(m.detail)}</div></div></${tag}>`;
  }).join('')}</section>`;
 }
 

@@ -32,6 +32,9 @@ function readUiTheme() {
  }
 }
 
+const UI_MODE_SVG = Object.freeze({ sun: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>', moon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>' });
+const uiModeIconSVG = dark => dark ? UI_MODE_SVG.sun : UI_MODE_SVG.moon;
+
 function applyUiTheme(value = readUiTheme()) {
  const root = document.documentElement;
  const theme = uiThemeOptions[value.theme] ? value.theme : 'emerald';
@@ -48,7 +51,7 @@ function applyUiTheme(value = readUiTheme()) {
   const dark = effectiveMode === 'dark';
   modeBtn.setAttribute('aria-pressed', String(dark));
   modeBtn.title = dark ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด';
-  if (modeIcon) modeIcon.textContent = dark ? '☀' : '☾';
+  if (modeIcon) modeIcon.innerHTML = uiModeIconSVG(dark);
  }
 }
 

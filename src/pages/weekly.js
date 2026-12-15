@@ -7,17 +7,17 @@ export const createWeeklyPage = getBindings => ctx => {
  } = ctx;
  const r = report();
  if (r.id === 'EMPTY' || (r.funding || 'DOH') !== funding || (r.year && r.year !== year)) {
-  return header('อัปเดตรายสัปดาห์', 'ติดตามและอัปเดตความก้าวหน้าประจำสัปดาห์', '<button class="btn" data-action="restore">↑ นำเข้า JSON</button><button class="btn primary" data-action="new-report" data-ref-visible="true">＋ สร้างสัปดาห์รายงาน</button>')
+  return header('อัปเดตรายสัปดาห์', 'ติดตามและอัปเดตความก้าวหน้าประจำสัปดาห์', `<button type="button" class="btn" data-action="restore">${miniIcon('import')}<span>นำเข้า JSON</span></button><button type="button" class="btn primary" data-action="new-report" data-ref-visible="true">${miniIcon('add')}<span>สร้างสัปดาห์รายงาน</span></button>`)
    + periodBar()
    + sharedFilterSection()
    + '<div class="card notice">เพิ่มสัญญาหรือใช้เมนูนำเข้า / ส่งออกในทะเบียนสัญญา แล้วกดสร้างสัปดาห์รายงาน</div>';
  }
  const rows = activeRows();
- return header('อัปเดตรายสัปดาห์', 'วันอ้างอิงคำนวณ: ' + fmt(r.reference) + ' · สัปดาห์อังคาร–จันทร์', `<button class="btn" data-action="restore">↑ นำเข้า JSON</button><button class="btn" data-action="preview">ดูตัวอย่างรายงาน</button>${r.locked ? '<button class="btn" data-action="amend-report">แก้ไขรายงานนี้</button><button class="btn primary" data-action="new-report" data-ref-visible="true">＋ สร้างสัปดาห์ถัดไป</button>' : '<button class="btn" data-action="carry">ดึงค่าสัปดาห์ก่อน</button><button class="btn" data-action="confirm-unchanged">ยืนยันรายการที่ไม่เปลี่ยน</button><button class="btn primary" data-action="lock" data-ref-visible="true">✓ ตรวจสอบและเก็บรายงาน</button>'}`)
+ return header('อัปเดตรายสัปดาห์', 'วันอ้างอิงคำนวณ: ' + fmt(r.reference) + ' (สัปดาห์อังคาร–จันทร์)', `<button type="button" class="btn" data-action="restore">${miniIcon('import')}<span>นำเข้า JSON</span></button><button type="button" class="btn" data-action="preview">ดูตัวอย่างรายงาน</button>${r.locked ? `<button type="button" class="btn" data-action="amend-report">แก้ไขรายงานนี้</button><button type="button" class="btn primary" data-action="new-report" data-ref-visible="true">${miniIcon('add')}<span>สร้างสัปดาห์ถัดไป</span></button>` : `<button type="button" class="btn" data-action="carry">ดึงค่าสัปดาห์ก่อน</button><button type="button" class="btn" data-action="confirm-unchanged">ยืนยันรายการที่ไม่เปลี่ยน</button><button type="button" class="btn primary" data-action="lock" data-ref-visible="true">${miniIcon('confirm')}<span>ตรวจสอบและเก็บรายงาน</span></button>`}`)
   + periodBar()
   + weeklyArchiveStatus(r,weeklyReviewTotalText)
-  + (!r.locked ? `<div class="week-management"><button class="btn" data-action="edit-week">${miniIcon('edit')} แก้ไขช่วงสัปดาห์</button><button class="btn danger" data-action="cancel-week">${miniIcon('delete')} ยกเลิกสัปดาห์</button></div>` : '')
-  + (!r.locked && missingPaymentDates(r).length ? `<div class="notice" role="status">ข้อมูลเดิมมีสถานะเบิกจ่ายแล้วแต่ยังไม่ระบุวันที่ ${missingPaymentDates(r).length} สัญญา สร้างและแก้ไขฉบับร่างได้ กรุณากดบันทึกวันที่ให้ครบก่อนปิดรายงาน <button class="text-link" data-filter="paid">ดูสัญญาที่เบิกจ่ายแล้ว</button></div>` : '')
+  + (!r.locked ? `<div class="week-management"><button type="button" class="btn" data-action="edit-week">${miniIcon('edit')}<span>แก้ไขช่วงสัปดาห์</span></button><button type="button" class="btn danger" data-action="cancel-week">${miniIcon('delete')}<span>ยกเลิกสัปดาห์</span></button></div>` : '')
+  + (!r.locked && missingPaymentDates(r).length ? `<div class="notice" role="status">ข้อมูลเดิมมีสถานะเบิกจ่ายแล้วแต่ยังไม่ระบุวันที่ ${missingPaymentDates(r).length} สัญญา สร้างและแก้ไขฉบับร่างได้ กรุณากดบันทึกวันที่ให้ครบก่อนปิดรายงาน <button type="button" class="text-link" data-filter="paid">ดูสัญญาที่เบิกจ่ายแล้ว</button></div>` : '')
   + weeklySummary(rows)
   + sharedFilterSection()
   + projectTable(rows, true);

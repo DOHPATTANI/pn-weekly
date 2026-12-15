@@ -104,16 +104,16 @@ async function openPnPavementForm(segment=null){
     <button type="button" class="btn" aria-controls="pn-pav-step-4" data-pav-jump="pn-pav-step-4">หมายเหตุ</button>
    </nav>
    <section id="pn-pav-step-1" data-form-section tabindex="-1" aria-label="ช่วงทางและช่องจราจร">
-   ${group('1 · ช่วงทางและช่องจราจร',['km_start_m','km_end_m','lanes_left','lanes_right'],'<p class="hint" id="pn-pav-km-format">กรอกหลัก กม. เช่น 69+759 (กม. 69 และ 759 เมตร)</p>')}
+   ${group('1. ช่วงทางและช่องจราจร',['km_start_m','km_end_m','lanes_left','lanes_right'],'<p class="hint" id="pn-pav-km-format">กรอกหลัก กม. เช่น 69+759 (กม. 69 และ 759 เมตร)</p>')}
    <div class="form-grid pn-pav-totals" aria-live="polite">
     <div class="card"><span class="sub">ระยะทาง (กม.)</span><br><output data-pav-calc="distanceKm">–</output></div>
     <div class="card" data-pav-equivalent-card><span class="sub">ระยะทางเทียบ 2 ช่อง (กม.)</span><br><output data-pav-calc="twoLaneDistanceKm">–</output></div>
    </div>
    <details class="card pn-pav-form-section"><summary>รายละเอียดผิวทางและไหล่ทางรายช่อง</summary><p class="hint">แสดงช่องตามจำนวนซ้ายและขวา เลือกผิวทางของแต่ละช่องแยกกันได้</p><div data-pav-lanes></div></details>
    </section>
-   ${group('2 · เกาะกลางและประเภททาง',['median_type','median_width_m','eq','mission','road_type','road_form'],'','pn-pav-step-2')}
-   ${group('3 · ตำแหน่ง',['province_name','amphoe_name','tambon_name'],'','pn-pav-step-3')}
-   ${group('4 · หมายเหตุ',['note'],'','pn-pav-step-4')}
+   ${group('2. เกาะกลางและประเภททาง',['median_type','median_width_m','eq','mission','road_type','road_form'],'','pn-pav-step-2')}
+   ${group('3. ตำแหน่ง',['province_name','amphoe_name','tambon_name'],'','pn-pav-step-3')}
+   ${group('4. หมายเหตุ',['note'],'','pn-pav-step-4')}
   </div>
   <div class="actions ledger-edit-actions">${hasEdit?renderLedgerEditRemove():''}<button type="button" class="btn" data-pav-close>ปิด</button><button class="btn primary" type="submit" disabled>บันทึก</button></div>
  </form>`);
@@ -190,7 +190,7 @@ async function openPnPavementForm(segment=null){
    const surface=prior?.surface_type??(originalLaneKeys.has(lane)?'':'AC.');
    const shoulder=prior ? (prior.shoulder_type??'') : (originalLaneKeys.has(lane)?'':surface);
    const label=pavementTablePresentation.laneLabel(lane);
-   return `<fieldset class="form-grid pn-pav-lane" data-pav-lane="${lane}"><legend>${pavementTablePresentation.laneLabel(lane,false)} · ${lane}</legend>
+   return `<fieldset class="form-grid pn-pav-lane" data-pav-lane="${lane}"><legend>${pavementTablePresentation.laneLabel(lane,false)} (${lane})</legend>
    ${choice(lane+'_surface','ชนิดผิวทาง · '+label,'lane_surface',60,surface)}
    ${choice(lane+'_shoulder','ไหล่ทาง · '+label,'shoulder_type',60,shoulder)}</fieldset>`;
   };
@@ -334,7 +334,7 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   }).join('')}</div></div>`:'';
  };
  const laneCards=sideCards('L','ซ้ายทาง')+sideCards('R','ขวาทาง');
- modal(header||'รายละเอียดบัญชีผิวทาง',`<article id="pn-pavement-detail">
+ modal(header?'รายละเอียดบัญชีผิวทาง: '+header:'รายละเอียดบัญชีผิวทาง',`<article id="pn-pavement-detail">
   <section class="pn-pav-form-section pn-pav-detail-hero" aria-label="ช่วงกิโลเมตร">
    <div class="pn-pav-detail-chain"><div><span class="sub">ช่วงกิโลเมตร</span><br><strong>${esc(fmt(get('km_start_m','kmStartM')))} – ${esc(fmt(get('km_end_m','kmEndM')))}</strong></div></div>
    <div class="form-grid pn-pav-totals">
@@ -343,7 +343,7 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
    </div>
   </section>
   ${location.length?`<section class="card pn-pav-form-section pn-pav-location" aria-label="พื้นที่">
-   ${pin}<div data-pav-location>${location.map(x=>`<b>${x}</b>`).join('<span aria-hidden="true"> · </span>')}</div>
+   ${pin}<div data-pav-location class="pn-pav-location-list">${location.map(x=>`<span class="pn-pav-location-chip">${x}</span>`).join('')}</div>
   </section>`:''}
   ${card('เกาะกลางและลักษณะทาง',[
    ['ช่องซ้าย',get('lanes_left','lanesLeft')],['ช่องขวา',get('lanes_right','lanesRight')],
@@ -363,10 +363,6 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   </div>
  </article>`);
  const detail=$('#pn-pavement-detail');
- if(header){
-  const h=$('#dialog-title');
-  if(h){const label=document.createElement('small');label.className='pn-pav-kicker';label.textContent='รายละเอียดบัญชีผิวทาง';h.prepend(label);}
- }
  if(detail){
   detail.querySelector('[data-pav-detail-close]').onclick=()=>detail.closest('dialog')?.close();
   const sectionId=String(get('section_id','sectionId')??'');
