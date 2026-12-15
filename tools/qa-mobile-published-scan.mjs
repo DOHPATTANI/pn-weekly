@@ -36,6 +36,7 @@ const sha=digest(Buffer.from(await (await fetch(appUrl)).arrayBuffer()));
 const expected=digest(await readFile('dist/app.js'));
 if(sha!==expected)throw new Error('Published app.js differs from built pinned baseline: '+sha+' expected '+expected);
 console.error('published app digest '+sha);
+// Every viewport gets a fresh browser context; no user cache or state is reused.
 async function run(width,theme){
  const viewport={width,height:width===844?390:width<=430?844:1024};
  const ctx=await browser.newContext({viewport,screen:viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1,locale:'th-TH',timezoneId:'Asia/Bangkok',colorScheme:theme,serviceWorkers:'block'});
