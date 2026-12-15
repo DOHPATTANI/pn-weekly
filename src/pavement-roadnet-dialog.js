@@ -65,7 +65,7 @@ export async function pnSavePavementOnce(session,request){
 }
 // Shared open-access add/edit form.
 function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,refreshHighwayPavementSection,modal,esc,$,toast,
- pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit,formatControlSectionOption,renderIconAction}){
+ pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit,formatControlSectionOption,renderIconAction,pavementTablePresentation}){
 async function openPnPavementForm(segment=null){
  const highwayState=getHighwayState();
  if(getView()!=='highways'||highwayState.isSyntheticFallback)return;
@@ -189,9 +189,10 @@ async function openPnPavementForm(segment=null){
    const prior=cache.get(lane);
    const surface=prior?.surface_type??(originalLaneKeys.has(lane)?'':'AC.');
    const shoulder=prior ? (prior.shoulder_type??'') : (originalLaneKeys.has(lane)?'':surface);
-   return `<fieldset class="form-grid pn-pav-lane" data-pav-lane="${lane}"><legend>ช่อง ${lane}</legend>
-   ${choice(lane+'_surface','ผิวทาง '+lane,'lane_surface',60,surface)}
-   ${choice(lane+'_shoulder','ไหล่ทาง '+lane,'shoulder_type',60,shoulder)}</fieldset>`;
+   const label=pavementTablePresentation.laneLabel(lane);
+   return `<fieldset class="form-grid pn-pav-lane" data-pav-lane="${lane}"><legend>${pavementTablePresentation.laneLabel(lane,false)} · ${lane}</legend>
+   ${choice(lane+'_surface','ชนิดผิวทาง · '+label,'lane_surface',60,surface)}
+   ${choice(lane+'_shoulder','ไหล่ทาง · '+label,'shoulder_type',60,shoulder)}</fieldset>`;
   };
   lanes.innerHTML=[['L','ฝั่งซ้าย'],['R','ฝั่งขวา']].map(([side,label])=>{
    const group=keys.filter(key=>key.startsWith(side));
@@ -326,7 +327,7 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   const items=laneKeys.filter(k=>k.startsWith(side)&&(hasValue(byLane.get(k)?.surface_type)||hasValue(byLane.get(k)?.shoulder_type)));
   return items.length?`<div class="pn-pav-lane-side"><h4>${label}</h4><div class="pn-pav-lane-map">${items.map(key=>{
    const lane=byLane.get(key), paint=surface(lane?.surface_type);
-   return `<div class="pn-pav-lane-card is-${paint.tone}" aria-label="ช่อง ${key}: ${esc(paint.text)}">
+   return `<div class="pn-pav-lane-card is-${paint.tone}" aria-label="${pavementTablePresentation.laneLabel(key)}: ${esc(paint.text)}">
     <b>${key}</b>${hasValue(lane?.surface_type)?`<span class="pn-pav-lane-surface">${esc(paint.text)}</span>`:''}
     ${hasValue(lane?.shoulder_type)?`<small>ไหล่ ${esc(lane.shoulder_type)}</small>`:''}
    </div>`;

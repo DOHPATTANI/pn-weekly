@@ -27,10 +27,22 @@ test('history includes alias spans, deduplicates the same span and excludes anot
  assert.equal(start.routeNumber,'42');
 });
 
-test('section and name can match without a road-code match; reject name mismatch',()=>{
+test('legacy name fallback applies only without a stable ID or an exact code match',()=>{
  const differentRoad={...legacy,routeNumber:'743'};
  assert.equal(currentAssetHistoryCatalog([current],[differentRoad])[0].id,current.id);
- assert.deepEqual(currentAssetHistoryCatalog([current],[{...legacy,sectionName:'Another section'}]),[]);
+ assert.deepEqual(currentAssetHistoryCatalog([current],[{...differentRoad,sectionName:'Another section'}]),[]);
  const other={...current,routeNumber:'0743',id:'other'};
  assert.equal(currentAssetHistoryCatalog([current,other],[differentRoad])[0].id,other.id);
+});
+
+
+test('current label follows a stable binding after rename; never use a mutable name to override identity',()=>{
+ const renamed={...current,sectionName:'Renamed current section'};
+ const another={...current,id:'other',routeNumber:'0043'};
+ assert.equal(currentAssetHistoryCatalog([renamed,another],[legacy])[0].sectionName,renamed.sectionName);
+ assert.equal(currentAssetHistoryCatalog([renamed,another],[{...legacy,routeNumber:'9742',highwaySectionId:current.id}])[0].id,current.id);
+ assert.deepEqual(currentAssetHistoryCatalog([renamed,another],[{...legacy,highwaySectionId:'retired-id'}]),[]);
+ assert.deepEqual(currentAssetHistoryCatalog([renamed,another],[{...legacy,highwaySectionId:another.id}]),[]);
+ assert.deepEqual(currentAssetHistoryCatalog([renamed,{...renamed,id:'duplicate'}],[legacy]),[]);
+ assert.equal(currentAssetHistoryCatalog([renamed,{...renamed,id:'duplicate'}],[{...legacy,highwaySectionId:current.id}])[0].id,current.id);
 });

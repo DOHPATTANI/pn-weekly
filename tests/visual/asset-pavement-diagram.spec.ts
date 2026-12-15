@@ -110,7 +110,7 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(details.getByText('ผิวทาง รวม 11 ม. · ไม่มีเกาะกลาง · 0 ม.',{exact:true})).toBeVisible();
  await expect(details.getByText('ต.เหนือ · อ.เมืองทดสอบ · จ.สมมุติ',{exact:true})).toBeVisible();
  await expect(details.getByText('ไม่ระบุจำนวนช่อง',{exact:true})).toBeVisible();
- await expect(details.locator('.hw-surface-pill').getByText('Conc.',{exact:true})).toHaveCount(2);
+ await expect(details.locator('.hw-surface-pill')).toHaveCount(0);
  await expect(details.locator('button,[data-row-details],[data-row-selector]')).toHaveCount(0);
  expect(pavementReads).toEqual([section.id]);
  await expect(details.getByText(/OLD-ASSET/)).toHaveCount(0);
@@ -120,8 +120,9 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(ledgerRows.nth(1)).toContainText('10+000 – 11+000');
  await expect(ledgerRows.nth(1)).toContainText('ทางขนาน · ทางเชื่อมทดสอบ');
  await expect(ledgerRows.nth(1)).toContainText('ซ้าย 5 ม.');
- await expect(ledgerRows.nth(1).locator('.hw-surface-pill')).toHaveText('Conc.');
- await expect(ledgerRows.nth(1)).toContainText('L1:Conc.');
+ await expect(ledgerRows.nth(1).locator('.hw-pav-lane-count')).toHaveText('จำนวนช่องจราจร');
+ await expect(ledgerRows.nth(1).getByRole('list',{name:'ซ้ายทาง'}).getByRole('listitem')).toHaveText(['L1Conc.']);
+ await expect(ledgerRows.nth(1).getByRole('list',{name:'ขวาทาง'})).toHaveCount(0);
  await expect(ledgerRows.nth(2)).toContainText('11+500 – 12+000');
  await expect(details).not.toContainText('ARCHIVED-ROW');
  await expect(details.getByText('NOT-THIS-SECTION', {exact:true})).toHaveCount(0);
@@ -129,6 +130,8 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  expect(shownIds).toEqual(['cur','same-km-parallel','partial']);
  const sampleCells=['.hw-pav-route','.hw-pav-chain','.hw-pav-location'];
  const assetCells=await Promise.all(sampleCells.map(c=>ledgerRows.first().locator(c).innerText()));
+ const surfaceWithoutExtras=async(row:typeof ledgerRows)=>row.locator('.hw-pav-surface').evaluate(el=>[...el.querySelectorAll('.hw-pav-lane-count,.hw-pav-lane-summary,.hw-pav-lanes')].map(child=>child.textContent));
+ const assetOneSide=await surfaceWithoutExtras(ledgerRows.nth(1));
  const layout=await ledgerRows.first().evaluate(row=>[...row.cells].map(cell=>cell.getBoundingClientRect().top));
  expect(width<=640?layout.every((top,i)=>i===0||top>layout[i-1]):layout.every(top=>top===layout[0])).toBe(true);
  const accent=ledgerRows.first().locator('.hw-pav-route');
@@ -196,6 +199,8 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  expect((await registry.locator('thead th').allTextContents()).slice(0,4)).toEqual(headingsText);
  const registryRow=registry.locator('[data-hw-select-pavement="cur"]');
  expect(await Promise.all(sampleCells.map(c=>registryRow.locator(c).innerText()))).toEqual(assetCells);
+ expect(await surfaceWithoutExtras(registry.locator('[data-hw-select-pavement="same-km-parallel"]'))).toEqual(assetOneSide);
+ await expect(registry.locator('.hw-surface-pill')).toHaveCount(0);
  expect(pavementReads).toEqual([section.id,null]);
  expect(seen).toContain('pn2_highway_list_segments');
  expect(unexpected).toEqual([]);
