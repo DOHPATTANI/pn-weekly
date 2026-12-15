@@ -1,5 +1,5 @@
 # PLANNET DOH — AGENTS.md
-**Current baseline:** v27.3 (Unified Extensible Architecture, Flexible Dashboard & Live Database Edition)  
+**Current baseline:** v27.4 (Unified Extensible Architecture, Centralized Design Tokens, Surface Ladder & Live Database Edition)  
 **Language:** ตอบและสื่อสารกับผู้ใช้เป็นภาษาไทย เว้นแต่ผู้ใช้ร้องขอภาษาอื่น
 
 เอกสารนี้เป็นกฎการทำงานปัจจุบันของ PLANNET DOH สำหรับ Codex, AI agents และผู้พัฒนา  
@@ -451,12 +451,12 @@
 ## 11. UI, Design Tokens, Accessibility และ Responsive
 
 ### 11.1 General UI, Design Tokens และ Component Variants
-- บังคับใช้ [UI Release Gate](docs/UI-RELEASE-GATE.md) ทุกงาน UI: ตรวจภาพทุกหน้าที่ได้รับผลก่อนเผยแพร่ ห้ามผ่านกรอบว่าง ตัวกรอง/ID ซ้ำ CTA ซ้ำ กรอบเครื่องมือซ้อน หรือการ์ดตกแถวโดยไม่ตั้งใจ ห้ามใช้ test/build ผ่านแทนการตรวจหน้าตา
-- ใช้ **CSS Design Tokens (`:root`)** ควบคุมสี พื้นผิว ขอบมน ระยะห่าง และฟอนต์จากจุดเดียว:
-  - Sidebar โทนสีเขียวเข้มกรมทางหลวงพร้อมแถบไฮไลต์สีทอง (`--g900`, `--g800`, `--gold`) และโลโก้ `PLANNET DOH` สองสี (`brand-gold` / `brand-cream`)
-  - Topbar โปร่งแสงพร้อมป้าย Breadcrumb ทรงแคปซูลและจุดสถานะสีเขียว
-  - การ์ดและแผงข้อมูลขอบมนพร้อมเงาละเอียด และระบบ Component Variants (`.dash-v25-*`)
-- อนุญาตให้เพิ่มและขยาย Design Tokens, Component Variants และคลาส `.dash-v25-*` ใน `styles.css` โดยไม่ต้องใช้ Tailwind CDN/runtime ภายนอก
+- บังคับใช้ [UI Release Gate](docs/UI-RELEASE-GATE.md) และ [PN Impeccable Review](.agents/skills/pn-impeccable-review/SKILL.md) ทุกงาน UI: ตรวจภาพทุกหน้าที่ได้รับผลทั้ง Light/Dark และ `320px`–`1440px` ก่อนเผยแพร่ ห้ามผ่านกรอบซ้อน `.card .card` กรอบว่าง ตัวกรอง/ID ซ้ำ CTA ซ้ำ กรอบเครื่องมือซ้อน หรือการ์ดตกแถวโดยไม่ตั้งใจ ห้ามใช้ test/build ผ่านแทนการตรวจหน้าตา
+- ใช้ **CSS Design Tokens (`src/theme-tokens.css` `:root`)** เป็น Single Source of Truth ควบคุมสี (3 ธีม `emerald`/`ocean`/`slate` × `light`/`dark`/`system`), `4px` spacing grid (`--space-*`), ขอบมน (`--radius-*`), type scale (`--text-*`), เงา, motion และ `--z-*` จากจุดเดียว พร้อม `src/ui-surfaces.css` และ `src/reference-shell.css` สำหรับ surface ladder (`--bg-page` → `--bg-surface` → `--bg-elevated`) และรักษากฎ static design lint (`sloplint`: 0 FAIL / 0 REFLEX ห้ามเพิ่ม literal colors หรือ magic spacing นอก `src/theme-tokens.css`):
+  - Sidebar โทนสีเข้มประจำธีม (ค่าเริ่มต้น Deep Emerald `--bg-sidebar`) พร้อมแถบไฮไลต์สีทอง (`--accent` / `--hero-accent`) และโลโก้ `PLANNET PN`
+  - Topbar และ Header ใช้ token ของธีมพร้อม Breadcrumb, scope selectors (`.pn-scope-label` ไม่ล้นขอบมือถือ) และป้ายสถานะที่อ่านชัด
+  - การ์ดและแผงข้อมูลใช้ hairline surface ladder (`.dash-v25-card`, `.dash-v25-kpi-card`, `.budget-summary-card`) โดยคงสีเฉพาะที่เทสต์/โดเมนกำหนด (`#166534` Add, `#D71920` Delete, 6-tone `.weekly-bento-card` gradients, `4px` route swatch บน `[data-pavement-table]`)
+- อนุญาตให้เพิ่มและขยาย Design Tokens ใน `src/theme-tokens.css` และ Component Variants / Surface rules ใน `src/ui-surfaces.css`, `src/reference-shell.css`, `src/*.css` แล้วรัน `node tools.mjs source` เพื่อคอมไพล์ลง `styles.css` โดยไม่ใช้ Tailwind CDN/runtime ภายนอก
 - รักษาสไตล์ของเอกสารราชการสำหรับพิมพ์/ส่งออก (Executive report, P.3-01 PDF, image และ native Excel renderer styles) แยกจาก Design Tokens ของหน้า Dashboard
 - `operationFeedback` เป็น owner เดียวของ visible save/load feedback
 - Errors ต้อง preserve input values และแสดง cause/fix/safe retry
@@ -497,7 +497,7 @@
 - **Dashboard KPI Card (`.dash-v25-kpi-card`):** ใช้ `position: relative` เพื่อวางกราฟ `<svg class="spark">` ที่มุมขวาล่าง (`position: absolute`)
 - **Proportional Status Bar (`.dash-v25-card.pipe .pbar`):** ใช้ `overflow: visible` และ `z-index: 30` บน Tooltip (`i[data-tip]:hover::after` / `::before`)
 - Table pinned columns/headers: `z-index: 2–3`
-- Modal: `z-index: 1500` | Toast: `z-index: 100` | Flatpickr: `z-index: 10000`
+- Modal: `1500` (`--z-modal`) | Toast: `1600` (`--z-toast`) | Guided tour: `1700` (`--z-tour`) | Flatpickr: `10000` (`--z-flatpickr`)
 - `#operation-feedback`: `z-index: 2147483647`
 
 ---

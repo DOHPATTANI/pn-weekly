@@ -836,3 +836,9 @@ The ROW ledger joins the same section ID and its owning route ID as pavement. Re
 - Put skill entry points in the existing .agents/skills workspace, preserving PN Weekly source-locator, Supabase and Playwright guides and using official guidance for tokens, shell and forms.
 - Keep ADK and Impeccable guidance outside the Vanilla JS runtime. Monitor reads exact GitHub evidence; roles do not create production, DB, browser or release permissions.
 - Roll back this docs/skill commit without rebuilding or changing data.
+
+### 2026-12-16 — Sync design governance rules with v27.4 centralized token & surface architecture
+- Updated `DESIGN.md`, `AGENTS.md`, `docs/UI-LAYOUT-STANDARDS-v27.3.md`, `docs/UI-RELEASE-GATE.md`, and `docs/AI-ENTRY-MAP.md` to reflect the shipped v27.4 Hallmark redesign (`b41e327`, GitHub Actions run `49631414599`).
+- Codified `src/theme-tokens.css` as the single `:root` token owner (3 themes x light/dark/system, `4px` spacing grid, `--text-dock`, `--pn-icon-sheen`, semantic `--t-l-*`/`--t-d-*`, and `--z-*` contract), paired with `src/ui-surfaces.css` and `src/reference-shell.css` for the unified hairline surface ladder, zero nested `.card .card`, 0 FAIL / 0 REFLEX token discipline, balanced split-views, mobile `320px` dock/toolbar constraints, and preserved action-color contracts (`#166534` Add, `#D71920` Delete, 6-tone `.weekly-bento-card` gradients, `4px` `[data-pavement-table]` swatches) while keeping `.main-report`, `.p301-accessible`, and live DB data strictly isolated.
+- Aligned z-index values in `AGENTS.md` § 11.4 and `docs/UI-LAYOUT-STANDARDS-v27.3.md` with `src/theme-tokens.css:60-79`.
+- Roll back by reverting this documentation commit; no runtime code, bundle, or database schema changes included.
