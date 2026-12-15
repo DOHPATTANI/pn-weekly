@@ -1,10 +1,11 @@
 import {createHash} from 'node:crypto';
 import {expect,test,type Page} from '@playwright/test';
-import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+import {applyWorkCodeCatalog,createReport,normalizeState} from '../../app.js';
+import {buildPavementExchangeCsv} from '../../src/highway-import.js';
 
 const site='https://dohpattani.github.io',root='/pn-weekly/';
 const common={'app.js':'f6ef7fce1c79e5b82845287aeb3e08bdbcab61d6','styles.css':'3d43c636044c315623f59df6fba36adbcc17259b'};
-const modules={p301:['p301-page.js','99aadeef0572ae21028d98cdc4f502b40e75fe51'], 'asset-history':['asset-history-page.js','ffe99e09cc1eb2186050900ab43bbebffe0431ed'],projects:['projects-page.js','5f7f618d514dcf948292349ba9a220f5c4d47beb'],catalog:['catalog-page.js','af2dcb8117dec376310d5bbc747dd6582dfc7836']} as const;
+const modules={p301:['p301-page.js','99aadeef0572ae21028d98cdc4f502b40e75fe51'], 'asset-history':['asset-history-page.js','ffe99e09cc1eb2186050900ab43bbebffe0431ed'],projects:['projects-page.js','5f7f618d514dcf948292349ba9a220f5c4d47beb'],catalog:['catalog-page.js','af2dcb8117dec376310d5bbc747dd6582dfc7836'],weekly:['weekly-page.js','a5784b06ef8f2e3a750883ba88aa73e24b61f662'],reports:['reports-page.js','7a75d684d3191296142070370e939fc4c73a9e84'],quality:['quality-page.js','a6716182da7e9739ec5605217fff6a589fbebe9d'],highways:['highway-page.js','363b57cb8c9ff166581563dfe0fe767907a1cb77'],audit:['audit-page.js','58970cd83ff8e44ce6e4cc8eb6c3c3786b9b6de2']} as const;
 const hash=(data:Buffer)=>createHash('sha1').update('blob '+data.length+'\0').update(data).digest('hex');
 const route={id:'qa-global-route',route_code:'0042',official_name:'Synthetic audit road',is_active:true};
 const section={id:'qa-global-section',route_id:route.id,section_code:'0201',section_name:'Synthetic audit section',km_start_m:69759,km_end_m:90000,is_active:true};
@@ -16,7 +17,9 @@ const report={id:'qa-global-report',year:2569,funding:'DOH',title:'Synthetic aud
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:1,years:[2569],projects:[project],contractRegistry:[contract],contractors:[{id:'qa-global-company',name:project.contractor}],reports:[report],settings:{highwayConfig:{features:{longdoMap:false}}}}));
 const pavement=[{id:'qa-global-pavement',section_id:section.id,is_active:true,survey_year:2569,km_start_m:69759,km_end_m:77300,side:'both',road_type:'ทางหลัก',lanes_left:1,lanes_right:1,lanes_total:2,width_m:7,province_name:'ปัตตานี',surface_type:'AC.'}];
 
-async function open(page:Page,screen:keyof typeof modules){
+const auditRun={id:'qa-global-audit-run',fileName:'Synthetic audit CSV',at:'2026-12-09T08:00:00Z',labels:{sample:'Synthetic audit contract'}};
+const auditChange={path:'contractRegistry / sample / note',before:'Synthetic old value',after:'Synthetic new value',kind:'updated'};
+async function open(page:Page,screen:keyof typeof modules,seed=workspace,detailReport=report){
  const [assetFile,assetPin]=modules[screen];
  const pins:Record<string,string>={...common,[assetFile]:assetPin};
  const checked=new Set<string>(),writes:string[]=[],other:string[]=[],errors:string[]=[],docs:string[]=[];
@@ -36,9 +39,11 @@ async function open(page:Page,screen:keyof typeof modules){
   if(req.method()==='OPTIONS')return reqRoute.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'apikey,authorization,content-type,x-client-info,prefer'}});
   if(req.method()!=='POST')return reqRoute.abort();
   const mock=(json:unknown)=>reqRoute.fulfill({json,headers:{'access-control-allow-origin':'*'}});
-  if(['pn2_load_screen','pn2_load_scope','pn2_load_workspace','pn2_load_active_workspace'].includes(file))return mock(workspace);
-  if(file==='pn2_load_report_detail')return mock({...workspace,report,revision:1});
+  if(['pn2_load_screen','pn2_load_scope','pn2_load_workspace','pn2_load_active_workspace'].includes(file))return mock(seed);
+  if(file==='pn2_load_report_detail')return mock({...seed,report:detailReport,revision:seed.revision});
   if(file==='pn2_load_branding')return mock({});
+  if(['pn2_search_history','pn2_load_history_page'].includes(file))return mock({rows:[{run:auditRun,change:auditChange,changeIndex:0}],page:1,pages:1,total:1,audit:[]});
+  if(file==='pn2_load_history_change')return mock({change:auditChange});
   if(file==='pn2_load_asset_history')return mock({asset,assets:[{...asset,contractCount:1}],contractRegistry:[contract],years:[2569],fundingSources:[],unlinkedContracts:0});
   if(file==='pn2_highway_list_registry')return mock({routes:[route],sections:[section],audit:[]});
   if(file==='pn2_highway_list_import_batch')return mock({batches:[],batch:null,rows:[]});
@@ -118,4 +123,109 @@ test('catalog generic detail stays in the shared Manage cell',async({page})=>{
  await detail.click();await expect(modal(page).locator('.row-detail')).toContainText(project.contractor);
  await modal(page).locator('[data-row-detail-close]').click();
  expect(await misplaced(page)).toBe(0);finish();
+});
+
+const archivedReport={...report,entries:{[project.id]:{plan:97,actual:93,weekly:0,confirmed:true,payment:'รอส่งมอบงาน',note:''}},snapshots:{[project.id]:project}};
+function weeklySeed(locked:boolean){
+ const seed=applyWorkCodeCatalog(normalizeState({...structuredClone(workspace),reports:[structuredClone(archivedReport)]}));
+ const active=locked?archivedReport:createReport(seed,{start:'2026-12-01',end:'2026-12-07',reference:'2026-12-07'},2569,'DOH');
+ return {active,seed:{...seed,reports:locked?[archivedReport]:[archivedReport,active],loadedScope:{reportId:active.id,funding:'DOH',year:2569,previousEntries:archivedReport.entries}}};
+}
+for(const locked of [false,true])test('weekly '+(locked?'archive':'open')+' uses one Manage eye and no inline duplicate',async({page})=>{
+ const {active,seed}=weeklySeed(locked),finish=await open(page,'weekly',seed,active);
+ const row=page.locator('.weekly-table tr[data-id="'+project.id+'"]');
+ const eye=row.locator('.management-column [data-row-details]'),manage=page.locator('.weekly-table-panel [data-selection-mode]');
+ await expect(row).toHaveCount(1);
+ await expect(row.locator('td:not(.management-column) [data-row-details]')).toHaveCount(0);
+ await expect(eye).toHaveCount(1);await expect(eye).toBeHidden();
+ await expect(page.locator('.pn-archived-cards .pn-archived-open')).toHaveCount(0);
+ await manage.click();await expect(eye).toBeVisible();
+ await expect(eye).toHaveAccessibleName(/ดูรายละเอียด/);
+ const writeActions=row.locator('[data-weekly-manage-edit],[data-weekly-manage-delete]');
+ await expect(writeActions).toHaveCount(locked?0:2);
+ await eye.focus();await eye.press('Enter');
+ await expect(modal(page).locator('.row-detail')).toBeVisible();
+ await page.keyboard.press('Escape');await expect(modal(page)).toHaveCount(0);
+ await expect(eye).toBeFocused();
+ await manage.click();await expect(eye).toBeHidden();
+ expect(await misplaced(page)).toBe(0);finish();
+});
+
+test('report archive distinguishes generic Manage detail from preview and reopen commands',async({page})=>{
+ const {active,seed}=weeklySeed(true),finish=await open(page,'reports',seed,active);
+ const row=page.locator('table[data-table-owner=archive] tr[data-select-id="'+active.id+'"]');
+ const manage=page.locator('.archive-panel .table-density [data-selection-mode]'),cell=row.locator('.management-column');
+ await expect(row.locator('td:not(.management-column) [data-row-details]')).toHaveCount(0);
+ await expect(cell).toBeHidden();await manage.click();
+ const eye=cell.locator('[data-row-details]');await expect(eye).toHaveCount(1);
+ await expect(cell.locator('[data-preview-archive-report]')).toHaveAccessibleName('ดูตัวอย่างรายงาน');
+ await expect(cell.locator('[data-open-report]')).toHaveAccessibleName('เปิดเพื่อแก้ไข');
+ await eye.focus();await eye.press('Enter');await expect(modal(page).locator('.row-detail')).toBeVisible();
+ await page.keyboard.press('Escape');await expect(modal(page)).toHaveCount(0);await expect(eye).toBeFocused();
+ expect(await misplaced(page)).toBe(0);finish();
+});
+
+test('Quality uses shared Manage and retains separate report and review controls',async({page})=>{
+ const reports=['QA-QUALITY-A','QA-QUALITY-B'].map(id=>({id,title:id,start:'2026-02-02',end:'2026-02-08',year:2569,funding:'DOH',entries:{},locked:false}));
+ const seed=applyWorkCodeCatalog(normalizeState({version:1,revision:1,years:[2569],projects:[],contractors:[],reports,settings:{}}));
+ const finish=await open(page,'quality',seed);
+ const row=page.locator('table[data-table-owner=quality] tr').filter({hasText:'รอบวันที่ซ้ำตามต้นฉบับ'}).first();
+ const cell=row.locator('.management-column'),eye=cell.locator('[data-row-details]');
+ await expect(eye).toHaveCount(1);await expect(eye).toBeHidden();
+ await page.getByRole('button',{name:'จัดการ',exact:true}).click();
+ await expect(eye).toBeVisible();
+ await expect(cell.locator('[data-open-report]')).toBeVisible();
+ await expect(cell.locator('[data-quality-review]')).toBeVisible();
+ await expect(row.locator('td:not(.management-column) [data-row-details]')).toHaveCount(0);
+ await eye.click();await expect(modal(page).locator('.row-detail')).toBeVisible();
+ await modal(page).locator('[data-row-detail-close]').click();
+ expect(await misplaced(page)).toBe(0);finish();
+});
+
+test('Highway opt-outs retain only their specialized views and fresh CSV rows use a named tail',async({page})=>{
+ const finish=await open(page,'highways');
+ const tablePane=page.locator('[data-hw-mobile-pane=table]');
+ if(await tablePane.isVisible())await tablePane.click();
+ const search=page.locator('#hw-search-registry-table');
+ await expect(search.locator('[data-hw-select-section="'+section.id+'"]')).toHaveCount(1);
+ await expect(search.locator('[data-row-details]')).toHaveCount(0);
+ await page.locator('[data-hw-manage-search]').click();
+ await expect(search.locator('td.hw-search-manage-cell [data-hw-search-view]')).toBeVisible();
+ await page.locator('[data-hw-tab=pavement]').click();
+ if(await tablePane.isVisible())await tablePane.click();
+ const ledger=page.locator('table[data-table-owner=highways-pavement]');
+ await expect(ledger.locator('[data-hw-select-pavement="'+pavement[0].id+'"]')).toHaveCount(1);
+ await expect(ledger.locator('[data-row-details]')).toHaveCount(0);
+ await page.locator('[data-highway-table-manage]').click();
+ await expect(ledger.locator('.management-column [data-hw-detail-pavement]')).toBeVisible();
+ await page.locator('[data-highway-table-manage]').click();
+ await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า$/}).click();
+ await page.locator('[data-hw-import-csv]').click();
+ const form=page.locator('#pn-csv-form');
+ await form.locator('[name=routeId]').selectOption(route.id);await form.locator('[name=sectionId]').selectOption(section.id);
+ const csv=buildPavementExchangeCsv([{route_code:'0042',section_code:'0201',side:'both',km_start_m:78000,km_end_m:78100,lanes_left:0,lanes_right:1}]);
+ await form.locator('[name=file]').setInputFiles({name:'qa-global-preview-only.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+ await form.locator('[data-csv-prepare]').click();
+ const preview=form.locator('.pn-csv-review-scroll tbody tr');
+ await expect(preview.first()).toBeVisible();
+ for(const row of await preview.all()){
+  await expect(row.locator('td:not(:last-child) [data-row-details]')).toHaveCount(0);
+  const detail=row.locator('td:last-child [data-row-details]');
+  await expect(detail).toHaveCount(1);await expect(detail).toHaveAccessibleName(/^ดูรายละเอียด /);
+ }
+ // No confirm or commit action is clicked.
+ expect(await misplaced(page)).toBe(0);finish();
+});
+
+test('audit table keeps its explicit changed-value control without a generic duplicate',async({page})=>{
+ const finish=await open(page,'audit');
+ const row=page.locator('table.import-history-table tbody tr').first();
+ await expect(row.locator('[data-row-details]')).toHaveCount(0);
+ const action=row.getByRole('button',{name:/ดูค่าที่เปลี่ยน/});
+ await expect(action).toHaveCount(1);await action.focus();await action.press('Enter');
+ const popup=page.getByRole('dialog',{name:'รายละเอียดการเปลี่ยนแปลง'});
+ await expect(popup.locator('pre').nth(0)).toHaveText(auditChange.before);
+ await expect(popup.locator('pre').nth(1)).toHaveText(auditChange.after);
+ await popup.getByRole('button',{name:'ปิด',exact:true}).click();
+ await expect(action).toBeFocused();finish();
 });
