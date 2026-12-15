@@ -8838,6 +8838,21 @@ html body.highways-shell header#executiveHeader.executive-header #notifications 
 }
 
 :is(#app,#modal) button.pn-row-detail-tail { display:flex; margin-inline-start:auto; margin-block-start:4px; }
+
+/* Show the same live status in flow while the mobile navigation drawer is open. */
+#app-sidebar #operation-feedback {
+ position:relative;inset:auto;transform:none;flex:none;width:auto;max-width:none;max-height:32dvh;
+ overflow:auto;margin:0 12px 6px;padding:8px 56px 8px 12px;text-align:left;animation:none;
+}
+#app-sidebar #operation-feedback h2 {margin:0;font-size:16px;}
+#app-sidebar #operation-feedback .feedback-mark {display:none;}
+#app-sidebar #operation-feedback .feedback-dismiss {color:var(--text-primary);}
+@media (max-width:850px) {
+ #operation-feedback[data-phase="loading"]:not(#modal *) {
+  inset:auto 14px calc(76px + env(safe-area-inset-bottom)) auto;max-width:calc(100vw - 28px);
+ }
+ #app-sidebar #operation-feedback[data-phase="loading"] {inset:auto;max-width:none;}
+}
 /* Filter pattern confirmed in PN Weekly preview. Scope: dashboard, weekly and contract register. */
 @media screen {
  #app.highways-ui[data-screen="dashboard"] .pn-contract-controls > #category-filter {display:none!important}

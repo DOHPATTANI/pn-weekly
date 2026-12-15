@@ -875,6 +875,26 @@ test('pavement and right-of-way keep their own ordered fields with shared geomet
  assert.equal(row.legalReference,'QA-ROW');
 });
 
+test('right-of-way follows the current registry label via its section ID without changing details or geometry', () => {
+ const geometry={type:'LineString',coordinates:[[101,6.7],[101.01,6.7]]};
+ const record={id:'row-s',section_id:'s',route_code:'0077',section_code:'0999',section_name:'Copied title',
+  km_start_m:1000,km_end_m:1500,side:'both',row_width_left_m:8,row_width_right_m:9,legal_reference:'QA-ROW',geometry};
+ const options={rowSegments:[record],filters:{sectionId:'s'},selectedSegmentId:'row-s'};
+ const read=(official_name,section_name)=>Selectors.selectRowViewModel({...options,registryData:{
+  routes:[{id:'r',route_code:'0042',official_name}],
+  sections:[{id:'s',route_id:'r',section_code:'0201',section_name,km_start_m:1000,km_end_m:1500}]
+ }});
+ const before=read('Initial route','Initial section'), after=read('Renamed route','Renamed section');
+ assert.equal(after.filteredSegments.length,1);
+ assert.deepEqual([after.selectedSegment.id,after.selectedSegment.sectionId,after.selectedSegment.routeCode,after.selectedSegment.sectionCode,after.selectedSegment.sectionName],
+  ['row-s','s','0042','0201','Renamed section']);
+ assert.deepEqual(after.selectedSegment,{...before.selectedSegment,sectionName:'Renamed section',section_name:'Renamed section'});
+ assert.deepEqual(after.selectedSegment.recordedGeometry,geometry);
+ assert.deepEqual([after.selectedSegment.totalRowWidthM,after.selectedSegment.legalReference],[17,'QA-ROW']);
+ assert.equal(record.section_name,'Copied title');
+ const unmatched=Selectors.selectRowViewModel(options).filteredSegments[0];
+ assert.equal(unmatched.sectionName,'Copied title');
+});
 test('pavement sorts restored segments by station before year or insertion order', () => {
  const registryData={routes:[{id:'r',route_code:'0042'}],sections:[{id:'s',route_id:'r',section_code:'0201',km_start_m:69590,km_end_m:80000}]};
  const row=(id,km_start_m,km_end_m,survey_year)=>({id,section_id:'s',km_start_m,km_end_m,survey_year,side:'both',surface_type:'AC.'});

@@ -17,9 +17,11 @@ jobs:
       - run: npm ci --prefer-offline
       - name: Launch only from exact product parent and report bundle digest
         run: |
-          git -c safe.directory="$PWD" merge-base --is-ancestor e4be6d58491faebe2146ee5bb35a4fecc330fb27 HEAD
+          git -c safe.directory="$PWD" merge-base --is-ancestor 0d99f806426938521c3ba760e3c213f7d9d65dc7 HEAD
+          node tools.mjs verify-source
+          node --test tests/app-bundle-budget.test.mjs
           npm run build
-          echo '38a789dc6a68842ea74d2165fccc209528fbb3e8ae5f53989d4203f9b23b101d  dist/app.js' | sha256sum -c -
+          echo 'cea287b65820b20fc7d11a35e81237558822821f883ea65135938f3068bb55bf  dist/app.js' | sha256sum -c -
       - run: npm run test:visual -- registry-catalog-rename.spec.ts pn315-p2-browser.spec.ts pn315-manual-registry.spec.ts --project desktop-reference --retries=0
       - name: WebKit proof
         run: |
