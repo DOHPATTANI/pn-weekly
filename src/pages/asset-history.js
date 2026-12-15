@@ -8,7 +8,7 @@ export function selectAssetPavementTableRows(context, highwayState, selectPaveme
  return selectPavementViewModel({ registryData: highwayState?.registryData, pavementSegments, filters: { sectionId } }).filteredSegments;
 }
 export const createAssetHistoryPage = getBindings => ctx => {
- const { ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel, selectAssetHighwayContext, selectPavementViewModel, highwayPavementAdmin } = getBindings();
+ const { ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel, selectAssetHighwayContext, selectPavementViewModel, pavementTablePresentation, highwayPavementDisplayColors } = getBindings();
  const {
   state, historyPayload, historyLoading, historyError, historyYear, historyFunding,
   historyRoute, historyControl, historySide = 'all', historyZoom = 1,
@@ -57,12 +57,10 @@ export const createAssetHistoryPage = getBindings => ctx => {
  // The virtual diagram only draws from the pavement account for the matched control section.
  const allSegs = selectAssetDiagramPavement(activeAsset?.controlSection ? hwContext : null, highwayState);
  const tablePavements = selectAssetPavementTableRows(activeAsset?.controlSection ? hwContext : null, highwayState, selectPavementViewModel);
+ const pavementColors = historyShowSegments ? highwayPavementDisplayColors({pavementSegments:tablePavements}) : null;
  const diagramSegs = allSegs.filter((s, i, list) => s.withLaneCounts && !list.some((other, j) =>
   j !== i && other.withLaneCounts && s.startKm < other.endKm && s.endKm > other.startKm
   && (!s.roadClass || s.roadClass === 'ทางหลัก') && (!other.roadClass || other.roadClass === 'ทางหลัก')));
- const metres = value => value == null || value === '' || value === '-' ? 'ไม่ระบุ' : value + ' ม.';
- const widthLabel = seg => seg.widthM == null ? 'ไม่ระบุ'
-  : ({both:'รวม ',left:'ซ้าย ',right:'ขวา '}[seg.side] || '') + metres(seg.widthM);
  const mainSegs = diagramSegs.filter(x => x.roadClass === 'ทางหลัก' || !x.roadClass).sort((a, b) => a.startKm - b.startKm);
  const frontageSegs = diagramSegs.filter(x => x.roadClass === 'ทางขนาน' || x.roadFeature === 'ทางขนาน').sort((a, b) => a.startKm - b.startKm);
  const uturnSegs = diagramSegs.filter(x => x.roadClass === 'ทางอื่นๆ' || (x.roadFeature || '').includes('U-turn')).sort((a, b) => a.startKm - b.startKm);
@@ -443,7 +441,7 @@ export const createAssetHistoryPage = getBindings => ctx => {
     </svg>
    </div>
 
-   ${!tablePavements.length ? '<p class="hint">ไม่พบข้อมูลบัญชีผิวทางสำหรับตอนควบคุมนี้</p>' : ''}
+   ${!historyShowSegments && !tablePavements.length ? '<p class="hint">ไม่พบข้อมูลบัญชีผิวทางสำหรับตอนควบคุมนี้</p>' : ''}
 
    <div class="ah-disclosure-row" role="group" aria-label="รายละเอียดใต้แผนภาพสายทาง">
     <button type="button" class="ah-disclosure-btn" id="toggle-ah-segments" aria-controls="ah-pavement-table" aria-expanded="${historyShowSegments}">
@@ -454,18 +452,9 @@ export const createAssetHistoryPage = getBindings => ctx => {
     </button>
    </div>
 
-   ${historyShowSegments ? `<div id="ah-pavement-table" class="table-scroll ah-subtable-wrap" role="region" aria-labelledby="toggle-ah-segments" tabindex="0"><table data-own-row-details><thead><tr><th>ช่วง กม.</th><th>ประเภททาง</th><th>ช่อง (ซ้าย/ขวา)</th><th>ความกว้างผิวทาง</th><th>ฉนวนกั้นกลาง</th><th>ชนิดผิวทาง</th><th>ตำบล / อำเภอ / จังหวัด</th><th>ที่มา</th></tr></thead><tbody>${tablePavements.map(seg => {
-    const admin = highwayPavementAdmin(seg);
-    const classification = [...new Set([seg.roadType,seg.roadForm].filter(Boolean))].join(' · ');
-    const total = seg.lanesTotal ?? (seg.lanesLeft !== null && seg.lanesRight !== null ? seg.lanesLeft + seg.lanesRight : null);
-    const bySide = { L: [], R: [], other: [] };
-    for (const item of Array.isArray(seg.laneDetails) ? seg.laneDetails : []) {
-     const surface = item?.surface_type ?? item?.surfaceType, lane = item?.lane;
-     if (typeof lane === 'string' && lane && surface) (bySide[lane[0]] || bySide.other).push(lane + ':' + surface);
-    }
-    const surfaces = Object.values(bySide).filter(list=>list.length).map(list=>list.join(' ')).join(' / ');
-    return `<tr><td class="tabular-nums">${esc(seg.kmStartLabel)} – ${esc(seg.kmEndLabel)}</td><td>${esc(classification || 'ไม่ระบุ')}${seg.side === 'left' || seg.side === 'right' ? '<div class="sub">' + esc(seg.sideLabel) + '</div>' : ''}</td><td class="tabular-nums">${esc(total ?? 'ไม่ระบุ')} (${esc(seg.lanesLeft ?? '–')}/${esc(seg.lanesRight ?? '–')})</td><td>${esc(widthLabel(seg))}</td><td>${esc(seg.medianType || 'ไม่ระบุ')} · ${esc(metres(seg.medianWidthM))}</td><td>${esc(seg.surfaceType)}${surfaces.length ? ' · ' + esc(surfaces) : ''}</td><td>${esc([admin.tambon,admin.amphoe,admin.province].map(v=>v || 'ไม่ระบุ').join(' / '))}</td><td>บัญชีผิวทาง</td></tr>`;
-   }).join('')}</tbody></table></div>` : '<div id="ah-pavement-table" hidden></div>'}
+   ${historyShowSegments ? `<div id="ah-pavement-table" class="table-scroll ah-subtable-wrap" role="region" aria-labelledby="toggle-ah-segments" tabindex="0"><table class="tbl operational-table hw-table" data-pavement-table data-own-row-details><thead><tr>${pavementTablePresentation.headings.map(label=>'<th scope="col">'+label+'</th>').join('')}</tr></thead><tbody>${tablePavements.map(seg=>
+    `<tr data-asset-pavement-segment="${esc(seg.id)}" data-pavement-accent style="--hw-route-color:${esc(pavementColors.get(seg.id))}">${pavementTablePresentation.cells(seg,esc,true)}</tr>`
+   ).join('') || '<tr><td colspan="4" class="empty">ไม่พบข้อมูลบัญชีผิวทางสำหรับตอนควบคุมนี้</td></tr>'}</tbody></table></div>` : '<div id="ah-pavement-table" hidden></div>'}
 
    ${historyShowAllKm ? `<div id="ah-readable-km" class="highway-readable-list ah-km-grid" role="region" aria-labelledby="toggle-ah-all-km">${shown.map(r => `<div class="ah-km-item tabular-nums"><strong>${esc(r.contract)}</strong> · ปี ${r.year} · <em>${esc(r.side)}</em> · ${esc(r.segments.map(s => 'กม.' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(', '))}</div>`).join('') || '<p class="hint">ไม่มีรายการ</p>'}</div>` : '<div id="ah-readable-km" hidden></div>'}
   </section>`;

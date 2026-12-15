@@ -43,11 +43,11 @@ import {
   mergeRegistrySources, SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv,
   buildPavementExchangeCsv, readPavementExchangeCsv, isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv,
   buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, selectPavementViewModel, selectRowViewModel,
-  formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption, selectSyncedRoadCatalogRows, createReferenceDraft,
-  applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint,
-  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap, highwayStylePreviewForRegistry,
-  visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors, highwayPavementAdmin, highwayPavementDisplayColors,
-  parseHighwayLineStyle
+  formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption, selectSyncedRoadCatalogRows, pavementTablePresentation,
+  createReferenceDraft, applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk,
+  highwayLineMidpoint, mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap,
+  highwayStylePreviewForRegistry, visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors, highwayPavementAdmin,
+  highwayPavementDisplayColors, parseHighwayLineStyle
 } from './roadnet.js';
 export {
   canManageHighwayRoadManager, filterRoadnetSampleRegistry, filterRoadnetSampleSegments, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig,
@@ -61,9 +61,9 @@ export {
   mergeRegistrySources, SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv,
   buildPavementExchangeCsv, readPavementExchangeCsv, isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv,
   buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, selectPavementViewModel, selectRowViewModel,
-  formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption, selectSyncedRoadCatalogRows, createReferenceDraft,
-  applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint,
-  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap
+  formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption, selectSyncedRoadCatalogRows, pavementTablePresentation,
+  createReferenceDraft, applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk,
+  highwayLineMidpoint, mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap
 };
 /* PLANNET DOH v27.3.5 — JavaScript รวมไฟล์เดียว
 หมวด 1 กติกาข้อมูล / 2 รายงาน PDF–Excel / 3 ภาพ JPG / 4 ข้อมูลพื้นฐาน
@@ -2205,7 +2205,7 @@ function loadHighwayPage(onReady){
  });
 }
 const getHighwayPageBindings=()=>({ PN_PAVEMENT_FORM_ENABLED,
-  canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, highwayPavementAdmin,
+  canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, pavementTablePresentation,
   highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
   renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel
 });
@@ -2419,8 +2419,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="4e2e71ee01d7b5a4";
-const PN_OFFLINE_DIGESTS={"styles.css":"7b0d5a7458b56147d5fffe3397303a107607a7ff1ea7b127771d1884aabd6070","roadnet.js":"ac1a153f3e9da171c9bcf34df039485c90cfdb7155b7b1fd1bcc1d2e89327efa","highway-page.js":"5bef7f859eb5c688ff1da6ceb65175a63786afbe3183571da3a673f54537f0dc","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"b9d5152f7b38672f6f3f13f111d51e64a5b1d465b1d48fb6d1e05474a7f22c5d","projects-page.js":"b5731726c8b6fcf41799dea9d17534e2994dd4b08ecf31603cc6eda5f78145fb","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a169ed23562c5bb5285aa132d67669dd475abfbd01a03d8969cea251f61b13e3","reports-page.js":"96e64a42c49838fef055ee3f520d23f4cd6ce7b9fddd3273577f32347d5b540d","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"10c69979556baa610ca380f2e8b6f562bfcf75884f76bd50197e96f42e51e882"};
+const PN_OFFLINE_ID="996cf3b3194f2d8d";
+const PN_OFFLINE_DIGESTS={"styles.css":"67c606c23932a8d4c643e7584e191d1b439071f89bf086927b193516103a350e","roadnet.js":"52a897fb5f04de8c7787bf74bb11d51d4f64a0017f2003e3c25d2fd723ef30e8","highway-page.js":"d72cdac33bbcd88e8045cd292def461a68b1dfac503f57ef79dd352b585cd0f4","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"b9d5152f7b38672f6f3f13f111d51e64a5b1d465b1d48fb6d1e05474a7f22c5d","projects-page.js":"b5731726c8b6fcf41799dea9d17534e2994dd4b08ecf31603cc6eda5f78145fb","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"23499128250d79f52736d8bdec6d1f136b16c0a38ff978394c5546aa56d90d5e","reports-page.js":"96e64a42c49838fef055ee3f520d23f4cd6ce7b9fddd3273577f32347d5b540d","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"10c69979556baa610ca380f2e8b6f562bfcf75884f76bd50197e96f42e51e882"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -3549,7 +3549,7 @@ async function loadAssetHistory(){
 }
 function historyRows(){const active=activeHistoryAsset();return active?assetHistoryRows(historyPayload||state,{routeNumber:active.routeNumber,controlSection:active.controlSection,aliases:active.aliases,sectionId:active.id,year:historyYear==='all'?null:Number(historyYear),funding:historyFunding==='all'?null:historyFunding}):[];}
 /** Render assetHistory from the current validated scope. @returns {string} HTML; does not save business records. */
-const getAssetHistoryBindings=()=> ({ ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel, selectAssetHighwayContext, selectPavementViewModel, highwayPavementAdmin });
+const getAssetHistoryBindings=()=> ({ ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel, selectAssetHighwayContext, selectPavementViewModel, pavementTablePresentation, highwayPavementDisplayColors });
 function assetHistory(){
  if(!PN_PAGES.assetHistory){
   loadAssetHistoryPage(getAssetHistoryBindings,()=>{if(view==='assetHistory')render();});
