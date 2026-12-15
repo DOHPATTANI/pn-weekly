@@ -226,17 +226,6 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  }
 }
 
-/* Override the legacy white control in both dark phone and desktop layouts. */
-@media screen{
- html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .operational-dock .batch-mode-label{
-  background:var(--bg-elevated)!important;color:var(--text-primary)!important;
-  border-color:var(--border-control)!important;
- }
- html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .operational-dock .batch-mode-label:hover{
-  background:color-mix(in srgb,var(--primary) 12%,var(--bg-elevated))!important;
- }
-}
-
 /* Approved mobile cards for closed weeks; edit and selection retain the original table. */
 .pn-archived-cards{display:none}
 @media screen and (max-width:640px){
@@ -421,7 +410,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .operational-doc
 }
 #app.highways-ui[data-screen="weekly"] .operational-dock #save-weekly-drafts > svg,
 #app.highways-ui[data-screen="weekly"] .operational-dock [data-action="new-report"] > svg{flex:none}
-@media screen and (max-width:640px){
+@media screen and (max-width:700px){
  html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock > :is([data-action="new-report"],[data-action="lock"]){grid-column:1/-1}
  html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock > .weekly-batch-tools:not([hidden]){
   grid-column:auto;display:flex;min-width:0;

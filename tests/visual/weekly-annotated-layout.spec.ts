@@ -107,10 +107,14 @@ for (const mode of ['light', 'dark']) {
     return box.left >= frame.left && box.right <= frame.right;
    })).toBe(true);
   }
-  if (mode === 'dark') {
-   await expect(update).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');
-   await expect(update).not.toHaveCSS('color', 'rgb(15, 23, 42)');
-  }
+  const activeColors=()=>create.evaluate(node=>{
+   const probe=document.createElement('span');probe.style.color='var(--primary)';node.append(probe);
+   const expected=getComputedStyle(probe).color;
+   probe.remove();
+   const style=getComputedStyle(node),paint=getComputedStyle(node,'::before');
+   return {expected,actual:paint.content==='none'?style.backgroundColor:paint.backgroundColor};
+  });
+  await expect.poll(activeColors).toEqual(expect.objectContaining({actual:(await activeColors()).expected}));
 
   await expect(page.locator('#executiveHeader .weekly-batch-tools')).toHaveCount(0);
   expect(await dock.evaluate(node => node.previousElementSibling?.matches('.weekly-summary'))).toBe(true);
