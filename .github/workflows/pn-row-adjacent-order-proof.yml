@@ -1,7 +1,7 @@
-name: ROW order on published site (no writes)
+name: ROW save against disposable database on published site
 on:
   push:
-    branches: [test/row-adjacent-order-live]
+    branches: [test/row-manual-save-live]
 permissions:
   contents: read
 jobs:
@@ -27,7 +27,7 @@ jobs:
             console.log(asset+' matches');
           }
           NODE
-      - name: Check table and downloaded CSV using only synthetic records
+      - name: Check table and downloaded CSV against the disposable database
         env:
           PLAYWRIGHT_BASE_URL: https://dohpattani.github.io
         run: npm run test:visual -- row-adjacent-order-proof.spec.ts --project desktop-reference --project mobile-390 --retries=0
