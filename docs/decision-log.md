@@ -830,3 +830,9 @@ The ROW ledger joins the same section ID and its owning route ID as pavement. Re
 - The same operation-feedback element is temporarily placed inside the open drawer to keep its content and retry/dismiss controls in normal layout. Keep it a popover elsewhere, prioritizing an open application dialog.
 - Own drawer class, inert/ARIA, backdrop and focus changes in the sidebar module; route, back and brand actions use that owner instead of removing CSS state directly.
 - No request, write, dialog-submit, notification, PWA or desktop layout changes. Roll back by reverting this UI commit.
+
+### PN Weekly Workspace: map Swarm roles to pinned skills
+
+- Put skill entry points in the existing .agents/skills workspace, preserving PN Weekly source-locator, Supabase and Playwright guides and using official guidance for tokens, shell and forms.
+- Keep ADK and Impeccable guidance outside the Vanilla JS runtime. Monitor reads exact GitHub evidence; roles do not create production, DB, browser or release permissions.
+- Roll back this docs/skill commit without rebuilding or changing data.
