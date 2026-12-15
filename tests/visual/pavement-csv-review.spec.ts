@@ -52,6 +52,10 @@ for(const testCase of ['long','eight-edits','save-fails','same-km-types'] as con
  const scroll=form.locator('.pn-csv-review-scroll'),submit=form.locator('[data-hw-action="confirm-csv-review"]');
  await expect(scroll).toBeVisible();
  await expect(scroll.locator('thead th').first()).toHaveCSS('text-align','center');
+ const compared=scroll.locator('tbody tr');
+ await expect(compared.first().locator('td:last-child button[data-row-details]')).toHaveAccessibleName(/^ดูรายละเอียด /);
+ await expect(compared.locator('td:not(:last-child) [data-row-details]')).toHaveCount(0);
+ expect(await compared.locator('td:last-child [data-row-details]').count()).toBe(await compared.count());
  await expect(form.locator('.pn-csv-conflicts summary')).toContainText(conflicts+' แถว');
  await expect(submit).toBeDisabled();
  if(testCase==='long')expect(await scroll.evaluate(e=>e.scrollHeight>e.clientHeight)).toBe(true);

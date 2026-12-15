@@ -2418,8 +2418,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="2e4493117a703a1b";
-const PN_OFFLINE_DIGESTS={"styles.css":"e0dfebf2a79e799e15dd9fd5839652cf91f1b1129c16519ade4a21aed42415d8","roadnet.js":"ac1a153f3e9da171c9bcf34df039485c90cfdb7155b7b1fd1bcc1d2e89327efa","highway-page.js":"547c1c7549d7e4765046cb8b9b186c2b29c8bce13d8eb4f26784dab694f2b52d","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"b9d5152f7b38672f6f3f13f111d51e64a5b1d465b1d48fb6d1e05474a7f22c5d","projects-page.js":"b5731726c8b6fcf41799dea9d17534e2994dd4b08ecf31603cc6eda5f78145fb","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a6212a808930e2b516bf65a3f22e2036355b0327fa50aea7d34788cecdc34122","reports-page.js":"96e64a42c49838fef055ee3f520d23f4cd6ce7b9fddd3273577f32347d5b540d","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"55932304e9c0d88889c9536372e3e0f49bd5ba503220fa6d6db4572ca643d7f4"};
+const PN_OFFLINE_ID="f6725bbaae046934";
+const PN_OFFLINE_DIGESTS={"styles.css":"7b0d5a7458b56147d5fffe3397303a107607a7ff1ea7b127771d1884aabd6070","roadnet.js":"ac1a153f3e9da171c9bcf34df039485c90cfdb7155b7b1fd1bcc1d2e89327efa","highway-page.js":"547c1c7549d7e4765046cb8b9b186c2b29c8bce13d8eb4f26784dab694f2b52d","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"b9d5152f7b38672f6f3f13f111d51e64a5b1d465b1d48fb6d1e05474a7f22c5d","projects-page.js":"b5731726c8b6fcf41799dea9d17534e2994dd4b08ecf31603cc6eda5f78145fb","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a6212a808930e2b516bf65a3f22e2036355b0327fa50aea7d34788cecdc34122","reports-page.js":"96e64a42c49838fef055ee3f520d23f4cd6ce7b9fddd3273577f32347d5b540d","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"55932304e9c0d88889c9536372e3e0f49bd5ba503220fa6d6db4572ca643d7f4"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -3163,17 +3163,15 @@ function rowDetailDialog(table,row,opener=document.activeElement){
 }
 async function registryRowAction(record,action){if(record.funding!==funding||record.year!==year||!findRegistryRecord(record.id)){funding=record.funding;year=record.year;await ensureScope();view='projects';render();}if(action==='delete')registryDelete(record.id);else if(action==='p301')p301EditDialog(record.id);else registryEditDialog(record.id);}
 function mountRowDetails(root=document){
- for(const table of root.querySelectorAll('#app table,#modal table')){if(!operationalTable(table)||table.hasAttribute('data-own-row-details'))continue;for(const row of table.tBodies[0].rows){
+ for(const table of root.querySelectorAll('#app table,#modal table')){if(!operationalTable(table)||table.hasAttribute('data-own-row-details'))continue;for(const body of table.tBodies)for(const row of body.rows){
   if((row.dataset.rowDetailMounted&&row.querySelector('[data-row-details]'))||row.cells.length<2||[...row.cells].some(c=>c.colSpan>1)||row.querySelector('.empty')||row.matches('.source-group,[data-person-editor],[data-segment-editor-for]'))continue;
   row.dataset.rowDetailMounted='true';row.tabIndex=0;row.title='ดับเบิลคลิกเพื่อดูรายละเอียด';
   const show=(opener)=>rowDetailDialog(table,row,opener);row.ondblclick=e=>{if(e.target.closest('button,a,input,textarea,select,label,[contenteditable=true],[data-inline-name]'))return;e.preventDefault();show(row);};row.onkeydown=e=>{if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show(row);}};
   const identity=rowIdentityCell(table,row);if(!identity)continue;
-  const button=document.createElement('button');button.type='button';button.className='btn row-details-button pn-management-action';button.dataset.rowDetails='';button.textContent='ดูรายละเอียด';button.insertAdjacentHTML('afterbegin',miniIcon('eye'));button.setAttribute('aria-label','ดูรายละเอียด '+cellReadValue(identity).slice(0,150));button.onclick=e=>{e.stopPropagation();show(button);};
+  const button=document.createElement('button');button.type='button';button.className='btn pn-icon-action';button.dataset.rowDetails='';button.dataset.pnIconAction='detail';button.innerHTML=miniIcon('eye');button.title='ดูรายละเอียด '+cellReadValue(identity).slice(0,150);button.setAttribute('aria-label',button.title);button.onclick=e=>{e.stopPropagation();show(button);};
   const weeklyActions=row.querySelector('[data-weekly-row-actions]');
   if(weeklyActions){
    const r=report(),entry=r.entries?.[row.dataset.id],paid=weeklyInlinePaidLocked(r,entry);
-   button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';
-   button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');
    weeklyActions.replaceChildren(button);
    if(r.locked)continue;
    weeklyActions.insertAdjacentHTML('beforeend',renderIconAction('edit','data-weekly-manage-edit',row.dataset.id,{label:paid?'รายการเบิกจ่ายแล้วไม่แก้จากหน้านี้':'แก้ไขผลงานรายสัปดาห์',disabled:paid})+
@@ -3185,13 +3183,13 @@ function mountRowDetails(root=document){
    continue;
   }
   const owner=table.dataset.tableOwner,actions=['highways-routes','highways-sections','highways-row'].includes(owner)?row.querySelector('.row-actions'):null;
-  const management=(['catalog','quality','pending','archive'].includes(owner)||table.hasAttribute('data-contract-dossier-personnel'))?(row.querySelector('.management-column')||row.cells[findTableManagementHeading(table)?.cellIndex]):null;
-  if(actions){button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
+  const management=row.querySelector('.management-column')||row.cells[findTableManagementHeading(table)?.cellIndex];
+  if(actions){actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
   else if(management){
    const group=management.querySelector('.row-actions,.actions')||management.querySelector('.mobile-cell-value')||management;
-   button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');group.prepend(button);
+   group.prepend(button);
   }
-  else (identity.querySelector(':scope>.mobile-cell-value')||identity).append(button);
+  else {button.classList.add('pn-row-detail-tail');row.cells[row.cells.length-1].append(button);}
  }}
 }
 
@@ -3274,13 +3272,13 @@ function syncAssetPreviewCards(){
   const card=make('article','pn-archived-card'),head=make('div','pn-archived-card-head');
   const details=make('button','btn pn-archived-open pn-management-action','ดูรายละเอียด');details.insertAdjacentHTML('afterbegin',miniIcon('eye'));details.type='button';
   details.setAttribute('aria-label','ดูรายละเอียด '+id);details.onclick=()=>original.click();
-  head.append(make('span','pn-archived-contract',id),details);
+  head.append(make('span','pn-archived-contract',id));
   const name=make('h3','pn-archived-title',job),caption=make('span','pn-archived-status',read(status?.querySelector('.pill')));
   const metrics=make('dl','pn-archived-metrics pn-asset-preview-metrics'),metric=make('div','pn-archived-metric');
   metric.append(make('dt','','มูลค่าทรัพย์สิน'),make('dd','',cost));metrics.append(metric);
   card.append(head,name,caption,metrics);
   if(warning){const more=make('details','pn-asset-preview-reason');more.append(make('summary','','เหตุที่ยังไม่พร้อม'),make('p','',warning));card.append(more);}
-  list.append(card);
+  details.classList.add('pn-row-detail-tail');card.append(details);list.append(card);
  }
  if(old)old.replaceWith(list);else wrap.after(list);
  wrap.classList.add('pn-archived-original');

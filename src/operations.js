@@ -606,17 +606,15 @@ function rowDetailDialog(table,row,opener=document.activeElement){
 }
 async function registryRowAction(record,action){if(record.funding!==funding||record.year!==year||!findRegistryRecord(record.id)){funding=record.funding;year=record.year;await ensureScope();view='projects';render();}if(action==='delete')registryDelete(record.id);else if(action==='p301')p301EditDialog(record.id);else registryEditDialog(record.id);}
 function mountRowDetails(root=document){
- for(const table of root.querySelectorAll('#app table,#modal table')){if(!operationalTable(table)||table.hasAttribute('data-own-row-details'))continue;for(const row of table.tBodies[0].rows){
+ for(const table of root.querySelectorAll('#app table,#modal table')){if(!operationalTable(table)||table.hasAttribute('data-own-row-details'))continue;for(const body of table.tBodies)for(const row of body.rows){
   if((row.dataset.rowDetailMounted&&row.querySelector('[data-row-details]'))||row.cells.length<2||[...row.cells].some(c=>c.colSpan>1)||row.querySelector('.empty')||row.matches('.source-group,[data-person-editor],[data-segment-editor-for]'))continue;
   row.dataset.rowDetailMounted='true';row.tabIndex=0;row.title='ดับเบิลคลิกเพื่อดูรายละเอียด';
   const show=(opener)=>rowDetailDialog(table,row,opener);row.ondblclick=e=>{if(e.target.closest('button,a,input,textarea,select,label,[contenteditable=true],[data-inline-name]'))return;e.preventDefault();show(row);};row.onkeydown=e=>{if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show(row);}};
   const identity=rowIdentityCell(table,row);if(!identity)continue;
-  const button=document.createElement('button');button.type='button';button.className='btn row-details-button pn-management-action';button.dataset.rowDetails='';button.textContent='ดูรายละเอียด';button.insertAdjacentHTML('afterbegin',miniIcon('eye'));button.setAttribute('aria-label','ดูรายละเอียด '+cellReadValue(identity).slice(0,150));button.onclick=e=>{e.stopPropagation();show(button);};
+  const button=document.createElement('button');button.type='button';button.className='btn pn-icon-action';button.dataset.rowDetails='';button.dataset.pnIconAction='detail';button.innerHTML=miniIcon('eye');button.title='ดูรายละเอียด '+cellReadValue(identity).slice(0,150);button.setAttribute('aria-label',button.title);button.onclick=e=>{e.stopPropagation();show(button);};
   const weeklyActions=row.querySelector('[data-weekly-row-actions]');
   if(weeklyActions){
    const r=report(),entry=r.entries?.[row.dataset.id],paid=weeklyInlinePaidLocked(r,entry);
-   button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';
-   button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');
    weeklyActions.replaceChildren(button);
    if(r.locked)continue;
    weeklyActions.insertAdjacentHTML('beforeend',renderIconAction('edit','data-weekly-manage-edit',row.dataset.id,{label:paid?'รายการเบิกจ่ายแล้วไม่แก้จากหน้านี้':'แก้ไขผลงานรายสัปดาห์',disabled:paid})+
@@ -628,13 +626,13 @@ function mountRowDetails(root=document){
    continue;
   }
   const owner=table.dataset.tableOwner,actions=['highways-routes','highways-sections','highways-row'].includes(owner)?row.querySelector('.row-actions'):null;
-  const management=(['catalog','quality','pending','archive'].includes(owner)||table.hasAttribute('data-contract-dossier-personnel'))?(row.querySelector('.management-column')||row.cells[findTableManagementHeading(table)?.cellIndex]):null;
-  if(actions){button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
+  const management=row.querySelector('.management-column')||row.cells[findTableManagementHeading(table)?.cellIndex];
+  if(actions){actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
   else if(management){
    const group=management.querySelector('.row-actions,.actions')||management.querySelector('.mobile-cell-value')||management;
-   button.className='btn pn-icon-action';button.dataset.pnIconAction='detail';button.title=button.getAttribute('aria-label');button.innerHTML=miniIcon('eye');group.prepend(button);
+   group.prepend(button);
   }
-  else (identity.querySelector(':scope>.mobile-cell-value')||identity).append(button);
+  else {button.classList.add('pn-row-detail-tail');row.cells[row.cells.length-1].append(button);}
  }}
 }
 
@@ -717,13 +715,13 @@ function syncAssetPreviewCards(){
   const card=make('article','pn-archived-card'),head=make('div','pn-archived-card-head');
   const details=make('button','btn pn-archived-open pn-management-action','ดูรายละเอียด');details.insertAdjacentHTML('afterbegin',miniIcon('eye'));details.type='button';
   details.setAttribute('aria-label','ดูรายละเอียด '+id);details.onclick=()=>original.click();
-  head.append(make('span','pn-archived-contract',id),details);
+  head.append(make('span','pn-archived-contract',id));
   const name=make('h3','pn-archived-title',job),caption=make('span','pn-archived-status',read(status?.querySelector('.pill')));
   const metrics=make('dl','pn-archived-metrics pn-asset-preview-metrics'),metric=make('div','pn-archived-metric');
   metric.append(make('dt','','มูลค่าทรัพย์สิน'),make('dd','',cost));metrics.append(metric);
   card.append(head,name,caption,metrics);
   if(warning){const more=make('details','pn-asset-preview-reason');more.append(make('summary','','เหตุที่ยังไม่พร้อม'),make('p','',warning));card.append(more);}
-  list.append(card);
+  details.classList.add('pn-row-detail-tail');card.append(details);list.append(card);
  }
  if(old)old.replaceWith(list);else wrap.after(list);
  wrap.classList.add('pn-archived-original');
