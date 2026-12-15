@@ -1,0 +1,24 @@
+name: Published highway pavement main-road map proof
+on:
+  push:
+    branches: [test/pn-mainline-map-published-readonly]
+permissions:
+  contents: read
+jobs:
+  prove-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      PN_MAP_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci --prefer-offline
+      - run: node map-mainline-published-readonly.mjs
