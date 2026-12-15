@@ -821,3 +821,12 @@ Lane identifiers remain stable for CSV, database and API. Show the short identif
 - Use native fieldsets and the existing themed highway form card styling for Add/Edit. Keep required fields, hidden legacy metadata handling, GeoJSON and KM validation, payloads and save handlers unchanged.
 - Keep keyboard order and a single-column narrow layout; the synthetic browser test exercises both forms in both themes without submitting or connecting to a real database.
 - Roll back by reverting this UI commit; no schema or data change to roll back.
+
+### 2026-12-15 — Use the current registry identity for right-of-way display
+The ROW ledger joins the same section ID and its owning route ID as pavement. Resolve labels from that registry; use the recorded label only if no registry match is available. Measurements, references, IDs, geometry, and stored CSV data are not rewritten. Revert the projection change only to roll back.
+
+### Mobile navigation: synchronize drawer state without blocking feedback controls
+
+- The same operation-feedback element is temporarily placed inside the open drawer to keep its content and retry/dismiss controls in normal layout. Keep it a popover elsewhere, prioritizing an open application dialog.
+- Own drawer class, inert/ARIA, backdrop and focus changes in the sidebar module; route, back and brand actions use that owner instead of removing CSS state directly.
+- No request, write, dialog-submit, notification, PWA or desktop layout changes. Roll back by reverting this UI commit.

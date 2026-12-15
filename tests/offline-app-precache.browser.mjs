@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {execFileSync} from 'node:child_process';
 import {chromium,webkit} from 'playwright';
+import {expect} from '@playwright/test';
 import {chromiumLaunchOptions} from '../tools/test-runtime.mjs';
 import {applyWorkCodeCatalog,normalizeState} from '../app.js';
 const sum=b=>createHash('sha256').update(b).digest('hex');
@@ -75,13 +76,16 @@ const ctx=async()=>{
   };
  },workspace);return c;
 };
+// Playwright's waitForFunction checks predicate truthiness before awaiting the result.
+const waitForAsyncBoolean=(page,predicate,arg,{timeout})=>
+ expect.poll(()=>page.evaluate(predicate,arg),{timeout}).toBe(true);
 async function waitActivated(ctx,id){
  const monitor=await ctx.newPage();
  try{
   await monitor.goto(origin+'/sw-test-observer');
   assert.equal(await monitor.evaluate(()=>navigator.serviceWorker.controller),null);
   // The worker deletes prior cache keys before awaiting clients.claim(); wait for the activation event to finish too.
-  await monitor.waitForFunction(async ({scope,expected})=>{
+  await waitForAsyncBoolean(monitor,async ({scope,expected})=>{
    const registration=await navigator.serviceWorker.getRegistration(scope);
    const keys=(await caches.keys()).filter(k=>k.startsWith('pn-weekly-shell-'));
    return registration?.active?.state==='activated'&&!registration.waiting&&!registration.installing&&keys.join('')===expected;
@@ -112,8 +116,11 @@ const readDraft=page=>page.evaluate(()=>new Promise((resolve,reject)=>{
 try{
  const original=await ctx();const p0=await original.newPage();seen=[];await show(p0);const baseline=seen.filter(x=>x.name==='app.js');
  variant='A';await p0.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));
- await p0.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration()).waiting),null,{timeout:12000});
+ await waitForAsyncBoolean(p0,async()=>Boolean((await navigator.serviceWorker.getRegistration()).waiting),null,{timeout:12000});
  const migrationKeys=(await proofState(p0)).cache;assert.ok(migrationKeys.some(k=>k===cacheName(aId))&&migrationKeys.some(k=>k==='pn-weekly-shell-v27-4-5'));
+ await waitForAsyncBoolean(p0,async minimum=>(window.pnPollProbe=(window.pnPollProbe||0)+1)>=minimum,2,{timeout:12000});
+ const probeCalls=await p0.evaluate(()=>window.pnPollProbe);
+ assert.ok(probeCalls>=2,'an asynchronously resolved false must not pass the poll');
  await original.setOffline(true);await p0.reload();await p0.locator('#app[data-screen]').first().waitFor();
  assert.equal((await proofState(p0)).app[0],token(oldApp));
  await original.setOffline(false);const migrated=await original.newPage();await p0.close();await waitActivated(original,aId);await show(migrated,'/weekly');
@@ -133,7 +140,7 @@ try{
  const resource=()=>a.evaluate(()=>{const app=[...document.querySelectorAll('script[src]')].find(r=>new URL(r.src).pathname.endsWith('/app.js'));return performance.getEntriesByName(app.src).map(r=>r.transferSize);});
  await candidate.setOffline(true);await show(a,'/weekly');assert.deepEqual(await resource(),[0]);assert.equal((await proofState(a)).app[0],token(A));await candidate.setOffline(false);
  const update=()=>a.evaluate(()=>navigator.serviceWorker.getRegistration().then(x=>x.update())).catch(()=>{});
- const waitFail=problem=>a.waitForFunction(async id=>{const reg=await navigator.serviceWorker.getRegistration();const k=(await caches.keys()).includes(id)?await caches.open(id):null;return !reg?.installing&&!reg?.waiting&&!(await k?.match('/pn-weekly/__pn_weekly_shell_complete__'));},cacheName(id(faultBuild(problem))),{timeout:12000});
+ const waitFail=problem=>waitForAsyncBoolean(a,async id=>{const reg=await navigator.serviceWorker.getRegistration();const k=(await caches.keys()).includes(id)?await caches.open(id):null;return !reg?.installing&&!reg?.waiting&&!(await k?.match('/pn-weekly/__pn_weekly_shell_complete__'));},cacheName(id(faultBuild(problem))),{timeout:12000});
  variant='B';
  const testedFault=process.env.PN_SW_FAULT||'503';
  assert.ok(['old-index','old-app','old-lazy','503'].includes(testedFault));
@@ -158,7 +165,7 @@ try{
   await waitFail('quota');fault='';quota=seen.some(x=>x.name==='sw-test-failure');assert.ok(quota);
   await devtools.send('Storage.overrideQuotaForOrigin',{origin});
  }
- await update();await a.waitForFunction(async expected=>{
+ await update();await waitForAsyncBoolean(a,async expected=>{
   const reg=await navigator.serviceWorker.getRegistration(), has=(await caches.keys()).includes(expected);
   return !!reg?.waiting&&has&&Boolean(await (await caches.open(expected)).match('/pn-weekly/__pn_weekly_shell_complete__'));
  },cacheName(bId),{timeout:15000});
@@ -182,7 +189,7 @@ try{
  assert.equal((await proofState(fresh)).app[0],token(B));assert.deepEqual((await proofState(fresh)).cache,[cacheName(bId)]);assert.equal(await readDraft(fresh),'qa-draft');await assertNoUpdateNotice(fresh);
  await candidate.setOffline(true);assert.equal(await readDraft(fresh),'qa-draft');assert.equal(await fresh.evaluate(async()=>{await import('/pn-weekly/highway-page.js');return window.__pnLazyFixtureRevision;}),'B');await candidate.setOffline(false);
  variant='A';await fresh.evaluate(()=>navigator.serviceWorker.getRegistration().then(x=>x.update()));
- await fresh.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration()).waiting),null,{timeout:12000});
+ await waitForAsyncBoolean(fresh,async()=>Boolean((await navigator.serviceWorker.getRegistration()).waiting),null,{timeout:12000});
  assert.deepEqual((await proofState(fresh)).cache.sort(),[cacheName(aId),cacheName(bId)].sort());
  const rollback=await candidate.newPage();await fresh.close();await waitActivated(candidate,aId);await show(rollback,'/weekly');
  assert.equal((await proofState(rollback)).app[0],token(A));assert.deepEqual((await proofState(rollback)).cache,[cacheName(aId)]);
