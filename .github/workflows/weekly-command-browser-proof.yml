@@ -18,3 +18,4 @@ jobs:
       - run: npm ci --prefer-offline
       - run: node tools.mjs verify-source
       - run: npx --no-install playwright test --config playwright.weekly-command-proof.config.ts tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors|phone weekly compact|comparable mobile controls' --workers=2
+      - run: npx --no-install playwright test --config playwright.weekly-command-proof.config.ts tests/visual/edit-archive-from-list.spec.ts --workers=2
