@@ -253,3 +253,41 @@ test('registry Save preserves recorded links on unrelated edits and never reacti
  const preview=app.previewRegistryImport(s,[{id:r.id,contract:r.contract,title:r.title,start:r.start,end:r.end,duration:90,workCode:'0099'}],r.year,r.funding);
  assert.match(preview[0].errors.join(),/รหัสงานที่เปลี่ยนไม่พบ/);
 });
+
+test('retired or ambiguous catalog labels never seed associations for new or ID-less contracts',()=>{
+ const input={contract:'QA-LEGACY/2569',title:'ชื่อสัญญาตามจริง',start:'2026-01-01',end:'2026-04-01',duration:90,workCode:'0099',budgetAccount:'งบเลิกใช้'};
+ const base=()=>({version:1,years:[2569],settings:{},projects:[],reports:[],contractRegistry:[],
+  workCodes:[{id:'retired',name:'0099',archived:true},{id:'A',name:'0077'},{id:'B',name:'0077'},{id:'C',name:'0042'}],
+  workNames:[{id:'J1',name:input.title,typeId:'T1'},{id:'J2',name:input.title,typeId:'T2'}],
+  workTypes:[{id:'T1',name:'ประเภทแรก'},{id:'T2',name:'ประเภทสอง'}],
+  budgetAccounts:[{id:'gone',name:'งบเลิกใช้',deletedAt:'2025-01-01'},{id:'B1',name:'งบปัจจุบัน'}]});
+ const before=base();before.contractRegistry.push({...input,year:2569,funding:'DOH',id:'LEGACY'});
+ before.projects.push({id:'P1',registryId:'LEGACY',title:input.title});
+ const s=app.normalizeState(before),r=s.contractRegistry.find(x=>x.id==='LEGACY');
+ assert.equal(r.workCodeId,'');
+ assert.equal(r.budgetAccountId,'');
+ assert.equal(r.workNameId,'');
+ assert.equal(s.projects[0].workNameId,'');
+ assert.equal(r.workCode,'0099');
+ assert.equal(r.title,input.title);
+ assert.equal(s.workCodes.find(x=>x.id==='retired').archived,true);
+ assert.equal(s.workCodes.length,4);assert.equal(s.workNames.length,2);assert.equal(s.budgetAccounts.length,2);
+ const preview=(state,source)=>app.previewRegistryImport(state,[source],2569,'DOH');
+ const existing=preview(s,{...input,id:'LEGACY'});
+ assert.equal(existing[0].errors.length,2);
+ const fresh=app.normalizeState(base());
+ assert.equal(preview(fresh,input)[0].errors.length,2);
+ const ambiguous=preview(fresh,{...input,workCode:'0077',budgetAccount:'งบปัจจุบัน'});
+ assert.match(ambiguous[0].errors.join(),/มีหลายรายการ/);
+ const approved=preview(fresh,{...input,workCode:'0042',budgetAccount:'งบปัจจุบัน'});
+ assert.deepEqual(approved[0].errors,[]);
+ assert.equal(approved[0].record.workTypeId,undefined);
+ const after=app.normalizeState(app.applyRegistryImport(fresh,approved,{0:'overwrite'}).state);
+ assert.deepEqual([after.contractRegistry[0].workCodeId,after.contractRegistry[0].budgetAccountId,after.contractRegistry[0].workNameId,after.contractRegistry[0].title],['C','B1','',input.title]);
+ assert.equal(after.workNames.length,2);
+ const newApproved=preview(fresh,{...input,workCode:'0001',budgetAccount:'งบใหม่จริง'});
+ assert.deepEqual(newApproved[0].errors,[]);
+ const initialized=app.normalizeState(app.applyRegistryImport(fresh,newApproved,{0:'overwrite'}).state);
+ assert.equal(initialized.workCodes.find(c=>c.id===initialized.contractRegistry[0].workCodeId).name,'0001');
+ assert.equal(initialized.budgetAccounts.find(c=>c.id===initialized.contractRegistry[0].budgetAccountId).name,'งบใหม่จริง');
+});
