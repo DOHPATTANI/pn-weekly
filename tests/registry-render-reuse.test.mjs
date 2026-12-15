@@ -121,7 +121,7 @@ const state={
  workTypes:[{id:'T1',name:'ประเภทเดิม'},{id:'T2',name:'ประเภทใหม่'}],
  projects:[{id:'p1',title:'ชื่อในสัญญา',workNameId:'J1',workTypeId:'T1',workCodeId:'W1'},
  {id:'p2',title:'ชื่อในร่าง',workNameId:'J1',workTypeId:'T1',workCodeId:'W1'}],
- contractRegistry:[{id:'r1',projectId:'p1',year:2569,signed:'2026-01-01',title:'ชื่อในสัญญา',workNameId:'J1',workCodeId:'W1',workCode:'0042',budgetAccountId:'B1',budgetAccount:'งบเดิม'},
+ contractRegistry:[{id:'r1',projectId:'p1',year:2569,signedAt:'2026-01-01',title:'ชื่อในสัญญา',workNameId:'J1',workCodeId:'W1',workCode:'0042',budgetAccountId:'B1',budgetAccount:'งบเดิม'},
  {id:'r2',projectId:'p2',year:2569,title:'ชื่อในร่าง',workNameId:'J1',workCodeId:'W1',workCode:'0042'}],
  reports:[{id:'closed',end:'2026-02-01',locked:true,snapshots:{p1:{id:'p1',title:'ชื่อในรายงานปิด',contractor:'เก่า',supervisor:'เก่า'}},entries:{}}],
 };
@@ -142,12 +142,15 @@ const save=(key,id,name,fields={})=>{
 };
 
  const official=()=>structuredClone({projects:state.projects,registry:state.contractRegistry,reports:state.reports});
+ app.ensureRegistry(state);
  app.assignMasterCodes(state);
  const initialState=structuredClone(state),original=official(),exported=app.plannetExportRows(state,state.contractRegistry);
  save('workNames','J1','ชื่อกลางใหม่',{workCode:'0077',typeId:'T2'});
  save('workCodes','W1','0088');
  save('budgetAccounts','B1','งบใหม่');
  assert.equal(state.workNames[0].name,'ชื่อกลางใหม่');
+ assert.deepEqual([state.workNames[0].typeId,...state.workNames[0].codeIds],['T2','W2']);
+ app.ensureRegistry(state);
  assert.deepEqual([state.workNames[0].typeId,...state.workNames[0].codeIds],['T2','W2']);
  assert.equal(state.workCodes[0].name,'0088');
  assert.equal(state.budgetAccounts[0].name,'งบใหม่');
@@ -173,4 +176,46 @@ const save=(key,id,name,fields={})=>{
  assert.deepEqual(state,latest);
  assert.deepEqual(app.workspaceChanges(latest,state).collections,{});
  assert.deepEqual(app.plannetExportRows(state,state.contractRegistry),exported);
+});
+
+test('contract CSV changes only active exact budget/code links and holds ambiguous or stale preview',()=>{
+ const s=registryFixture(1),r=s.contractRegistry[0];
+ Object.assign(r,{workCode:'0042',workCodeId:'W1',budgetAccount:'งบเดิม',budgetAccountId:'B1'});
+ s.workCodes=[{id:'W1',name:'0042'},{id:'W2',name:'0077'}];
+ s.budgetAccounts=[{id:'B1',name:'งบเดิม'},{id:'B2',name:'งบใหม่'}];
+ s.workNames=[];app.ensureRegistry(s);
+ const row={contract:r.contract,title:r.title,start:r.start,end:r.end,duration:90,workCode:'0077',budgetAccount:'งบใหม่'};
+ const preview=(state,payload)=>app.previewRegistryImport(state,[payload],r.year,r.funding);
+ const apply=(state,checked)=>app.applyRegistryImport(state,checked,{0:'overwrite'}).state;
+ const before=structuredClone(s);
+ const [fileRow]=app.parseRegistryCSV(app.registryCSV([row]));
+ assert.equal(fileRow.workCode,'0077');
+ const checked=preview(s,fileRow);
+ assert.deepEqual(s,before);
+ assert.deepEqual(checked[0].errors,[]);
+ assert.deepEqual(checked[0].catalogLinks,{workCodeId:'W2',budgetAccountId:'B2'});
+ const changed=apply(s,checked);app.ensureRegistry(changed);
+ assert.deepEqual([changed.contractRegistry[0].workCode,changed.contractRegistry[0].workCodeId,changed.contractRegistry[0].budgetAccount,changed.contractRegistry[0].budgetAccountId],['0077','W2','งบใหม่','B2']);
+ assert.deepEqual(changed.workNames,s.workNames);
+ assert.deepEqual(changed.reports,s.reports);
+ assert.deepEqual(s,before);
+ const blank=preview(s,{...row,workCode:'',budgetAccount:''});
+ assert.deepEqual(blank[0].catalogLinks,{});
+ assert.deepEqual([apply(s,blank).contractRegistry[0].workCodeId,apply(s,blank).contractRegistry[0].budgetAccountId],['W1','B1']);
+ assert.deepEqual(preview(s,{...row,workCode:'0042',budgetAccount:'งบเดิม'})[0].catalogLinks,{});
+ const unknown=preview(s,{...row,workCode:'0009'});
+ assert.match(unknown[0].errors[0],/รหัสงานที่เปลี่ยนไม่พบ/);
+ assert.throws(()=>apply(s,unknown),/กรุณาตรวจสอบก่อนนำเข้า/);
+ const duplicate=structuredClone(s);duplicate.budgetAccounts.push({id:'B3',name:'งบใหม่'});
+ assert.match(preview(duplicate,row)[0].errors[0],/บัญชีงบประมาณ/);
+ duplicate.budgetAccounts=duplicate.budgetAccounts.filter(b=>b.id!=='B2');
+ assert.throws(()=>apply(duplicate,checked),/ข้อมูลกลางเปลี่ยนหลังตรวจไฟล์/);
+ const archived=structuredClone(s);archived.workCodes.find(x=>x.id==='W2').archived=true;
+ assert.match(preview(archived,row)[0].errors[0],/รหัสงานที่เปลี่ยนไม่พบ/);
+ const addedPreview=preview(s,{...row,contract:'QA-NEW/2569',workCode:'0099',budgetAccount:'งบใหม่ที่เพิ่มจากไฟล์'});
+ assert.deepEqual(addedPreview[0].errors,[]);
+ const withNew=apply(s,addedPreview);app.ensureRegistry(withNew);
+ const added=withNew.contractRegistry.find(x=>x.contract==='QA-NEW/2569');
+ assert.equal(withNew.workCodes.find(x=>x.id===added.workCodeId).name,'0099');
+ assert.equal(withNew.budgetAccounts.find(x=>x.id===added.budgetAccountId).name,'งบใหม่ที่เพิ่มจากไฟล์');
 });
