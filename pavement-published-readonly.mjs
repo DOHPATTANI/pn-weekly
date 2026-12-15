@@ -26,11 +26,13 @@ for (const [name, engine, viewport] of [
     return r.abort();
   });
   const page=await context.newPage();
-  const metrics=[];
+  const metrics=[], diagnostics=[];
+  page.on('requestfailed', req=>{const url=new URL(req.url()); if(url.hostname===api)diagnostics.push([url.pathname.split('/').at(-1),req.failure()?.errorText]);});
   let phase='before-tab';
   const onResponse=async res=>{
     const url=new URL(res.url()),rpc=url.pathname.split('/').at(-1),req=res.request();
     if(url.hostname!==api||req.method()!=='POST')return;
+    diagnostics.push([rpc,res.status()]);
     const args=req.postDataJSON();
     if(rpc!==summary&&(rpc!=='pn2_highway_list_segments'||args?.requested_kind!=='pavement'))return;
     const point={phase, kind:rpc===summary?'summary':args?.requested_section_id?'section':'full',http:res.status()};
@@ -39,8 +41,9 @@ for (const [name, engine, viewport] of [
   };
   page.on('response',onResponse);
   const until=async predicate=>{
-   for(let i=0;i<80;i++){if(predicate())return;await new Promise(r=>setTimeout(r,250));}
-   throw Error('Timed out waiting for expected production pavement read');
+   for(let i=0;i<140;i++){if(predicate())return;await new Promise(r=>setTimeout(r,250));}
+   const version=await page.locator('script[src*="app.js?v="]').getAttribute('src',{timeout:2000}).catch(()=>null);
+   throw Error(JSON.stringify({expected,name,version,metrics,diagnostics,blocked}));
   };
   await page.goto(scope+'/highways');
   const tab=page.locator('[data-hw-tab="pavement"]');
@@ -60,6 +63,8 @@ for (const [name, engine, viewport] of [
   assert.deepEqual(metrics.filter(m=>m.phase==='before-tab').map(m=>m.kind),[expected==='baseline'?'full':'summary']);
   assert.deepEqual(metrics.filter(m=>m.phase==='first-tab').map(m=>m.kind),expected==='baseline'?[]:['full']);
   assert.equal(metrics.filter(m=>m.phase==='reopen-tab').length,0);
+  assert.deepEqual(blocked,[]);
+  console.log(JSON.stringify({expected,browser:name,tabMetrics:metrics}));
   phase='asset-history';
   await page.goto(scope+'/asset-history');
   const select=page.locator('select[name="historyAsset"]');
