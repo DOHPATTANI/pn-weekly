@@ -72,3 +72,31 @@ test('uses modern marker and skips matching value changes on reimport',()=>{
  const result=planPavementExchangeCsv(csv,section,route,[{...old,lanes_left:2,lanes_right:1,note:'ใหม่'}],2569);
  assert.equal(result.rows.length,0);assert.equal(result.reviewRows[0].status,'unchanged');
 });
+
+test('accepts an explicit zero on either side, without treating blank as zero',()=>{
+ for(const [left,right,lane] of [[0,1,'R1'],[4,0,'L4']]){
+  const result=planPavementExchangeCsv(exchange({lanes_left:left,lanes_right:right,lane_details:[{lane,surface_type:'AC'}]}),section,route,[],2569);
+  assert.equal(result.reviewRows[0].status,'new');
+  const details=result.rows[0].normalized.pavement_details_v2;
+  assert.equal(details.lanes_left,left);
+  assert.equal(details.lanes_right,right);
+ }
+ const patched=planPavementExchangeCsv(exchange({lanes_left:0,lanes_right:null}),section,route,[{...old,lanes_left:1,lanes_right:2}],2569);
+ assert.equal(patched.reviewRows[0].status,'changed');
+ assert.equal(patched.rows[0].normalized.pavement_details_v2.lanes_left,0);
+ assert.equal(Object.hasOwn(patched.rows[0].normalized.pavement_details_v2,'lanes_right'),false);
+ const noteOnly=planPavementExchangeCsv(exchange({lanes_left:null,lanes_right:null}),section,route,[old],2569);
+ assert.deepEqual(noteOnly.rows[0].normalized.pavement_details_v2,{note:'ใหม่'});
+});
+test('rejects no positive lane, out-of-range counts and lane attributes on zero or blank sides',()=>{
+ for(const overrides of [
+  {lanes_left:0,lanes_right:0}, {lanes_left:0,lanes_right:null},
+  {lanes_left:5,lanes_right:2}, {lanes_left:-1,lanes_right:2}, {lanes_left:'1.5',lanes_right:2},
+  {lanes_left:0,lanes_right:1,lane_details:[{lane:'L1',surface_type:'AC'}]},
+  {lanes_left:null,lanes_right:1,lane_details:[{lane:'L1',surface_type:'AC'}]}
+ ]){
+  const result=planPavementExchangeCsv(exchange(overrides),section,route,[],2569);
+  assert.equal(result.reviewRows[0].status,'conflict',JSON.stringify(overrides));
+  assert.equal(result.rows.length,0);
+ }
+});
