@@ -65,10 +65,21 @@ async function run(width,theme){
   try{
    if(await page.locator('#app').getAttribute('data-screen')!==tag){
     const drawer=page.locator('#app-sidebar');
-    if(await drawer.getAttribute('inert')!==null)await page.locator('#mobile-menu').tap();
-    const dest=drawer.locator('[data-view="'+tag+'"]:visible').first();
-    await dest.tap();
-    await page.locator('#app[data-screen="'+tag+'"]').waitFor();
+    try {
+      r.beforeDrawer=await drawer.evaluate(e=>({open:e.classList.contains('open'),inert:e.hasAttribute('inert'),hidden:e.getAttribute('aria-hidden')}));
+      if(!r.beforeDrawer.open)await page.locator('#mobile-menu').tap();
+      await page.waitForFunction(()=>{const d=document.querySelector('#app-sidebar');return d?.classList.contains('open')&&!d.hasAttribute('inert');},null,{timeout:3500});
+      const dest=drawer.locator('[data-view="'+tag+'"]:visible').first();
+      await dest.tap();
+      await page.locator('#app[data-screen="'+tag+'"]').waitFor();
+      r.entry='drawer';
+    } catch(error) {
+      r.menuFailure=error.message.trim().split('\n').slice(0,12).join(' | ');
+      const slug=tag==='assetHistory'?'asset-history':tag;
+      await page.goto(new URL(slug,BASE).href,{waitUntil:'domcontentloaded',timeout:25000});
+      await page.locator('#app[data-screen="'+tag+'"]').waitFor({timeout:6000});
+      r.entry='direct-fallback';
+    }
    }
    const current=page.locator('#app-sidebar [data-view="'+tag+'"][aria-current="page"]');
    r.current=(await current.count())>0;
