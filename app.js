@@ -2418,7 +2418,7 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="f6725bbaae046934";
+const PN_OFFLINE_ID="a480139d7c0fb542";
 const PN_OFFLINE_DIGESTS={"styles.css":"7b0d5a7458b56147d5fffe3397303a107607a7ff1ea7b127771d1884aabd6070","roadnet.js":"ac1a153f3e9da171c9bcf34df039485c90cfdb7155b7b1fd1bcc1d2e89327efa","highway-page.js":"547c1c7549d7e4765046cb8b9b186c2b29c8bce13d8eb4f26784dab694f2b52d","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"b9d5152f7b38672f6f3f13f111d51e64a5b1d465b1d48fb6d1e05474a7f22c5d","projects-page.js":"b5731726c8b6fcf41799dea9d17534e2994dd4b08ecf31603cc6eda5f78145fb","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"a6212a808930e2b516bf65a3f22e2036355b0327fa50aea7d34788cecdc34122","reports-page.js":"96e64a42c49838fef055ee3f520d23f4cd6ce7b9fddd3273577f32347d5b540d","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"55932304e9c0d88889c9536372e3e0f49bd5ba503220fa6d6db4572ca643d7f4"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
@@ -2884,7 +2884,7 @@ window.addEventListener('online',()=>{void enqueueSave(async()=>{
  updateSaveStatus();
 });
 if('serviceWorker'in navigator)navigator.serviceWorker.register(new URL('app.js?v=27.3.5',appBaseHref()),{type:'module',scope:new URL('./',appBaseHref()).pathname}).then(reg=>{
- const show=()=>{if(reg.waiting&&navigator.serviceWorker.controller)toast('เว็บรุ่นใหม่พร้อมแล้ว บันทึกงานก่อน แล้วปิดแท็บ PN Weekly ทั้งหมดและเปิดใหม่');};
+ const show=()=>{const status=$('#pwa-update-status');if(status){status.hidden=!(reg.waiting&&navigator.serviceWorker.controller);status.textContent=status.hidden?'':'เว็บรุ่นใหม่พร้อมแล้ว บันทึกงานก่อน แล้วปิดแท็บและหน้าต่าง PN Weekly ทั้งหมด จากนั้นเปิดใหม่';}};
  show();reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',show));
 }).catch(e=>{syncError='ติดตั้งการเปิดเว็บออฟไลน์ไม่สำเร็จ: '+e.message;updateSaveStatus();});
 
