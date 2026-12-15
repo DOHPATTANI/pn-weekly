@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - run: node tools.mjs source && node tools.mjs verify-source && node tools.mjs build && git diff --exit-code
+      - run: node tools.mjs source && node tools.mjs verify-source && node tools.mjs build && git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code
       - run: npx --no-install playwright test -c playwright.asset-shared-proof.config.ts tests/visual/asset-pavement-diagram.spec.ts tests/visual/asset-pavement-ledger-parity.spec.ts tests/visual/pavement-form-v2.spec.ts --grep 'Asset diagram reads|virtual diagram and pavement|pavement cards group content' --retries=0
       - uses: actions/upload-artifact@v4
         if: always()
