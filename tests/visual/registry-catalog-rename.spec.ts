@@ -39,7 +39,7 @@ test('catalog manual save and CSV confirmation preserve recorded contract data',
  const edit=page.locator('#catalog-form');
  await edit.locator('[name=name]').fill('งบกลางรอบแรก');
  expect(saves).toHaveLength(0);
- await edit.getByRole('button',{name:'บันทึก',exact:true}).click();
+ await edit.locator('button[type=submit]').click();
  await expect.poll(()=>saves.length).toBe(1);
  await expect(edit).toBeHidden();
  expect(saves[0].rpc).toBe('pn2_patch_workspace');
