@@ -68,6 +68,8 @@ async function pnPublicCsvRequest(action,payload){
    for(let i=1;i<lines.length;i++){
     const cols=splitCsvLine(lines[i]);
     const rec=Object.fromEntries(headers.map((h,idx)=>[h,cols[idx]??'']));
+    if(dataset==='pavement'&&['road_type','roadtype','ประเภททาง','road_form','roadform','ลักษณะทาง'].some(h=>rec[h]?.trim()&&rec[h].trim()!=='-'))
+     throw Error('ไฟล์นี้ระบุประเภททาง กรุณาใช้แม่แบบ CSV บัญชีผิวทางจากหน้าส่งออกเพื่อไม่ให้เขียนทับแถวผิดประเภท');
     const kmStartM=(0, host.parseKmMetresStrict)(rec.km_start_m||rec.km_start||rec['เริ่ม']);
     const kmEndM=(0, host.parseKmMetresStrict)(rec.km_end_m||rec.km_end||rec['สิ้นสุด']);
     const side=String(rec.side||rec.direction||'both').trim()||'both';

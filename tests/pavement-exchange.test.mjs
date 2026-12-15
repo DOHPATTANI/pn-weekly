@@ -100,3 +100,27 @@ test('rejects no positive lane, out-of-range counts and lane attributes on zero 
   assert.equal(result.rows.length,0);
  }
 });
+
+test('explicit parallel never updates a main row and does not count as the same file key',()=>{
+ const main={...old,route_code:'0042',section_code:'0201',road_type:'ทางหลัก',lanes_left:1,lanes_right:1};
+ const next={...main,note:'ใหม่'},parallel={...next,road_type:'ทางขนาน'};
+ for(const existing of [main,{...main,road_type:null}]){
+  const only=planPavementExchangeCsv(buildPavementExchangeCsv([parallel]),section,route,[existing],2569);
+  assert.deepEqual(only.rows,[]);
+  assert.match(only.reviewRows[0].reason,/ไม่เขียนทับแถวประเภทอื่น/);
+  const both=planPavementExchangeCsv(buildPavementExchangeCsv([next,parallel]),section,route,[existing],2569);
+  assert.deepEqual(both.reviewRows.map(r=>r.status),['changed','conflict']);
+  assert.equal(both.rows[0].normalized.pavement_expected_id,existing.id);
+ }
+ const oldParallel={...main,id:'parallel',road_type:'ทางขนาน',lane:'ทางขนาน'};
+ const both=planPavementExchangeCsv(buildPavementExchangeCsv([next,parallel]),section,route,[main,oldParallel],2569);
+ assert.deepEqual(both.rows.map(r=>r.normalized.pavement_expected_id),[main.id,oldParallel.id]);
+ const fresh=planPavementExchangeCsv(buildPavementExchangeCsv([parallel]),section,route,[],2569);
+ assert.equal(fresh.reviewRows[0].status,'new');
+ assert.equal(fresh.rows[0].normalized.lane,'all');
+ assert.equal(fresh.rows[0].normalized.pavement_details_v2.road_type,'ทางขนาน');
+ const overlaps=planPavementExchangeCsv(buildPavementExchangeCsv([{...parallel,km_start_m:11000,km_end_m:14000}]),section,route,[main],main.survey_year);
+ assert.deepEqual(overlaps.rows,[]);
+ const adjacent=planPavementExchangeCsv(buildPavementExchangeCsv([{...parallel,km_start_m:12000,km_end_m:14000}]),section,route,[main],main.survey_year);
+ assert.equal(adjacent.reviewRows[0].status,'new');
+});
