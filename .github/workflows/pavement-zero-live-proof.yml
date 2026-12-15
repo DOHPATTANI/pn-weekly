@@ -1,0 +1,50 @@
+name: Pavement zero lane published proof
+on:
+  push:
+    branches: [test/pavement-zero-live-4165]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Wait for exact published runtime
+        shell: bash
+        run: |
+          for i in $(seq 1 24); do
+            app=$(curl -fsS https://dohpattani.github.io/pn-weekly/app.js | git hash-object --stdin)
+            roadnet=$(curl -fsS https://dohpattani.github.io/pn-weekly/roadnet.js | git hash-object --stdin)
+            if [[ "$app" == 1149e99e8c7ce280c9e9147c34005bdd51154047 && "$roadnet" == 2c86735faa15be91f5b94207ce4a5cb590aa2acf ]]; then
+              printf 'Exact Pages assets: app=%s roadnet=%s\n' "$app" "$roadnet"
+              exit 0
+            fi
+            sleep 15
+          done
+          printf 'Unexpected published runtime: app=%s roadnet=%s\n' "$app" "$roadnet"
+          exit 1
+      - run: npm ci --prefer-offline
+      - run: npx --no-install playwright test pavement-zero-live.spec.ts --project desktop-reference --project mobile-390 --retries=0
+        env:
+          PLAYWRIGHT_BASE_URL: https://dohpattani.github.io
+      - name: Verify on WebKit desktop and mobile
+        shell: bash
+        env:
+          PLAYWRIGHT_BASE_URL: https://dohpattani.github.io
+        run: |
+          cat > playwright.pavement-live-webkit.config.ts <<'TS'
+          import config from './playwright.config';
+          export default {
+            ...config,
+            use:{...config.use,browserName:'webkit',launchOptions:{}},
+            projects:config.projects?.filter(p=>['desktop-reference','mobile-390'].includes(p.name))
+              .map(p=>({...p,use:{...p.use,browserName:'webkit'}})),
+          };
+          TS
+          npx --no-install playwright test --config=playwright.pavement-live-webkit.config.ts pavement-zero-live.spec.ts --retries=0
