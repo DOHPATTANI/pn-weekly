@@ -50,11 +50,10 @@ test('published pavement preview accepts 0/1 without writing or clearing blanks'
  await form.locator('[data-csv-prepare]').click();
  await expect(form.locator('.hw-import-card p[role=status]').first()).toContainText('เพิ่มใหม่ 0 · เปลี่ยน 1 · เหมือนเดิม (ข้าม) 0 · ขัดกัน 0');
  const table=form.locator('.pn-csv-review-scroll tbody');
- const left=table.getByRole('row').filter({has:page.getByRole('cell',{name:'lanes_left',exact:true})});
- const right=table.getByRole('row').filter({has:page.getByRole('cell',{name:'lanes_right',exact:true})});
- await expect(left.getByRole('cell').last()).toHaveText('0');
- await expect(right.getByRole('cell').last()).toHaveText('1');
- await expect(table.getByRole('cell',{name:'province_name',exact:true})).toHaveCount(0);
+ const fieldRow=(field:string)=>table.locator('tr').filter({has:page.locator('td:nth-child(2)').filter({hasText:new RegExp('^'+field+'$')})});
+ await expect(fieldRow('lanes_left').locator('td').last()).toHaveText('0');
+ await expect(fieldRow('lanes_right').locator('td').last()).toHaveText('1');
+ await expect(fieldRow('province_name')).toHaveCount(0);
  await expect(form.locator('[data-hw-action="confirm-csv-review"]')).toBeVisible();
  // roadnet.js can remain lazy on the CSV tab; fetch the exact public asset read-only.
  const roadnet=await page.request.get(origin+'/pn-weekly/roadnet.js',{maxRedirects:0});
