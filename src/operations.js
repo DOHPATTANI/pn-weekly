@@ -327,7 +327,7 @@ window.addEventListener('online',()=>{void enqueueSave(async()=>{
  updateSaveStatus();
 });
 if('serviceWorker'in navigator)navigator.serviceWorker.register(new URL('app.js?v=27.3.5',appBaseHref()),{type:'module',scope:new URL('./',appBaseHref()).pathname}).then(reg=>{
- const show=()=>{if(reg.waiting&&navigator.serviceWorker.controller)toast('เว็บรุ่นใหม่พร้อมแล้ว บันทึกงานก่อน แล้วปิดแท็บ PN Weekly ทั้งหมดและเปิดใหม่');};
+ const show=()=>{const status=$('#pwa-update-status');if(status){status.hidden=!(reg.waiting&&navigator.serviceWorker.controller);status.textContent=status.hidden?'':'เว็บรุ่นใหม่พร้อมแล้ว บันทึกงานก่อน แล้วปิดแท็บและหน้าต่าง PN Weekly ทั้งหมด จากนั้นเปิดใหม่';}};
  show();reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',show));
 }).catch(e=>{syncError='ติดตั้งการเปิดเว็บออฟไลน์ไม่สำเร็จ: '+e.message;updateSaveStatus();});
 
