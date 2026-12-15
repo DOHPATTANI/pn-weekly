@@ -1,0 +1,38 @@
+name: ROW on deployed Pages (read-only)
+on:
+  push:
+    branches: [test/pn286-deployed-proof]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --prefer-offline
+      - name: Wait for exact app and styles on Pages
+        run: |
+          node --input-type=module <<'NODE'
+          import {createHash} from 'node:crypto';
+          const expected={"app.js":"68c360e52b62d4c91dc2814d59853332f25538df","styles.css":"3c26210690da7d29e629e3b3fe7222b1c1244d29","highway-controller.js":"542b37865d9c43b440471909156b0218b72a9c41","highway-page.js":"da405af196dd9266b4bb3b7a8415ec66689890a2"};
+          for(let i=0;i<90;i++){
+            const same=await Promise.all(Object.entries(expected).map(async([asset,sha])=>{
+              try{
+                const r=await fetch('https://dohpattani.github.io/pn-weekly/'+asset+'?pn286proof='+i,{cache:'no-store',signal:AbortSignal.timeout(6000)});
+                const b=Buffer.from(await r.arrayBuffer());
+                return r.ok&&createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')===sha;
+              }catch{return false;}
+            }));
+            if(same.every(Boolean)){console.log('All four deployed assets match the verified release candidate.');break;}
+            if(i===89)throw Error('Pages has not published the verified bundles yet');
+            await new Promise(resolve=>setTimeout(resolve,10000));
+          }
+          NODE
+      - run: npx --no-install playwright test --config=playwright.pn286-live.config.ts
