@@ -1,4 +1,4 @@
-name: 'PN316 PWA rollover timing diagnosis (synthetic only)'
+name: 'PN316 PWA rollover identity diagnosis (synthetic only)'
 on:
   push:
     branches: [test/pn316-pwa-rollover-diagnosis]
@@ -14,10 +14,12 @@ jobs:
       matrix:
         engine: [chromium, webkit]
         order: [stock, reordered]
+        html-cache: [no-cache, max-age=600]
     env:
       PN_SW_ENGINE: ${{ matrix.engine }}
       PN_SW_PAGE_ORDER: ${{ matrix.order }}
       PN_SW_FAULT: '503'
+      PN_SW_HTML_CACHE: ${{ matrix.html-cache }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -35,12 +37,12 @@ jobs:
         run: |
           set +e
           failed=0
-          for i in 1 2 3; do
+          for i in 1 2 3 4; do
             echo "PWA_SAMPLE_START engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER attempt=$i"
-            node tests/offline-app-precache-rollover-diagnosis.mjs
+            node tests/offline-app-precache-identity-diagnosis.mjs
             result=$?
             echo "PWA_SAMPLE_RESULT engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER attempt=$i exit=$result"
             if [ "$result" -ne 0 ]; then failed=$((failed+1)); fi
           done
-          echo "PWA_REPEAT_SUMMARY engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER total=3 failed=$failed"
+          echo "PWA_REPEAT_SUMMARY engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER total=4 failed=$failed"
           test "$failed" -eq 0
