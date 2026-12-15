@@ -18,7 +18,7 @@ const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:1,years:
 const pavement=[{id:'qa-global-pavement',section_id:section.id,is_active:true,survey_year:2569,km_start_m:69759,km_end_m:77300,side:'both',road_type:'ทางหลัก',lanes_left:1,lanes_right:1,lanes_total:2,width_m:7,province_name:'ปัตตานี',surface_type:'AC.'}];
 
 const auditRun={id:'qa-global-audit-run',fileName:'Synthetic audit CSV',at:'2026-12-09T08:00:00Z',labels:{sample:'Synthetic audit contract'}};
-const auditChange={path:'contractRegistry / sample / note',before:'Synthetic old value',after:'Synthetic new value',kind:'updated'};
+const auditChange={path:'contractRegistry / sample / note',before:'Synthetic old value '+('ก'.repeat(5900)),after:'Synthetic new value '+('ข'.repeat(5900)),kind:'updated'};
 async function open(page:Page,screen:keyof typeof modules,seed=workspace,detailReport=report){
  const [assetFile,assetPin]=modules[screen];
  const pins:Record<string,string>={...common,[assetFile]:assetPin};
@@ -42,7 +42,10 @@ async function open(page:Page,screen:keyof typeof modules,seed=workspace,detailR
   if(['pn2_load_screen','pn2_load_scope','pn2_load_workspace','pn2_load_active_workspace'].includes(file))return mock(seed);
   if(file==='pn2_load_report_detail')return mock({...seed,report:detailReport,revision:seed.revision});
   if(file==='pn2_load_branding')return mock({});
-  if(['pn2_search_history','pn2_load_history_page'].includes(file))return mock({rows:[{run:auditRun,change:auditChange,changeIndex:0}],page:1,pages:1,total:1,audit:[]});
+  if(['pn2_search_history','pn2_load_history_page'].includes(file)){
+   const preview=(value:string)=>({_historyPreview:true,label:'ข้อความ',text:value.slice(0,240)});
+   return mock({rows:[{run:auditRun,change:{...auditChange,before:preview(auditChange.before),after:preview(auditChange.after)},changeIndex:0}],page:1,pages:1,total:1,audit:[]});
+  }
   if(file==='pn2_load_history_change')return mock({change:auditChange});
   if(file==='pn2_load_asset_history')return mock({asset,assets:[{...asset,contractCount:1}],contractRegistry:[contract],years:[2569],fundingSources:[],unlinkedContracts:0});
   if(file==='pn2_highway_list_registry')return mock({routes:[route],sections:[section],audit:[]});
@@ -96,6 +99,10 @@ test('lower Asset History retains its contract link and uses the last cell for t
  await modal(page).locator('[data-row-detail-close]').click();await expect(tail).toBeFocused();
  await link.click();await expect(modal(page).locator('.contract-dossier')).toBeVisible();
  await modal(page).locator('[data-close]').first().click();
+ const manage=page.locator('.selection-toolbar[data-selection-for^="assetHistory:"] [data-selection-mode]');
+ await manage.click();await expect(tail).toHaveCount(1);
+ await expect(row.locator('td:not(:last-child) [data-row-details]')).toHaveCount(0);
+ await expect(link).toHaveText(project.contract);await manage.click();
  await page.locator('#toggle-ah-segments').click();
  await expect(page.locator('#ah-pavement-table tr').filter({hasText:/69\+759/})).toHaveCount(1);
  await expect(page.locator('#ah-pavement-table [data-row-details],#ah-pavement-table [data-pn-icon-action=detail]')).toHaveCount(0);
@@ -219,6 +226,7 @@ test('Highway opt-outs retain only their specialized views and fresh CSV rows us
 
 test('audit table keeps its explicit changed-value control without a generic duplicate',async({page})=>{
  const finish=await open(page,'audit');
+ await page.getByRole('searchbox',{name:'ค้นหาประวัติ'}).fill('Synthetic audit');
  const row=page.locator('table.import-history-table tbody tr').first();
  await expect(row.locator('[data-row-details]')).toHaveCount(0);
  const action=row.getByRole('button',{name:/ดูค่าที่เปลี่ยน/});
@@ -226,6 +234,6 @@ test('audit table keeps its explicit changed-value control without a generic dup
  const popup=page.getByRole('dialog',{name:'รายละเอียดการเปลี่ยนแปลง'});
  await expect(popup.locator('pre').nth(0)).toHaveText(auditChange.before);
  await expect(popup.locator('pre').nth(1)).toHaveText(auditChange.after);
- await popup.getByRole('button',{name:'ปิด',exact:true}).click();
+ const close=popup.getByRole('button',{name:'ปิด',exact:true});await close.focus();await close.press('Enter');
  await expect(action).toBeFocused();finish();
 });
