@@ -1,0 +1,38 @@
+name: asset exact published Pages proof
+on:
+  push:
+    branches: [test/asset-published-smoke]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline
+      - name: Require exact release assets
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          import {setTimeout} from 'node:timers/promises';
+          const hash = b=>createHash('sha256').update(b).digest('hex');
+          const files=['app.js','styles.css','asset-history-page.js'];
+          const expected=await Promise.all(files.map(async file=>hash(await readFile(file))));
+          for(let attempt=0;attempt<60;attempt++){
+           const matches=await Promise.all(files.map(async(file,i)=>{
+            try{const r=await fetch('https://dohpattani.github.io/pn-weekly/'+file+'?verify='+attempt,{cache:'no-store',signal:AbortSignal.timeout(5000)});return r.ok&&hash(Buffer.from(await r.arrayBuffer()))===expected[i];}catch{return false;}
+           }));
+           if(matches.every(Boolean)){console.log('Three exact published assets verified');process.exit(0);}
+           await setTimeout(10000);
+          }
+          throw Error('Published assets do not match exact approved build');
+          NODE
+      - name: Fresh actual Pages browser smoke with isolated synthetic data
+        run: npx --no-install playwright test --config playwright.asset-published.config.ts tests/visual/asset-pavement-ledger-parity-published.spec.ts --workers=2
