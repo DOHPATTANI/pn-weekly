@@ -1,7 +1,7 @@
-name: Pavement type identity in disposable PostgreSQL
+name: Pavement key and continuity proof in disposable PostgreSQL
 on:
   push:
-    branches: [test/pn-pavement-type-identity-proof]
+    branches: [test/pn-pavement-chain-proof]
 permissions:
   contents: read
 jobs:
@@ -14,4 +14,4 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --prefer-offline
-      - run: node --test tests/pavement-type-identity-proof.test.mjs
+      - run: node --test tests/pavement-type-identity-proof.test.mjs tests/pavement-chain-validation-proof.test.mjs
