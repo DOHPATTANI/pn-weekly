@@ -46,7 +46,13 @@ for(const [name,engine,viewport] of [['chromium',chromium,{width:1440,height:900
   assert.equal(await state.isVisible(),false);
   assert.equal(await state.textContent(),'');
   assert.equal(await page.getByText(/เว็บรุ่นใหม่พร้อมแล้ว/).filter({visible:true}).count(),0);
-  assert.equal(await page.locator('#operation-feedback[data-phase="success"]:visible').count(),0);
+  const startupFeedback=await page.locator('#operation-feedback[data-phase="success"]:visible').evaluateAll(nodes=>nodes.map(node=>({
+   title:node.querySelector('h2')?.textContent,
+   detail:node.querySelector('p')?.textContent,
+   toast:document.querySelector('#toast')?.textContent
+  })));
+  console.log(JSON.stringify({browser:name,startupFeedback}));
+  assert.deepEqual(startupFeedback,[]);
   console.log(JSON.stringify({browser:name,version,hiddenStatusWithoutWaiting:true,noFalseSave:true,productionRpcCalls:0}));
  }finally{await browser.close();}
 }
