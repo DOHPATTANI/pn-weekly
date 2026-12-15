@@ -1,0 +1,19 @@
+name: Weekly tools button WebKit proof
+on:
+  push:
+    branches: [test/weekly-tools-webkit-proof]
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: npx --no-install playwright test --config playwright.weekly-tools-proof.config.ts tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors|comparable mobile controls'
