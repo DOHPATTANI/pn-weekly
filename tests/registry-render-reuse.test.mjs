@@ -113,3 +113,64 @@ test('render after a master rename creates no twins or relinks, keeps official f
  assert.ok(values.some(v=>v.some(x=>typeof x==='string'&&x.includes('0008'))));
  assert.ok(values.every(v=>v.every(x=>typeof x!=='string'||!x.includes('0100'))));
 });
+
+test('manual and CSV master saves do not rewrite signed, unsigned or historical contract values',()=>{
+const state={
+ settings:{}, contractors:[], supervisors:[], categories:[], budgetAccounts:[{id:'B1',name:'งบเดิม'}],
+ workCodes:[{id:'W1',name:'0042'},{id:'W2',name:'0077'}],workNames:[{id:'J1',name:'ชื่อกลางเดิม',codeIds:['W1'],typeId:'T1'}],
+ workTypes:[{id:'T1',name:'ประเภทเดิม'},{id:'T2',name:'ประเภทใหม่'}],
+ projects:[{id:'p1',title:'ชื่อในสัญญา',workNameId:'J1',workTypeId:'T1',workCodeId:'W1'},
+ {id:'p2',title:'ชื่อในร่าง',workNameId:'J1',workTypeId:'T1',workCodeId:'W1'}],
+ contractRegistry:[{id:'r1',projectId:'p1',year:2569,signed:'2026-01-01',title:'ชื่อในสัญญา',workNameId:'J1',workCodeId:'W1',workCode:'0042',budgetAccountId:'B1',budgetAccount:'งบเดิม'},
+ {id:'r2',projectId:'p2',year:2569,title:'ชื่อในร่าง',workNameId:'J1',workCodeId:'W1',workCode:'0042'}],
+ reports:[{id:'closed',end:'2026-02-01',locked:true,snapshots:{p1:{id:'p1',title:'ชื่อในรายงานปิด',contractor:'เก่า',supervisor:'เก่า'}},entries:{}}],
+};
+let submission;
+const by=(name,id)=>({dataset:{[name]:id}});
+const save=(key,id,name,fields={})=>{
+ const edit=by('catalogEdit',id),tab=by('catalogTab',key);
+ const control=app.catalogUI({
+  getState:()=>state,esc:String,render(){},field:()=>'',buttons:()=>'',selectField:()=>'',
+  modal(_title,_html,onSubmit){submission=onSubmit;},
+  mutate(_action,callback){callback(state);},
+ });
+ control.bind({querySelectorAll:key=>key==='[data-catalog-tab]'?[tab]:key==='[data-catalog-edit]'?[edit]:[],querySelector:()=>null});
+ tab.onclick();edit.onclick();
+ assert.equal(typeof submission,'function');
+ const values=new FormData();for(const [k,v] of Object.entries({name,...fields}))values.set(k,v);
+ submission(values);
+};
+
+ const official=()=>structuredClone({projects:state.projects,registry:state.contractRegistry,reports:state.reports});
+ app.assignMasterCodes(state);
+ const initialState=structuredClone(state),original=official(),exported=app.plannetExportRows(state,state.contractRegistry);
+ save('workNames','J1','ชื่อกลางใหม่',{workCode:'0077',typeId:'T2'});
+ save('workCodes','W1','0088');
+ save('budgetAccounts','B1','งบใหม่');
+ assert.equal(state.workNames[0].name,'ชื่อกลางใหม่');
+ assert.deepEqual([state.workNames[0].typeId,...state.workNames[0].codeIds],['T2','W2']);
+ assert.equal(state.workCodes[0].name,'0088');
+ assert.equal(state.budgetAccounts[0].name,'งบใหม่');
+ assert.deepEqual(Object.keys(app.workspaceChanges(initialState,state).collections).sort(),['budgetAccounts','workCodes','workNames']);
+ assert.deepEqual(official(),original);
+ assert.deepEqual(app.plannetExportRows(state,state.contractRegistry),exported);
+ assert.equal(app.projectAt(state,state.reports[0],'p1').title,'ชื่อในรายงานปิด');
+ const beforeNoop=structuredClone(state);
+ save('workNames','J1','ชื่อกลางใหม่',{workCode:'0077',typeId:'T2'});
+ assert.deepEqual(state,beforeNoop);
+ assert.deepEqual(app.workspaceChanges(beforeNoop,state).collections,{});
+ const csv='ID,ชื่อ,ประเภทงาน,รหัสงาน\nJ1,บัญชีกลางจาก CSV,ประเภทเดิม,0088';
+ const preview=app.previewMasterCSVLegacy(state,'workNames',csv);
+ assert.equal(preview[0].matchId,'J1');
+ assert.deepEqual(official(),original);
+ assert.equal(app.applyMasterCSV(state,'workNames',preview,{[preview[0].index]:'overwrite'}).updated,1);
+ assert.equal(state.workNames[0].name,'บัญชีกลางจาก CSV');
+ assert.deepEqual([state.workNames[0].typeId,...state.workNames[0].codeIds],['T1','W1']);
+ assert.deepEqual(official(),original);
+ const noChange=app.previewMasterCSVLegacy(state,'workNames',csv);
+ const latest=structuredClone(state);
+ assert.equal(app.applyMasterCSV(state,'workNames',noChange,{[noChange[0].index]:'overwrite'}).unchanged,1);
+ assert.deepEqual(state,latest);
+ assert.deepEqual(app.workspaceChanges(latest,state).collections,{});
+ assert.deepEqual(app.plannetExportRows(state,state.contractRegistry),exported);
+});
