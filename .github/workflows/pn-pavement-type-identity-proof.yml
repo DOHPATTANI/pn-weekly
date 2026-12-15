@@ -1,0 +1,17 @@
+name: Pavement type identity in disposable PostgreSQL
+on:
+  push:
+    branches: [test/pn-pavement-type-identity-proof]
+permissions:
+  contents: read
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --prefer-offline
+      - run: node --test tests/pavement-type-identity-proof.test.mjs
