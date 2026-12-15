@@ -599,6 +599,10 @@ test('weekly phone colors and painted controls match the reviewed design', async
   expect(Math.abs(tools!.width-secondary!.width)).toBeLessThanOrEqual(2);
   expect(Math.min(tools!.height,primary!.height,secondary!.height)).toBeGreaterThanOrEqual(44);
   await page.setViewportSize({width:320,height:820});
+  await expect.poll(async()=>{
+   const [countBox,manageBox]=await Promise.all([picker.boundingBox(),manage.boundingBox()]);
+   return Math.abs(countBox!.y+countBox!.height/2-manageBox!.y-manageBox!.height/2);
+  }).toBeLessThanOrEqual(1);
   const equalHeights=async()=>Math.abs((await more.boundingBox())!.height-(await update.boundingBox())!.height);
   await expect.poll(equalHeights).toBeLessThanOrEqual(1);
   await update.click();
