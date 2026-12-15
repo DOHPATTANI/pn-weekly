@@ -23,3 +23,14 @@ jobs:
       - run: npm ci --prefer-offline
       - run: node tools.mjs verify-source && node tools.mjs build
       - run: npx --no-install playwright test -c playwright.mobile-drawer-proof.config.ts tests/visual/mobile-drawer-feedback.spec.ts --retries=0
+      - name: Re-run all prior mobile audit cases through actual drawer taps only
+        shell: bash
+        run: |
+          set -e
+          PORT=4173 npm start > /tmp/drawer-candidate-server.log 2>&1 &
+          trap 'kill $! || true' EXIT
+          for attempt in {1..35}; do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node tools/qa-mobile-candidate-scan.mjs "${PN_DRAWER_ENGINE}"
