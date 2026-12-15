@@ -27,6 +27,7 @@ test('virtual diagram and pavement detail table use canonical locality and per-l
   if(rpc==='pn2_load_asset_history')return r.fulfill({json:{asset,assets:[{...asset,contractCount:1}],contractRegistry:[contract],years:[2569],fundingSources:[],unlinkedContracts:0}});
   if(rpc==='pn2_highway_list_registry')return r.fulfill({json:{routes:[route],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return r.fulfill({json:{batches:[]}});
+  if(rpc==='pn2_highway_pavement_distance_v1')return r.fulfill({json:{kind:'pavement-distance-v1',segments:pavement.map(({id,section_id,side,km_start_m,km_end_m,survey_year,is_active,road_type,lanes_left,lanes_right})=>({id,section_id,side,km_start_m,km_end_m,survey_year,is_active,road_type,lanes_left,lanes_right}))}});
   if(rpc==='pn2_highway_list_segments'){
    const {requested_kind:kind,requested_section_id:section_id}=r.request().postDataJSON();
    return r.fulfill({json:{kind,section_id:section_id??null,segments:kind==='pavement'?pavement.filter(p=>!section_id||p.section_id===section_id):[]}});
@@ -49,13 +50,15 @@ test('virtual diagram and pavement detail table use canonical locality and per-l
  await expect(row.locator('.hw-pav-route')).toContainText('ทล. 0042 · 0201');
  await expect(row.locator('.hw-pav-chain')).toContainText('ระยะทาง 0.511 กม.');
  const surface=row.locator('.hw-pav-surface');
- await expect(surface).toContainText('8 ช่อง · ซ้าย 4 / ขวา 4');
+ await expect(surface.locator('.hw-pav-lane-count')).toHaveText('จำนวนช่องจราจร');
+ await expect(surface).toContainText('8 ช่องจราจร · ซ้าย 4 · ขวา 4 · ทางหลัก');
  await expect(surface).toContainText('เกาะกลางแบบดินถมยกขึ้น · 1.4 ม.');
  const left=surface.getByRole('list',{name:'ซ้ายทาง'}),right=surface.getByRole('list',{name:'ขวาทาง'});
  await expect(left.getByRole('listitem')).toHaveText(['L1Conc','L2AC.','L3AC.']);
  await expect(right.getByRole('listitem')).toHaveText(['R1AC.','R2AC.','R3AC.']);
  expect(await surface.getByRole('listitem',{name:/ช่อง 4/}).count()).toBe(0);
  await expect(rows.first().locator('.hw-pav-lane-chip')).toHaveText(['L1AC.','R1AC.']);
+ await expect(rows.first().locator('.hw-pav-lane-summary').first()).toHaveText('2 ช่องจราจร · ซ้าย 1 · ขวา 1 · ทางหลัก');
  await expect(rows.nth(2).locator('.hw-pav-lane-chip')).toHaveCount(0);
  for(const [fixture,heading,other,lane] of [['qa-left','ซ้ายทาง','ขวาทาง','L1'],['qa-right','ขวาทาง','ซ้ายทาง','R1']]){
   const one=rows.and(page.locator('[data-asset-pavement-segment="'+fixture+'"]'));
@@ -66,6 +69,18 @@ test('virtual diagram and pavement detail table use canonical locality and per-l
  await expect(table.getByRole('button',{name:/ดูรายละเอียด/})).toHaveCount(0);
  await expect(table.locator('[data-row-details]')).toHaveCount(0);
  expect(await table.evaluate(el=>({frame:el.scrollWidth<=el.clientWidth+1,page:document.documentElement.scrollWidth<=innerWidth+1}))).toEqual({frame:true,page:true});
- await info.attach('pavement-grouped-lanes',{body:await table.screenshot(),contentType:'image/png'});
+ await info.attach('asset-history-grouped-lanes',{body:await table.screenshot(),contentType:'image/png'});
+ await page.goto('/highways');
+ await page.locator('[data-hw-tab="pavement"]').click();
+ const mobileTable=page.locator('[data-hw-mobile-pane="table"]');
+ if(await mobileTable.isVisible())await mobileTable.click();
+ const registry=page.locator('[data-table-owner="highways-pavement"]');
+ const registryRow=registry.locator('[data-hw-select-pavement="qa-b"]');
+ await expect(registryRow.locator('.hw-pav-lane-count')).toHaveText('จำนวนช่องจราจร');
+ await expect(registryRow.locator('.hw-pav-lane-summary').first()).toHaveText('8 ช่องจราจร · ซ้าย 4 · ขวา 4 · ทางหลัก');
+ await expect(registryRow.locator('.hw-pav-lane-chip')).toHaveText(['L1Conc','L2AC.','L3AC.','R1AC.','R2AC.','R3AC.']);
+ await expect(registry.locator('.hw-surface-pill')).toHaveCount(0);
+ expect(await registry.evaluate(el=>({frame:el.scrollWidth<=el.parentElement!.clientWidth+1,page:document.documentElement.scrollWidth<=innerWidth+1}))).toEqual({frame:true,page:true});
+ await info.attach('registry-grouped-lanes',{body:await registry.screenshot(),contentType:'image/png'});
  expect(unexpected).toEqual([]);
 });

@@ -74,6 +74,8 @@ test('pavement browse keeps the area visible beside the map',async({page})=>{
  await page.setViewportSize({width:1363,height:900});
  await visitPavement(page,[{...existing,lanes_left:4,lanes_right:4,tambon_name:'โคกโพธิ์',amphoe_name:'โคกโพธิ์',province_name:'ปัตตานี'}]);
  const table=page.locator('[data-hw-pavement-layout] table[data-pavement-table]');
+ await expect(table.locator('.hw-pav-lane-count')).toHaveText('จำนวนช่องจราจร');
+ await expect(table.locator('.hw-surface-pill')).toHaveCount(0);
  await expect(table.locator('.hw-pav-location')).toContainText('ปัตตานี');
  const read=()=>table.evaluate(el=>{
   const frame=el.parentElement!;
