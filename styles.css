@@ -8846,6 +8846,7 @@ html body.highways-shell header#executiveHeader.executive-header #notifications 
 }
 #app-sidebar #operation-feedback h2 {margin:0;font-size:16px;}
 #app-sidebar #operation-feedback .feedback-mark {display:none;}
+#app-sidebar #operation-feedback .feedback-dismiss {color:var(--text-primary);}
 @media (max-width:850px) {
  #operation-feedback[data-phase="loading"]:not(#modal *) {
   inset:auto 14px calc(76px + env(safe-area-inset-bottom)) auto;max-width:calc(100vw - 28px);

@@ -63,6 +63,18 @@ for(const theme of ['light','dark']){
   }else{
    await openDrawer();
    await expect(drawer.getByRole('alert')).toHaveCount(1);
+   const contrasts=await feedback.evaluate(box=>{
+    const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true})!;
+    const rgba=(color:string)=>{c.clearRect(0,0,1,1);c.fillStyle=color;c.fillRect(0,0,1,1);return [...c.getImageData(0,0,1,1).data];};
+    const light=(rgb:number[])=>rgb.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
+    const bg=rgba(getComputedStyle(box).backgroundColor);
+    const contrast=(node:Element)=>{const fg=rgba(getComputedStyle(node).color);const a=fg[3]/255,l1=light(bg)+.05,l2=light(fg.slice(0,3).map((x,i)=>x*a+bg[i]*(1-a)))+.05;return Math.max(l1,l2)/Math.min(l1,l2);};
+    return {alpha:bg[3],title:contrast(box.querySelector('h2')!),detail:contrast(box.querySelector('p')!),dismiss:contrast(box.querySelector('.feedback-dismiss')!)};
+   });
+   expect(contrasts.alpha).toBe(255);
+   expect(contrasts.title).toBeGreaterThanOrEqual(4.5);
+   expect(contrasts.detail).toBeGreaterThanOrEqual(4.5);
+   expect(contrasts.dismiss).toBeGreaterThanOrEqual(3);
    await expect(feedback).not.toHaveAttribute('popover');
    await nav('assetHistory').tap();
    await assertScreen('assetHistory');
@@ -87,9 +99,10 @@ for(const theme of ['light','dark']){
    await openDrawer();await backdrop.tap({position:{x:(page.viewportSize()!.width-8),y:200}});await assertClosed();
    const dockMore=page.locator('#mobile-dock-more');
    if(await dockMore.isVisible()){
-    await dockMore.tap();await expect(drawer).not.toHaveAttribute('inert');
+    await expect(dockMore).toHaveAttribute('aria-controls','app-sidebar');await expect(dockMore).toHaveAttribute('aria-expanded','false');
+    await dockMore.tap();await expect(drawer).not.toHaveAttribute('inert');await expect(dockMore).toHaveAttribute('aria-expanded','true');await expect(toggle).toHaveAttribute('aria-expanded','true');
     await page.keyboard.press('Escape');
-    await expect(drawer).toHaveAttribute('inert','');await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(dockMore).toBeFocused();
+    await expect(drawer).toHaveAttribute('inert','');await expect(toggle).toHaveAttribute('aria-expanded','false');await expect(dockMore).toHaveAttribute('aria-expanded','false');await expect(dockMore).toBeFocused();
    }
    await openDrawer();await page.goBack();await assertScreen('assetHistory');await assertClosed();
    await openDrawer();await drawer.locator('[data-brand-home],.brand').first().tap();await assertScreen('dashboard');await assertClosed();
