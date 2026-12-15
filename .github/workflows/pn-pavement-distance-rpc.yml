@@ -1,0 +1,17 @@
+name: Verify thin pavement distance RPC (disposable)
+on:
+  push:
+    branches: [test/pn-pavement-distance-rpc]
+permissions:
+  contents: read
+jobs:
+  pglite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --prefer-offline
+      - run: node --test tests/pavement-distance-rpc-proof.test.mjs tests/control-section-two-lane-distance.test.mjs
