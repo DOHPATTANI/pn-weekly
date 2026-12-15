@@ -456,19 +456,19 @@ export function currentAssetHistoryCatalog(sections, contractAssets, sectionName
   const code = component(row?.controlSection), name = sectionNameKey(row?.sectionName);
   return code && name ? assetRouteKey(code, name) : '';
  };
- const candidates = new Map();
- for (const section of sections) {
-  const k = key(section);
-  if (k) candidates.set(k, [...(candidates.get(k) || []), section]);
- }
+ const codeKey = row => {const route=component(row?.routeNumber),code=component(row?.controlSection);return route&&code?assetRouteKey(route,code):'';};
+ const byId = new Map(), byCode = new Map(), legacyNames = new Map();
+ const add = (map,k,row) => {if(k)map.set(k,[...(map.get(k)||[]),row]);};
+ for(const section of sections){add(byId,raw(section.id),section);add(byCode,codeKey(section),section);add(legacyNames,key(section),section);}
  const linked = new Map();
  for (const asset of contractAssets) {
-  const matches = candidates.get(key(asset)) || [];
   if (!raw(asset.routeNumber) || !(asset.contractCount > 0)) continue;
-  const exact = matches.filter(section => component(section.routeNumber) === component(asset.routeNumber));
-  const chosen = exact.length === 1 ? exact[0] : matches.length === 1 ? matches[0] : null;
-  if (!chosen) continue;
-  const id = assetRouteKey(chosen.routeNumber, chosen.controlSection);
+  const supplied=raw(asset.highwaySectionId??asset.sectionId), exact=byCode.get(codeKey(asset))||[];
+  // Preserve name-based aliases only for ID-less legacy records with no exact route/control-code match.
+  const matches=supplied?(byId.get(supplied)||[]):exact.length?exact:(legacyNames.get(key(asset))||[]);
+  const chosen=matches.length===1?matches[0]:null;
+  if(!chosen||(supplied&&exact.length&&!exact.includes(chosen)))continue;
+  const id=raw(chosen.id)||assetRouteKey(chosen.routeNumber,chosen.controlSection);
   const entry = linked.get(id) || { ...chosen, aliases: [] };
   const alias = { routeNumber: raw(asset.routeNumber), controlSection: raw(asset.controlSection) };
   if (!entry.aliases.some(x => assetRouteKey(x.routeNumber, x.controlSection) === assetRouteKey(alias.routeNumber, alias.controlSection))) entry.aliases.push(alias);
@@ -2419,8 +2419,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="014860744a431d9a";
-const PN_OFFLINE_DIGESTS={"styles.css":"67c606c23932a8d4c643e7584e191d1b439071f89bf086927b193516103a350e","roadnet.js":"52a897fb5f04de8c7787bf74bb11d51d4f64a0017f2003e3c25d2fd723ef30e8","highway-page.js":"6b073b96f519fbd19dba694b5aa0f3bfbc28610278f816c9f3199df1a1f8a151","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"b9d5152f7b38672f6f3f13f111d51e64a5b1d465b1d48fb6d1e05474a7f22c5d","projects-page.js":"b5731726c8b6fcf41799dea9d17534e2994dd4b08ecf31603cc6eda5f78145fb","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"23499128250d79f52736d8bdec6d1f136b16c0a38ff978394c5546aa56d90d5e","reports-page.js":"96e64a42c49838fef055ee3f520d23f4cd6ce7b9fddd3273577f32347d5b540d","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"a176001e2ba4739853942e6b22c9b6116c296ba3f7b6530a2ad0362b7904e4d2"};
+const PN_OFFLINE_ID="c5e769950a7e1594";
+const PN_OFFLINE_DIGESTS={"styles.css":"e7c7e5374ce33cf4a019d656b618664a997e1bba9077d3c5e2d5da9745cbc396","roadnet.js":"08b5742ec15d1529cf9ed5b4d96063547bfc240701f79d4d6944208fa9d4092a","highway-page.js":"6b073b96f519fbd19dba694b5aa0f3bfbc28610278f816c9f3199df1a1f8a151","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"b9d5152f7b38672f6f3f13f111d51e64a5b1d465b1d48fb6d1e05474a7f22c5d","projects-page.js":"b5731726c8b6fcf41799dea9d17534e2994dd4b08ecf31603cc6eda5f78145fb","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"dcbb214a24933dd08734d5220d278ed374122981cca63d462c323ad862368e01","reports-page.js":"96e64a42c49838fef055ee3f520d23f4cd6ce7b9fddd3273577f32347d5b540d","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"e2301e4cd799179c422b04d39187d8ecc5a2978cbcca0a05ebb3a35efac0ce0a","highway-controller.js":"a176001e2ba4739853942e6b22c9b6116c296ba3f7b6530a2ad0362b7904e4d2"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -3643,7 +3643,7 @@ const {
  get cloud(){return cloud;},
  get cloudMode(){return cloudMode;},
  get confirmAction(){return confirmAction;},
- get createPnPavementDialogs(){return createPnPavementDialogs;},
+ get createPnPavementDialogs(){return deps=>createPnPavementDialogs({...deps,pavementTablePresentation});},
  get datasetExportStem(){return datasetExportStem;},
  get destroyHighwayMap(){return destroyHighwayMap;},
  get download(){return download;},
