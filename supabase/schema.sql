@@ -9706,7 +9706,7 @@ do $guard$
 declare
   retired_columns constant text[] := array['network_owner_code','highway_class','valid_from','valid_to'];
   columns_left integer;
-  pilot_present boolean := to_regnamespace('pn_csv_review_draft') is not null or to_regprocedure('public.pn2_owner_csv_snapshot(text,text,text)') is not null;
+  pilot_present boolean := to_regprocedure('public.pn2_owner_csv_snapshot(text,text,text)') is not null or exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='pn_csv_review_draft');
   f record;
   id oid;
   actual_hash text;
