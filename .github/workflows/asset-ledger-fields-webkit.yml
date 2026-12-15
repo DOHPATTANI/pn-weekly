@@ -1,0 +1,18 @@
+name: Asset ledger fields parity in Chromium and WebKit
+on:
+  push:
+    branches: [test/asset-ledger-fields-webkit]
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: npx --no-install playwright test --config playwright.asset-ledger-proof.config.ts tests/visual/asset-pavement-ledger-parity.spec.ts --workers=2
