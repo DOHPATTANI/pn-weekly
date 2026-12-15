@@ -7,7 +7,7 @@ const road={id:'qa-route',route_code:'0042',official_name:'Synthetic road',is_ac
 const section={id:'qa-sec',route_id:road.id,section_code:'0201',section_name:'Synthetic section',km_start_m:10000,km_end_m:30000,is_active:true};
 const initial={id:'qa-keep',section_id:section.id,km_start_m:10000,km_end_m:11000,survey_year:2560,width_m:7,surface_type:'AC.',side:'both',is_active:true,province_name:'เดิม',updated_at:'2026-11-01T00:00:00Z'};
 const base={route_code:'0042',section_code:'0201',side:'both',km_start_m:10000,km_end_m:11000,lanes_left:2};
-const rows=[base,...Array.from({length:20},(_,i)=>({...base,km_start_m:11100+i*100,km_end_m:11200+i*100})),{...base,route_code:'0043'},{...base,km_start_m:25000,km_end_m:25100},{...base,km_start_m:25000,km_end_m:25100,lanes_left:3}];
+const rows=[base,...Array.from({length:20},(_,i)=>({...base,km_start_m:11100+i*100,km_end_m:11200+i*100,...(i===0?{lanes_left:0,lanes_right:1}:{})})),{...base,route_code:'0043'},{...base,km_start_m:25000,km_end_m:25100},{...base,km_start_m:25000,km_end_m:25100,lanes_left:3}];
 test.use({serviceWorkers:'block'});
 for(const testCase of ['long','eight-edits','save-fails'] as const){
  const source=testCase==='long'?rows:[...Array.from({length:9},(_,i)=>({...base,km_start_m:10000+i*1000,km_end_m:11000+i*1000})),{...base,route_code:'0043'}];
@@ -76,6 +76,7 @@ for(const testCase of ['long','eight-edits','save-fails'] as const){
  const sent=staged[0].rows as {row_no:number,normalized:Record<string,unknown>}[];
  expect(sent.map(r=>r.row_no)).toEqual(Array.from({length:count},(_,i)=>i+2));
  expect(sent[0].normalized).toMatchObject({pavement_expected_id:initial.id,survey_year:2560,pavement_details_v2:{lanes_left:2}});
+ if(testCase==='long')expect(sent[1].normalized).toMatchObject({pavement_details_v2:{lanes_left:0,lanes_right:1}});
  expect(unexpected).toEqual([]);
 });
 }
