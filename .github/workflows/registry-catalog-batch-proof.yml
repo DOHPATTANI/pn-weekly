@@ -1,0 +1,37 @@
+name: Registry batch and initial master exact-runtime browser proof
+on:
+  push:
+    branches: ['qa/registry-catalog-batch-browser']
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false, fetch-depth: 4}
+      - uses: actions/setup-node@v5
+        with: {node-version: '24', cache: npm}
+      - run: npm ci --prefer-offline
+      - name: Launch only from exact product parent and report bundle digest
+        run: |
+          git -c safe.directory="$PWD" merge-base --is-ancestor e4be6d58491faebe2146ee5bb35a4fecc330fb27 HEAD
+          npm run build
+          echo '38a789dc6a68842ea74d2165fccc209528fbb3e8ae5f53989d4203f9b23b101d  dist/app.js' | sha256sum -c -
+      - run: npm run test:visual -- registry-catalog-rename.spec.ts pn315-p2-browser.spec.ts pn315-manual-registry.spec.ts --project desktop-reference --retries=0
+      - name: WebKit proof
+        run: |
+          cat > playwright.registry-qa.config.ts <<'TS'
+          import config from './playwright.config';
+          export default {...config,use:{...config.use,browserName:'webkit',launchOptions:{}},
+            projects:config.projects?.filter(p=>p.name==='desktop-reference').map(p=>({...p,use:{...p.use,browserName:'webkit'}}))};
+          TS
+          npx --no-install playwright test --config=playwright.registry-qa.config.ts registry-catalog-rename.spec.ts pn315-p2-browser.spec.ts pn315-manual-registry.spec.ts --retries=0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registry-catalog-rename-evidence
+          path: test-results/
+          if-no-files-found: ignore
