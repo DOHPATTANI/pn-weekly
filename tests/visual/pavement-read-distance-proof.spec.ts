@@ -116,6 +116,13 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  const assetReads=timed.splice(0);
  expect(assetReads.map(x=>x.kind).sort()).toEqual(optIn?['scoped']:['full']);
  console.log('Asset History browser response sizes:',JSON.stringify(assetReads));
+ await page.getByRole('button',{name:/เปิดในทะเบียนทางหลวง/}).click();
+ const jumpTab=page.getByRole('tab',{name:/ตอนควบคุม/});
+ await jumpTab.click();
+ await expect(page.locator('[data-section-two-lane-distance]').filter({hasText:'2.000'})).toBeVisible();
+ await Promise.all(responses);
+ expect(timed.splice(0).map(x=>x.kind)).toEqual(optIn?['summary']:[]);
+
  await page.goto('/highways');
  const selectTab=page.getByRole('tab',{name:/บัญชีผิวทาง/});
  await expect(selectTab).toBeVisible();
