@@ -268,19 +268,19 @@ export function currentAssetHistoryCatalog(sections, contractAssets, sectionName
   const code = component(row?.controlSection), name = sectionNameKey(row?.sectionName);
   return code && name ? assetRouteKey(code, name) : '';
  };
- const candidates = new Map();
- for (const section of sections) {
-  const k = key(section);
-  if (k) candidates.set(k, [...(candidates.get(k) || []), section]);
- }
+ const codeKey = row => {const route=component(row?.routeNumber),code=component(row?.controlSection);return route&&code?assetRouteKey(route,code):'';};
+ const byId = new Map(), byCode = new Map(), legacyNames = new Map();
+ const add = (map,k,row) => {if(k)map.set(k,[...(map.get(k)||[]),row]);};
+ for(const section of sections){add(byId,raw(section.id),section);add(byCode,codeKey(section),section);add(legacyNames,key(section),section);}
  const linked = new Map();
  for (const asset of contractAssets) {
-  const matches = candidates.get(key(asset)) || [];
   if (!raw(asset.routeNumber) || !(asset.contractCount > 0)) continue;
-  const exact = matches.filter(section => component(section.routeNumber) === component(asset.routeNumber));
-  const chosen = exact.length === 1 ? exact[0] : matches.length === 1 ? matches[0] : null;
-  if (!chosen) continue;
-  const id = assetRouteKey(chosen.routeNumber, chosen.controlSection);
+  const supplied=raw(asset.highwaySectionId??asset.sectionId), exact=byCode.get(codeKey(asset))||[];
+  // Preserve name-based aliases only for ID-less legacy records with no exact route/control-code match.
+  const matches=supplied?(byId.get(supplied)||[]):exact.length?exact:(legacyNames.get(key(asset))||[]);
+  const chosen=matches.length===1?matches[0]:null;
+  if(!chosen||(supplied&&exact.length&&!exact.includes(chosen)))continue;
+  const id=raw(chosen.id)||assetRouteKey(chosen.routeNumber,chosen.controlSection);
   const entry = linked.get(id) || { ...chosen, aliases: [] };
   const alias = { routeNumber: raw(asset.routeNumber), controlSection: raw(asset.controlSection) };
   if (!entry.aliases.some(x => assetRouteKey(x.routeNumber, x.controlSection) === assetRouteKey(alias.routeNumber, alias.controlSection))) entry.aliases.push(alias);
