@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
+import {applyWorkCodeCatalog,normalizeState} from '../app.js';
 
+const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:1,projects:[],reports:[],contractors:[],years:[2569]}));
 const base=new URL('https://dohpattani.github.io/pn-weekly/');
 const expected=await readFile('dist/index.html');
 const scripts=[...String(expected).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=([a-f0-9]{16}))"/g)];
@@ -29,17 +31,20 @@ for(const [name,engine,viewport] of [['chromium',chromium,{width:1440,height:900
  const browser=await engine.launch();
  try{
   const context=await browser.newContext({viewport,serviceWorkers:'block',locale:'th-TH'});
+  const mutationAttempts=[];
   await context.route('**/*',route=>{
    const r=route.request(),url=new URL(r.url());
    if(url.origin===base.origin&&r.method()==='GET')return route.continue();
    if(url.hostname.endsWith('.supabase.co')&&r.method()==='POST'&&url.pathname==='/rest/v1/rpc/pn2_load_branding')return route.fulfill({json:{}});
-   if(url.hostname.endsWith('.supabase.co')&&r.method()==='POST'&&url.pathname==='/rest/v1/rpc/pn2_load_screen')return route.fulfill({json:{version:1,revision:1,projects:[],reports:[],contractors:[],years:[2569]}});
+   if(url.hostname.endsWith('.supabase.co')&&r.method()==='POST'&&url.pathname==='/rest/v1/rpc/pn2_load_screen')return route.fulfill({json:workspace});
+   if(url.hostname.endsWith('.supabase.co')&&r.method()==='POST'&&/^\/rest\/v1\/rpc\/pn2_(?!load_|highway_list_)/.test(url.pathname))mutationAttempts.push(url.pathname.split('/').at(-1));
    return route.abort();
   });
   const page=await context.newPage();
   const appResponse=page.waitForResponse(response=>response.url()===new URL(appPath,base).href&&response.ok());
   await page.goto(base.href);
   assert.equal(hash(await (await appResponse).body()),hash(manifest));
+  await page.locator('#app[data-screen]').waitFor({timeout:12000});
   const state=page.locator('#pwa-update-status');
   assert.equal(await state.count(),1);
   assert.equal(await state.getAttribute('role'),'status');
@@ -53,6 +58,7 @@ for(const [name,engine,viewport] of [['chromium',chromium,{width:1440,height:900
   })));
   console.log(JSON.stringify({browser:name,startupFeedback}));
   assert.deepEqual(startupFeedback,[]);
+  assert.deepEqual(mutationAttempts,[]);
   console.log(JSON.stringify({browser:name,version,hiddenStatusWithoutWaiting:true,noFalseSave:true,productionRpcCalls:0}));
  }finally{await browser.close();}
 }
