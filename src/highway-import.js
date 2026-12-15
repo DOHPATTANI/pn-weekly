@@ -1644,7 +1644,7 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
     const value=text(raw[field],field==='note'?300:80);
     if(value==null)continue;
     if(field==='lanes_left'||field==='lanes_right'){
-     if(!/^[1-4]$/.test(value))throw Error('จำนวนช่องจราจรต้องเป็น 1–4');
+     if(!/^[0-4]$/.test(value))throw Error('จำนวนช่องจราจรแต่ละฝั่งต้องเป็น 0–4');
      details[field]=Number(value);
     }else if(field==='median_width_m'){
      const n=Number(value);
@@ -1652,14 +1652,22 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
      details[field]=n;
     }else details[field]=value;
    }
+   const laneCount=field=>{
+    const value=details[field]??val(existing,field);
+    return /^[0-4]$/.test(String(value??'').trim())?Number(value):null;
+   };
+   // A blank column leaves the old count untouched; only explicit zero means no lane.
+   if((!existing||'lanes_left' in details||'lanes_right' in details)&&
+      !['lanes_left','lanes_right'].some(field=>laneCount(field)>0))
+    throw Error('ต้องมีช่องจราจรอย่างน้อย 1 ช่องในฝั่งใดฝั่งหนึ่ง');
    if(raw.lane_details.length){
     const oldLanes=val(existing,'lane_details')??[];
     if(!Array.isArray(oldLanes)||oldLanes.some(l=>!l||!(/^[LR][1-4]$/).test(String(l.lane))||String(l.surface_type??'').length>60||String(l.shoulder_type??'').length>60))throw Error('รายละเอียดช่องเดิมไม่ตรงกับรูปแบบใหม่ กรุณาตรวจด้วยตนเอง');
     const all=new Map(oldLanes.map(lane=>[String(lane.lane),{...lane}]));
     for(const lane of raw.lane_details){
      const field=lane.lane.startsWith('L')?'lanes_left':'lanes_right';
-     const count=details[field]??Number(val(existing,field));
-     if(count<Number(lane.lane.slice(1)))throw Error('รายละเอียดช่องจราจรเกินจำนวนช่องที่ระบุ');
+     const count=laneCount(field);
+     if(count===null||count<Number(lane.lane.slice(1)))throw Error('รายละเอียดช่องจราจรเกินจำนวนช่องที่ระบุ');
      const current=all.get(lane.lane)??{lane:lane.lane};
      if(lane.surface_type)current.surface_type=text(lane.surface_type,60);
      if(lane.shoulder_type)current.shoulder_type=text(lane.shoulder_type,60);
