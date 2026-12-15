@@ -1,0 +1,43 @@
+name: PN315 Pages read-only static pin and synthetic browser flow
+on:
+  push:
+    branches: ['qa/registry-catalog-pages-proof']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false, fetch-depth: 2}
+      - uses: actions/setup-node@v5
+        with: {node-version: '24', cache: npm}
+      - run: npm ci --prefer-offline
+      - name: Build pinned release tree
+        run: |
+          git -c safe.directory="$PWD" cat-file -p HEAD | grep -q '^parent a966846b571039a8feb2c1083175a54496e11cff$'
+          test "$(git -c safe.directory="$PWD" show -s --format=%T a966846b571039a8feb2c1083175a54496e11cff)" = '7e38529e6d65270eb89194b8bd2b18e57bfede8e'
+          node tools.mjs verify-source
+          npm run build
+          cat <<'PINS' | sha256sum -c -
+          2d5a3cabd513f943de59dd5f152da79d8804d9927819b754ca5130b4cebb2c83  dist/index.html
+          cea287b65820b20fc7d11a35e81237558822821f883ea65135938f3068bb55bf  dist/app.js
+          0b034108f07e1dea23b980c51ddf152255241626261e9277aa212ed3f4c03162  dist/projects-page.js
+          PINS
+      - run: npm run test:visual -- registry-catalog-rename-pages.spec.ts pn315-manual-registry-pages.spec.ts pn315-p2-pages.spec.ts --project desktop-reference --retries=0
+      - name: WebKit production static / mock write proof
+        run: |
+          cat > playwright.registry-release-qa.config.ts <<'TS'
+          import config from './playwright.config';
+          export default {...config,use:{...config.use,browserName:'webkit',launchOptions:{}},
+            projects:config.projects?.filter(p=>p.name==='desktop-reference').map(p=>({...p,use:{...p.use,browserName:'webkit'}}))};
+          TS
+          npx --no-install playwright test --config=playwright.registry-release-qa.config.ts registry-catalog-rename-pages.spec.ts pn315-manual-registry-pages.spec.ts pn315-p2-pages.spec.ts --retries=0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pn315-pages-qa-evidence
+          path: test-results/
+          if-no-files-found: ignore
