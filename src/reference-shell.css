@@ -2703,11 +2703,11 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
  }
  #app.highways-ui[data-screen="highways"] .hw-route-group .sub { margin-inline-start: var(--space-2); }
  #app.highways-ui [data-pavement-table] tr:is([data-hw-pavement-swatch], [data-pavement-accent]) > td:first-child {
-  box-shadow: inset 2px 0 var(--hw-route-color);
+  box-shadow: inset 4px 0 var(--hw-route-color);
  }
  @media (max-width: 640px) {
   #app.highways-ui [data-pavement-table].mobile-records tr:is([data-hw-pavement-swatch], [data-pavement-accent]) {
-   box-shadow: inset 2px 0 var(--hw-route-color);
+   border-inline-start: 4px solid var(--hw-route-color);
   }
   #app.highways-ui [data-pavement-table].mobile-records tr:is([data-hw-pavement-swatch], [data-pavement-accent]) > td:first-child {
    box-shadow: none;
@@ -3407,7 +3407,7 @@ header#executiveHeader #institutional-scope #report-select {
 
 /* Weekly status cards: clean hairline cards using semantic status tokens (no thick 4px side stripe, no decorative dots) */
 #app.highways-ui[data-screen="weekly"] {
- --weekly-ink: var(--primary);
+ --weekly-ink: var(--weekly-ink-token);
  --weekly-emerald: var(--pn-status-paid);
  --weekly-amber: var(--pn-status-running);
  --weekly-violet: var(--pn-status-delivery);
@@ -3416,11 +3416,13 @@ header#executiveHeader #institutional-scope #report-select {
 }
 #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .reference-metric, .weekly-bento-card) {
  --weekly-accent: var(--weekly-ink);
- background: var(--bg-surface) !important;
+ background-color: var(--bg-surface) !important;
+ background-image: linear-gradient(145deg, color-mix(in srgb, var(--weekly-accent) 10%, var(--bg-surface)), var(--bg-surface)) !important;
  border: 1px solid color-mix(in srgb, var(--weekly-accent) 36%, var(--border)) !important;
 }
 #app.highways-ui[data-screen="weekly"] .weekly-bento-card:is(:hover, .selected) {
- background: color-mix(in srgb, var(--weekly-accent) 10%, var(--bg-surface)) !important;
+ background-color: var(--bg-surface) !important;
+ background-image: linear-gradient(145deg, color-mix(in srgb, var(--weekly-accent) 18%, var(--bg-surface)), color-mix(in srgb, var(--weekly-accent) 6%, var(--bg-surface))) !important;
  border-color: var(--weekly-accent) !important;
 }
 #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .green, .weekly-bento-card.card-paid) { --weekly-accent: var(--weekly-emerald); }
@@ -4138,13 +4140,13 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  html body.highways-shell #executiveHeader .executive-copy > #crumb { font-size: clamp(14px, 4vw, 20px) !important; }
  html body.highways-shell #executiveHeader #institutional-scope :is(#year, #funding-select) {
   min-width: 0 !important;
-  width: clamp(56px, 16vw, 84px) !important;
+  width: clamp(64px, 17.5vw, 84px) !important;
   max-width: none;
-  padding-inline: var(--space-2) !important;
-  font-size: var(--text-xs) !important;
+  padding-inline: var(--space-1) !important;
+  font-size: var(--text-dock) !important;
  }
- html body.highways-shell #executiveHeader #institutional-scope #funding-select { width: clamp(64px, 17.3vw, 92px) !important; }
- html body.highways-shell #executiveHeader #institutional-scope .pn-scope-label { inset-inline: 4px; font-size: var(--text-xs) !important; }
+ html body.highways-shell #executiveHeader #institutional-scope #funding-select { width: clamp(76px, 21vw, 96px) !important; }
+ html body.highways-shell #executiveHeader #institutional-scope .pn-scope-label { inset-inline: 2px; font-size: var(--text-dock) !important; }
  html body.highways-shell #notificationPanel:not([hidden]) {
   width: min(288px, calc(100% - var(--space-6))) !important;
   max-height: min(305px, 48dvh, max(100px, calc(100dvh - var(--pn-notice-top, 76px) - var(--space-3)))) !important;

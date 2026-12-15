@@ -5466,8 +5466,8 @@ body:has(> main > #app) {
   --t-l-icon-delete-bg: #D71920;
   --t-l-icon-delete-fg: #FFFFFF;
   --t-l-icon-delete-border: #D71920;
-  --t-l-add-bg: #0F5D47;
-  --t-l-add-bg-hover: #0B4635;
+  --t-l-add-bg: #166534;
+  --t-l-add-bg-hover: #14532D;
   --t-l-add-fg: #FFFFFF;
 
   --t-l-pav-ac-bg: #E2E8F0;
@@ -5476,6 +5476,7 @@ body:has(> main > #app) {
   --t-l-pav-conc-bg: #F1F5F9;
   --t-l-pav-conc-fg: #334155;
   --t-l-pav-conc-border: #CBD5E1;
+  --t-l-weekly-ink: #315C83;
 
   --t-l-ah-road-bg-start: #EDF5EE;
   --t-l-ah-road-bg-end: #F4F8F4;
@@ -5538,8 +5539,8 @@ body:has(> main > #app) {
   --t-d-icon-delete-bg: #D71920;
   --t-d-icon-delete-fg: #FFFFFF;
   --t-d-icon-delete-border: #D71920;
-  --t-d-add-bg: #147A5E;
-  --t-d-add-bg-hover: #199472;
+  --t-d-add-bg: #166534;
+  --t-d-add-bg-hover: #15803D;
   --t-d-add-fg: #FFFFFF;
 
   --t-d-pav-ac-bg: #263547;
@@ -5548,6 +5549,7 @@ body:has(> main > #app) {
   --t-d-pav-conc-bg: #324152;
   --t-d-pav-conc-fg: #F1F5F9;
   --t-d-pav-conc-border: #5C7088;
+  --t-d-weekly-ink: #8FB9F5;
 
   --t-d-ah-road-bg-start: #0F1B16;
   --t-d-ah-road-bg-end: #13211B;
@@ -5660,6 +5662,8 @@ body:has(> main > #app) {
   --pav-conc-bg: var(--t-l-pav-conc-bg);
   --pav-conc-fg: var(--t-l-pav-conc-fg);
   --pav-conc-border: var(--t-l-pav-conc-border);
+  --weekly-ink-token: var(--t-l-weekly-ink);
+  --weekly-ink: var(--weekly-ink-token);
 
   /* ------------------------------------------------------------------------
    * 4. Independent Data / Chart / Asset-History / Print Tokens
@@ -6091,6 +6095,8 @@ html[data-ui-theme="emerald"][data-ui-mode="dark"] {
   --pav-conc-bg: var(--t-d-pav-conc-bg);
   --pav-conc-fg: var(--t-d-pav-conc-fg);
   --pav-conc-border: var(--t-d-pav-conc-border);
+  --weekly-ink-token: var(--t-d-weekly-ink);
+  --weekly-ink: var(--weekly-ink-token);
 
   --ah-road-bg-start: var(--t-d-ah-road-bg-start);
   --ah-road-bg-end: var(--t-d-ah-road-bg-end);
@@ -6244,6 +6250,8 @@ html[data-ui-theme="slate"][data-ui-mode="dark"] {
     --pav-conc-bg: var(--t-d-pav-conc-bg);
     --pav-conc-fg: var(--t-d-pav-conc-fg);
     --pav-conc-border: var(--t-d-pav-conc-border);
+    --weekly-ink-token: var(--t-d-weekly-ink);
+    --weekly-ink: var(--weekly-ink-token);
 
     --ah-road-bg-start: var(--t-d-ah-road-bg-start);
     --ah-road-bg-end: var(--t-d-ah-road-bg-end);
@@ -9042,11 +9050,11 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
  }
  #app.highways-ui[data-screen="highways"] .hw-route-group .sub { margin-inline-start: var(--space-2); }
  #app.highways-ui [data-pavement-table] tr:is([data-hw-pavement-swatch], [data-pavement-accent]) > td:first-child {
-  box-shadow: inset 2px 0 var(--hw-route-color);
+  box-shadow: inset 4px 0 var(--hw-route-color);
  }
  @media (max-width: 640px) {
   #app.highways-ui [data-pavement-table].mobile-records tr:is([data-hw-pavement-swatch], [data-pavement-accent]) {
-   box-shadow: inset 2px 0 var(--hw-route-color);
+   border-inline-start: 4px solid var(--hw-route-color);
   }
   #app.highways-ui [data-pavement-table].mobile-records tr:is([data-hw-pavement-swatch], [data-pavement-accent]) > td:first-child {
    box-shadow: none;
@@ -9746,7 +9754,7 @@ header#executiveHeader #institutional-scope #report-select {
 
 /* Weekly status cards: clean hairline cards using semantic status tokens (no thick 4px side stripe, no decorative dots) */
 #app.highways-ui[data-screen="weekly"] {
- --weekly-ink: var(--primary);
+ --weekly-ink: var(--weekly-ink-token);
  --weekly-emerald: var(--pn-status-paid);
  --weekly-amber: var(--pn-status-running);
  --weekly-violet: var(--pn-status-delivery);
@@ -9755,11 +9763,13 @@ header#executiveHeader #institutional-scope #report-select {
 }
 #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .reference-metric, .weekly-bento-card) {
  --weekly-accent: var(--weekly-ink);
- background: var(--bg-surface) !important;
+ background-color: var(--bg-surface) !important;
+ background-image: linear-gradient(145deg, color-mix(in srgb, var(--weekly-accent) 10%, var(--bg-surface)), var(--bg-surface)) !important;
  border: 1px solid color-mix(in srgb, var(--weekly-accent) 36%, var(--border)) !important;
 }
 #app.highways-ui[data-screen="weekly"] .weekly-bento-card:is(:hover, .selected) {
- background: color-mix(in srgb, var(--weekly-accent) 10%, var(--bg-surface)) !important;
+ background-color: var(--bg-surface) !important;
+ background-image: linear-gradient(145deg, color-mix(in srgb, var(--weekly-accent) 18%, var(--bg-surface)), color-mix(in srgb, var(--weekly-accent) 6%, var(--bg-surface))) !important;
  border-color: var(--weekly-accent) !important;
 }
 #app.highways-ui[data-screen="weekly"] :is(.reference-metrics > .green, .weekly-bento-card.card-paid) { --weekly-accent: var(--weekly-emerald); }
@@ -10477,13 +10487,13 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  html body.highways-shell #executiveHeader .executive-copy > #crumb { font-size: clamp(14px, 4vw, 20px) !important; }
  html body.highways-shell #executiveHeader #institutional-scope :is(#year, #funding-select) {
   min-width: 0 !important;
-  width: clamp(56px, 16vw, 84px) !important;
+  width: clamp(64px, 17.5vw, 84px) !important;
   max-width: none;
-  padding-inline: var(--space-2) !important;
-  font-size: var(--text-xs) !important;
+  padding-inline: var(--space-1) !important;
+  font-size: var(--text-dock) !important;
  }
- html body.highways-shell #executiveHeader #institutional-scope #funding-select { width: clamp(64px, 17.3vw, 92px) !important; }
- html body.highways-shell #executiveHeader #institutional-scope .pn-scope-label { inset-inline: 4px; font-size: var(--text-xs) !important; }
+ html body.highways-shell #executiveHeader #institutional-scope #funding-select { width: clamp(76px, 21vw, 96px) !important; }
+ html body.highways-shell #executiveHeader #institutional-scope .pn-scope-label { inset-inline: 2px; font-size: var(--text-dock) !important; }
  html body.highways-shell #notificationPanel:not([hidden]) {
   width: min(288px, calc(100% - var(--space-6))) !important;
   max-height: min(305px, 48dvh, max(100px, calc(100dvh - var(--pn-notice-top, 76px) - var(--space-3)))) !important;

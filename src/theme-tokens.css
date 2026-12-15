@@ -294,8 +294,8 @@
   --t-l-icon-delete-bg: #D71920;
   --t-l-icon-delete-fg: #FFFFFF;
   --t-l-icon-delete-border: #D71920;
-  --t-l-add-bg: #0F5D47;
-  --t-l-add-bg-hover: #0B4635;
+  --t-l-add-bg: #166534;
+  --t-l-add-bg-hover: #14532D;
   --t-l-add-fg: #FFFFFF;
 
   --t-l-pav-ac-bg: #E2E8F0;
@@ -304,6 +304,7 @@
   --t-l-pav-conc-bg: #F1F5F9;
   --t-l-pav-conc-fg: #334155;
   --t-l-pav-conc-border: #CBD5E1;
+  --t-l-weekly-ink: #315C83;
 
   --t-l-ah-road-bg-start: #EDF5EE;
   --t-l-ah-road-bg-end: #F4F8F4;
@@ -366,8 +367,8 @@
   --t-d-icon-delete-bg: #D71920;
   --t-d-icon-delete-fg: #FFFFFF;
   --t-d-icon-delete-border: #D71920;
-  --t-d-add-bg: #147A5E;
-  --t-d-add-bg-hover: #199472;
+  --t-d-add-bg: #166534;
+  --t-d-add-bg-hover: #15803D;
   --t-d-add-fg: #FFFFFF;
 
   --t-d-pav-ac-bg: #263547;
@@ -376,6 +377,7 @@
   --t-d-pav-conc-bg: #324152;
   --t-d-pav-conc-fg: #F1F5F9;
   --t-d-pav-conc-border: #5C7088;
+  --t-d-weekly-ink: #8FB9F5;
 
   --t-d-ah-road-bg-start: #0F1B16;
   --t-d-ah-road-bg-end: #13211B;
@@ -488,6 +490,8 @@
   --pav-conc-bg: var(--t-l-pav-conc-bg);
   --pav-conc-fg: var(--t-l-pav-conc-fg);
   --pav-conc-border: var(--t-l-pav-conc-border);
+  --weekly-ink-token: var(--t-l-weekly-ink);
+  --weekly-ink: var(--weekly-ink-token);
 
   /* ------------------------------------------------------------------------
    * 4. Independent Data / Chart / Asset-History / Print Tokens
@@ -919,6 +923,8 @@ html[data-ui-theme="emerald"][data-ui-mode="dark"] {
   --pav-conc-bg: var(--t-d-pav-conc-bg);
   --pav-conc-fg: var(--t-d-pav-conc-fg);
   --pav-conc-border: var(--t-d-pav-conc-border);
+  --weekly-ink-token: var(--t-d-weekly-ink);
+  --weekly-ink: var(--weekly-ink-token);
 
   --ah-road-bg-start: var(--t-d-ah-road-bg-start);
   --ah-road-bg-end: var(--t-d-ah-road-bg-end);
@@ -1072,6 +1078,8 @@ html[data-ui-theme="slate"][data-ui-mode="dark"] {
     --pav-conc-bg: var(--t-d-pav-conc-bg);
     --pav-conc-fg: var(--t-d-pav-conc-fg);
     --pav-conc-border: var(--t-d-pav-conc-border);
+    --weekly-ink-token: var(--t-d-weekly-ink);
+    --weekly-ink: var(--weekly-ink-token);
 
     --ah-road-bg-start: var(--t-d-ah-road-bg-start);
     --ah-road-bg-end: var(--t-d-ah-road-bg-end);
