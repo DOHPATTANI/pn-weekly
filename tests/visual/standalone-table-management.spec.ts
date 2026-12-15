@@ -72,6 +72,7 @@ test('an import batch has its own disclosure without submitting its actions',asy
   if(rpc==='pn2_load_screen')return route.fulfill({json:workspace});
   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
   if(rpc==='pn2_highway_list_registry')return route.fulfill({json:{routes:[],sections:[],audit:[]}});
+  if(rpc==='pn2_highway_pavement_distance_v1')return route.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_segments')return route.fulfill({json:{segments:[]}});
   if(rpc==='pn2_highway_list_import_batch')return route.fulfill({json:{batches:[batch]}});
   if(/^pn2_/.test(rpc))mutations.push(rpc);
