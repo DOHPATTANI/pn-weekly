@@ -9,6 +9,11 @@ description: Assign, coordinate and verify PN Weekly Swarm roles for repository 
 2. Each assigned role opens the local skill or official reference in its row before acting. When a skill is not exposed as an invocation but its workspace file exists, read the entry directly and report that distinction. Keep layout, tokens, page behavior and attached data contracts separate. The same agent may cover more than one role if useful; report exactly which roles and tools were used.
 3. Dot combines non-overlapping results; serialize overlapping files, shared bundles, DB changes and actual releases. Verify the exact combined tree, not just each role's independent result. The role guide is not authorization to create background agents, change production, install dependencies, contact anyone or access another computer.
 
+## Skill resolution by execution environment
+
+- On the authorized Noona worktree, open a matching Noona-installed skill first when it is discoverable, then apply the repository rules and role boundaries below. On cloud work, when Noona is unavailable, or when the machine copy is missing, use the checked-in Workspace skill and pinned project references. Do not read or depend on a sleeping or offline machine.
+- Keep one scope and acceptance contract across environments. Verify the selected checkout and installed skill before acting; report which environment, skill and edition were actually used. Do not replace a missing skill with an unreviewed global install. The full Impeccable installation is optional; the checked-in PN Impeccable review edition is the dependency-free Workspace fallback for visual critique. No optional engines or browser bridges are enabled automatically.
+
 | Role | Open before acting | Owns |
 | --- | --- | --- |
 | Dot | This guide, [Ponytail](https://github.com/DietrichGebert/ponytail/blob/main/AGENTS.md). Use [ADK Agent Builder](../adk-agent-builder/SKILL.md) reference guidance for requested agent architecture specifically. | Scope, exact base, dependency order, evidence and handoff. PN Weekly itself remains Vanilla JS, not an ADK application. |
