@@ -37,7 +37,7 @@ for (const mode of ['light','dark']) test(`published weekly mobile faces and com
   return route.abort();
  });
  await page.goto('https://dohpattani.github.io/pn-weekly/weekly');
- await expect(page.locator('script[src*="app.js?v=55b3b48a166539fd"]')).toHaveCount(1);
+ await expect(page.locator('script[src*="app.js?v=027fb5669ceb6fcc"]')).toHaveCount(1);
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
  const week=page.locator('#report-select');
  await week.selectOption('qa-draft');
