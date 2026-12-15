@@ -812,3 +812,12 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - 2026-12-14: Sort pavement display by route, control section and numeric start/end stations before survey year. Re-added ranges return to their station position regardless of insert order. Keep year filtering and database validation unchanged; rollback by reverting this UI-only change.
 
 - 2026-12-14: Retire six unused control-section administration/locality fields from the active schema. Replace the exact existing write/activation functions in the same transaction before dropping columns; preserve route/section IDs, geometry and pavement locality. Before production, retain a restricted rollback checkpoint keyed by section ID only and rehearse restore. Snapshot drift aborts the migration; no CASCADE, data backfill or new access gates.
+
+### 2026-12-15 — Explain pavement lanes in Thai
+Lane identifiers remain stable for CSV, database and API. Show the short identifier inside a chip under a Thai side heading, with an accessible side/number label. Lead with the count and side summary in Registry and Asset History, without a duplicate surface line. Render a chip only for a documented material, with no placeholders or inferred values. Make the shared browse table fit the frame so the Area column remains visible, without narrowing the management action rail. Prefer the current route/control registry labels after joining pavement.section_id and section.route_id; historical payload names can be stale. In Asset History use a valid supplied registry section ID, otherwise the unique route/control codes; retain the pre-existing legacy heading fallback only for old records without an ID or exact code match. Roll back the presentation change without migrating data.
+
+### Highway registry: group the remaining route and control-section form fields
+
+- Use native fieldsets and the existing themed highway form card styling for Add/Edit. Keep required fields, hidden legacy metadata handling, GeoJSON and KM validation, payloads and save handlers unchanged.
+- Keep keyboard order and a single-column narrow layout; the synthetic browser test exercises both forms in both themes without submitting or connecting to a real database.
+- Roll back by reverting this UI commit; no schema or data change to roll back.

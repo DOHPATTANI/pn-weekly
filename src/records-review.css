@@ -201,14 +201,14 @@ input[data-pn-calendar-anchor]{display:none!important}
 #modal #contract-form .form-section-desc { margin:2px 0 0;color:var(--text-secondary); }
 
 
-#modal #pn-manual-form .pn-manual-card {
+#modal :is(#pn-manual-form,#hw-route-form,#hw-section-form) .pn-manual-card {
  min-inline-size:0;margin:0 0 12px;padding:10px 12px 12px;border:1px solid var(--pn-ui-line,var(--border-control));
  border-radius:10px;background:var(--pn-ui-surface,var(--bg-surface));
 }
-#modal #pn-manual-form .pn-manual-card legend {
+#modal :is(#pn-manual-form,#hw-route-form,#hw-section-form) .pn-manual-card legend {
  padding-inline:5px;color:var(--text-primary);font-weight:700;
 }
-#modal #pn-manual-form .pn-manual-card .field {min-inline-size:0;margin:0;}
+#modal :is(#pn-manual-form,#hw-route-form,#hw-section-form) .pn-manual-card .field {min-inline-size:0;margin:0;}
 #modal #pn-manual-form .pn-manual-widths {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
 #modal #pn-manual-form > .actions {justify-content:flex-end;margin-block-start:12px;}
 
