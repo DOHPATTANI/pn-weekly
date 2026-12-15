@@ -1,0 +1,17 @@
+name: Pavement atomic writer proof
+on:
+  push:
+    branches: [test/pn-pavement-writer-atomic]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: node --test tests/pavement-writers-atomic-proof.test.mjs tests/row-csv-fields-snapshot.test.mjs
