@@ -53,6 +53,11 @@ test('route list and CSV preview omit retired route columns without writes',asyn
  await expect(list.locator('thead th')).toHaveText(['รหัสสายทาง','ชื่อสายทางทางการ','จำนวนตอนควบคุม','สถานะ','จัดการ']);
  await expect(list.locator('tbody')).toContainText('สายทางทดสอบ');
  await expect(list.locator('tbody')).not.toContainText(/QA-LEGACY-OWNER|ประเภทเดิมทดสอบ/);
+ await page.locator('[data-hw-action="add-route"]').filter({visible:true}).first().click();
+ const addForm=page.locator('#hw-route-form');
+ await expect(addForm.locator('[name="aliases"]')).toHaveValue('');
+ await expect(addForm.locator('[name="validFrom"],[name="validTo"],[name="networkOwnerCode"],[name="highwayClass"]')).toHaveCount(0);
+ await page.locator('#modal [data-close]').filter({visible:true}).first().click();
  await list.locator('tbody tr').first().press('Enter',{timeout:7000});
  await page.locator('#modal [data-row-detail-edit]').click({timeout:7000});
  const form=page.locator('#hw-route-form');
