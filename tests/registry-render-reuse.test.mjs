@@ -219,3 +219,37 @@ test('contract CSV changes only active exact budget/code links and holds ambiguo
  assert.equal(withNew.workCodes.find(x=>x.id===added.workCodeId).name,'0099');
  assert.equal(withNew.budgetAccounts.find(x=>x.id===added.budgetAccountId).name,'งบใหม่ที่เพิ่มจากไฟล์');
 });
+
+test('registry Save preserves recorded links on unrelated edits and never reactivates a retired match',()=>{
+ const binding=source.match(/^ n\.extras=.*$/m)?.[0],jobStage=source.match(/^ const job=.*$/m)?.[0];
+ assert.ok(binding&&jobStage);
+ let generated=0;
+ const apply=(s,r,values={})=>{
+  const n={...r},f=new Map(Object.entries({...r,workTypeName:'',contractorName:'',supervisorName:'',...values}));
+  new Function('s','r','n','f','uid',binding+'\n'+jobStage)(s,r,n,f,()=>String(++generated));
+  return n;
+ };
+ const r={...registryFixture(1).contractRegistry[0],signedAt:'2026-01-01',workCode:'0042',workCodeId:'W1',workNameId:'J1',budgetAccount:'งบสัญญา',budgetAccountId:'B1'};
+ const s=app.normalizeState({version:1,years:[2569],settings:{},reports:[],contractRegistry:[r],projects:[{id:r.projectId,registryId:r.id,workNameId:'J1',title:r.title}],
+  workNames:[{id:'J1',name:'ชื่อกลางปัจจุบัน',typeId:'T2',codeIds:['W2']},{id:'J-X',name:r.title,codeIds:[]}],
+  workCodes:[{id:'W1',name:'0088'},{id:'W2',name:'0077'},{id:'W-X',name:'0042'},{id:'W-retired',name:'0099',archived:true}],
+  budgetAccounts:[{id:'B1',name:'งบกลางปัจจุบัน'},{id:'B2',name:'งบใหม่'},{id:'B-retired',name:'งบเกษียณ',deletedAt:'2025-01-01'}]});
+ assert.equal(s.projects[0].workNameId,'J1');
+ assert.equal(s.workCodes.find(x=>x.id==='W-retired').archived,true);
+ const masters=structuredClone([s.workNames,s.workCodes,s.budgetAccounts]);
+ const unchanged=apply(s,r,{note:'แก้เฉพาะหมายเหตุ'});
+ assert.equal(unchanged.signedAt,r.signedAt);
+ assert.deepEqual([unchanged.workCodeId,unchanged.workNameId,unchanged.budgetAccountId],['W1','J1','B1']);
+ assert.deepEqual([s.workNames,s.workCodes,s.budgetAccounts],masters);
+ const changed=apply(s,r,{workCode:'0077',budgetAccount:'งบใหม่'});
+ assert.deepEqual([changed.workCodeId,changed.workNameId,changed.budgetAccountId],['W2','J1','B2']);
+ assert.deepEqual(s.workNames,masters[0]);
+ assert.throws(()=>apply(s,r,{workCode:'0099'}),/เก็บเข้าคลัง/);
+ assert.throws(()=>apply(s,r,{budgetAccount:'งบเกษียณ'}),/เก็บเข้าคลัง/);
+ const duplicate=structuredClone(s);duplicate.budgetAccounts.push({id:'B-copy',name:'งบใหม่'});
+ assert.throws(()=>apply(duplicate,r,{budgetAccount:'งบใหม่'}),/ซ้ำ/);
+ const added=apply(s,r,{budgetAccount:'งบเฉพาะที่ตั้งใจเพิ่ม'});
+ assert.equal(s.budgetAccounts.find(x=>x.id===added.budgetAccountId).name,'งบเฉพาะที่ตั้งใจเพิ่ม');
+ const preview=app.previewRegistryImport(s,[{id:r.id,contract:r.contract,title:r.title,start:r.start,end:r.end,duration:90,workCode:'0099'}],r.year,r.funding);
+ assert.match(preview[0].errors.join(),/รหัสงานที่เปลี่ยนไม่พบ/);
+});
