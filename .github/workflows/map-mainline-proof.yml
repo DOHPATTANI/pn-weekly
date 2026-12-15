@@ -1,0 +1,43 @@
+name: Highway pavement main-road map proof
+on:
+  push:
+    branches: [test/pn-map-mainline-only]
+permissions:
+  contents: read
+jobs:
+  map-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      PN_ROW_DETAIL_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          test "$(git -c safe.directory="$PWD" rev-parse HEAD^)" = "33b8fc0e14214103a0a8dd6ecc59bd99f1defece"
+          git -c safe.directory="$PWD" diff --exit-code HEAD^ HEAD -- app.js roadnet.js highway-page.js highway-controller.js src/ tests/
+      - run: npm ci --prefer-offline
+      - run: |
+          node tools.mjs source && node tools.mjs verify-source && node tools.mjs build
+          git -c safe.directory="$PWD" diff --exit-code
+          test "$(git -c safe.directory="$PWD" hash-object app.js)" = b55d014e879b489966c55d1295226cadf1a593ff
+          wc -l app.js
+      - run: node --test tests/highway-rules.test.mjs tests/highway-account-registry-line.test.mjs
+      - run: npx --no-install playwright test -c playwright.map-mainline-proof.config.ts tests/visual/highway-reference-pin.spec.ts tests/visual/pavement-form-v2.spec.ts --grep "account maps reuse registry centreline|one-sided pavement" --retries=0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: highway-map-mainline-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
