@@ -11,7 +11,7 @@ const section={id:'QA-section',route_id:route.id,section_code:'0201',section_nam
 const asset={id:'QA-ASSET',routeNumber:'0042',controlSection:'0201',sectionName:'ช่วงทดสอบ',contractCount:1};
 const project={id:'QA-project-01',year:2569,funding:'DOH',contract:'QA-69/01',title:'ทดสอบข้อความชื่อโครงการยาวสำหรับการจัดรูปแบบบนหน้าจอมือถือ',start:'2026-10-01',end:'2027-03-01',originalEnd:'2027-03-01',duration:151,contractor:'ผู้รับจ้างทดสอบ',contractValue:12345678,workCode:'0077',budgetAccount:'งบทดสอบ',segments:[]};
 const reg={...project,id:'QA-contract-01',projectId:project.id,contractorRaw:project.contractor};
-const report={id:'QA-report',year:2569,funding:'DOH',start:'2026-10-06',end:'2026-10-12',locked:false,entries:{}};
+const report={id:'QA-report',year:2569,funding:'DOH',start:'2026-10-06',end:'2026-10-12',reference:'2026-10-12',title:'สัปดาห์ที่ 1',locked:false,entries:{[project.id]:{plan:25,weekly:15,actual:15,confirmed:false}}};
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],fundingSources:[fund],projects:[project],contractRegistry:[reg],reports:[report],contractors:[{id:'QA-CTR',name:'ผู้รับจ้างทดสอบ'}],settings:{roadSections:[asset],highwayConfig:{features:{longdoMap:false}}}}));
 const rpc=(name,args)=>{
  if(['pn2_load_screen','pn2_load_scope','pn2_load_active_workspace','pn2_load_full_workspace','pn2_load_report_detail'].includes(name))return workspace;
@@ -36,7 +36,6 @@ const sha=digest(Buffer.from(await (await fetch(appUrl)).arrayBuffer()));
 const expected=digest(await readFile('dist/app.js'));
 if(sha!==expected)throw new Error('Published app.js differs from built pinned baseline: '+sha+' expected '+expected);
 console.error('published app digest '+sha);
-// Every viewport gets a fresh browser context; no user cache or state is reused.
 async function run(width,theme){
  const viewport={width,height:width===844?390:width<=430?844:1024};
  const ctx=await browser.newContext({viewport,screen:viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1,locale:'th-TH',timezoneId:'Asia/Bangkok',colorScheme:theme,serviceWorkers:'block'});
@@ -91,7 +90,7 @@ async function run(width,theme){
      small:issues.filter(z=>z.small).length,out:issues.filter(z=>z.out).slice(0,4),zoom:issues.filter(z=>z.zoom).slice(0,5)};
    });
    Object.assign(r,content);
-  }catch(e){r.failure=e.message.trim().split('\n')[0];}
+  }catch(e){r.failure=e.message.trim().split('\n').slice(0,7).join(' | ');}
   log.routes.push(r);
  }
  await ctx.close();
