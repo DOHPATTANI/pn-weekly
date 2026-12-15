@@ -35,7 +35,7 @@ async function visitPavement(page:Page, rows:Record<string,unknown>[], persist=f
      if(input.requested_kind==='pavement')pavementReads.push(input.requested_section_id??null);
      else otherReads.push(rpc);
      if(failScopedAfterSave&&writes.length&&input.requested_kind==='pavement'&&input.requested_section_id===section.id){res.writeHead(503,{'Content-Type':'application/json'}).end(JSON.stringify({message:'Synthetic scoped read unavailable'}));return;}
-     return json({segments:input.requested_kind==='pavement'?rows:[]});
+     return json({kind:input.requested_kind,section_id:input.requested_section_id??null,segments:input.requested_kind==='pavement'?rows.filter(row=>!input.requested_section_id||row.section_id===input.requested_section_id):[]});
     }
     if(rpc==='pn2_highway_upsert_pavement_segment'){writes.push(input.payload);if(persist)rows[0]={...rows[0],...input.payload};return json({segment:{id:persist?rows[0].id:'qa-new'}});}
     res.writeHead(404).end();return;
@@ -204,6 +204,7 @@ test('pavement cards group content and the mobile edit rail fits without breakin
  const compact=info.project.name==='mobile-390';
  if(compact)await page.setViewportSize({width:360,height:844});
  const entry={...existing,lanes_left:2,lanes_right:1,road_type:'ทางหลัก',tambon_name:'บางเขา',amphoe_name:'หนองจิก',province_name:'ปัตตานี',
+  geometry:{type:'LineString',coordinates:[[101.25,6.8691],[101.251,6.8691]]},
   lane_details:[{lane:'L1',surface_type:'AC.'},{lane:'L2',surface_type:'Conc.'},{lane:'R1',surface_type:'AC.'}]};
  const {writes,externalAttempts}=await visitPavement(page,[entry]);
  await page.locator('[data-highway-table-manage]').click();

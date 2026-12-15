@@ -12,11 +12,12 @@ const section={id:'qa-section',route_id:route.id,section_code:'0201',section_nam
  km_start_m:10000,km_end_m:20000,is_active:true};
 const canonical={section_id:section.id,side:'both',km_start_m:10000,km_end_m:12000,is_active:true,
  row_width_left_m:8,row_width_right_m:9};
-const hostAnchor=' get zoomToHighwaySection(){return zoomToHighwaySection;}\n},{deferRowReads:true});';
+const hostAnchor=' get zoomToHighwaySection(){return zoomToHighwaySection;}\n},{deferRowReads:true,deferPavementReads:true});';
 
 for (const deferRow of [false,true]) test('actual app shell Roadnet '+(deferRow?'deferred ROW default':'eager comparison'),async({page,baseURL})=>{
  const origin=new URL(baseURL!).origin;
  const reads:string[]=[];
+ let pavementProjections=0;
  const writes:string[]=[];
  const errors:string[]=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -36,6 +37,11 @@ for (const deferRow of [false,true]) test('actual app shell Roadnet '+(deferRow?
   if(rpc==='pn2_load_screen'||rpc==='pn2_load_scope')return r.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return r.fulfill({json:{routes:[route],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return r.fulfill({json:{batches:[]}});
+  if(rpc==='pn2_highway_pavement_distance_v1'){
+   pavementProjections++;
+   const {section_id,side,km_start_m,km_end_m,is_active}=canonical;
+   return r.fulfill({json:{kind:'pavement-distance-v1',segments:[{id:'qa-pavement',section_id,side,km_start_m,km_end_m,is_active}]}});
+  }
   if(rpc==='pn2_highway_list_segments'){
    const kind=req.postDataJSON().requested_kind;
    reads.push(kind);
@@ -51,14 +57,16 @@ for (const deferRow of [false,true]) test('actual app shell Roadnet '+(deferRow?
   if(await table.isVisible())await table.click();
   await expect(page.locator('[data-hw-select-'+kind+'="qa-'+kind+'"]')).toBeVisible();
  };
+ await expect.poll(()=>pavementProjections).toBe(1);
+ expect(reads.filter(r=>r==='pavement')).toHaveLength(0);
  await show('pavement');
  expect(reads.filter(r=>r==='pavement')).toHaveLength(1);
  expect(reads.filter(r=>r==='row')).toHaveLength(deferRow?0:1);
  await show('row');
- expect(reads).toEqual(['pavement','row']);
+ expect(reads).toEqual(deferRow?['pavement','row']:['row','pavement']);
  await show('pavement');
  await show('row');
- expect(reads).toEqual(['pavement','row']);
+ expect(reads).toEqual(deferRow?['pavement','row']:['row','pavement']);
  expect(writes).toEqual([]);
  expect(errors).toEqual([]);
 });

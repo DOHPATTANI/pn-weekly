@@ -10,6 +10,7 @@ test('highway registry has one management column with ordered shared actions',as
   const url=new URL(r.request().url());if(['127.0.0.1','localhost'].includes(url.hostname))return r.continue();
   const rpc=url.pathname.split('/').at(-1)||'';
   if(rpc==='pn2_load_screen')return r.fulfill({json:workspace});
+  if(rpc==='pn2_highway_pavement_distance_v1')return r.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_registry')return r.fulfill({json:{routes:[route],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_segments')return r.fulfill({json:{kind:r.request().postDataJSON().requested_kind,section_id:null,segments:[]}});
   if(rpc==='pn2_highway_list_import_batch')return r.fulfill({json:{batch:null,rows:[]}});

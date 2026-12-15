@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-15 - Load pavement details only where used
+
+- The registry reads a versioned distance-only projection; Asset History reads only the selected section and the pavement tab/editor still requests the full canonical ledger. Missing projection capability falls back to the existing full read. Scope checks and invalidation keep partial or stale results out of the full ledger. The additive RPC only reads; no table, data, or existing-policy changes. Roll back by reverting the client first, then optionally dropping the unused projection.
+
 ## 2026-12-15 - Draw only explicitly classified main-road pavement on the map
 
 - The pavement map uses confirmed main-road records with available geometry, preferring the existing official section centerline. Parallel, U-turn, and unclassified records remain in the ledger and CSV but have no map action. Registry overview, right-of-way and Asset History diagram are unchanged. No schema or access changes. Revert the map selector and pavement controls together to roll back.
