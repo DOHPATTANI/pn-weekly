@@ -658,7 +658,7 @@ const highwayState={
   const detail=highwayState.pavementDiagramSnapshot;
   return detail?.id===String(sectionId)&&detail.status==='ready'?detail.segments:[];
  },
- get pavementForDistance(){return !pavementStatus()||pavementStatus()==='ready'?(highwayState.pavementSegments??[]):(highwayState.pavementDistanceSegments??[]);},
+ get pavementForDistance(){return !pavementStatus()||pavementStatus()==='ready'?(highwayState.pavementSegments??[]):(highwayState.pavementDistanceSegments??(highwayState.pavementDiagramSnapshot?.status==='ready'?highwayState.pavementDiagramSnapshot.segments:[]));},
  tab:'search',
  mobilePane:'table',
  loading:false,
@@ -790,7 +790,7 @@ function ensureDeferredRow(refresh=false){
  return pending.promise;
 }
 
-let pavementDistance=null,pavementFull=null,pavementDiagram=null;
+let pavementDistance=null,pavementDistanceRequest=null,pavementFull=null,pavementDiagram=null;
 const pavementScope=()=>deferPavementReads&&typeof host.cloud.loadHighwayPavementDistanceCloud==='function'?rowScope():null;
 function pavementStatus(){
  const scope=pavementScope();
@@ -817,17 +817,21 @@ function readFullPavement(scope,refresh=false){
  });
  return receipt.promise;
 }
-async function readInitialPavement(scope){
- if(host.view==='highways'&&highwayState.tab==='pavement')return readFullPavement(scope,true);
- try{
-  const data=await host.cloud.loadHighwayPavementDistanceCloud();
-  if(!sameRowScope(pavementScope(),scope))return false;
+function readPavementDistance(scope){
+ if(sameRowScope(pavementDistanceRequest?.scope,scope))return pavementDistanceRequest.promise;
+ const receipt={scope,promise:null};pavementDistanceRequest=receipt;
+ receipt.promise=Promise.resolve().then(()=>host.cloud.loadHighwayPavementDistanceCloud()).then(data=>{
+  if(pavementDistanceRequest!==receipt||!sameRowScope(pavementScope(),scope))return false;
   if(data?.kind!=='pavement-distance-v1'||!Array.isArray(data.segments))throw Error('Invalid pavement distance projection');
   pavementDistance={scope,segments:(0,host.filterRoadnetSampleSegments)(data.segments,scope.excluded)};
   return true;
- }catch{
-  return sameRowScope(pavementScope(),scope)&&readFullPavement(scope);
- }
+ }).catch(()=>sameRowScope(pavementScope(),scope)&&readFullPavement(scope));
+ return receipt.promise;
+}
+function readInitialPavement(scope){
+ if(host.view==='assetHistory')return true;
+ if(host.view==='highways'&&highwayState.tab==='pavement')return readFullPavement(scope,true);
+ return readPavementDistance(scope);
 }
 async function loadAssetPavementSection(sectionId){
  const scope=pavementScope(),id=String(sectionId??'');
@@ -1898,6 +1902,9 @@ function bindHighways(){
  }
  ensureHighwayRegistrySeed();
  if(!highwayState.loaded&&!highwayState.loading&&host.cloudMode&&host.online)void loadHighwayRegistry();
+ const demandScope=highwayState.loaded&&!highwayState.loading&&host.online&&pavementScope();
+ if(demandScope&&highwayState.tab!=='pavement'&&pavementStatus()!=='ready'&&!sameRowScope(pavementDistanceRequest?.scope,demandScope))
+  void readPavementDistance(demandScope).then(()=>{if(host.view==='highways')(0,host.render)();});
 
  const tabRail=(0, host.$)('.hw-tabs');
  const currentTab=tabRail?.querySelector('[aria-selected="true"]');

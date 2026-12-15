@@ -32,13 +32,13 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await page.setViewportSize({ width, height: 900 });
  const seen = [], unexpected = [], errors = [];
  const optIn=process.env.PN_PAVEMENT_OPT_IN==='1';
- const timed:Array<{kind:string,bytes:number}>=[], responses:Promise<void>[]=[];
+ const timed:Array<{kind:string,bytes:number,encoded:number,headers:number}>=[], responses:Promise<void>[]=[];
  page.on('response',resp=>{
   const name=new URL(resp.url()).pathname.split('/').at(-1);
   if(!['pn2_highway_pavement_distance_v1','pn2_highway_list_segments'].includes(name))return;
   const args=resp.request().postDataJSON();
   if(name==='pn2_highway_list_segments'&&args.requested_kind!=='pavement')return;
-  responses.push(resp.body().then(body=>{timed.push({kind:name==='pn2_highway_pavement_distance_v1'?'summary':args.requested_section_id?'scoped':'full',bytes:body.byteLength});}));
+  responses.push(Promise.all([resp.body(),resp.request().sizes()]).then(([body,sizes])=>{timed.push({kind:name==='pn2_highway_pavement_distance_v1'?'summary':args.requested_section_id?'scoped':'full',bytes:body.byteLength,encoded:sizes.responseBodySize,headers:sizes.responseHeadersSize});}));
  });
  page.on('pageerror', error => errors.push(error.message));
  await page.route('**/*', async request => {
@@ -114,8 +114,8 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  await Promise.all(responses);
  const assetReads=timed.splice(0);
- expect(assetReads.map(x=>x.kind).sort()).toEqual(optIn?['scoped','summary']:['full']);
- console.log('Asset History browser decoded response bytes:',JSON.stringify(assetReads));
+ expect(assetReads.map(x=>x.kind).sort()).toEqual(optIn?['scoped']:['full']);
+ console.log('Asset History browser response sizes:',JSON.stringify(assetReads));
  await page.goto('/highways');
  const selectTab=page.getByRole('tab',{name:/บัญชีผิวทาง/});
  await expect(selectTab).toBeVisible();

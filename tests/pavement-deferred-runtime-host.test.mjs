@@ -57,3 +57,15 @@ test('an out-of-order section response cannot replace the selected diagram',asyn
  assert.deepEqual(c.highwayState.pavementDiagramSnapshot.segments,[detail]);
  assert.deepEqual(c.highwayState.pavementSegments,[]);
 });
+
+
+test('direct Asset History asks only for the selected section and derives the same distance',async()=>{
+ const {c,host,log}=fixture();
+ host.view='assetHistory';
+ await c.loadHighwayRegistry({silent:true});
+ assert.deepEqual(log,[]);
+ await c.loadAssetPavementSection(section.id);
+ assert.deepEqual(log,['pavement:qa-s']);
+ assert.deepEqual(c.highwayState.pavementSegments,[]);
+ assert.deepEqual(selectControlSectionTwoLaneDistance(section,c.highwayState),selectControlSectionTwoLaneDistance(section,{pavementSegments:[detail]}));
+});
