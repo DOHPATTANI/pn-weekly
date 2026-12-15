@@ -1703,10 +1703,11 @@ async function commitHighwayImportBatch(batchId){
  }catch(e){
   const failed=imp.activeBatch?.id===batchId?imp.activeBatch:imp.batches.find(batch=>batch.id===batchId);
   const overlap=rowCsvOverlapMessage(failed?.kind==='row_csv'||e.rowOverlap?'row':'',e);
-  if(overlap||(failed?.kind==='row_csv'&&e.code==='40001'))imp.blockedRowBatches.add(batchId);
+  const needsRowReview=Boolean(overlap)||(failed?.kind==='row_csv'&&e.code==='40001');
+  if(needsRowReview)imp.blockedRowBatches.add(batchId);
   imp.error=overlap?overlap+' · กรุณาตรวจไฟล์และพักข้อมูลเป็นชุดใหม่ก่อนยืนยัน':e.message||'ยืนยันนำเข้าไม่สำเร็จ';
   // Keep the studio's accessible inline alert from being obscured by duplicate feedback.
-  if(!overlap||!highwayState.importDialogOpen)(0, host.toast)(imp.error,true);
+  if(!needsRowReview||!highwayState.importDialogOpen)(0, host.toast)(imp.error,true);
  }finally{
   imp.busy=false;
   (0, host.render)();
