@@ -130,8 +130,8 @@ for (const mode of ['light', 'dark']) {
    const style = getComputedStyle(node);
    return {
     height: row.height, top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom),
-    rightGap: row.right - label.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth),
-    manageHeight: manage.height, gap: label.left - manage.right,
+    rightGap: row.right - manage.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth),
+    manageHeight: manage.height, gap: manage.left - label.right,
     midline: Math.abs((manage.top + manage.bottom - label.top - label.bottom) / 2),
    };
   });
@@ -582,10 +582,13 @@ test('weekly phone colors and painted controls match the reviewed design', async
  const create=page.locator('.operational-dock>button[data-action="new-report"]');
  await expect(more).toBeVisible();
  if(await create.isVisible()){
-  const bb=await more.boundingBox(),cc=await create.boundingBox();
-  expect(Math.abs(bb!.width-cc!.width)).toBeLessThanOrEqual(2);
-  expect(Math.abs(bb!.height-cc!.height)).toBeLessThanOrEqual(2);
-  expect(bb!.height).toBeGreaterThanOrEqual(44);
+  const update=page.locator('.operational-dock #save-weekly-drafts');
+  const [tools, primary, secondary]=await Promise.all([more.boundingBox(),create.boundingBox(),update.boundingBox()]);
+  expect(primary!.y+primary!.height).toBeLessThanOrEqual(secondary!.y);
+  expect(primary!.width).toBeGreaterThan(secondary!.width);
+  expect(primary!.width).toBeGreaterThan(tools!.width);
+  expect(Math.abs(tools!.width-secondary!.width)).toBeLessThanOrEqual(2);
+  expect(Math.min(tools!.height,primary!.height,secondary!.height)).toBeGreaterThanOrEqual(44);
  }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });
