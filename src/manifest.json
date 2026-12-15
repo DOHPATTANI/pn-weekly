@@ -50,6 +50,7 @@
     "src/highway-rules.js",
     "src/highway-import.js",
     "src/highway-selectors.js",
+    "src/highway-pavement-table.js",
     "src/highway-reference-draft.js",
     "src/highway-map.js"
   ],

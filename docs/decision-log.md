@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-15 - Share the pavement account table presentation with Asset History
+
+- Keep one set of pavement headers, row cells and responsive table styles. Under the diagram, display the selected control section’s exact scoped read only and keep the recorded lane surfaces and dimensions as secondary text. Keep map, editing and management separate; a rollback only restores the old presentation.
+
 ## 2026-12-15 - Load pavement details only where used
 
 - The registry reads a versioned distance-only projection; Asset History reads only the selected section and the pavement tab/editor still requests the full canonical ledger. Missing projection capability falls back to the existing full read. Scope checks and invalidation keep partial or stale results out of the full ledger. The additive RPC only reads; no table, data, or existing-policy changes. Roll back by reverting the client first, then optionally dropping the unused projection.

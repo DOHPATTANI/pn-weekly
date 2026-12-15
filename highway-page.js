@@ -203,7 +203,7 @@ function hwBatchStatusMeta(status) {
 
 export const createHighwayPage = getBindings => ctx => {
   const { PN_PAVEMENT_FORM_ENABLED,
-    canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, highwayPavementAdmin,
+    canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, pavementTablePresentation,
     highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
     renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel
   } = getBindings();
@@ -907,35 +907,22 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
     </div>
     <div class="table-scroll">
-     <table class="tbl operational-table hw-table" data-table-owner="highways-pavement" data-own-row-details>
+     <table class="tbl operational-table hw-table" data-table-owner="highways-pavement" data-pavement-table data-own-row-details>
       <thead>
        <tr>
-        <th>สายทาง / ตอนควบคุม</th>
-        <th>ช่วง กม.</th>
-        <th>ชนิดผิวทาง / ช่องจราจร</th>
-        <th>พื้นที่</th>
+        ${pavementTablePresentation.headings.map(label=>'<th scope="col">'+label+'</th>').join('')}
         <th>จัดการ</th>
        </tr>
       </thead>
       <tbody>
        ${pagedPavements.map(seg => {
         const isSel = selSeg?.id === seg.id;
-        const admin=highwayPavementAdmin(seg);
-        const area=[admin.tambon && 'ต.' + admin.tambon,admin.amphoe && 'อ.' + admin.amphoe,admin.province && 'จ.' + admin.province].filter(Boolean).join(' · ');
         const canEditRow=!isSynthetic && !seg.isReadOnlySample;
         const canMap=pavementMapIds.has(seg.id);
         const displayColor=canMap ? segmentColors.get(String(seg.id)) : null;
         const colorAttr=displayColor ? ` data-hw-pavement-swatch="${hwEsc(seg.id)}" style="--hw-route-color:${hwEsc(displayColor)}"` : '';
-        const split=[seg.lanesLeft != null && `ซ้าย ${seg.lanesLeft}`,seg.lanesRight != null && `ขวา ${seg.lanesRight}`].filter(Boolean).join(' / ');
-        const laneInfo = seg.lanesTotal != null ? `${seg.lanesTotal} ช่อง${split ? ` · ${split}` : ''}` : (split || (seg.lane && seg.lane !== 'all' ? seg.lane : 'ทุกช่อง'));
-        const roadInfo=[...new Set([seg.roadType,seg.roadForm].filter(Boolean))].join(' · ');
-        const laneDetails=seg.laneDetails??seg.lane_details;
-        const surfaces=[...new Set((Array.isArray(laneDetails)?laneDetails:[]).map(lane=>lane?.surface_type??lane?.surfaceType).filter(Boolean))];
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-pavement="${hwEsc(seg.id)}"${colorAttr} tabindex="0" aria-selected="${isSel}">
-         <td class="hw-pav-route"><div class="hw-pav-heading"><strong>ทล. ${hwEsc(seg.routeCode)} · ${hwEsc(seg.sectionCode)}</strong></div><div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
-         <td class="tabular-nums hw-pav-chain"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">ระยะทาง ${hwEsc(seg.lengthKm.toFixed(3))} กม.</div></td>
-         <td class="hw-pav-surface">${surfaces.map(surface=>`<span class="hw-surface-pill is-${/^ac\.?$/i.test(surface)?'ac':/^conc\.?$/i.test(surface)?'conc':'other'}">${hwEsc(surface)}</span>`).join(' ')}<div class="sub">${hwEsc(laneInfo)}${roadInfo ? ` · ${hwEsc(roadInfo)}` : ''}</div></td>
-         <td class="hw-pav-location">${hwEsc(area || '–')}</td>
+         ${pavementTablePresentation.cells(seg,hwEsc)}
          <td class="hw-pav-commands"><div class="row-actions hw-pav-actions">
           ${canMap ? renderIconAction('map','data-hw-map-pavement',seg.id) : ''}
           ${renderIconAction('detail','data-hw-detail-pavement',seg.id)}
