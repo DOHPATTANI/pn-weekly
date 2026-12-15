@@ -6,7 +6,7 @@ const workspace=applyWorkCodeCatalog(normalizeState({
  version:1,revision:0,years:[2569],projects:[],reports:[],settings:{},
  contractors:[{id:'CTR-A',name:'ห้างหุ้นส่วนทดสอบ',aliases:['หจก.ทดสอบ']},{id:'CTR-B',name:'ผู้รับจ้างอีกแห่ง'}]
 }));
-const origin='https://dohpattani.github.io', base=origin+'/pn-weekly/';
+const origin='https://dohpattani.github.io', pagesBase=origin+'/pn-weekly/';
 const assets={'app.js':'106ce53cedd07efea2d4f9ba9433d56163f0c6e0','projects-page.js':'5f7f618d514dcf948292349ba9a220f5c4d47beb','styles.css':'ab6fcfb9673a221664dbfe1710d3d06f48654aab'} as const;
 function pinActualResponses(page:Page){
  const observed=new Map<string,Promise<string>>();
@@ -30,7 +30,7 @@ test('human Excel text IDs and contractor CSV preview use only confirmed synthet
   if(rpc.startsWith('pn2_'))writes.push(rpc);
   return route.abort();
  });
- await page.goto(base+'projects');
+ await page.goto(pagesBase+'projects');
  const decoded=await page.evaluate(async()=>{
   const url='/pn-weekly/app.js',A=await import(url);
   const row={id:'REG-PRIVATE',projectId:'PROJECT-PRIVATE',sourceId:'000012',contract:'001/2569',title:'Synthetic',year:2569,funding:'DOH',workCode:'00123',start:'2026-10-01',end:'2026-10-07',duration:7,contractorId:'CTR-A',contractorRaw:'หจก.ทดสอบ',segments:[{highwaySectionId:'SEC-PRIVATE'}]};
@@ -72,7 +72,7 @@ for(const type of ['system','g3'] as const)test('uploads an actual '+type+' XLSX
   if(rpc.startsWith('pn2_'))writes.push(rpc);
   return route.abort();
  });
- await page.goto(base+'projects');
+ await page.goto(pagesBase+'projects');
  const payload=await page.evaluate(async type=>{
   const url='/pn-weekly/app.js',A=await import(url);
   const base={title:'Synthetic workbook',year:2569,funding:'DOH',start:'2026-10-01',end:'2026-10-07',duration:7};
