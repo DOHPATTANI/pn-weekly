@@ -1,0 +1,25 @@
+name: Published mobile drawer feedback proof
+on:
+  push:
+    branches: [test/pn318-mobile-drawer-published]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      PN_DRAWER_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: node tools.mjs verify-source && node tools.mjs build
+      - run: npx --no-install playwright test -c playwright.mobile-drawer-published.config.ts tests/visual/mobile-drawer-feedback-published.spec.ts --retries=0
