@@ -1,0 +1,53 @@
+name: Published route retired column proof
+on:
+  push:
+    branches: [test/route-retired-columns-live-309]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 10
+    env:
+      PLAYWRIGHT_BASE_URL: https://dohpattani.github.io
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Match exact published runtime
+        shell: bash
+        run: |
+          set -o pipefail
+          for retry in $(seq 1 16); do
+            all=true
+            while read -r asset expected; do
+              actual=$(curl --silent --show-error --fail --max-time 8 "https://dohpattani.github.io/pn-weekly/$asset" | git hash-object --stdin) || actual=unavailable
+              if [[ "$actual" != "$expected" ]]; then all=false; fi
+              printf '%s: %s\n' "$asset" "$actual"
+            done <<'ASSETS'
+          app.js 716d845614fc758553ca7a2f25f4ee9c982a658f
+          highway-controller.js ccc78d2f553ffd1bf4498060472de2a75c4f597a
+          highway-page.js 2d976e465a222feff67da4dee75c7e93b326353f
+          ASSETS
+            if [[ "$all" == true ]]; then exit 0; fi
+            sleep 12
+          done
+          exit 1
+      - run: npm ci --prefer-offline
+      - run: npx --no-install playwright test highway-route-retired-columns-live.spec.ts --project desktop-reference --project mobile-390 --retries=0
+      - name: Verify the same preview in WebKit
+        shell: bash
+        run: |
+          cat > playwright.retired-routes-live-webkit.config.ts <<'TS'
+          import config from './playwright.config';
+          export default {
+            ...config,
+            use:{...config.use,browserName:'webkit',launchOptions:{}},
+            projects:config.projects?.filter(p=>['desktop-reference','mobile-390'].includes(p.name))
+              .map(p=>({...p,use:{...p.use,browserName:'webkit'}})),
+          };
+          TS
+          npx --no-install playwright test --config=playwright.retired-routes-live-webkit.config.ts highway-route-retired-columns-live.spec.ts --retries=0
