@@ -551,6 +551,9 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
    return `${whole}+${rest}`;
   };
   const explicitSurfaces = (value, n) => Array.isArray(value) && value.length === n && value.every(known) ? value : [];
+  const laneDetails=rows.flatMap(row=>Array.isArray(row.laneDetails??row.lane_details)?(row.laneDetails??row.lane_details):[]);
+  const laneSurface=(lane)=>{const types=[...new Set(laneDetails.filter(item=>item?.lane===lane).map(item=>item.surfaceType??item.surface_type).filter(known))];return types.length===1?types[0]:null;};
+  const bySide=(side,n,value)=>laneDetails.length&&n>0?Array.from({length:n},(_,i)=>laneSurface(side+(i+1))):explicitSurfaces(value,n);
   return {
    source: old ? 'registry+asset' : 'registry',
    withLaneCounts: matchesLaneCount,
@@ -561,11 +564,11 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
    medianWidth: num(read('medianWidthM', 'median_width_m')) ?? num(old?.medianWidth),
    roadClass: roadType, roadFeature: read('roadForm', 'road_form') ?? old?.roadFeature ?? '',
    surface: surfaceType ?? old?.surface ?? '',
-   leftLaneSurfaces: explicitSurfaces(read('leftLaneSurfaces', 'left_lane_surfaces') ?? old?.leftLaneSurfaces, leftLanes),
-   rightLaneSurfaces: explicitSurfaces(read('rightLaneSurfaces', 'right_lane_surfaces') ?? old?.rightLaneSurfaces, rightLanes),
-   tambon: read('tambon', 'subdistrict_name') ?? old?.tambon ?? '',
-   amphoe: read('amphoe', 'district_name') ?? old?.amphoe ?? '',
-   province: read('province', 'province_name') ?? old?.province ?? '',
+   leftLaneSurfaces: bySide('L',leftLanes,read('leftLaneSurfaces', 'left_lane_surfaces') ?? old?.leftLaneSurfaces),
+   rightLaneSurfaces: bySide('R',rightLanes,read('rightLaneSurfaces', 'right_lane_surfaces') ?? old?.rightLaneSurfaces),
+   tambon: read('tambon_name','tambonName','tambon','subdistrict_name','subdistrictName') ?? old?.tambon ?? '',
+   amphoe: read('amphoe_name','amphoeName','amphoe','district_name','districtName') ?? old?.amphoe ?? '',
+   province: read('province_name','provinceName','province') ?? old?.province ?? '',
    note: ''
   };
  });
@@ -2415,8 +2418,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 // Replaced deterministically by sourceBundles. No data, route, or registration changes.
-const PN_OFFLINE_ID="2b229480b7b8f455";
-const PN_OFFLINE_DIGESTS={"styles.css":"ff3da4a62a150bfd03fe449aa197815eee50784ae426c0e2b5d65d3ed56178f7","roadnet.js":"e287c0d6833b668178f4442ef309907b567d6aca122ccde2dd374f5cb50b102e","highway-page.js":"14b4275c985f863d4e71be459c69efe7d09549cd4c2a365fb88638ee021b8d6f","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"b9d5152f7b38672f6f3f13f111d51e64a5b1d465b1d48fb6d1e05474a7f22c5d","projects-page.js":"1697437e89c63db1734ccd66b3a76bb01c012fb5e621d737a13b267c21607b89","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"4cb9cace6d68485fb45fc83d29d732107263382529967a4f46f9b4444ce93721","reports-page.js":"96e64a42c49838fef055ee3f520d23f4cd6ce7b9fddd3273577f32347d5b540d","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"530b9d5d34ea81c52bf6a9dcea89e281e63c2c46e37aaf41c7e4602b2631c47f"};
+const PN_OFFLINE_ID="70305d0be6acf3c1";
+const PN_OFFLINE_DIGESTS={"styles.css":"ff3da4a62a150bfd03fe449aa197815eee50784ae426c0e2b5d65d3ed56178f7","roadnet.js":"e287c0d6833b668178f4442ef309907b567d6aca122ccde2dd374f5cb50b102e","highway-page.js":"14b4275c985f863d4e71be459c69efe7d09549cd4c2a365fb88638ee021b8d6f","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"bf47cc050a968dff55e7bc57ea20e08bec8610de979801b84dfa111a9aab114a","weekly-page.js":"b9d5152f7b38672f6f3f13f111d51e64a5b1d465b1d48fb6d1e05474a7f22c5d","projects-page.js":"1697437e89c63db1734ccd66b3a76bb01c012fb5e621d737a13b267c21607b89","p301-page.js":"5893f559658a255c90bd2a1940c5230ff4199091fa5d3790b2855487efe88820","asset-history-page.js":"49b2a198ec02a62262ebfe305124c331bd9c23c000962ea0aa211a46ea19685c","reports-page.js":"96e64a42c49838fef055ee3f520d23f4cd6ce7b9fddd3273577f32347d5b540d","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"e354a2f97f2e0d1e21d88d9e031fe616e6dfd81dc9786eb48cab6b8f6e2b2d31","settings-page.js":"f800b1c2d56c9957cf41703279af45e24b0578c15b3ddaf0bd04495ed262284c","quality-page.js":"e84aa2b9ec82870641b5afd9f0a6e66754f988ff42f88230aa78273955368188","pavement-ledger.js":"5c6c6fd97c57ece5026cadcb8a78270b18b68b07ba623930c42b9ca22a3294f9","highway-controller.js":"530b9d5d34ea81c52bf6a9dcea89e281e63c2c46e37aaf41c7e4602b2631c47f"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];

@@ -363,6 +363,9 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
    return `${whole}+${rest}`;
   };
   const explicitSurfaces = (value, n) => Array.isArray(value) && value.length === n && value.every(known) ? value : [];
+  const laneDetails=rows.flatMap(row=>Array.isArray(row.laneDetails??row.lane_details)?(row.laneDetails??row.lane_details):[]);
+  const laneSurface=(lane)=>{const types=[...new Set(laneDetails.filter(item=>item?.lane===lane).map(item=>item.surfaceType??item.surface_type).filter(known))];return types.length===1?types[0]:null;};
+  const bySide=(side,n,value)=>laneDetails.length&&n>0?Array.from({length:n},(_,i)=>laneSurface(side+(i+1))):explicitSurfaces(value,n);
   return {
    source: old ? 'registry+asset' : 'registry',
    withLaneCounts: matchesLaneCount,
@@ -373,11 +376,11 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
    medianWidth: num(read('medianWidthM', 'median_width_m')) ?? num(old?.medianWidth),
    roadClass: roadType, roadFeature: read('roadForm', 'road_form') ?? old?.roadFeature ?? '',
    surface: surfaceType ?? old?.surface ?? '',
-   leftLaneSurfaces: explicitSurfaces(read('leftLaneSurfaces', 'left_lane_surfaces') ?? old?.leftLaneSurfaces, leftLanes),
-   rightLaneSurfaces: explicitSurfaces(read('rightLaneSurfaces', 'right_lane_surfaces') ?? old?.rightLaneSurfaces, rightLanes),
-   tambon: read('tambon', 'subdistrict_name') ?? old?.tambon ?? '',
-   amphoe: read('amphoe', 'district_name') ?? old?.amphoe ?? '',
-   province: read('province', 'province_name') ?? old?.province ?? '',
+   leftLaneSurfaces: bySide('L',leftLanes,read('leftLaneSurfaces', 'left_lane_surfaces') ?? old?.leftLaneSurfaces),
+   rightLaneSurfaces: bySide('R',rightLanes,read('rightLaneSurfaces', 'right_lane_surfaces') ?? old?.rightLaneSurfaces),
+   tambon: read('tambon_name','tambonName','tambon','subdistrict_name','subdistrictName') ?? old?.tambon ?? '',
+   amphoe: read('amphoe_name','amphoeName','amphoe','district_name','districtName') ?? old?.amphoe ?? '',
+   province: read('province_name','provinceName','province') ?? old?.province ?? '',
    note: ''
   };
  });

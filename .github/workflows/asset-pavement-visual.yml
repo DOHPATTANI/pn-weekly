@@ -5,6 +5,7 @@ on:
       - 'src/data-rules.js'
       - 'src/pages/asset-history.js'
       - 'tests/visual/asset-pavement-diagram.spec.ts'
+      - 'tests/visual/asset-pavement-ledger-parity.spec.ts'
       - '.github/workflows/asset-pavement-visual.yml'
 permissions:
   contents: read
@@ -20,7 +21,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --prefer-offline
-      - run: npm run test:visual -- asset-pavement-diagram.spec.ts --retries=0
+      - run: npm run test:visual -- asset-pavement-diagram.spec.ts asset-pavement-ledger-parity.spec.ts --retries=0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
