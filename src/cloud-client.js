@@ -31,7 +31,7 @@ export function reusableReportDetail(data,cached){
 export function cloudRpcResponseError(name,data,status){
  const message=data?.message||data?.error_description||'เชื่อมต่อฐานข้อมูลไม่สำเร็จ HTTP '+status;
  const code=typeof data?.code==='string'&&/^[0-9A-Z]{5}$/.test(data.code)?data.code:undefined;
- const rowRpc=name==='pn2_highway_upsert_row_segment'||name==='pn2_highway_toggle_active'||name==='pn2_highway_commit_import';
+ const rowRpc=name==='pn2_highway_upsert_row_segment'||name==='pn2_highway_toggle_active'||name==='pn2_highway_commit_import'||(name==='pn2_highway_commit_row_csv_v1'&&code==='23P01');
  const rowOverlap=rowRpc&&((code==='23P01'&&/\bdoh_highway_row_active_interval_excl\b/.test(message))||
   (code==='P0001'&&/^ช่วง กม\. ทับซ้อนกับข้อมูลเขตทางที่ใช้งานอยู่ \([^\r\n]+\)$/.test(message)));
  const err=Error(rowOverlap?'ช่วง กม. เขตทางทับซ้อนกับรายการที่ใช้งานอยู่ กรุณาตรวจช่วง กม. และฝั่งทางแล้วตรวจข้อมูลใหม่':
@@ -122,9 +122,9 @@ const upsertHighwaySectionCloud=payload=>request('pn2_highway_upsert_control_sec
 const toggleHighwayActiveCloud=(entityKind,targetId,nextActive)=>request('pn2_highway_toggle_active',{entity_kind:entityKind,target_id:targetId,next_active:Boolean(nextActive)});
 const upsertHighwayPavementCloud=payload=>request('pn2_highway_upsert_pavement_segment',{payload});
 const upsertHighwayRowCloud=payload=>request('pn2_highway_upsert_row_segment',{payload});
-const stageHighwayImportCloud=payload=>request('pn2_highway_stage_import',{payload});
+const stageHighwayImportCloud=(payload,guarded=false)=>request(guarded?'pn2_highway_stage_row_csv_v1':'pn2_highway_stage_import',{payload});
 const loadHighwayImportBatchCloud=(batchId=null)=>request('pn2_highway_list_import_batch',{requested_batch_id:batchId||null});
-const commitHighwayImportCloud=batchId=>request('pn2_highway_commit_import',{requested_batch_id:batchId});
+const commitHighwayImportCloud=(batchId,guarded=false)=>request(guarded?'pn2_highway_commit_row_csv_v1':'pn2_highway_commit_import',{requested_batch_id:batchId});
 const discardHighwayImportCloud=batchId=>request('pn2_highway_discard_import',{requested_batch_id:batchId});
 const loadHighwaySegmentsCloud=({sectionId=null,kind='pavement',surveyYear=null}={})=>request('pn2_highway_list_segments',{requested_section_id:sectionId||null,requested_kind:kind||'pavement',requested_survey_year:surveyYear??null});
 return {loadWeeklyProjectionCloud,revalidateWeeklyScreen,loadPaidCarryProofCloud,loadP301ExportCloud,loadAssetHistoryCloud,loadHighwayRegistryCloud,upsertHighwayRouteCloud,upsertHighwaySectionCloud,toggleHighwayActiveCloud,upsertHighwayPavementCloud,upsertHighwayRowCloud,stageHighwayImportCloud,loadHighwayImportBatchCloud,commitHighwayImportCloud,discardHighwayImportCloud,loadHighwaySegmentsCloud,config,setConfig,loadCloud,loadDetailCloud,loadFullCloud,loadActiveCloud,deleteRegistryHardCloud,loadHistoryCloud,loadHistoryPageCloud,loadHistoryChangeCloud,loadBrandingCloud,patchCloud,saveCloud,saveEntryCloud,amendCloud,importCloud,importChangesCloud,activityCloud,disconnect};})();
