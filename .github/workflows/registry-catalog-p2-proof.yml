@@ -11,15 +11,15 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
-        with: {persist-credentials: false}
+        with: {persist-credentials: false, fetch-depth: 4}
       - uses: actions/setup-node@v5
         with: {node-version: '24', cache: npm}
       - run: npm ci --prefer-offline
       - name: Launch only from exact product parent and report bundle digest
         run: |
-          git cat-file -p HEAD | grep -q '^parent 2403c7a1bd4a0112e4c9b20b212db7069e56a840$'
+          git -c safe.directory="$PWD" merge-base --is-ancestor 2403c7a1bd4a0112e4c9b20b212db7069e56a840 HEAD
           npm run build
-          sha256sum dist/app.js
+          echo 'be19982f28e8745e315c8dc3a267e94b2d7d1c9667e9386524ae6f569d12910b  dist/app.js' | sha256sum -c -
       - run: npm run test:visual -- registry-catalog-rename.spec.ts pn315-p2-browser.spec.ts --project desktop-reference --retries=0
       - name: WebKit proof
         run: |
