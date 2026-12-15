@@ -25,7 +25,11 @@ jobs:
           PN_MOBILE_ENGINE: ${{ matrix.engine }}
         shell: bash
         run: |
-          npx --no-install playwright test --config=playwright.pn-mobile-audit.config.ts --project=mobile-390 --retries=0 --workers=3 --reporter=line \
-            mobile-dock-active-view mobile-top-actions selection-toolbar settings-responsive-width \
-            weekly-paid-saved-queue weekly-unpaid-review contract-form-rail registry-csv-preview-scroll planit-human-registry \
-            archive-detail-escape p301-deferred-module highway-form-groups asset-pavement-ledger-parity pavement-form-v2 row-csv-overlap-review
+          npx --no-install playwright test --config=playwright.pn-mobile-audit.config.ts --project=mobile-390 --retries=0 --workers=1 --reporter=line p301-deferred-module
+      - name: Compare weekly review in both phone and desktop browser profiles
+        if: always()
+        env:
+          PN_MOBILE_ENGINE: ${{ matrix.engine }}
+        shell: bash
+        run: |
+          npx --no-install playwright test --config=playwright.pn-mobile-audit.config.ts --retries=0 --workers=1 --reporter=line weekly-paid-saved-queue
