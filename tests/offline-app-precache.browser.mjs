@@ -80,7 +80,12 @@ async function waitActivated(ctx,id){
  try{
   await monitor.goto(origin+'/sw-test-observer');
   assert.equal(await monitor.evaluate(()=>navigator.serviceWorker.controller),null);
-  await monitor.waitForFunction(async expected=>(await caches.keys()).filter(k=>k.startsWith('pn-weekly-shell-')).join('')===expected,cacheName(id),{timeout:12000});
+  // The worker deletes prior cache keys before awaiting clients.claim(); wait for the activation event to finish too.
+  await monitor.waitForFunction(async ({scope,expected})=>{
+   const registration=await navigator.serviceWorker.getRegistration(scope);
+   const keys=(await caches.keys()).filter(k=>k.startsWith('pn-weekly-shell-'));
+   return registration?.active?.state==='activated'&&!registration.waiting&&!registration.installing&&keys.join('')===expected;
+  },{scope:base+'/',expected:cacheName(id)},{timeout:12000});
  }finally{await monitor.close();}
 }
 const proofState=p=>p.evaluate(async()=>({worker:!!navigator.serviceWorker.controller,cache:(await caches.keys()).filter(x=>x.startsWith('pn-weekly-shell-')),app:[...document.querySelectorAll('script[src]')].filter(r=>new URL(r.src).pathname.endsWith('/app.js')).map(r=>new URL(r.src).search),blocked:window.proofCalls.filter(k=>/(save|patch|amend|import)/.test(k))}));
