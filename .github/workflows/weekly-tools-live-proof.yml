@@ -1,0 +1,41 @@
+name: Verify published weekly commands without production writes
+on:
+  push:
+    branches: [test/weekly-tools-live-proof]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline
+      - name: Require all exact release assets before smoke
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises';
+          import { createHash } from 'node:crypto';
+          import { setTimeout } from 'node:timers/promises';
+          const hash = x => createHash('sha256').update(x).digest('hex');
+          const files = ['app.js', 'styles.css', 'weekly-page.js'];
+          const expected = await Promise.all(files.map(async file => hash(await readFile(file))));
+          for(let attempt=0; attempt<54; attempt++){
+            const matches=await Promise.all(files.map(async (file,i)=>{
+              try{
+                const r=await fetch('https://dohpattani.github.io/pn-weekly/'+file+'?weeklyProof='+attempt,{cache:'no-store',signal:AbortSignal.timeout(5000)});
+                return r.ok&&hash(Buffer.from(await r.arrayBuffer()))===expected[i];
+              }catch{return false}
+            }));
+            if(matches.every(Boolean)){console.log('Three exact published assets verified');process.exit(0);}
+            await setTimeout(10000);
+          }
+          throw Error('Published weekly assets do not match approved build');
+          NODE
+      - name: Intercept every Supabase mutation and assert both themes on actual Pages
+        run: npx --no-install playwright test --config playwright.weekly-tools-live.config.ts tests/visual/weekly-tools-published.spec.ts --workers=2
