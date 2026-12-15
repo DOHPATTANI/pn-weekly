@@ -1,0 +1,19 @@
+name: Contract budget card strip in Chromium and WebKit
+on:
+  push:
+    branches: [test/registry-budget-strip-proof]
+permissions:
+  contents: read
+jobs:
+  browsers:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: npx --no-install playwright test --config playwright.registry-budget-proof.config.ts tests/visual/registry-budget-card-strip.spec.ts --workers=2
