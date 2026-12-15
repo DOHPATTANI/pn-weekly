@@ -26,6 +26,7 @@ for (const theme of ['light','dark']) {
    }
    if(rpc==='pn2_highway_pavement_distance_v1')return request.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
    if(rpc==='pn2_highway_list_audit')return request.fulfill({json:{audit:[]}});
+   if(rpc==='pn2_highway_list_import_batch')return request.fulfill({json:{batch:null,rows:[]}});
    unexpectedRpc.push(rpc);
    return request.abort();
   });
