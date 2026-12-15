@@ -59,8 +59,8 @@ const modal=(page:Page)=>page.locator('#modal[open]');
 test('P.3-01 has no contract-cell eye and shows the only row action in Manage',async({page})=>{
  const finish=await open(page,'p301');
  const row=page.locator('table.p301-table tbody tr').filter({hasText:project.title}).first();
- await expect(row.locator('td').first()).toContainText(project.contract);
- await expect(row.locator('td').first().locator('[data-row-details], [data-pn-icon-action=detail]')).toHaveCount(0);
+ await expect(row.locator('td:not(.record-card-selection)').first()).toContainText(project.contract);
+ await expect(row.locator('td:not(.record-card-selection)').first().locator('[data-row-details], [data-pn-icon-action=detail]')).toHaveCount(0);
  const detail=row.locator('td.management-column [data-row-details]');
  await expect(detail).toHaveCount(1);await expect(detail).toBeHidden();
  if((page.viewportSize()?.width??1440)<=640){
@@ -81,7 +81,7 @@ test('P.3-01 has no contract-cell eye and shows the only row action in Manage',a
 test('lower Asset History retains its contract link and uses the last cell for the generic eye',async({page})=>{
  const finish=await open(page,'asset-history');
  const row=page.locator('table.asset-history-table tbody tr').filter({hasText:project.contract}).first();
- const link=row.locator('td').nth(2).locator('[data-history-contract]');
+ const link=row.locator('td:not(.record-card-selection)').nth(2).locator('[data-history-contract]');
  await expect(link).toHaveText(project.contract);
  await expect(row.locator('td:not(:last-child) [data-row-details]')).toHaveCount(0);
  const tail=row.locator('td:last-child [data-row-details]');
