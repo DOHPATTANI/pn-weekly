@@ -1577,7 +1577,7 @@ function mountOperationalDock(){
  for(const source of sources)for(const child of [...source.children])dock.append(child);
  if(batch){dock.prepend(batch);const next=dock.querySelector('[data-action=new-report]');if(next)dock.prepend(next);}
  // Move secondary commands into one disclosure; the existing button nodes/handlers survive.
- const secondary=document.createElement('details');secondary.className='command-menu operational-more';secondary.innerHTML='<summary class="btn">เครื่องมือเพิ่มเติม</summary><div class="command-menu-panel"></div>';const menuView=view;secondary.open=operationalMenuState.get(menuView)||false;secondary.ontoggle=()=>operationalMenuState.set(menuView,secondary.open);
+ const secondary=document.createElement('details');secondary.className='command-menu operational-more';secondary.innerHTML='<summary class="btn">'+(view==='weekly'?miniIcon('tools'):'')+'<span>เครื่องมือเพิ่มเติม</span></summary><div class="command-menu-panel"></div>';const menuView=view;secondary.open=operationalMenuState.get(menuView)||false;secondary.ontoggle=()=>operationalMenuState.set(menuView,secondary.open);
  for(const child of [...dock.children])if(!child.matches('.primary,.weekly-batch-tools,details,[data-ref-visible]')&&!child.querySelector('.primary'))secondary.lastElementChild.append(child);
  // A preview opens its own dialog. Close its disclosure before rendering to
  // avoid leaving an invisible-to-keyboard, pointer-blocking menu after close.

@@ -89,7 +89,10 @@ for (const mode of ['light', 'dark']) {
   const archiveAction = dock.getByRole('button', { name: /ตรวจสอบและเก็บรายงาน/ });
   await expect(archiveAction).toBeVisible();
   {
-   const buttons = [update, dock.locator(':scope > details > summary.btn')];
+   const tools = dock.locator(':scope > details > summary.btn');
+   await expect(tools).toHaveAccessibleName('เครื่องมือเพิ่มเติม');
+   await expect(tools.locator('svg[aria-hidden="true"]')).toBeVisible();
+   const buttons = [update, tools];
    const sizes = await Promise.all(buttons.map(button => button.boundingBox()));
    expect(sizes.every(box=>box && box.height>=40)).toBe(true);
    if(widths[info.project.name]<=640){
@@ -578,6 +581,12 @@ test('weekly phone colors and painted controls match the reviewed design', async
  await expect(stroke).toHaveCSS('stroke',mode==='light'?'rgb(49, 92, 131)':'rgb(143, 185, 245)');
  await page.locator('#executiveTheme').click();
  await expect(stroke).toHaveCSS('stroke',mode==='light'?'rgb(143, 185, 245)':'rgb(49, 92, 131)');
+ const density=page.locator('.weekly-table-panel>.table-density');
+ const picker=density.locator('select[data-table-size="weekly"]');
+ const manage=density.getByRole('button',{name:'จัดการ',exact:true});
+ await expect(picker).toBeVisible();
+ await expect(manage).toBeVisible();
+ expect(await picker.evaluate(el=>getComputedStyle(el.parentElement!,'::before').height)).toBe(await manage.evaluate(el=>getComputedStyle(el,'::before').height));
  const more=page.locator('.operational-dock>.operational-more>summary');
  const create=page.locator('.operational-dock>button[data-action="new-report"]');
  await expect(more).toBeVisible();
@@ -925,13 +934,26 @@ for (const mode of ['light', 'dark']) test(`comparable mobile controls keep thei
   const count=page.locator('.table-density select[data-table-size]:visible').first();
   await expect(count).toBeVisible();
   expect(await count.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  if(slug==='weekly'){
+   const painted=await count.evaluate(el=>parseFloat(getComputedStyle(el.parentElement!,'::before').height));
+   expect(painted).toBe((await manage.evaluate(measure)).paint);
+   const [countBox,manageBox]=await Promise.all([count.boundingBox(),manage.boundingBox()]);
+   expect(Math.abs(countBox!.y+countBox!.height/2-manageBox!.y-manageBox!.height/2)).toBeLessThanOrEqual(1);
+   await count.selectOption('25');
+   await expect(count).toHaveValue('25');
+  }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)).toBe(false);
  }
  await page.goto('/weekly');
  await page.locator('#report-select').selectOption('qa-draft');
  const command=page.locator('.ref-top-action-strip>button.primary:visible').first();
  const tools=page.locator('.operational-more>summary.btn:visible').first();
- for(const item of [command,tools])await expectCompact(item);
+ await expectCompact(command);
+ await expect(tools).toBeVisible();
+ await expect.poll(()=>tools.evaluate(measure).then(({target,paint})=>Math.abs(target-paint))).toBeLessThanOrEqual(2);
+ const update=page.locator('#save-weekly-drafts');
+ await expect(update).toBeVisible();
+ expect(Math.abs((await update.evaluate(measure)).target-(await tools.evaluate(measure)).target)).toBeLessThanOrEqual(1);
  await page.locator('#dashboard-tools-toggle').click();
  const clear=page.locator('#dashboard-clear');
  await expectCompact(clear);
