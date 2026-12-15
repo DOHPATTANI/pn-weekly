@@ -812,3 +812,9 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 - 2026-12-14: Sort pavement display by route, control section and numeric start/end stations before survey year. Re-added ranges return to their station position regardless of insert order. Keep year filtering and database validation unchanged; rollback by reverting this UI-only change.
 
 - 2026-12-14: Retire six unused control-section administration/locality fields from the active schema. Replace the exact existing write/activation functions in the same transaction before dropping columns; preserve route/section IDs, geometry and pavement locality. Before production, retain a restricted rollback checkpoint keyed by section ID only and rehearse restore. Snapshot drift aborts the migration; no CASCADE, data backfill or new access gates.
+
+### Highway registry: group the remaining route and control-section form fields
+
+- Use native fieldsets and the existing themed highway form card styling for Add/Edit. Keep required fields, hidden legacy metadata handling, GeoJSON and KM validation, payloads and save handlers unchanged.
+- Keep keyboard order and a single-column narrow layout; the synthetic browser test exercises both forms in both themes without submitting or connecting to a real database.
+- Roll back by reverting this UI commit; no schema or data change to roll back.
