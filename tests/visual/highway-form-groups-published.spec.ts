@@ -56,7 +56,13 @@ for (const theme of ['light','dark']) {
    unexpectedRpc.push(rpc);
    return request.abort();
   });
-  await page.goto(site+root+'highways',{waitUntil:'domcontentloaded'});
+  await page.goto(site+root,{waitUntil:'domcontentloaded'});
+  // Navigate through the real app shell instead of racing the Pages 404 restore.
+  const nav=page.locator('button[data-view="highways"]');
+  await expect(nav).toBeAttached();
+  await expect.poll(()=>nav.evaluate(button=>typeof button.onclick)).toBe('function');
+  if(!await nav.isVisible())await page.locator('#mobile-menu').click();
+  await nav.click();
   await expect(page).toHaveURL(site+root+'highways');
   await expect(page.locator('html')).toHaveAttribute('data-ui-mode',theme);
   for (const entity of [
