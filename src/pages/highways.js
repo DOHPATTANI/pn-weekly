@@ -706,10 +706,8 @@ export const createHighwayPage = getBindings => ctx => {
     <table class="tbl operational-table hw-table" data-table-owner="highways-routes">
      <thead>
       <tr>
-       <th>เจ้าของโครงข่าย</th>
        <th>รหัสสายทาง</th>
        <th>ชื่อสายทางทางการ</th>
-       <th>ประเภททางหลวง</th>
        <th class="num">จำนวนตอนควบคุม</th>
        <th>สถานะ</th>
        <th>จัดการ</th>
@@ -717,10 +715,8 @@ export const createHighwayPage = getBindings => ctx => {
      </thead>
      <tbody>
       ${pagedRoutes.map(rt => `<tr class="${rt.isActive ? '' : 'is-inactive'}">
-       <td><span class="pill">${hwEsc(rt.networkOwnerCode)}</span></td>
        <td>${browseSwatch(browseRouteColors?.get(String(rt.id))?.color)}<strong>${hwEsc(rt.routeCode)}</strong>${rt.sourceSystem === 'synthetic_phase1_sample' ? '<div class="sub"><span class="hw-sample-tag">ตัวอย่าง</span></div>' : ''}</td>
        <td>${hwEsc(rt.officialName)}</td>
-       <td>${hwEsc(rt.highwayClass || 'ทางหลวงแผ่นดิน')}</td>
        <td class="num tabular-nums">${rt.sectionCount}</td>
        <td><span class="pill ${rt.isActive ? '' : 'danger'}">${rt.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>
        <td>
@@ -730,7 +726,7 @@ export const createHighwayPage = getBindings => ctx => {
          <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="route:${hwEsc(rt.id)}">ดูประวัติ</button>
         </div>
        </td>
-      </tr>`).join('') || '<tr><td colspan="7" class="empty">ไม่พบสายทางตามเงื่อนไข</td></tr>'}
+      </tr>`).join('') || '<tr><td colspan="5" class="empty">ไม่พบสายทางตามเงื่อนไข</td></tr>'}
      </tbody>
     </table>
    </div>
@@ -1356,21 +1352,17 @@ export const createHighwayPage = getBindings => ctx => {
       <table class="tbl operational-table hw-table" data-table-owner="highways-bundle-routes">
        <thead>
         <tr>
-         <th>เจ้าของโครงข่าย</th>
          <th>รหัสสายทาง</th>
          <th>ชื่อสายทางทางการ</th>
-         <th>ประเภท</th>
          <th>แหล่งที่มา</th>
         </tr>
        </thead>
        <tbody>
         ${mRoutes.slice(0, 60).map(r => `<tr>
-         <td><span class="pill">${hwEsc(r.network_owner_code || 'DOH')}</span></td>
          <td><strong>${hwEsc(r.route_code)}</strong></td>
          <td>${hwEsc(r.official_name)}</td>
-         <td>${hwEsc(r.highway_class || 'ทางหลวงแผ่นดิน')}</td>
          <td class="sub">${hwEsc(r.source_system || 'doh_roadnet')}</td>
-        </tr>`).join('') || '<tr><td colspan="5" class="empty">ไม่พบสายทาง</td></tr>'}
+        </tr>`).join('') || '<tr><td colspan="3" class="empty">ไม่พบสายทาง</td></tr>'}
        </tbody>
       </table>
      </div>
