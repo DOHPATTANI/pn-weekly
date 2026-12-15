@@ -14,7 +14,7 @@ test('ROW CSV rejected by overlap constraint keeps reviewed range and requires f
   const rpc=url.pathname.split('/').at(-1);
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[route],sections:[section],audit:[]}});
-  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{segments:[]}});
+  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{kind:req.request().postDataJSON().requested_kind,section_id:null,segments:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batches:[],rows:[]}});
   if(rpc==='pn2_highway_stage_import'){
    const payload=req.request().postDataJSON().payload;

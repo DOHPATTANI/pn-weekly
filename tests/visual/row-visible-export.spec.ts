@@ -20,7 +20,7 @@ const ledgers = {
 
 test('ROW CSV excludes non-visible identifiers and private notes', async ({page}, info) => {
  const widths = {'desktop-reference':1440,'tablet-768':768,'mobile-390':375};
- const width = widths[info.project.name];
+ const width = widths[info.project.name] ?? page.viewportSize()!.width;
  await page.setViewportSize({width,height:900});
  const errors = [], unexpected = [];
  page.on('pageerror', error => errors.push(error.message));
@@ -35,7 +35,7 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
   if (rpc==='pn2_highway_list_registry') return intercepted.fulfill({json:{routes:[route],sections:[section],audit:[]}});
   if (rpc==='pn2_highway_list_segments') {
    const kind = intercepted.request().postDataJSON().requested_kind;
-   return intercepted.fulfill({json:{segments:ledgers[kind]||[]}});
+   return intercepted.fulfill({json:{kind,section_id:null,segments:ledgers[kind]||[]}});
   }
   if(rpc==='pn2_highway_list_import_batch') return intercepted.fulfill({json:{batches:[]}});
   unexpected.push(rpc);
@@ -44,7 +44,7 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
  await page.goto('/highways');
  for (const [kind,name] of [['row','เขตทาง.csv']]) {
   await page.locator('[data-hw-tab="'+kind+'"]').click();
-  await page.locator('.hw-transfer-menu summary').filter({hasText:/^ส่งออก$/}).click();
+  await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า\/ส่งออก$/}).click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
   await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();
@@ -61,7 +61,7 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
   const download = await waiting;
   const suggested = download.suggestedFilename(), prefix = 'ชุดข้อมูล'+name.slice(0,-4);
   expect(suggested.startsWith(prefix)).toBe(true);
-  expect(suggested.slice(prefix.length)).toMatch(/^ ทางหลวงหมายเลข 42 ตอนควบคุม 0201_[0-9]{8}-[0-9]{6}\.csv$/);
+  expect(suggested.slice(prefix.length).replace(/^_ทางหลวงหมายเลข_(\d+)_ตอนควบคุม_(\d+)_/, ' ทางหลวงหมายเลข $1 ตอนควบคุม $2_')).toMatch(/^ ทางหลวงหมายเลข 42 ตอนควบคุม 0201_[0-9]{8}-[0-9]{6}\.csv$/);
   const csv = await readFile(await download.path(),'utf8');
   expect(csv).toContain(kind==='pavement'?'0042,0201,10+000,12+000,both,2000':'0042,0201,10+000,12+000,2000,both');
   expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);

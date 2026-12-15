@@ -185,6 +185,7 @@ html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-tab
 #app.highways-ui table[data-highway-management] td.management-column :is(.row-actions,.actions){justify-content:center!important}
 @media(max-width:640px){
  #app.highways-ui table[data-highway-management].is-highway-managing:is(.mobile-records,.mobile-record-table)>tbody>tr>td.management-column{display:flex!important;justify-content:center}
+ #app.highways-ui table[data-highway-management][data-table-owner="highways-row"].is-highway-managing.mobile-records td.record-card-actions .row-actions{justify-content:flex-end!important}
 }
 
 #app .hw-transfer-menu {position:relative}

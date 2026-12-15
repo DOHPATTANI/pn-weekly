@@ -11,7 +11,7 @@ const row={id:'qa-row',section_id:section.id,km_start_m:10000,km_end_m:11000,sid
  row_width_left_m:20,row_width_right_m:20,legal_reference:'QA fixture',is_active:true};
 
 for(const mode of ['light','dark'])test('ROW cards share the record actions and hide the estimate badge in '+mode,async({page},info)=>{
- const mobile=info.project.name==='mobile-390';
+ const mobile=info.project.name==='mobile-390'||(page.viewportSize()?.width??1440)<640;
  await page.setViewportSize({width:mobile?360:info.project.name==='tablet-768'?768:1440,height:900});
  const unexpected:string[]=[];
  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode})),mode);
@@ -23,7 +23,7 @@ for(const mode of ['light','dark'])test('ROW cards share the record actions and 
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[road],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
-  if(rpc==='pn2_highway_list_segments'&&req.request().postDataJSON().requested_kind==='row')return req.fulfill({json:{segments:[row]}});
+  if(rpc==='pn2_highway_list_segments'&&req.request().postDataJSON().requested_kind==='row')return req.fulfill({json:{kind:'row',section_id:null,segments:[row]}});
   if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{segments:[]}});
   unexpected.push(rpc);return req.abort();
  });
@@ -36,7 +36,12 @@ for(const mode of ['light','dark'])test('ROW cards share the record actions and 
  const actions=record.locator('.row-actions');
  const buttons=actions.locator('[data-pn-icon-action]');
  await expect(buttons).toHaveCount(4);
+ const manage=page.locator('.hw-table-management-toolbar [data-highway-table-manage]');
+ await expect(manage).toHaveAttribute('aria-pressed','false');
+ await manage.click();
+ await expect(manage).toHaveAttribute('aria-pressed','true');
  const detail=actions.locator('[data-row-details]');
+ await expect(detail).toBeVisible();
  await expect(detail).toHaveCSS('background-image',/linear-gradient/);
  await expect(detail).toHaveCSS('background-color',mode==='dark'?'rgb(32, 60, 100)':'rgb(222, 236, 255)');
  await expect(detail.locator('svg.pn-action-glyph')).toHaveAttribute('aria-hidden','true');

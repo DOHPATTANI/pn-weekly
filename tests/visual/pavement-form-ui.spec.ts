@@ -102,7 +102,7 @@ test('right-of-way edit groups fields, preserves kilometre values and previews w
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[road],sections:[control],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
-  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{segments:req.request().postDataJSON().requested_kind==='row'?[row]:[]}});
+  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{kind:req.request().postDataJSON().requested_kind,section_id:null,segments:req.request().postDataJSON().requested_kind==='row'?[row]:[]}});
   if(rpc?.startsWith('pn2_highway_'))writes.push(rpc);
   return req.abort();
  });
