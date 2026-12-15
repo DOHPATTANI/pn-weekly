@@ -362,6 +362,25 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   --pn-mobile-control-fill:color-mix(in srgb,var(--primary) var(--pn-mobile-control-hover-share,18%),var(--bg-elevated));
  }
 
+ /* Match the weekly number frame to Manage without shrinking the native select target. */
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density{
+  --pn-mobile-control-paint-block:30px;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>label:has(>select[data-table-size="weekly"]){
+  display:inline-grid!important;grid-template-columns:auto auto auto;isolation:isolate;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>label:has(>select[data-table-size="weekly"])::before{
+  content:"";grid-area:1/2;box-sizing:border-box;block-size:var(--pn-mobile-control-paint-block);
+  border:1px solid var(--border-control,var(--border));border-radius:12px;
+  background:var(--bg-elevated);pointer-events:none;z-index:-1;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>label>select[data-table-size="weekly"]{
+  grid-area:1/2;background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-panel>.table-density>label:has(>select[data-table-size="weekly"]:focus-visible)::before{
+  outline:2px solid var(--primary-focus-ring,var(--primary));outline-offset:2px;
+ }
+
  /* Highway commands share the compact mobile faces without hiding any action. */
  html body.highways-shell #app.highways-ui[data-screen="highways"] .ref-top-action-strip{gap:6px;}
  html body.highways-shell #app.highways-ui[data-screen="highways"] .ref-top-action-strip>button[data-hw-action]{
