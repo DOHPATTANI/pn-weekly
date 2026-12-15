@@ -1,0 +1,33 @@
+name: 'PN316 ROW registry identity and CSV preview proof'
+on:
+  push:
+    branches: [test/pn316-row-registry-identity]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      PN_ROW_DETAIL_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: node tools.mjs source && node tools.mjs verify-source && node tools.mjs verify-schema && node tools.mjs build && git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code
+      - name: Verify exact ROW geometry, identity, width, legal reference and reads
+        run: node --test tests/highway-rules.test.mjs tests/roadnet-row-runtime-host.test.mjs tests/highway-visible-export.test.mjs
+      - name: Verify synthetic current-name rename, eager/deferred, CSV review, and visible export
+        run: npx --no-install playwright test -c playwright.row-registry-identity-proof.config.ts tests/visual/row-registry-identity-proof.spec.ts tests/visual/row-csv-overlap-review.spec.ts tests/visual/row-visible-export.spec.ts --retries=0 --reporter=html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pn316-row-${{ matrix.engine }}
+          path: playwright-report/
