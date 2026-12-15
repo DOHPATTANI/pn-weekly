@@ -7287,14 +7287,14 @@ html[data-ui-motion="off"] *, html[data-ui-motion="off"] *::before, html[data-ui
   background: var(--bg-elevated);
  }
  #app.highways-ui[data-screen="highways"] .hw-route-group .sub { margin-inline-start: 6px; }
- #app.highways-ui[data-screen="highways"] .hw-table tr[data-hw-pavement-swatch] > td:first-child {
+ #app.highways-ui [data-pavement-table] tr:is([data-hw-pavement-swatch],[data-pavement-accent]) > td:first-child {
   box-shadow: inset 4px 0 var(--hw-route-color);
  }
  @media (max-width: 640px) {
-  #app.highways-ui[data-screen="highways"] .hw-table.mobile-records tr[data-hw-pavement-swatch] {
+  #app.highways-ui [data-pavement-table].mobile-records tr:is([data-hw-pavement-swatch],[data-pavement-accent]) {
    border-inline-start: 4px solid var(--hw-route-color);
   }
-  #app.highways-ui[data-screen="highways"] .hw-table.mobile-records tr[data-hw-pavement-swatch] > td:first-child { box-shadow: none; }
+  #app.highways-ui [data-pavement-table].mobile-records tr:is([data-hw-pavement-swatch],[data-pavement-accent]) > td:first-child { box-shadow: none; }
  }
 
  #app.highways-ui[data-screen="highways"] .hw-route-swatch:not([hidden]) {
@@ -8274,32 +8274,32 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 }
 
 /* Pavement summary shares one semantic row and one detail action on every screen. */
-#app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-heading{white-space:normal}
-#app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
-#app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions>.btn:not(.pn-icon-action){min-height:34px;min-width:36px;padding:4px 8px;font-size:.8rem;line-height:1.25;white-space:nowrap}
+#app.highways-ui [data-pavement-table] .hw-pav-heading{white-space:normal}
+#app.highways-ui [data-pavement-table] .hw-pav-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+#app.highways-ui [data-pavement-table] .hw-pav-actions>.btn:not(.pn-icon-action){min-height:34px;min-width:36px;padding:4px 8px;font-size:.8rem;line-height:1.25;white-space:nowrap}
 @media(max-width:640px){
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr[data-hw-select-pavement]{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr[data-hw-select-pavement] > :where(td){display:block;padding:0;min-width:0;width:100%;white-space:normal;line-height:1.4}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > :is(.hw-pav-route,.hw-pav-chain,.hw-pav-surface,.hw-pav-location,.hw-pav-commands){grid-column:1/-1}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-route{grid-row:1}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-route > .mobile-cell-value{gap:3px}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-route strong{font-size:1rem}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-chain{grid-row:2;padding:7px 9px;background:var(--bg-elevated);border-radius:8px}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-chain .mobile-cell-value{display:flex;align-items:baseline;gap:3px 9px;flex-wrap:wrap}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-chain strong{font-size:1rem;font-variant-numeric:tabular-nums}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-surface,
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-location{display:grid;grid-template-columns:minmax(0,5em) minmax(0,1fr);gap:6px;align-items:baseline;padding:6px 0;border-top:1px solid var(--border)}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-surface{grid-row:3}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-location{grid-row:4}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-surface::before{content:"ผิวทาง / ช่อง"}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-commands.management-column{display:block!important;grid-row:5;padding-top:8px;border-top:1px solid var(--border)}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-commands::before{display:none}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > :is(.hw-pav-chain,.hw-pav-surface,.hw-pav-location)::before{display:block;font-size:.75rem;font-weight:650;color:var(--text-secondary)}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-chain::before{margin-bottom:3px}
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"].mobile-records > tbody > tr > :is(.hw-pav-surface,.hw-pav-location) > .mobile-cell-value{overflow-wrap:anywhere}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr:has(>.hw-pav-route){grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr:has(>.hw-pav-route) > :where(td){display:block;padding:0;min-width:0;width:100%;white-space:normal;line-height:1.4}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > :is(.hw-pav-route,.hw-pav-chain,.hw-pav-surface,.hw-pav-location,.hw-pav-commands){grid-column:1/-1}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-route{grid-row:1}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-route > .mobile-cell-value{gap:3px}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-route strong{font-size:1rem}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-chain{grid-row:2;padding:7px 9px;background:var(--bg-elevated);border-radius:8px}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-chain .mobile-cell-value{display:flex;align-items:baseline;gap:3px 9px;flex-wrap:wrap}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-chain strong{font-size:1rem;font-variant-numeric:tabular-nums}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-surface,
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-location{display:grid;grid-template-columns:minmax(0,5em) minmax(0,1fr);gap:6px;align-items:baseline;padding:6px 0;border-top:1px solid var(--border)}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-surface{grid-row:3}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-location{grid-row:4}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-surface::before{content:"ผิวทาง / ช่อง"}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-commands.management-column{display:block!important;grid-row:5;padding-top:8px;border-top:1px solid var(--border)}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-commands::before{display:none}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > :is(.hw-pav-chain,.hw-pav-surface,.hw-pav-location)::before{display:block;font-size:.75rem;font-weight:650;color:var(--text-secondary)}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-chain::before{margin-bottom:3px}
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > :is(.hw-pav-surface,.hw-pav-location) > .mobile-cell-value{overflow-wrap:anywhere}
 }
 @media(max-width:640px),(pointer:coarse){
- #app.highways-ui[data-screen="highways"] [data-table-owner="highways-pavement"] .hw-pav-actions>.btn:not(.pn-icon-action){min-height:44px;min-width:44px}
+ #app.highways-ui [data-pavement-table] .hw-pav-actions>.btn:not(.pn-icon-action){min-height:44px;min-width:44px}
 }
 
 /* Keep the weekly data and stage filters intact; streamline desktop presentation only. */
