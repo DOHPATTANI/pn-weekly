@@ -1,0 +1,20 @@
+name: PN295 published pavement read-only comparison
+on:
+  push:
+    branches: [test/pn295-published-readonly]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: node pavement-published-readonly.mjs
+        env:
+          PN_PAVEMENT_EXPECTED: baseline
