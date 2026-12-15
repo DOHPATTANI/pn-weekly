@@ -291,3 +291,47 @@ test('retired or ambiguous catalog labels never seed associations for new or ID-
  assert.equal(initialized.workCodes.find(c=>c.id===initialized.contractRegistry[0].workCodeId).name,'0001');
  assert.equal(initialized.budgetAccounts.find(c=>c.id===initialized.contractRegistry[0].budgetAccountId).name,'งบใหม่จริง');
 });
+
+test('projects-only hydration initializes type/code only for a newly created work master',()=>{
+ const p={id:'P',contract:'QA-PROJ/2569',title:'งาน legacy',year:2569,start:'2026-01-01',end:'2026-04-01',duration:90,workCode:'0042',workTypeId:'T1'};
+ const seed={version:1,settings:{},years:[2569],reports:[],projects:[p],
+  workTypes:[{id:'T1',name:'เดิม'},{id:'T2',name:'ปัจจุบัน'}],workCodes:[{id:'W1',name:'0042'},{id:'W2',name:'0077'}]};
+ const initial=app.normalizeState(structuredClone(seed));
+ const created=initial.workNames.find(x=>x.id===initial.projects[0].workNameId);
+ assert.equal(created.id,initial.contractRegistry[0].workNameId);
+ assert.deepEqual([created.typeId,created.codeIds],['T1',['W1']]);
+ created.typeId='T2';created.codeIds=['W2'];
+ app.normalizeState(initial);
+ assert.deepEqual([created.typeId,created.codeIds],['T2',['W2']]);
+ const stored={id:'J-current',name:'ชื่อกลางใหม่',typeId:'T2',codeIds:['W2']};
+ const existing=app.normalizeState({...structuredClone(seed),projects:[{...p,workNameId:stored.id}],workNames:[structuredClone(stored)]});
+ assert.equal(existing.contractRegistry[0].workNameId,stored.id);
+ assert.deepEqual([existing.workNames[0].typeId,existing.workNames[0].codeIds],['T2',['W2']]);
+});
+
+test('explicit duplicate CSV overwrites use reviewed initial links and apply in file order',()=>{
+ const s=registryFixture(1),r=s.contractRegistry[0];
+ Object.assign(r,{workCode:'0042',workCodeId:'W1',budgetAccount:'งบเดิม',budgetAccountId:'B1'});
+ s.workCodes=[{id:'W1',name:'รหัสกลางเปลี่ยนชื่อแล้ว'},{id:'W2',name:'0077'}];
+ s.budgetAccounts=[{id:'B1',name:'งบกลางเปลี่ยนชื่อแล้ว'},{id:'B2',name:'งบใหม่'}];
+ const row={contract:r.contract,title:r.title,start:r.start,end:r.end,duration:90,workCode:'0077',budgetAccount:'งบใหม่'};
+ const check=(rows)=>app.previewRegistryImport(s,app.parseRegistryCSV(app.registryCSV(rows)),r.year,r.funding);
+ const apply=(state,scanned)=>app.applyRegistryImport(state,scanned,{0:'overwrite',1:'overwrite'});
+ const repeated=check([row,row]);assert.deepEqual(repeated.map(x=>x.errors),[[],[]]);
+ assert.deepEqual(repeated.map(x=>x.fileDuplicate),[false,true]);
+ assert.deepEqual(repeated.map(x=>x.catalogLinks),[{workCodeId:'W2',budgetAccountId:'B2'},{workCodeId:'W2',budgetAccountId:'B2'}]);
+ const final=(reviews)=>apply(s,reviews).state.contractRegistry[0];
+ const linkValues=x=>[x.workCode,x.workCodeId,x.budgetAccount,x.budgetAccountId];
+ assert.deepEqual(linkValues(final(repeated)),['0077','W2','งบใหม่','B2']);
+ const reverted=check([row,{...row,workCode:'0042',budgetAccount:'งบเดิม'}]);
+ assert.deepEqual(reverted[1].catalogLinks,{});
+ assert.deepEqual(linkValues(final(reverted)),['0042','W1','งบเดิม','B1']);
+ const omitted=check([row,{...row,workCode:'',budgetAccount:''}]);
+ assert.deepEqual(linkValues(final(omitted)),['0077','W2','งบใหม่','B2']);
+ for(const replacements of [[],[{id:'W-replaced',name:'0077'}]]){
+  const latest=structuredClone(s);
+  latest.workCodes=latest.workCodes.filter(x=>x.id!=='W2').concat(replacements);
+  assert.throws(()=>apply(latest,repeated),/ข้อมูลกลางเปลี่ยน|กรุณาตรวจสอบก่อนนำเข้า/);
+  assert.deepEqual(linkValues(latest.contractRegistry[0]),['0042','W1','งบเดิม','B1']);
+ }
+});
