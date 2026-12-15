@@ -59,6 +59,18 @@ test('an out-of-order section response cannot replace the selected diagram',asyn
 });
 
 
+test('contract and catalog route lookups do not read pavement until the registry needs it',async()=>{
+ const {c,host,log}=fixture();
+ for(const view of ['projects','catalog']){
+  host.view=view;
+  await c.loadHighwayRegistry({force:true,silent:true});
+ }
+ assert.deepEqual(log,[]);
+ host.view='highways';
+ await c.loadHighwayRegistry({force:true,silent:true});
+ assert.deepEqual(log,['summary']);
+});
+
 test('direct Asset History asks only for the selected section and derives the same distance',async()=>{
  const {c,host,log}=fixture();
  host.view='assetHistory';

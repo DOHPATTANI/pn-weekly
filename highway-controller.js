@@ -839,8 +839,8 @@ function readPavementDistance(scope){
  return receipt.promise;
 }
 function readInitialPavement(scope){
- if(host.view==='assetHistory')return true;
- if(host.view==='highways'&&highwayState.tab==='pavement')return readFullPavement(scope,true);
+ if(host.view!=='highways')return true;
+ if(highwayState.tab==='pavement')return readFullPavement(scope,true);
  return readPavementDistance(scope);
 }
 async function loadAssetPavementSection(sectionId){
