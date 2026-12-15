@@ -598,6 +598,13 @@ test('weekly phone colors and painted controls match the reviewed design', async
   expect(primary!.width).toBeGreaterThan(tools!.width);
   expect(Math.abs(tools!.width-secondary!.width)).toBeLessThanOrEqual(2);
   expect(Math.min(tools!.height,primary!.height,secondary!.height)).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({width:320,height:820});
+  const equalHeights=async()=>Math.abs((await more.boundingBox())!.height-(await update.boundingBox())!.height);
+  await expect.poll(equalHeights).toBeLessThanOrEqual(1);
+  await update.click();
+  await expect(update).toHaveText('ยกเลิกอัปเดตข้อมูล');
+  await expect.poll(equalHeights).toBeLessThanOrEqual(1);
+  await update.click();
  }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });

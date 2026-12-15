@@ -9574,7 +9574,10 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .operational-doc
 @media screen and (max-width:700px){
  html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock > :is([data-action="new-report"],[data-action="lock"]){grid-column:1/-1}
  html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock > .weekly-batch-tools:not([hidden]){
-  grid-column:auto;display:flex;min-width:0;
+  grid-column:auto;display:flex;min-width:0;align-items:stretch!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock>.operational-more:not([open])>summary.btn{
+  block-size:100%!important;inline-size:100%;justify-content:center;
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock #save-weekly-drafts{flex:1;flex-wrap:nowrap;min-width:0}
 }
