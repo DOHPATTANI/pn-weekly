@@ -8275,6 +8275,22 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 
 /* Pavement summary shares one semantic row and one detail action on every screen. */
 #app.highways-ui [data-pavement-table] .hw-pav-heading{white-space:normal}
+
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing){width:100%;min-width:0;table-layout:fixed}
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing) :is(td,th){white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th{width:20%!important}
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th:nth-child(3){width:40%!important}
+#app.highways-ui .hw-pav-lanes{margin-block:7px;min-width:0}
+#app.highways-ui .hw-pav-lane-side{display:block;font-size:.78rem;font-weight:700;margin-bottom:3px}
+#app.highways-ui .hw-pav-lanes ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0;margin:0;list-style:none}
+#app.highways-ui .hw-pav-lane-chip{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:3px .4em;padding:4px 5px;
+ border:1px solid var(--border);border-radius:6px;background:var(--bg-elevated);color:var(--text-primary);font-size:.76rem;line-height:1.3}
+#app.highways-ui .hw-pav-lane-chip span{color:var(--text-secondary)}
+@media(max-width:640px){
+ #app.highways-ui .ah-subtable-wrap [data-pavement-table].mobile-records > tbody > tr > .hw-pav-surface{display:block}
+ #app.highways-ui .ah-subtable-wrap [data-pavement-table].mobile-records > tbody > tr > .hw-pav-surface::before{margin-bottom:5px}
+}
+
 #app.highways-ui [data-pavement-table] .hw-pav-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
 #app.highways-ui [data-pavement-table] .hw-pav-actions>.btn:not(.pn-icon-action){min-height:34px;min-width:36px;padding:4px 8px;font-size:.8rem;line-height:1.25;white-space:nowrap}
 @media(max-width:640px){

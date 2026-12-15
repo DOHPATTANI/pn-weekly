@@ -121,7 +121,8 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(ledgerRows.nth(1)).toContainText('ทางขนาน · ทางเชื่อมทดสอบ');
  await expect(ledgerRows.nth(1)).toContainText('ซ้าย 5 ม.');
  await expect(ledgerRows.nth(1).locator('.hw-surface-pill')).toHaveText('Conc.');
- await expect(ledgerRows.nth(1)).toContainText('L1:Conc.');
+ await expect(ledgerRows.nth(1).getByRole('list',{name:'ซ้ายทาง'}).getByRole('listitem')).toHaveText(['L1Conc.']);
+ await expect(ledgerRows.nth(1).getByRole('list',{name:'ขวาทาง'})).toHaveCount(0);
  await expect(ledgerRows.nth(2)).toContainText('11+500 – 12+000');
  await expect(details).not.toContainText('ARCHIVED-ROW');
  await expect(details.getByText('NOT-THIS-SECTION', {exact:true})).toHaveCount(0);

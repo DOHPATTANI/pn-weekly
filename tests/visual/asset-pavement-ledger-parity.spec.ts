@@ -10,9 +10,13 @@ const pavement=[
  {id:'qa-b',km_start_m:77300,km_end_m:77811,lanes_left:4,lanes_right:4,tambon_name:'โคกโพธิ์',amphoe_name:'โคกโพธิ์',median_type:'เกาะกลางแบบดินถมยกขึ้น',median_width_m:1.4,
   lane_details:['L1','L2','L3','R1','R2','R3'].map(lane=>({lane,surface_type:lane==='L1'?'Conc':'AC.'}))},
  {id:'qa-c',km_start_m:77811,km_end_m:78700,lanes_left:4,lanes_right:4,tambon_name:'มะกรูด',amphoe_name:'โคกโพธิ์'},
+ {id:'qa-left',km_start_m:78700,km_end_m:79000,lanes_left:1,lanes_right:0,side:'left',road_type:'ทางขนาน',lane_details:[{lane:'L1',surface_type:'AC.'}]},
+ {id:'qa-right',km_start_m:79000,km_end_m:79300,lanes_left:0,lanes_right:1,side:'right',road_type:'ทางขนาน',lane_details:[{lane:'R1',surface_type:'AC.'}]},
 ].map(record=>({section_id:section.id,is_active:true,survey_year:2569,side:'both',road_type:'ทางหลัก',province_name:'ปัตตานี',surface_type:'AC.',width_m:null,...record}));
 test.use({serviceWorkers:'block'});
-test('virtual diagram and pavement detail table use canonical locality and per-lane surfaces',async({page})=>{
+test('virtual diagram and pavement detail table use canonical locality and per-lane surfaces',async({page},info)=>{
+ if(process.env.PN_ASSET_TEST_WIDTH)await page.setViewportSize({width:Number(process.env.PN_ASSET_TEST_WIDTH),height:900});
+ await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({mode})),process.env.PN_ASSET_TEST_THEME==='dark'?'dark':'light');
  const unexpected:string[]=[];
  await page.route('**/*',r=>{
   const u=new URL(r.request().url());
@@ -35,22 +39,33 @@ test('virtual diagram and pavement detail table use canonical locality and per-l
  await expect(diagram.getByText('สูงสุด 4 ช่อง',{exact:true})).toHaveCount(2);
  await expect(diagram.locator('title').filter({hasText:/ต\.โคกโพธิ์.*อ\.โคกโพธิ์.*จ\.ปัตตานี/})).toHaveCount(1);
  await expect(diagram.locator('title').filter({hasText:/^ต\.มะกรูด.*อ\.โคกโพธิ์.*จ\.ปัตตานี.*78\+700/})).toHaveCount(1);
- await expect(diagram.locator('title').filter({hasText:/77\+300.*77\+811.*L4:ไม่ระบุ.*R4:ไม่ระบุ/})).toHaveCount(1);
+ await expect(diagram.locator('title').filter({hasText:/77\+300.*77\+811.*ซ้ายทาง:.*L4 ไม่ระบุ.*ขวาทาง:.*R4 ไม่ระบุ/})).toHaveCount(1);
  await expect(diagram.locator('rect[fill="url(#concSlabPat)"]')).toHaveCount(1);
  await page.locator('#toggle-ah-segments').click();
  const table=page.locator('#ah-pavement-table');
  const rows=table.locator('tbody tr');
- await expect(rows).toHaveCount(3);
+ await expect(rows).toHaveCount(5);
  const row=rows.filter({hasText:'77+300 – 77+811'});
  await expect(row.locator('.hw-pav-route')).toContainText('ทล. 0042 · 0201');
  await expect(row.locator('.hw-pav-chain')).toContainText('ระยะทาง 0.511 กม.');
  const surface=row.locator('.hw-pav-surface');
  await expect(surface).toContainText('8 ช่อง · ซ้าย 4 / ขวา 4');
  await expect(surface).toContainText('เกาะกลางแบบดินถมยกขึ้น · 1.4 ม.');
- await expect(surface).toContainText('L1:Conc L2:AC. L3:AC. / R1:AC. R2:AC. R3:AC.');
- await expect(surface).not.toContainText(/L4:|R4:/);
+ const left=surface.getByRole('list',{name:'ซ้ายทาง'}),right=surface.getByRole('list',{name:'ขวาทาง'});
+ await expect(left.getByRole('listitem')).toHaveText(['L1Conc','L2AC.','L3AC.']);
+ await expect(right.getByRole('listitem')).toHaveText(['R1AC.','R2AC.','R3AC.']);
+ expect(await surface.getByRole('listitem',{name:/ช่อง 4/}).count()).toBe(0);
+ await expect(rows.first().locator('.hw-pav-lane-chip')).toHaveText(['L1AC.','R1AC.']);
+ await expect(rows.nth(2).locator('.hw-pav-lane-chip')).toHaveCount(0);
+ for(const [fixture,heading,other,lane] of [['qa-left','ซ้ายทาง','ขวาทาง','L1'],['qa-right','ขวาทาง','ซ้ายทาง','R1']]){
+  const one=rows.and(page.locator('[data-asset-pavement-segment="'+fixture+'"]'));
+  await expect(one.getByRole('list',{name:heading}).getByRole('listitem')).toHaveText([lane+'AC.']);
+  await expect(one.getByRole('list',{name:other})).toHaveCount(0);
+ }
  await expect(row.locator('.hw-pav-location')).toHaveText('ต.โคกโพธิ์ · อ.โคกโพธิ์ · จ.ปัตตานี');
  await expect(table.getByRole('button',{name:/ดูรายละเอียด/})).toHaveCount(0);
  await expect(table.locator('[data-row-details]')).toHaveCount(0);
+ expect(await table.evaluate(el=>({frame:el.scrollWidth<=el.clientWidth+1,page:document.documentElement.scrollWidth<=innerWidth+1}))).toEqual({frame:true,page:true});
+ await info.attach('pavement-grouped-lanes',{body:await table.screenshot(),contentType:'image/png'});
  expect(unexpected).toEqual([]);
 });
