@@ -1,0 +1,25 @@
+name: PN306 exact Pages shared pavement table (read only)
+on:
+  push:
+    branches: [test/pn306-published-readonly]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: node pavement-shared-published-readonly.mjs
+        env:
+          PN306_ENGINE: ${{ matrix.engine }}
+          PN306_PINS: '{"app.js":"7df051396fa687f22f1e5b60d436e4aafa7dcf50","asset-history-page.js":"d3d99a9d29e33f4ceced8ac120640fc5d8c280ea","highway-controller.js":"d5f1eee68021802e81b7c2cb8947088bd2d46d99","highway-page.js":"22484ae2a95315f7a0c0635180265da09e9fe1dc","roadnet.js":"97d1dadad8299edadb29c3b41bf0c7ed823acae4","styles.css":"aac8a3e60d0034f89b26b1ce7b8d4b4b50b7cf75"}'
