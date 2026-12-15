@@ -4455,21 +4455,38 @@ html body.highways-shell #mobile-dock-more:focus-visible {
 /* Mobile Quality / Asset History keep page size beside the rightmost Manage action. */
 @media screen and (max-width: 640px) {
  #app.highways-ui .table-density:has(> label > select:is([data-table-size="quality"], [data-table-size="assetHistory"])):has(> .selection-toolbar:not(.is-selecting)) {
-  padding-inline: var(--space-2) !important;
-  column-gap: var(--space-2) !important;
+  flex-wrap: nowrap !important;
+  padding-inline: var(--space-1) !important;
+  column-gap: var(--space-1) !important;
  }
  #app.highways-ui .table-density:has(> label > select:is([data-table-size="quality"], [data-table-size="assetHistory"])):has(> .selection-toolbar:not(.is-selecting)) > label {
   order: 3;
   grid-column: 2;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  gap: var(--space-1);
+ }
+ #app.highways-ui .table-density:has(> label > select:is([data-table-size="quality"], [data-table-size="assetHistory"])):has(> .selection-toolbar:not(.is-selecting)) > label > select[data-table-size] {
+  min-inline-size: 3rem;
+  padding-inline: var(--space-1) !important;
  }
  #app.highways-ui .table-density:has(> label > select:is([data-table-size="quality"], [data-table-size="assetHistory"])) > .selection-toolbar:not(.is-selecting) {
   order: 4;
   grid-column: 3;
+  flex: none;
   justify-self: end;
  }
  #app.highways-ui .table-density:has(> label > select:is([data-table-size="quality"], [data-table-size="assetHistory"])) > .selection-toolbar:not(.is-selecting) > [data-selection-mode] {
   min-block-size: 44px;
   min-inline-size: 44px;
+  white-space: nowrap;
+ }
+}
+@media screen and (max-width: 374px) {
+ #app.highways-ui .table-density:has(> label > select:is([data-table-size="quality"], [data-table-size="assetHistory"])) > .selection-toolbar:not(.is-selecting) > [data-selection-mode] {
+  padding-inline: var(--space-2) !important;
+  column-gap: var(--space-1);
  }
 }
 
