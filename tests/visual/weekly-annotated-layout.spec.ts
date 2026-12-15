@@ -599,10 +599,6 @@ test('weekly phone colors and painted controls match the reviewed design', async
   expect(Math.abs(tools!.width-secondary!.width)).toBeLessThanOrEqual(2);
   expect(Math.min(tools!.height,primary!.height,secondary!.height)).toBeGreaterThanOrEqual(44);
   await page.setViewportSize({width:320,height:820});
-  console.log('DENSITY DEBUG',JSON.stringify(await density.evaluate(node=>{
-   const sizes=(el:Element)=>{const r=el.getBoundingClientRect(),g=getComputedStyle(el);return [el.tagName,el.id,el.className,r.x,r.y,r.width,r.height,g.display,g.flexDirection,g.flexWrap,g.flex,g.gridColumn,g.gridRow,g.paddingInline,g.alignItems,g.minWidth,g.marginInlineStart,g.justifyContent];};
-   return [sizes(node),...Array.from(node.children,sizes),...Array.from(node.querySelectorAll('.weekly-control-tools,.selection-toolbar,[data-selection-mode],select[data-table-size]'),sizes)];
-  })));
   await expect.poll(async()=>{
    const [countBox,manageBox]=await Promise.all([picker.boundingBox(),manage.boundingBox()]);
    return Math.abs(countBox!.y+countBox!.height/2-manageBox!.y-manageBox!.height/2);
