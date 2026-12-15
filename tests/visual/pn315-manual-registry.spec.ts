@@ -34,7 +34,7 @@ test('contract Save preserves stable masters after rename and only relinks expli
   await edit.click();await expect(form).toBeVisible();
  };
  const submit=async(expected:number)=>{
-  await form.getByRole('button',{name:'บันทึกสัญญา',exact:true}).click();
+  await page.locator('#modal').getByRole('button',{name:'บันทึกสัญญา',exact:true}).click();
   const confirm=page.locator('[data-confirm-action-popup] [data-action-confirm-submit]');
   await expect(confirm).toBeVisible();
   expect(writes).toHaveLength(expected-1);
