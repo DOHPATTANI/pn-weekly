@@ -1,0 +1,20 @@
+name: Verify weekly single command on actual browser engines
+on:
+  push:
+    branches: [test/weekly-command-browser-proof]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: node tools.mjs verify-source
+      - run: npx --no-install playwright test --config playwright.weekly-command-proof.config.ts tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|phone weekly compact|comparable mobile controls' --workers=2
