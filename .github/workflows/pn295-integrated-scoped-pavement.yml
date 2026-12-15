@@ -1,0 +1,44 @@
+name: Integrated #295 pavement projections proof
+on:
+  push:
+    branches: [test/pn295-integrated-scoped-pavement]
+permissions:
+  contents: read
+jobs:
+  prove-scoped-pavement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      PN_ROW_DETAIL_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          test "$(git -c safe.directory="$PWD" rev-parse HEAD^)" = "379573517cf7a9f241fd4bfa1a1f7344282e9ce2"
+          git -c safe.directory="$PWD" diff --exit-code HEAD^ HEAD -- app.js roadnet.js highway-page.js highway-controller.js asset-history-page.js index.html src/ tests/ supabase/
+      - run: npm ci --prefer-offline
+      - run: |
+          node tools.mjs schema && node tools.mjs source && node tools.mjs verify-source && node tools.mjs verify-schema && node tools.mjs build
+          git -c safe.directory="$PWD" diff --exit-code
+          test "$(git -c safe.directory="$PWD" hash-object app.js)" = f6ef7fce1c79e5b82845287aeb3e08bdbcab61d6
+          test "$(git -c safe.directory="$PWD" hash-object supabase/schema.sql)" = de9e7ffc14901c73ab108ef8de20f0141bf8a31e
+          test "$(wc -l < app.js)" -lt 5000
+      - run: node --test tests/pavement-distance-rpc-proof.test.mjs tests/pavement-deferred-runtime-host.test.mjs tests/roadnet-row-runtime-host.test.mjs tests/asset-diagram-pavement.test.mjs tests/asset-history-current-sections.test.mjs tests/control-section-two-lane-distance.test.mjs tests/pavement-exchange.test.mjs tests/highway-account-registry-line.test.mjs tests/app-bundle-budget.test.mjs
+      - run: npx --no-install playwright test -c playwright.pn295-integrated.config.ts tests/visual/highway-row-deferred-full-host.spec.ts tests/visual/asset-pavement-diagram.spec.ts tests/visual/asset-pavement-ledger-parity.spec.ts tests/visual/pavement-form-v2.spec.ts tests/visual/highway-reference-pin.spec.ts --grep "actual app shell|Asset diagram reads|virtual diagram and pavement|section lane equivalent|one-sided pavement|account maps reuse registry centreline" --retries=0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pn295-scoped-pavement-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
