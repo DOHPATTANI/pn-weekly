@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { selectAssetDiagramPavement } from '../src/data-rules.js';
+import { selectAssetPavementTableRows } from '../src/pages/asset-history.js';
+import { selectPavementViewModel } from '../roadnet.js';
 
 const context = { matched: true, sectionId: 'SEC-0201', section: { kmStartM: 69759, kmEndM: 90000 } };
 const row = { section_id: 'SEC-0201', km_start_m: 69759, km_end_m: 77300, side: 'both', survey_year: 2569, surface_type: 'AC.', width_m: 11 };
@@ -56,4 +58,24 @@ test('projects current ledger locality and partial lane records without fabricat
  assert.deepEqual([a.leftLanes,a.rightLanes,a.lanes],[4,4,8]);
  assert.deepEqual([a.leftLaneSurfaces,a.rightLaneSurfaces],[['AC.','AC.','AC.',null],['AC.','AC.','AC.',null]]);
  assert.deepEqual([b.leftLaneSurfaces,b.rightLaneSurfaces],[['Conc.',null,null,null],[null,null,'AC.',null]]);
+});
+
+test('Asset pavement table keeps matching active ledger rows and exact ledger sort, independently of diagram grouping', () => {
+ const fixture = [
+  { ...row, id: 'main', road_type: 'ทางหลัก', road_form: 'ทางตรง', median_width_m: 0 },
+  { ...row, id: 'frontage', road_type: 'ทางขนาน', side: 'left', width_m: 5,
+   lanes_left: 1, lanes_right: 0, lane_details: [{ lane: 'L1', surface_type: 'Conc.' }] },
+  { ...row, id: 'prior', side: 'right', survey_year: 2568 },
+  { ...row, id: 'before-bounds', km_start_m: 69758 },
+  { ...row, id: 'archived', is_active: false },
+  { ...row, id: 'other', section_id: 'SEC-0202' },
+  { ...row, id: 'sample', isReadOnlySample: true }
+ ];
+ const pavementSegments = fixture.slice(0, -1);
+ const ledger = selectPavementViewModel({ pavementSegments, filters: { sectionId: context.sectionId } }).filteredSegments;
+ const history = selectAssetPavementTableRows(context, { pavementSegments: fixture }, selectPavementViewModel);
+ assert.deepEqual(history, ledger);
+ assert.deepEqual(history.map(r => r.id), ['before-bounds', 'frontage', 'main', 'prior']);
+ assert.deepEqual(project(fixture).map(r => r.startStr), ['69+759']);
+ assert.deepEqual(selectAssetPavementTableRows({ ...context, matched: false }, { pavementSegments }, selectPavementViewModel), []);
 });

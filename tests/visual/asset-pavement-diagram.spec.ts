@@ -19,7 +19,11 @@ const record = { section_id: section.id, survey_year: 2569, side: 'both', is_act
 const pavement = [
  { ...record, id: 'cur', km_start_m: 10000, km_end_m: 11000, surface_type: 'AC.', width_m: 11,
    lanes_left: 1, lanes_right: 3, lanes_total: 4, median_width_m: 0, median_type: 'ไม่มีเกาะกลาง',
-   road_type: 'ทางหลัก', tambon: 'ตำบลทดสอบ', amphoe: 'อำเภอทดสอบ', province: 'จังหวัดทดสอบ' },
+   road_type: 'ทางหลัก', tambon: 'ตำบลเหนือ', amphoe: 'อำเภอเมืองทดสอบ', province: 'จังหวัดสมมุติ' },
+ { ...record, id: 'same-km-parallel', survey_year: 2568, side: 'left', km_start_m: 10000, km_end_m: 11000,
+   road_type: 'ทางขนาน', road_form: 'ทางเชื่อมทดสอบ', lanes_left: 1, lanes_right: 0, width_m: 5,
+   surface_type: 'Conc.', lane_details: [{ lane: 'L1', surface_type: 'Conc.' }] },
+ { ...record, id: 'archived', is_active: false, km_start_m: 10000, km_end_m: 11000, surface_type: 'ARCHIVED-ROW' },
  { ...record, id: 'partial', km_start_m: 11500, km_end_m: 12000, surface_type: 'Conc.' },
  { ...record, id: 'old', section_id: 'other', km_start_m: 10000, km_end_m: 12000,
    lanes_left: 9, lanes_right: 9, surface_type: 'NOT-THIS-SECTION' },
@@ -99,13 +103,21 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(details).toHaveAttribute('tabindex','0');
  await expect(details.getByText('รวม 11 ม.', {exact:true})).toBeVisible();
  await expect(details.getByText('ไม่มีเกาะกลาง · 0 ม.', {exact:true})).toBeVisible();
- await expect(details.getByText('ตำบลทดสอบ / อำเภอทดสอบ / จังหวัดทดสอบ', {exact:true})).toBeVisible();
+ await expect(details.getByText('เหนือ / เมืองทดสอบ / สมมุติ', {exact:true})).toBeVisible();
  await expect(details.getByText('ไม่ระบุ (–/–)', {exact:true})).toBeVisible();
  await expect(details.getByText('Conc.', {exact:true})).toBeVisible();
  await expect(details.getByText(/OLD-ASSET/)).toHaveCount(0);
- await expect(details.locator('tbody tr')).toHaveCount(2);
+ const ledgerRows = details.locator('tbody tr');
+ await expect(ledgerRows).toHaveCount(3);
+ await expect(ledgerRows.nth(0)).toContainText('ทางหลัก');
+ await expect(ledgerRows.nth(1)).toContainText('10+000 – 11+000');
+ await expect(ledgerRows.nth(1)).toContainText('ทางขนาน · ทางเชื่อมทดสอบ');
+ await expect(ledgerRows.nth(1)).toContainText('ซ้าย 5 ม.');
+ await expect(ledgerRows.nth(1)).toContainText('Conc. · L1:Conc.');
+ await expect(ledgerRows.nth(2)).toContainText('11+500 – 12+000');
+ await expect(details).not.toContainText('ARCHIVED-ROW');
  await expect(details.getByText('NOT-THIS-SECTION', {exact:true})).toHaveCount(0);
- await expect(details.getByText('บัญชีผิวทาง', {exact:true})).toHaveCount(2);
+ await expect(details.getByText('บัญชีผิวทาง', {exact:true})).toHaveCount(3);
  await page.evaluate(()=>document.fonts.ready);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  await diagram.locator('h2').scrollIntoViewIfNeeded();
