@@ -1,0 +1,37 @@
+name: Verify published CSV type guard
+on:
+  push:
+    branches: [test/csv-303-published-preview]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      PN_CSV_PROOF_ENGINE: ${{ matrix.browser }}
+      PLAYWRIGHT_BASE_URL: https://dohpattani.github.io/pn-weekly/
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - name: Require exact deployed runtime
+        run: |
+          for i in $(seq 1 45); do
+            yes=1
+            for file in app.js roadnet.js highway-controller.js; do
+              curl -fsSL --max-time 15 "https://dohpattani.github.io/pn-weekly/$file?proof=303-$i" -o /tmp/pn303 && cmp -s "$file" /tmp/pn303 || yes=0
+            done
+            if [ "$yes" = 1 ]; then exit 0; fi
+            sleep 12
+          done
+          exit 1
+      - name: Preview only with synthetic data
+        run: npx --no-install playwright test -c playwright.csv-303-published.config.ts tests/visual/csv-303-published.spec.ts --retries=0
