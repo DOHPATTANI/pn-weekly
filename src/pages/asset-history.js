@@ -229,11 +229,11 @@ export const createAssetHistoryPage = getBindings => ctx => {
 
   let markingsSvg = '', mediansSvg = '', segHoverSvg = '';
   const laneFillAttr = sf => /^conc\.?$/i.test(sf || '') ? 'url(#concSlabPat)' : /^dst\.?$/i.test(sf || '') ? 'url(#dstChipPat)' : 'none';
-  const formatLaneList = (lanes,side) => (lanes || []).map((sf,i)=>side+(i+1)+':'+(sf ?? 'ไม่ระบุ')).join(' ');
+  const formatLaneList = (lanes,side) => lanes?.length ? (side==='L'?'ซ้ายทาง: ':'ขวาทาง: ')+lanes.map((sf,i)=>side+(i+1)+' '+(sf ?? 'ไม่ระบุ')).join(' · ') : '';
   segGeom.forEach((g, idx) => {
    const prev = segGeom[idx - 1], next = segGeom[idx + 1];
    const lDesc = formatLaneList(g.leftLaneSurfaces,'L'), rDesc = formatLaneList(g.rightLaneSurfaces,'R');
-   const segTip = `กม.${g.startStr} – ${g.endStr} (${Number(g.length || 0).toFixed(3)} กม.) | ${g.lanes} ช่อง [${lDesc} | ${rDesc}] | ${g.medianType} (${g.medianWidth} ม.) | ต.${g.tambon} อ.${g.amphoe}${g.note ? ' | ' + g.note : ''}`;
+   const segTip = `กม.${g.startStr} – ${g.endStr} (${Number(g.length || 0).toFixed(3)} กม.) | ${g.lanes} ช่อง [${[lDesc,rDesc].filter(Boolean).join(' | ')}] | ${g.medianType} (${g.medianWidth} ม.) | ต.${g.tambon} อ.${g.amphoe}${g.note ? ' | ' + g.note : ''}`;
    const yLeftInner = centerY - g.medH / 2, yRightInner = centerY + g.medH / 2;
 
    (g.leftLaneSurfaces || []).forEach((sf, li) => {
