@@ -1,0 +1,25 @@
+name: Table row detail placement proof
+on:
+  push:
+    branches: [test/pn-table-row-detail-placement]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      PN_ROW_DETAIL_ENGINE: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - run: node tools.mjs verify-source && node tools.mjs build
+      - run: npx --no-install playwright test -c playwright.row-detail-proof.config.ts tests/visual/pavement-csv-review.spec.ts tests/visual/asset-pavement-diagram.spec.ts tests/visual/asset-pavement-ledger-parity.spec.ts tests/visual/asset-management-icons.spec.ts tests/visual/standalone-table-management.spec.ts tests/visual/weekly-management-column.spec.ts tests/visual/contract-dossier-personnel-manage.spec.ts tests/visual/archive-detail-escape.spec.ts --retries=0
