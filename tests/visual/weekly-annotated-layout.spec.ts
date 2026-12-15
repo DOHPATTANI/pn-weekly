@@ -35,7 +35,7 @@ for (const mode of ['light', 'dark']) {
   const amendments: Array<{report_id:string;entries_patch:Record<string,{note:string}>}> = [];
   await page.route('**/*', async intercepted => {
    const url = new URL(intercepted.request().url());
-   if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return intercepted.continue();
+   if (url.origin === 'https://dohpattani.github.io' && url.pathname.startsWith('/pn-weekly/') && intercepted.request().method()==='GET') return intercepted.continue();
    if (!(url.hostname.endsWith('.supabase.co'))) return intercepted.abort();
    const rpc = url.pathname.split('/').at(-1) ?? '';
    if (rpc === 'pn2_load_screen') return intercepted.fulfill({ json: workspace });
@@ -51,7 +51,7 @@ for (const mode of ['light', 'dark']) {
    otherRpcs.push(rpc);
    return intercepted.fulfill({ status: 403, json: { message: 'Fixture reads only' } });
   });
-  await page.goto('/weekly');
+  await page.goto('https://dohpattani.github.io/pn-weekly/weekly');
   const scope = page.locator('#institutional-scope .period-control');
   const week = page.locator('#executiveHeader .pn-week-under-reference #report-select');
   await expect(week.locator('option[value="qa-draft"]')).toHaveCount(1);
