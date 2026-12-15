@@ -1,0 +1,28 @@
+name: PN Weekly ROW read timing proof (isolated)
+on:
+  push:
+    branches: [test/pn286-release-proof-v4]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - name: Recreate exact test bundles
+        run: |
+          node tools.mjs source
+          node tools.mjs verify-source
+          sha256sum app.js highway-controller.js highway-page.js
+      - name: Verify controlled-read, scope and reconnect contracts
+        run: node --test --test-concurrency=1 tests/roadnet-row-runtime-host.test.mjs tests/highway-rules.test.mjs tests/roadnet-sample-ingress.test.mjs tests/reconnect-roadnet.test.mjs
+      - name: Browser proof with synthetic RPCs
+        run: npx --no-install playwright test --config=playwright.pn253-proof.config.ts
