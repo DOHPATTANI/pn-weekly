@@ -4,7 +4,7 @@ import { chromium, webkit } from 'playwright';
 const scope = 'https://dohpattani.github.io/pn-weekly';
 const api = 'iiuearxdsbilcpsfzhyp.supabase.co';
 const reads = new Set([
-  'pn2_load_branding', 'pn2_load_screen', 'pn2_load_scope', 'pn2_load_active_workspace',
+  'pn2_load_branding', 'pn2_load_report_detail', 'pn2_load_screen', 'pn2_load_scope', 'pn2_load_active_workspace',
   'pn2_load_workspace', 'pn2_load_asset_history', 'pn2_highway_list_registry',
   'pn2_highway_list_segments', 'pn2_highway_list_import_batch', 'pn2_highway_pavement_distance_v1'
 ]);
