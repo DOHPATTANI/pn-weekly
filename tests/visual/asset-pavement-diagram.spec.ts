@@ -50,9 +50,10 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
   } });
   }
   if (rpc === 'pn2_highway_list_registry') return request.fulfill({ json: { routes: [route], sections: [section], audit: [] } });
-  if (rpc === 'pn2_highway_list_segments') return request.fulfill({ json: {
-   segments: request.request().postDataJSON().requested_kind === 'pavement' ? pavement : []
-  } });
+  if (rpc === 'pn2_highway_list_segments') {
+   const {requested_kind:kind,requested_section_id:section_id}=request.request().postDataJSON();
+   return request.fulfill({json:{kind,section_id:section_id??null,segments:kind==='pavement'?pavement.filter(row=>!section_id||row.section_id===section_id):[]}});
+  }
   // Startup also lists import metadata. This is a read-only RPC; disallow every other unexpected request.
   if (rpc === 'pn2_highway_list_import_batch') return request.fulfill({ json: { batch: null, rows: [], batches: [] } });
   unexpected.push(rpc);

@@ -17,6 +17,11 @@ const ledgers = {
  pavement: [{...record, survey_year:2569, surface_type:'AC', width_m:7, pavement_csv_note:'CSV-ALLOWED', lanes_left:1,lane_details:[{lane:'L1',surface_type:'AC',shoulder_type:'Conc'}]}],
  row: [{...record, row_width_m:40, row_width_left_m:17.5, row_width_right_m:22.5, legal_reference:'DOH-QA'}]
 };
+const distanceFixture={kind:'pavement-distance-v1',segments:ledgers.pavement.map(({id,section_id,survey_year,side,is_active,km_start_m,km_end_m,lanes_left})=>({id,section_id,survey_year,side,is_active,km_start_m,km_end_m,lanes_left}))};
+function segmentFixture(request, data=ledgers) {
+ const {requested_kind:kind,requested_section_id:section_id}=request;
+ return {kind,section_id:section_id??null,segments:(data[kind]??[]).filter(row=>!section_id||row.section_id===section_id)};
+}
 
 test('visible CSV buttons and downloads for both open-access ledgers', async ({page}, info) => {
  const widths = {'desktop-reference':1440,'tablet-768':768,'mobile-390':375};
@@ -33,10 +38,8 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   const rpc = url.pathname.split('/').at(-1);
   if (rpc==='pn2_load_screen') return intercepted.fulfill({json:workspace});
   if (rpc==='pn2_highway_list_registry') return intercepted.fulfill({json:{routes:[route],sections:[section],audit:[]}});
-  if (rpc==='pn2_highway_list_segments') {
-   const kind = intercepted.request().postDataJSON().requested_kind;
-   return intercepted.fulfill({json:{kind,section_id:null,segments:ledgers[kind]||[]}});
-  }
+  if(rpc==='pn2_highway_pavement_distance_v1') return intercepted.fulfill({json:distanceFixture});
+  if(rpc==='pn2_highway_list_segments') return intercepted.fulfill({json:segmentFixture(intercepted.request().postDataJSON())});
   if(rpc==='pn2_highway_list_import_batch') return intercepted.fulfill({json:{batches:[]}});
   unexpected.push(rpc);
   return intercepted.fulfill({status:403,json:{message:'Only fixture reads are allowed'}});
@@ -142,9 +145,9 @@ test('modern pavement CSV requires server support and preview before any staging
   const rpc=url.pathname.split('/').at(-1);
   if(rpc==='pn2_load_screen')return intercepted.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return intercepted.fulfill({json:{routes:[route],sections:[section],audit:[]}});
+  if(rpc==='pn2_highway_pavement_distance_v1') return intercepted.fulfill({json:distanceFixture});
   if(rpc==='pn2_highway_list_segments'){
-   const request=intercepted.request().postDataJSON();
-   return intercepted.fulfill({json:{segments:request.requested_kind==='pavement'?[old]:[],pavement_details_csv_v2:v2}});
+   return intercepted.fulfill({json:{...segmentFixture(intercepted.request().postDataJSON(),{pavement:[old],row:[]}),pavement_details_csv_v2:v2}});
   }
   if(rpc==='pn2_highway_list_import_batch')return intercepted.fulfill({json:{batches:[]}});
   if(rpc==='pn2_highway_stage_import'){
@@ -196,7 +199,8 @@ test('five highway tabs use separate dataset file menus and no standalone import
   const name=url.pathname.split('/').at(-1);
   if(name==='pn2_load_screen')return intercepted.fulfill({json:workspace});
   if(name==='pn2_highway_list_registry')return intercepted.fulfill({json:{routes:[route],sections:[section],audit:[]}});
-  if(name==='pn2_highway_list_segments'){const req=intercepted.request().postDataJSON();return intercepted.fulfill({json:{kind:req.requested_kind,section_id:null,segments:ledgers[req.requested_kind]??[]}});}
+  if(name==='pn2_highway_pavement_distance_v1') return intercepted.fulfill({json:distanceFixture});
+  if(name==='pn2_highway_list_segments') return intercepted.fulfill({json:segmentFixture(intercepted.request().postDataJSON())});
   if(name==='pn2_highway_list_import_batch')return intercepted.fulfill({json:{batches:[]}});
   unexpected.push(name??'unknown');return intercepted.abort();
  });
