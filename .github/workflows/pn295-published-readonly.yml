@@ -15,6 +15,22 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --prefer-offline
+      - name: Verify exact published pavement release
+        run: |
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          const base='https://dohpattani.github.io/pn-weekly/';
+          const pins={"app.js":"f6ef7fce1c79e5b82845287aeb3e08bdbcab61d6","asset-history-page.js":"ffe99e09cc1eb2186050900ab43bbebffe0431ed","highway-controller.js":"d5f1eee68021802e81b7c2cb8947088bd2d46d99","highway-page.js":"363b57cb8c9ff166581563dfe0fe767907a1cb77"};
+          const objects=await Promise.all(Object.entries(pins).map(async ([name,expected])=>{
+            const r=await fetch(base+name+'?proof=0d2fdce',{signal:AbortSignal.timeout(20000)});
+            if(!r.ok)throw Error(name+' HTTP '+r.status);
+            const b=Buffer.from(await r.arrayBuffer());
+            const actual=createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+            if(actual!==expected)throw Error(name+' does not match exact release: '+actual);
+            return name+' '+actual;
+          }));
+          console.log(objects.join('\n'));
+          NODE
       - run: node pavement-published-readonly.mjs
         env:
-          PN_PAVEMENT_EXPECTED: baseline
+          PN_PAVEMENT_EXPECTED: optimized
