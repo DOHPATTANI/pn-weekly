@@ -67,6 +67,43 @@ for (const theme of ['light','dark']) {
     await expect(form).toBeHidden();
    }
   }
+  const closeForm=()=>page.locator('#modal [data-close]').filter({visible:true}).first().click();
+  const sectionForm=page.locator('#hw-section-form');
+  const expectSectionGroups=async (sectionCode:string)=>{
+   await expect(sectionForm.locator('fieldset > legend')).toHaveText(['ข้อมูลอ้างอิง','ช่วง กม. และทิศทาง','แนวเส้น']);
+   await expect(sectionForm.locator('[name="sectionCode"]')).toHaveValue(sectionCode);
+   await closeForm();
+  };
+  // Search, map manager and Basic Data dispatch to the same form, not copies.
+  await page.locator('[data-hw-tab="search"]').click();
+  await page.locator('[data-hw-action="add-route"][data-ref-visible]').click();
+  await expect(page.locator('#hw-route-form fieldset > legend')).toHaveText(['เลขและชื่อสายทาง','ชื่อเรียกอื่น']);
+  await closeForm();
+  await page.locator('[data-hw-action="add-section"][data-ref-visible]').click();
+  await expectSectionGroups('');
+  const tablePane=page.locator('[data-hw-mobile-pane="table"]').filter({visible:true});
+  if(await tablePane.count())await tablePane.click();
+  await page.locator('[data-hw-manage-search]').click();
+  await page.locator('[data-hw-edit-section="qa-sec"]').click();
+  await expectSectionGroups('0201');
+  const mapPane=page.locator('[data-hw-mobile-pane="map"]').filter({visible:true});
+  if(await mapPane.count())await mapPane.click();
+  for(const action of ['add','edit']){
+   await page.locator('[data-hw-open-road-manager]').click();
+   const manager=page.locator('#hw-road-manager');
+   if(action==='edit')await manager.locator('#hw-manager-section').selectOption(section.id);
+   await manager.locator(`[data-hw-manager-existing="${action}"]`).click();
+   await expectSectionGroups(action==='edit'?'0201':'');
+  }
+  await page.goto('/catalog');
+  await page.locator('[data-catalog-tab="roadSections"]').click();
+  const catalog=page.locator('[data-table-owner="catalog"]');
+  await expect(catalog.locator('tbody')).toContainText('ตอนควบคุมทดสอบ');
+  await page.locator('[data-catalog-add]').click();
+  await expectSectionGroups('');
+  await catalog.locator('tbody tr').first().press('Enter');
+  await page.locator('#modal [data-row-detail-edit]').click();
+  await expectSectionGroups('0201');
   expect(unexpectedRpc).toEqual([]);
  });
 }
