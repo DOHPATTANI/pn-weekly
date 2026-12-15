@@ -20,7 +20,7 @@ const ledgers = {
 
 test('ROW CSV excludes non-visible identifiers and private notes', async ({page}, info) => {
  const widths = {'desktop-reference':1440,'tablet-768':768,'mobile-390':375};
- const width = widths[info.project.name];
+ const width = widths[info.project.name] ?? page.viewportSize()!.width;
  await page.setViewportSize({width,height:900});
  const errors = [], unexpected = [];
  page.on('pageerror', error => errors.push(error.message));
@@ -44,7 +44,7 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
  await page.goto('/highways');
  for (const [kind,name] of [['row','เขตทาง.csv']]) {
   await page.locator('[data-hw-tab="'+kind+'"]').click();
-  await page.locator('.hw-transfer-menu summary').filter({hasText:/^ส่งออก$/}).click();
+  await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า\/ส่งออก$/}).click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
   await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();

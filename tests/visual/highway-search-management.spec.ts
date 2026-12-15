@@ -11,7 +11,7 @@ test('highway registry has one management column with ordered shared actions',as
   const rpc=url.pathname.split('/').at(-1)||'';
   if(rpc==='pn2_load_screen')return r.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return r.fulfill({json:{routes:[route],sections:[section],audit:[]}});
-  if(rpc==='pn2_highway_list_segments')return r.fulfill({json:{segments:[]}});
+  if(rpc==='pn2_highway_list_segments')return r.fulfill({json:{kind:r.request().postDataJSON().requested_kind,section_id:null,segments:[]}});
   if(rpc==='pn2_highway_list_import_batch')return r.fulfill({json:{batch:null,rows:[]}});
   if(/toggle|patch|upsert|commit|delete|save/.test(rpc))writes.push(rpc);
   return r.abort();
