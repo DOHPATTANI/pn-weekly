@@ -26,7 +26,7 @@ test('new abutting ROW segment appears in numeric KM order on the table and Exce
  const rows=[before,after2,after1];
  await page.route('**/*',async intercepted=>{
   const req=intercepted.request(),url=new URL(req.url());
-  if(url.origin===origin&&(req.method()==='GET'||req.method()==='HEAD'))return intercepted.continue();
+  if(url.origin===origin&&url.pathname.startsWith('/pn-weekly/')&&(req.method()==='GET'||req.method()==='HEAD'))return intercepted.continue();
   if(!url.hostname.endsWith('.supabase.co'))return intercepted.abort();
   const rpc=url.pathname.split('/').at(-1);
   if(rpc==='pn2_load_screen'||rpc==='pn2_load_scope')return intercepted.fulfill({json:workspace});
@@ -47,7 +47,7 @@ test('new abutting ROW segment appears in numeric KM order on the table and Exce
   await expect(rendered).toHaveCount(expected.length);
   expect(await rendered.evaluateAll(rows=>rows.map(row=>row.getAttribute('data-hw-select-row')))).toEqual(expected);
  }
- await page.goto('/highways');
+ await page.goto('/pn-weekly/highways');
  await openRow([before.id,after1.id,after2.id]);
  // Simulate the server returning a newly added record as its last row.
  rows.push(added);

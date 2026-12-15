@@ -1,18 +1,33 @@
-name: ROW adjacent order proof
+name: ROW order on published site (no writes)
 on:
   push:
-    branches: [test/row-adjacent-order-proof]
+    branches: [test/row-adjacent-order-live]
 permissions:
   contents: read
 jobs:
   chromium:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.64.0-noble
-    timeout-minutes: 8
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
       - run: npm ci --prefer-offline
-      - run: npm run test:visual -- row-adjacent-order-proof.spec.ts --project desktop-reference --project mobile-390 --retries=0
+      - name: Verify that the deployed bundles match main
+        run: |
+          node --input-type=module <<'NODE'
+          import {createHash} from 'node:crypto';
+          const assets={"app.js":"2d5ad983e847921ed89e566579c222b0d27c3277","highway-controller.js":"45f961ad0c3760ea2d74cba24f47dbee60d40400","highway-page.js":"d82844680718f0790f2804b149536667cf8a4700"};
+          for(const [asset,sha] of Object.entries(assets)){
+            const r=await fetch('https://dohpattani.github.io/pn-weekly/'+asset+'?row-order-proof=5a9e6a9',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+            const b=Buffer.from(await r.arrayBuffer());
+            if(!r.ok||createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')!==sha)throw Error('Deployed asset differs: '+asset);
+            console.log(asset+' matches');
+          }
+          NODE
+      - name: Check table and downloaded CSV using only synthetic records
+        env:
+          PLAYWRIGHT_BASE_URL: https://dohpattani.github.io
+        run: npm run test:visual -- row-adjacent-order-proof.spec.ts --project desktop-reference --project mobile-390 --retries=0
