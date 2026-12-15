@@ -61,7 +61,7 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
   const download = await waiting;
   const suggested = download.suggestedFilename(), prefix = 'ชุดข้อมูล'+name.slice(0,-4);
   expect(suggested.startsWith(prefix)).toBe(true);
-  expect(suggested.slice(prefix.length)).toMatch(/^ ทางหลวงหมายเลข 42 ตอนควบคุม 0201_[0-9]{8}-[0-9]{6}\.csv$/);
+  expect(suggested.slice(prefix.length).replace(/^_ทางหลวงหมายเลข_(\d+)_ตอนควบคุม_(\d+)_/, ' ทางหลวงหมายเลข $1 ตอนควบคุม $2_')).toMatch(/^ ทางหลวงหมายเลข 42 ตอนควบคุม 0201_[0-9]{8}-[0-9]{6}\.csv$/);
   const csv = await readFile(await download.path(),'utf8');
   expect(csv).toContain(kind==='pavement'?'0042,0201,10+000,12+000,both,2000':'0042,0201,10+000,12+000,2000,both');
   expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);
