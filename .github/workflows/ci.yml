@@ -81,6 +81,8 @@ jobs:
           npx --no-install playwright test tests/visual/pavement-form-v2.spec.ts --grep "one-sided pavement"
       - name: Verify unpaid-only archive against disposable PostgreSQL
         run: node --test tests/weekly-unpaid-review-postgres.mjs tests/control-section-retirement-postgres.mjs tests/highway-registry-retirement-repair-postgres.mjs
+      - name: Verify the approved weekly command layouts and themes
+        run: npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors' --project desktop-reference --project mobile-390
       - name: Verify the weekly registry sync command on desktop and mobile
         run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts tests/visual/weekly-management-column.spec.ts tests/visual/weekly-unpaid-review.spec.ts --project desktop-reference --project mobile-390
       - name: Verify deferred pages and offline cache

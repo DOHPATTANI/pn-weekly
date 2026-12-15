@@ -48,7 +48,13 @@ test('opens an archived week for correction and writes only its selected entry',
  await popup.getByRole('button',{name:'ยืนยันการบันทึก'}).click();
  await expect(form).toBeHidden();
  expect(writes).toEqual([{name:'pn2_amend_report_delta',args:{report_id:archivedId,entries_patch:{[rowId]:{note:'แก้ข้อมูลเฉพาะฉบับในคลัง'}},expected_revision:21}}]);
- await page.locator('[data-action="amend-report"]').filter({visible:true}).first().click();
+ const tools=page.locator('#app[data-screen="weekly"] .operational-dock > details.operational-more');
+ const reopen=tools.getByRole('button',{name:'แก้ไขรายงานนี้',exact:true});
+ await expect(reopen).toBeHidden();
+ await tools.locator(':scope > summary').click();
+ await expect(reopen).toBeVisible();
+ await reopen.click();
  await expect(note).toHaveValue('แก้ข้อมูลเฉพาะฉบับในคลัง');
  expect(current.entries[rowId].note).toBe('หมายเหตุสัปดาห์ปัจจุบัน');
+ expect(writes).toHaveLength(1);
 });

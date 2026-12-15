@@ -17,6 +17,7 @@ const ACTION_GLYPHS=Object.freeze({
  export:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',
  select:'<rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor" fill-opacity=".13"/><path d="m8 12 3 3 5-6"/>',
  confirm:'<path d="m4 12 5 5L20 6"/>',
+ save:'<path d="M4 3h13l4 4v14H3V3h1Zm3 0v6h9V3M7 21v-8h10v8"/>',
  close:'<path d="m6 6 12 12M18 6 6 18"/>',
 });
 export const miniIcon=name=>Object.hasOwn(ACTION_GLYPHS,name)?'<svg class="pn-action-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACTION_GLYPHS[name]+'</svg>':'';

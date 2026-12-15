@@ -74,21 +74,30 @@ for (const mode of ['light', 'dark']) {
   await expect(metrics).toHaveCount(0);
   const desktop = widths[info.project.name] >= 851;
   const dock = page.locator('#app .operational-dock');
-  const batch = dock.locator(':scope > .weekly-batch-tools:first-child');
-  await expect(batch.getByText('โหมดกรอกต่อเนื่อง', { exact: true })).toBeVisible();
-  await expect(dock.locator('#save-weekly-drafts')).toBeVisible();
-  await expect(dock.locator('#save-weekly-drafts')).toBeDisabled();
+  const batch = dock.locator(':scope > .weekly-batch-tools');
+  const update = batch.locator('#save-weekly-drafts');
+  const create = dock.getByRole('button', {name:'สร้างสัปดาห์ถัดไป'});
+  await expect(dock.locator('#weekly-batch-toggle')).toHaveCount(0);
+  await expect(create).toHaveClass(/\bprimary\b/);
+  await expect(update).toHaveText('อัปเดตข้อมูล');
+  await update.press('Enter');
+  await expect(update).toHaveText('ยกเลิกอัปเดตข้อมูล');
+  await expect(update).toBeFocused();
+  await update.press('Enter');
+  await expect(update).toHaveText('อัปเดตข้อมูล');
+  await expect(update).toBeFocused();
   const archiveAction = dock.getByRole('button', { name: /ตรวจสอบและเก็บรายงาน/ });
   await expect(archiveAction).toBeVisible();
   {
-   const buttons = [
-    batch.locator('.batch-mode-label'), dock.locator('#save-weekly-drafts'),
-    archiveAction, dock.locator(':scope > details > summary.btn'),
-   ];
-   const heights = await Promise.all(buttons.map(button =>
-    button.evaluate(node => node.getBoundingClientRect().height)));
-   expect(Math.max(...heights) - Math.min(...heights), heights.join(', ')).toBeLessThanOrEqual(1);
-   expect(heights[0]).toBeGreaterThanOrEqual(40);
+   const buttons = [update, dock.locator(':scope > details > summary.btn')];
+   const sizes = await Promise.all(buttons.map(button => button.boundingBox()));
+   expect(sizes.every(box=>box && box.height>=40)).toBe(true);
+   if(widths[info.project.name]<=640){
+    const [createBox,editBox,toolsBox]=[await create.boundingBox(),...sizes];
+    expect(createBox.y+createBox.height).toBeLessThanOrEqual(editBox.y);
+    expect(editBox.x).toBeLessThan(toolsBox.x);
+    expect(Math.abs(editBox.height-toolsBox.height)).toBeLessThanOrEqual(1);
+   }
   }
   if (desktop) {
    const profile = page.locator('#sidebar-profile-btn');
@@ -98,14 +107,14 @@ for (const mode of ['light', 'dark']) {
     return box.left >= frame.left && box.right <= frame.right;
    })).toBe(true);
   }
-  if (mode === 'dark') {
-   await expect(batch.locator('.batch-mode-label')).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');
-   await expect(batch.locator('.batch-mode-label')).not.toHaveCSS('color', 'rgb(15, 23, 42)');
-   for (const button of [archiveAction, dock.locator('#save-weekly-drafts')]) {
-    await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)');
-    await expect(button).toHaveCSS('background-color', 'rgb(15, 103, 95)');
-   }
-  }
+  const activeColors=()=>create.evaluate(node=>{
+   const probe=document.createElement('span');probe.style.color='var(--primary)';node.append(probe);
+   const expected=getComputedStyle(probe).color;
+   probe.remove();
+   const style=getComputedStyle(node),paint=getComputedStyle(node,'::before');
+   return {expected,actual:paint.content==='none'?style.backgroundColor:paint.backgroundColor};
+  });
+  await expect.poll(activeColors).toEqual(expect.objectContaining({actual:(await activeColors()).expected}));
 
   await expect(page.locator('#executiveHeader .weekly-batch-tools')).toHaveCount(0);
   expect(await dock.evaluate(node => node.previousElementSibling?.matches('.weekly-summary'))).toBe(true);
@@ -121,8 +130,8 @@ for (const mode of ['light', 'dark']) {
    const style = getComputedStyle(node);
    return {
     height: row.height, top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom),
-    rightGap: row.right - label.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth),
-    manageHeight: manage.height, gap: label.left - manage.right,
+    rightGap: row.right - manage.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth),
+    manageHeight: manage.height, gap: manage.left - label.right,
     midline: Math.abs((manage.top + manage.bottom - label.top - label.bottom) / 2),
    };
   });
@@ -205,7 +214,7 @@ for (const mode of ['light', 'dark']) {
   await expect(running).toHaveClass(/selected/);
   await expect(stages.first().locator('.pn-week-ring-number')).toHaveText('100%');
   await page.locator('#executiveTheme').click();
-  await batch.locator('#weekly-batch-toggle').check();
+  await update.click();
   await week.selectOption('qa-archived');
   await expect(week).toHaveValue('qa-archived');
   await expect(page.getByText(/เก็บรายงานเข้าคลังแล้ว/)).toHaveCount(0);
@@ -213,19 +222,14 @@ for (const mode of ['light', 'dark']) {
   const commandOrder = await dock.evaluate(node => {
    const tools = node.querySelector(':scope > .operational-more')!;
    const next = node.querySelector(':scope > [data-action="new-report"]')!;
-   const [first, second] = innerWidth <= 700 ? [tools, next] : [next, tools];
-   return {
-    dom: !!(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING),
-    visual: first.getBoundingClientRect().left < second.getBoundingClientRect().left,
-   };
+   const edit = node.querySelector(':scope > .weekly-batch-tools')!;
+   return !!(next.compareDocumentPosition(edit)&Node.DOCUMENT_POSITION_FOLLOWING)
+    && !!(edit.compareDocumentPosition(tools)&Node.DOCUMENT_POSITION_FOLLOWING);
   });
-  expect(commandOrder).toEqual({ dom: true, visual: true });
+  expect(commandOrder).toBe(true);
 
   await expect(batch).toBeVisible();
-  await expect(batch.locator('#weekly-batch-toggle')).toBeEnabled();
-  await expect(batch.locator('#weekly-batch-toggle')).toBeChecked();
-  await expect(batch.locator('#save-weekly-drafts')).toBeVisible();
-  await expect(batch.locator('#save-weekly-drafts')).toBeDisabled();
+  await expect(update).toHaveText('ยกเลิกอัปเดตข้อมูล');
   await expect(page.locator('#app')).toHaveAttribute('data-report-locked','true');
   await assertNoOverflow();
   await page.evaluate(() => { window.scrollTo(0,0); });
@@ -234,8 +238,7 @@ for (const mode of ['light', 'dark']) {
   });
   if (widths[info.project.name] <= 640) {
    const compact = page.locator('.pn-archived-card').first();
-   const batchToggle = batch.locator('#weekly-batch-toggle');
-   await batchToggle.uncheck();
+   await update.click();
    await expect(compact).toBeVisible();
    await expect(page.locator('.pn-archived-cards')).toHaveCount(1);
    await expect(compact.locator('.pn-archived-metrics')).toContainText('93.43%');
@@ -250,10 +253,15 @@ for (const mode of ['light', 'dark']) {
    await manage.getByRole('button', {name:'ยกเลิกการเลือก',exact:true}).click();
    await expect(compact).toBeVisible();
    await expect(page.locator('.pn-archived-cards')).toHaveCount(1);
-   await batchToggle.check();
+   await update.click();
    await expect(compact).toHaveCount(0);
   }
   const archivedNote = page.locator('.weekly-table input[data-entry="note"]').first();
+  const originalNote=await archivedNote.inputValue();
+  await archivedNote.fill('ทดสอบคืนค่า');
+  await expect(update).toContainText('บันทึกค่าที่แก้ไข');
+  await archivedNote.fill(originalNote);
+  await expect(update).toHaveText('ยกเลิกอัปเดตข้อมูล');
   await archivedNote.fill('ทดสอบแก้รายงานย้อนหลัง');
   expect(amendments).toHaveLength(0);
   await expect(batch.locator('#save-weekly-drafts')).toBeEnabled();
@@ -261,10 +269,10 @@ for (const mode of ['light', 'dark']) {
   await expect.poll(() => amendments.length).toBe(1);
   expect(amendments[0].report_id).toBe('qa-archived');
   expect(amendments[0].entries_patch[p.id].note).toBe('ทดสอบแก้รายงานย้อนหลัง');
-  await expect(batch.locator('#save-weekly-drafts')).toBeDisabled();
+  await expect(update).toHaveText('ยกเลิกอัปเดตข้อมูล');
   await expect(page.locator('#app')).toHaveAttribute('data-report-locked','true');
   await week.selectOption('qa-draft');
-  await batch.locator('#weekly-batch-toggle').check();
+  await expect(update).toHaveText('ยกเลิกอัปเดตข้อมูล');
   await page.locator('.weekly-table input[data-entry="note"]').first().fill('ร่างทดสอบบนเครื่อง');
   await expect(batch.locator('#save-weekly-drafts')).toBeEnabled();
   await expect(batch.locator('#draft-count')).toHaveText('1');
@@ -574,10 +582,13 @@ test('weekly phone colors and painted controls match the reviewed design', async
  const create=page.locator('.operational-dock>button[data-action="new-report"]');
  await expect(more).toBeVisible();
  if(await create.isVisible()){
-  const bb=await more.boundingBox(),cc=await create.boundingBox();
-  expect(Math.abs(bb!.width-cc!.width)).toBeLessThanOrEqual(2);
-  expect(Math.abs(bb!.height-cc!.height)).toBeLessThanOrEqual(2);
-  expect(bb!.height).toBeGreaterThanOrEqual(44);
+  const update=page.locator('.operational-dock #save-weekly-drafts');
+  const [tools, primary, secondary]=await Promise.all([more.boundingBox(),create.boundingBox(),update.boundingBox()]);
+  expect(primary!.y+primary!.height).toBeLessThanOrEqual(secondary!.y);
+  expect(primary!.width).toBeGreaterThan(secondary!.width);
+  expect(primary!.width).toBeGreaterThan(tools!.width);
+  expect(Math.abs(tools!.width-secondary!.width)).toBeLessThanOrEqual(2);
+  expect(Math.min(tools!.height,primary!.height,secondary!.height)).toBeGreaterThanOrEqual(44);
  }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });
