@@ -15,7 +15,11 @@ test('pavement edit keeps theme contrast and sticky section rail in '+mode,async
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[road],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batch:null,rows:[]}});
-  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{segments:req.request().postDataJSON().requested_kind==='pavement'?[existing]:[]}});
+  if(rpc==='pn2_highway_pavement_distance_v1')return req.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
+  if(rpc==='pn2_highway_list_segments'){
+   const {requested_kind:kind,requested_section_id:section_id}=req.request().postDataJSON();
+   return req.fulfill({json:{kind,section_id:section_id??null,segments:kind==='pavement'&&(!section_id||section_id===existing.section_id)?[existing]:[]}});
+  }
   return req.abort();
  });
  await page.goto('/highways');
