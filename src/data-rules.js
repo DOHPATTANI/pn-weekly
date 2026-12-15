@@ -319,7 +319,7 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
  const count = value => { const n = num(value); return Number.isInteger(n) && n <= 32 ? n : null; };
  const exact = (km, metres) => Number.isFinite(km) && Math.abs(km * 1000 - metres) < 0.000001;
  const canonical = context?.matched && context.sectionId && !highwayState?.isSyntheticFallback
-  ? (highwayState?.pavementSegments || []).filter(row =>
+  ? (highwayState?.pavementForDiagram?.(context.sectionId) ?? highwayState?.pavementSegments ?? []).filter(row =>
    String(row.sectionId ?? row.section_id ?? '') === String(context.sectionId)
    && row.isActive !== false && row.is_active !== false && !row.isReadOnlySample
    && (row.sourceSystem ?? row.source_system) !== 'synthetic_phase2_sample')
@@ -403,7 +403,7 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
  if(result.stale||!section?.id||highwayState?.isSyntheticFallback||start==null||end==null||!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return result;
  const events=new Map([[start,{add:[],del:[]}],[end,{add:[],del:[]}]]);
  const event=m=>{if(!events.has(m))events.set(m,{add:[],del:[]});return events.get(m);};
- for(const row of highwayState?.pavementSegments??[]){
+ for(const row of highwayState?.pavementForDistance??highwayState?.pavementSegments??[]){
   if(String(row.sectionId??row.section_id??'')!==String(section.id)||row.isActive===false||row.is_active===false||row.isReadOnlySample||(row.sourceSystem??row.source_system)==='synthetic_phase2_sample')continue;
   // Section KPI is mainline only. Blank legacy types follow the asset history main-road default.
   const normalizeKind=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();

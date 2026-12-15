@@ -119,6 +119,12 @@ jobs:
         run: |
           npm run build
           ! grep -Fq 'PN_ROADNET_READ_ONLY' dist/app.js
+      - name: Verify PWA update notice and offline activation in Chromium and WebKit
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git cat-file -e '73c9a47^{commit}' || git fetch --depth=1 origin 73c9a47970a719b96f73b29cbd7026682a6f7219
+          PN_SW_ENGINE=chromium node tests/offline-app-precache.browser.mjs
+          PN_SW_ENGINE=webkit node tests/offline-app-precache.browser.mjs
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
         with:

@@ -971,8 +971,8 @@ async function loadAssetHistory(){
    if(token!==historyToken)return;
    if(!highwayState.loaded&&highwayState.error)throw Error(highwayState.error);
    const chosen=chooseHistoryAsset(mergedAssetCatalog(initial),route,control);
-   const batches=chosen?await Promise.all(chosen.aliases.map(a=>a.routeNumber===initial.asset?.routeNumber&&a.controlSection===initial.asset?.controlSection
-    ? initial : read(a.routeNumber,a.controlSection))):[];
+   const [batches]=chosen?await Promise.all([Promise.all(chosen.aliases.map(a=>a.routeNumber===initial.asset?.routeNumber&&a.controlSection===initial.asset?.controlSection
+    ? initial : read(a.routeNumber,a.controlSection))),loadAssetPavementSection(selectAssetHighwayContext(chosen,highwayState.registryData||{}).sectionId)]):[[]];
    if(token!==historyToken)return;
    const records=new Map(batches.flatMap(b=>(b.contractRegistry||[]).map(r=>[r.id,r])));
    data={...initial,asset:chosen,contractRegistry:[...records.values()]};
@@ -1063,7 +1063,7 @@ function bindAssetHistory(){
 // Bind the shared highway and ledger controller without copying mutable shell values.
 const {
  bindHighways, ensureHighwayRegistrySeed, highwayState,
- highways, loadHighwayRegistry, openHighwayRouteDialog,
+ highways, loadHighwayRegistry, loadAssetPavementSection, openHighwayRouteDialog,
  openHighwaySectionDialog, openPnPublicCsvDialog, toggleHighwayActiveRecord
 }=createHighwayController({
  get online(){return navigator.onLine;},
@@ -1143,7 +1143,7 @@ const {
  get withButtonLock(){return withButtonLock;},
  get year(){return year;},
  get zoomToHighwaySection(){return zoomToHighwaySection;}
-},{deferRowReads:true});
+},{deferRowReads:true,deferPavementReads:true});
 async function p301DefaultsDialog(){await ensureScope();await document.fonts.load('16px "TH SarabunPSK"');const records=registryRecords(state,year,funding).map(r=>p301Record(state,r)).filter(r=>r.recognitionType!=='expense').sort((a,b)=>String(b.signedAt||b.acquisitionDate).localeCompare(String(a.signedAt||a.acquisitionDate)));p301LayoutDialog(records.slice(0,1),true);}
 
 function depreciationCatalogDialog(code='',opener){

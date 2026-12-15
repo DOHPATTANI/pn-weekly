@@ -97,6 +97,13 @@ async function show(page,route='/'){
  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller),null,{timeout:12000});
  await page.waitForTimeout(200);
 }
+async function assertNoUpdateNotice(page){
+ const notice=page.locator('#pwa-update-status');
+ assert.equal(await notice.count(),1);
+ assert.equal(await notice.getAttribute('role'),'status');
+ assert.equal(await notice.isVisible(),false);
+ assert.equal(await notice.textContent(),'');
+}
 const readDraft=page=>page.evaluate(()=>new Promise((resolve,reject)=>{
  const open=indexedDB.open('pn-weekly-test-only-draft',1);
  open.onsuccess=()=>{const db=open.result;const read=db.transaction('draft').objectStore('draft').get('pending');read.onsuccess=()=>{db.close();resolve(read.result)};read.onerror=()=>reject(read.error);};
@@ -118,6 +125,7 @@ try{
   open.onsuccess=()=>{const db=open.result;const tx=db.transaction('draft','readwrite');tx.objectStore('draft').put('qa-draft','pending');tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error);};
   open.onerror=()=>reject(open.error);
  }));
+ await assertNoUpdateNotice(a);
  const first=await proofState(a);assert.deepEqual(first.cache,[cacheName(aId)]);assert.deepEqual(first.app,[token(A)]);
  const cachedApp=await a.evaluate(async()=>{const [key]=await caches.keys();return (await (await caches.open(key)).keys()).filter(r=>new URL(r.url).pathname.endsWith('/app.js')).map(r=>new URL(r.url).search);});
  assert.deepEqual(cachedApp,[token(A)]);
@@ -159,6 +167,7 @@ try{
  assert.equal((await proofState(a)).app[0],token(A),'idle old tab remains pinned');
  const updateNotice=a.locator('#pwa-update-status').filter({hasText:/เว็บรุ่นใหม่พร้อมแล้ว.*บันทึกงานก่อน.*ปิดแท็บและหน้าต่าง PN Weekly ทั้งหมด.*เปิดใหม่/});
  await updateNotice.waitFor({state:'visible',timeout:10000});
+ assert.equal(await updateNotice.getAttribute('role'),'status');
  assert.equal(await a.locator('#operation-feedback[data-phase="success"]:visible').count(),0);
  assert.equal(await a.locator('#toast:visible').count(),0);
  await a.waitForTimeout(5200);assert.ok(await updateNotice.isVisible());
@@ -170,7 +179,7 @@ try{
  const fresh=await candidate.newPage();await a.close();
  assert.ok(await idle.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)));
  await idle.close();await waitActivated(candidate,bId);await show(fresh,'/weekly');
- assert.equal((await proofState(fresh)).app[0],token(B));assert.deepEqual((await proofState(fresh)).cache,[cacheName(bId)]);assert.equal(await readDraft(fresh),'qa-draft');assert.equal(await fresh.locator('#pwa-update-status').isVisible(),false);
+ assert.equal((await proofState(fresh)).app[0],token(B));assert.deepEqual((await proofState(fresh)).cache,[cacheName(bId)]);assert.equal(await readDraft(fresh),'qa-draft');await assertNoUpdateNotice(fresh);
  await candidate.setOffline(true);assert.equal(await readDraft(fresh),'qa-draft');assert.equal(await fresh.evaluate(async()=>{await import('/pn-weekly/highway-page.js');return window.__pnLazyFixtureRevision;}),'B');await candidate.setOffline(false);
  variant='A';await fresh.evaluate(()=>navigator.serviceWorker.getRegistration().then(x=>x.update()));
  await fresh.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration()).waiting),null,{timeout:12000});
