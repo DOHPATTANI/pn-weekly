@@ -1,0 +1,46 @@
+name: 'PN316 PWA rollover timing diagnosis (synthetic only)'
+on:
+  push:
+    branches: [test/pn316-pwa-rollover-diagnosis]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        order: [stock, reordered]
+    env:
+      PN_SW_ENGINE: ${{ matrix.engine }}
+      PN_SW_PAGE_ORDER: ${{ matrix.order }}
+      PN_SW_FAULT: '503'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefer-offline
+      - name: Build exact runtime and obtain the pinned historical local fixture
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git cat-file -e '73c9a47^{commit}' || git fetch --depth=1 origin 73c9a47970a719b96f73b29cbd7026682a6f7219
+          node tools.mjs source && node tools.mjs verify-source && node tools.mjs build && git diff --exit-code
+      - name: Repeat original assertions against the contained loopback process
+        run: |
+          set +e
+          failed=0
+          for i in 1 2 3; do
+            echo "PWA_SAMPLE_START engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER attempt=$i"
+            node tests/offline-app-precache-rollover-diagnosis.mjs
+            result=$?
+            echo "PWA_SAMPLE_RESULT engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER attempt=$i exit=$result"
+            if [ "$result" -ne 0 ]; then failed=$((failed+1)); fi
+          done
+          echo "PWA_REPEAT_SUMMARY engine=$PN_SW_ENGINE order=$PN_SW_PAGE_ORDER total=3 failed=$failed"
+          test "$failed" -eq 0
