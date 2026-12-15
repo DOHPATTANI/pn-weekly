@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-15 - Draw only explicitly classified main-road pavement on the map
+
+- The pavement map uses confirmed main-road records with available geometry, preferring the existing official section centerline. Parallel, U-turn, and unclassified records remain in the ledger and CSV but have no map action. Registry overview, right-of-way and Asset History diagram are unchanged. No schema or access changes. Revert the map selector and pavement controls together to roll back.
+
 ## 2026-12-15 - Match the Asset History pavement table to the highway ledger
 
 - The table under the virtual diagram uses the same active, section-scoped pavement records, normalization, and order as the highway pavement ledger. It no longer collapses same-kilometre records into drawing spans. The existing drawing and two-lane calculations are unchanged; no new reads or schema changes. Revert the table and binding changes together to roll back.
