@@ -20,6 +20,7 @@ test('route list and CSV preview omit retired route columns without writes',asyn
   if(rpc==='pn2_load_branding')return request.fulfill({json:{}});
   if(rpc==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_list_segments')return request.fulfill({json:{segments:[]}});
+  if(rpc==='pn2_highway_pavement_distance_v1')return request.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_import_batch')return request.fulfill({json:{batch:null,rows:[]}});
   if(rpc.startsWith('pn2_'))writes.push(rpc);
   return request.abort();
