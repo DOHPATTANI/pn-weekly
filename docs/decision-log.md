@@ -813,7 +813,10 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 
 - 2026-12-14: Retire six unused control-section administration/locality fields from the active schema. Replace the exact existing write/activation functions in the same transaction before dropping columns; preserve route/section IDs, geometry and pavement locality. Before production, retain a restricted rollback checkpoint keyed by section ID only and rehearse restore. Snapshot drift aborts the migration; no CASCADE, data backfill or new access gates.
 
-### 2026-12-15: Keep current contract-segment links workspace-bound
+### 2026-12-15 — Explain pavement lanes in Thai
+Lane identifiers remain stable for CSV, database and API. Show the short identifier inside a chip under a Thai side heading, with an accessible side/number label. Lead with the count and side summary in Registry and Asset History, without a duplicate surface line. Render a chip only for a documented material, with no placeholders or inferred values. Make the shared browse table fit the frame so the Area column remains visible, without narrowing the management action rail. Prefer the current route/control registry labels after joining pavement.section_id and section.route_id; historical payload names can be stale. In Asset History use a valid supplied registry section ID, otherwise the unique route/control codes; retain the pre-existing legacy heading fallback only for old records without an ID or exact code match. Roll back the presentation change without migrating data.
+
+2026-12-15: Keep current contract-segment links workspace-bound
 
 - Add only a nullable composite foreign key on the normalized contract-segment projection. Keep existing IDs, raw contract segments, grouped asset identities, settings catalogs and archived snapshots unchanged. Deactivation stays allowed; no cascade into contract data on physical section deletion.
 - Read-only PN Weekly check: 252 payload segments and 252 projected rows; no explicit section or route IDs, missing projections, invalid explicit links, or affected parent contracts. Existing code matching found 245 unique, 2 ambiguous, 4 blank and 1 unmatched; unresolved entries stay null. This is point-in-time evidence.
