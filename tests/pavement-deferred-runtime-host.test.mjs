@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createHighwayController} from '../src/highway-controller.js';
-import {selectAssetDiagramPavement,selectControlSectionTwoLaneDistance} from '../app.js';
+import {selectAssetDiagramPavement,selectControlSectionTwoLaneDistance,selectPavementViewModel} from '../app.js';
+import {selectAssetPavementTableRows} from '../src/pages/asset-history.js';
 
 const section={id:'qa-s',kmStartM:1000,kmEndM:3000};
 const summary={id:'qa-p',section_id:section.id,km_start_m:1000,km_end_m:3000,side:'both',lane:'all',road_type:'ทางหลัก',lanes_left:2,lanes_right:2};
@@ -79,6 +80,9 @@ test('direct Asset History asks only for the selected section and derives the sa
  await c.loadAssetPavementSection(section.id);
  assert.deepEqual(log,['pavement:qa-s']);
  assert.deepEqual(c.highwayState.pavementSegments,[]);
+ const context={matched:true,sectionId:section.id,section};
+ assert.deepEqual(selectAssetPavementTableRows(context,c.highwayState,selectPavementViewModel).map(row=>row.id),[detail.id]);
+ assert.deepEqual(selectAssetPavementTableRows({...context,sectionId:'other'},c.highwayState,selectPavementViewModel),[]);
  assert.deepEqual(selectControlSectionTwoLaneDistance(section,c.highwayState),selectControlSectionTwoLaneDistance(section,{pavementSegments:[detail]}));
 });
 
