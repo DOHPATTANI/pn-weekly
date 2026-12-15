@@ -973,8 +973,8 @@ async function loadAssetHistory(){
    if(token!==historyToken)return;
    if(!highwayState.loaded&&highwayState.error)throw Error(highwayState.error);
    const chosen=chooseHistoryAsset(mergedAssetCatalog(initial),route,control);
-   const batches=chosen?await Promise.all(chosen.aliases.map(a=>a.routeNumber===initial.asset?.routeNumber&&a.controlSection===initial.asset?.controlSection
-    ? initial : read(a.routeNumber,a.controlSection))):[];
+   const [batches]=chosen?await Promise.all([Promise.all(chosen.aliases.map(a=>a.routeNumber===initial.asset?.routeNumber&&a.controlSection===initial.asset?.controlSection
+    ? initial : read(a.routeNumber,a.controlSection))),loadAssetPavementSection(selectAssetHighwayContext(chosen,highwayState.registryData||{}).sectionId)]):[[]];
    if(token!==historyToken)return;
    const records=new Map(batches.flatMap(b=>(b.contractRegistry||[]).map(r=>[r.id,r])));
    data={...initial,asset:chosen,contractRegistry:[...records.values()]};
@@ -1065,7 +1065,7 @@ function bindAssetHistory(){
 // Bind the shared highway and ledger controller without copying mutable shell values.
 const {
  bindHighways, ensureHighwayRegistrySeed, highwayState,
- highways, loadHighwayRegistry, openHighwayRouteDialog,
+ highways, loadHighwayRegistry, loadAssetPavementSection, openHighwayRouteDialog,
  openHighwaySectionDialog, openPnPublicCsvDialog, toggleHighwayActiveRecord
 }=createHighwayController({
  get online(){return navigator.onLine;},

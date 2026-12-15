@@ -8,7 +8,7 @@
  * @returns {object} Shared highwayState and operations that load/render the registry, bind its UI,
  *   open route, section and import dialogs, and toggle active records.
  */
-export function createHighwayController(host,{deferRowReads=false}={}){
+export function createHighwayController(host,{deferRowReads=false,deferPavementReads=false}={}){
  function rowCsvOverlapMessage(dataset,error){
   if(dataset!=='row')return '';
   if(error?.rowOverlap===true)return error.message;
@@ -650,6 +650,15 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
 
 const highwayState={
  get deferredRowStatus(){return rowStatus();},
+ get pavementDistanceSegments(){return sameRowScope(pavementDistance?.scope,rowScope())?pavementDistance.segments:null;},
+ get deferredPavementStatus(){return pavementStatus();},
+ get pavementDiagramSnapshot(){return sameRowScope(pavementDiagram?.scope,rowScope())?pavementDiagram:null;},
+ pavementForDiagram(sectionId){
+  if(!pavementStatus()||pavementStatus()==='ready')return highwayState.pavementSegments;
+  const detail=highwayState.pavementDiagramSnapshot;
+  return detail?.id===String(sectionId)&&detail.status==='ready'?detail.segments:[];
+ },
+ get pavementForDistance(){return !pavementStatus()||pavementStatus()==='ready'?(highwayState.pavementSegments??[]):(highwayState.pavementDistanceSegments??[]);},
  tab:'search',
  mobilePane:'table',
  loading:false,
@@ -781,26 +790,80 @@ function ensureDeferredRow(refresh=false){
  return pending.promise;
 }
 
+let pavementDistance=null,pavementFull=null,pavementDiagram=null;
+const pavementScope=()=>deferPavementReads&&typeof host.cloud.loadHighwayPavementDistanceCloud==='function'?rowScope():null;
+function pavementStatus(){
+ const scope=pavementScope();
+ if(!scope)return deferPavementReads&&host.cloudMode&&typeof host.cloud.loadHighwayPavementDistanceCloud==='function'&&!highwayState.isSyntheticFallback?'idle':null;
+ return sameRowScope(pavementFull?.scope,scope)?pavementFull.status:'idle';
+}
+function readFullPavement(scope,refresh=false){
+ if(sameRowScope(pavementFull?.scope,scope)){
+  if(pavementFull.status==='loading')return pavementFull.promise;
+  if(!refresh&&pavementFull.status==='ready')return Promise.resolve(true);
+ }
+ const receipt={scope,status:'loading'};
+ pavementFull=receipt;
+ receipt.promise=Promise.resolve().then(()=>host.cloud.loadHighwaySegmentsCloud({kind:'pavement'})).then(data=>{
+  if(pavementFull!==receipt||!sameRowScope(pavementScope(),scope))return false;
+  if(data?.kind!=='pavement'||data.section_id!==null||!Array.isArray(data.segments))throw Error('Invalid complete pavement snapshot');
+  highwayState.pavementSegments=(0,host.filterRoadnetSampleSegments)(data.segments,scope.excluded);
+  highwayState.stalePavementSections?.clear();
+  receipt.status='ready';
+  return true;
+ }).catch(()=>{
+  if(pavementFull===receipt)receipt.status='error';
+  return false;
+ });
+ return receipt.promise;
+}
+async function readInitialPavement(scope){
+ if(host.view==='highways'&&highwayState.tab==='pavement')return readFullPavement(scope,true);
+ try{
+  const data=await host.cloud.loadHighwayPavementDistanceCloud();
+  if(!sameRowScope(pavementScope(),scope))return false;
+  if(data?.kind!=='pavement-distance-v1'||!Array.isArray(data.segments))throw Error('Invalid pavement distance projection');
+  pavementDistance={scope,segments:(0,host.filterRoadnetSampleSegments)(data.segments,scope.excluded)};
+  return true;
+ }catch{
+  return sameRowScope(pavementScope(),scope)&&readFullPavement(scope);
+ }
+}
+async function loadAssetPavementSection(sectionId){
+ const scope=pavementScope(),id=String(sectionId??'');
+ if(!scope||!id||!host.online||pavementStatus()==='ready')return;
+ if(pavementDiagram?.id===id&&sameRowScope(pavementDiagram.scope,scope)&&['loading','ready'].includes(pavementDiagram.status))return;
+ const receipt={scope,id,status:'loading',segments:[]};
+ pavementDiagram=receipt;
+ try{
+  const data=await host.cloud.loadHighwaySegmentsCloud({kind:'pavement',sectionId:id});
+  if(pavementDiagram!==receipt||!sameRowScope(pavementScope(),scope))return;
+  if(data?.kind!=='pavement'||data.section_id!==id||!Array.isArray(data.segments)
+     ||data.segments.some(r=>String(r.section_id??r.sectionId??'')!==id))throw Error('Invalid scoped pavement snapshot');
+  receipt.segments=(0,host.filterRoadnetSampleSegments)(data.segments,scope.excluded);
+  receipt.status='ready';
+ }catch{receipt.status='error';}
+}
 async function loadHighwayPhase2Cloud(){
  if(!(host.cloudMode&&host.online&&!highwayState.isSyntheticFallback))return;
  const token=highwayLoadToken,excluded=highwayState.excludedSampleIds;
  const stripSynthetic=rows=>(0, host.filterRoadnetSampleSegments)(rows,excluded);
  highwayState.pavementSegments=stripSynthetic(highwayState.pavementSegments);
  highwayState.rowSegments=stripSynthetic(highwayState.rowSegments);
- const useDeferred=deferredRowReads()&&!!rowScope();
+ const useDeferred=deferredRowReads()&&!!rowScope(),pavScope=pavementScope();
  // A force refresh is not ROW intent; only the open tab or an earlier demand on this connection is.
  const wantsRow=highwayState.tab==='row'||rowReceipt?.scope.key===rowConnection();
  const readyRow=()=>useDeferred?(wantsRow?ensureDeferredRow(true):null):typeof host.cloud.loadHighwaySegmentsCloud==='function'?host.cloud.loadHighwaySegmentsCloud({kind:'row'}):null;
  const [pavRes,rowRes,batchRes]=await Promise.allSettled([
-  typeof host.cloud.loadHighwaySegmentsCloud==='function'?host.cloud.loadHighwaySegmentsCloud({kind:'pavement'}):Promise.resolve(null),
+  pavScope?readInitialPavement(pavScope):typeof host.cloud.loadHighwaySegmentsCloud==='function'?host.cloud.loadHighwaySegmentsCloud({kind:'pavement'}):Promise.resolve(null),
   readyRow(),
   typeof host.cloud.loadHighwayImportBatchCloud==='function'?host.cloud.loadHighwayImportBatchCloud(null):Promise.resolve(null)
  ]);
  if(token!==highwayLoadToken||excluded!==highwayState.excludedSampleIds)return;
- if(pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments)){highwayState.pavementSegments=stripSynthetic(pavRes.value.segments);highwayState.stalePavementSections?.clear();}
+ if(!pavScope&&pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments)){highwayState.pavementSegments=stripSynthetic(pavRes.value.segments);highwayState.stalePavementSections?.clear();}
  if(!useDeferred&&rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=stripSynthetic(rowRes.value.segments);
  if(batchRes.status==='fulfilled'&&Array.isArray(batchRes.value?.batches))highwayState.importState.batches=batchRes.value.batches;
- return {pavement:pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments),row:rowRes.status==='fulfilled'&&(useDeferred?rowRes.value===true:Array.isArray(rowRes.value?.segments))};
+ return {pavement:pavRes.status==='fulfilled'&&(pavScope?pavRes.value===true:Array.isArray(pavRes.value?.segments)),row:rowRes.status==='fulfilled'&&(useDeferred?rowRes.value===true:Array.isArray(rowRes.value?.segments))};
 }
 const highwayPavementRefreshTokens=new Map();
 async function refreshHighwayPavementSection(sectionId){
@@ -841,9 +904,9 @@ async function loadHighwayRegistry(optionsOrForce=false){
  highwayLoadPromise=(async()=>{
   try{
    if(host.cloudMode&&host.online&&typeof host.cloud.loadHighwayRegistryCloud==='function'){
-    const requestedConnection=deferredRowReads()?rowConnection():null;
+    const requestedConnection=(deferredRowReads()||deferPavementReads)?rowConnection():null;
     const data=await host.cloud.loadHighwayRegistryCloud({province:null,query:null,includeInactive:true});
-    if(deferredRowReads()&&requestedConnection!==rowConnection())throw Error('ทะเบียนเปลี่ยนแหล่งข้อมูล กรุณาโหลดอีกครั้ง');
+    if((deferredRowReads()||deferPavementReads)&&requestedConnection!==rowConnection())throw Error('ทะเบียนเปลี่ยนแหล่งข้อมูล กรุณาโหลดอีกครั้ง');
     if(token!==highwayLoadToken)return;
     if(data&&Array.isArray(data.routes)&&Array.isArray(data.sections)){
      const {registry,excluded}=(0, host.filterRoadnetSampleRegistry)(data);
@@ -1845,6 +1908,8 @@ function bindHighways(){
  (0, host.$$)('[data-hw-tab]').forEach(btn=>btn.onclick=()=>{
   if(btn.disabled||false)return;
   highwayState.tab=btn.dataset.hwTab;
+  const pavScope=highwayState.tab==='pavement'&&pavementScope();
+  if(pavScope)void readFullPavement(pavScope).then(()=>{if(host.view==='highways'&&highwayState.tab==='pavement')(0,host.render)();});
   if(highwayState.tab==='row'&&deferredRowReads())void ensureDeferredRow().then(()=>{if(host.view==='highways'&&highwayState.tab==='row')(0,host.render)();});
   highwayState.browseMapFocusSectionId=null;
   (0, host.render)();
@@ -2315,5 +2380,5 @@ function bindHighways(){
  }
  bindHighwayRoadManager();
 }
-return { bindHighways, ensureHighwayRegistrySeed, highwayState, highways, loadHighwayRegistry, openPnPublicManualDialog, rowStatus, openHighwayRouteDialog, openHighwaySectionDialog, openPnPublicCsvDialog, toggleHighwayActiveRecord };
+return { bindHighways, ensureHighwayRegistrySeed, loadAssetPavementSection, highwayState, highways, loadHighwayRegistry, openPnPublicManualDialog, rowStatus, openHighwayRouteDialog, openHighwaySectionDialog, openPnPublicCsvDialog, toggleHighwayActiveRecord };
 }
