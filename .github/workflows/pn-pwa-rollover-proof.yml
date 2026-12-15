@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: git fetch --depth=1 origin 73c9a47970a719b96f73b29cbd7026682a6f7219
       - run: npm ci --prefer-offline
       - run: node tools.mjs build
