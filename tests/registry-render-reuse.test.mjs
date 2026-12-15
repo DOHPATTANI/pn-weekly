@@ -78,3 +78,38 @@ test('registry first render keeps complete scoped metadata and Thai search/sort 
  assert.equal(metadata(createRegistryRender(s,{registryFilter:'paid'}).table(),'selection-ids')[0],'r1');
  assert.equal(metadata(createRegistryRender(s,{sort:{key:'progress',dir:-1}}).table(),'selection-ids')[0],'r2');
 });
+
+test('rename keeps canonical IDs and shows current catalogue without rewriting recorded contract labels',()=>{
+ const s=registryFixture(2),r=s.contractRegistry[0];
+ Object.assign(r,{workCodeId:'WKC-pinned',workNameId:'JOB-pinned',budgetAccountId:'BUD-pinned',workCode:'0042'});
+ s.budgetAccounts=[{id:'BUD-pinned',name:'บัญชีงบใหม่'},{id:'BUD-other',name:r.budgetAccount}];
+ s.workCodes=[{id:'WKC-pinned',name:'0088'},{id:'WKC-other',name:'0042'}];
+ s.workNames=[{id:'JOB-pinned',name:'ชื่อกลางใหม่'},{id:'JOB-other',name:r.title}];
+ const original={title:r.title,workCode:r.workCode,budgetAccount:r.budgetAccount};
+ const v=createRegistryRender(s),html=v.table();
+ assert.deepEqual([r.budgetAccountId,r.workCodeId,r.workNameId],['BUD-pinned','WKC-pinned','JOB-pinned']);
+ assert.deepEqual({title:r.title,workCode:r.workCode,budgetAccount:r.budgetAccount},original);
+ assert.match(html,/บัญชีกลางปัจจุบัน: บัญชีงบใหม่/);
+ assert.match(html,/รหัสงานปัจจุบัน: 0088/);
+ assert.match(html,/ชื่อในบัญชีกลาง: ชื่อกลางใหม่/);
+ assert.match(html,/0042/);
+ assert.ok(html.includes(original.title));
+});
+
+test('render after a master rename creates no twins or relinks, keeps official filter metadata and skips absent IDs',()=>{
+ const s=registryFixture(3),r=s.contractRegistry[0],legacy=s.contractRegistry[1],unknown=s.contractRegistry[2];
+ Object.assign(r,{workCodeId:'WK-A',workNameId:'JOB-A',budgetAccountId:'BUD-A',workCode:'0008'});
+ Object.assign(unknown,{workCodeId:'WK-MISSING',workCode:'0008'});
+ s.budgetAccounts=[{id:'BUD-A',name:r.budgetAccount}];
+ s.workCodes=[{id:'WK-A',name:r.workCode},{id:'WK-OTHER',name:'0999'}];
+ s.workNames=[{id:'JOB-A',name:r.title}];
+ createRegistryRender(s).table();
+ assert.ok(legacy.budgetAccountId&&legacy.workNameId);
+ s.workCodes[0].name='0100';
+ const before=structuredClone(s),rendered=createRegistryRender(s).table(),values=metadata(rendered,'column-values');
+ assert.deepEqual(s,before);
+ assert.equal(unknown.workCodeId,'WK-MISSING');
+ assert.equal((rendered.match(/รหัสงานปัจจุบัน: 0100/g)||[]).length,1);
+ assert.ok(values.some(v=>v.some(x=>typeof x==='string'&&x.includes('0008'))));
+ assert.ok(values.every(v=>v.every(x=>typeof x!=='string'||!x.includes('0100'))));
+});
