@@ -1,0 +1,34 @@
+name: Pavement native disposable edit race proof
+on:
+  push:
+    branches: ['qa/pavement-v3-native']
+  pull_request:
+    paths: ['.github/workflows/pavement-v3-edit-proof.yml']
+permissions:
+  contents: read
+jobs:
+  native-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pn_fixture
+          POSTGRES_DB: pn_row_contention_fixture
+          POSTGRES_PASSWORD: disposable_fixture_only
+        options: >-
+          --health-cmd "pg_isready -U pn_fixture -d pn_row_contention_fixture"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node tests/pavement-v3-edit-native.mjs
+        env:
+          PN_QA_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
