@@ -884,3 +884,29 @@ test('pavement sorts restored segments by station before year or insertion order
  assert.deepEqual(select([after,before,restored]),['first','restored','last']);
  assert.deepEqual(select([restored,before,after]),['first','restored','last']);
 });
+
+test('pavement map keeps confirmed main lines while retaining every active ledger row', () => {
+ const line={type:'LineString',coordinates:[[101.25,6.8691],[101.251,6.8701]]};
+ const otherLine={type:'LineString',coordinates:[[101.25,6.8705],[101.251,6.8715]]};
+ const registryData={routes:[{id:'r',route_code:'0042'}],sections:[
+  {id:'s',route_id:'r',section_code:'0201',km_start_m:69759,km_end_m:77300,km_direction_status:'ascending',reference_geom:line}
+ ]};
+ const main={id:'main',section_id:'s',km_start_m:69759,km_end_m:77300,geometry:otherLine,road_type:'ทางหลัก',surface_type:'AC.',side:'both'};
+ const pavementSegments=[
+  main,
+  {...main,id:'frontage',road_type:'ทางขนาน',surface_type:'Conc.'},
+  {...main,id:'parallel',road_type:'parallel road'},
+  {...main,id:'uturn',road_form:'จุด U-turn'},
+  {...main,id:'other',road_type:'ทางอื่นๆ'},
+  {...main,id:'ambiguous',road_type:'',road_form:'ทางหลัก',lane:'L1'},
+  {...main,id:'missing-line',geometry:null,section_id:'no-reference'},
+  {...main,id:'legacy-main',road_type:undefined,lane:' ＭＡＩＮ ＲＯＡＤ '},
+ ];
+ const vm=Selectors.selectPavementViewModel({registryData,pavementSegments,selectedSegmentId:'frontage'});
+ assert.equal(vm.filteredSegments.length,8);
+ assert.equal(vm.selectedSegment.id,'frontage');
+ assert.deepEqual(vm.mapFeatures.map(s=>s.id),['legacy-main','main']);
+ assert.ok(vm.mapFeatures.every(s=>s.selected===false&&s.geometrySource==='registry'));
+ assert.deepEqual(vm.mapFeatures.find(s=>s.id==='main').geometry,line);
+ assert.deepEqual(Selectors.selectPavementViewModel({registryData,pavementSegments:[pavementSegments[1]]}).mapFeatures,[]);
+});
