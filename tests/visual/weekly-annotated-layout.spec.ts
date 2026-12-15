@@ -89,7 +89,10 @@ for (const mode of ['light', 'dark']) {
   const archiveAction = dock.getByRole('button', { name: /ตรวจสอบและเก็บรายงาน/ });
   await expect(archiveAction).toBeVisible();
   {
-   const buttons = [update, dock.locator(':scope > details > summary.btn')];
+   const tools = dock.locator(':scope > details > summary.btn');
+   await expect(tools).toHaveAccessibleName('เครื่องมือเพิ่มเติม');
+   await expect(tools.locator('svg[aria-hidden="true"]')).toBeVisible();
+   const buttons = [update, tools];
    const sizes = await Promise.all(buttons.map(button => button.boundingBox()));
    expect(sizes.every(box=>box && box.height>=40)).toBe(true);
    if(widths[info.project.name]<=640){
@@ -931,7 +934,12 @@ for (const mode of ['light', 'dark']) test(`comparable mobile controls keep thei
  await page.locator('#report-select').selectOption('qa-draft');
  const command=page.locator('.ref-top-action-strip>button.primary:visible').first();
  const tools=page.locator('.operational-more>summary.btn:visible').first();
- for(const item of [command,tools])await expectCompact(item);
+ await expectCompact(command);
+ await expect(tools).toBeVisible();
+ await expect.poll(()=>tools.evaluate(measure).then(({target,paint})=>Math.abs(target-paint))).toBeLessThanOrEqual(2);
+ const update=page.locator('#save-weekly-drafts');
+ await expect(update).toBeVisible();
+ expect(Math.abs((await update.evaluate(measure)).target-(await tools.evaluate(measure)).target)).toBeLessThanOrEqual(1);
  await page.locator('#dashboard-tools-toggle').click();
  const clear=page.locator('#dashboard-clear');
  await expectCompact(clear);

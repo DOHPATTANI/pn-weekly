@@ -347,7 +347,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
    .operational-more>summary.btn,#dashboard-clear
   ):not([data-loading="true"],[aria-busy="true"])::before{
   content:"";position:absolute;pointer-events:none;z-index:-1;box-sizing:border-box;
-  inset-inline:0;inset-block-start:50%;transform:translateY(-50%);block-size:30px;
+  inset-inline:0;inset-block-start:50%;transform:translateY(-50%);block-size:var(--pn-mobile-control-paint-block,30px);
   border:1px solid var(--pn-mobile-control-border);border-radius:inherit;
   background:var(--pn-mobile-control-fill);
  }

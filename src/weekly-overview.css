@@ -404,12 +404,15 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table bu
 [data-paid-carry-row]{font-weight:650}
 
 /* One weekly edit command; creating a week stays the main action. */
+#app.highways-ui[data-screen="weekly"] .operational-dock > .operational-more > summary{
+ --pn-mobile-control-paint-block:100%;
+}
 html body.highways-shell #app.highways-ui[data-screen="weekly"] .operational-dock #save-weekly-drafts:not([data-weekly-update="save"]){
  background:var(--bg-elevated)!important;color:var(--text-primary)!important;
  border:1px solid var(--border-control)!important;box-shadow:none;
 }
 #app.highways-ui[data-screen="weekly"] .operational-dock #save-weekly-drafts > svg,
-#app.highways-ui[data-screen="weekly"] .operational-dock [data-action="new-report"] > svg{flex:none}
+#app.highways-ui[data-screen="weekly"] .operational-dock :is([data-action="new-report"],.operational-more > summary) > svg{flex:none}
 @media screen and (max-width:700px){
  html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock > :is([data-action="new-report"],[data-action="lock"]){grid-column:1/-1}
  html body.highways-shell #app.highways-ui[data-screen="weekly"]>.operational-dock > .weekly-batch-tools:not([hidden]){
