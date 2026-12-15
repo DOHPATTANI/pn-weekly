@@ -1,0 +1,33 @@
+name: Synthetic route retired column proof
+on:
+  push:
+    branches: [test/route-retired-columns-307]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: node tools.mjs verify-source && node tools.mjs build && node --test tests/app-bundle-budget.test.mjs
+      - run: npx --no-install playwright test highway-route-retired-columns.spec.ts --project desktop-reference --project mobile-390 --retries=0
+      - name: Verify Chromium-equivalent cases in WebKit
+        shell: bash
+        run: |
+          cat > playwright.retired-route-webkit.config.ts <<'TS'
+          import config from './playwright.config';
+          export default {
+            ...config,
+            use:{...config.use,browserName:'webkit',launchOptions:{}},
+            projects:config.projects?.filter(p=>['desktop-reference','mobile-390'].includes(p.name))
+              .map(p=>({...p,use:{...p.use,browserName:'webkit'}})),
+          };
+          TS
+          npx --no-install playwright test --config=playwright.retired-route-webkit.config.ts highway-route-retired-columns.spec.ts --retries=0

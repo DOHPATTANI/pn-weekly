@@ -1035,7 +1035,6 @@ function openHighwayRouteDialog(routeId=''){
   const validTo=validToVal||null;
   if(!routeCode)throw Error('กรุณาระบุหมายเลขทางหลวง');
   if(!officialName)throw Error('กรุณาระบุชื่อสายทางทางการ');
-  if(validFrom&&validTo&&validTo<validFrom)throw Error('วันสิ้นสุดผลบังคับต้องไม่น้อยกว่าวันเริ่มมีผล');
   const candidate={networkOwnerCode,routeCode};
   if(routes.some(r=>r.id!==existing?.id&&(0, host.isSameNetworkRoute)(r,candidate)))throw Error(`พบรหัสสายทาง ${routeCode} ซ้ำในเจ้าของโครงข่าย ${networkOwnerCode}`);
   const payload={...(existing?{id:existing.id}:{}),networkOwnerCode,routeCode,officialName,highwayClass,aliases,validFrom,validTo,isActive:existing?(existing.isActive??existing.is_active??true)!==false:true,sourceSystem:existing?(existing.sourceSystem??existing.source_system??'manual'):'manual'};
