@@ -14,7 +14,7 @@ const project={id:'qa-global-project',year:2569,funding:'DOH',contract:'QA-GLOBA
 const contract={...project,id:'qa-global-contract',projectId:project.id,contractorId:'qa-global-company',contractValue:100000,segments};
 const report={id:'qa-global-report',year:2569,funding:'DOH',title:'Synthetic audit report',start:'2026-11-24',end:'2026-11-30',reference:'2026-11-30',locked:true,imported:true,entries:{},snapshots:{}};
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:1,years:[2569],projects:[project],contractRegistry:[contract],contractors:[{id:'qa-global-company',name:project.contractor}],reports:[report],settings:{highwayConfig:{features:{longdoMap:false}}}}));
-const pavement=[{id:'qa-global-pavement',section_id:section.id,is_active:true,survey_year:2569,km_start_m:69759,km_end_m:77300,side:'both',road_type:'ทางหลัก',lanes_left:1,lanes_right:1,province_name:'ปัตตานี',surface_type:'AC.'}];
+const pavement=[{id:'qa-global-pavement',section_id:section.id,is_active:true,survey_year:2569,km_start_m:69759,km_end_m:77300,side:'both',road_type:'ทางหลัก',lanes_left:1,lanes_right:1,lanes_total:2,width_m:7,province_name:'ปัตตานี',surface_type:'AC.'}];
 
 async function open(page:Page,screen:keyof typeof modules){
  const [assetFile,assetPin]=modules[screen];
@@ -42,7 +42,8 @@ async function open(page:Page,screen:keyof typeof modules){
   if(file==='pn2_load_asset_history')return mock({asset,assets:[{...asset,contractCount:1}],contractRegistry:[contract],years:[2569],fundingSources:[],unlinkedContracts:0});
   if(file==='pn2_highway_list_registry')return mock({routes:[route],sections:[section],audit:[]});
   if(file==='pn2_highway_list_import_batch')return mock({batches:[],batch:null,rows:[]});
-  if(file==='pn2_highway_list_segments'){const kind=req.postDataJSON()?.requested_kind;return mock({kind,pavement_details_csv_v2:true,segments:kind==='pavement'?pavement:[]});}
+  if(file==='pn2_highway_pavement_distance_v1')return mock({kind:'pavement-distance-v1',segments:pavement});
+  if(file==='pn2_highway_list_segments'){const params=req.postDataJSON(),kind=params?.requested_kind,section_id=params?.requested_section_id??null;return mock({kind,section_id,pavement_details_csv_v2:true,segments:kind==='pavement'?pavement.filter(p=>!section_id||p.section_id===section_id):[]});}
   if(/patch|save|record|apply|upsert|delete|commit|stage|toggle/.test(file))writes.push(file);else other.push(file);
   return reqRoute.abort();
  });
