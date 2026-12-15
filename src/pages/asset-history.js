@@ -406,7 +406,7 @@ export const createAssetHistoryPage = getBindings => ctx => {
     <span class="ah-legend-item"><i style="height:2px;background:#facc15"></i>ไม่มี</span>
    </div>
 
-   ${!mainSegs.length ? '<p class="sub" role="status">ยังไม่มีข้อมูลจำนวนช่องซ้าย–ขวาที่วาดได้ในตอนควบคุมนี้</p>' : ''}
+   ${!mainSegs.length ? '<p class="sub" role="status">'+(hwContext?.matched&&highwayState?.deferredPavementStatus&&highwayState.deferredPavementStatus!=='ready'&&highwayState.pavementDiagramSnapshot?.status!=='ready'?(highwayState.pavementDiagramSnapshot?.status==='error'?'โหลดข้อมูลผิวทางไม่สำเร็จ กรุณารีเฟรช':'กำลังโหลดข้อมูลผิวทาง…'):'ยังไม่มีข้อมูลจำนวนช่องซ้าย–ขวาที่วาดได้ในตอนควบคุมนี้')+'</p>' : ''}
    <div id="roadViewport" class="ah-road-viewport" style="background:${isDark ? 'linear-gradient(180deg, #0f1b16 0%, #13211b 100%)' : 'linear-gradient(180deg, #edf5ee 0%, #f4f8f4 100%)'}">
     <svg viewBox="0 0 ${svgW} ${svgH}" style="width:${zoom > 1 ? svgW + 'px' : '100%'};min-width:780px;height:auto;display:block">
      <defs>
