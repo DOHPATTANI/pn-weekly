@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-17 - Keep the OpenBot QA skill in PN Weekly
+
+- Track the reusable read-only QA instructions in `.agents/skills/openbot-pn-weekly/SKILL.md`. Do not add a runtime dependency, GitHub connection or automation: skill activation is separate in OpenBot, and test work stays on synthetic fixtures with production read-only. Roll back by reverting the documentation changes; remove the personal copy separately if one was created in OpenBot.
+
 ## 2026-12-15 - Share the pavement account table presentation with Asset History
 
 - Keep one set of pavement headers, row cells and responsive table styles. Under the diagram, display the selected control section’s exact scoped read only and keep the recorded lane surfaces and dimensions as secondary text. Keep map, editing and management separate; a rollback only restores the old presentation.
