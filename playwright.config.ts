@@ -2,6 +2,7 @@ import { defineConfig, devices, chromium } from '@playwright/test';
 import { chromiumLaunchOptions } from './tools/test-runtime.mjs';
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:4173';
+const focusBrowser = process.env.PN_FOCUS_ENGINE === 'webkit' ? 'webkit' : 'chromium';
 
 export default defineConfig({
   testDir: './tests/visual',
@@ -18,9 +19,9 @@ export default defineConfig({
     : [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL,
-    browserName: 'chromium',
+    browserName: focusBrowser,
     headless: true,
-    launchOptions: chromiumLaunchOptions(chromium),
+    launchOptions: focusBrowser === 'chromium' ? chromiumLaunchOptions(chromium) : undefined,
     viewport: { width: 2048, height: 1143 },
     deviceScaleFactor: 1,
     colorScheme: 'light',
@@ -33,7 +34,7 @@ export default defineConfig({
     {
       name: 'desktop-reference',
       use: {
-        ...devices['Desktop Chrome'],
+        ...devices[focusBrowser === 'webkit' ? 'Desktop Safari' : 'Desktop Chrome'],
         viewport: { width: 2048, height: 1143 },
         deviceScaleFactor: 1
       }

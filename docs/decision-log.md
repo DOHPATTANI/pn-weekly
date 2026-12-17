@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-17 - Keep keyboard focus with the active PN Weekly panel
+
+- Restore the notification bell on dismissal only; follow action focus to the destination instead. Contain keyboard navigation inside the open mobile drawer, restore the opener on cancellation, and use 44px mobile touch targets. Keep archive action assertions in required CI with the current renderer. Verify with isolated Chromium/WebKit fixtures. No production writes, schema, access model or dependencies change. Roll back by reverting the code, generated bundles and checks together.
+
 ## 2026-12-17 - Keep the OpenBot QA skill in PN Weekly
 
 - Track the reusable read-only QA instructions in `.agents/skills/openbot-pn-weekly/SKILL.md`. Do not add a runtime dependency, GitHub connection or automation: skill activation is separate in OpenBot, and test work stays on synthetic fixtures with production read-only. Roll back by reverting the documentation changes; remove the personal copy separately if one was created in OpenBot.

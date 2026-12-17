@@ -3012,6 +3012,13 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
    z-index: 9999 !important;
   }
   body.highways-shell #app-sidebar.sidebar.open { transform: translateX(0); box-shadow: var(--shadow-lg) !important; }
+  #app-sidebar nav button,
+  #app-sidebar .sidebar-utility { min-height: 44px !important; }
+  html body.highways-shell #app-sidebar.sidebar .sidebar-toggle,
+  html body.highways-shell #executiveHeader.executive-header .executive-copy #mobile-menu {
+   min-width: 44px !important;
+   min-height: 44px !important;
+  }
   body.highways-shell #app-sidebar.sidebar .sidebar-label,
   body.highways-shell #app-sidebar.sidebar .nav-caption,
   body.highways-shell #app-sidebar.sidebar .nav-text { display: block !important; }
