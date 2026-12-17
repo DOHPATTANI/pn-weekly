@@ -165,7 +165,11 @@ try{
   await waitFail('quota');fault='';quota=seen.some(x=>x.name==='sw-test-failure');assert.ok(quota);
   await devtools.send('Storage.overrideQuotaForOrigin',{origin});
  }
- await update();await waitForAsyncBoolean(a,async expected=>{
+ await candidate.setOffline(true);
+ await a.waitForFunction(()=>!navigator.onLine);
+ await candidate.setOffline(false);
+ // A tab already in use must check on reconnect, without navigation or a test-triggered update().
+ await waitForAsyncBoolean(a,async expected=>{
   const reg=await navigator.serviceWorker.getRegistration(), has=(await caches.keys()).includes(expected);
   return !!reg?.waiting&&has&&Boolean(await (await caches.open(expected)).match('/pn-weekly/__pn_weekly_shell_complete__'));
  },cacheName(bId),{timeout:15000});
@@ -194,6 +198,6 @@ try{
  const rollback=await candidate.newPage();await fresh.close();await waitActivated(candidate,aId);await show(rollback,'/weekly');
  assert.equal((await proofState(rollback)).app[0],token(A));assert.deepEqual((await proofState(rollback)).cache,[cacheName(aId)]);
  assert.deepEqual((await proofState(rollback)).blocked,[]);
- console.log(JSON.stringify({offlineDeepLink:true,interruption:testedFault,engine,quota,oldIdle:true,legacyMigration:true,multipleTabWaiting:true,latestOnCloseReopen:true,rollbackManaged:true,persistentThaiUpdateHint:true,noFalseSaveSuccess:true,indexedDbDraftPreserved:true,noWrites:true}));
+ console.log(JSON.stringify({offlineDeepLink:true,interruption:testedFault,engine,quota,oldIdle:true,legacyMigration:true,multipleTabWaiting:true,latestOnCloseReopen:true,rollbackManaged:true,persistentThaiUpdateHint:true,offlineReconnectUpdateHint:true,noFalseSaveSuccess:true,indexedDbDraftPreserved:true,noWrites:true}));
  await candidate.close();
 }finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
