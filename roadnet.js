@@ -3301,11 +3301,10 @@ function _hwSelNumOrNull(val) {
 function _hwSelLedgerSegment(seg, idx, prefix, sectionById, registrySlice, rules) {
  const sectionId = String(seg.sectionId ?? seg.section_id ?? '');
  const sec = sectionById.get(sectionId) || null;
- // Pavement receipts can carry historical labels; current registry fields are authoritative when the ID matches.
- const current = prefix === 'PAV' ? sec : null;
- const routeCode = current?.routeCode || rules.normalizeHighwayCodeInput(seg.routeCode ?? seg.route_code) || sec?.routeCode || '';
- const sectionCode = current?.sectionCode || rules.normalizeHighwayCodeInput(seg.sectionCode ?? seg.section_code) || sec?.sectionCode || '';
- const sectionName = current?.sectionName ?? (rules.normalizeHighwayCodeInput(seg.sectionName ?? seg.section_name) || sec?.sectionName || '');
+ // Ledger receipts can carry historical labels; current registry fields are authoritative when the ID matches.
+ const routeCode = sec?.routeCode || rules.normalizeHighwayCodeInput(seg.routeCode ?? seg.route_code);
+ const sectionCode = sec?.sectionCode || rules.normalizeHighwayCodeInput(seg.sectionCode ?? seg.section_code);
+ const sectionName = sec?.sectionName ?? rules.normalizeHighwayCodeInput(seg.sectionName ?? seg.section_name);
  const kmStartM = rules.parseKmMetresStrict(seg.kmStartM ?? seg.km_start_m);
  const kmEndM = rules.parseKmMetresStrict(seg.kmEndM ?? seg.km_end_m);
  const lengthM = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM ? kmEndM - kmStartM : (Number(seg.length_m ?? seg.lengthM) || 0);

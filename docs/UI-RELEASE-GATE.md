@@ -5,9 +5,9 @@
 ## 1. ก่อนแก้ไข
 
 - ระบุหน้าที่ได้รับผลโดยตรงและหน้าที่ใช้ shared component/CSS เดียวกัน
-- อ่าน DESIGN.md, UX-CONTRACT.md และตรวจ DOM/CSS owners จริงก่อนเสนอ layout
+- อ่าน DESIGN.md (v27.4), [UI Layout Standards](UI-LAYOUT-STANDARDS-v27.3.md), `.agents/skills/pn-impeccable-review/SKILL.md` และตรวจ DOM/CSS owners จริง (`src/theme-tokens.css`, `src/ui-surfaces.css`, `src/reference-shell.css`) ก่อนเสนอ layout
 - เทียบหน้าปัจจุบันกับแบบที่ผู้ใช้อนุมัติ ระบุจุดต่างใน acceptance matrix ห้ามใช้ความจำหรือ build ผ่านเป็นหลักฐานว่าหน้าตาตรงแบบ
-- ออกแบบลำดับเดียวกัน: ชื่อหน้า → ขอบเขตข้อมูล → ค้นหา/ตัวกรอง/คำสั่ง → สรุป → ตาราง โดยยุบขั้นที่รวมกันได้ ไม่มีแถบแยกเพียงเพื่อวางปุ่มเดียวโดยไม่มีเหตุผลด้านงาน
+- ออกแบบลำดับเดียวกัน: ชื่อหน้า → ขอบเขตข้อมูล → ค้นหา/ตัวกรอง/คำสั่ง → สรุป → ตาราง โดยยุบขั้นที่รวมกันได้ ไม่มีแถบแยกเพียงเพื่อวางปุ่มเดียวโดยไม่มีเหตุผลด้านงาน ยึด token-first (ไม่เพิ่มสี literal หรือ magic spacing นอก `src/theme-tokens.css`) และไม่ซ้อน `.card .card`
 
 ## 2. ข้อผิดพลาดที่ห้ามผ่าน release
 
@@ -28,8 +28,8 @@
 ## 3. Browser evidence ก่อน push ที่นำไป deploy
 
 1. รัน source generation, focused tests และเปิดเว็บจากโค้ด revision เดียวกัน
-2. ตรวจทุกหน้าที่ได้รับผลที่ desktop 1440 หรือ 1500px, tablet 768px และ mobile 375px รวม breakpoint 640px หากเปลี่ยนตาราง เกณฑ์ viewport ของโครงการที่กว้างกว่านี้ยังคงใช้
-3. ถ้าแก้ shared shell/toolbar/tokens ต้องตรวจทุกหน้าหลัก ไม่สุ่มเพียงหน้าเดียว ตรวจ Sidebar ทั้งสองโหมดอย่างน้อย desktop
+2. ตรวจทุกหน้าที่ได้รับผลที่ desktop 1440 หรือ 1500px, tablet 768px และ mobile 320/375/390px รวม breakpoint 640px ทั้ง Light และ Dark หากเปลี่ยนตาราง เกณฑ์ viewport ของโครงการที่กว้างกว่านี้ยังคงใช้
+3. ถ้าแก้ shared shell/toolbar/tokens (`src/theme-tokens.css`, `src/ui-surfaces.css`, `src/reference-shell.css`) ต้องตรวจทุกหน้าหลัก ไม่สุ่มเพียงหน้าเดียว ตรวจ Sidebar ทั้งสองโหมดอย่างน้อย desktop และตรวจปุ่ม `#executiveTheme` + `#mobile-bottom-nav`
 4. เก็บภาพหลังฟอนต์/ข้อมูล/DOM mounting เสร็จและปิด toast ที่บังหน้า ตรวจซ้ำหลังสลับหน้า เปลี่ยน scope และเปิดเมนูที่เกี่ยวข้อง
 5. ตรวจภาพด้วยสายตาจริง เทียบลำดับข้อมูล ความหนาแน่น alignment spacing และ hierarchy กับแบบที่อนุมัติ พร้อมบันทึก Pass/Fail/Not run และไฟล์ภาพใน work/ ใช้ข้อมูลทดสอบที่แยกจาก production หรือปกปิดข้อมูลอ่อนไหวในหลักฐาน
 6. เมื่อมี baseline ที่อนุมัติ ให้รัน screenshot comparison ด้วย หากยังไม่มี ห้ามสร้าง baseline จาก implementation แล้วอ้างว่าตรงต้นแบบ การตรวจ screenshot ด้วยสายตาต้องระบุให้ชัดว่าไม่ใช่ pixel comparison

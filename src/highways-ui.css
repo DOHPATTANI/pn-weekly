@@ -1,185 +1,487 @@
 /* Highways: shared operational surfaces. Official report/P301 renderers excluded. */
-@media screen{
- html[data-ui-theme]{--highways-brand:var(--bg-sidebar);--highways-accent:var(--hero-accent);--highways-paper:var(--bg-surface);--highways-page:var(--bg-page);--highways-rule:var(--border);--highways-shadow:var(--card-shadow-css)}
- html[data-ui-theme] body{background:var(--bg-page);color:var(--text-primary)}
- html[data-ui-theme] .sidebar{background:linear-gradient(165deg,var(--bg-sidebar),var(--bg-sidebar-end) 76%)!important}
- html[data-ui-theme] .sidebar .brand{border-color:rgb(255 255 255 / 12%);box-shadow:none}
- html[data-ui-theme] .sidebar nav button.active{border-left:3px solid var(--hero-accent);background:var(--bg-sidebar-active)}
- #app.highways-ui{padding:24px!important}
- #app.highways-ui>.global-scope-bar{border-top:3px solid var(--accent);border-radius:10px!important;box-shadow:var(--doh-panel-shadow);margin-bottom:20px!important}
- #app.highways-ui>.card,#app.highways-ui .table-card,#app.highways-ui .registry-panel,#app.highways-ui .archive-panel{border-radius:10px;box-shadow:var(--doh-panel-shadow)}
- #app.highways-ui .table-density{padding:14px 16px!important;gap:12px!important;min-height:72px}
- #app.highways-ui .table-density .search-field{max-width:460px;flex:1 1 260px}
- #app.highways-ui .table-density>.selection-toolbar{margin-left:auto!important;display:flex;align-items:center;gap:8px}
- #app.highways-ui .table-density>label{margin:0!important;flex:none;white-space:nowrap}
- #app.highways-ui .operational-table th{font-size:12px;font-weight:600;text-align:left;line-height:1.6}
- #app.highways-ui .operational-table td{font-size:14px;line-height:1.65;font-variant-numeric:tabular-nums}
- #app.highways-ui .operational-table th{background:var(--bg-elevated);color:var(--text-secondary);border-bottom:1px solid var(--border)}
- #app.highways-ui .operational-table .sub{font-size:12px;line-height:1.6;margin-top:4px}
- #app.highways-ui .operational-table .sort-head{gap:8px}
- #app.highways-ui .catalog-tabs{padding:12px!important;gap:8px!important}
- #app.highways-ui .catalog-group-label{font-size:11px;font-weight:600;line-height:1.4}
- #app.highways-ui .catalog-table,.highways-ui .archive-table{margin-top:0!important}
- #app.highways-ui .p301-register{padding:16px!important}
- #app.highways-ui .p301-summary{margin:16px 0!important}
- #app.highways-ui .p301-stat{border-radius:10px!important;box-shadow:var(--doh-panel-shadow)}
- #app.highways-ui .p301-stat>span{font-size:14px;font-weight:500}
- #app.highways-ui .p301-stat>strong{font-size:28px;font-variant-numeric:tabular-nums}
- #app.highways-ui .global-scope-bar .period-control{justify-content:flex-start!important}
- #app.highways-ui .global-scope-bar .period-control>label{min-width:max-content!important;flex:none!important}
- #app.highways-ui .global-scope-bar .period-control>label select{min-width:0!important;box-sizing:border-box!important}
- #app.highways-ui .btn{border-radius:8px;min-height:40px;font-weight:500}
- #app.highways-ui .btn:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
- #app.highways-ui .notice{border-radius:8px;line-height:1.65}
- @media(max-width:850px){#app.highways-ui{padding:16px!important}}
- @media(max-width:640px){#app.highways-ui{padding:12px!important}#app.highways-ui .table-density{flex-wrap:wrap}#app.highways-ui .table-density>.search-field{flex-basis:100%;max-width:none}#app.highways-ui .table-density>.selection-toolbar{margin-left:0!important}#app.highways-ui .global-scope-bar .period-control>label{min-width:0!important;flex:1 1 100%!important}#app.highways-ui .btn{min-height:44px}#app.highways-ui .operational-table input{font-size:16px}}
+@media screen {
+ html[data-ui-theme] {
+  --highways-brand: var(--bg-sidebar);
+  --highways-accent: var(--hero-accent);
+  --highways-paper: var(--bg-surface);
+  --highways-page: var(--bg-page);
+  --highways-rule: var(--border);
+  --highways-shadow: var(--card-shadow-css);
+ }
+ html[data-ui-theme] body { background: var(--bg-page); color: var(--text-primary); }
+ html[data-ui-theme] .sidebar {
+  background: linear-gradient(165deg, var(--bg-sidebar), var(--bg-sidebar-end) 76%) !important;
+ }
+ html[data-ui-theme] .sidebar .brand {
+  border-color: var(--sidebar-border);
+  box-shadow: none;
+ }
+ html[data-ui-theme] .sidebar nav button.active {
+  background: var(--bg-sidebar-active);
+  border-color: color-mix(in srgb, var(--hero-accent) 44%, transparent);
+ }
+ #app.highways-ui { padding: var(--space-6) !important; }
+ #app.highways-ui > .global-scope-bar {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md) !important;
+  box-shadow: none;
+  margin-bottom: var(--space-5) !important;
+ }
+ #app.highways-ui > .card,
+ #app.highways-ui .table-card,
+ #app.highways-ui .registry-panel,
+ #app.highways-ui .archive-panel {
+  border-radius: var(--radius-md);
+ }
+ #app.highways-ui .table-density {
+  padding: var(--space-3) var(--space-4) !important;
+  gap: var(--space-3) !important;
+  min-height: 64px;
+ }
+ #app.highways-ui .table-density .search-field { max-width: 460px; flex: 1 1 260px; }
+ #app.highways-ui .table-density > .selection-toolbar {
+  margin-left: auto !important;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+ }
+ #app.highways-ui .table-density > label { margin: 0 !important; flex: none; white-space: nowrap; }
+ #app.highways-ui .operational-table th {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: left;
+  line-height: 1.5;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+ }
+ #app.highways-ui .operational-table td {
+  font-size: var(--text-base);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+ }
+ #app.highways-ui .operational-table .sub {
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  margin-top: var(--space-1);
+ }
+ #app.highways-ui .operational-table .sort-head { gap: var(--space-2); }
+ #app.highways-ui .catalog-tabs { padding: var(--space-3) !important; gap: var(--space-2) !important; }
+ #app.highways-ui .catalog-group-label { font-size: var(--text-xs); font-weight: 600; line-height: 1.4; }
+ #app.highways-ui .catalog-table,
+ .highways-ui .archive-table { margin-top: 0 !important; }
+ #app.highways-ui .p301-register { padding: var(--space-4) !important; }
+ #app.highways-ui .p301-summary { margin: var(--space-4) 0 !important; }
+ #app.highways-ui .p301-stat {
+  border-radius: var(--radius-md) !important;
+  border: 1px solid var(--border);
+  box-shadow: none;
+ }
+ #app.highways-ui .p301-stat > span { font-size: var(--text-base); font-weight: 500; }
+ #app.highways-ui .p301-stat > strong { font-size: var(--text-3xl); font-variant-numeric: tabular-nums; }
+ #app.highways-ui .global-scope-bar .period-control { justify-content: flex-start !important; }
+ #app.highways-ui .global-scope-bar .period-control > label { min-width: max-content !important; flex: none !important; }
+ #app.highways-ui .global-scope-bar .period-control > label select { min-width: 0 !important; box-sizing: border-box !important; }
+ #app.highways-ui .btn { border-radius: var(--radius-sm); min-height: 40px; font-weight: 500; }
+ #app.highways-ui .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+ #app.highways-ui .notice { border-radius: var(--radius-sm); line-height: 1.65; }
+ @media (max-width: 850px) { #app.highways-ui { padding: var(--space-4) !important; } }
+ @media (max-width: 640px) {
+  #app.highways-ui { padding: var(--space-3) !important; }
+  #app.highways-ui .table-density { flex-wrap: wrap; }
+  #app.highways-ui .table-density > .search-field { flex-basis: 100%; max-width: none; }
+  #app.highways-ui .table-density > .selection-toolbar { margin-left: 0 !important; }
+  #app.highways-ui .global-scope-bar .period-control > label { min-width: 0 !important; flex: 1 1 100% !important; }
+  #app.highways-ui .btn { min-height: 44px; }
+  #app.highways-ui .operational-table input { font-size: 16px; }
+ }
 }
 
-#hw-reference-preview[hidden],#hw-reference-editor[hidden]{display:none}
-#hw-reference-preview:not([hidden]),#hw-reference-editor:not([hidden]){padding:.5rem 1rem}
-#hw-reference-preview .actions,#hw-reference-editor .actions{flex-wrap:wrap;justify-content:flex-start}
-#hw-reference-preview [role="status"]:empty,#hw-reference-editor [role="status"]:empty{display:none}
-.hw-map-stage[data-hw-reference-open]::after,.hw-map-stage[data-hw-draft-open]::after{content:"+";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);color:#fff;text-shadow:0 0 2px #000,1px 1px #000,-1px -1px #000;font:700 28px/1 sans-serif;pointer-events:none;z-index:2}
+#hw-reference-preview[hidden],
+#hw-reference-editor[hidden] { display: none; }
+#hw-reference-preview:not([hidden]),
+#hw-reference-editor:not([hidden]) { padding: var(--space-2) var(--space-4); }
+#hw-reference-preview .actions,
+#hw-reference-editor .actions { flex-wrap: wrap; justify-content: flex-start; }
+#hw-reference-preview [role="status"]:empty,
+#hw-reference-editor [role="status"]:empty { display: none; }
+.hw-map-stage[data-hw-reference-open]::after,
+.hw-map-stage[data-hw-draft-open]::after {
+ content: "+";
+ position: absolute;
+ inset: 50% auto auto 50%;
+ transform: translate(-50%, -50%);
+ color: var(--hero-text);
+ text-shadow: var(--shadow-text-hero);
+ font-family: var(--font-body);
+ font-weight: 700;
+ font-size: 28px;
+ line-height: 1;
+ pointer-events: none;
+ z-index: 2;
+}
 
 /* One responsive road/construction workspace; the existing map is moved in, not cloned. */
-#app.highways-ui[data-screen="highways"] .hw-road-manager-entry{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;margin:0 0 .75rem}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:44px;min-width:0;max-width:100%;white-space:normal;text-wrap:balance;text-align:center}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger svg{width:20px;height:20px;flex:none}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger:hover:not(:disabled){background:var(--brand-soft)}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger:active:not(:disabled){box-shadow:inset 0 0 0 1px var(--primary)}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger:disabled{cursor:default;opacity:.55}
-#app.highways-ui[data-screen="highways"] .hw-road-manager{box-sizing:border-box;color:var(--text-primary);background:var(--bg-elevated);border:1px solid var(--border);border-radius:1rem;margin:auto;padding:0;width:min(72rem,calc(100% - 2rem));max-width:none;max-height:calc(100dvh - 2rem);overflow:auto}
-#app.highways-ui[data-screen="highways"] .hw-road-manager::backdrop{background:rgba(0,0,0,.55)}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;padding:1rem;border-bottom:1px solid var(--border)}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-head h2{margin:0;font-size:clamp(1rem,2.6vw,1.5rem)}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-head .btn{flex:none;min-height:44px}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);align-items:start;gap:1rem;padding:1rem}
-#app.highways-ui[data-screen="highways"] :is(.hw-road-manager-panel,.hw-road-manager-map){min-width:0}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-panel{display:grid;gap:.7rem}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-panel select{width:100%;min-width:0}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-actions{display:flex;flex-wrap:wrap;gap:.5rem}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-contracts{justify-self:start}
-#app.highways-ui[data-screen="highways"] [data-hw-manager-tools]{display:grid;gap:.5rem;min-width:0}
-#app.highways-ui[data-screen="highways"] .hw-road-manager-map .hw-map-pane{margin:0}
-@media(max-width:760px){
- #app.highways-ui[data-screen="highways"] .hw-road-manager-entry{justify-content:flex-start}
- #app.highways-ui[data-screen="highways"] .hw-road-manager-body{grid-template-columns:minmax(0,1fr);padding:.75rem}
- #app.highways-ui[data-screen="highways"] .hw-road-manager{width:calc(100% - 1rem);max-height:calc(100dvh - 1rem)}
- /* Keep Close in the dialog flow above the mobile scrollport, not over the map. */
- #app.highways-ui[data-screen="highways"] .hw-road-manager[open]{display:flex;flex-direction:column;overflow:hidden}
- #app.highways-ui[data-screen="highways"] .hw-road-manager-head{flex:none;background:var(--bg-elevated)}
- #app.highways-ui[data-screen="highways"] .hw-road-manager-body{min-block-size:0;overflow:auto;overscroll-behavior:contain}
+#app.highways-ui[data-screen="highways"] .hw-road-manager-entry {
+ display: flex;
+ flex-wrap: wrap;
+ justify-content: flex-end;
+ gap: var(--space-2);
+ margin: 0 0 var(--space-3);
+}
+#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: var(--space-2);
+ min-height: 44px;
+ min-width: 0;
+ max-width: 100%;
+ white-space: normal;
+ text-wrap: balance;
+ text-align: center;
+}
+#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger svg { width: 20px; height: 20px; flex: none; }
+#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger:hover:not(:disabled) { background: var(--brand-soft); }
+#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger:focus-visible {
+ outline: 2px solid var(--focus-ring);
+ outline-offset: 2px;
+}
+#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger:active:not(:disabled) {
+ box-shadow: inset 0 0 0 1px var(--primary);
+}
+#app.highways-ui[data-screen="highways"] .hw-road-manager-trigger:disabled {
+ cursor: not-allowed;
+ opacity: 0.55;
+ background: var(--bg-elevated);
+ color: var(--text-muted);
+ border-color: var(--border);
+}
+#app.highways-ui[data-screen="highways"] .hw-road-manager {
+ box-sizing: border-box;
+ color: var(--text-primary);
+ background: var(--bg-elevated);
+ border: 1px solid var(--border);
+ border-radius: var(--radius-lg);
+ margin: auto;
+ padding: 0;
+ width: min(72rem, calc(100% - var(--space-8)));
+ max-width: none;
+ max-height: calc(100dvh - var(--space-8));
+ overflow: auto;
+}
+#app.highways-ui[data-screen="highways"] .hw-road-manager::backdrop { background: var(--backdrop-scrim); }
+#app.highways-ui[data-screen="highways"] .hw-road-manager-head {
+ display: flex;
+ justify-content: space-between;
+ align-items: flex-start;
+ gap: var(--space-3);
+ padding: var(--space-4);
+ border-bottom: 1px solid var(--border);
+}
+#app.highways-ui[data-screen="highways"] .hw-road-manager-head h2 {
+ margin: 0;
+ font-size: clamp(1rem, 2.6vw, 1.5rem);
+ text-wrap: balance;
+}
+#app.highways-ui[data-screen="highways"] .hw-road-manager-head .btn { flex: none; min-height: 44px; }
+#app.highways-ui[data-screen="highways"] .hw-road-manager-body {
+ display: grid;
+ grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+ align-items: start;
+ gap: var(--space-4);
+ padding: var(--space-4);
+}
+#app.highways-ui[data-screen="highways"] :is(.hw-road-manager-panel, .hw-road-manager-map) { min-width: 0; }
+#app.highways-ui[data-screen="highways"] .hw-road-manager-panel { display: grid; gap: var(--space-3); }
+#app.highways-ui[data-screen="highways"] .hw-road-manager-panel select { width: 100%; min-width: 0; }
+#app.highways-ui[data-screen="highways"] .hw-road-manager-actions {
+ display: flex;
+ flex-wrap: wrap;
+ gap: var(--space-2);
+}
+#app.highways-ui[data-screen="highways"] .hw-road-manager-contracts { justify-self: start; }
+#app.highways-ui[data-screen="highways"] [data-hw-manager-tools] { display: grid; gap: var(--space-2); min-width: 0; }
+#app.highways-ui[data-screen="highways"] .hw-road-manager-map .hw-map-pane { margin: 0; }
+@media (max-width: 760px) {
+ #app.highways-ui[data-screen="highways"] .hw-road-manager-entry { justify-content: flex-start; }
+ #app.highways-ui[data-screen="highways"] .hw-road-manager-body {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--space-3);
+ }
+ #app.highways-ui[data-screen="highways"] .hw-road-manager {
+  width: calc(100% - var(--space-4));
+  max-height: calc(100dvh - var(--space-4));
+ }
+ #app.highways-ui[data-screen="highways"] .hw-road-manager[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-road-manager-head { flex: none; background: var(--bg-elevated); }
+ #app.highways-ui[data-screen="highways"] .hw-road-manager-body {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+ }
 }
 
 /* Roadnet data in PN Weekly's mobile-first owner dialog, not a spreadsheet layout. */
 #pn-roadnet-pavement-form .pn-pav-form-section,
-#pn-roadnet-pavement-form .pn-pav-totals > div { margin: 10px 0; padding: 12px; }
+#pn-roadnet-pavement-form .pn-pav-totals > div {
+ margin: var(--space-3) 0;
+ padding: var(--space-3);
+}
 #pn-roadnet-pavement-form .pn-pav-totals > div { margin: 0; }
-#pn-roadnet-pavement-form .pn-pav-totals output { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.15rem; }
-#pn-roadnet-pavement-form .pn-pav-lane { border: 0; border-top: 1px solid var(--border); margin: 8px 0 0; padding: 8px 0 0; min-inline-size: 0; }
-#pn-roadnet-pavement-form h3 { margin: 0 0 8px; }
-#pn-pavement-detail .pn-pav-form-section { margin: 10px 0; padding: 12px; }
-#pn-pavement-detail h3 { margin: 0 0 8px; }
+#pn-roadnet-pavement-form .pn-pav-totals output {
+ font-weight: 700;
+ font-variant-numeric: tabular-nums;
+ font-size: 1.15rem;
+}
+#pn-roadnet-pavement-form .pn-pav-lane {
+ border: 0;
+ border-top: 1px solid var(--border);
+ margin: var(--space-2) 0 0;
+ padding: var(--space-2) 0 0;
+ min-inline-size: 0;
+}
+#pn-roadnet-pavement-form h3 { margin: 0 0 var(--space-2); }
+#pn-pavement-detail .pn-pav-form-section { margin: var(--space-3) 0; padding: var(--space-3); }
+#pn-pavement-detail h3 { margin: 0 0 var(--space-2); }
 #pn-pavement-detail .pn-pav-detail-dl { margin: 0; overflow-wrap: anywhere; }
 #pn-pavement-detail .pn-pav-detail-dl dd { margin: 0; font-weight: 600; }
-#pn-pavement-detail .pn-pav-detail-route { margin: 0 0 12px; font-weight: 650; color: var(--text-muted); }
-#pn-pavement-detail .pn-pav-detail-chain { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; background:var(--bg-elevated); padding:8px 10px; border-radius:10px; }
-#pn-pavement-detail .pn-pav-detail-chain strong { font-size:1.12rem; font-variant-numeric:tabular-nums; }
-#pn-pavement-detail .pn-pav-totals { margin-top:8px; gap:8px; }
-#pn-pavement-detail .pn-pav-totals > div { padding:6px 9px; min-width:0; border:1px solid var(--border); border-radius:9px; }
-#pn-pavement-detail .pn-pav-place { justify-content:flex-start; }
-#pn-pavement-detail .pn-pav-lane-badges { display:flex; gap:6px; flex-wrap:wrap; }
+#pn-pavement-detail .pn-pav-detail-route { margin: 0 0 var(--space-3); font-weight: 650; color: var(--text-muted); }
+#pn-pavement-detail .pn-pav-detail-chain {
+ display: flex;
+ flex-wrap: wrap;
+ gap: var(--space-2);
+ justify-content: space-between;
+ align-items: center;
+ background: var(--bg-elevated);
+ padding: var(--space-2) var(--space-3);
+ border-radius: var(--radius-sm);
+}
+#pn-pavement-detail .pn-pav-detail-chain strong { font-size: 1.12rem; font-variant-numeric: tabular-nums; }
+#pn-pavement-detail .pn-pav-totals { margin-top: var(--space-2); gap: var(--space-2); }
+#pn-pavement-detail .pn-pav-totals > div {
+ padding: var(--space-2) var(--space-3);
+ min-width: 0;
+ border: 1px solid var(--border);
+ border-radius: var(--radius-sm);
+}
+#pn-pavement-detail .pn-pav-place { justify-content: flex-start; }
+#pn-pavement-detail .pn-pav-lane-badges { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
 /* Compact read-only sheet with a prominent chainage summary. */
-#modal:has(#pn-pavement-detail) .dialog-head h2 { font-size:clamp(1.05rem, 4vw, 1.25rem); overflow-wrap:anywhere; }
-#modal:has(#pn-pavement-detail) .pn-pav-kicker { display:block; margin:0 0 4px; font-size:.65rem; color:var(--text-muted); }
-#pn-pavement-detail .pn-pav-detail-hero { background:#104840; color:#fff; border-radius:13px; }
-#pn-pavement-detail .pn-pav-detail-hero .pn-pav-detail-chain { background:transparent; padding:0 0 6px; }
-#pn-pavement-detail .pn-pav-detail-hero .sub { color:#d1e4d8; }
-#pn-pavement-detail .pn-pav-detail-hero .pill { background:transparent; color:#f4deb0; border:1px solid #eedbb35e; }
-#pn-pavement-detail .pn-pav-detail-hero .pn-pav-totals > div { border-color:#ffffff45; }
-#pn-pavement-detail .pn-pav-location { display:flex; gap:8px; align-items:center; }
-#pn-pavement-detail .pn-pav-location svg { flex:none; color:var(--accent, #a37537); }
-#pn-pavement-detail .pn-pav-location [data-pav-location] { overflow-wrap:anywhere; }
-#pn-pavement-detail .pn-pav-lane-sides { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-#pn-pavement-detail .pn-pav-lane-side { min-width:0; }
-#pn-pavement-detail .pn-pav-lane-side h4 { font-size:.7rem; margin:4px 0; color:var(--text-muted); }
-#pn-pavement-detail .pn-pav-lane-map { display:grid; gap:5px; grid-template-columns:repeat(auto-fit,minmax(min(58px,100%),1fr)); }
-#pn-pavement-detail .pn-pav-lane-card { display:grid; align-content:start; gap:2px; text-align:center; min-width:0; padding:4px; border:1px solid var(--border); background:var(--bg-elevated); border-radius:8px; overflow-wrap:anywhere; font-size:.66rem; }
-#pn-pavement-detail .pn-pav-lane-card .pn-pav-lane-surface { font-weight:800; }
-#pn-pavement-detail .pn-pav-lane-card.is-ac { background:#cfeee7; color:#064239; border-color:#91cabc; }
-#pn-pavement-detail .pn-pav-lane-card.is-conc { background:#f2e1c4; color:#593718; border-color:#dbc298; }
-#pn-pavement-detail .pn-pav-lane-card.is-unknown { border-style:dashed; }
+#modal:has(#pn-pavement-detail) .dialog-head h2 {
+ font-size: clamp(1.05rem, 4vw, 1.25rem);
+ overflow-wrap: anywhere;
+ text-wrap: balance;
+}
+#modal:has(#pn-pavement-detail) .pn-pav-kicker {
+ display: block;
+ margin: 0 0 var(--space-1);
+ font-size: var(--text-xs);
+ color: var(--text-muted);
+}
+#pn-pavement-detail .pn-pav-detail-hero {
+ background: var(--hero-bg);
+ color: var(--hero-text);
+ border-radius: var(--radius-md);
+}
+#pn-pavement-detail .pn-pav-detail-hero .pn-pav-detail-chain {
+ background: transparent;
+ padding: 0 0 var(--space-2);
+}
+#pn-pavement-detail .pn-pav-detail-hero .sub {
+ color: color-mix(in srgb, var(--hero-text) 84%, var(--hero-bg));
+}
+#pn-pavement-detail .pn-pav-detail-hero .pill {
+ background: transparent;
+ color: var(--hero-accent);
+ border: 1px solid color-mix(in srgb, var(--hero-accent) 45%, transparent);
+}
+#pn-pavement-detail .pn-pav-detail-hero .pn-pav-totals > div { border-color: var(--sidebar-border); }
+#pn-pavement-detail .pn-pav-location { display: flex; gap: var(--space-2); align-items: center; }
+#pn-pavement-detail .pn-pav-location svg { flex: none; color: var(--accent); }
+#pn-pavement-detail .pn-pav-location [data-pav-location] { overflow-wrap: anywhere; }
+#pn-pavement-detail .pn-pav-lane-sides {
+ display: grid;
+ grid-template-columns: repeat(2, minmax(0, 1fr));
+ gap: var(--space-2);
+}
+#pn-pavement-detail .pn-pav-lane-side { min-width: 0; }
+#pn-pavement-detail .pn-pav-lane-side h4 {
+ font-size: var(--text-xs);
+ margin: var(--space-1) 0;
+ color: var(--text-muted);
+}
+#pn-pavement-detail .pn-pav-lane-map {
+ display: grid;
+ gap: var(--space-1);
+ grid-template-columns: repeat(auto-fit, minmax(min(60px, 100%), 1fr));
+}
+#pn-pavement-detail .pn-pav-lane-card {
+ display: grid;
+ align-content: start;
+ gap: var(--space-3xs);
+ text-align: center;
+ min-width: 0;
+ padding: var(--space-1);
+ border: 1px solid var(--border);
+ background: var(--bg-elevated);
+ border-radius: var(--radius-sm);
+ overflow-wrap: anywhere;
+ font-size: var(--text-xs);
+}
+#pn-pavement-detail .pn-pav-lane-card .pn-pav-lane-surface { font-weight: 800; }
+#pn-pavement-detail .pn-pav-lane-card.is-ac {
+ background: var(--pav-ac-bg);
+ color: var(--pav-ac-fg);
+ border-color: var(--pav-ac-border);
+}
+#pn-pavement-detail .pn-pav-lane-card.is-conc {
+ background: var(--pav-conc-bg);
+ color: var(--pav-conc-fg);
+ border-color: var(--pav-conc-border);
+}
+#pn-pavement-detail .pn-pav-lane-card.is-unknown { border-style: dashed; }
 
 /* PN Weekly pavement dialog actions stay flush right, including on phones. */
-#modal :is(#pn-pavement-detail,#pn-roadnet-pavement-form) .actions {
- display:flex;
- justify-content:flex-end;
- flex-wrap:wrap;
+#modal :is(#pn-pavement-detail, #pn-roadnet-pavement-form) .actions {
+ display: flex;
+ justify-content: flex-end;
+ flex-wrap: wrap;
 }
-.hw-map-zoom-level { position:absolute; inset:10px auto auto 10px; z-index:3; display:grid; place-items:center; min-width:35px; min-height:30px; padding:0 6px; box-sizing:border-box; border:1px solid var(--border); border-radius:8px; background:var(--bg-elevated,#fff); color:var(--primary,#0f766e); font-weight:700; font-variant-numeric:tabular-nums; pointer-events:none; }
-.hw-map-zoom-level:empty { display:none; }
+.hw-map-zoom-level {
+ position: absolute;
+ inset: 12px auto auto 12px;
+ z-index: 3;
+ display: grid;
+ place-items: center;
+ min-width: 36px;
+ min-height: 32px;
+ padding: 0 var(--space-2);
+ box-sizing: border-box;
+ border: 1px solid var(--border);
+ border-radius: var(--radius-sm);
+ background: var(--bg-elevated);
+ color: var(--primary);
+ font-weight: 700;
+ font-variant-numeric: tabular-nums;
+ pointer-events: none;
+}
+.hw-map-zoom-level:empty { display: none; }
 /* Longdo HTML markers wrap the label; the wrapper must not intercept map input. */
-.hw-map-frame .maplibregl-marker:has([data-hw-line-label]) { pointer-events:none; }
+.hw-map-frame .maplibregl-marker:has([data-hw-line-label]) { pointer-events: none; }
 
-#app .hw-split-layout { position:relative; }
-#app .hw-split-layout > .hw-map-edge { position:absolute; top:8px; right:0; z-index:7; min-height:44px; min-width:36px; padding:0 4px; border-radius:9px 0 0 9px; background:#087e91; border-color:#087e91; color:#fff; }
-#app .hw-map-edge[aria-expanded="false"] svg { transform:rotate(180deg); }
-#app .hw-map-pane .hw-map-utilities { position:absolute; top:10px; right:10px; z-index:6; display:flex; gap:5px; }
-#app .hw-map-utilities .btn { min-width:44px; min-height:44px; padding:5px; }
-#app.highways-ui .hw-split-layout.is-map-expanded-layout { grid-template-columns:minmax(0,1fr); }
-#app.highways-ui .hw-split-layout.is-map-expanded-layout > :not(.hw-map-pane):not(.hw-map-edge) { display:none; }
-#app.highways-ui .hw-split-layout.is-map-expanded-layout > .hw-map-pane.is-map-expanded { display:block; width:100%; grid-column:1 / -1; }
-@media (max-width:640px) {
- #app .hw-split-layout.is-map-collapsed > .hw-map-pane { display:none; }
+#app .hw-split-layout { position: relative; }
+#app .hw-split-layout > .hw-map-edge {
+ position: absolute;
+ top: 12px;
+ right: 0;
+ z-index: 7;
+ min-height: 44px;
+ min-width: 36px;
+ padding: 0 var(--space-1);
+ border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+ background: var(--primary);
+ border: 1px solid var(--primary);
+ color: var(--on-primary);
+}
+#app .hw-map-edge[aria-expanded="false"] svg { transform: rotate(180deg); }
+#app .hw-map-pane .hw-map-utilities {
+ position: absolute;
+ top: 12px;
+ right: 12px;
+ z-index: 6;
+ display: flex;
+ gap: var(--space-1);
+}
+#app .hw-map-utilities .btn { min-width: 44px; min-height: 44px; padding: var(--space-1); }
+#app.highways-ui .hw-split-layout.is-map-expanded-layout { grid-template-columns: minmax(0, 1fr); }
+#app.highways-ui .hw-split-layout.is-map-expanded-layout > :not(.hw-map-pane):not(.hw-map-edge) { display: none; }
+#app.highways-ui .hw-split-layout.is-map-expanded-layout > .hw-map-pane.is-map-expanded {
+ display: block;
+ width: 100%;
+ grid-column: 1 / -1;
+}
+@media (max-width: 640px) {
+ #app .hw-split-layout.is-map-collapsed > .hw-map-pane { display: none; }
 }
 
-/* Keep the attached map toggle out of the header controls on both sides. */
+/* Keep the attached map toggle clear of header controls on both sides. */
 #app.highways-ui .hw-split-layout:not(.is-map-collapsed) > .hw-map-pane > .hw-pane-head:first-child,
-#app.highways-ui .hw-split-layout.is-map-collapsed > .hw-table-pane > .hw-pane-head:first-child { padding-inline-end:48px; }
+#app.highways-ui .hw-split-layout.is-map-collapsed > .hw-table-pane > .hw-pane-head:first-child {
+ padding-inline-end: var(--space-12);
+}
 
 /* Keep the original 34px visible face centered inside the 44px touch target. */
-@media(max-width:640px){
- #app.highways-ui[data-screen="highways"] .hw-table[data-table-owner="highways-search"].mobile-records
-  .btn:is([data-row-details],[data-hw-map-section],[data-hw-audit-entity])::before{
-   inset-block:0!important;margin-block:auto;height:34px!important;
+@media (max-width: 640px) {
+ #app.highways-ui[data-screen="highways"] .hw-table[data-table-owner="highways-search"].mobile-records .btn:is([data-row-details], [data-hw-map-section], [data-hw-audit-entity])::before {
+  inset-block: 0 !important;
+  margin-block: auto;
+  height: 34px !important;
  }
 }
 
 /* Use the dialog theme tokens for pavement groups, totals, and expandable lane details. */
-#modal #pn-roadnet-pavement-form :is(.pn-pav-form-section,.pn-pav-totals > div) {
- background:var(--bg-surface);color:var(--text-primary);border-color:var(--border);
+#modal #pn-roadnet-pavement-form :is(.pn-pav-form-section, .pn-pav-totals > div) {
+ background: var(--bg-surface);
+ color: var(--text-primary);
+ border-color: var(--border);
 }
-#modal #pn-roadnet-pavement-form :is(.hint,.pn-pav-totals .sub) { color:var(--text-secondary); }
-#pn-pav-step-3 .form-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
-#pn-pav-step-3 .field { min-width:0; }
-#pn-pav-step-4 .form-grid { grid-template-columns:minmax(0,1fr); }
-#pn-pav-step-4 textarea { box-sizing:border-box; width:100%; }
+#modal #pn-roadnet-pavement-form :is(.hint, .pn-pav-totals .sub) { color: var(--text-secondary); }
+#pn-pav-step-3 .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#pn-pav-step-3 .field { min-width: 0; }
+#pn-pav-step-4 .form-grid { grid-template-columns: minmax(0, 1fr); }
+#pn-pav-step-4 textarea { box-sizing: border-box; width: 100%; }
 
 /* Compact labels on the shared sticky form rail; keep 16px inputs to avoid mobile Safari focus zoom. */
-@media(max-width:640px) {
- #modal #pn-roadnet-pavement-form { min-inline-size:0; }
- #modal #pn-roadnet-pavement-form .form-section-rail { gap:4px; padding-inline:2px; }
+@media (max-width: 640px) {
+ #modal #pn-roadnet-pavement-form { min-inline-size: 0; }
+ #modal #pn-roadnet-pavement-form .form-section-rail {
+  gap: var(--space-1);
+  padding-inline: var(--space-3xs);
+ }
  #modal #pn-roadnet-pavement-form .form-section-rail > .btn {
-  flex:1 0 auto; min-inline-size:44px; min-block-size:44px;
-  padding-inline:clamp(4px,1.7vw,9px); font-size:clamp(.75rem,3.3vw,.875rem)!important; line-height:1.25;
+  flex: 1 0 auto;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: clamp(var(--space-1), 1.7vw, var(--space-2));
+  font-size: clamp(0.75rem, 3.3vw, 0.875rem) !important;
+  line-height: 1.25;
  }
- #modal #pn-roadnet-pavement-form [data-form-section] { scroll-margin-block-start:64px; }
+ #modal #pn-roadnet-pavement-form [data-form-section] { scroll-margin-block-start: 64px; }
  #modal #pn-roadnet-pavement-form .pn-pav-form-section,
- #modal #pn-roadnet-pavement-form .pn-pav-totals > div { padding:clamp(8px,2.6vw,12px); min-inline-size:0; }
- #modal #pn-roadnet-pavement-form h3 { font-size:clamp(.88rem,3.7vw,1rem); line-height:1.35; }
- #modal #pn-roadnet-pavement-form :is(.hint,.field,.pn-pav-totals .sub) {
-  font-size:clamp(.75rem,3.3vw,.875rem); line-height:1.45; overflow-wrap:anywhere;
+ #modal #pn-roadnet-pavement-form .pn-pav-totals > div {
+  padding: clamp(var(--space-2), 2.6vw, var(--space-3));
+  min-inline-size: 0;
  }
- #modal #pn-roadnet-pavement-form .form-grid { gap:clamp(6px,2.2vw,10px); }
- #modal #pn-roadnet-pavement-form :is(input,select,textarea) { box-sizing:border-box; min-inline-size:0; max-inline-size:100%; }
- #modal #pn-roadnet-pavement-form .actions { gap:6px; }
+ #modal #pn-roadnet-pavement-form h3 {
+  font-size: clamp(0.88rem, 3.7vw, 1rem);
+  line-height: 1.35;
+ }
+ #modal #pn-roadnet-pavement-form :is(.hint, .field, .pn-pav-totals .sub) {
+  font-size: clamp(0.75rem, 3.3vw, 0.875rem);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+ }
+ #modal #pn-roadnet-pavement-form .form-grid { gap: clamp(var(--space-2), 2.2vw, var(--space-3)); }
+ #modal #pn-roadnet-pavement-form :is(input, select, textarea) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+ }
+ #modal #pn-roadnet-pavement-form .actions { gap: var(--space-2); }
  #modal #pn-roadnet-pavement-form .actions > .btn {
-  min-inline-size:44px; padding-inline:clamp(9px,3vw,15px); font-size:clamp(.82rem,3.6vw,.95rem)!important;
+  min-inline-size: 44px;
+  padding-inline: clamp(var(--space-2), 3vw, var(--space-4));
+  font-size: clamp(0.82rem, 3.6vw, 0.95rem) !important;
  }
 }
 
-@media (max-width:480px) {
- #pn-pav-step-3 .form-grid { grid-template-columns:minmax(0,1fr); }
+@media (max-width: 480px) {
+ #pn-pav-step-3 .form-grid { grid-template-columns: minmax(0, 1fr); }
 }

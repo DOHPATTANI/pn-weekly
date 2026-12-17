@@ -1,38 +1,34 @@
-/* 1. Global Canvas & Ambient Mesh Background */
+/* 1. Global Canvas */
 body:has(> main > #app) {
   background-color: var(--bg-page);
-  background-image:
-    radial-gradient(at 0% 0%, color-mix(in srgb, var(--primary) 8%, transparent) 0px, transparent 45%),
-    radial-gradient(at 100% 0%, color-mix(in srgb, var(--accent) 7%, transparent) 0px, transparent 45%),
-    radial-gradient(at 50% 100%, color-mix(in srgb, var(--primary) 5%, transparent) 0px, transparent 50%);
-  background-attachment: fixed;
   color: var(--text-primary);
 }
 
 /* 2. Modern Executive Sidebar */
 .sidebar {
   background: linear-gradient(180deg, var(--bg-sidebar) 0%, var(--bg-sidebar-end) 100%) !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
-  box-shadow: 6px 0 28px rgba(2, 44, 34, 0.22);
+  border-right: 1px solid var(--sidebar-border) !important;
   height: 100dvh;
   max-height: 100dvh;
 }
 .sidebar .brand {
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(8px);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--overlay-white-subtle);
+  border: 1px solid var(--sidebar-border);
 }
 .sidebar .brand .logo {
   background: color-mix(in srgb, var(--hero-accent) 18%, transparent) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
-  border-radius: 11px;
+  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-md);
 }
-.sidebar .brand .logo.uploaded-logo { background: #fff !important; box-shadow: none; }
+.sidebar .brand .logo.uploaded-logo {
+  background: var(--logo-uploaded-bg) !important;
+  box-shadow: none;
+}
 .sidebar nav button {
-  border-radius: 10px !important;
-  transition: transform 180ms var(--ease-spring);
+  border-radius: var(--radius-sm) !important;
+  transition: transform var(--dur-short) var(--ease-out);
   position: relative;
 }
 .sidebar nav button:hover {
@@ -43,7 +39,7 @@ body:has(> main > #app) {
   background: var(--bg-sidebar-active) !important;
   color: var(--hero-accent) !important;
   font-weight: 700 !important;
-  box-shadow: inset 3px 0 0 var(--hero-accent), 0 4px 14px rgba(0, 0, 0, 0.16);
+  box-shadow: inset 3px 0 0 var(--hero-accent);
 }
 .sidebar nav button.active .nav-icon {
   stroke: var(--hero-accent);
@@ -52,44 +48,41 @@ body:has(> main > #app) {
   background: var(--status-warning-bg) !important;
   color: var(--status-warning-fg) !important;
   font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  padding: var(--space-3xs) var(--space-2);
+  border-radius: var(--radius-pill);
 }
 .sidebar .nav-caption {
   color: var(--text-sidebar-muted) !important;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
 }
 .sidebar .release-label {
   color: var(--text-sidebar-muted);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding-top: 12px;
+  border-top: 1px solid var(--sidebar-border);
+  padding-top: var(--space-3);
 }
 
-/* 3. Sticky Glassmorphic Topbar & Sync Banner */
+/* 3. Sticky Topbar & Sync Banner */
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 75;
-  background: var(--glass-surface) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  z-index: var(--z-topbar);
+  background: var(--bg-surface) !important;
   border-bottom: 1px solid var(--border) !important;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 .topbar .breadcrumb b {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 16px;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
   font-weight: 700;
   color: var(--primary);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
-  padding: 5px 14px;
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
 }
 .topbar .breadcrumb b::before {
   content: "";
@@ -97,68 +90,65 @@ body:has(> main > #app) {
   height: 8px;
   border-radius: 50%;
   background: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
 }
 .topbar .profile {
   background: var(--primary) !important;
   color: var(--on-primary) !important;
   font-weight: 700;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
 }
 .sync-status {
-  border-radius: 10px !important;
+  border-radius: var(--radius-sm) !important;
   font-weight: 600 !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
 }
 
-/* 4. Page Headers & Action Buttons across All 9 Pages */
+/* 4. Page Headers & Action Buttons */
 #app .page-heading {
-  background: var(--glass-surface);
+  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-left: 5px solid var(--primary);
-  border-radius: 14px;
-  padding: 16px 22px;
-  margin-bottom: 18px;
-  box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.05);
+  border-left: 2px solid var(--primary);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-4);
 }
 #app .page-heading h1 {
   color: var(--text-primary);
   font-weight: 700;
   letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 .tw-page-sub {
-  margin: 4px 0 0 0;
+  margin: var(--space-1) var(--space-0) var(--space-0);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
-/* Buttons with Elevation & Theme Tokens */
-#app .btn, #modal .btn {
-  border-radius: 9px !important;
+/* Buttons with Theme Tokens */
+#app .btn,
+#modal .btn {
+  border-radius: var(--radius-sm) !important;
   font-weight: 600 !important;
   border: 1px solid var(--border-control) !important;
   background: var(--bg-surface);
   color: var(--text-primary);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
   transition:
-    transform 160ms var(--ease-spring),
-    opacity 160ms var(--ease-out-quart);
+    transform var(--dur-micro) var(--ease-out),
+    opacity var(--dur-micro) var(--ease-out-quart),
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
 }
-#app .btn:hover:not(:disabled), #modal .btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+#app .btn:hover:not(:disabled),
+#modal .btn:hover:not(:disabled) {
   border-color: var(--primary) !important;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  background: var(--bg-elevated);
 }
 .btn.primary {
   background: var(--primary) !important;
   border-color: var(--primary) !important;
   color: var(--on-primary) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
 }
 .btn.primary:hover:not(:disabled) {
   background: var(--primary-hover) !important;
   border-color: var(--primary-hover) !important;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
 }
 .btn.danger {
   background: var(--status-danger-bg) !important;
@@ -170,50 +160,45 @@ body:has(> main > #app) {
   border-color: var(--status-danger-fg) !important;
 }
 
-/* 5. Cards, Bento Panels & Period Scope Bars (All 9 Pages) */
+/* 5. Cards, Bento Panels & Period Scope Bars */
 #app:not([data-screen="dashboard"]) .card {
   background: var(--card-bg-css) !important;
   border: 1px solid var(--card-border-css) !important;
-  border-radius: 14px !important;
-  box-shadow: var(--card-shadow-css) !important;
+  border-radius: var(--radius-md) !important;
 }
 #app .period-bar,
 #app .scope-command-bar,
 #app .dashboard-scope-frame {
-  background: var(--glass-surface) !important;
+  background: var(--bg-surface) !important;
   border: 1px solid var(--border) !important;
-  border-radius: 12px !important;
-  padding: 12px 16px !important;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-radius: var(--radius-md) !important;
+  padding: var(--space-3) var(--space-4) !important;
 }
 
 /* 6. Summary Strips (Weekly, Registry, P301) */
 .register-summary {
   background: var(--card-bg-css) !important;
   border: 1px solid var(--card-border-css) !important;
-  border-radius: 14px !important;
+  border-radius: var(--radius-md) !important;
 }
 .summary-items {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
 }
 #app .summary-count {
-  border-radius: 12px !important;
-  padding: 14px 18px !important;
+  border-radius: var(--radius-md) !important;
+  padding: var(--space-3) var(--space-4) !important;
   font-variant-numeric: tabular-nums;
   position: relative;
   overflow: hidden;
-  transition: transform 180ms var(--ease-spring), opacity 180ms var(--ease-out-quart);
+  transition: transform var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out-quart);
 }
 #app .summary-count strong {
   white-space: nowrap !important;
 }
 #app .summary-count:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.12);
+  border-color: var(--primary);
 }
 #app .summary-count:nth-child(1) {
   background: var(--brand-soft) !important;
@@ -242,53 +227,55 @@ body:has(> main > #app) {
   color: var(--status-danger-fg) !important;
 }
 .summary-count.selected {
-  box-shadow: 0 0 0 2px currentColor, 0 8px 20px -6px rgba(15, 23, 42, 0.16) !important;
+  outline: 2px solid currentColor !important;
+  outline-offset: 2px;
 }
 
-/* P.3-01 Asset Register 4-Card Bento Summary */
+/* P.3-01 Asset Register Bento Summary */
 #app .p301-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 18px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 #app .p301-stat {
-  border-radius: 14px !important;
-  padding: 18px 20px !important;
+  border-radius: var(--radius-md) !important;
+  padding: var(--space-4) var(--space-5) !important;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   text-align: left;
-  border-top-width: 4px !important;
+  border-top-width: 2px !important;
 }
 #app .p301-stat:nth-child(1) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--status-success-bg) 38%, var(--bg-surface)) 0%, var(--bg-surface) 100%) !important;
+  background: var(--bg-surface) !important;
   border-top-color: var(--status-success-fg) !important;
 }
 #app .p301-stat:nth-child(2) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--status-info-bg) 38%, var(--bg-surface)) 0%, var(--bg-surface) 100%) !important;
+  background: var(--bg-surface) !important;
   border-top-color: var(--status-info-fg) !important;
 }
 #app .p301-stat:nth-child(3) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--status-warning-bg) 38%, var(--bg-surface)) 0%, var(--bg-surface) 100%) !important;
+  background: var(--bg-surface) !important;
   border-top-color: var(--status-warning-fg) !important;
 }
 #app .p301-stat:nth-child(4) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--brand-soft) 45%, var(--bg-surface)) 0%, var(--bg-surface) 100%) !important;
+  background: var(--bg-surface) !important;
   border-top-color: var(--primary) !important;
 }
 #app .p301-stat strong {
-  font-size: 28px;
+  font-size: var(--text-3xl);
   font-weight: 700;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .p301-stat.active {
-  box-shadow: 0 0 0 2px var(--focus-ring), 0 10px 24px -8px rgba(0, 0, 0, 0.22) !important;
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 2px;
 }
 
-/* 7. Modern Operational Tables & Status Pills (All Views) */
+/* 7. Modern Operational Tables & Status Pills */
 #app table.operational-table thead th,
 #app .table-scroll > table:not(.main-report) thead th {
   background: var(--bg-elevated) !important;
@@ -302,10 +289,10 @@ body:has(> main > #app) {
   background-color: color-mix(in srgb, var(--bg-elevated) 55%, transparent) !important;
 }
 #app .pill {
-  border-radius: 999px !important;
-  padding: 4px 11px !important;
+  border-radius: var(--radius-pill) !important;
+  padding: var(--space-1) var(--space-3) !important;
   font-weight: 600 !important;
-  font-size: 12px !important;
+  font-size: var(--text-xs) !important;
   background: var(--status-success-bg);
   color: var(--status-success-fg);
   border: 1px solid color-mix(in srgb, var(--status-success-fg) 38%, transparent);
@@ -325,27 +312,27 @@ body:has(> main > #app) {
   background: var(--status-info-bg);
   color: var(--status-info-fg);
   border: 1px solid color-mix(in srgb, var(--status-info-fg) 38%, transparent);
-  border-radius: 6px;
-  padding: 1px 7px;
-  font-size: 12px;
+  border-radius: var(--radius-xs);
+  padding: var(--space-3xs) var(--space-2);
+  font-size: var(--text-xs);
   font-weight: 700;
-  margin-right: 4px;
+  margin-right: var(--space-1);
 }
 
-/* 8. Tabs, Pill Toggles & Notices (Catalog, Quality, Audit, Weekly) */
+/* 8. Tabs, Pill Toggles & Notices */
 #app .tabs {
-  gap: 8px !important;
+  gap: var(--space-2) !important;
   border-bottom: 1px solid var(--border) !important;
-  padding: 8px 16px !important;
+  padding: var(--space-2) var(--space-4) !important;
   background: var(--bg-elevated);
 }
 #app .tabs button {
-  border-radius: 8px !important;
-  padding: 8px 14px !important;
+  border-radius: var(--radius-sm) !important;
+  padding: var(--space-2) var(--space-3) !important;
   font-weight: 600 !important;
   color: var(--text-secondary);
   border-bottom: 2px solid transparent;
-  transition: transform 150ms ease;
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 #app .tabs button.active {
   background: var(--primary) !important;
@@ -355,8 +342,8 @@ body:has(> main > #app) {
 #app .tabs button b {
   background: color-mix(in srgb, var(--border-control) 22%, transparent) !important;
   color: inherit !important;
-  border-radius: 999px !important;
-  padding: 2px 7px !important;
+  border-radius: var(--radius-pill) !important;
+  padding: var(--space-3xs) var(--space-2) !important;
   font-weight: 700;
 }
 #app .tabs button.active b {
@@ -368,13 +355,13 @@ body:has(> main > #app) {
   background: color-mix(in srgb, var(--accent) 6%, var(--bg-surface)) !important;
   color: var(--accent) !important;
   border: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent) !important;
-  border-radius: 8px !important;
-  padding: 6px 12px !important;
+  border-radius: var(--radius-sm) !important;
+  padding: var(--space-2) var(--space-3) !important;
   font-weight: 700 !important;
 }
 #app .pill-toggle {
-  border-radius: 999px !important;
-  padding: 7px 14px !important;
+  border-radius: var(--radius-pill) !important;
+  padding: var(--space-2) var(--space-3) !important;
   font-weight: 600 !important;
   border: 1px solid var(--border-control) !important;
   background: var(--bg-surface);
@@ -388,10 +375,10 @@ body:has(> main > #app) {
 #app .notice {
   background: var(--status-warning-bg) !important;
   border: 1px solid color-mix(in srgb, var(--status-warning-fg) 38%, transparent) !important;
-  border-left: 4px solid var(--status-warning-fg) !important;
+  border-left: 2px solid var(--status-warning-fg) !important;
   color: var(--status-warning-fg) !important;
-  border-radius: 10px !important;
-  padding: 12px 16px !important;
+  border-radius: var(--radius-sm) !important;
+  padding: var(--space-3) var(--space-4) !important;
   font-weight: 500;
 }
 .notice.success {
@@ -401,22 +388,30 @@ body:has(> main > #app) {
   color: var(--status-success-fg) !important;
 }
 
-
-/* Keep the approved dashboard KPI/pipeline/budget/donut band untouched. */
-.dash-week-trend { padding: 20px; margin-bottom: 20px; }
-.trend-weeks { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 14px; }
-.trend-week { display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+/* Trend & Responsive Safeguards */
+.dash-week-trend { padding: var(--space-5); margin-bottom: var(--space-5); }
+.trend-weeks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
+.trend-week { display: grid; justify-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .trend-week:hover { background: color-mix(in srgb, var(--primary) 10%, var(--bg-surface)); border-color: var(--primary); }
 .trend-week:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
 .trend-week strong { font-variant-numeric: tabular-nums; }
 .trend-week small { color: var(--text-muted); line-height: 1.7; }
-.trend-bars { display: flex; align-items: end; justify-content: center; gap: 6px; height: 100px; width: 100%; border-bottom: 1px solid var(--border); }
-.trend-bars i { display: block; width: 24%; max-width: 32px; background: var(--accent); border-radius: 3px 3px 0 0; }
-.trend-bars i+i { background: var(--primary); }
-.trend-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.trend-bars { display: flex; align-items: end; justify-content: center; gap: var(--space-2); height: 100px; width: 100%; border-bottom: 1px solid var(--border); }
+.trend-bars i { display: block; width: 24%; max-width: 32px; background: var(--accent); border-radius: var(--radius-xs) var(--radius-xs) 0 0; }
+.trend-bars i + i { background: var(--primary); }
+.trend-key { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); }
 .trend-key i { width: 9px; height: 9px; background: var(--accent); }
-.trend-key i+i { background: var(--primary); }
-#app .page-heading h1, #app .page-heading .sub, #app .kpi-label { white-space: normal; overflow: visible; text-overflow: clip; word-break: normal; overflow-wrap: anywhere; }
+.trend-key i + i { background: var(--primary); }
+
+#app .page-heading h1,
+#app .page-heading .sub,
+#app .kpi-label {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
 #app .kpi-label > span { flex: 1; min-width: 0; }
 #app .stat-number, #app .p301-stat strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
 #app .btn:focus-visible, .sidebar button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
@@ -425,21 +420,37 @@ body:has(> main > #app) {
 #app .tabs button { white-space: normal; }
 #app .summary-count { white-space: normal; }
 #app .p301-stat span { line-height: 1.7; }
-#app .page-heading { gap: 16px; }
-#app .scope-command-bar .actions .btn.primary, #app .page-heading .actions .btn.primary { background: var(--primary) !important; border-color: var(--primary) !important; color: var(--on-primary) !important; }
+#app .page-heading { gap: var(--space-4); }
+#app .scope-command-bar .actions .btn.primary,
+#app .page-heading .actions .btn.primary {
+  background: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: var(--on-primary) !important;
+}
 #modal { max-height: 92dvh; }
-#modal .dialog-actions { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+#modal .dialog-actions { padding-bottom: calc(var(--space-3) + var(--safe-bottom)); }
+
 @media (max-width: 640px) {
- .trend-weeks { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
- #app .page-heading { padding: 14px; }
- #app .p301-summary { grid-template-columns: repeat(2, minmax(0,1fr)); }
- #app .p301-stat { padding: 14px !important; }
- #app .p301-stat strong, #app .stat-number, #app .bento-number, #app .summary-count strong { font-size: clamp(1.35rem,5.5vw,1.875rem) !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
- .topbar .breadcrumb b { font-size: 13px; padding: 4px 8px; line-height: 1.6; }
- .topbar .breadcrumb b::before { flex: 0 0 7px; }
-}
-@media (prefers-reduced-motion: reduce) {
- #app *, .sidebar *, .topbar * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-}
+  .trend-weeks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  #app .page-heading { padding: var(--space-4); }
+  #app .p301-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #app .p301-stat { padding: var(--space-4) !important; }
+  #app .p301-stat strong,
+  #app .stat-number,
+  #app .bento-number,
+  #app .summary-count strong {
+    font-size: clamp(1.35rem, 5.5vw, 1.875rem) !important;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .topbar .breadcrumb b { font-size: var(--text-sm); padding: var(--space-1) var(--space-2); line-height: 1.6; }
+  .topbar .breadcrumb b::before { flex: 0 0 7px; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  #app *, .sidebar *, .topbar * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

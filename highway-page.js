@@ -388,12 +388,12 @@ export const createHighwayPage = getBindings => ctx => {
  const kpiHTML = activeSummaryMetrics.length
   ? `<section class="hw-kpi-grid v282-kpi-grid" aria-label="สรุปทะเบียนทางหลวง">${activeSummaryMetrics.map((m, i) => {
      const tone = m.tone || ['blue', 'green', 'amber', 'violet'][i % 4];
-     return `<article class="card relative overflow-hidden v282-kpi v283-enter ${hwEsc(tone)}"><span class="v282-top-accent tone-${hwEsc(tone)}" aria-hidden="true"></span><div class="v282-kpi-copy"><h3>${hwEsc(m.label)}</h3><div class="v"><b>${hwEsc(m.value)}</b></div><div class="s">${hwEsc(m.detail || '')}</div></div></article>`;
+     return `<article class="card relative overflow-hidden v282-kpi v283-enter ${hwEsc(tone)}"><span class="v282-top-accent tone-${hwEsc(tone)}" aria-hidden="true"></span><div class="v282-kpi-copy"><span class="kpi-label">${hwEsc(m.label)}</span><div class="v"><b>${hwEsc(m.value)}</b></div><div class="s">${hwEsc(m.detail || '')}</div></div></article>`;
     }).join('')}</section>`
   : '';
 
  const sourceNoticeHTML = `
-  ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} · ${(hs.registryData?.routes?.length||hs.registryData?.sections?.length) ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด' : 'ยังไม่มีข้อมูลที่โหลดไว้บนอุปกรณ์นี้'}</div>` : typeof navigator!=='undefined'&&navigator.onLine===false&&!(hs.registryData?.routes?.length||hs.registryData?.sections?.length) ? '<div class="notice" role="alert">ออฟไลน์ · ยังไม่มีข้อมูลที่โหลดไว้บนอุปกรณ์นี้</div>' : isSynthetic ? '<p class="notice">แสดงข้อมูลตัวอย่างสำรอง ไม่ใช่ทะเบียนทางหลวงจริง</p>' : ''}
+  ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} (${(hs.registryData?.routes?.length||hs.registryData?.sections?.length) ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด' : 'ยังไม่มีข้อมูลที่โหลดไว้บนอุปกรณ์นี้'})</div>` : typeof navigator!=='undefined'&&navigator.onLine===false&&!(hs.registryData?.routes?.length||hs.registryData?.sections?.length) ? '<div class="notice" role="alert">ออฟไลน์: ยังไม่มีข้อมูลที่โหลดไว้บนอุปกรณ์นี้</div>' : isSynthetic ? '<p class="notice">แสดงข้อมูลตัวอย่างสำรอง ไม่ใช่ทะเบียนทางหลวงจริง</p>' : ''}
  `;
 
  const emptyReadyCardHTML = isLiveDbEmpty
@@ -401,12 +401,12 @@ export const createHighwayPage = getBindings => ctx => {
    <section class="card hw-empty-ready-card" aria-label="ฐานข้อมูลพร้อมนำเข้า">
     <div class="hw-empty-ready-copy">
      <span class="pill">พร้อมใช้งานฐานข้อมูลจริง</span>
-     <h2>เชื่อมต่อฐานข้อมูลจริงแล้ว · ยังไม่มีข้อมูลในระบบ — นำเข้าทะเบียนทางหลวง (CSV / Shapefile .zip) หรือเพิ่มสายทางแรกได้ทันที</h2>
-     <p class="sub">รองรับ Roadnet CSV, Shapefile (.zip), บัญชีผิวทาง และเขตทาง หรือสร้างสายทางหลวง/ตอนควบคุมใหม่โดยตรง</p>
+     <h2>เชื่อมต่อฐานข้อมูลจริงแล้ว ยังไม่มีข้อมูลในระบบ</h2>
+     <p class="sub">รองรับ Roadnet CSV, Shapefile (.zip), บัญชีผิวทาง และเขตทาง หรือสร้างสายทางหลวงและตอนควบคุมใหม่ได้ทันที</p>
     </div>
     <div class="hw-empty-ready-actions">
-     ${`<button type="button" class="btn primary" data-hw-go-import="registry_bundle">ตรวจนำเข้า</button>`}
-     ${`<button type="button" class="btn" data-hw-action="add-route">+ เพิ่มสายทางหลวง</button>`}
+     <button type="button" class="btn primary" data-hw-go-import="registry_bundle">ตรวจนำเข้า</button>
+     <button type="button" class="btn pn-management-action" data-hw-action="add-route">${miniIcon('add')}<span>เพิ่มสายทางหลวง</span></button>
     </div>
    </section>
   `
@@ -418,7 +418,7 @@ export const createHighwayPage = getBindings => ctx => {
    <button type="button" role="tab" aria-selected="${activeTab === 'routes'}" class="${activeTab === 'routes' ? 'active' : ''}" data-hw-tab="routes">ทะเบียนสายทาง <span class="hw-tab-count">${routes.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'sections'}" class="${activeTab === 'sections' ? 'active' : ''}" data-hw-tab="sections">ตอนควบคุม <span class="hw-tab-count">${sections.length}</span></button>
    <button type="button" role="tab" aria-selected="${activeTab === 'pavement'}" class="${activeTab === 'pavement' ? 'active' : ''}" data-hw-tab="pavement">บัญชีผิวทาง <span class="hw-tab-count">${hs.deferredPavementStatus&&hs.deferredPavementStatus!=='ready'?'…':pavSegments.length}</span></button>
-   <button type="button" role="tab" aria-selected="${activeTab === 'row'}" class="${activeTab === 'row' ? 'active' : ''}" data-hw-tab="row">เขตทาง ${hasCurrentRow?'<span class="hw-tab-count">'+rowSegs.length+'</span>':'<span class="sr-only">ยังไม่ทราบจำนวนเขตทาง</span>'}</button>
+   <button type="button" role="tab" aria-selected="${activeTab === 'row'}" class="${activeTab === 'row' ? 'active' : ''}" data-hw-tab="row"${hasCurrentRow?'':' aria-label="เขตทาง ยังไม่ทราบจำนวนเขตทาง"'}>เขตทาง${hasCurrentRow?' <span class="hw-tab-count">'+rowSegs.length+'</span>':''}</button>
   </div>
  `;
 
@@ -487,9 +487,9 @@ export const createHighwayPage = getBindings => ctx => {
   const tablePane = `
    <section class="card hw-table-pane" aria-label="รายการตอนควบคุมทางหลวง">
     <div class="hw-pane-head">
-     <div>
+     <div class="hw-pane-title">
       <h2>รายการตอนควบคุม</h2>
-      <p class="sub">${sections.length} รายการ · คลิกแถวเพื่อซูมดูแนวเส้นบนแผนที่</p>
+      <p class="sub">${sections.length} รายการ (คลิกแถวเพื่อซูมดูแนวเส้นบนแผนที่)</p>
        <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="นำเข้าและส่งออกทะเบียนทางหลวง">${registryTransfer()}</div>
      </div>
      <button type="button" class="btn" data-hw-manage-search aria-controls="hw-search-registry-table" aria-pressed="${hs.searchManageRows===true}">จัดการ</button>
@@ -512,9 +512,9 @@ export const createHighwayPage = getBindings => ctx => {
         return `<tr class="hw-route-group"><th colspan="5">${chip}<strong>ทล. ${hwEsc(items[0].routeCode)}</strong> <span class="sub">${items.length} ตอนในหน้านี้</span></th></tr>` + items.map(sec => {
         const isSel = selectedSection?.id === sec.id;
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''} ${sec.isActive ? '' : 'is-inactive'}" data-hw-select-section="${hwEsc(sec.id)}" tabindex="0" aria-selected="${isSel}">
-         <td><strong>ทล. ${hwEsc(sec.routeCode)}</strong><div class="sub">${hwEsc(sec.networkOwnerCode)}</div></td>
-         <td><strong>${hwEsc(sec.sectionCode)}</strong> · ${hwEsc(sec.sectionName)}<div class="sub">${hwEsc([sec.originName, sec.destinationName].filter(Boolean).join(' – ') || '–')}${sec.sourceSystem === 'synthetic_phase1_sample' ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
-         <td class="tabular-nums"><strong>${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'} · ${hwEsc(hwDirectionLabel(sec.kmDirectionStatus))}</div></td>
+         <td><strong class="hw-route-code">ทล. ${hwEsc(sec.routeCode)}</strong><div class="sub">${hwEsc(sec.networkOwnerCode)}</div></td>
+         <td><strong class="hw-section-code">${hwEsc(sec.sectionCode)}</strong> <span class="hw-section-name">${hwEsc(sec.sectionName)}</span><div class="sub">${hwEsc([sec.originName, sec.destinationName].filter(Boolean).join(' – ') || '–')}${sec.sourceSystem === 'synthetic_phase1_sample' ? ' <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
+         <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'} (${hwEsc(hwDirectionLabel(sec.kmDirectionStatus))})</div></td>
          <td>${hwEsc(sec.provinceName || '–')}<div class="sub">${hwEsc([sec.bureauCode, sec.districtCode, sec.subdistrictCode].filter(Boolean).join(' / ') || '–')}</div></td>
          <td class="hw-search-manage-cell">
           <div class="row-actions hw-search-row-actions">
@@ -543,10 +543,10 @@ export const createHighwayPage = getBindings => ctx => {
 
   const mapPane = `
    <section id="hw-search-map-pane" class="card hw-map-pane" aria-label="แผนที่แนวเส้นทางหลวง">
-    <div class="hw-pane-head hw-map-titlebar">
+    <div class="hw-pane-head hw-map-head">
      <div>
       <h2>แผนที่แนวเส้นทางหลวง</h2>
-      <p class="sub">${selectedSection ? `ทล. ${hwEsc(selectedSection.routeCode)} ตอน ${hwEsc(selectedSection.sectionCode)} · ${hwEsc(selectedSection.sectionName)} (${hwEsc(selectedSection.kmStartLabel)} – ${hwEsc(selectedSection.kmEndLabel)})` : 'เลือกตอนควบคุมจากตารางเพื่อซูมแนวเส้น'}</p>
+      <p class="sub">${selectedSection ? `ทล. ${hwEsc(selectedSection.routeCode)} ตอน ${hwEsc(selectedSection.sectionCode)} ${hwEsc(selectedSection.sectionName)} (${hwEsc(selectedSection.kmStartLabel)} – ${hwEsc(selectedSection.kmEndLabel)})` : 'เลือกตอนควบคุมจากตารางเพื่อซูมแนวเส้น'}</p>
      </div>
      <div class="hw-map-header-actions">
       <button type="button" class="btn hw-map-focus-icon" data-hw-open-road-manager aria-haspopup="dialog" aria-controls="hw-road-manager" aria-label="จัดการเส้นถนนและพื้นที่ก่อสร้าง" title="จัดการเส้นถนนและพื้นที่ก่อสร้าง"${hs.loading && !hs.loaded ? ' disabled' : ''}>
@@ -566,7 +566,7 @@ export const createHighwayPage = getBindings => ctx => {
   `;
 
   const managerTools = `
-    ${!hs.isSyntheticFallback ? `<details class="card" ${hs.showConstructionOverlays ? 'open' : ''}>
+    ${!hs.isSyntheticFallback ? `<details class="hw-tool-disclosure" ${hs.showConstructionOverlays ? 'open' : ''}>
       <summary>พื้นที่ก่อสร้าง</summary>
       <div class="actions">
        <label><input type="checkbox" data-hw-construction-enabled ${hs.showConstructionOverlays ? 'checked' : ''}> แสดงเส้นก่อสร้าง</label>
@@ -577,7 +577,7 @@ export const createHighwayPage = getBindings => ctx => {
     </details>` : ''}
     <details id="hw-reference-preview" hidden>
      <summary class="btn">ดูแนวอ้างอิงระหว่างสองจุด</summary>
-     <p class="sub">เลื่อนกากบาทไปตามแนวที่เลือกแล้วปัก A และ B · ไม่แยกฝั่งหรือบันทึกข้อมูล</p>
+     <p class="sub">เลื่อนกากบาทไปตามแนวที่เลือกแล้วปัก A และ B (ไม่แยกฝั่งหรือบันทึกข้อมูล)</p>
      <div class="actions">
       <button type="button" class="btn" data-reference-pin="a">ปักจุดเริ่ม A</button>
       <button type="button" class="btn" data-reference-pin="b">ปักจุดสิ้นสุด B</button>
@@ -585,7 +585,7 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
      <p class="sub" role="status"></p>
     </details>
-    <details class="card" data-hw-line-style-panel hidden>
+    <details class="hw-tool-disclosure" data-hw-line-style-panel hidden>
      <summary>ปรับรูปแบบเส้นทางหลวง</summary>
      <p class="sub">มีผลบนแผนที่หน้านี้เท่านั้น ไม่บันทึกข้อมูลหลัก ความหนาด้านล่างเป็นพิกเซล</p>
      <form data-hw-line-style-preview="">
@@ -889,14 +889,11 @@ export const createHighwayPage = getBindings => ctx => {
   const tablePane = `
    <section class="card hw-table-pane" aria-label="รายการบัญชีผิวทาง">
     <div class="hw-pane-head">
-     <div>
+     <div class="hw-pane-title">
       <h2>บัญชีผิวทางรายช่วง กม.</h2>
-      <p class="sub">${pavSegments.length} ช่วง · สีขอบแถวตรงกับเส้นแต่ละช่วง กม. · คลิกแถวเพื่อดูแนวเส้น</p>
+      <p class="sub">${pavSegments.length} ช่วง (สีขอบแถวตรงกับเส้นแต่ละช่วง กม. คลิกแถวเพื่อดูแนวเส้น)</p>
      </div>
-    </div>
-    <div class="hw-pane-head">
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลบัญชีผิวทาง">
-      
       ${transferMenu('นำเข้า', `<button type="button" class="btn" data-hw-import-csv>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="pavement_xml">นำเข้า XML/GML</button>`)}
       ${transferMenu('ส่งออก', `<button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV (เพื่อดูข้อมูล)</button><button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`)}
       ${PN_PAVEMENT_FORM_ENABLED&&!isSynthetic?'<button type="button" class="btn primary" data-hw-add-pavement-entry>เพิ่มบัญชีผิวทาง</button>':''}
@@ -1025,14 +1022,11 @@ export const createHighwayPage = getBindings => ctx => {
   const tablePane = `
    <section class="card hw-table-pane" aria-label="รายการเขตทาง">
     <div class="hw-pane-head">
-     <div>
+     <div class="hw-pane-title">
       <h2>ทะเบียนเขตทาง (Right of Way)</h2>
-      <p class="sub">${rowSegs.length} ช่วง · สีเส้นตามฝั่งทาง · คลิกแถวเพื่อดูแนวทะเบียน (ไม่ใช่เส้นขอบเขต)</p>
+      <p class="sub">${rowSegs.length} ช่วง (สีเส้นตามฝั่งทาง คลิกแถวเพื่อดูแนวทะเบียน)</p>
      </div>
-    </div>
-    <div class="hw-pane-head">
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลเขตทาง">
-      
       ${transferMenu('นำเข้า/ส่งออก', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button><button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button><button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`, {anchored:true})}
       ${!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มบัญชีเขตทาง</button>':''}
      </div>
@@ -1054,10 +1048,10 @@ export const createHighwayPage = getBindings => ctx => {
        ${pagedRows.map(seg => {
         const isSel = selRow?.id === seg.id;
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-row="${hwEsc(seg.id)}" tabindex="0" aria-selected="${isSel}">
-         <td><strong>ทล. ${hwEsc(seg.routeCode)}</strong> · ${hwEsc(seg.sectionCode)}<div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
+         <td><strong class="hw-route-code">ทล. ${hwEsc(seg.routeCode)}</strong> <span class="hw-section-code">${hwEsc(seg.sectionCode)}</span><div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td><span class="hw-row-side-pill is-${hwEsc(seg.side)}">${hwEsc(seg.sideLabel)}</span></td>
-         <td class="num tabular-nums"><strong>${seg.rowWidthLeftM ?? '–'} / ${seg.rowWidthRightM ?? '–'}</strong><div class="sub">${seg.totalRowWidthM != null ? `รวม ~${hwEsc(seg.totalRowWidthM)} ม.` : '–'}</div></td>
-         <td class="tabular-nums"><strong>${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม.</div></td>
+         <td class="num tabular-nums"><strong class="hw-km-range">${seg.rowWidthLeftM ?? '–'} / ${seg.rowWidthRightM ?? '–'}</strong><div class="sub">${seg.totalRowWidthM != null ? `รวม ~${hwEsc(seg.totalRowWidthM)} ม.` : '–'}</div></td>
+         <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม.</div></td>
          <td>${hwEsc(seg.legalReference || '–')}${seg.sourceStatus ? `<div class="sub">สถานะ: ${hwEsc(seg.sourceStatus)}</div>` : ''}</td>
          <td class="hw-row-line-cell">${seg.geometrySource === 'registry-estimate' ? '' : `<span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>`}</td>
          <td class="management-column">
@@ -1086,7 +1080,7 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-pane-head">
      <div>
       <h2>แผนที่ชั้นข้อมูลเขตทาง (ROW Layer)</h2>
-      <p class="sub">${selRow ? `ทล. ${hwEsc(selRow.routeCode)} ตอน ${hwEsc(selRow.sectionCode)} · ${hwEsc(selRow.sideLabel)} (ซ้าย ${selRow.rowWidthLeftM ?? '–'} / ขวา ${selRow.rowWidthRightM ?? '–'} ม.)` : 'เลือกช่วงเขตทางเพื่อแสดงบนแผนที่'}</p>
+      <p class="sub">${selRow ? `ทล. ${hwEsc(selRow.routeCode)} ตอน ${hwEsc(selRow.sectionCode)} ${hwEsc(selRow.sideLabel)} (ซ้าย ${selRow.rowWidthLeftM ?? '–'} / ขวา ${selRow.rowWidthRightM ?? '–'} ม.)` : 'เลือกช่วงเขตทางเพื่อแสดงบนแผนที่'}</p>
      </div>
      <div class="actions">
       <span class="pill">${uiMode === 'dark' ? 'โหมดกลางคืน' : 'โหมดสว่าง'}</span>
@@ -1177,7 +1171,7 @@ export const createHighwayPage = getBindings => ctx => {
       <h2>1. เลือกไฟล์นำเข้า (${isBundle ? 'Roadnet CSV / Shapefile .zip' : 'CSV / GML / XML'})</h2>
       <p class="sub">${isBundle
        ? 'นำเข้าทะเบียนสายทางและตอนควบคุมพร้อมแนวเส้น GeoJSON (WGS84) และรองรับตอนไม่ต่อเนื่อง เช่น ทล.4157 ตอน 0101'
-       : 'คำนวณ SHA-256 และตรวจสอบคอลัมน์บังคับแบบเข้มงวด · เลือกตอนควบคุมเป้าหมายได้เมื่อไฟล์ตอนเดียวไม่มีคอลัมน์สายทาง/ตอน'}</p>
+       : 'คำนวณ SHA-256 และตรวจสอบคอลัมน์บังคับแบบเข้มงวด เลือกตอนควบคุมเป้าหมายได้เมื่อไฟล์ตอนเดียวไม่มีคอลัมน์สายทาง/ตอน'}</p>
      </div>
      <div class="actions">
       <button type="button" class="btn hw-btn-sm" data-hw-action="refresh-batches">รีเฟรชชุดนำเข้า</button>
@@ -1227,7 +1221,7 @@ export const createHighwayPage = getBindings => ctx => {
       <div class="hw-file-drop">
        <label class="hw-file-label" for="hw-imp-bundle-csv">
         <strong>1ก. ไฟล์ทะเบียนตอนควบคุม Roadnet CSV (.csv)</strong>
-        <span class="sub">นำเข้าเฉพาะข้อมูลทะเบียน ไม่ต้องแนบแนวเส้น และไม่เปลี่ยนเส้นเดิม · คงเลขศูนย์นำหน้า (0042, 0043)</span>
+        <span class="sub">นำเข้าเฉพาะข้อมูลทะเบียน ไม่ต้องแนบแนวเส้น และไม่เปลี่ยนเส้นเดิม คงเลขศูนย์นำหน้า (0042, 0043)</span>
        </label>
        <input type="file" id="hw-imp-bundle-csv" accept=".csv,text/csv">
        ${imp.bundleCsvFileName ? `<div class="hw-file-meta"><span>ไฟล์ CSV: <strong>${hwEsc(imp.bundleCsvFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleCsvParsed?.records?.length ?? 0)} ตอนควบคุม</span></div>` : ''}
@@ -1235,17 +1229,17 @@ export const createHighwayPage = getBindings => ctx => {
       <div class="hw-file-drop">
        <label class="hw-file-label" for="hw-imp-bundle-zip">
         <strong>1ข. ไฟล์แนวเส้น Shapefile ZIP (.zip)</strong>
-        <span class="sub">นำเข้าแนวเส้นแยกจาก CSV · ต้องมี .shp + .dbf + .prj (WGS84 / EPSG:4326) · รองรับ .cpg</span>
+        <span class="sub">นำเข้าแนวเส้นแยกจาก CSV ต้องมี .shp + .dbf + .prj (WGS84 / EPSG:4326) และรองรับ .cpg</span>
        </label>
        <input type="file" id="hw-imp-bundle-zip" accept=".zip,application/zip,application/x-zip-compressed">
-       ${imp.bundleZipFileName ? `<div class="hw-file-meta"><span>ไฟล์ ZIP: <strong>${hwEsc(imp.bundleZipFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleZipParsed?.records?.length ?? 0)} ฟีเจอร์ · CRS: ${hwEsc(imp.bundleZipParsed?.crs || 'ไม่ระบุ')} · ${hwEsc(imp.bundleZipParsed?.encoding || 'utf-8')}</span></div>` : ''}
+       ${imp.bundleZipFileName ? `<div class="hw-file-meta"><span>ไฟล์ ZIP: <strong>${hwEsc(imp.bundleZipFileName)}</strong></span><span>พบ ${hwEsc(imp.bundleZipParsed?.records?.length ?? 0)} ฟีเจอร์ (CRS: ${hwEsc(imp.bundleZipParsed?.crs || 'ไม่ระบุ')}, ${hwEsc(imp.bundleZipParsed?.encoding || 'utf-8')})</span></div>` : ''}
       </div>
      </div>
     ` : `
      <div class="hw-file-drop">
       <label class="hw-file-label" for="hw-import-file">
        <strong>เลือกไฟล์นำเข้า (.csv, .xml, .gml)</strong>
-       <span class="sub">รองรับ UTF-8 BOM ภาษาไทย · ตัวคั่น , ; Tab · GML/XML สูงสุด ${hwEsc(mapValidation.mapping?.maxFeatures || 25000)} รายการ</span>
+       <span class="sub">รองรับ UTF-8 BOM ภาษาไทย ตัวคั่น , ; Tab และ GML/XML สูงสุด ${hwEsc(mapValidation.mapping?.maxFeatures || 25000)} รายการ</span>
       </label>
       <input type="file" id="hw-import-file" accept=".csv,.xml,.gml,text/csv,application/xml,text/xml">
       ${imp.fileName ? `<div class="hw-file-meta"><span>ไฟล์: <strong>${hwEsc(imp.fileName)}</strong></span><span class="tabular-nums">SHA-256: <code title="${hwEsc(imp.fileSha256 || '')}">${hwEsc((imp.fileSha256 || '').slice(0, 16))}…</code></span></div>` : ''}
@@ -1256,7 +1250,7 @@ export const createHighwayPage = getBindings => ctx => {
 
     ${isBundle ? '' : `
      <details class="hw-mapping-details" ${fileErrors.length || unmappedCols.length ? 'open' : ''}>
-      <summary>ตั้งค่าการจับคู่คอลัมน์ (Mapping Config · ${Object.keys(mapValidation.mapping?.fields || {}).length} ฟิลด์ · ${mapValidation.valid ? 'ถูกต้อง' : 'พบข้อผิดพลาด'})</summary>
+      <summary>ตั้งค่าการจับคู่คอลัมน์ (Mapping Config: ${Object.keys(mapValidation.mapping?.fields || {}).length} ฟิลด์, ${mapValidation.valid ? 'ถูกต้อง' : 'พบข้อผิดพลาด'})</summary>
       <div class="hw-mapping-toolbar">
        <span class="sub">ระบุชื่อคอลัมน์/แท็กต้นทางแบบเจาะจงหากชื่อไม่ตรงกับ Alias เริ่มต้น (เว้นว่างเพื่อใช้ Alias อัตโนมัติ)</span>
        <div class="actions">
@@ -1329,7 +1323,7 @@ export const createHighwayPage = getBindings => ctx => {
 
      ${imp.bundleCommitResult ? `
       <div class="hw-alert-box is-success" role="status">
-       <strong>นำเข้าทะเบียนทางหลวงสำเร็จ</strong> — บันทึก ${hwEsc(imp.bundleCommitResult.routesCount)} สายทาง · ${hwEsc(imp.bundleCommitResult.sectionsCount)} ตอนควบคุม (มีแนวเส้น ${hwEsc(imp.bundleCommitResult.withGeomCount)} ตอน)
+       <strong>นำเข้าทะเบียนทางหลวงสำเร็จ:</strong> บันทึก ${hwEsc(imp.bundleCommitResult.routesCount)} สายทาง, ${hwEsc(imp.bundleCommitResult.sectionsCount)} ตอนควบคุม (มีแนวเส้น ${hwEsc(imp.bundleCommitResult.withGeomCount)} ตอน)
       </div>
      ` : ''}
 
@@ -1476,8 +1470,8 @@ export const createHighwayPage = getBindings => ctx => {
          const kmStr = n ? `${fmtKm(n.km_start_m)} – ${fmtKm(n.km_end_m)}` : `${r.raw?.km_start ?? r.raw?.['เริ่ม'] ?? r.raw?.['กม. เริ่มต้น'] ?? '–'} – ${r.raw?.km_end ?? r.raw?.['สิ้นสุด'] ?? r.raw?.['กม. สิ้นสุด'] ?? '–'}`;
          const detailText = n
           ? (kind === 'row_csv'
-             ? `ฝั่ง ${hwSideLabel(n.side)} · ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม. (รวม ${n.row_width_m ?? '–'} ม.)`
-             : `ปี ${n.survey_year ?? '–'} · ${n.surface_type || '–'} · ${hwSideLabel(n.side)} · กว้าง ${n.width_m != null ? `${n.width_m} ม.` : '–'}`)
+             ? `ฝั่ง ${hwSideLabel(n.side)}, ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม. (รวม ${n.row_width_m ?? '–'} ม.)`
+             : `ปี ${n.survey_year ?? '–'}, ${n.surface_type || '–'}, ${hwSideLabel(n.side)}, กว้าง ${n.width_m != null ? `${n.width_m} ม.` : '–'}`)
           : '–';
          const extraColHtml = n
           ? (kind === 'row_csv'
@@ -1505,7 +1499,7 @@ export const createHighwayPage = getBindings => ctx => {
      <div class="hw-stage-bar">
       <div class="hw-stage-status">
        ${activeBatch
-        ? `<span class="pill ${hwBatchStatusMeta(activeBatch.status).cls}">${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}</span> <span class="sub">นำเข้าสำเร็จ ${activeBatch.committed_count ?? 0} · ข้าม ${activeBatch.skipped_count ?? 0} · ข้อผิดพลาด ${activeBatch.error_count ?? 0}</span>`
+        ? `<span class="pill ${hwBatchStatusMeta(activeBatch.status).cls}">${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}</span> <span class="sub">นำเข้าสำเร็จ ${activeBatch.committed_count ?? 0}, ข้าม ${activeBatch.skipped_count ?? 0}, ข้อผิดพลาด ${activeBatch.error_count ?? 0}</span>`
         : `<span class="sub">${summary?.canStage ? 'พร้อมส่งเข้าพื้นที่พักข้อมูล (Stage) เพื่อตรวจสอบซ้ำและยืนยันนำเข้า' : 'ไม่สามารถ Stage ได้จนกว่าจะแก้ไขข้อผิดพลาดระดับไฟล์'}</span>`}
       </div>
       <div class="actions">
@@ -1579,10 +1573,9 @@ export const createHighwayPage = getBindings => ctx => {
    <aside class="hw-audit-drawer" role="dialog" aria-modal="true" aria-labelledby="hw-audit-drawer-title">
     <div class="hw-drawer-head">
      <div>
-      <small>AUDIT HISTORY</small>
       <h2 id="hw-audit-drawer-title">${hwEsc(dr.title || 'ประวัติการแก้ไขทะเบียนทางหลวง')}</h2>
      </div>
-     <button type="button" class="btn-ghost icon-close" data-hw-close-audit="true" aria-label="ปิดประวัติ">✕</button>
+     <button type="button" class="btn-ghost icon-close" data-hw-close-audit="true" aria-label="ปิดประวัติ">${miniIcon('close')}</button>
     </div>
     <div class="hw-drawer-body">
      ${items.map(item => `
@@ -1594,6 +1587,9 @@ export const createHighwayPage = getBindings => ctx => {
        ${hwRenderAuditDiff(item.beforeDoc ?? item.before_doc, item.afterDoc ?? item.after_doc)}
       </article>
      `).join('') || '<p class="empty">ยังไม่มีประวัติการแก้ไขสำหรับรายการนี้</p>'}
+    </div>
+    <div class="dialog-actions hw-drawer-foot">
+     <button type="button" class="btn" data-hw-close-audit="true">ปิด</button>
     </div>
    </aside>
   `;

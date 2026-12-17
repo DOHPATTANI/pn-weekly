@@ -32,7 +32,7 @@
 | **Offline App Shell & Outbox Sync** | `src/registry-dialogs.js` (Service Worker block), `src/local-storage.js` | Cache App Shell + Subpath navigation fallback + IndexedDB outbox sync | `npm run qa` (Offline check) |
 | **Mobile Bottom Dock (`<= 640px`)** | `index.html` (`#mobile-bottom-nav`), `src/reference-shell.css`, `src/operations.js` | เมนูล่าง 5 ปุ่ม (`48px+`, `safe-area-inset-bottom`), mobile input `16px+` | `npm run qa` (640px & 375px touch check) |
 | **Pure Business & View Selectors** | `src/dashboard-selectors.js`, `src/data-rules.js` | คำนวณ KPI, สถานะ 5 ขั้น, Surface Ledger (`resolveAssetSurfaceSegments`, `parseRoadNetCSV`) จากข้อมูลจริง 100% | `npm test && node --test tests/dashboard-contract.mjs` |
-| **Design Tokens & Themes** | `src/reference-shell.css` (ภายใต้ `@media screen`) | CSS Custom Properties `:root`, `html[data-ui-theme]`, dark/light mode | `npm run qa:audit` |
+| **Design Tokens, Themes & Surfaces** | `src/theme-tokens.css`, `src/ui-surfaces.css`, `src/theme-system.js`, `src/reference-shell.css` | CSS Tokens (`:root`), 3 ธีม × light/dark/system, unified surface ladder, 4px spacing & z-index tokens | `npm run qa:audit` / `node tests/sidebar-interactions.mjs` |
 | **เอกสารพิมพ์ราชการ (ห้ามแตะ)** | `.main-report`, `.p301-accessible` (`src/cascade-00..05.css`) | รูปแบบเอกสารทางการ P.3-01 และ Executive PDF/Excel | `node tests/p301-export-dto.mjs` |
 
 ---

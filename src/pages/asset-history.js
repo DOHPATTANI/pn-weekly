@@ -22,8 +22,9 @@ export const createAssetHistoryPage = getBindings => ctx => {
  const hwContext = (activeAsset && typeof selectAssetHighwayContext === 'function')
   ? selectAssetHighwayContext(activeAsset, highwayState?.registryData || {})
   : null;
+ const openIcon = '<svg class="pn-inline-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>';
  const registryJump = hwContext && (hwContext.matched || hwContext.status === 'ambiguous')
-  ? `<div class="ah-registry-link"><button type="button" class="btn hw-btn-sm ah-registry-jump" data-jump-highways="${esc(hwContext.sectionId || '')}" data-jump-route="${esc(activeAsset.routeNumber || '')}" data-jump-section="${esc(activeAsset.controlSection || '')}">เปิดในทะเบียนทางหลวง ↗</button></div>`
+  ? `<div class="ah-registry-link"><button type="button" class="btn hw-btn-sm ah-registry-jump" data-jump-highways="${esc(hwContext.sectionId || '')}" data-jump-route="${esc(activeAsset.routeNumber || '')}" data-jump-section="${esc(activeAsset.controlSection || '')}"><span>เปิดในทะเบียนทางหลวง</span>${openIcon}</button></div>`
   : '';
  const allRows = historyRows();
 
@@ -82,7 +83,11 @@ export const createAssetHistoryPage = getBindings => ctx => {
   const k = x.surface || 'ไม่ระบุผิวทาง';
   surfSummary[k] = (surfSummary[k] || 0) + (Number(x.length) || 0);
  });
- const surfBadges = Object.entries(surfSummary).map(([sf, km]) => `${sf} ${km.toFixed(2)} กม.`).join(' · ') || 'ไม่มีข้อมูลผิวทาง';
+ const surfEntries = Object.entries(surfSummary);
+ const surfBadges = surfEntries.map(([sf, km]) => `${sf} ${km.toFixed(2)} กม.`).join(', ') || 'ไม่มีข้อมูลผิวทาง';
+ const surfChipsHTML = surfEntries.length
+  ? `<div class="ah-surface-chips" aria-label="สรุปความยาวตามชนิดผิวทาง">${surfEntries.map(([sf, km]) => `<span class="ah-surface-chip">${esc(sf)} <strong class="tabular-nums">${km.toFixed(2)} กม.</strong></span>`).join('')}</div>`
+  : '';
 
  const renderEngineeringHighwayCard = () => {
   if (!activeAsset) {
@@ -117,11 +122,11 @@ export const createAssetHistoryPage = getBindings => ctx => {
   const svgH = adminStripY + 52;
 
   const paletteList = [
-   { fill: '#f43f5e', stroke: '#e11d48', badgeBg: '#fff1f2', badgeText: '#9f1239' },
-   { fill: '#a855f7', stroke: '#9333ea', badgeBg: '#faf5ff', badgeText: '#6b21a8' },
-   { fill: '#06b6d4', stroke: '#0891b2', badgeBg: '#ecfeff', badgeText: '#155e75' },
-   { fill: '#f59e0b', stroke: '#d97706', badgeBg: '#fffbeb', badgeText: '#92400e' },
-   { fill: '#10b981', stroke: '#059669', badgeBg: '#ecfdf5', badgeText: '#065f46' }
+   { fill: 'var(--ah-series-1)', stroke: 'var(--ah-series-1-stroke)', badgeBg: 'var(--ah-series-1-bg)', badgeText: 'var(--ah-series-1-ink)' },
+   { fill: 'var(--ah-series-2)', stroke: 'var(--ah-series-2-stroke)', badgeBg: 'var(--ah-series-2-bg)', badgeText: 'var(--ah-series-2-ink)' },
+   { fill: 'var(--ah-series-3)', stroke: 'var(--ah-series-3-stroke)', badgeBg: 'var(--ah-series-3-bg)', badgeText: 'var(--ah-series-3-ink)' },
+   { fill: 'var(--ah-series-4)', stroke: 'var(--ah-series-4-stroke)', badgeBg: 'var(--ah-series-4-bg)', badgeText: 'var(--ah-series-4-ink)' },
+   { fill: 'var(--ah-series-5)', stroke: 'var(--ah-series-5-stroke)', badgeBg: 'var(--ah-series-5-bg)', badgeText: 'var(--ah-series-5-ink)' }
   ];
   const uniqueYears = [...new Set(sideFiltered.map(r => String(r.year)).filter(Boolean))].sort((a, b) => Number(b) - Number(a));
   const yearColors = Object.fromEntries(uniqueYears.map((y, i) => [y, paletteList[i % paletteList.length]]));
@@ -344,7 +349,7 @@ export const createAssetHistoryPage = getBindings => ctx => {
     lastPillEnd = pillX + pillW;
     const pillY = isLeft ? (kmHeaderH + 4) : (rightCalloutY + 4);
     const leaderY1 = isLeft ? (pillY + 20) : pillY, leaderY2 = isLeft ? box.y : (box.y + box.h);
-    return `<g class="ah-contract-overlay" data-history-contract="${esc(r.id)}" role="button" tabindex="0" aria-label="${esc(tip)}"><title>${esc(tip)}</title><rect class="ah-contract-bar" x="${x1}" y="${box.y}" width="${w}" height="${box.h}" rx="3" fill="${coverageOnly ? 'none' : theme.fill}" fill-opacity="0.42" stroke="${theme.fill}" stroke-width="1.8" ${coverageOnly ? 'stroke-dasharray="6 4" data-coverage-only' : ''}/><line pointer-events="none" x1="${x1}" y1="${box.y}" x2="${x1}" y2="${box.y + box.h}" stroke="#ffffff" stroke-width="1.5"/><line pointer-events="none" x1="${x2}" y1="${box.y}" x2="${x2}" y2="${box.y + box.h}" stroke="#ffffff" stroke-width="1.5"/><line pointer-events="none" x1="${midX}" y1="${leaderY1}" x2="${midX}" y2="${leaderY2}" stroke="${theme.stroke}" stroke-width="1.2" stroke-dasharray="2 2"/><circle pointer-events="none" cx="${midX}" cy="${leaderY2}" r="2.6" fill="${theme.fill}" stroke="#ffffff" stroke-width="1"/><rect class="ah-contract-pill" x="${pillX}" y="${pillY}" width="${pillW}" height="20" rx="10" fill="${isDark ? '#1e293b' : theme.badgeBg}" stroke="${theme.stroke}" stroke-width="1.2"/><circle pointer-events="none" cx="${pillX + 10}" cy="${pillY + 10}" r="3.5" fill="${theme.fill}"/><text pointer-events="none" x="${pillX + 18}" y="${pillY + 13.5}" font-size="9.5" font-weight="700" fill="${isDark ? '#f8fafc' : theme.badgeText}" class="tabular-nums">${esc(pillLabel)}</text></g>`;
+    return `<g class="ah-contract-overlay" data-history-contract="${esc(r.id)}" role="button" tabindex="0" aria-label="${esc(tip)}"><title>${esc(tip)}</title><rect class="ah-contract-bar" x="${x1}" y="${box.y}" width="${w}" height="${box.h}" rx="3" fill="${coverageOnly ? 'none' : theme.fill}" fill-opacity="0.42" stroke="${theme.fill}" stroke-width="1.8" ${coverageOnly ? 'stroke-dasharray="6 4" data-coverage-only' : ''}/><line pointer-events="none" x1="${x1}" y1="${box.y}" x2="${x1}" y2="${box.y + box.h}" stroke="#ffffff" stroke-width="1.5"/><line pointer-events="none" x1="${x2}" y1="${box.y}" x2="${x2}" y2="${box.y + box.h}" stroke="#ffffff" stroke-width="1.5"/><line pointer-events="none" x1="${midX}" y1="${leaderY1}" x2="${midX}" y2="${leaderY2}" stroke="${theme.stroke}" stroke-width="1.2" stroke-dasharray="2 2"/><circle pointer-events="none" cx="${midX}" cy="${leaderY2}" r="2.6" fill="${theme.fill}" stroke="#ffffff" stroke-width="1"/><rect class="ah-contract-pill" x="${pillX}" y="${pillY}" width="${pillW}" height="20" rx="10" fill="${theme.badgeBg}" stroke="${theme.stroke}" stroke-width="1.2"/><circle pointer-events="none" cx="${pillX + 10}" cy="${pillY + 10}" r="3.5" fill="${theme.fill}"/><text pointer-events="none" x="${pillX + 18}" y="${pillY + 13.5}" font-size="9.5" font-weight="700" fill="${theme.badgeText}" class="tabular-nums">${esc(pillLabel)}</text></g>`;
    }).join('');
   };
 
@@ -367,17 +372,27 @@ export const createAssetHistoryPage = getBindings => ctx => {
    return `<g><title>${esc(labelFull)} (กม.${fmtKmPlus(g.startKm)} – ${fmtKmPlus(g.endKm)})</title><rect x="${x1}" y="${adminStripY}" width="${w}" height="24" fill="${bg}" stroke="currentColor" stroke-opacity="0.18" stroke-width="0.8"/>${textToShow ? `<text x="${x1 + w / 2}" y="${adminStripY + 15.5}" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor">${esc(textToShow)}</text>` : ''}</g>`;
   }).join('');
 
+  const chevronIcon = expanded => expanded
+   ? '<svg class="pn-inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+   : '<svg class="pn-inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  const minusIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
+  const plusIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  const panLeftIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>';
+  const panRightIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  const diagramLabel = `แผนภาพวิศวกรรมสายทาง ทล.${activeAsset.routeNumber} ตอน ${activeAsset.controlSection} ตั้งแต่ กม.${fmtKmPlus(minKm)} ถึง กม.${fmtKmPlus(maxKm)}`;
+
   return `<section class="card ah-diagram-card">
    <div class="ah-diagram-head">
     <div>
-     <h2>แผนภาพสายทางเสมือนจริง · ทล.${esc(activeAsset.routeNumber)} <small>ตอน ${esc(activeAsset.controlSection)} ${esc(activeAsset.sectionName || '')}</small></h2>
+     <h2>แผนภาพสายทางเสมือนจริง ทล.${esc(activeAsset.routeNumber)} <small>ตอน ${esc(activeAsset.controlSection)} ${esc(activeAsset.sectionName || '')}</small></h2>
      <p class="sub">ใช้ข้อมูลจากบัญชีผิวทางตามช่วง กม. หากไม่ระบุจำนวนช่องซ้าย–ขวา จะแสดงในตารางโดยไม่วาดช่องเพิ่ม</p>
+     ${surfChipsHTML}
     </div>
     <div class="ah-zoom-bar">
      <div class="ah-zoom-slider-group">
-      <button type="button" class="ah-zoom-step" id="ah-zoom-out" title="ซูมออก" aria-label="ซูมออก">−</button>
+      <button type="button" class="ah-zoom-step" id="ah-zoom-out" title="ซูมออก" aria-label="ซูมออก">${minusIcon}</button>
       <input type="range" id="ah-zoom-slider" min="1" max="5" step="0.25" value="${zoom}" aria-label="ปรับระดับซูม">
-      <button type="button" class="ah-zoom-step" id="ah-zoom-in" title="ซูมเข้า" aria-label="ซูมเข้า">+</button>
+      <button type="button" class="ah-zoom-step" id="ah-zoom-in" title="ซูมเข้า" aria-label="ซูมเข้า">${plusIcon}</button>
       <span class="ah-zoom-label tabular-nums">${zoom.toFixed(1)}x</span>
      </div>
      <div class="ah-zoom-presets" role="group" aria-label="ช่วงการซูม">
@@ -386,8 +401,8 @@ export const createAssetHistoryPage = getBindings => ctx => {
       <button type="button" class="ah-preset ${zoom >= 3.5 ? 'active' : ''}" data-ah-zoom="4">ละเอียด</button>
      </div>
      <div class="ah-pan-group">
-      <button type="button" class="ah-pan-btn" data-ah-pan="-260" title="เลื่อนถนนไปทางซ้าย" aria-label="เลื่อนถนนไปทางซ้าย">◀</button>
-      <button type="button" class="ah-pan-btn" data-ah-pan="260" title="เลื่อนถนนไปทางขวา" aria-label="เลื่อนถนนไปทางขวา">▶</button>
+      <button type="button" class="ah-pan-btn" data-ah-pan="-260" title="เลื่อนถนนไปทางซ้าย" aria-label="เลื่อนถนนไปทางซ้าย">${panLeftIcon}</button>
+      <button type="button" class="ah-pan-btn" data-ah-pan="260" title="เลื่อนถนนไปทางขวา" aria-label="เลื่อนถนนไปทางขวา">${panRightIcon}</button>
      </div>
     </div>
    </div>
@@ -395,24 +410,24 @@ export const createAssetHistoryPage = getBindings => ctx => {
    <div class="ah-legend-row">
     <strong>งานสัญญา:</strong>
     ${uniqueYears.length ? uniqueYears.map(y => `<span class="ah-legend-item"><i style="background:${yearColors[y].fill}"></i>ปี ${esc(y)}</span>`).join('') : '<span class="ah-legend-item">ยังไม่มีสัญญา</span>'}
-    <span class="ah-legend-sep">|</span>
+    <span class="ah-legend-sep" aria-hidden="true"></span>
     <strong>ผิวทาง:</strong>
-    <span class="ah-legend-item"><i style="background:#1e293b"></i>AC.</span>
-    <span class="ah-legend-item"><i style="background:#94a3b8"></i>Conc.</span>
-    <span class="ah-legend-item"><i style="background:#78716c"></i>DST.</span>
-    <span class="ah-legend-sep">|</span>
+    <span class="ah-legend-item"><i class="swatch-ac"></i>AC.</span>
+    <span class="ah-legend-item"><i class="swatch-conc"></i>Conc.</span>
+    <span class="ah-legend-item"><i class="swatch-dst"></i>DST.</span>
+    <span class="ah-legend-sep" aria-hidden="true"></span>
     <strong>เกาะกลาง:</strong>
     <span class="ah-legend-item"><i class="med-paint"></i>แบบสี</span>
-    <span class="ah-legend-item"><i style="background:#15803d"></i>ดินถม</span>
-    <span class="ah-legend-item"><i style="background:#064e3b;border:1px solid #94a3b8"></i>แบบร่อง</span>
-    <span class="ah-legend-item"><i style="background:#cbd5e1;border:1px solid #475569"></i>แบริเออร์</span>
-    <span class="ah-legend-item"><i style="background:#475569;border-block:1px solid #e2e8f0"></i>การ์ดเรล</span>
-    <span class="ah-legend-item"><i style="height:2px;background:#facc15"></i>ไม่มี</span>
+    <span class="ah-legend-item"><i class="swatch-med-grass"></i>ดินถม</span>
+    <span class="ah-legend-item"><i class="swatch-med-swale"></i>แบบร่อง</span>
+    <span class="ah-legend-item"><i class="swatch-med-barrier"></i>แบริเออร์</span>
+    <span class="ah-legend-item"><i class="swatch-med-guardrail"></i>การ์ดเรล</span>
+    <span class="ah-legend-item"><i class="swatch-med-none"></i>ไม่มี</span>
    </div>
 
    ${!mainSegs.length ? '<p class="sub" role="status">'+(hwContext?.matched&&highwayState?.deferredPavementStatus&&highwayState.deferredPavementStatus!=='ready'&&highwayState.pavementDiagramSnapshot?.status!=='ready'?(highwayState.pavementDiagramSnapshot?.status==='error'?'โหลดข้อมูลผิวทางไม่สำเร็จ กรุณารีเฟรช':'กำลังโหลดข้อมูลผิวทาง…'):'ยังไม่มีข้อมูลจำนวนช่องซ้าย–ขวาที่วาดได้ในตอนควบคุมนี้')+'</p>' : ''}
-   <div id="roadViewport" class="ah-road-viewport" style="background:${isDark ? 'linear-gradient(180deg, #0f1b16 0%, #13211b 100%)' : 'linear-gradient(180deg, #edf5ee 0%, #f4f8f4 100%)'}">
-    <svg viewBox="0 0 ${svgW} ${svgH}" style="width:${zoom > 1 ? svgW + 'px' : '100%'};min-width:780px;height:auto;display:block">
+   <div id="roadViewport" class="ah-road-viewport">
+    <svg role="img" aria-label="${esc(diagramLabel)}" viewBox="0 0 ${svgW} ${svgH}" style="width:${zoom > 1 ? svgW + 'px' : '100%'};min-width:780px;height:auto;display:block">
      <defs>
       <linearGradient id="asphaltGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#374151"/><stop offset="50%" stop-color="#262f3b"/><stop offset="100%" stop-color="#374151"/></linearGradient>
       <linearGradient id="raisedGrassGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#15803d"/><stop offset="50%" stop-color="#16a34a"/><stop offset="100%" stop-color="#15803d"/></linearGradient>
@@ -445,10 +460,10 @@ export const createAssetHistoryPage = getBindings => ctx => {
 
    <div class="ah-disclosure-row" role="group" aria-label="รายละเอียดใต้แผนภาพสายทาง">
     <button type="button" class="ah-disclosure-btn" id="toggle-ah-segments" aria-controls="ah-pavement-table" aria-expanded="${historyShowSegments}">
-     <span class="ah-disclosure-arrow" aria-hidden="true">${historyShowSegments ? '▼' : '▶'}</span><span class="ah-disclosure-label">ดูตารางบัญชีลักษณะผิวทาง</span><span class="ah-disclosure-count">${tablePavements.length} ช่วง</span>
+     <span class="ah-disclosure-arrow" aria-hidden="true">${chevronIcon(historyShowSegments)}</span><span class="ah-disclosure-label">ดูตารางบัญชีลักษณะผิวทาง</span><span class="ah-disclosure-count">${tablePavements.length} ช่วง</span>
     </button>
     <button type="button" class="ah-disclosure-btn" id="toggle-ah-all-km" aria-controls="ah-readable-km" aria-expanded="${historyShowAllKm}">
-     <span class="ah-disclosure-arrow" aria-hidden="true">${historyShowAllKm ? '▼' : '▶'}</span><span class="ah-disclosure-label">อ่านเลขสัญญาและช่วงกิโลเมตรทั้งหมด</span><span class="ah-disclosure-count">${shown.length} รายการ</span>
+     <span class="ah-disclosure-arrow" aria-hidden="true">${chevronIcon(historyShowAllKm)}</span><span class="ah-disclosure-label">อ่านเลขสัญญาและช่วงกิโลเมตรทั้งหมด</span><span class="ah-disclosure-count">${shown.length} รายการ</span>
     </button>
    </div>
 
@@ -456,18 +471,18 @@ export const createAssetHistoryPage = getBindings => ctx => {
     `<tr data-asset-pavement-segment="${esc(seg.id)}" data-pavement-accent style="--hw-route-color:${esc(pavementColors.get(seg.id))}">${pavementTablePresentation.cells(seg,esc,true)}</tr>`
    ).join('') || '<tr><td colspan="4" class="empty">ไม่พบข้อมูลบัญชีผิวทางสำหรับตอนควบคุมนี้</td></tr>'}</tbody></table></div>` : '<div id="ah-pavement-table" hidden></div>'}
 
-   ${historyShowAllKm ? `<div id="ah-readable-km" class="highway-readable-list ah-km-grid" role="region" aria-labelledby="toggle-ah-all-km">${shown.map(r => `<div class="ah-km-item tabular-nums"><strong>${esc(r.contract)}</strong> · ปี ${r.year} · <em>${esc(r.side)}</em> · ${esc(r.segments.map(s => 'กม.' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(', '))}</div>`).join('') || '<p class="hint">ไม่มีรายการ</p>'}</div>` : '<div id="ah-readable-km" hidden></div>'}
+   ${historyShowAllKm ? `<div id="ah-readable-km" class="highway-readable-list ah-km-grid" role="region" aria-labelledby="toggle-ah-all-km">${shown.map(r => `<div class="ah-km-item tabular-nums"><strong>${esc(r.contract)}</strong><span class="ah-meta-item">ปี ${r.year}</span><span class="ah-meta-item">${esc(r.side)}</span><span class="ah-meta-item">${esc(r.segments.map(s => 'กม.' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(', '))}</span></div>`).join('') || '<p class="hint">ไม่มีรายการ</p>'}</div>` : '<div id="ah-readable-km" hidden></div>'}
   </section>`;
  };
 
  return header(
   'ประวัติทรัพย์สิน',
   'แผนภาพสายทางเสมือนจริงอ้างอิงบัญชีลักษณะผิวทางตามตอนควบคุมและช่วง กม.',
-  `<button class="btn" id="history-preview" data-ref-visible="true" ${activeAsset ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> พิมพ์ / รายงาน</button>`
-  + `<button class="btn" id="history-refresh">โหลดข้อมูลล่าสุด</button>`
-  + `<button class="btn" id="history-back">ทะเบียนคุมทรัพย์สิน</button>`
+  `<button type="button" class="btn" id="history-preview" data-ref-visible="true" ${activeAsset ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>พิมพ์ / รายงาน</span></button>`
+  + `<button type="button" class="btn" id="history-refresh">โหลดข้อมูลล่าสุด</button>`
+  + `<button type="button" class="btn" id="history-back">ทะเบียนคุมทรัพย์สิน</button>`
  )
-  + `<section class="card ah-filter-card"><div class="history-filters ah-filters-4">${selectField('กลุ่มงบ', 'historyFunding', [{ value: 'all', label: 'ทุกกลุ่มงบ' }, ...(data?.fundingSources || state.fundingSources).map(x => ({ value: x.id, label: x.name }))], historyFunding)}${selectField('ปีงบประมาณ', 'historyYear', [{ value: 'all', label: 'ทุกปีงบประมาณ' }, ...(data?.years || state.years).map(y => ({ value: String(y), label: 'ปีงบฯ ' + y }))], historyYear)}${selectField('ทางหลวง / ตอนควบคุม', 'historyAsset', [...(!activeAsset ? [{ value: assetRouteKey('', ''), label: 'เลือกทางหลวงและตอนควบคุม' }] : []), ...assetList.map(a => ({ value: assetRouteKey(a.routeNumber, a.controlSection), label: formatControlSectionOption(a) }))], assetRouteKey(historyRoute, historyControl))}${selectField('ฝั่งทาง', 'historySide', [{ value: 'all', label: 'ทุกฝั่งทาง (ซ้าย+ขวา)' }, { value: 'left', label: 'ซ้ายทาง' }, { value: 'right', label: 'ขวาทาง' }], historySide)}</div>${registryJump}${data?.offline ? '<p class="notice" style="margin-top:8px">ออฟไลน์: แสดงเฉพาะข้อมูลที่เคยเก็บไว้ในเครื่อง ไม่ยืนยันว่าครบทุกปีงบประมาณ</p>' : ''}${data?.unlinkedContracts ? '<p class="hint" style="margin-top:6px">มี ' + data.unlinkedContracts + ' สัญญาที่ยังไม่มีหมายเลขทางหลวงและตอนควบคุมครบ</p>' : ''}</section>`
-  + `<section class="ah-kpi-grid" aria-label="สรุปข้อมูลสายทาง"><article class="card ah-kpi"><div class="ah-kpi-label">ช่วง กม. ตอนควบคุม</div><div class="ah-kpi-val tabular-nums">${fmtKmPlus(minKm)} – ${fmtKmPlus(maxKm)}</div><div class="ah-kpi-sub">ทางหลัก ${mainSegs.length} ช่วง · ขนาน ${frontageSegs.length} · U-turn ${uturnSegs.length}</div></article><article class="card ah-kpi"><div class="ah-kpi-label">ระยะทางจริงรวม (ทุกประเภท)</div><div class="ah-kpi-val tabular-nums">${totalLen.toFixed(3)} <small>กม.</small></div><div class="ah-kpi-sub">เฉพาะทางหลัก ${mainLen.toFixed(3)} กม.</div></article>${totalEq2===null&&twoLane.complete&&twoLane.singleLane?'':`<article class="card ah-kpi"><div class="ah-kpi-label">ระยะทางต่อ 2 ช่องจราจร (ทางหลัก)</div><div class="ah-kpi-val ah-kpi-brand tabular-nums" data-section-two-lane-distance>${totalEq2 === null ? 'ไม่ระบุ' : totalEq2.toFixed(3) + ' <small>กม.</small>'}</div><div class="ah-kpi-sub" title="${esc(surfBadges)}">${esc(twoLaneNote)}</div></article>`}<article class="card ah-kpi"><div class="ah-kpi-label">โครงการในสายทางนี้</div><div class="ah-kpi-val tabular-nums">${sideFiltered.length} <small>สัญญา</small></div><div class="ah-kpi-sub">ซ้ายทาง ${leftProjectsCount} · ขวาทาง ${rightProjectsCount}</div></article></section>`
-  + (historyLoading ? '<section class="card" role="status" aria-busy="true">กำลังโหลดประวัติทรัพย์สิน…</section>' : historyError ? '<section class="card notice" role="alert">โหลดไม่สำเร็จ: ' + esc(historyError) + ' · ตรวจอินเทอร์เน็ตแล้วกดโหลดข้อมูลล่าสุด</section>' : renderEngineeringHighwayCard() + `<section class="card history-panel ah-ledger-card"><div class="p301-table-tools"><input class="search" id="history-search" placeholder="ค้นหาสัญญา งาน รหัสงาน หรือ กม. (กด /)" aria-label="ค้นหาประวัติทรัพย์สิน" value="${esc(historyQuery)}"></div><div class="table-scroll"><table class="asset-history-table" data-table-owner="assetHistory" data-selection-key="assetHistory:${esc(assetRouteKey(historyRoute, historyControl))}:${historyYear}:${historyFunding}" data-selection-ids="${esc(JSON.stringify(shown.map(r => r.id)))}"><thead><tr>${ASSET_HISTORY_COLUMNS.map(c => '<th>' + c + '</th>').join('')}</tr></thead><tbody>${shown.slice((currentPage - 1) * size, currentPage * size).map(r => `<tr data-select-id="${esc(r.id)}"><td class="tabular-nums">${r.ordinal}</td><td class="tabular-nums">${r.date ? fmt(r.date) : (r.signedAt ? fmt(r.signedAt) : 'ยังไม่มีวันตรวจรับ')}</td><td><button type="button" class="text-link contract-link" data-history-contract="${esc(r.id)}">${esc(r.contract)}</button><span class="ah-contract-separator" aria-hidden="true"> · </span><strong class="ah-contract-title">${esc(r.title)}</strong><div class="ah-row-meta"><span class="ah-side-pill">${esc(r.side)}</span> · ปี ${r.year} · รหัสงาน ${esc(r.workCode || '–')} · ${esc(r.segments.map(s => 'กม. ' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(' · '))} · ${r.distanceKm === null ? 'ยังไม่มี กม. ครบ' : r.distanceKm.toLocaleString('th-TH', { maximumFractionDigits: 3 }) + ' กม.'}</div></td><td class="num tabular-nums">${p301Money(r.amount)}${r.amountIsContractTotal ? '<small>ยอดรวมสัญญาหลายสายทาง</small>' : ''}</td><td>${esc(r.note || '–')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">ยังไม่มีโครงการที่ตรงกับตัวกรอง หรือยังไม่ได้เชื่อมหมายเลขทางหลวงและตอนควบคุม</td></tr>'}</tbody></table></div><div class="table-foot"><span>หน้า ${currentPage} / ${maxPages}</span><div class="actions"><button class="btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>ก่อนหน้า</button><button class="btn" data-page="${currentPage + 1}" ${currentPage * size >= shown.length ? 'disabled' : ''}>ถัดไป</button></div></div></section>`);
+  + `<section class="card ah-filter-card"><div class="history-filters ah-filters-4">${selectField('กลุ่มงบ', 'historyFunding', [{ value: 'all', label: 'ทุกกลุ่มงบ' }, ...(data?.fundingSources || state.fundingSources).map(x => ({ value: x.id, label: x.name }))], historyFunding)}${selectField('ปีงบประมาณ', 'historyYear', [{ value: 'all', label: 'ทุกปีงบประมาณ' }, ...(data?.years || state.years).map(y => ({ value: String(y), label: 'ปีงบฯ ' + y }))], historyYear)}${selectField('ทางหลวง / ตอนควบคุม', 'historyAsset', [...(!activeAsset ? [{ value: assetRouteKey('', ''), label: 'เลือกทางหลวงและตอนควบคุม' }] : []), ...assetList.map(a => ({ value: assetRouteKey(a.routeNumber, a.controlSection), label: formatControlSectionOption(a) }))], assetRouteKey(historyRoute, historyControl))}${selectField('ฝั่งทาง', 'historySide', [{ value: 'all', label: 'ทุกฝั่งทาง (ซ้าย+ขวา)' }, { value: 'left', label: 'ซ้ายทาง' }, { value: 'right', label: 'ขวาทาง' }], historySide)}</div>${registryJump}${data?.offline ? '<p class="notice ah-filter-notice">ออฟไลน์: แสดงเฉพาะข้อมูลที่เคยเก็บไว้ในเครื่อง ไม่ยืนยันว่าครบทุกปีงบประมาณ</p>' : ''}${data?.unlinkedContracts ? '<p class="hint ah-filter-hint">มี ' + data.unlinkedContracts + ' สัญญาที่ยังไม่มีหมายเลขทางหลวงและตอนควบคุมครบ</p>' : ''}</section>`
+  + `<section class="ah-kpi-grid" aria-label="สรุปข้อมูลสายทาง"><article class="card ah-kpi"><div class="ah-kpi-label">ช่วง กม. ตอนควบคุม</div><div class="ah-kpi-val tabular-nums">${fmtKmPlus(minKm)} – ${fmtKmPlus(maxKm)}</div><div class="ah-kpi-sub ah-meta-list"><span class="ah-meta-item">ทางหลัก ${mainSegs.length} ช่วง</span><span class="ah-meta-item">ขนาน ${frontageSegs.length}</span><span class="ah-meta-item">U-turn ${uturnSegs.length}</span></div></article><article class="card ah-kpi"><div class="ah-kpi-label">ระยะทางจริงรวม (ทุกประเภท)</div><div class="ah-kpi-val tabular-nums">${totalLen.toFixed(3)} <small>กม.</small></div><div class="ah-kpi-sub">เฉพาะทางหลัก ${mainLen.toFixed(3)} กม.</div></article>${totalEq2===null&&twoLane.complete&&twoLane.singleLane?'':`<article class="card ah-kpi"><div class="ah-kpi-label">ระยะทางต่อ 2 ช่องจราจร (ทางหลัก)</div><div class="ah-kpi-val ah-kpi-brand tabular-nums" data-section-two-lane-distance>${totalEq2 === null ? 'ไม่ระบุ' : totalEq2.toFixed(3) + ' <small>กม.</small>'}</div><div class="ah-kpi-sub" title="${esc(surfBadges)}">${esc(twoLaneNote)}</div></article>`}<article class="card ah-kpi"><div class="ah-kpi-label">โครงการในสายทางนี้</div><div class="ah-kpi-val tabular-nums">${sideFiltered.length} <small>สัญญา</small></div><div class="ah-kpi-sub ah-meta-list"><span class="ah-meta-item">ซ้ายทาง ${leftProjectsCount}</span><span class="ah-meta-item">ขวาทาง ${rightProjectsCount}</span></div></article></section>`
+  + (historyLoading ? '<section class="card" role="status" aria-busy="true">กำลังโหลดประวัติทรัพย์สิน…</section>' : historyError ? '<section class="card notice" role="alert">โหลดไม่สำเร็จ: ' + esc(historyError) + ' กรุณาตรวจอินเทอร์เน็ตแล้วกดโหลดข้อมูลล่าสุด</section>' : renderEngineeringHighwayCard() + `<section class="card history-panel ah-ledger-card"><div class="p301-table-tools"><input class="search" id="history-search" placeholder="ค้นหาสัญญา งาน รหัสงาน หรือ กม. (กด /)" aria-label="ค้นหาประวัติทรัพย์สิน" value="${esc(historyQuery)}"></div><div class="table-scroll"><table class="asset-history-table" data-table-owner="assetHistory" data-selection-key="assetHistory:${esc(assetRouteKey(historyRoute, historyControl))}:${historyYear}:${historyFunding}" data-selection-ids="${esc(JSON.stringify(shown.map(r => r.id)))}"><thead><tr>${ASSET_HISTORY_COLUMNS.map(c => '<th>' + c + '</th>').join('')}</tr></thead><tbody>${shown.slice((currentPage - 1) * size, currentPage * size).map(r => `<tr data-select-id="${esc(r.id)}"><td class="tabular-nums">${r.ordinal}</td><td class="tabular-nums">${r.date ? fmt(r.date) : (r.signedAt ? fmt(r.signedAt) : 'ยังไม่มีวันตรวจรับ')}</td><td><button type="button" class="text-link contract-link" data-history-contract="${esc(r.id)}">${esc(r.contract)}</button><span class="ah-contract-separator" aria-hidden="true"> · </span><strong class="ah-contract-title">${esc(r.title)}</strong><div class="ah-row-meta ah-meta-list"><span class="ah-side-pill">${esc(r.side)}</span><span class="ah-meta-item">ปี ${r.year}</span><span class="ah-meta-item">รหัสงาน ${esc(r.workCode || '–')}</span><span class="ah-meta-item">${esc(r.segments.map(s => 'กม. ' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(', '))}</span><span class="ah-meta-item">${r.distanceKm === null ? 'ยังไม่มี กม. ครบ' : r.distanceKm.toLocaleString('th-TH', { maximumFractionDigits: 3 }) + ' กม.'}</span></div></td><td class="num tabular-nums">${p301Money(r.amount)}${r.amountIsContractTotal ? '<small>ยอดรวมสัญญาหลายสายทาง</small>' : ''}</td><td>${esc(r.note || '–')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">ยังไม่มีโครงการที่ตรงกับตัวกรอง หรือยังไม่ได้เชื่อมหมายเลขทางหลวงและตอนควบคุม</td></tr>'}</tbody></table></div><div class="table-foot"><span>หน้า ${currentPage} / ${maxPages}</span><div class="actions"><button type="button" class="btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>ก่อนหน้า</button><button type="button" class="btn" data-page="${currentPage + 1}" ${currentPage * size >= shown.length ? 'disabled' : ''}>ถัดไป</button></div></div></section>`);
 };

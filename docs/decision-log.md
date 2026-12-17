@@ -1,5 +1,17 @@
 # Decision log
 
+## 2026-12-17 - Check for PN Weekly updates when an active tab comes back
+
+- A WebKit test with a tab left open showed no update notice after reconnecting until an explicit Service Worker update check. Reuse the existing registration and notice: check when the browser reconnects or the tab becomes visible, without forcing activation, navigation, or reload. Keep the old cache in use until all PN Weekly tabs are closed; do not change draft persistence or production data. Require the two-version PWA test to discover the waiting worker on reconnect without calling update from the test. Revert the listener, generated bundle and regression expectation together to roll back.
+
+## 2026-12-17 - Keep keyboard focus with the active PN Weekly panel
+
+- Restore the notification bell on dismissal only; follow action focus to the destination instead. Contain keyboard navigation inside the open mobile drawer, restore the opener on cancellation, and use 44px mobile touch targets. Keep archive action assertions in required CI with the current renderer. Verify with isolated Chromium/WebKit fixtures. No production writes, schema, access model or dependencies change. Roll back by reverting the code, generated bundles and checks together.
+
+## 2026-12-17 - Keep the OpenBot QA skill in PN Weekly
+
+- Track the reusable read-only QA instructions in `.agents/skills/openbot-pn-weekly/SKILL.md`. Do not add a runtime dependency, GitHub connection or automation: skill activation is separate in OpenBot, and test work stays on synthetic fixtures with production read-only. Roll back by reverting the documentation changes; remove the personal copy separately if one was created in OpenBot.
+
 ## 2026-12-15 - Share the pavement account table presentation with Asset History
 
 - Keep one set of pavement headers, row cells and responsive table styles. Under the diagram, display the selected control section’s exact scoped read only and keep the recorded lane surfaces and dimensions as secondary text. Keep map, editing and management separate; a rollback only restores the old presentation.
@@ -816,10 +828,38 @@ filters and measured dock height parity. Rollback: revert the UI change only.
 ### 2026-12-15 — Explain pavement lanes in Thai
 Lane identifiers remain stable for CSV, database and API. Show the short identifier inside a chip under a Thai side heading, with an accessible side/number label. Lead with the count and side summary in Registry and Asset History, without a duplicate surface line. Render a chip only for a documented material, with no placeholders or inferred values. Make the shared browse table fit the frame so the Area column remains visible, without narrowing the management action rail. Prefer the current route/control registry labels after joining pavement.section_id and section.route_id; historical payload names can be stale. In Asset History use a valid supplied registry section ID, otherwise the unique route/control codes; retain the pre-existing legacy heading fallback only for old records without an ID or exact code match. Roll back the presentation change without migrating data.
 
+### Highway registry: group the remaining route and control-section form fields
+
+- Use native fieldsets and the existing themed highway form card styling for Add/Edit. Keep required fields, hidden legacy metadata handling, GeoJSON and KM validation, payloads and save handlers unchanged.
+- Keep keyboard order and a single-column narrow layout; the synthetic browser test exercises both forms in both themes without submitting or connecting to a real database.
+- Roll back by reverting this UI commit; no schema or data change to roll back.
+
+### 2026-12-15 — Use the current registry identity for right-of-way display
+The ROW ledger joins the same section ID and its owning route ID as pavement. Resolve labels from that registry; use the recorded label only if no registry match is available. Measurements, references, IDs, geometry, and stored CSV data are not rewritten. Revert the projection change only to roll back.
+
+### Mobile navigation: synchronize drawer state without blocking feedback controls
+
+- The same operation-feedback element is temporarily placed inside the open drawer to keep its content and retry/dismiss controls in normal layout. Keep it a popover elsewhere, prioritizing an open application dialog.
+- Own drawer class, inert/ARIA, backdrop and focus changes in the sidebar module; route, back and brand actions use that owner instead of removing CSS state directly.
+- No request, write, dialog-submit, notification, PWA or desktop layout changes. Roll back by reverting this UI commit.
+
+### PN Weekly Workspace: map Swarm roles to pinned skills
+
+- Put skill entry points in the existing .agents/skills workspace, preserving PN Weekly source-locator, Supabase and Playwright guides and using official guidance for tokens, shell and forms.
+- Keep ADK and Impeccable guidance outside the Vanilla JS runtime. Monitor reads exact GitHub evidence; roles do not create production, DB, browser or release permissions.
+- Roll back this docs/skill commit without rebuilding or changing data.
+
+### 2026-12-16 — Sync design governance rules with v27.4 centralized token & surface architecture
+- Updated `DESIGN.md`, `AGENTS.md`, `docs/UI-LAYOUT-STANDARDS-v27.3.md`, `docs/UI-RELEASE-GATE.md`, and `docs/AI-ENTRY-MAP.md` to reflect the shipped v27.4 Hallmark redesign (`b41e327`, GitHub Actions run `49631414599`).
+- Codified `src/theme-tokens.css` as the single `:root` token owner (3 themes x light/dark/system, `4px` spacing grid, `--text-dock`, `--pn-icon-sheen`, semantic `--t-l-*`/`--t-d-*`, and `--z-*` contract), paired with `src/ui-surfaces.css` and `src/reference-shell.css` for the unified hairline surface ladder, zero nested `.card .card`, 0 FAIL / 0 REFLEX token discipline, balanced split-views, mobile `320px` dock/toolbar constraints, and preserved action-color contracts (`#166534` Add, `#D71920` Delete, 6-tone `.weekly-bento-card` gradients, `4px` `[data-pavement-table]` swatches) while keeping `.main-report`, `.p301-accessible`, and live DB data strictly isolated.
+- Aligned z-index values in `AGENTS.md` § 11.4 and `docs/UI-LAYOUT-STANDARDS-v27.3.md` with `src/theme-tokens.css:60-79`.
+- Roll back by reverting this documentation commit; no runtime code, bundle, or database schema changes included.
+
+
 2026-12-15: Keep current contract-segment links workspace-bound
 
 - Add only a nullable composite foreign key on the normalized contract-segment projection. Keep existing IDs, raw contract segments, grouped asset identities, settings catalogs and archived snapshots unchanged. Deactivation stays allowed; no cascade into contract data on physical section deletion.
 - Read-only PN Weekly check: 252 payload segments and 252 projected rows; no explicit section or route IDs, missing projections, invalid explicit links, or affected parent contracts. Existing code matching found 245 unique, 2 ambiguous, 4 blank and 1 unmatched; unresolved entries stay null. This is point-in-time evidence.
-- The existing form and API keep the explicit payload link. The FK protects its workspace-bound projection. Uniquely inferred legacy links are storage-only; do not silently promote them to operator selections or change asset-history grouping.
+- Keep personnel-only saves from rebuilding segment relations. The existing writer keeps links for exact rows and uniquely matched link identities, validates genuinely changed explicit links, and rejects ambiguous historical remapping instead of guessing. The form and API keep the explicit payload link. The FK protects its workspace-bound projection. Uniquely inferred legacy links are storage-only; do not silently promote them to operator selections or change asset-history grouping.
 - Rollout gate: finish #308 separately; replay route retirement then this migration for fresh and upgraded disposable databases, rerun production aggregates immediately before release, and require the full CI and scoped SQL review. If local and remote migration history disagree, stop; do not repair or force it in this change.
-- Rollback is a new migration dropping the new trigger, FK, indexes, nullable column and both helper functions, with schema reload. No source payload or historical records need restoring. The fixture exercises this unwind.
+- Rollback is a new migration restoring the exact pre-migration parent writer before dropping the new FK, indexes, nullable column and helper, with schema reload. No source payload or historical records need restoring. The fixture exercises this unwind.

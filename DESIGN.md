@@ -1,45 +1,57 @@
-version: v27.3
+version: v27.4
 name: "PLANNET DOH"
 description: "Thai highway weekly contract reporting, extensible highway operations dashboard and operational archive"
 colors:
-  primary: "#145d47"
-  text: "#173a32"
-  muted: "#526b62"
-  background: "#f3f5f1"
+  primary: "#0f766e"
+  legacyPrimary: "#145d47"
+  text: "#123a32"
+  muted: "#52665f"
+  background: "#f0f5f2"
   surface: "#ffffff"
-  border: "#d9e3dc"
-  sidebar: "#103e32"
-  accent: "#b79850"
+  elevated: "#e4eee9"
+  border: "#cfdfd8"
+  sidebar: "#082e32"
+  accent: "#946514"
   delivery: "#177245"
   payment: "#1455aa"
   paid: "#e22222"
+  addAction: "#166534"
+  deleteAction: "#d71920"
 typography:
+  display:
+    fontFamily: "'Kanit', 'IBM Plex Sans Thai', 'Noto Sans Thai', sans-serif"
   sans:
-    fontFamily: "Kanit, IBM Plex Sans Thai, Inter, Noto Sans Thai, Tahoma, sans-serif"
-  utility:
-    fontFamily: "Tahoma, sans-serif"
+    fontFamily: "'IBM Plex Sans Thai', 'Noto Sans Thai', Tahoma, sans-serif"
+  mono:
+    fontFamily: "ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace"
   report:
-    fontFamily: "TH SarabunPSK, THSarabun, sans-serif"
+    fontFamily: "'TH SarabunPSK', 'THSarabun', sans-serif"
 rounded:
+  xs: "4px"
   DEFAULT: "8px"
   panel: "12px"
+  lg: "16px"
 spacing:
-  page: "38px"
-  phone: "14px"
+  grid: "4px"
+  micro: "2px"
+  compact: "8px"
+  page: "16px"
+  section: "24px"
 components:
   button:
     rounded: "8px"
+    minHeight: "44px"
 ---
 
 # PLANNET DOH design and behavior contract
 
-> **Precedence Note (v27.3):** กฎในส่วนท้ายสุด (`v27.3`) และใน `AGENTS.md` มีผลบังคับใช้เหนือข้อจำกัดเก่าในส่วนต้นของเอกสารนี้ หากคำสั่งปัจจุบันของผู้ใช้ขัดแย้งกับภาพอ้างอิงเดิม ให้ยึดคำสั่งปัจจุบันของผู้ใช้เป็นหลักเสมอ
+> **Precedence Note (v27.4):** กฎในส่วนท้ายสุด (`v27.4`), `Rules.md`, `AGENTS.md` และ `.agents/skills/pn-impeccable-review/SKILL.md` มีผลบังคับใช้เหนือข้อจำกัดเก่าในส่วนต้นของเอกสารนี้ หากคำสั่งปัจจุบันของผู้ใช้ขัดแย้งกับภาพอ้างอิงเดิม ให้ยึดคำสั่งปัจจุบันของผู้ใช้เป็นหลักเสมอ
 
 ## v25–v27.3 current visual reference
 
 Owner supplied `plannet_doh.html` (`หน้าภาพรวมโครงการ.html`); its emerald/gold theme and `.dash-v25-*` component system are the visual source for the operational shell, dashboard, and nine screens. Source sample records (`SEED_DATA`) and cache-deletion startup (`indexedDB.deleteDatabase`) are strictly excluded — all numbers, charts, and tables must bind 100% to live `Supabase` / `IndexedDB` state.
 
-`styles.css` remains the Design Token owner (`:root`). Component variants (`.dash-v25-*`) and selector view models (`src/dashboard-selectors.js`) allow flexible UI customization without external Tailwind scripts or runtime frameworks, while keeping official report documents (`.main-report`, `.p301-accessible`) strictly isolated. Existing button, modal, field, date, selection, row-detail and persistence owners remain canonical.
+`src/theme-tokens.css` is the single source of truth for `:root` Design Tokens (`3 themes x 2 modes + system`, compiled into root `styles.css`), paired with `src/ui-surfaces.css` and `src/reference-shell.css` for the unified surface ladder and operational responsive layout. Component variants (`.dash-v25-*`) and selector view models (`src/dashboard-selectors.js`) allow flexible UI customization without external Tailwind scripts or runtime frameworks, while keeping official report documents (`.main-report`, `.p301-accessible`) strictly isolated. Existing button, modal, field, date, selection, row-detail and persistence owners remain canonical.
 
 Dashboard filter bar contains funding source (`#funding-select`), fiscal year (`#year`), work type (`#dash-worktype-select`), project search (`#dash-top-search`), and Create week (`[data-action="new-report"]`); the actual latest scoped report (`latestScopeReport()`) supplies the data. Weekly/archive retain historical week selection. Main project/registry page size defaults to 10/25/50/100, while the dual dashboard summary tables (`ตารางโครงการทั้งหมด` and `งานค้างดำเนินการ`) default to 8 rows per page via Config.
 
@@ -51,7 +63,7 @@ Authoritative business decisions are the user's latest instructions, `Rules.md`,
 
 ## Colors
 
-Runtime CSS in `styles.css` is canonical (`:root` Design Tokens). Existing variables include primary `--green` (`--g900`/`--g800`), text `--ink`, muted `--muted`, background `--bg`, border `--line`, `--gold`, and lifecycle colors `--delivery-ink` and `--payment-ink`. Paid red is retained in webpage and exported rows. Status text always accompanies colors.
+Source `:root` tokens in `src/theme-tokens.css` (compiled into `styles.css`) are canonical across all 3 themes (`emerald`, `ocean`, `slate`) and modes (`light`, `dark`, `system`). All literal color values, paired semantic tokens (`--t-l-*` / `--t-d-*`), surface roles (`--bg-page`, `--bg-surface`, `--bg-elevated`, `--border`, `--border-control`), lifecycle/status roles (`--status-*`, `--pn-status-*`), and action tokens (`--pn-add-bg`, `--pn-icon-*`) must live inside `src/theme-tokens.css` `:root`. Status text always accompanies colors (`>=4.5:1` / WCAG AA contrast). Paid red and official print/data palettes (`--print-*`, `--ah-*`, `--chart-*`, `--stage-*`) remain independent.
 
 ## Typography
 
@@ -73,7 +85,7 @@ Desktop collapsible sidebar + document-scrolling content. Archive: group/year fi
 
 ## Elevation & Depth
 
-Use white bordered panels with 10–12px corners and subtle elevation (`.dash-v25-card`). The dashboard features a dark-green summary hero band (`.dash-v25-hero-card`) with a gold progress bar (`.hbar`) and 4 KPI cards with sparklines. Keep official report/export presentation unchanged.
+Use the unified hairline surface ladder (`--bg-page` canvas → `--bg-surface` cards/panels/dialogs → `--bg-elevated` interactive wells/nested controls) with `1px` `--border` / `--border-control` borders and `8–12px` radii (`--radius-sm` / `--radius-md`), eliminating nested `.card .card` framing and glass blurs. The dashboard features an emerald summary hero band (`.dash-v25-hero-card`) with a gold progress bar (`.hbar`) and 4 KPI cards aligned to the same surface ladder with sparklines. Keep official report/export presentation unchanged.
 
 ## Shapes
 
@@ -187,3 +199,26 @@ This section is the active architectural and UI baseline, superseding any confli
 
 3. **Pre-Finalization QA & Security Audit:**
    - Before completing any change, verify runtime null/undefined safety (`?.`, `??`, safe fallbacks), input/schema validation, HTML escaping against XSS, and deterministic locked dependencies.
+
+---
+
+## v27.4 — Centralized Design Tokens, Unified Surface Ladder & Operational Craft
+
+This section updates the design system contract to match the live v27.4 Hallmark-hardened architecture while preserving all v5–v27.3 data, persistence, report, and database contracts:
+
+1. **Centralized Tokens Only (`src/theme-tokens.css`):**
+   - All literal hex/rgb/rgba colors, gradients (`--pn-icon-sheen`), spacing steps on the `4px` grid (`--space-0`, `--space-3xs: 2px`, `--space-1`..`--space-12`), type scales (`--text-dock: 11px`, `--text-xs`..`--text-3xl`), radii (`--radius-xs`..`--radius-pill`), motion (`--dur-*`, `--ease-*`), and z-index contract (`--z-*`) MUST be declared in `src/theme-tokens.css` `:root`.
+   - Zero raw literal color codes, magic spacing numbers, or per-screen palettes in `src/cascade-00..06.css`, page styles, dialogs, or inline styles (`sloplint --scope app --genre modern-minimal` must remain **0 FAIL / 0 REFLEX** across operational HTML/CSS).
+
+2. **Unified Surface Ladder & Card Discipline (`src/ui-surfaces.css` & `src/reference-shell.css`):**
+   - Hierarchy is flat-first and surface-stepped (`--bg-page` → `--bg-surface` → `--bg-elevated`) with zero nested `.card .card` boxes; tables inside single-layer containers drop outer frames.
+   - General KPI cards and budget cards follow the same hairline surface ladder without decorative thick accent left-borders. Explicit domain/test-verified exceptions remain: 6-tone `.budget-summary-card` (`border-inline-start`), `.weekly-bento-card` subtle `--weekly-accent` linear-gradients + `--weekly-ink` (`#315C83` light / `#8FB9F5` dark), and `[data-pavement-table]` `4px` route-color swatch accent.
+
+3. **Canonical Action Tokens & Contrast Contracts:**
+   - Shared action tokens preserve verified contrast and CI visual assertions across both light and dark modes: `--pn-add-bg` (`#166534` bg / `#FFFFFF` fg), `--pn-icon-delete-*` (`#D71920` bg+border / `#FFFFFF` fg), and `.pn-icon-action` (`20px × 20px` SVG with `--pn-icon-sheen`).
+
+4. **Split-Views, Toolbars & Narrow Mobile Baseline (`320px`–`1440px`):**
+   - Split-view layouts (such as `/highways`) proportion browse tables and detail/map panes so tabular metrics and Area columns remain readable without cramping action controls.
+   - Desktop `#executiveTheme` preserves `46px` (`right: 22px; bottom: 22px;`), while mobile `<=640px` uses `44px`.
+   - At `320px`–`390px`: `#mobile-bottom-nav` fits all 5 tab labels cleanly (`--text-dock: 11px` at `<=374px`; dock inset clears `#executiveTheme` at `<=360px`), `.pn-scope-label` fits within `clientWidth`, `.table-density` on `quality` and `assetHistory` stays single-row (`flex-wrap: nowrap`), and pages maintain zero horizontal overflow.
+   - Design reviews follow `.agents/skills/pn-impeccable-review/SKILL.md`, `docs/UI-LAYOUT-STANDARDS-v27.3.md`, and `docs/UI-RELEASE-GATE.md`.
