@@ -10257,6 +10257,8 @@ declare
  explicit_route text := nullif(btrim(segment->>'highwayRouteId'),'');
  road_code text := nullif(btrim(road_no),'');
  control_code text := nullif(btrim(control_section),'');
+ contract_name text;
+ stations numeric[];
  matches integer;
  linked_id text;
 begin
@@ -10276,13 +10278,31 @@ begin
   return linked_id;
  end if;
  if coalesce(road_code,'')!~'^[0-9]+$' or coalesce(control_code,'')!~'^[0-9]+$' then return null; end if;
+ contract_name:=lower(regexp_replace(regexp_replace(btrim(normalize(segment->>'sectionName',NFKC)),
+  '[[:space:]]+',' ','g'),'[[:space:]]*[-‐‑–—−][[:space:]]*',' - ','g'));
+ if nullif(contract_name,'') is null then return null; end if;
+ select array_agg(case jsonb_typeof(raw)
+  when 'number' then case when raw::text::numeric between 0 and 9007199254740991
+   and trunc(raw::text::numeric)=raw::text::numeric then raw::text::numeric end
+  when 'string' then case when v~'^[0-9]{1,13}[+][0-9]{1,3}$'
+   then split_part(v,'+',1)::numeric*1000+split_part(v,'+',2)::numeric end
+  end order by ord) into stations
+ from (values (1,segment->'kmStart'),(2,segment->'kmEnd')) x(ord,raw)
+ cross join lateral (values (btrim(normalize(raw#>>'{}',NFKC)))) t(v);
+ if stations[1] is null or stations[2] is null or stations[1]>stations[2]
+  or stations[2]>9007199254740991 then return null; end if;
  select count(*),min(s.id) into matches,linked_id
  from public.doh_highway_control_sections s
  join public.doh_highway_routes r on r.workspace_id=s.workspace_id and r.id=s.route_id
+ cross join lateral (values (lower(regexp_replace(regexp_replace(btrim(normalize(s.section_name,NFKC)),
+  '[[:space:]]+',' ','g'),'[[:space:]]*[-‐‑–—−][[:space:]]*',' - ','g')))) n(section_name)
  where s.workspace_id=scope_id and s.is_active and r.is_active
    and (explicit_route is null or explicit_route=r.id)
    and r.route_code~'^[0-9]+$' and ltrim(r.route_code,'0')=ltrim(road_code,'0')
-   and s.section_code~'^[0-9]+$' and ltrim(s.section_code,'0')=ltrim(control_code,'0');
+   and s.section_code~'^[0-9]+$' and ltrim(s.section_code,'0')=ltrim(control_code,'0')
+   and nullif(n.section_name,'') is not null
+   and (contract_name=n.section_name or regexp_replace(contract_name,'[[:space:]]+ตอน[[:space:]]+[0-9]+$','')=n.section_name)
+   and stations[1]>=s.km_start_m and stations[1]<s.km_end_m and stations[2]<=s.km_end_m;
  return case when matches=1 then linked_id end;
 end
 $function$;

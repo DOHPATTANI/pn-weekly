@@ -45,7 +45,30 @@ test('workspace-safe segment FK keeps existing authority and survives projection
   const ids=async id=>(await db.query(`select highway_section_id from public.pn2_registry_segments where workspace_id=$1 and registry_id=$2 order by ordinal`,[uid,id])).rows.map(x=>x.highway_section_id);
   const payload=async id=>(await db.query('select payload from public.pn2_contract_registry where workspace_id=$1 and id=$2',[uid,id])).rows[0].payload;
   await db.exec(sql);
-  const after=['unique',null,'amb-one',null,null,null,null,'inactive'];
+  const after=['unique','amb-one','amb-one',null,null,null,null,'inactive'];
+  const strict=[
+   segment('0042','0201',{sectionName:'  Fixture  ตอน 1 ',kmStart:'0+010',kmEnd:'0+100'}),
+   segment('0042','0201',{sectionName:'similar Fixture'}),
+   segment('0042','0201',{kmStart:'0+090',kmEnd:'0+120'}),
+   segment('0042','0201',{kmStart:'0+021',kmEnd:'0+004'}),
+   segment('0042','0201',{kmEnd:''}),
+   segment('0042','0201',{kmEnd:'1,357+700'}),
+   segment('0042','0201',{kmStart:'0+100',kmEnd:'0+100'}),
+   segment('0042','0201',{kmStart:10,kmEnd:80}),
+   segment('0042','0201',{kmStart:10.5,kmEnd:80}),
+   segment('0042','0203',{sectionName:'Fixture'}),
+   segment('0042','0201',{kmEnd:'',highwaySectionId:'unique',highwayRouteId:'r42'})
+  ];
+  await insert('strict',[...strict]);
+  assert.deepEqual(await ids('strict'),['unique',null,null,null,null,null,null,'unique',null,null,'unique']);
+  assert.deepEqual((await payload('strict')).segments,strict);
+  await db.query(`insert into public.doh_highway_control_sections(id,workspace_id,route_id,section_code,section_name,km_start_m,km_end_m)
+   values('overlap',$1,'alt42','201','Fixture',0,100)`,[uid]);
+  await insert('no-guess',[segment('0042','0201')]);
+  assert.deepEqual(await ids('no-guess'),[null],'never pick among two active full-evidence candidates');
+  await db.query("delete from public.doh_highway_control_sections where id='overlap'");
+
+
   assert.deepEqual(await ids('historical'),after);
   assert.deepEqual((await payload('historical')).segments,seed);
   await db.exec(sql);
@@ -63,10 +86,10 @@ test('workspace-safe segment FK keeps existing authority and survives projection
   await editHistorical(seed);
   assert.deepEqual((await payload('historical')).segments,seed);
   await insert('current',[seed[0],seed[2],seed[1]]);
-  assert.deepEqual(await ids('current'),['unique','amb-one',null]);
+  assert.deepEqual(await ids('current'),['unique','amb-one','amb-one']);
   await db.query(`update public.pn2_contract_registry set payload=$3 where workspace_id=$1 and id=$2`,
    [uid,'current',JSON.stringify({segments:[seed[2],seed[0],seed[1]]})]);
-  assert.deepEqual(await ids('current'),['amb-one','unique',null]);
+  assert.deepEqual(await ids('current'),['amb-one','unique','amb-one']);
   for(const explicit of [
    segment('0042','0201',{highwaySectionId:'foreign'}),
    segment('0042','0201',{highwaySectionId:'does-not-exist'}),
@@ -75,10 +98,10 @@ test('workspace-safe segment FK keeps existing authority and survives projection
   ])await assert.rejects(insert('rejected',[explicit]),e=>e.code==='23514');
   await assert.rejects(db.query(`update public.pn2_registry_segments set highway_section_id='foreign' where workspace_id=$1 and registry_id='current'`,[uid]),e=>e.code==='23503');
   await db.query(`update public.doh_highway_control_sections set is_active=false where id='unique'`);
-  assert.deepEqual(await ids('current'),['amb-one','unique',null]);
+  assert.deepEqual(await ids('current'),['amb-one','unique','amb-one']);
   await db.query(`update public.pn2_contract_registry set payload=jsonb_set(payload,'{personnelAssignments}','[]')
    where workspace_id=$1 and id=$2`,[uid,'current']);
-  assert.deepEqual(await ids('current'),['amb-one','unique',null],'personnel save cannot clear retired inferred FK');
+  assert.deepEqual(await ids('current'),['amb-one','unique','amb-one'],'personnel save cannot clear retired inferred FK');
   await assert.rejects(db.query(`delete from public.doh_highway_control_sections where id='unique'`),e=>e.code==='23503');
   const security=(await db.query(`select convalidated, not has_function_privilege('anon','public.pn2_registry_resolve_highway_section(uuid,jsonb,text,text,boolean)','execute') as helper_private
    from pg_constraint where conrelid='public.pn2_registry_segments'::regclass and conname='pn2_registry_segments_highway_section_fk'`)).rows;
