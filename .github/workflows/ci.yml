@@ -52,7 +52,15 @@ jobs:
         run: node --test tests/dashboard-contract.mjs
       - if: steps.ci-scope.outputs.lane != 'ui-css'
         run: node --test tests/agent-workflow.mjs
+      - name: Verify report archive action labels and targeting
+        run: node --test tests/reports-action-icons.test.mjs
       - run: node tests/sidebar-interactions.mjs
+      - name: Verify notification and mobile drawer interactions in Chromium
+        run: npx --no-install playwright test tests/visual/mobile-drawer-feedback.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify notification and mobile drawer interactions in WebKit
+        env:
+          PN_FOCUS_ENGINE: webkit
+        run: npx --no-install playwright test tests/visual/mobile-drawer-feedback.spec.ts --project desktop-reference --project mobile-390
       - if: steps.ci-scope.outputs.lane != 'ui-css'
         run: npm run qa
         continue-on-error: true

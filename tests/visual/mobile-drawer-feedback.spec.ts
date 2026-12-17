@@ -143,3 +143,96 @@ test('actual slow highway data read does not obstruct a second drawer touch',asy
  }finally{release();}
  expect(unexpected).toEqual([]);
 });
+
+for (const dismiss of ['Escape', 'Enter']) {
+ test(`notification dismissal with ${dismiss} returns focus to its bell`, async ({page}) => {
+  const unexpected=await mockReads(page);
+  await page.goto('/');
+  await expect(page.locator('#app')).toHaveAttribute('data-screen','dashboard');
+  const bell=page.getByRole('button',{name:'ศูนย์แจ้งเตือน'});
+  const panel=page.getByRole('dialog',{name:'ศูนย์แจ้งเตือน'});
+  await bell.press('Enter');
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button',{name:'ปิด',exact:true}).press(dismiss);
+  await expect(panel).toBeHidden();
+  await expect(bell).toHaveAttribute('aria-expanded','false');
+  await expect(bell).toBeFocused();
+  expect(unexpected).toEqual([]);
+ });
+}
+
+test('notification action moves focus to the destination dialog', async ({page}) => {
+ const unexpected=await mockReads(page);
+ await page.goto('/');
+ await expect(page.locator('#app')).toHaveAttribute('data-screen','dashboard');
+ const bell=page.getByRole('button',{name:'ศูนย์แจ้งเตือน'});
+ const panel=page.getByRole('dialog',{name:'ศูนย์แจ้งเตือน'});
+ await bell.press('Enter');
+ await panel.getByRole('button',{name:'ดูศูนย์ตรวจสอบทั้งหมด'}).press('Enter');
+ await expect(panel).toBeHidden();
+ const destination=page.getByRole('dialog',{name:'รายการที่ควรตรวจสอบ'});
+ await expect(destination).toBeVisible();
+ await expect(destination.locator(':focus')).toHaveCount(1);
+ expect(unexpected).toEqual([]);
+});
+
+for (const openerId of ['mobile-menu','mobile-dock-more']) {
+ test(`drawer contains Tab in both directions and restores ${openerId}`,async({page},info)=>{
+  test.skip(info.project.name!=='mobile-390','mobile drawer contract');
+  const unexpected=await mockReads(page);
+  await page.goto('/');
+  await expect(page.locator('#app')).toHaveAttribute('data-screen','dashboard');
+  const drawer=page.locator('#app-sidebar');
+  const opener=page.locator('#'+openerId);
+  await opener.press('Enter');
+  await expect(opener).toHaveAttribute('aria-expanded','true');
+  await expect(drawer.locator(':focus')).toHaveCount(1);
+  // Cycle beyond the total inner controls in both directions so boundary
+  // escapes cannot be missed even when an optional control is rendered.
+  const steps=1+await drawer.locator('a[href],button,input,select,textarea,[tabindex]').count();
+  for (const key of ['Shift+Tab','Tab']) {
+   for (let step=0;step<steps;step++) {
+    await page.keyboard.press(key);
+    expect(await drawer.locator(':focus').count(),`${key} escaped the drawer at step ${step+1}`).toBe(1);
+   }
+  }
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveAttribute('inert','');
+  await expect(opener).toBeFocused();
+  await opener.press('Enter');
+  await drawer.getByRole('button',{name:'ทะเบียนทางหลวง',exact:true}).press('Enter');
+  await expect(page.locator('#app')).toHaveAttribute('data-screen','highways');
+  await expect(drawer).toHaveAttribute('inert','');
+  expect(unexpected).toEqual([]);
+ });
+}
+
+for (const width of [320,390]) for (const theme of ['light','dark']) {
+ test(`drawer touch targets are at least 44×44 at ${width}px (${theme})`,async({page},info)=>{
+  test.skip(info.project.name!=='mobile-390','mobile drawer contract');
+  await page.setViewportSize({width,height:844});
+  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({mode,motion:false})),theme);
+  const unexpected=await mockReads(page);
+  await page.goto('/');
+  await expect(page.locator('#app')).toHaveAttribute('data-screen','dashboard');
+  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',theme);
+  const opener=page.locator('#mobile-menu');
+  const drawer=page.locator('#app-sidebar');
+  await opener.tap();
+  await expect(drawer).toHaveClass(/\bopen\b/);
+  const controls=[opener,drawer.getByRole('button',{name:'ปิดเมนู',exact:true}),...await drawer.locator('button[data-view]').all()];
+  expect(controls).toHaveLength(13);
+  for (const control of controls) {
+   const bounds=await control.boundingBox();
+   const label=await control.getAttribute('aria-label');
+   expect.soft(bounds?.width,label??'menu button width').toBeGreaterThanOrEqual(44);
+   expect.soft(bounds?.height,label??'menu button height').toBeGreaterThanOrEqual(44);
+  }
+  const last=drawer.getByRole('button',{name:'ตั้งค่าระบบ',exact:true});
+  await last.tap();
+  await expect(page.locator('#app')).toHaveAttribute('data-screen','settings');
+  await expect(drawer).toHaveAttribute('inert','');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+  expect(unexpected).toEqual([]);
+ });
+}

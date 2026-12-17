@@ -1,11 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createReportsPage} from '../src/pages/reports.js';
+import { esc } from '../src/executive-reports.js';
+import { renderIconAction } from '../src/master-data.js';
+import { createReportsPage } from '../src/pages/reports.js';
 
-const esc = text=>String(text).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 const render = createReportsPage(()=>({
  esc, fmt:String, reportMatchesScope:(s,r,y,f)=>r.year===y&&r.funding===f, rowsFor:()=>[],
- sortTableRecords:items=>items, miniIcon:key=>'<svg aria-hidden="true" data-fixture-icon="'+key+'"></svg>'
+ sortTableRecords:items=>items,
+ renderIconAction(...args){
+  // The bundled runtime supplies esc from its shared lexical scope.
+  const previous=globalThis.esc;
+  globalThis.esc=esc;
+  try { return renderIconAction(...args); }
+  finally { if(previous===undefined)delete globalThis.esc;else globalThis.esc=previous; }
+ }
 }));
 const context = (reports, archiveQuery='')=>({
  state:{reports}, year:2569, funding:'DOH', archiveQuery, getArchivePage:()=>1, setArchivePage:()=>{},
@@ -13,9 +21,24 @@ const context = (reports, archiveQuery='')=>({
 });
 for (const locked of [false,true]) test('archive actions keep labels and report ID; locked='+locked, ()=>{
  const html=render(context([{id:'safe&"id', title:'test', year:2569,funding:'DOH',locked,end:'2026-12-07', entries:{}}]));
- assert.match(html, /class="btn pn-management-action" type="button" data-preview-archive-report="safe&amp;&quot;id"><svg aria-hidden="true" data-fixture-icon="eye"><\/svg><span>ดูตัวอย่างรายงาน<\/span>/);
- assert.match(html, /class="btn pn-management-action" type="button" data-open-report="safe&amp;&quot;id"><svg aria-hidden="true" data-fixture-icon="open"><\/svg><span>เปิดข้อมูลรายสัปดาห์<\/span>/);
- assert.match(html,locked?/ส่งรายงานแล้ว/:/กำลังตรวจยืนยัน/);
+ const buttons=html.match(/<button[^>]+data-pn-icon-action[^>]*>/g);
+ assert.equal(buttons?.length,2);
+ const [preview,open]=buttons;
+ assert.match(preview,/data-pn-icon-action="preview"/);
+ assert.match(preview,/data-preview-archive-report="safe&amp;&quot;id"/);
+ assert.match(preview,/aria-label="ดูตัวอย่างรายงาน"/);
+ assert.match(open,/data-open-report="safe&amp;&quot;id"/);
+ if(locked){
+  assert.match(open,/data-pn-icon-action="edit"/);
+  assert.match(open,/data-edit-week-from-archive/);
+  assert.match(open,/aria-label="เปิดเพื่อแก้ไข"/);
+  assert.match(html,/เก็บแล้ว \(แก้ไขได้\)/);
+ }else{
+  assert.match(open,/data-pn-icon-action="open"/);
+  assert.doesNotMatch(open,/data-edit-week-from-archive/);
+  assert.match(open,/aria-label="เปิดข้อมูลรายสัปดาห์"/);
+  assert.match(html,/กำลังตรวจยืนยัน/);
+ }
 });
 test('archive stays empty without extra action when reports are missing or filtered', ()=>{
  const example={id:'hide',title:'test',year:2569,funding:'DOH',end:'2026-12-07'};
