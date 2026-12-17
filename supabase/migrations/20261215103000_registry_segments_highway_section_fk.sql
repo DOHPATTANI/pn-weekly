@@ -1,6 +1,9 @@
 -- Add an internal section reference to the current contract-segment projection.
 -- The contract payload and all historical snapshots remain authoritative and unchanged.
 begin;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '30s';
+SET LOCAL transaction_timeout = '45s';
 
 alter table public.pn2_registry_segments add column if not exists highway_section_id text;
 create unique index if not exists doh_highway_sections_workspace_id_uidx
