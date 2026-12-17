@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-17 - Check for PN Weekly updates when an active tab comes back
+
+- A WebKit test with a tab left open showed no update notice after reconnecting until an explicit Service Worker update check. Reuse the existing registration and notice: check when the browser reconnects or the tab becomes visible, without forcing activation, navigation, or reload. Keep the old cache in use until all PN Weekly tabs are closed; do not change draft persistence or production data. Require the two-version PWA test to discover the waiting worker on reconnect without calling update from the test. Revert the listener, generated bundle and regression expectation together to roll back.
+
 ## 2026-12-17 - Keep keyboard focus with the active PN Weekly panel
 
 - Restore the notification bell on dismissal only; follow action focus to the destination instead. Contain keyboard navigation inside the open mobile drawer, restore the opener on cancellation, and use 44px mobile touch targets. Keep archive action assertions in required CI with the current renderer. Verify with isolated Chromium/WebKit fixtures. No production writes, schema, access model or dependencies change. Roll back by reverting the code, generated bundles and checks together.
