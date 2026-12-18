@@ -48,3 +48,13 @@ test('default split is visible but no changes are staged until file confirm; sta
  assert.deepEqual(confirm(items,new Set(),values,registry,A.canonicalData),items);
  assert.deepEqual(confirm(items,on,new Map([['0:0','keep']]),registry,A.canonicalData),items);
 });
+
+test('Province accepted split replaces its flat coordinates and preserves exact fragment ranges, direction and note',()=>{
+ const s=state([]),row={...contract,...road,funding:'PROVINCE',sourceId:'QA-KEY',sourceProfile:'pn-province-g3'};
+ const p=A.previewRegistryImport(s,[row],2569,'PROVINCE',true);p[0].proposals=p[0].importRoadSegments.map(seg=>propose(seg,registry));
+ const confirmed=confirm(p,new Set(['0']),new Map([['0:0','split']]),registry,A.canonicalData);
+ assert.equal(confirmed[0].record.kmEnd,undefined);
+ const res=A.applyRegistryImport(s,confirmed,{},{}).state.contractRegistry[0];
+ assert.deepEqual(res.segments.map(seg=>[seg.controlSection,seg.kmStart,seg.kmEnd,seg.direction,seg.routeNote]),[['0001','1+940','2+000','RT','Synthetic note'],['0002','2+000','2+123','RT','Synthetic note']]);
+ assert.ok(res.segments.every(seg=>!seg.highwaySectionId)); // Trusted server resolves stable FK, never upload one.
+});
