@@ -8,8 +8,8 @@ function fixture(withCommittee=false){
  let end=baseEnd;
  const extensions=Array.from({length:12},(_,i)=>{const days=i+1,previousEnd=end;end=addDays(end,days);return {id:'QA-adjust-'+i,sequence:i+1,days,previousEnd,end,type:'extend',approved:true};});
  return applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],reports:[],contractors:[{id:'C-QA',name:'QA contractor'}],
- supervisors:withCommittee?[{id:'QA-position-person',name:'Synthetic positioning person',position:'Synthetic role',personRoles:['inspection']}]:[],
- contractRegistry:[{...(withCommittee?{personnelAssignments:[{group:'inspection',personId:'QA-position-person',name:'Synthetic positioning person',position:'Synthetic role',duty:'ประธาน',ordinal:1}]}:{}),id,contract:'QA-DETAIL/2569',year:2569,funding:'DOH',contractorId:'C-QA',title:'Synthetic child entry',start:'2026-01-01',originalEnd:baseEnd,end,duration:365,segments,extensions}],settings:{}}));
+ supervisors:withCommittee?[{id:'QA-position-person',name:'Synthetic positioning person',position:'Synthetic role',personRoles:['inspection']},{id:'QA-supervisor',name:'Synthetic supervisor',position:'Long-synthetic-position-without-breaks-for-overflow-regression',personRoles:['supervision']}]:[],
+ contractRegistry:[{...(withCommittee?{personnelAssignments:[{group:'inspection',personId:'QA-position-person',name:'Synthetic positioning person',position:'Synthetic role',duty:'ประธาน',ordinal:1},{group:'supervision',personId:'QA-supervisor',name:'Synthetic supervisor',position:'Long-synthetic-position-without-breaks-for-overflow-regression',duty:'ผู้ควบคุมงาน',ordinal:1}]}:{}),id,contract:'QA-DETAIL/2569',year:2569,funding:'DOH',contractorId:'C-QA',title:'Synthetic child entry',start:'2026-01-01',originalEnd:baseEnd,end,duration:365,segments,extensions}],settings:{}}));
 }
 test.use({serviceWorkers:'block'});
 async function setup(page:Page,withCommittee=false){
@@ -142,6 +142,78 @@ test('committee and span Add controls remain single, visible with an icon, and r
   await add.click();
   await expect(page.locator('[data-contract-child-popup]')).toBeVisible();
   await page.locator('[data-contract-child-popup]').getByRole('button',{name:'ยกเลิก',exact:true}).click();
+ }
+ expect(writes).toEqual([]);
+});
+
+test('contract child actions fit the right edge and supervision shares committee controls',async({page})=>{
+ const writes=await setup(page,true);
+ await page.locator('[data-registry-edit="'+id+'"]').click();
+ const modal=page.locator('#modal');
+ for(const key of ['inspection','supervision','segments','extensions']){
+  const section=modal.locator('[data-contract-child-table="'+key+'"]');
+  const manage=section.locator('[data-selection-mode]');
+  await expect(manage).toHaveAttribute('aria-expanded','false');
+  await manage.click();
+  const cell=section.locator('tbody tr:visible td.management-column').first();
+  await expect(cell.locator('button')).toHaveCount(3);
+  await expect(cell.locator('button').last()).toBeVisible();
+  const edge=await cell.evaluate(el=>{
+   const wrap=el.closest('.table-scroll')!;
+   wrap.scrollLeft=wrap.scrollWidth;
+   const box=el.getBoundingClientRect(), outer=wrap.getBoundingClientRect(),row=el.closest('tr')!.getBoundingClientRect();
+   const bs=[...el.querySelectorAll('button')].map(x=>x.getBoundingClientRect());
+   return {left:Math.min(box.left,box.right),right:Math.min(outer.right,box.right,row.right),min:Math.min(...bs.map(x=>x.left)),max:Math.max(...bs.map(x=>x.right)),widths:bs.map(x=>x.width),overlap:bs.some((x,i)=>i>0&&bs[i-1].right>x.left+1)};
+  });
+  expect(edge.min,`${key} action left edge ${JSON.stringify(edge)}`).toBeGreaterThanOrEqual(edge.left-1);
+  expect(edge.max,`${key} action right edge ${JSON.stringify(edge)}`).toBeLessThanOrEqual(edge.right+1);
+  expect(edge.overlap).toBe(false);
+  expect(edge.widths.every(w=>w>=32)).toBe(true);
+  await manage.click();
+  await expect(manage).toHaveAttribute('aria-expanded','false');
+  await expect(section.locator('tbody tr:visible td.management-column:visible')).toHaveCount(0);
+ }
+ for(const key of ['inspection','supervision']){
+  const section=modal.locator('[data-contract-child-table="'+key+'"]'),toolbar=section.locator(':scope > .table-density');
+  const manage=toolbar.locator('[data-selection-mode]'),add=section.locator('[data-contract-child-add]');
+  await expect(toolbar.locator('[data-read-prev]')).toBeDisabled();
+  await expect(toolbar.locator('[data-read-next]')).toBeDisabled();
+  const a=await toolbar.evaluate(x=>{const rect=x.getBoundingClientRect(),m=x.querySelector('[data-selection-mode]')!.getBoundingClientRect(),p=x.querySelector('[data-read-prev]')!.getBoundingClientRect();const css=getComputedStyle(x);return {w:innerWidth,gap:Math.abs(rect.right-m.right-parseFloat(css.paddingRight)-parseFloat(css.borderRightWidth)),prev:p.x,manage:m.x};});
+  expect(a.gap).toBeLessThanOrEqual(1);
+  expect(a.prev).toBeLessThan(a.manage);
+  if(a.w>640){await expect(section.locator(':scope > [data-contract-child-add]')).toHaveCount(1);await expect(toolbar.getByRole('combobox',{name:'จำนวนแถวต่อหน้า'})).toBeVisible();}
+  else{await expect(section.locator('tbody tr:visible').last().locator('[data-contract-child-add]')).toHaveCount(1);}
+ }
+ expect(writes).toEqual([]);
+});
+
+test('ordinal sort labels stay on one line and inside their own contract child header',async({page})=>{
+ const writes=await setup(page,true);
+ await page.locator('[data-registry-edit="'+id+'"]').click();
+ const widths=await page.evaluate(()=>innerWidth>=1024?[innerWidth,641]:[innerWidth]);
+ for(const width of widths){
+  if(width!==await page.evaluate(()=>innerWidth))await page.setViewportSize({width,height:900});
+  for(const key of ['inspection','supervision','segments','extensions']){
+   const section=page.locator('[data-contract-child-table="'+key+'"]'),head=section.locator('thead th').first(),sort=head.getByRole('button');
+   if(width<=640){
+    await expect(head).not.toBeVisible();
+    const panel=await section.evaluate(x=>({width:x.clientWidth,scroll:x.scrollWidth}));
+    expect(panel.scroll).toBeLessThanOrEqual(panel.width+1);
+    continue;
+   }
+   await expect(sort).toBeVisible();
+   if((await section.locator('[data-selection-mode]').getAttribute('aria-expanded'))==='false')await section.locator('[data-selection-mode]').click();
+   const b=await sort.evaluate(button=>{
+    const label=[...button.childNodes].find(x=>x.nodeType===Node.TEXT_NODE&&x.textContent?.trim())!;
+    const range=document.createRange();range.selectNode(label);
+    const head=button.closest('th')!.getBoundingClientRect(),icon=button.querySelector('svg')!.getBoundingClientRect();
+    return {lines:[...range.getClientRects()].filter(r=>r.width>0).length,right:head.right,iconRight:icon.right};
+   });
+   expect(b.lines,`${key} at ${width}: ${JSON.stringify(b)}`).toBe(1);
+   expect(b.iconRight,`${key} at ${width}: ${JSON.stringify(b)}`).toBeLessThanOrEqual(b.right+1);
+   await sort.click();
+   await expect(head).toHaveAttribute('aria-sort',/ascending|descending/);
+  }
  }
  expect(writes).toEqual([]);
 });

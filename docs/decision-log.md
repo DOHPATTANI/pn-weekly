@@ -1,5 +1,13 @@
 # Decision log
 
+## 2026-12-18 - Keep highway link notices out of edit-contract rows
+
+- Remove repeated linked badges from the edit table. Only the active segment subform shows a waiting hint after the operator chooses a route without a section. A missing raw section ID does not signal pending status: the #313 normalized projection can already have a link. Preserve all hidden fields, validation, read-only detail and the database contract. Revert the dialog, generated bundle and browser test together to restore the edit presentation.
+
+## 2026-12-18 - Keep contract child actions inside the edit table
+
+- Reuse committee controls for supervision and word-wrap long child cells rather than allowing the right-edge controls to overflow. Keep the desktop/tablet ordinal label and sort indicator on one line while preserving real text wrapping and the existing mobile cards. Keep row-count selection, add and manage commands in the existing native controls. This is UI-only; no data or access changes. Revert the popup source, generated assets and focused browser regressions together to roll back.
+
 ## 2026-12-18 - Match imported contractor names against the register
 
 - Reuse registered names and aliases plus legal-form-aware abbreviation matching. Unknown or conflicting names require explicit selection or skip, rather than creating a new contractor or changing an existing assignment. Keep file spelling for audit and learn an alias only with opt-in. Preserve whole-file confirmation and revision checks. No schema or access changes. Revert the import source, generated bundle and tests together to roll back.

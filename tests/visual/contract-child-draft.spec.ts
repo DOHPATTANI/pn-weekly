@@ -92,3 +92,49 @@ test('contract child edits confirm and remain local until the single parent save
  expect(patches[0].changes.collections.supervisors?.remove??[]).toEqual([]);
  expect(unexpected).toEqual([]);
 });
+
+test('edit segment rows hide successful links and never guess whether historical rows are waiting',async({page})=>{
+ const data=fixture(),writes:string[]=[];
+ const route={id:'QA-route',route_code:'0042',official_name:'Fixture road',is_active:true},control={id:'QA-section',route_id:route.id,section_code:'0203',section_name:'Fixture section',km_start_m:0,km_end_m:9999,is_active:true};
+ const highway={routeNumber:route.route_code,controlSection:control.section_code,sectionName:control.section_name,kmStart:'1+000',kmEnd:'2+000',direction:'LT'};
+ data.contractRegistry[0].segments=[
+  {...highway,highwaySectionId:control.id,highwayRouteId:route.id,highwaySectionLabel:'Fixture section link',highwayLinkedAt:'2026-12-18T00:00:00Z'},
+  {...highway,kmStart:'2+000',kmEnd:'3+000'},
+  {routeNumber:route.route_code,sectionName:'จุดเดิมข้อมูลไม่ครบ',direction:'RT'},
+  {sectionName:'งานอาคารนอกเขตทาง',routeNote:'ไม่ใช่ช่วงถนน'}
+ ];
+ await page.route('**/*',request=>{
+  const url=new URL(request.request().url());if(['127.0.0.1','localhost'].includes(url.hostname))return request.continue();
+  const rpc=url.pathname.split('/').at(-1)??'';
+  if(['pn2_load_screen','pn2_load_scope'].includes(rpc))return request.fulfill({json:data});
+  if(rpc==='pn2_load_branding')return request.fulfill({json:{}});
+  if(rpc==='pn2_highway_list_registry')return request.fulfill({json:{routes:[route],sections:[control],audit:[]}});
+  if(/^pn2_/.test(rpc)&&!/^pn2_(?:load|highway_list)_/.test(rpc))writes.push(rpc);
+  return request.abort();
+ });
+ await page.goto('/projects');
+ const manage=page.locator('.selection-toolbar[data-selection-for^="registry:"] [data-selection-mode]');
+ const edit=page.locator('[data-registry-edit]').first();
+ if(!await edit.isVisible())await manage.click();
+ await edit.click();
+ const parent=page.locator('#contract-form'),segments=parent.locator('[data-contract-child-table="segments"]'),popup=page.locator('[data-contract-child-popup]'),waiting=popup.locator('[data-contract-section-waiting]');
+ await expect(segments.locator('tbody tr')).toHaveCount(4);
+ await expect(segments.locator('.hw-link-pill')).toHaveCount(0);
+ await expect(segments).not.toContainText('รอเลือกตอนควบคุม');
+ await expect(parent.locator('[name=seg_0_highwaySectionId]')).toHaveValue(control.id);
+ await expect(segments).toContainText('งานอาคารนอกเขตทาง');
+ await expect(segments).toContainText('จุดเดิมข้อมูลไม่ครบ');
+ await segments.locator('[data-contract-child-add]').click();
+ await expect(waiting).toBeHidden();
+ await expect(popup.locator('[data-reg-route] option[value="QA-route"]')).toHaveCount(1);
+ await popup.locator('[data-reg-route]').selectOption(route.id);
+ await expect(waiting).toBeVisible();
+ await popup.locator('[data-reg-section]').selectOption(control.id);
+ await expect(waiting).toBeHidden();
+ await popup.locator('[data-reg-section]').selectOption('');
+ await expect(waiting).toBeVisible();
+ await popup.locator('button[data-contract-child-cancel]').first().click();
+ await expect(popup).toHaveCount(0);
+ await expect(parent.locator('[name=seg_0_highwaySectionId]')).toHaveValue(control.id);
+ expect(writes).toEqual([]);
+});
