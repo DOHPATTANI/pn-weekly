@@ -62,25 +62,26 @@ test('district Excel projects each stable ID independently, preserves empty tabs
 test('warranty estimate uses delivery only, exact work-code modes and longer tied duration',async()=>{
  const {maintenanceWorkbook,maintenanceReportHTML,maintenanceImageDocument}=await import('../asset-history-page.js');
  const cases=[
-  ['11400','2024-02-29','28/02/2569†'],
-  ['26300','2024-06-15','15/06/2569†'],
-  ['27100','2024-06-15','15/06/2569†'],
-  ['33200','2024-06-15','15/06/2568†'],
-  ['31410','2024-06-15','15/06/2570†'],
+  ['11400','2024-02-29','28/02/2569'],
+  ['26300','2024-06-15','15/06/2569'],
+  ['27100','2024-06-15','15/06/2569'],
+  ['33200','2024-06-15','15/06/2568'],
+  ['31410','2024-06-15','15/06/2570'],
   ['31430','',''],
   ['31430','2026-02-30',''],
   ['31411','2024-06-15','']
  ];
+ cases.push(['11400','2024-02-29','17/03/2572']);
  const widths=maintenancePrintWidths();
- const pages=createMaintenanceSections(cases.map(([workCode],i)=>({id:i,year:2569,workCode,contract:String(i),date:'2024-07-29'})),cases.map(([,deliveryDate],id)=>({id,deliveryDate})),[],widths,measure);
+ const pages=createMaintenanceSections(cases.map(([workCode],i)=>({id:i,year:2569,workCode,contract:String(i),date:'2024-07-29'})),cases.map(([,deliveryDate],id)=>({id,deliveryDate,...(id===8?{warrantyExpiryDate:'2029-03-17'}:{})})),[],widths,measure);
  assert.deepEqual(pages.flat().map(row=>row.cells[11]),cases.map(x=>x[2]));
  assert.equal(pages.flat()[0].typed[11],46081);
  assert.equal(pages.flat()[7].typed[11],null);
  const report={widths,pages,subtitle:'ทดสอบ',subtitleLines:['ทดสอบ'],heads:maintenancePrintHeadings.map(x=>[x]),headerHeight:60};
  const files=maintenanceWorkbook(report,v=>v);
- assert.match(files['xl/worksheets/sheet1.xml'],/<c r="L4" s="5"><v>46081<\/v>/);
- assert.match(files['xl/styles.xml'],/numFmtId="166"[^>]+†/);
- assert.match(files['xl/worksheets/sheet1.xml'],/ไม่ใช่วันยืนยันตามสัญญา/);
- assert.match(maintenanceReportHTML(report),/28\/02\/2569†/);
- assert.ok(maintenanceImageDocument(report).pages[0].commands.some(c=>c.text==='28/02/2569†'));
+ assert.match(files['xl/worksheets/sheet1.xml'],/<c r="L4" s="2"><v>46081<\/v>/);
+ assert.doesNotMatch(files['xl/styles.xml'],/numFmtId="166"/);
+ assert.doesNotMatch(files['xl/worksheets/sheet1.xml'],/ค่าประมาณ/);
+ assert.match(maintenanceReportHTML(report),/28\/02\/2569/);
+ assert.ok(maintenanceImageDocument(report).pages[0].commands.some(c=>c.text==='28/02/2569'));
 });

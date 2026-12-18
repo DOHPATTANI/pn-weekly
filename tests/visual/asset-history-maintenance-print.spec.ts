@@ -48,7 +48,16 @@ test('maintenance print uses exact 13 columns, fiscal order, long continuation a
  });
  await page.goto('/asset-history');
  const table=page.locator('.asset-history-table');
- await expect(table).toContainText('QA-PRINT-0');
+ await expect(table).toContainText('QA-PRINT-51');
+ await expect(table.locator('th').filter({hasText:'วันที่หมดประกัน'})).toHaveCount(1);
+ const recent=table.locator('tr[data-select-id="row-51"]');
+ await expect(recent.locator('[data-history-warranty]')).toContainText('ค่าประมาณ');
+ await recent.locator('[data-history-contract]').click();
+ const details=page.locator('#modal[open]');
+ await expect(details).toContainText('11/08/2571');
+ await expect(details).not.toContainText('ค่าประมาณ');
+ await expect(details.getByRole('button',{name:'แก้วันหมดประกัน'})).toBeVisible();
+ await details.locator('[data-history-detail-close]').click();
  const side=page.locator('select[name=historySide]');
  if(!(await side.isVisible()))await page.getByRole('button',{name:'ตัวกรอง',exact:true}).click();
  await side.selectOption('left');
@@ -89,8 +98,8 @@ test('maintenance print uses exact 13 columns, fiscal order, long continuation a
  expect((await newestRow.locator('td').nth(8).textContent())?.replace(/\s+/g,'')).toBe('210,051.00*');
  expect((await newestRow.locator('td').nth(9).textContent())?.replace(/\s+/g,'')).toBe('11/08/2569');
  expect((await newestRow.locator('td').nth(10).textContent())?.replace(/\s+/g,'')).toBe('19/08/2569');
- await expect(newestRow.locator('td').nth(11)).toHaveText('11/08/2571†');
- await expect(pages.first().locator('.maintenance-footnote').last()).toContainText('ไม่ใช่วันยืนยันตามสัญญา');
+ await expect(newestRow.locator('td').nth(11)).toHaveText('11/08/2571');
+ await expect(frame.locator('.maintenance-register')).not.toContainText('ค่าประมาณ');
  await expect(newestRow.locator('td').nth(5)).toBeEmpty();
  await expect(frame.locator('.maintenance-register')).toContainText('STARTSEAL');
  await expect(frame.locator('.maintenance-register')).toContainText('ENDSEAL');
@@ -167,7 +176,7 @@ assert next(r for r in rows if r[6]=='QA-PRINT-52')[8] in ('',None)
 r=next(r for r in rows if r[6]=='QA-PRINT-51')
 assert [x.strftime('%Y-%m-%d') for x in [r[7], r[9], r[10]]]==['2026-03-04','2026-08-11','2026-08-19']
 assert r[11].strftime('%Y-%m-%d')=='2028-08-11'
-assert any(x[6].value=='QA-PRINT-51' and '†' in x[11].number_format for x in sheet.iter_rows())
+assert any(x[6].value=='QA-PRINT-51' and '†' not in x[11].number_format for x in sheet.iter_rows())
 assert sum('ENDSEAL' in str(r[12]) for r in rows)==1
 assert all('PRIVATE-NOTE-OMITTED' not in str(r) for r in rows)
 z=zipfile.ZipFile(sys.argv[2]); files=z.namelist(); assert len(files)==int(sys.argv[3])

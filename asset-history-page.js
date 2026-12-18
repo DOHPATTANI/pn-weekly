@@ -7,20 +7,20 @@ export function selectAssetPavementTableRows(context, highwayState, selectPaveme
   && !row.isReadOnlySample && (row.sourceSystem ?? row.source_system) !== 'synthetic_phase2_sample');
  return selectPavementViewModel({ registryData: highwayState?.registryData, pavementSegments, filters: { sectionId } }).filteredSegments;
 }
-export const createAssetHistoryDetail = getBindings => (history, group) => {
+export const createAssetHistoryDetail = getBindings => (history, group, contract) => {
  const { esc, fmt, fmtKmPlus, inferSegmentDirectionSide, kmMetres } = getBindings();
  const station = value => { const metres=kmMetres(value);return metres===null?'ยังไม่ระบุ':'กม. '+fmtKmPlus(metres/1000); };
  const range = s => station(s.kmStart)+' – '+station(s.kmEnd);
  const amount = history.amount == null ? 'ยังไม่ระบุ' : history.amount.toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
  return `<header class="record-overview"><h3 class="record-title">${esc(history.contract)}</h3><p>${esc(history.title)}</p></header><div class="record-sections pn-grouped-detail">
- ${group('สรุปรายการประวัติ', [['ช่วง กม.',history.segments.map(range).join(' · ')],['ระยะทางที่ระบุได้',history.distanceKm==null?'ยังไม่ระบุ':history.distanceKm.toFixed(3)+' กม.']])}
+ ${group('สรุปรายการประวัติ', [['ช่วง กม.',history.segments.map(range).join(' · ')],['ระยะทางที่ระบุได้',history.distanceKm==null?'ยังไม่ระบุ':history.distanceKm.toFixed(3)+' กม.'],['ยอดเบิกจ่ายจริง',amount],['วันที่หมดประกันสัญญา',maintenanceWarranty(contract,history.workCode)?.display||'ยังไม่ระบุ']])}
  ${group('ขอบเขตงาน', history.segments.flatMap((segment,i)=>[[history.segments.length>1?'ช่วง กม. '+(i+1):'ช่วง กม.',range(segment)],['ฝั่งทาง',inferSegmentDirectionSide([segment])],...(segment.workExtent==='coverage'?[['ลักษณะช่วงงาน','ช่วงครอบคลุม ไม่ระบุ กม. ย่อย']]:[]),...(segment.routeNote?[['หมายเหตุช่วงทาง',segment.routeNote]]:[])]))}
- ${group('ขอบเขตยอดเงิน', [['ยอดรวมทั้งสัญญา',amount],['ระดับของยอด',history.amountIsContractTotal?'ยอดรวมหลายสายทางหรือช่วงทางยังระบุไม่ครบ ไม่ได้แยกเฉพาะทรัพย์สินนี้':'ยอดรวมทั้งสัญญา']])}
- ${group('สัญญาอ้างอิง',[['รหัสงาน',history.workCode],['ปีงบประมาณ',history.year],['วันที่ตรวจรับงาน',history.date?fmt(history.date):'ยังไม่ระบุ']])}
+ ${group('ขอบเขตยอดเงิน', [['ระดับของยอด',history.amountIsContractTotal?'ยอดรวมทั้งสัญญา ครอบคลุมหลายสายทางหรือช่วงทางที่ยังระบุไม่ครบ ไม่ได้แยกเฉพาะทรัพย์สินนี้':'ยอดรวมทั้งสัญญา']])}
+ ${group('สัญญาอ้างอิง',[['รหัสงาน',history.workCode],['ปีงบประมาณ',history.year],['วันที่ตรวจรับงาน',history.date?fmt(history.date):'ยังไม่ระบุ'],...(contract?.note?[['หมายเหตุ',contract.note]]:[])])}
  </div>`;
 };
 export const createAssetHistoryPage = getBindings => ctx => {
- const { ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel, selectAssetHighwayContext, selectPavementViewModel, pavementTablePresentation, highwayPavementDisplayColors } = getBindings();
+ const { renderIconAction, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel, selectAssetHighwayContext, selectPavementViewModel, pavementTablePresentation, highwayPavementDisplayColors } = getBindings();
  const {
   state, historyPayload, historyLoading, historyError, historyYear, historyFunding,
   historyRoute, historyControl, historySide = 'all', historyZoom = 1,
@@ -29,6 +29,8 @@ export const createAssetHistoryPage = getBindings => ctx => {
  } = ctx;
 
  const data = historyPayload;
+ const warrantySources=new Map(((data||state)?.contractRegistry??[]).map(record=>[String(record.id),record]));
+ const warrantyLabel=row=>{const expiry=maintenanceWarranty(warrantySources.get(String(row.id)),row.workCode);return expiry?'<time>'+esc(expiry.display)+'</time>'+(expiry.estimated?'<small>ค่าประมาณ</small>':''):'–';};
  const assetList = mergedAssetCatalog ? mergedAssetCatalog() : (data?.assets || []);
  const activeAsset = assetList.find(a => a.routeNumber === historyRoute && a.controlSection === historyControl) || assetList[0] || null;
  const hwContext = (activeAsset && typeof selectAssetHighwayContext === 'function')
@@ -65,6 +67,16 @@ export const createAssetHistoryPage = getBindings => ctx => {
  const size = tableSize('assetHistory');
  const maxPages = Math.max(1, Math.ceil(shown.length / size));
  const currentPage = Math.min(getPage(), maxPages);
+ const tableRows=[...shown].sort((a,b)=>Number(b.year)-Number(a.year));
+ const yearCounts=new Map();for(const row of tableRows)yearCounts.set(row.year,(yearCounts.get(row.year)||0)+1);
+ const pageRows=tableRows.slice((currentPage-1)*size,currentPage*size);
+ const historyList=pageRows.map((r,i)=>{
+  const yearHeading=i===0||r.year!==pageRows[i-1].year;
+  const station=r.segments.map(s=>'กม. '+(s.kmStart||'–')+'–'+(s.kmEnd||'–')).join(' · ');
+  const title=esc(r.title||'ไม่ระบุชื่องาน'),detail='ดูรายละเอียด';
+  return (yearHeading?`<tr class="ah-year-group"><th scope="row" colspan="4"><strong>ปีงบประมาณ ${esc(r.year)}</strong> <span>${yearCounts.get(r.year)} รายการ</span></th></tr>`:'')+
+   `<tr class="ah-history-item" data-select-id="${esc(r.id)}"><td class="ah-history-identity"><strong>${title}</strong><span>เลขสัญญา ${esc(r.contract||'–')} · รหัสงาน ${esc(r.workCode||'–')}</span><span>${esc(station||'ยังไม่ระบุช่วง กม.')} · ${esc(r.side)}</span></td><td class="ah-history-amount tabular-nums"><span class="ah-history-label">ยอดเบิกจ่ายจริง</span><strong>${r.amount==null?'–':p301Money(r.amount)+' บาท'}</strong>${r.amountIsContractTotal?'<small>ยอดรวมสัญญาหลายสายทาง</small>':''}</td><td class="ah-history-expiry tabular-nums" data-history-warranty><span class="ah-history-label">วันที่หมดประกัน</span>${warrantyLabel(r)}</td><td class="ah-history-action">${renderIconAction('detail','data-history-contract',r.id,{label:detail+' '+String(r.contract||r.title||''),text:detail})}</td></tr>`;
+ }).join('');
  setPage(currentPage);
 
  // The virtual diagram only draws from the pavement account for the matched control section.
@@ -496,19 +508,17 @@ export const createAssetHistoryPage = getBindings => ctx => {
  )
   + `<section class="card ah-filter-card"><div class="history-filters ah-filters-4">${selectField('กลุ่มงบ', 'historyFunding', [{ value: 'all', label: 'ทุกกลุ่มงบ' }, ...(data?.fundingSources || state.fundingSources).map(x => ({ value: x.id, label: x.name }))], historyFunding)}${selectField('ปีงบประมาณ', 'historyYear', [{ value: 'all', label: 'ทุกปีงบประมาณ' }, ...(data?.years || state.years).map(y => ({ value: String(y), label: 'ปีงบฯ ' + y }))], historyYear)}${selectField('ทางหลวง / ตอนควบคุม', 'historyAsset', [...(!activeAsset ? [{ value: assetRouteKey('', ''), label: 'เลือกทางหลวงและตอนควบคุม' }] : []), ...assetList.map(a => ({ value: assetRouteKey(a.routeNumber, a.controlSection), label: formatControlSectionOption(a) }))], assetRouteKey(historyRoute, historyControl))}${selectField('ฝั่งทาง', 'historySide', [{ value: 'all', label: 'ทุกฝั่งทาง (ซ้าย+ขวา)' }, { value: 'left', label: 'ซ้ายทาง' }, { value: 'right', label: 'ขวาทาง' }], historySide)}</div>${registryJump}${data?.offline ? '<p class="notice ah-filter-notice">ออฟไลน์: แสดงเฉพาะข้อมูลที่เคยเก็บไว้ในเครื่อง ไม่ยืนยันว่าครบทุกปีงบประมาณ</p>' : ''}${data?.unlinkedContracts ? '<p class="hint ah-filter-hint">มี ' + data.unlinkedContracts + ' สัญญาที่ยังไม่มีหมายเลขทางหลวงและตอนควบคุมครบ</p>' : ''}</section>`
   + `<section class="ah-kpi-grid" aria-label="สรุปข้อมูลสายทาง"><article class="card ah-kpi"><div class="ah-kpi-label">ช่วง กม. ตอนควบคุม</div><div class="ah-kpi-val tabular-nums">${fmtKmPlus(minKm)} – ${fmtKmPlus(maxKm)}</div><div class="ah-kpi-sub ah-meta-list"><span class="ah-meta-item">ทางหลัก ${mainSegs.length} ช่วง</span><span class="ah-meta-item">ขนาน ${frontageSegs.length}</span><span class="ah-meta-item">U-turn ${uturnSegs.length}</span></div></article><article class="card ah-kpi"><div class="ah-kpi-label">ระยะทางจริงรวม (ทุกประเภท)</div><div class="ah-kpi-val tabular-nums">${totalLen.toFixed(3)} <small>กม.</small></div><div class="ah-kpi-sub">เฉพาะทางหลัก ${mainLen.toFixed(3)} กม.</div></article>${totalEq2===null&&twoLane.complete&&twoLane.singleLane?'':`<article class="card ah-kpi"><div class="ah-kpi-label">ระยะทางต่อ 2 ช่องจราจร (ทางหลัก)</div><div class="ah-kpi-val ah-kpi-brand tabular-nums" data-section-two-lane-distance>${totalEq2 === null ? 'ไม่ระบุ' : totalEq2.toFixed(3) + ' <small>กม.</small>'}</div><div class="ah-kpi-sub" title="${esc(surfBadges)}">${esc(twoLaneNote)}</div></article>`}<article class="card ah-kpi"><div class="ah-kpi-label">โครงการในสายทางนี้</div><div class="ah-kpi-val tabular-nums">${sideFiltered.length} <small>สัญญา</small></div><div class="ah-kpi-sub ah-meta-list"><span class="ah-meta-item">ซ้ายทาง ${leftProjectsCount}</span><span class="ah-meta-item">ขวาทาง ${rightProjectsCount}</span></div></article></section>`
-  + (historyLoading ? '<section class="card" role="status" aria-busy="true">กำลังโหลดประวัติทรัพย์สิน…</section>' : historyError ? '<section class="card notice" role="alert">โหลดไม่สำเร็จ: ' + esc(historyError) + ' กรุณาตรวจอินเทอร์เน็ตแล้วกดโหลดข้อมูลล่าสุด</section>' : renderEngineeringHighwayCard() + `<section class="card history-panel ah-ledger-card"><div class="p301-table-tools"><input class="search" id="history-search" placeholder="ค้นหาสัญญา งาน รหัสงาน หรือ กม. (กด /)" aria-label="ค้นหาประวัติทรัพย์สิน" value="${esc(historyQuery)}"></div><div class="table-scroll"><table class="asset-history-table" data-table-owner="assetHistory" data-selection-key="assetHistory:${esc(assetRouteKey(historyRoute, historyControl))}:${historyYear}:${historyFunding}" data-selection-ids="${esc(JSON.stringify(shown.map(r => r.id)))}"><thead><tr>${ASSET_HISTORY_COLUMNS.map(c => '<th scope="col">' + c + '</th>').join('')}<th scope="col" class="management-column">จัดการ</th></tr></thead><tbody>${shown.slice((currentPage - 1) * size, currentPage * size).map(r => `<tr data-select-id="${esc(r.id)}"><td class="tabular-nums">${r.ordinal}</td><td class="tabular-nums">${r.date ? fmt(r.date) : (r.signedAt ? fmt(r.signedAt) : 'ยังไม่มีวันตรวจรับ')}</td><td><button type="button" class="text-link contract-link" data-history-contract="${esc(r.id)}">${esc(r.contract)}</button><span class="ah-contract-separator" aria-hidden="true"> · </span><strong class="ah-contract-title">${esc(r.title)}</strong><div class="ah-row-meta ah-meta-list"><span class="ah-side-pill">${esc(r.side)}</span><span class="ah-meta-item">ปี ${r.year}</span><span class="ah-meta-item">รหัสงาน ${esc(r.workCode || '–')}</span><span class="ah-meta-item">${esc(r.segments.map(s => 'กม. ' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(', '))}</span><span class="ah-meta-item">${r.distanceKm === null ? 'ยังไม่มี กม. ครบ' : r.distanceKm.toLocaleString('th-TH', { maximumFractionDigits: 3 }) + ' กม.'}</span></div></td><td class="num tabular-nums">${p301Money(r.amount)}${r.amountIsContractTotal ? '<small>ยอดรวมสัญญาหลายสายทาง</small>' : ''}</td><td>${esc(r.note || '–')}</td><td class="management-column"><div class="row-actions"></div></td></tr>`).join('') || '<tr><td colspan="'+(ASSET_HISTORY_COLUMNS.length+1)+'" class="empty">ยังไม่มีโครงการที่ตรงกับตัวกรอง หรือยังไม่ได้เชื่อมหมายเลขทางหลวงและตอนควบคุม</td></tr>'}</tbody></table></div><div class="table-foot"><span>หน้า ${currentPage} / ${maxPages}</span><div class="actions"><button type="button" class="btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>ก่อนหน้า</button><button type="button" class="btn" data-page="${currentPage + 1}" ${currentPage * size >= shown.length ? 'disabled' : ''}>ถัดไป</button></div></div></section>`);
+  + (historyLoading ? '<section class="card" role="status" aria-busy="true">กำลังโหลดประวัติทรัพย์สิน…</section>' : historyError ? '<section class="card notice" role="alert">โหลดไม่สำเร็จ: ' + esc(historyError) + ' กรุณาตรวจอินเทอร์เน็ตแล้วกดโหลดข้อมูลล่าสุด</section>' : renderEngineeringHighwayCard() + `<section class="card history-panel ah-ledger-card"><div class="p301-table-tools"><input class="search" id="history-search" placeholder="ค้นหาสัญญา งาน รหัสงาน หรือ กม. (กด /)" aria-label="ค้นหาประวัติทรัพย์สิน" value="${esc(historyQuery)}"></div><div class="table-scroll"><table class="asset-history-table ah-history-list" aria-label="รายการประวัติบำรุงทาง" data-own-row-details data-own-mobile-layout data-table-owner="assetHistory" data-selection-key="assetHistory:${esc(assetRouteKey(historyRoute, historyControl))}:${historyYear}:${historyFunding}" data-selection-ids="${esc(JSON.stringify(shown.map(r=>r.id)))}"><thead class="sr-only"><tr><th scope="col">รายการ</th><th scope="col">ยอดเบิกจ่ายจริง</th><th scope="col">วันที่หมดประกัน</th><th scope="col">รายละเอียด</th></tr></thead><tbody>${historyList||'<tr><td colspan="4" class="empty">ยังไม่มีโครงการที่ตรงกับตัวกรอง หรือยังไม่ได้เชื่อมหมายเลขทางหลวงและตอนควบคุม</td></tr>'}</tbody></table></div><div class="table-foot"><span>หน้า ${currentPage} / ${maxPages}</span><div class="actions"><button type="button" class="btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>ก่อนหน้า</button><button type="button" class="btn" data-page="${currentPage + 1}" ${currentPage * size >= shown.length ? 'disabled' : ''}>ถัดไป</button></div></div></section>`);
 };
 // Explicit pages share one data projection across PDF, image and editable Excel output.
 const maintenanceTitle='ประวัติบำรุงรักษาทางหลวง';
 const maintenanceFootnote='* ยอดเบิกจ่ายจริงเป็นยอดรวมทั้งสัญญา ไม่ได้จัดสรรให้เฉพาะช่วงนี้; ไม่แสดงปริมาณงานที่ยังแยกเฉพาะช่วงไม่ได้';
-const warrantyFootnote='† วันหมดประกันประมาณจากวันส่งมอบและเกณฑ์รหัสงาน ไม่ใช่วันยืนยันตามสัญญา';
 // Most frequent observed duration per exact PN work code; longer duration breaks a tie.
 const warrantyYears=new Map(Object.entries({
  31200:1,31300:1,31500:1,33200:1,
  11100:2,11400:2,12100:2,13000:2,20500:2,20530:2,20540:2,22100:2,22200:2,23200:2,23300:2,24100:2,25200:2,26200:2,26300:2,27100:2,27200:2,28003:2,28004:2,29100:2,31800:2,33100:2,33300:2,33500:2,
  31400:3,31410:3,31430:3
 }));
-const reportNotes=rows=>[rows.some(r=>r.aggregate)?maintenanceFootnote:null,rows.some(r=>r.warrantyEstimate)?warrantyFootnote:null].filter(Boolean);
 export const maintenancePrintHeadings=['ปีงบประมาณ','ที่','รหัสงาน','ลักษณะงาน','กม.ดำเนินการ','ปริมาณงาน','เลขที่สัญญา','ลงวันที่','ค่างาน','วันที่ส่งมอบงาน','วันที่คณะกรรมการตรวจรับ','วันที่หมดประกันสัญญา','หมายเหตุ'];
 const headerLines=[['ปีงบประมาณ'],['ที่'],['รหัสงาน'],['ลักษณะงาน'],['กม.','ดำเนินการ'],['ปริมาณงาน'],['เลขที่สัญญา'],['ลงวันที่'],['ค่างาน'],['วันที่','ส่งมอบงาน'],['วันที่','คณะกรรมการ','ตรวจรับ'],['วันที่','หมดประกัน','สัญญา'],['หมายเหตุ']];
 const defaultWidths=[76,28,47,132,108,63,77,75,77,75,85,85,114];
@@ -557,6 +567,11 @@ function maintenanceWarrantyEstimate(delivery,workCode){
  date.setUTCFullYear(date.getUTCFullYear()+years);
  if(date.getUTCMonth()!==month)date.setUTCDate(0);
  return maintenanceDate(date.toISOString().slice(0,10));
+}
+function maintenanceWarranty(contract,workCode){
+ const confirmed=maintenanceDate(contract?.warrantyExpiryDate);
+ const date=confirmed??maintenanceWarrantyEstimate(contract?.deliveryDate,workCode);
+ return date?{...date,estimated:!confirmed}:null;
 }
 const scopeHint='แสดงเฉพาะรายการที่ผูกกับรหัสตอนควบคุมในทะเบียน ไม่รวมรายการเดิมที่ยังไม่ผูก; ไม่แสดงยอดรวมสัญญาที่แยกเฉพาะตอนนี้ไม่ได้';
 const sheetKey=section=>[section.routeNumber,section.controlSection].join(' ');
@@ -616,8 +631,8 @@ export function createMaintenanceSections(rows,contracts,contractors,widths,meas
   const name=String(names.get(String(contract?.contractorId))||contract?.contractorRaw||'').trim();
   const aggregate=Boolean(row.amountIsContractTotal&&(amount!==null||row.contractQuantity!==''&&row.contractQuantity!=null));
   const dates=[maintenanceDate(row.signedAt),maintenanceDate(contract?.deliveryDate),maintenanceDate(row.date)];
-  const warranty=maintenanceWarrantyEstimate(contract?.deliveryDate,row.workCode);
-  const values=[fy,ordinal,row.workCode,row.title,ranges,quantityDisplay,row.contract,dates[0]?.display,amount===null?'':thaiAmount.format(amount)+(aggregate?'*':''),dates[1]?.display,dates[2]?.display,warranty?warranty.display+'†':'',name];
+  const warranty=maintenanceWarranty(contract,row.workCode);
+  const values=[fy,ordinal,row.workCode,row.title,ranges,quantityDisplay,row.contract,dates[0]?.display,amount===null?'':thaiAmount.format(amount)+(aggregate?'*':''),dates[1]?.display,dates[2]?.display,warranty?.display,name];
   const typed={0:typeof fy==='number'?fy:null,1:ordinal,5:row.unit||quantity===null?null:quantity,7:dates[0]?.serial??null,8:amount,9:dates[1]?.serial??null,10:dates[2]?.serial??null,11:warranty?.serial??null};
   const lines=values.map((value,i)=>[0,1,2,6,7,9,10,11].includes(i)?[String(value??'')]:maintenanceWrap(value,widths[i]-12,measure,{stations:i===4}));
   const count=Math.max(...lines.map(x=>x.length)),height=count*lineHeight+rowPadding;
@@ -630,7 +645,7 @@ export function createMaintenanceSections(rows,contracts,contractors,widths,meas
    const chunk=lines.map(cell=>cell.slice(offset,offset+take).join('\n'));
    chunk[0]=printedYear===fy?'':String(fy);printedYear=fy;
    if(offset)chunk[1]=String(ordinal);
-   page.push({fiscalYear:fy,ordinal,continuation:offset>0,cells:chunk,typed:offset?{0:typed[0],1:ordinal}:typed,aggregate,warrantyEstimate:!offset&&Boolean(warranty),height:take*lineHeight+rowPadding});
+   page.push({fiscalYear:fy,ordinal,continuation:offset>0,cells:chunk,typed:offset?{0:typed[0],1:ordinal}:typed,aggregate,height:take*lineHeight+rowPadding});
    remaining-=take*lineHeight+rowPadding;
    offset+=take;
    if(offset<count)nextPage();
@@ -653,7 +668,7 @@ export function createAssetHistoryMaintenanceReport(asset,rows,{contracts=[],con
   return width>widths[i]-12?Math.floor(10*fontSize*(widths[i]-12)/width)/10:fontSize;
  };
  const headerHeight=Math.max(...heads.map(x=>x.length))*lineHeight+rowPadding;
- const pages=createMaintenanceSections(rows,contracts,contractors,widths,measure,Math.max(90,bodyHeight-headerHeight+29-24*(subtitleLines.length-1)));
+ const pages=createMaintenanceSections(rows,contracts,contractors,widths,measure,Math.max(90,bodyHeight-headerHeight+49-24*(subtitleLines.length-1)));
  const sheetName=canonical?.matched?[asset.routeNumber,asset.controlSection].join(' '):undefined;
  return {widths,pages,subtitle,subtitleLines,heads,headerHeight,fit,sheetName};
 }
@@ -663,7 +678,7 @@ export function maintenanceReportHTML(report){
  const columns=report.widths.map(w=>'<col style="width:'+w+'px">').join('');
  return '<article class="maintenance-register">'+report.pages.map((page,i)=>'<section class="p301-page maintenance-page" data-page-number="'+(i+1)+'"><header><h1>'+titleFor(i)+'</h1><p>'+printEscape(report.subtitle)+'</p></header><table><colgroup>'+columns+'</colgroup><thead><tr>'+maintenancePrintHeadings.map((h,j)=>'<th scope="col" aria-label="'+h+'">'+report.heads[j].map(value=>line(value,j,true)).join('')+'</th>').join('')+'</tr></thead><tbody>'+
   (page.length?page.map(r=>'<tr data-fiscal-year="'+r.fiscalYear+'" data-order="'+r.ordinal+'"'+(r.continuation?' data-record-continuation':'')+'>'+r.cells.map((c,j)=>'<td>'+c.split('\n').map(value=>line(value,j)).join('')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="13">ไม่พบรายการตามขอบเขตที่เลือก</td></tr>')+'</tbody></table>'+
-  reportNotes(page).map(note=>'<p class="maintenance-footnote">'+note+'</p>').join('')+'</section>').join('')+'</article>';
+  (page.some(r=>r.aggregate)?'<p class="maintenance-footnote">'+maintenanceFootnote+'</p>':'')+'</section>').join('')+'</article>';
 }
 export function maintenanceImageDocument(report){
  const xs=[40];report.widths.forEach(w=>xs.push(xs.at(-1)+w));
@@ -685,7 +700,7 @@ export function maintenanceImageDocument(report){
    y+=row.height;line(xs[0],y,xs.at(-1),y);
   }
   xs.forEach(x=>line(x,top,x,y));
-  reportNotes(rows).forEach((note,i)=>text(note,xs[0],y+22+i*19,15));
+  if(rows.some(r=>r.aggregate))text(maintenanceFootnote,xs[0],y+22,15);
   return {width:pageWidth,height:pageHeight,commands};
  })};
 }
@@ -710,11 +725,11 @@ function maintenanceWorksheet(report,{ns,xml}){
    row(record.cells.map((value,i)=>{
     const typed=i===0&&!newYear?null:record.typed[i]??null;
     const serial=[7,9,10,11].includes(i)&&typed!==null;
-    return cell(i===0&&!newYear?'':value,i,typed,serial?(i===11&&record.warrantyEstimate?5:2):i===8&&typed!==null?(record.aggregate?4:3):0);
+    return cell(i===0&&!newYear?'':value,i,typed,serial?2:i===8&&typed!==null?(record.aggregate?4:3):0);
    }),record.height);
   });
   flush();if(!page.length)banner('ไม่พบรายการตามขอบเขตที่เลือก',28);
-  reportNotes(page).forEach(note=>banner(note,25));
+  if(page.some(r=>r.aggregate))banner(maintenanceFootnote,25);
   if(index===0&&report.sheetNote)banner(report.sheetNote,25);
   if(index<report.pages.length-1)breaks.push(line-1);
  });
@@ -733,7 +748,7 @@ export function maintenanceWorkbook(report,zip){
   refs.push('<Relationship Id="rId'+id+'" Type="'+rel+'/worksheet" Target="'+part+'"/>');
   tabs.push('<sheet name="'+printEscape(name)+'" sheetId="'+id+'" r:id="rId'+id+'"/>');
  }
- const styles=xml+`<styleSheet xmlns="${ns}"><numFmts count="3"><numFmt numFmtId="164" formatCode="[$-th-TH]dd/mm/bbbb"/><numFmt numFmtId="165" formatCode="#,##0.00&quot;*&quot;"/><numFmt numFmtId="166" formatCode="[$-th-TH]dd/mm/bbbb&quot;†&quot;"/></numFmts><fonts count="2"><font><sz val="13.5"/><name val="TH SarabunPSK"/></font><font><b/><sz val="13.5"/><name val="TH SarabunPSK"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6">${[0,0,164,4,165,166].map((n,i)=>`<xf numFmtId="${n}" fontId="${i===1?1:0}" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" horizontal="${i===1||i===2||i===5?'center':i>=3?'right':'left'}" wrapText="1"/></xf>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+ const styles=xml+`<styleSheet xmlns="${ns}"><numFmts count="2"><numFmt numFmtId="164" formatCode="[$-th-TH]dd/mm/bbbb"/><numFmt numFmtId="165" formatCode="#,##0.00&quot;*&quot;"/></numFmts><fonts count="2"><font><sz val="13.5"/><name val="TH SarabunPSK"/></font><font><b/><sz val="13.5"/><name val="TH SarabunPSK"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="5">${[0,0,164,4,165].map((n,i)=>`<xf numFmtId="${n}" fontId="${i===1?1:0}" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" horizontal="${i===1||i===2?'center':i>=3?'right':'left'}" wrapText="1"/></xf>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
  return zip({
   '[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+parts.join('')+'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
   '_rels/.rels':xml+`<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,

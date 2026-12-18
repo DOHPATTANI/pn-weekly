@@ -975,4 +975,7 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 
 ### 2026-12-18 · Estimated end of maintenance warranty
 - For the Asset History report only, add the most common observed warranty years for an exact work code to the recorded delivery date; use the longer duration for a tied mode. Preserve an empty cell when either input is unsupported. If an anniversary would be February 29 in a non-leap year, use the last day of February.
-- Mark the result as an estimate in every output and keep the Excel value a typed date. The current source has no verified stored warranty-end field; never parse one from general remarks or claim an estimate is a contract date. No stored data or schema changes. Revert the report projection and its generated bundle to undo.
+- Show the estimate label only in the website history table. Outputs show the date without an annotation and Excel keeps the typed date. The optional confirmed ISO date is saved only when explicitly entered through the existing contract editor, in its existing JSON payload. A valid confirmed value takes precedence; clearing it restores estimation. No schema changes or historical backfill.
+
+### 2026-12-18 · Asset History web list
+- Replace only the displayed maintenance-record table with compact year groups and labeled row facts on desktop/mobile. Keep the virtual road diagram, pavement ledger, current filters, pagination, export selection and centralized command behavior. Use the shared labeled Details action and show grouped summary facts before recorded date editing. Roll back UI by reverting the scoped web layout while keeping the canonical report projection.

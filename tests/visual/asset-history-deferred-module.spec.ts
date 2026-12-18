@@ -63,27 +63,24 @@ for(const width of [320,390])for(const mode of ['light','dark']){
 
 test.describe('Asset History central row actions',()=>{
  test.use({serviceWorkers:'block'});
- test('View appears in Manage only, opens the correct row and restores focus',async({page})=>{
+ test('Visible shared detail icon opens the correct row and restores focus with or without selection',async({page})=>{
   const writes:string[]=[];
   const records=[['1','QA-AH-1/2569','งานสมมุติรายการแรก'],['2','QA-AH-2/2569','งานสมมุติรายการที่สอง']].map(([id,contract,title])=>({id,contract,title,acceptanceDate:'2026-10-01',year:2569,funding:'DOH',note:'หมายเหตุ '+id,actualCost:758600,segments:[{routeNumber:'42',controlSection:'0201',sectionName:'QA History Asset',kmStart:'10+000',kmEnd:'11+000',direction:'LT'},...(id==='2'?[{routeNumber:'42',controlSection:'0201',kmStart:'11+100',kmEnd:'11+200',direction:'RT',workExtent:'coverage'},{routeNumber:'43',controlSection:'0301',kmStart:'50+000',kmEnd:'51+000'}]:[])]}));
   await mock(page,records,writes);
   await page.goto('/asset-history');
-  const table=page.locator('.asset-history-table'),row=table.locator('tbody tr[data-select-id="2"]'),eye=row.locator('[data-row-details]'),cell=row.locator('td.management-column'),manage=page.locator('.selection-toolbar[data-selection-for^="assetHistory:"] [data-selection-mode]');
+  const table=page.locator('.asset-history-table'),row=table.locator('tbody tr[data-select-id="2"]'),eye=row.locator('button[data-history-contract]'),manage=page.locator('.selection-toolbar[data-selection-for^="assetHistory:"] [data-selection-mode]');
   await expect(row).toBeVisible();
-  await expect(table.locator('thead th.management-column')).toHaveText('จัดการ');
-  await expect(row.locator('td').filter({hasText:'หมายเหตุ 2'}).locator('button')).toHaveCount(0);
-  await expect(eye).toHaveCount(1);await expect(eye).toBeHidden();
-  await expect(row.locator('button.contract-link')).toHaveCount(1);
+  await expect(table.locator('thead')).toHaveClass(/sr-only/);
+  await expect(table.locator('.ah-year-group')).toContainText('ปีงบประมาณ 2569');
+  await expect(eye).toHaveCount(1);await expect(eye).toBeVisible();
+  await expect(eye).toContainText('ดูรายละเอียด');
+  await expect(eye.locator('svg')).toHaveCount(1);
+  await expect(eye).toHaveAttribute('data-pn-icon-action','detail');
   await manage.click();
   await expect(table).toHaveClass(/selection-active/);
-  await expect(cell.locator('.row-actions > button')).toHaveCount(1);
-  await expect(cell.locator('.row-actions > [data-row-details]')).toBeVisible();
-  const alignment=await cell.evaluate(el=>{
-   const c=el.getBoundingClientRect(),btn=el.querySelector('button')!.getBoundingClientRect(),style=getComputedStyle(el);
-   return {mobile:innerWidth<=640,center:Math.abs((c.left+c.right-btn.left-btn.right)/2),right:Math.abs(c.right-parseFloat(style.paddingRight)-btn.right),leftGap:btn.left-c.left};
-  });
-  expect(alignment.mobile?alignment.right:alignment.center).toBeLessThanOrEqual(2);
-  expect(alignment.leftGap).toBeGreaterThanOrEqual(0);
+  await expect(row.locator('[data-row-selector]')).toBeVisible();
+  await expect(eye).toBeVisible();
+  expect(await table.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
   await eye.press('Enter');
   const detail=page.locator('#modal .pn-grouped-detail');
   const modal=page.locator('#modal');
@@ -102,14 +99,14 @@ test.describe('Asset History central row actions',()=>{
   await expect(page.locator('#modal :is([data-row-detail-edit],[data-row-detail-delete],[data-toggle-detail-tools],[data-manage-people])')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('#modal')).toBeHidden();await expect(eye).toBeFocused();
-  const diagramEntry=page.locator('[data-history-contract="2"]').first();
+  const diagramEntry=page.locator('[data-history-contract="2"]:not(button)').first();
   await expect(diagramEntry).toBeVisible();await diagramEntry.press('Enter');
   await expect(detail).toContainText('758,600 บาท');
   await modal.locator('[data-history-detail-close]').click();
   await expect(modal).toBeHidden();await expect(diagramEntry).toBeFocused();
   await manage.click();
-  await expect(eye).toBeHidden();
-  await expect(row.locator('button.contract-link')).toBeVisible();
+  await expect(eye).toBeVisible();
+  await expect(row.locator('[data-row-selector]')).toBeHidden();
   expect(writes).toEqual([]);
  });
 });

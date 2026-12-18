@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createPGliteSupabaseFixture,installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
+import {assetHistoryRows} from '../app.js';
+import {createMaintenanceSections,maintenancePrintWidths} from '../asset-history-page.js';
+const uid='00000000-0000-0000-0000-000000000001';
+const segment={routeNumber:'0042',controlSection:'0201',sectionName:'Fixture',kmStart:'0+010',kmEnd:'0+020',direction:'LT',highwaySectionId:'qa-sec',highwayRouteId:'qa-route'};
+const record=(id,extra={})=>({id,year:2569,funding:'DOH',contract:id,title:'Synthetic QA',workCode:'31200',start:'2026-01-01',end:'2026-01-15',duration:15,deliveryDate:'2026-01-18',acceptanceDate:'2026-01-20',contractorRaw:'Synthetic fixture',segments:[segment],...extra});
+test('optional ISO warranty survives exact anon writer/read projection, stale and deletion boundaries',async()=>{
+ const db=await createPGliteSupabaseFixture();
+ try{
+  await installPGliteSupabaseFixture(db);
+  await db.exec(await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8'));
+  const original=record('qa-warranty'),deleted=record('qa-deleted',{deletedAt:'2026-11-27T04:05:06Z'}),other={...record('qa-province'),funding:'PROVINCE'};
+  const doc={version:1,revision:0,categories:[{id:'qa',name:'Fixture'}],years:[2569],fundingSources:[{id:'DOH',name:'Fixture DOH'},{id:'PROVINCE',name:'Fixture province'}],contractRegistry:[],reports:[{id:'qa-report',year:2569,funding:'DOH',start:'2026-01-01',end:'2026-01-08',entries:{},locked:false}],projects:[],audit:[],settings:{}};
+  await db.query('insert into public.pn2_workspaces(workspace_id,revision,document) values($1,0,$2) on conflict(workspace_id) do update set revision=0,document=excluded.document',[uid,doc]);
+  await db.query("insert into public.pn2_fiscal_years(workspace_id,year) values($1,2569) on conflict do nothing",[uid]);
+  await db.query("insert into public.pn2_funding_sources(workspace_id,id,name) values($1,'DOH','Fixture DOH'),($1,'PROVINCE','Fixture province') on conflict do nothing",[uid]);
+  await db.query("insert into public.doh_highway_routes(id,workspace_id,route_code,official_name) values('qa-route',$1,'0042','Fixture')",[uid]);
+  await db.query("insert into public.doh_highway_control_sections(id,workspace_id,route_id,section_code,section_name,km_start_m,km_end_m) values('qa-sec',$1,'qa-route','0201','Fixture',0,100)",[uid]);
+  await db.exec('set role anon');
+  const patch=async(items,rev)=>(await db.query("select public.pn2_patch_workspace($1,$2,'Synthetic warranty QA') result",[{collections:{contractRegistry:{upsert:items,remove:[]}}},rev])).rows[0].result;
+  const read=async(funding='DOH',control='0201',year=2569)=>(await db.query("select public.pn2_load_asset_history('0042',$1,$3,$2) result",[control,funding,year])).rows[0].result;
+  const active=async()=>(await read()).contractRegistry.find(r=>r.id===original.id);
+  const reportDate=async()=>{
+   const {contractRegistry}=await read();
+   const rows=assetHistoryRows({contractRegistry},{routeNumber:'0042',controlSection:'0201'});
+   return createMaintenanceSections(rows.filter(r=>r.id===original.id),contractRegistry,[],maintenancePrintWidths(),v=>v.length*7).flat()[0].cells[11];
+  };
+  assert.equal(Number((await patch([original,deleted,other],0)).revision),1);
+  assert.equal((await active()).warrantyExpiryDate,undefined);
+  assert.equal(await reportDate(),'18/01/2570');
+  const before=await read();
+  assert.equal(before.contractRegistry.find(r=>r.id===deleted.id).deletedAt,deleted.deletedAt);
+  assert.equal(Number((await patch([{...original,warrantyExpiryDate:'2028-02-29'}],1)).revision),2);
+  const confirmed=await active();
+  assert.equal(confirmed.warrantyExpiryDate,'2028-02-29');
+  assert.equal(await reportDate(),'29/02/2571');
+  for(const field of ['id','funding','year','segments','deliveryDate','acceptanceDate'])assert.deepEqual(confirmed[field],original[field]);
+  await assert.rejects(()=>patch([{...original,warrantyExpiryDate:'2030-01-01'}],1),/ข้อมูลถูกแก้ไข/);
+  assert.equal((await active()).warrantyExpiryDate,'2028-02-29');
+  assert.deepEqual((await read('PROVINCE')).contractRegistry.map(r=>r.id),[other.id]);
+  assert.equal((await read('DOH','9999')).contractRegistry.length,0);
+  assert.equal((await read('DOH','0201',2568)).contractRegistry.length,0);
+  assert.deepEqual((await read()).contractRegistry.find(r=>r.id===deleted.id),before.contractRegistry.find(r=>r.id===deleted.id));
+  assert.equal(Number((await patch([original],2)).revision),3);
+  assert.equal((await active()).warrantyExpiryDate,undefined);
+  assert.equal(await reportDate(),'18/01/2570');
+  await db.exec('reset role');
+  const raw=await db.query("select payload from public.pn2_contract_registry where id=$1",[original.id]);
+  assert.equal(raw.rows[0].payload.warrantyExpiryDate,undefined,'blank removes key via exact replace semantics');
+  assert.equal((await db.query("select count(*)::int total from public.pn2_audit where workspace_id=$1 and revision>0",[uid])).rows[0].total,3);
+ } finally {await db.close();}
+});
