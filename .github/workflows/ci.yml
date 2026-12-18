@@ -117,6 +117,11 @@ jobs:
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts --project desktop-reference --project mobile-390
           PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify System-format contract files without changing external formats
+        run: |
+          node --test tests/system-registry-exchange.test.mjs
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/system-registry-exchange.spec.ts --project desktop-reference --project mobile-390
+          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/system-registry-exchange.spec.ts --project desktop-reference --project mobile-390
       - name: Verify contractor matching in CSV and Excel imports
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contractor-import-match.spec.ts --project desktop-reference --project mobile-390

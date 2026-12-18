@@ -1,17 +1,48 @@
 // A file cannot authorize an explicit highway link. Retain only a provable incumbent.
 const importRoadFields=['routeNumber','controlSection','sectionName','kmStart','kmEnd'];
-export function registryImportSegments(row,prior,canonicalData){
- const flat=Object.fromEntries([...importRoadFields,'routeNote','direction'].filter(k=>String(row[k]??'').trim()).map(k=>[k,row[k]]));
- const supplied=Array.isArray(row.segments)&&row.segments.length?row.segments:importRoadFields.some(k=>Object.hasOwn(flat,k))?[flat]:null;
+const segmentBusinessKeys=[...importRoadFields,'direction','routeNote'];
+const segmentText=v=>String(v??'').trim();
+export const systemSegmentBusiness=seg=>Object.fromEntries(segmentBusinessKeys.filter(k=>segmentText(seg[k])).map(k=>[k,segmentText(seg[k])]));
+const segmentContains=(span,flat)=>Object.entries(flat).every(([k,v])=>segmentText(span?.[k])===segmentText(v));
+export function systemRegistryFileRow(row){
+ const spans=(row.segments||[]).map(systemSegmentBusiness).filter(x=>Object.keys(x).length);
+ const projected={...row,segments:spans.length>1?spans:undefined};
+ for(const key of segmentBusinessKeys)projected[key]=spans.length>1?undefined:spans.length===1?spans[0][key]:row[key];
+ return projected;
+}
+export function registryImportSegments(row,prior,canonicalData,system=false){
+ const flat=Object.fromEntries([...importRoadFields,'routeNote','direction'].filter(k=>segmentText(row[k])).map(k=>[k,row[k]]));
+ const structured=Array.isArray(row.segments)&&row.segments.length;
+ let supplied=structured?row.segments:importRoadFields.some(k=>Object.hasOwn(flat,k))?[flat]:null;
  const old=Array.isArray(prior?.segments)?prior.segments:[];
+ if(system&&Object.keys(flat).length&&!structured){
+  if(old.some(span=>segmentContains(span,flat))||(prior&&segmentContains(prior,flat)))return {segments:old.length?old:undefined,error:''};
+  if(old.length>1)return {segments:undefined,error:'สัญญานี้มีหลายช่วงทาง กรุณาแก้ผ่านคอลัมน์ช่วงทาง JSON หรือข้ามรายการ'};
+  if(old.length===1)supplied=[{...systemSegmentBusiness(old[0]),...systemSegmentBusiness(flat)}];
+ }
+ if(system&&structured&&Object.keys(flat).length&&!segmentContains(supplied[0],flat)&&!(prior&&segmentContains(prior,flat)))return {segments:undefined,error:'คอลัมน์ช่วงทางกับช่วงทาง JSON ไม่ตรงกัน กรุณาใช้เพียงรูปแบบเดียว'};
  const error='ช่วงทางที่เชื่อมไว้เดิมจับคู่กับไฟล์ไม่ได้แน่นอน กรุณาตรวจและแก้ในหน้าสัญญาก่อนนำเข้า';
  if(!supplied)return {segments:undefined,error:''};
  if(supplied.some(x=>!x||typeof x!=='object'||Array.isArray(x)))return {segments:undefined,error:'ข้อมูลช่วงทางในไฟล์ไม่ถูกต้อง'};
  const links=['highwaySectionId','highwayRouteId','highwaySectionLabel','highwayLinkedAt'];
- const withoutIds=data=>Object.fromEntries(Object.entries(data).filter(([key])=>!links.includes(key))),clean=supplied.map(withoutIds);
- if(canonicalData(clean)===canonicalData(old.map(withoutIds)))return {segments:old,error:''};
- const key=seg=>JSON.stringify(importRoadFields.map(k=>String(seg[k]??'').trim()));
- const next=clean.map(x=>({...x}));
+ if(system&&supplied.some(x=>segmentBusinessKeys.some(k=>x[k]!=null&&!['string','number'].includes(typeof x[k]))||!Object.keys(systemSegmentBusiness(x)).length))return {segments:undefined,error:'ข้อมูลช่วงทางในไฟล์ไม่ถูกต้อง'};
+ const withoutIds=system?systemSegmentBusiness:data=>Object.fromEntries(Object.entries(data).filter(([key])=>!links.includes(key))),clean=supplied.map(withoutIds),oldBusiness=old.map(withoutIds);
+ const key=seg=>JSON.stringify(importRoadFields.map(k=>segmentText(seg[k])));
+ if(canonicalData(clean)===canonicalData(oldBusiness))return {segments:old,error:''};
+ if(system&&structured)for(const span of clean){
+  const identity=key(span),peers=oldBusiness.filter(x=>key(x)===identity);
+  const blanks=['direction','routeNote'].filter(k=>!span[k]&&peers.some(p=>p[k]));
+  if(!blanks.length)continue;
+  if(peers.length!==1||clean.filter(x=>key(x)===identity).length!==1)return {segments:undefined,error:'ช่วงทางซ้ำ ทำให้รักษาฝั่งหรือหมายเหตุเดิมไม่ได้ กรุณาระบุให้ครบหรือข้ามรายการ'};
+  for(const k of blanks)span[k]=peers[0][k];
+ }
+ if(system&&canonicalData(clean)===canonicalData(oldBusiness))return {segments:old,error:''};
+ const next=clean.map(x=>{
+  if(!system)return {...x};
+  const same=old.filter(y=>key(x)===key(y));
+  if(same.length!==1||clean.filter(y=>key(x)===key(y)).length!==1)return {...x};
+  return {...Object.fromEntries(Object.entries(same[0]).filter(([k])=>!segmentBusinessKeys.includes(k)&&!links.includes(k))),...x};
+ });
  for(const prior of old){
   if(!prior.highwaySectionId)continue;
   const identity=key(prior),oldMatches=old.filter(x=>key(x)===identity),matches=clean.map((x,i)=>key(x)===identity?i:-1).filter(i=>i>=0);
@@ -67,6 +98,6 @@ export function contractImportConfirmSplits(items,chosen,values,registry,canonic
    if(choice!=='split')return segment;
    changed=true;return current.segments;
   });
-  return changed?{...item,record:{...item.record,segments:next}}:item;
+  if(!changed)return item;const record={...item.record,segments:next};if(record.sourceProfile==='pn-system')for(const key of segmentBusinessKeys)delete record[key];return {...item,record};
  });
 }

@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-18 - Preserve System-format contract exchange without exporting authority
+
+- The visible System CSV and Excel share headers and preserve canonical contractor names, exact versus month-only payment, and multiple road spans. A new file uses flat columns for one span or business-only JSON for multiple spans. Older headers still read; unchanged legacy flat rows keep all incumbent spans, ambiguous flat edits must use JSON, and imported internal links or people IDs cannot confer authority. A structured blank preserves direction or note on a uniquely matched span; ambiguous matches stop. An existing ID Code cannot rename a contract through import. Use the same System workbook writer when browser Worker setup fails, without retrying any download or swallowing worksheet errors. Keep ก-3, ก-3 งบฉุกเฉิน and ก-4 unchanged. Existing contract/Weekly links stay in place; no database migration, production data rewrite or new payment dates. Roll back by reverting the system-format source, generated bundles and tests together.
+
 ## 2026-12-18 - Paint opaque surfaces behind pinned Weekly and Registry body cells
 
 - The shared cell reset cleared pinned backgrounds, so horizontal scrolling showed text through frozen identity cells and the active selection column. Keep the reset for ordinary cells but apply the themed base, stripe, hover and selected colors to the pinned body cells at 641px and wider. No changes to geometry, headers, mobile cards, other tables or data. Revert the scoped CSS, generated bundles and regression together.
