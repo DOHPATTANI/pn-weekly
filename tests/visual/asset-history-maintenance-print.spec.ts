@@ -14,18 +14,22 @@ const newest={...fixture(51,2570),contractorRaw:'STARTSEAL '+('ชื่อก�
 const missing={...fixture(52,2570),actualCost:'',signedAt:'2026-09-03',deliveryDate:'',acceptanceDate:'',quantity:''};
 const excluded={...fixture(99,2570),segments:[{...span,direction:'RT'}]};
 const rows=[...older,newest,missing,excluded];
-const secondRows=[newest,{...fixture(77,2568),segments:[{...span,routeNumber:'0042',controlSection:'0202',highwaySectionId:second.id,kmStart:'12+100',kmEnd:'12+500'}]},{...fixture(88,2568),segments:[{...span,routeNumber:'0042',controlSection:'0202',highwaySectionId:''}]}];
+const secondAlias={...second,routeNumber:'42',controlSection:'202'};
+const secondRows=[newest,{...fixture(77,2568),segments:[{...span,routeNumber:'42',controlSection:'202',highwaySectionId:second.id,kmStart:'12+100',kmEnd:'12+500'}]},{...fixture(88,2568),segments:[{...span,routeNumber:'0042',controlSection:'0202',highwaySectionId:''}]}];
 const matchedAsset={...asset,contractCount:rows.length};
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2568,2570],projects:[],reports:[],contractors:[],settings:{highwayConfig:{features:{longdoMap:false}},p301:{historyLayouts:{all:{widths:[52,104,485,130,271]}}}}}));
 test.use({serviceWorkers:'block'});
 
 test('maintenance print uses exact 13 columns, fiscal order, long continuation and canonical scope',async({page,browser,browserName},info)=>{
- const unexpected:string[]=[];
+ const unexpected:string[]=[],historyRequests:string[]=[];
+ let holdRead:Promise<void>|null=null,releaseHeldRead:()=>void=()=>{};
+ let heldSeen=false;
+
  const downloads:string[]=[];page.on('download',d=>downloads.push(d.suggestedFilename()));
  const appSource=await readFile(new URL('../../app.js',import.meta.url),'utf8');
  const config=appSource.match(/const DEFAULT_CONFIG=\{[^\n]+?\};/)?.[0];
  if(!config)throw Error('Expected loopback app binding for the synthetic fixture');
- await page.context().route('**/*',route=>{
+ await page.context().route('**/*',async route=>{
   const u=new URL(route.request().url()),rpc=u.pathname.split('/').at(-1);
   if(!['localhost','127.0.0.1'].includes(u.hostname))return route.abort();
   if(u.pathname.endsWith('/app.js'))return route.fulfill({contentType:'text/javascript; charset=utf-8',body:appSource.replace(config,()=> 'const DEFAULT_CONFIG='+JSON.stringify({url:u.origin,key:'pn-fixture-only'})+';')});
@@ -34,9 +38,11 @@ test('maintenance print uses exact 13 columns, fiscal order, long continuation a
   if(rpc==='pn2_load_screen'||rpc==='pn2_load_scope')return route.fulfill({json:workspace});
   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
   if(rpc==='pn2_load_asset_history'){
-   const control=route.request().postDataJSON().requested_control;
-   if(control==='0203')throw Error('Empty official section must not trigger unnecessary record query');
-   return route.fulfill({json:{revision:123,assets:[matchedAsset,second],asset:control==='0202'?second:matchedAsset,years:[2568,2570],contractRegistry:control==='0202'?secondRows:rows,unlinkedContracts:0}});
+   const {requested_route:road,requested_control:control}=route.request().postDataJSON();
+   historyRequests.push([road,control].join('/'));
+   if(holdRead&&!road&&!control){heldSeen=true;await holdRead;}
+   if(control==='0203'||control==='0202'||(control==='202'&&road!=='42'))throw Error('Query must use known raw RPC tuple; empty official section must not be requested');
+   return route.fulfill({json:{revision:123,assets:[matchedAsset,secondAlias],asset:control==='202'?secondAlias:matchedAsset,years:[2568,2570],contractRegistry:control==='202'?secondRows:rows,unlinkedContracts:0}});
   }
   if(rpc==='pn2_highway_list_registry')return route.fulfill({json:geo});
   if(rpc==='pn2_highway_list_import_batch')return route.fulfill({json:{batch:null,rows:[]}});
@@ -131,6 +137,7 @@ test('maintenance print uses exact 13 columns, fiscal order, long continuation a
    };
   });
   const [district]=await Promise.all([page.waitForEvent('download'),dialog.locator('#history-excel').click()]);
+  expect(historyRequests.filter(x=>x==='42/202')).toHaveLength(1);
   const requestedName=await page.locator('html').getAttribute('data-workbook-request-name');
   expect(requestedName).toMatch(/^ประวัติบำรุงรักษาทางหลวง ขท\.ปัตตานี_\d{8}_\d{6}\.xlsx$/u);
   // Headless WPE normalizes spaces in its chosen path; the app still requests the exact name.
@@ -218,6 +225,23 @@ print(json.dumps({'xlsxPages':int(sys.argv[3]),'pngPages':len(files),'amount':r[
  await expect(dialog.frameLocator('iframe').locator('.maintenance-page').first().locator('thead th')).toHaveCount(13);
  await dialog.locator('[data-close]').first().click();
  await expect(dialog).toHaveCount(0);
+ // Closing deliberately leaves the original preview iframe in the DOM.
+ const beforeCancellation=downloads.length;
+ await launcher.click();
+ await expect(dialog.locator('#history-print')).toBeEnabled();
+ await dialog.locator('[name=historyExcelScope]').selectOption('all');
+ holdRead=new Promise(resolve=>{releaseHeldRead=resolve;});
+ const started=historyRequests.length;
+ await dialog.locator('#history-excel').click();
+ try{
+  await expect.poll(()=>heldSeen).toBe(true);
+  await dialog.locator('[data-close]').first().click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('#modal iframe.p301-preview')).toHaveCount(1);
+ }finally{releaseHeldRead();holdRead=null;}
+ await expect(page.locator('#operation-feedback').getByText(/ขอบเขตรายงานเปลี่ยนหรือปิดแล้ว จึงไม่ได้ส่งออก Excel/)).toBeVisible();
+ expect(historyRequests.length).toBe(started+1);
+ expect(downloads).toHaveLength(beforeCancellation);
  expect(unexpected).toEqual([]);
  if(browserName!=='chromium'||info.project.name!=='desktop-reference')expect(downloads).toEqual([district.suggestedFilename()]);
 });

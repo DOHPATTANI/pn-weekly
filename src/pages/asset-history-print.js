@@ -63,27 +63,38 @@ function maintenanceWarranty(contract,workCode){
 }
 const scopeHint='แสดงเฉพาะรายการที่ผูกกับรหัสตอนควบคุมในทะเบียน ไม่รวมรายการเดิมที่ยังไม่ผูก; ไม่แสดงยอดรวมสัญญาที่แยกเฉพาะตอนนี้ไม่ได้';
 const sheetKey=section=>[section.routeNumber,section.controlSection].join(' ');
+// Match zero-padding variants only to locate RPC batches; rows still use official section IDs.
+const lookupPart=value=>String(value??'').normalize('NFKC').trim().replace(/^0+(?=\d+$)/,'');
+const lookupKey=section=>JSON.stringify([lookupPart(section.routeNumber),lookupPart(section.controlSection)]);
 export async function createMaintenanceWorkbookSheets({sections,read,project,build,active,selected,query='',side='all',sideOf}){
  const ordered=sections.map(section=>({...section}));
- if(!ordered.length||ordered.some(s=>!s.id||!/^\d+ \d+$/.test(sheetKey(s)))||new Set(ordered.map(sheetKey)).size!==ordered.length||new Set(ordered.map(s=>s.id)).size!==ordered.length)throw Error('ทะเบียนตอนควบคุมไม่ครบหรือมีรหัสซ้ำ จึงยังส่งออกทุกตอนไม่ได้');
+ if(!ordered.length||ordered.some(s=>!s.id||!/^\d+ \d+$/.test(sheetKey(s)))||new Set(ordered.map(lookupKey)).size!==ordered.length||new Set(ordered.map(s=>s.id)).size!==ordered.length)throw Error('ทะเบียนตอนควบคุมไม่ครบหรือมีรหัสซ้ำ จึงยังส่งออกทุกตอนไม่ได้');
  const alive=()=>{if(!active())throw Error('ขอบเขตรายงานเปลี่ยนหรือปิดแล้ว จึงไม่ได้ส่งออก Excel');};
  alive();
  const baseline=await read();
  alive();
  if(baseline?.revision==null||!Array.isArray(baseline.assets)||!Array.isArray(baseline.contractRegistry))throw Error('โหลดขอบเขตประวัติทรัพย์สินไม่ครบ กรุณาลองใหม่');
- const requested=ordered.filter(s=>baseline.assets.some(a=>sheetKey(a)===sheetKey(s)));
+ const officialKeys=new Set(ordered.map(lookupKey));
+ const batches=new Map();
+ for(const source of baseline.assets){
+  if(!source||!officialKeys.has(lookupKey(source)))continue;
+  const tuple=[String(source.routeNumber),String(source.controlSection)];
+  batches.set(JSON.stringify(tuple),tuple);
+ }
+ const requested=[...batches.values()];
  const records=new Map();
  let next=0,failed=false;
  const worker=async()=>{
   while(!failed&&next<requested.length){
    alive();
-   const section=requested[next++],batch=await read(section.routeNumber,section.controlSection);
+   const [route,control]=requested[next++],batch=await read(route,control);
    alive();
-   if(batch?.revision!==baseline.revision||!Array.isArray(batch.contractRegistry)||!batch.asset||sheetKey(batch.asset)!==sheetKey(section))throw Error('ข้อมูลประวัติทรัพย์สินเปลี่ยนหรือโหลดไม่ครบ กรุณาลองส่งออกใหม่');
+   if(batch?.revision!==baseline.revision||!Array.isArray(batch.contractRegistry)||!batch.asset||String(batch.asset.routeNumber)!==route||String(batch.asset.controlSection)!==control)throw Error('ข้อมูลประวัติทรัพย์สินเปลี่ยนหรือโหลดไม่ครบ กรุณาลองส่งออกใหม่');
    for(const r of batch.contractRegistry)records.set(String(r.id),r);
   }
  };
  await Promise.all(Array.from({length:Math.min(requested.length,3)},()=>worker().catch(e=>{failed=true;throw e;})));
+ alive();
  if((await read())?.revision!==baseline.revision)throw Error('ข้อมูลประวัติทรัพย์สินเปลี่ยน กรุณาลองส่งออกใหม่');
  alive();
  const contracts=[...records.values()],queryText=query.toLowerCase();

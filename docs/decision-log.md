@@ -979,3 +979,5 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 
 ### 2026-12-18 · Asset History web list
 - Replace only the displayed maintenance-record table with compact year groups and labeled row facts on desktop/mobile. Keep the virtual road diagram, pavement ledger, current filters, pagination, export selection and centralized command behavior. Use the shared labeled Details action and show grouped summary facts before recorded date editing. Roll back UI by reverting the scoped web layout while keeping the canonical report projection.
+
+- When a confirmed warranty value changes or is cleared, invalidate the history snapshot after the existing save flow succeeds; the current view or next visit reloads the selected history scope. Regressions also verify that the unchanged road diagram and pavement table still render.

@@ -41,14 +41,19 @@ test('district Excel projects each stable ID independently, preserves empty tabs
   {id:'right',year:2570,contract:'Wrong side fixture',segments:[{...target('test-2','0102'),direction:'RT'}]},
   {id:'unknown',year:2570,contract:'Unlinked fixture',segments:[target('','0103')]}
  ];
- const seen=[];
- const read=async(route,code)=>{seen.push([route,code]);return {revision:3,assets:sections.slice(0,2),asset:sections.find(s=>s.controlSection===code),contractRegistry:code==='0102'?contracts:contracts.slice(0,1)};};
+ const seen=[],alias={routeNumber:'42',controlSection:'102'};
+ const assets=[...sections.slice(0,2),alias,alias,{routeNumber:'9999',controlSection:'0102'}];
+ const read=async(route,code)=>{seen.push([route,code]);return {revision:3,assets,asset:code==='102'?alias:sections.find(s=>s.controlSection===code),contractRegistry:code==='102'?contracts:contracts.slice(0,1)};};
  const widths=maintenancePrintWidths();
  const options={sections,read,active:()=>true,side:'left',sideOf:inferSegmentDirectionSide,project:(snapshot,section)=>assetHistoryRows(snapshot,{...section,sectionId:section.id,aliases:[]}),build:(section,rows,original)=>({widths,subtitle:section.controlSection,subtitleLines:[section.controlSection],headerHeight:60,pages:createMaintenanceSections(rows,original,[],widths,measure)})};
  const report=await createMaintenanceWorkbookSheets(options);
  assert.deepEqual(report.map(s=>s.name),['0042 0101','0042 0102','0042 0103']);
  assert.deepEqual(report.map(s=>s.report.pages.flat().map(row=>row.typed[8])),[[null],[null,15],[]]);
  assert.equal(seen.some(([,code])=>code==='0103'),false);
+ assert.equal(seen.filter(([route,code])=>route==='42'&&code==='102').length,1);
+ assert.equal(seen.some(([route])=>route==='9999'),false);
+ assert.equal(report[1].report.pages.flat().filter(row=>row.cells[6]==='Second fixture').length,1);
+ await assert.rejects(createMaintenanceWorkbookSheets({...options,read:async(...args)=>({...await read(...args),...(args[1]==='102'?{asset:sections[1]}:{})})}),/เปลี่ยนหรือโหลดไม่ครบ/);
  const files=maintenanceWorkbook(report,files=>files);
  assert.match(files['xl/workbook.xml'],/name="0042 0101"[^]*name="0042 0102"[^]*name="0042 0103"/);
  assert.doesNotMatch(files['xl/worksheets/sheet1.xml'],/Second fixture/);
