@@ -74,7 +74,7 @@ async function pressPavementControl(page:Page, control:Locator){
  if(page.viewportSize()!.width<800)await control.tap();
  else await control.click();
 }
-async function selectPavementChoice(page:Page,form:Locator,key:string,label:string){
+async function selectPavementChoice(page:Page,form:Locator,key:string,label:string|RegExp){
  await pressPavementControl(page,form.locator('#pn-pav-'+key+'-trigger'));
  await pressPavementControl(page,form.locator('#pn-pav-'+key+'-list').getByRole('option',{name:label,exact:true}));
 }
@@ -89,13 +89,18 @@ for(const mode of ['add','edit'])test('fixed pavement choices '+mode+' retain na
   await page.locator('[data-hw-edit-pavement]').first().click();
  }else await page.locator('[data-hw-add-pavement-entry]').click();
  const form=page.locator('#pn-roadnet-pavement-form'), sectionField=form.locator('[name=sectionId]');
- await expect(sectionField).toBeVisible();
- if(isEdit)await expect(sectionField).toBeDisabled();
- else await sectionField.selectOption(section.id);
+ if(isEdit){
+  await expect(sectionField).toBeVisible();
+  await expect(sectionField).toBeDisabled();
+  await expect(form.locator('#pn-pav-section-trigger')).toHaveCount(0);
+ }else{
+  await expect(sectionField).toBeHidden();
+  await selectPavementChoice(page,form,'section',/0042.*0201/);
+ }
  const median=form.locator('#pn-pav-median_type-trigger'), query=form.locator('#pn-pav-median_type-search');
  const error=form.locator('[data-pav-error]');
  await expect(median).toBeEnabled();
- await expect(form.locator('.pn-smart-choice-trigger')).toHaveCount(3);
+ await expect(form.locator('.pn-smart-choice-trigger')).toHaveCount(isEdit?3:4);
  await expect(form.locator('[name=lanes_left]')).toBeVisible();
  const baseline=isEdit?legacy:'';
  await expect(form.locator('[name=median_type]')).toHaveValue(baseline);
@@ -161,7 +166,7 @@ test('fixed pavement choices explicit blank clears the label, not the zero index
  const {writes}=await visitPavement(page,[existing]);
  await page.locator('[data-hw-add-pavement-entry]').click();
  const form=page.locator('#pn-roadnet-pavement-form');
- await form.locator('[name=sectionId]').selectOption(section.id);
+ await selectPavementChoice(page,form,'section',/0042.*0201/);
  for(const [key,first] of [['median_type','เกาะกลางแบบสี'],['mission','ทางบำรุง'],['road_type','ทางหลัก']]){
   const text=form.locator('[name='+key+']'),native=form.locator('[data-pav-choice='+key+'] select');
   await selectPavementChoice(page,form,key,first);
@@ -287,7 +292,7 @@ test('pavement manual form uses lane defaults and saves once',async({page},info)
  await expect(page.locator('#pn-pavement-detail')).not.toContainText('ปีสำรวจ');
  await page.locator('[data-pav-detail-add]').click();
  const form=page.locator('#pn-roadnet-pavement-form');
- await form.locator('[name="sectionId"]').selectOption(section.id);
+ await selectPavementChoice(page,form,'section',/0042.*0201/);
  await expect(form.locator('[name="lanes_left"]')).toHaveValue('1');
  await expect(form.locator('[name="lanes_right"]')).toHaveValue('1');
  await expect(form.locator('[name="province_name"]')).toHaveValue('ปัตตานี');
@@ -443,7 +448,8 @@ for(const scenario of ['existing','empty','filtered'] as const) {
   await expect(form).toBeVisible();
   await expect(select).toBeEnabled();
   await expect(select).toHaveValue(scenario==='filtered'?section.id:'');
-  if(scenario!=='filtered')await select.selectOption(section.id);
+  await expect(form.locator('#pn-pav-section-selection')).toHaveText(scenario==='filtered'?/0042.*0201/:'เลือกตอนควบคุม');
+  if(scenario!=='filtered')await selectPavementChoice(page,form,'section',/0042.*0201/);
   await expect(form.locator('[name=lanes_left]')).toHaveValue('1');
   await form.locator('[name=km_start_m]').fill('11+000');
   await form.locator('[name=note]').fill('QA Add '+scenario);
@@ -500,7 +506,7 @@ for (const mode of ['add','edit']) for (const side of ['L','R']) test('one-sided
  }
  const form=page.locator('#pn-roadnet-pavement-form');
  if(mode==='add'){
-  await form.locator('[name="sectionId"]').selectOption(section.id);
+  await selectPavementChoice(page,form,'section',/0042.*0201/);
   await form.locator('[name="km_start_m"]').fill('11+000');
  }
  if(mode==='add')await selectPavementChoice(page,form,'road_type','ทางขนาน');
@@ -563,4 +569,159 @@ for(const outcome of ['save','scoped read fails','cancel'] as const)test('sectio
  }else await expect(metric).toContainText('2.000');
  expect(writes).toHaveLength(1);
  expect(pavementReads.slice(previous)).toEqual([section.id]);
+});
+
+async function isolatedSectionOwner(page:Page){
+ const fixture=await visitPavement(page,[]);
+ await page.evaluate(async()=>{
+  const [{createPnPavementDialogs},{mountNativeSmartChoice}]=await Promise.all([
+   import(new URL('/pavement-ledger.js',location.href).href),import(new URL('/contract-controls-page.js',location.href).href)
+  ]);
+  const dialog=document.createElement('dialog');
+  dialog.id='qa-section-owner';document.body.append(dialog);
+  const a={id:'opaque-a',route_id:'r',section_code:'0201',section_name:'ตอนหนึ่ง'};
+  const b={id:'opaque-b',route_id:'r',section_code:'0202',section_name:'ตอนสอง'};
+  const requests:string[]=[],changed:string[]=[],unexpected:string[]=[];
+  const pending:{resolve:(value:unknown)=>void;reject:(err:Error)=>void}[]=[];
+  const state={registryData:{routes:[{id:'r',route_code:'0042'},{id:'retired',is_active:false}],sections:[a,b,{...b,id:'hidden-section',is_active:false},{...b,route_id:'retired',id:'hidden-route'}]},pavementFilters:{sectionId:''}};
+  const {openPnPavementForm}=createPnPavementDialogs({getView:()=> 'highways',getHighwayState:()=>state,
+   modal(_title:string,html:string){
+    dialog.innerHTML=html;dialog.showModal();
+    dialog.querySelector('[name=sectionId]')?.addEventListener('change',event=>changed.push((event.target as HTMLSelectElement).value));
+   },esc:String,$:(selector:string)=>dialog.querySelector(selector),makeLedgerSaveSession:()=>({clear(){}}),
+   renderModalAction(key:string,{hook,type,disabled}:{hook?:string;type?:string;disabled?:boolean}){return '<button '+(hook||'')+' type="'+(type||'button')+'" '+(disabled?'disabled':'')+'>'+key+'</button>';},
+   mountNativeSmartChoice,pavementTablePresentation:{laneLabel:(id:string)=>id},
+   formatControlSectionOption(s:typeof a,route:string){return 'ทล.'+route+' '+s.section_code+' '+s.section_name;},
+   pnPublicCsvRequest(action:string,req:{action:string;sectionId:string;segmentId:string}){
+    if(action!=='review'||req.action!=='form-load'){unexpected.push(action+':'+req.action);throw Error('unexpected write');}
+    requests.push(req.sectionId);
+    return new Promise((resolve,reject)=>pending.push({resolve,reject}));
+   }
+  });
+  Object.assign(window,{qaPavementSection:{
+   requests,changed,unexpected,open:()=>openPnPavementForm(),
+   async settle(i:number,id:string,error=false){
+    if(error)pending[i].reject(Error('mock failed '+id));
+    else {
+     const start=id==='opaque-a'?1000:3000;
+     const fields={km_start_m:start,km_end_m:start+1000,note:id};
+     pending[i].resolve({manualRecord:{segmentId:'',sectionId:id,bounds:fields,fields}});
+    }
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+   }
+  }});
+  await (window as any).qaPavementSection.open();
+ });
+ return fixture;
+}
+
+test('pavement section closed hydration leaves the former modal draft untouched',async({page})=>{
+ await isolatedSectionOwner(page);
+ const dialog=page.locator('#qa-section-owner');
+ const form=dialog.locator('form');
+ await selectPavementChoice(page,form,'section',/0201/);
+ await expect(form.locator('[data-pav-status]')).toHaveText('กำลังโหลดข้อมูลช่วงทาง…');
+ await dialog.locator('[data-pav-close]').click();
+ await expect(dialog).toBeHidden();
+ await page.evaluate(()=> (window as any).qaPavementSection.settle(0,'opaque-a'));
+ expect(await form.locator('[data-pav-content]').evaluate(el=>(el as HTMLElement).hidden)).toBe(true);
+ await page.evaluate(()=>(window as any).qaPavementSection.open());
+ await expect(dialog.locator('[name=sectionId]')).toHaveValue('');
+});
+
+test('pavement section choice keeps scope on search and accepts only the current hydration',async({page})=>{
+ const {writes}=await isolatedSectionOwner(page);
+ const form=page.locator('#qa-section-owner form'),native=form.locator('[name=sectionId]');
+ const trigger=form.locator('#pn-pav-section-trigger'),search=form.locator('#pn-pav-section-search');
+ const list=form.locator('#pn-pav-section-list');
+ const settle=(i:number,id:string,error=false)=>page.evaluate(args=>(window as any).qaPavementSection.settle(...args),[i,id,error]);
+ const activity=()=>page.evaluate(()=>{
+  const {requests,changed,unexpected}=(window as any).qaPavementSection;
+  return {requests,changed,unexpected};
+ });
+ const save=form.locator('[type=submit]');
+ await expect(native).toBeHidden();
+ await expect(trigger).toContainText('เลือกตอนควบคุม');
+ await expect(save).toBeDisabled();
+ await pressPavementControl(page,trigger);
+ await expect(list.getByRole('option')).toHaveCount(3);
+ await pressPavementControl(page,search);
+ await search.fill('0202');
+ await expect(list.getByRole('option')).toHaveCount(1);
+ await expect(list.getByRole('option')).toHaveText(/ตอนสอง/);
+ await pressPavementControl(page,form.getByRole('button',{name:'ล้างคำค้น'}));
+ await expect(search).toHaveValue('');
+ await search.press('Escape');
+ await expect(trigger).toBeFocused();
+ expect(await activity()).toEqual({requests:[],changed:[],unexpected:[]});
+ await selectPavementChoice(page,form,'section',/0201/);
+ await expect(native).toHaveValue('opaque-a');
+ await expect(save).toBeDisabled();
+ await selectPavementChoice(page,form,'section',/0201/);
+ expect(await activity()).toEqual({requests:['opaque-a'],changed:['opaque-a'],unexpected:[]});
+ await selectPavementChoice(page,form,'section',/0202/);
+ await expect(native).toHaveValue('opaque-b');
+ await pressPavementControl(page,trigger);
+ await pressPavementControl(page,search);
+ await search.fill('ตอนสอง');
+ await settle(1,'opaque-b');
+ await expect(search).toHaveValue('ตอนสอง');
+ await expect(trigger).toHaveAttribute('aria-expanded','true');
+ await search.press('Escape');
+ await expect(trigger).toBeFocused();
+ await expect(form.locator('[name=km_start_m]')).toHaveValue('3+000');
+ await expect(save).toBeEnabled();
+ await settle(0,'opaque-a');
+ await expect(form.locator('[name=km_start_m]')).toHaveValue('3+000');
+ await expect(native).toHaveValue('opaque-b');
+ await expect(form.locator('#pn-pav-mission-selection')).toHaveText('ทางบำรุง');
+ await expect(form.locator('#pn-pav-median_type-trigger')).toBeEnabled();
+ await expect(form.locator('#pn-pav-road_type-trigger')).toBeEnabled();
+ await selectPavementChoice(page,form,'section',/0201/);
+ await selectPavementChoice(page,form,'section','เลือกตอนควบคุม');
+ await settle(2,'opaque-a',true);
+ await expect(native).toHaveValue('');
+ await expect(form.locator('[data-pav-content]')).toBeHidden();
+ await expect(form.locator('[data-pav-error]')).toBeEmpty();
+ await expect(save).toBeDisabled();
+ await selectPavementChoice(page,form,'section',/0202/);
+ await settle(3,'opaque-a');
+ await expect(form.locator('[data-pav-error]')).not.toBeEmpty();
+ await expect(save).toBeDisabled();
+ await selectPavementChoice(page,form,'section','เลือกตอนควบคุม');
+ await selectPavementChoice(page,form,'section',/0202/);
+ await settle(4,'opaque-b');
+ await expect(save).toBeEnabled();
+ expect(await activity()).toEqual({requests:['opaque-a','opaque-b','opaque-a','opaque-b','opaque-b'],changed:['opaque-a','opaque-b','opaque-a','','opaque-b','','opaque-b'],unexpected:[]});
+ expect(writes).toEqual([]);
+});
+
+test('pavement section choice locks while explicit Add save uses its canonical scope',async({page})=>{
+ let settle!:()=>void;
+ const held=new Promise<void>(resolve=>{settle=resolve;});
+ try{
+  const {writes,pavementReads,externalAttempts}=await visitPavement(page,[existing],false,false,held);
+  await page.locator('[data-hw-add-pavement-entry]').click();
+  const form=page.locator('#pn-roadnet-pavement-form'),trigger=form.locator('#pn-pav-section-trigger');
+  const baseline=pavementReads.length;
+  await selectPavementChoice(page,form,'section',/0042.*0201/);
+  await expect(form.locator('[name=sectionId]')).toHaveValue(section.id);
+  await expect(form.locator('[name=km_start_m]')).toHaveValue('10+000');
+  await pressPavementControl(page,trigger);
+  await form.locator('#pn-pav-section-search').fill('nomatch');
+  await form.locator('#pn-pav-section-search').press('Escape');
+  expect(pavementReads).toHaveLength(baseline);
+  expect(writes).toEqual([]);
+  await form.locator('[name=km_start_m]').fill('11+000');
+  await form.getByRole('button',{name:'บันทึก',exact:true}).click();
+  await expect.poll(()=>writes.length).toBe(1);
+  await expect(trigger).toBeDisabled();
+  expect(writes[0]).toMatchObject({section_id:section.id,km_start_m:11000,km_end_m:12000});
+  expect(writes[0]).not.toHaveProperty('id');
+  settle();
+  await expect(form).toBeHidden();
+  await expect.poll(()=>pavementReads.slice(baseline)).toEqual([section.id]);
+  expect(writes).toHaveLength(1);
+  expect(externalAttempts.filter(host=>!['fonts.googleapis.com','fonts.gstatic.com'].includes(host))).toEqual([]);
+ }finally{settle();}
 });

@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-19 - Use the existing section identity in pavement Add
+
+- Mount the native-choice adapter only for the Add section input after its existing Browse prefill. Its value remains the canonical registry ID. The form may read the ledger while the user chooses or clears another section; changing the query is not choosing. Synchronize the picker only when its native disabled state changes during a save. Ignore late loads for closed forms or superseded choices. Edit keeps its visible disabled native section; do not rework ledger caching, pavement rules, map or CSV. Revert the scoped picker, lifecycle guard, pins and tests together.
+
 ## 2026-12-19 - Search the three fixed pavement form choices
 
 - In pavement Add and Edit, opt only median type, mission and road type into the existing adaptive native-choice adapter. Keep the existing select-to-named-field event: labels, including incumbent noncatalog values, are saved rather than option indexes. Ignore only these pickers' search input/change events when invalidating an error/review, and mirror the original controls' busy state. Preserve the disabled Edit section, explicit Save, lanes, geography with Other, main/parallel rules, CSV, map and stored data. Do not move pavement-specific payload ownership into the shared picker. Roll back this commit and regenerate its pinned assets, without reversing Browse or changing records.
