@@ -7972,6 +7972,21 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
   border-bottom: 1px solid var(--border) !important;
   color: var(--text-primary) !important;
  }
+ /* Frozen body cells must paint the row surface above horizontally scrolled cells. */
+ @media (min-width: 641px) {
+  html body.highways-shell #app.highways-ui .table-scroll > table:is([data-table-owner="weekly"], [data-table-owner="registry"]) > tbody > tr:nth-child(even) {
+   --pn-pin-row-fill: color-mix(in srgb, var(--bg-surface) 92%, var(--bg-elevated));
+  }
+  html body.highways-shell #app.highways-ui .table-scroll > table:is([data-table-owner="weekly"], [data-table-owner="registry"]) > tbody > tr:hover {
+   --pn-pin-row-fill: color-mix(in srgb, var(--bg-surface) 72%, var(--bg-elevated));
+  }
+  html body.highways-shell #app.highways-ui .table-scroll > table:is([data-table-owner="weekly"], [data-table-owner="registry"]) > tbody > tr:is(.selected, :has([data-row-selector]:checked)) {
+   --pn-pin-row-fill: color-mix(in srgb, var(--primary) 9%, var(--bg-surface));
+  }
+  html body.highways-shell #app.highways-ui .table-scroll > table:is([data-table-owner="weekly"], [data-table-owner="registry"]) > tbody > tr > td:is(.identity-column, .selection-active > tbody > tr > td:first-child:has([data-row-selector])) {
+   background-color: var(--pn-pin-row-fill, var(--bg-surface)) !important;
+  }
+ }
  html body.highways-shell #app.highways-ui[data-screen="catalog"] .catalog-tabs {
   background: transparent !important;
  }

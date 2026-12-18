@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-18 - Paint opaque surfaces behind pinned Weekly and Registry body cells
+
+- The shared cell reset cleared pinned backgrounds, so horizontal scrolling showed text through frozen identity cells and the active selection column. Keep the reset for ordinary cells but apply the themed base, stripe, hover and selected colors to the pinned body cells at 641px and wider. No changes to geometry, headers, mobile cards, other tables or data. Revert the scoped CSS, generated bundles and regression together.
+
 ## 2026-12-18 - Keep highway link notices out of edit-contract rows
 
 - Remove repeated linked badges from the edit table. Only the active segment subform shows a waiting hint after the operator chooses a route without a section. A missing raw section ID does not signal pending status: the #313 normalized projection can already have a link. Preserve all hidden fields, validation, read-only detail and the database contract. Revert the dialog, generated bundle and browser test together to restore the edit presentation.
