@@ -2081,7 +2081,9 @@ function bindHighways(){
    targetObj[key]=e.target.value;
    if(pageKey)highwayState[pageKey]=1;
    if(el.tagName==='SELECT'||(liveText&&!e.isComposing)){
+    const rowPickerId=(id==='#hw-row-section'||id==='#hw-row-side')&&el.closest('label')?.nextElementSibling?.querySelector('.pn-smart-choice-trigger:focus')?.id;
     (0, host.render)();
+    if(rowPickerId)(0,host.$)('#'+rowPickerId)?.focus({preventScroll:true});
     if(liveText){
      const next=(0, host.$)(id);
      next?.focus();
