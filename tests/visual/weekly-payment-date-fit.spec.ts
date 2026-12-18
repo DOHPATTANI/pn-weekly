@@ -129,6 +129,7 @@ for(const fiscalYear of [2569,2567])test(`archived ${fiscalYear} uses one labele
    await submit.click();
    await expect(dialog.locator('.form-error')).toContainText('ยังไม่มีข้อมูลเปลี่ยนแปลง');
    expect(writes).toEqual([]);
+   await page.locator('#operation-feedback').getByRole('button',{name:'ปิดการแจ้งเตือน'}).click();
    await field.click();
    await dialog.locator('.thai-owned-calendar.open').getByLabel('16 ตุลาคม 2569',{exact:true}).click();
    await submit.click();
