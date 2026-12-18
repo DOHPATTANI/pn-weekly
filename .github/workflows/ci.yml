@@ -93,6 +93,8 @@ jobs:
         run: npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors' --project desktop-reference --project mobile-390
       - name: Verify the weekly registry sync command on desktop and mobile
         run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts tests/visual/weekly-management-column.spec.ts tests/visual/weekly-unpaid-review.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify Asset History row actions in WebKit
+        run: PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/asset-history-deferred-module.spec.ts --grep "View appears in Manage" --project desktop-reference --project tablet-768 --project mobile-390
       - name: Verify deferred pages and offline cache
         run: npx --no-install playwright test tests/visual/weekly-deferred-module.spec.ts tests/visual/projects-deferred-module.spec.ts tests/visual/asset-history-deferred-module.spec.ts tests/visual/p301-deferred-module.spec.ts tests/visual/reports-deferred-module.spec.ts
       - name: Run direct contract span and coverage regressions

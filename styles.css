@@ -13561,6 +13561,15 @@ html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--an
  }
 }
 
+/* Asset History uses the central bulk toolbar and row-detail button in its own action cell. */
+@media (min-width: 641px) {
+ #app .asset-history-table :is(th, td).management-column { min-width: 68px !important; width: 68px !important; text-align: center !important; }
+ #app .asset-history-table .management-column .row-actions { justify-content: center; }
+}
+@media (max-width: 640px) {
+ #app .asset-history-table .management-column .row-actions { justify-content: flex-end; }
+}
+
 /* Use the shared management disclosure for action-only operational tables. */
 .pn-standalone-table-controls { display: flex; justify-content: flex-end; }
 table[data-standalone-management]:not(.standalone-management-open) .management-column { display: none !important; }
