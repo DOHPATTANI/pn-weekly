@@ -689,7 +689,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  gap: var(--space-1) var(--space-2);
  max-inline-size: 100%;
 }
-#app.highways-ui[data-screen="weekly"] .pn-weekly-contract-expired {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-contract-expired {
  display: inline-flex !important;
  align-items: center;
  margin: 0;
@@ -700,7 +700,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
 }
 
 /* Open weekly reports: lifecycle badge and date action use semantic theme tokens on all sizes. */
-#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle {
  --pn-lifecycle-ink: var(--status-warning-fg);
  --pn-lifecycle-bg: var(--status-warning-bg);
  display: inline-flex;
@@ -711,15 +711,15 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  background: var(--pn-lifecycle-bg) !important;
  border: 1px solid color-mix(in srgb, var(--pn-lifecycle-ink) 40%, transparent) !important;
 }
-#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-deliver {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle-deliver {
  --pn-lifecycle-ink: var(--status-delivery-fg);
  --pn-lifecycle-bg: var(--status-delivery-bg);
 }
-#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-pay {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle-pay {
  --pn-lifecycle-ink: var(--status-info-fg);
  --pn-lifecycle-bg: var(--status-info-bg);
 }
-#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-paid {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle-paid {
  --pn-lifecycle-ink: var(--status-success-fg);
  --pn-lifecycle-bg: var(--status-success-bg);
 }
@@ -763,4 +763,35 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .operational-doc
   flex-wrap: nowrap;
   min-width: 0;
  }
+}
+
+/* Weekly snapshot dialog. Use the existing theme and action palette in every mode. */
+#modal .pn-week-detail { display:grid; gap:var(--space-3); min-width:0; }
+#modal .pn-week-detail :is(h3,h4,p,dl,dd) { margin:0; }
+#modal .pn-week-detail h4 { color:var(--text-primary); margin-block-end:var(--space-2); }
+#modal .pn-week-detail-hero,
+#modal .pn-week-detail-pair > section,
+#modal .pn-week-detail-note,
+#modal .pn-week-detail-metrics > div {
+ padding:var(--space-3);
+ border:1px solid var(--border);
+ border-radius:var(--radius-md);
+ background:var(--bg-elevated);
+ overflow-wrap:anywhere;
+}
+#modal .pn-week-detail-hero { display:grid; gap:var(--space-2); border-inline-start:4px solid var(--primary); }
+#modal .pn-week-detail-hero div { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
+#modal .pn-week-detail-hero p,
+#modal .pn-week-detail dt { color:var(--text-secondary); font-size:var(--text-sm); }
+#modal .pn-week-detail-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-2); }
+#modal .pn-week-detail-metrics dd { font-size:var(--text-lg); font-weight:700; }
+#modal .pn-week-detail-metrics > :last-child { border-color:var(--primary); }
+#modal .pn-week-detail-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); }
+#modal .pn-week-detail-pair dl { display:grid; gap:var(--space-2); }
+#modal .pn-week-detail-pair dl > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-2); }
+#modal .pn-week-detail-note p { white-space:pre-wrap; }
+#modal .pn-week-detail-actions { flex-wrap:wrap; }
+@media (max-width:550px) {
+ #modal .pn-week-detail-pair { grid-template-columns:minmax(0,1fr); }
+ #modal .pn-week-detail-metrics > div { padding:var(--space-2); }
 }

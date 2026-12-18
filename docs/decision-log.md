@@ -946,3 +946,7 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Cause: the import trigger stores the effective control section in the relational projection; the workspace read model returns the parent segment JSON. This affected both provincial and department funding even when a foreign key already existed.
 - Decision: display the one eligible match in the current, active authoritative registry without writing hidden IDs. Retain explicit selections, skip ambiguous or incomplete evidence, and do not add direct ACL bypass, a new read endpoint, or a historical write/backfill.
 - Rollback: revert the editor fallback and its generated assets together; the existing import trigger and saved records are unaffected.
+
+## 2026-12-18 — Weekly row detail snapshot
+- แสดงเลขสัญญาและสถานะงานจากรายงานที่เลือกเพียงชุดเดียว ไม่แสดงป้ายยืนยัน และเรียงความก้าวหน้า → ผู้เกี่ยวข้อง → ส่งมอบ/ตรวจรับ/เบิกจ่าย → หมายเหตุ
+- ใช้ปุ่มและสีร่วมกับระบบเดิม ส่วนสิทธิ์และการยืนยันการเขียนยังใช้ตัวจัดการเดิม ไม่แก้สัญญาหรือรายงานจากการเปิดรายละเอียด หากย้อนให้ revert เฉพาะส่วนแสดงผลและ build ใหม่ ไม่ต้องแก้ฐานข้อมูล

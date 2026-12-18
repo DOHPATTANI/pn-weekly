@@ -159,3 +159,74 @@ for(const fiscalYear of [2569,2567])test(`archived ${fiscalYear} uses one labele
  }
  expect(writes).toEqual([]);
 });
+
+for(const locked of [false,true])test(`weekly detail snapshot uses shared controls (${locked?'archive':'draft'})`,async({page})=>{
+ const active={...report,locked,entries:{...report.entries,pay:{...entry,plan:85,weekly:0},repair:{...entry,payment:'เบิกจ่ายแล้ว',paymentDate:'2026-10-15'}}};
+ const scope=applyWorkCodeCatalog(normalizeState({version:1,revision:8,years:[year],projects,reports:[active],settings:{},
+  loadedScope:{reportId:active.id,funding:'DOH',year,previousEntries:{}}}));
+ const writes=await boot(page,scope,active);
+ await page.locator('.weekly-table-panel [data-selection-mode]').click();
+ const row=page.locator('.weekly-table tr[data-id=pay]'),opener=row.locator('[data-row-details]');
+ await opener.click();
+ const modal=page.locator('#modal[open]'),detail=modal.locator('.pn-week-detail');
+ await expect(detail.locator('h3')).toHaveText('QA-pay/2569');
+ await expect(detail.locator('.pn-week-detail-hero .pill')).toHaveText('รอเบิกจ่าย');
+ await expect(detail.getByText('ยืนยันแล้ว',{exact:true})).toHaveCount(0);
+ await expect(detail.locator('h4')).toHaveText(['ความก้าวหน้า','ผู้เกี่ยวข้อง','ส่งมอบ ตรวจรับ และเบิกจ่าย','หมายเหตุ']);
+ await expect(detail.locator('.pn-week-detail-metrics dd')).toHaveText(['85%','0%','100%']);
+ await expect(detail.getByText('Synthetic fixture',{exact:true})).toHaveCount(1);
+ await expect(detail.locator('[data-row-detail-edit]')).toHaveAttribute('data-pn-icon-action','edit');
+ await expect(detail.locator('[data-row-detail-delete]')).toBeDisabled();
+ await expect(detail.locator('[data-row-detail-dates]')).toHaveAttribute('data-pn-icon-action','date');
+ await page.keyboard.press('Escape');
+ await expect(modal).toBeHidden();
+ await expect(opener).toBeFocused();
+ await opener.click();
+ await modal.locator('[data-row-detail-dates]').click();
+ await expect(modal.locator('input[name=paymentDate]')).toBeVisible();
+ await modal.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+ await expect(modal).toBeHidden();
+ await opener.click();
+ await modal.locator('[data-row-detail-edit]').click();
+ await expect(modal.locator('form')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(modal.locator('form')).toBeVisible();
+ await modal.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+ await page.locator('.weekly-table tr[data-id=repair] [data-row-details]').click();
+ await expect(modal.locator('.pn-week-detail-hero .pn-weekly-lifecycle')).toHaveText('เบิกจ่ายแล้ว');
+ await expect(modal.getByText('ยืนยันแล้ว',{exact:true})).toHaveCount(0);
+ await modal.locator('[data-row-detail-close]').click();
+ expect(writes).toEqual([]);
+});
+
+test('weekly detail follows shared light, dark and system theme colors',async({page})=>{
+ const writes=await boot(page);
+ for(const theme of ['emerald','ocean','slate']){
+  for(const [mode,preference] of [['light','dark'],['dark','light'],['system','light'],['system','dark']] as const){
+   await page.emulateMedia({colorScheme:preference});
+   await page.evaluate(value=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify(value)),{theme,mode,motion:false});
+   await page.reload();
+   await page.locator('.weekly-table-panel [data-selection-mode]').click();
+   await page.locator('.weekly-table tr[data-id=pay] [data-row-details]').click();
+   await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode==='system'?preference:mode);
+   const detail=page.locator('.pn-week-detail');
+   expect(await detail.evaluate(el=>{
+    const check=(selector:string,property:string,token:string)=>{
+     const element=el.querySelector<HTMLElement>(selector)!;
+     const control=document.createElement('span');
+     control.style.setProperty(property,`var(${token})`);
+     element.append(control);
+     const equal=getComputedStyle(element).getPropertyValue(property)===getComputedStyle(control).getPropertyValue(property);
+     control.remove();
+     return equal;
+    };
+    return [check('.pn-week-detail-hero','background-color','--bg-elevated'),
+      check('.pn-weekly-lifecycle-pay','color','--status-info-fg'),
+      check('[data-row-detail-dates] svg','color','--pn-icon-edit-fg'),
+      el.scrollWidth-el.clientWidth<=1];
+   }),`${theme}/${mode}/${preference}`).toEqual([true,true,true,true]);
+   await page.keyboard.press('Escape');
+  }
+ }
+ expect(writes).toEqual([]);
+});

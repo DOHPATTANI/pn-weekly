@@ -540,7 +540,7 @@ function rowDetailDialog(table,row,opener=document.activeElement){
  ].filter(([,button])=>button):[];
  const assetDetailCommands=assetActions.length?'<section class="record-section"><h3>เอกสารและรหัสงาน พ.3-01</h3><div class="actions">'+assetActions.map(([key,button])=>'<button type="button" class="btn pn-management-action" data-asset-detail-action="'+key+'" '+(button.disabled?'disabled':'')+'>'+miniIcon({preview:'eye',export:'export',rule:'open'}[key])+'<span>'+esc(key==='rule'?'ดูข้อมูลรหัสงาน':button.textContent.trim())+'</span></button>').join('')+'</div></section>':'';
 
- const facts=rowReadFacts(table,row),title=table.caption?.textContent.trim()||table.closest('section')?.querySelector('h2,h3')?.textContent.trim()||names[view]||'รายการ',buttons=[...row.querySelectorAll('button:not([data-row-details])')];
+ const facts=owner==='weekly'?[]:rowReadFacts(table,row),title=table.caption?.textContent.trim()||table.closest('section')?.querySelector('h2,h3')?.textContent.trim()||names[view]||'รายการ',buttons=[...row.querySelectorAll('button:not([data-row-details])')];
  let edit=buttons.find(b=>b.matches('[data-catalog-edit],[data-registry-edit],[data-road-edit],[data-edit-road-master],[data-edit-segment],[data-edit-person],[data-open-route-editor],[data-p301-edit],[data-edit]')),
  remove=buttons.find(b=>b.matches('[data-catalog-delete],[data-registry-delete],[data-road-delete],[data-delete-road-master],[data-remove-segment],[data-remove-person],[data-request-route-delete],[data-hw-remove-row],[data-hw-toggle-active$=":false"]')),
  open=buttons.find(b=>b.matches('[data-open-report],[data-history-contract]')),extra='',editAction=edit?()=>edit.click():null,deleteAction=remove?()=>remove.click():null,editReason='รายการอ้างอิงนี้แก้ไขผ่านข้อมูลต้นทาง',deleteReason='รายการอ้างอิงและประวัติไม่สามารถลบจากหน้ารายละเอียดนี้';
@@ -552,8 +552,9 @@ function rowDetailDialog(table,row,opener=document.activeElement){
   else {editAction=()=>registryRowAction(reg,owner==='p301'?'p301':'edit').catch(e=>toast(e.message,true));deleteAction=()=>registryRowAction(reg,'delete').catch(e=>toast(e.message,true));}
  }
  if(owner==='weekly'){
-  const r=report(),project=projectAt(state,r,id),entry=r.entries?.[id];editAction=()=>amendDialog(id);deleteAction=null;deleteReason='สัญญาเชื่อมจากทะเบียนอัตโนมัติ หากต้องการนำออกให้ลบที่ทะเบียนสัญญา ประวัติรายงานเดิมยังคงอยู่';
-  extra='<section class="record-section"><h3>ข้อมูลของสัปดาห์ที่เลือก</h3>'+rowFactsHTML([['รายงาน',weekLabel(r)],['ช่วงวันที่',archiveDateRange(r.start,r.end)],['เลขสัญญา',project?.contract],['ชื่องาน',project?.title],['ผู้รับจ้าง',project?.contractor],['ผู้ควบคุมงาน',project?.supervisor],['แผนสะสม (%)',entry?.plan],['ผลงานรายสัปดาห์ (%)',entry?.weekly],['ผลงานสะสม (%)',entry?.actual],['วันส่งมอบงาน',entry?.deliveryDate?fmt(entry.deliveryDate):'ยังไม่ระบุ'],['วันตรวจรับงาน',entry?.acceptanceDate?fmt(entry.acceptanceDate):'ยังไม่ระบุ'],['วันที่เบิกจ่าย',entry?.paymentDate?fmt(entry.paymentDate):'ยังไม่ระบุ'],['การยืนยัน',entry?.confirmed?'ยืนยันแล้ว':'ยังไม่ยืนยัน'],['หมายเหตุ',entry?.note]])+'</section>';
+  const r=report(),project=projectAt(state,r,id),entry=r.entries?.[id];
+  editAction=()=>amendDialog(id);deleteAction=null;deleteReason='สัญญาเชื่อมจากทะเบียนอัตโนมัติ หากต้องการนำออกให้ลบที่ทะเบียนสัญญา ประวัติรายงานเดิมยังคงอยู่';
+  extra=weeklyPageRenderers.detail({project,entry,week:weekLabel(r),range:archiveDateRange(r.start,r.end),expired:project&&entry&&weeklyExpired(project,entry,r.reference||r.end),fmt});
  }
  if(owner==='catalog'){
   const tab=$('[data-catalog-tab].active')?.dataset.catalogTab,item=tab==='roadSections'?selectSyncedRoadCatalogRows(highwayState.registryData).find(x=>String(x.id)===id):state[tab]?.find?.(x=>String(x.id)===id);
@@ -564,46 +565,33 @@ function rowDetailDialog(table,row,opener=document.activeElement){
  if(!editAction){const button=buttons.find(b=>/แก้ไข|ผูกบัญชี/.test(b.textContent+' '+(b.getAttribute('aria-label')||'')));if(button){editAction=()=>button.click();if(/ผูกบัญชี/.test(button.textContent))extra+='<p class="hint">ปุ่มแก้ไขใช้ปรับความสัมพันธ์บัญชีงบประมาณ ไม่เปลี่ยนรหัสและชื่องานต้นทาง</p>';}}
  // Detach rather than serialize the parent: unsaved values, handlers and child editor state survive.
  if(parent)for(const node of parent.nodes)node.remove();
- /** @returns {string} Weekly action markup using the existing action handlers and permissions below. */
- const archiveIcons=owner==='weekly'&&report().locked;
- const weeklyActionBar=()=>{
-  const reportIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 3v4m6-4v4M8 11h8m-8 4h5"/></svg>';
-  /**
-   * @param {string} key Existing handler suffix.
-   * @param {string} label Visible and accessible action name.
-   * @param {string} d Trusted inline icon markup.
-   * @param {string} [tone] Design variant.
-   * @param {boolean} [enabled] Whether the existing action is allowed.
-   * @returns {string}
-   */
-  const btn=(key,label,d,tone='',enabled=true)=>`<button type="button" class="btn ${archiveIcons?'pn-icon-action':'pn-dialog-action'} ${tone}" ${archiveIcons?'data-pn-icon-action="'+key+'"':''} data-row-detail-${key} aria-label="${label}" title="${label}" ${enabled?'':'disabled aria-describedby="row-detail-limits"'}>${d||(archiveIcons?miniIcon('close'):'')}${archiveIcons?'':'<span>'+label+'</span>'}</button>`;
-  return `<div class="dialog-actions record-actions pn-weekly-detail-actions" role="group" aria-label="คำสั่งรายละเอียดรายสัปดาห์">${btn('close','ปิดหน้าต่าง','','pn-weekly-close-text')}<div class="pn-dialog-main-actions">${open?btn('open','เปิดรายงาน',reportIcon):''}${btn('delete','ลบ',miniIcon('delete'),'danger',!!deleteAction)}${btn('edit','แก้ไข',miniIcon('edit'),'primary',!!editAction)}</div></div>`;
- };
- modal('รายละเอียด · '+title,`<article class="row-detail"${owner==='archive'?' data-archive-row-detail':''}><header class="record-overview"><h3 class="record-title">${esc(facts[0]?.[1]||'รายละเอียดรายการ')}</h3></header><section class="record-section">${rowFactsHTML(facts)}</section>${extra}${assetDetailCommands}${contractDates?'<section class="record-section"><button type="button" class="btn" data-row-detail-dates>'+esc(contractDates.getAttribute('aria-label')||'บันทึกวันที่ส่งมอบ ตรวจรับ และเบิกจ่าย')+'</button></section>':''}<p class="hint" id="row-detail-limits">${!editAction?esc(editReason)+' · ':''}${!deleteAction?esc(deleteReason):''}</p>${owner==='weekly'?weeklyActionBar():`<div class="dialog-actions record-actions">${addHighwayRow?'<button type="button" class="btn" data-hw-popup-add>เพิ่มรายการ</button>':highwayLedger?'<button type="button" class="btn" disabled aria-describedby="row-detail-limits">เพิ่มรายการ</button>':''}<button type="button" class="btn danger" ${'data-row-detail-delete'} ${deleteAction?'':'disabled aria-describedby="row-detail-limits"'}>${['highways-routes','highways-sections','highways-search'].includes(owner)?'ปิดใช้งาน':'ลบ'}</button><button type="button" class="btn" data-row-detail-close>ปิด</button>${open?'<button type="button" class="btn" data-row-detail-open>เปิดรายงาน</button>':''}<button type="button" class="btn primary" ${'data-row-detail-edit'} ${editAction?'':'disabled aria-describedby="row-detail-limits"'}>แก้ไข</button></div>`}</article>`);
- dialog.style.width='1040px';$('#modal .row-detail').querySelectorAll('[data-toggle-detail-tools],[data-manage-people],[data-detail-tools]').forEach(el=>el.remove());
- const back=()=>{if(parent){$('#modal-content').replaceChildren(...parent.nodes);dialog.style.width=parent.width;const body=$('#modal .dialog-body');if(body)body.scrollTop=parent.scroll;parent.focus?.focus({preventScroll:true});}else if(owner==='catalog')closeReadDialog(dialog,opener);else dialog.close();};
+ const weeklyDetail=owner==='weekly';
+ const weeklyAction=(kind,hook,label)=>renderIconAction(kind,'data-row-detail-'+hook,undefined,{label,text:label});
+ const datesLabel=contractDates?.getAttribute('aria-label')||'บันทึกวันที่';
+ const weeklyMarkup=()=>`<article class="row-detail pn-week-detail">${extra}<p class="hint" id="row-detail-limits">${esc(deleteReason)}</p><div class="dialog-actions record-actions pn-week-detail-actions" role="group" aria-label="คำสั่งรายละเอียดรายสัปดาห์">${weeklyAction('close','close','ปิดหน้าต่าง')}${open?weeklyAction('open','open','เปิดรายงาน'):''}${contractDates?weeklyAction('date','dates',datesLabel):''}${weeklyAction('delete','delete','ลบ')}${weeklyAction('edit','edit','แก้ไข')}</div></article>`;
+ modal(weeklyDetail?'รายละเอียดอัปเดตรายสัปดาห์':'รายละเอียด · '+title,weeklyDetail?weeklyMarkup():`<article class="row-detail"${owner==='archive'?' data-archive-row-detail':''}><header class="record-overview"><h3 class="record-title">${esc(facts[0]?.[1]||'รายละเอียดรายการ')}</h3></header><section class="record-section">${rowFactsHTML(facts)}</section>${extra}${assetDetailCommands}<p class="hint" id="row-detail-limits">${!editAction?esc(editReason)+' · ':''}${!deleteAction?esc(deleteReason):''}</p><div class="dialog-actions record-actions">${addHighwayRow?'<button type="button" class="btn" data-hw-popup-add>เพิ่มรายการ</button>':highwayLedger?'<button type="button" class="btn" disabled aria-describedby="row-detail-limits">เพิ่มรายการ</button>':''}<button type="button" class="btn danger" ${'data-row-detail-delete'} ${deleteAction?'':'disabled aria-describedby="row-detail-limits"'}>${['highways-routes','highways-sections','highways-search'].includes(owner)?'ปิดใช้งาน':'ลบ'}</button><button type="button" class="btn" data-row-detail-close>ปิด</button>${open?'<button type="button" class="btn" data-row-detail-open>เปิดรายงาน</button>':''}<button type="button" class="btn primary" ${'data-row-detail-edit'} ${editAction?'':'disabled aria-describedby="row-detail-limits"'}>แก้ไข</button></div></article>`);
+ dialog.style.width=weeklyDetail?'760px':'1040px';$('#modal .row-detail').querySelectorAll('[data-toggle-detail-tools],[data-manage-people],[data-detail-tools]').forEach(el=>el.remove());
+ const back=()=>{if(weeklyDetail&&dialog.querySelector('button[aria-busy="true"],dialog[open]'))return false;if(parent){$('#modal-content').replaceChildren(...parent.nodes);dialog.style.width=parent.width;const body=$('#modal .dialog-body');if(body)body.scrollTop=parent.scroll;parent.focus?.focus({preventScroll:true});}else if(weeklyDetail||owner==='catalog')closeReadDialog(dialog,opener);else dialog.close();};
  const topClose=$('#modal [data-close]');
  if(owner==='catalog')topClose.dataset.escapeRead='';
- if(owner==='weekly'){
-  if(archiveIcons){topClose.innerHTML=miniIcon('close');topClose.classList.add('btn','pn-icon-action');topClose.dataset.pnIconAction='close';}
-  else{topClose.textContent='ปิดหน้าต่าง';topClose.classList.add('pn-weekly-head-close');}
-  topClose.setAttribute('aria-label','ปิดหน้าต่าง');
- }
+ if(weeklyDetail){topClose.innerHTML=miniIcon('close');topClose.classList.add('btn','pn-icon-action');topClose.dataset.pnIconAction='close';topClose.dataset.escapeRead='';topClose.setAttribute('aria-label','ปิดหน้าต่าง');}
+
  $('[data-row-detail-close]').onclick=back;topClose.onclick=back;
  const editBtn=$('[data-row-detail-edit]'),deleteBtn=$('[data-row-detail-delete]'),addBtn=$('[data-hw-popup-add]');
- if(editBtn)editBtn.onclick=()=>{back();editAction?.();};
- if(deleteBtn)deleteBtn.onclick=()=>{back();deleteAction?.();};
+ if(editBtn)editBtn.onclick=()=>{if(back()!==false)editAction?.();};
+ if(deleteBtn)deleteBtn.onclick=()=>{if(back()!==false)deleteAction?.();};
+ if(weeklyDetail&&deleteBtn&&!deleteAction){deleteBtn.disabled=true;deleteBtn.setAttribute('aria-describedby','row-detail-limits');}
  if(owner==='weekly'&&report().locked&&deleteBtn?.disabled){
   void bindArchiveRowDelete(dialog,row,deleteBtn,report().id,id,state.revision);
  }
  if(addBtn)addBtn.onclick=()=>{back();addHighwayRow?.();};
- const detailsDates=$('[data-row-detail-dates]');if(detailsDates)detailsDates.onclick=()=>{back();contractDates?.click();};
+ const detailsDates=$('[data-row-detail-dates]');if(detailsDates)detailsDates.onclick=()=>{if(back()!==false)contractDates?.click();};
  for(const [key,button] of assetActions){
   const action=$(`[data-asset-detail-action="${key}"]`);
   if(action&&!button.disabled)action.onclick=()=>{back();button.click();};
  }
 
- if(open)$('[data-row-detail-open]').onclick=()=>{back();open.click();};
+ if(open)$('[data-row-detail-open]').onclick=()=>{if(back()!==false)open.click();};
 }
 async function registryRowAction(record,action){if(record.funding!==funding||record.year!==year||!findRegistryRecord(record.id)){funding=record.funding;year=record.year;await ensureScope();view='projects';render();}if(action==='delete')registryDelete(record.id);else if(action==='p301')p301EditDialog(record.id);else registryEditDialog(record.id);}
 function mountRowDetails(root=document){
