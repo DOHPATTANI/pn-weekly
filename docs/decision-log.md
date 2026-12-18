@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-18 - Hide the obsolete close-all update notice
+
+- Hide only the notice for an older controlling worker that cannot refresh one tab independently. Keep the ordinary refresh notice and the fallback message when a new release is incomplete. Do not change worker registration, update, cache, or data handling. Revert the notice condition, generated bundles and regression together.
+
 ## 2026-12-18 - Separate explicit paid browsing from the weekly update queue
 
 - Use the same status selection for Weekly cards and filters. An explicit paid status displays verified paid rows rather than pruning them from the table, while the default update queue still omits them. Preserve search and other facets; clear the incompatible unconfirmed flag when selecting paid. The paid verification, confirmation and save rules stay unchanged. Revert the renderer, status binding, generated bundles and regression together.
