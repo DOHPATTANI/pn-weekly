@@ -869,3 +869,9 @@ The ROW ledger joins the same section ID and its owning route ID as pavement. Re
 ### Contract file import: strict section matching and boundary proposal
 
 Unreviewed CSV/XLSX link IDs cannot confer operator authority; the import retains only a uniquely identifiable incumbent assignment. A complete source span crossing exactly adjacent, active official sections on one unambiguous route defaults to the displayed split. The existing file-level import action is the sole confirmation; preserving the original unlinked span remains possible. Missing, invalid, or ambiguous evidence never produces a split. The existing database resolver still checks each resulting segment and the existing workspace revision protects contract writes. No persistent review badge or status RPC was added. Roll back by reverting the import-specific frontend and test changes, independently of the #313 schema release.
+
+### 2026-12-18 — Treat month-only final-payment dates as suggestions
+
+- Reuse the existing payment month and exact payment date fields. Day 1 is rendered as a suggestion for review, never written as the actual payment date. An operator can select and save a documented first day in the existing calendar.
+- Reject the alternatives of persisting an estimated exact date or changing official export columns: either could imply a false payment date or change downstream reports. A month-only import ignores incoming payment status and preserves the actual date/status already recorded; no database schema, history rewrite or data backfill.
+- Regression coverage: month-only versus exact date, calendar confirmation, preserved status, CSV/XLSX preview and one final write on desktop/mobile. Roll back by reverting this app/source/test commit; canonical month and exact-date fields remain compatible.

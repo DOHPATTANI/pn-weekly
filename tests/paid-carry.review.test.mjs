@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as Payment from '../app.js';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {isValidISODate, needsArchivePaymentDateRepair, openWeeklyLifecycle, paymentNote, validateDates, validateEntry} from '../src/data-rules.js';
@@ -78,4 +79,46 @@ test('a settled correction synchronizes only fields the user changed',async()=>{
  persist(workspace,active,'p',{paymentDate:'2026-10-08'});
  assert.match(active.entries.p.note,/My new note/);
  assert.deepEqual(calls.at(-1).keys,['note','paymentDate']);
+});
+
+test('month-only last installment keeps a temporary suggestion separate from an exact date',()=>{
+ assert.equal(Payment.paymentDateReviewHint('12/2566'),'วันที่เสนอ 01/12/2566 · รอตรวจสอบวันที่');
+ assert.equal(Payment.paymentDateReviewHint('ธ.ค. 2566'),'วันที่เสนอ 01/12/2566 · รอตรวจสอบวันที่');
+ assert.equal(Payment.paymentDateReviewHint('2023-12','2023-12-01'),'');
+ assert.equal(Payment.paymentDateReviewHint('2023-13'),'');
+ assert.throws(()=>Payment.parseG3Date('12/2566'));
+ assert.equal(Payment.parseG3Date('01/12/2566'),'2023-12-01');
+});
+test('month-only import cannot mark paid or overwrite the established date, while CSV can preserve an explicitly dated first day',()=>{
+ const base={id:'pay-month',contract:'QA/2569',title:'Synthetic contract',year:2569,funding:'DOH',start:'2026-09-01',end:'2026-10-12',duration:42};
+ const state=prior=>Payment.normalizeState({version:1,years:[2569],projects:[],reports:[],settings:{},contractRegistry:prior?[prior]:[]});
+ const imported={...base,paymentMonth:'10/2569',payment:'เบิกจ่ายแล้ว',finalPaymentDate:''};
+ const send=(s,r)=>{
+  const rows=Payment.parseRegistryCSV(Payment.registryCSV([r]));
+  const preview=Payment.previewRegistryImport(s,rows,2569,'DOH');
+  assert.deepEqual(preview[0].errors,[]);
+  return Payment.applyRegistryImport(s,preview,{0:'overwrite'}).state.contractRegistry[0];
+ };
+ const r=send(state(),imported);
+ assert.equal(r.paymentMonth,'2026-10');
+ assert.ok(!r.finalPaymentDate);
+ assert.notEqual(r.payment,'เบิกจ่ายแล้ว');
+ assert.doesNotMatch(Payment.registryCSV([r]),/2026-10-01/);
+ const monthly=Payment.plannetExportRows(state(r),[r])[0];
+ assert.equal(monthly.paymentMonth,'10/2569');
+ assert.ok(!monthly.finalPaymentDate);
+ const exact={...base,finalPaymentDate:'2026-10-01',deliveryDate:'2026-09-28',acceptanceDate:'2026-09-30'};
+ const previously=send(state({...exact,payment:'เบิกจ่ายแล้ว'}),imported);
+ assert.equal(previously.finalPaymentDate,'2026-10-01');
+ assert.equal(previously.payment,'เบิกจ่ายแล้ว');
+ const confirmed=send(state(),{...imported,...exact});
+ assert.equal(confirmed.finalPaymentDate,'2026-10-01');
+ assert.notEqual(confirmed.payment,'เบิกจ่ายแล้ว','CSV does not carry the paid flag');
+ const raw=Payment.previewRegistryImport(state(),[imported],2569,'DOH');
+ assert.equal(raw[0].record.payment,undefined,'month-only rows cannot carry an imported paid flag');
+ raw[0].record.payment='เบิกจ่ายแล้ว';
+ assert.notEqual(Payment.applyRegistryImport(state(),raw,{0:'overwrite'}).state.contractRegistry[0].payment,'เบิกจ่ายแล้ว','write path also rejects synthetic paid flag');
+ const paidState=state({...exact,payment:'เบิกจ่ายแล้ว'});
+ const attemptedDowngrade=Payment.previewRegistryImport(paidState,[{...imported,payment:'รอเบิกจ่าย'}],2569,'DOH');
+ assert.equal(Payment.applyRegistryImport(paidState,attemptedDowngrade,{0:'overwrite'}).state.contractRegistry[0].payment,'เบิกจ่ายแล้ว','month-only data cannot downgrade a paid record');
 });
