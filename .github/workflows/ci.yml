@@ -160,6 +160,7 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git cat-file -e '73c9a47^{commit}' || git fetch --depth=1 origin 73c9a47970a719b96f73b29cbd7026682a6f7219
+          node --test tests/coherent-refresh-cache.test.mjs
           PN_SW_ENGINE=chromium node tests/offline-app-precache.browser.mjs
           PN_SW_ENGINE=webkit node tests/offline-app-precache.browser.mjs
       - name: Upload dist artifact

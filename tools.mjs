@@ -29,6 +29,7 @@ const roadnetUiBindings = [
 function bundleSymbolList(names){
  return names.map((name,i)=>(i%5===0?'\n  ':' ')+name).join(',')+'\n';
 }
+const offlineShellExtras=['THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 async function runtimeJsFiles(){
  const manifest=JSON.parse(await fs.readFile(path.join(root,'src/manifest.json'),'utf8'));
  return Object.keys(manifest).filter(k=>k.endsWith('.js'));
@@ -74,6 +75,7 @@ async function sourceBundles(write=false){await compileTailwind(write);
  const {createHash:offlineCreateHash}=await import('node:crypto');
  const offlineHash=content=>offlineCreateHash('sha256').update(content).digest('hex');
  const shellDigests=Object.fromEntries(Object.entries(parts).filter(([target])=>target!=='app.js').map(([name,content])=>[name,offlineHash(content)]));
+ for(const name of offlineShellExtras)shellDigests[name]=offlineHash(await fs.readFile(path.join(root,name)));
  const shellId=offlineHash(JSON.stringify([offlineHash(parts['app.js']),shellDigests])).slice(0,16);
  parts['app.js']=parts['app.js'].replace('const PN_OFFLINE_ID="__PN_OFFLINE_ID__";',()=> 'const PN_OFFLINE_ID='+JSON.stringify(shellId)+';')
   .replace('/*PN_OFFLINE_DIGESTS*/null',()=>JSON.stringify(shellDigests));
@@ -725,7 +727,8 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  const {createHash}=await import('node:crypto');
  const deployedApp=await fs.readFile(path.join(dist,'app.js'));
  const installedDigests=JSON.parse(deployedApp.toString('utf8').match(/const PN_OFFLINE_DIGESTS=(\{[^\r\n]*\});/)?.[1]||'null');
- const memberNames=(await runtimeJsFiles()).filter(name=>name!=='app.js').concat('styles.css').sort();
+ await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});
+ const memberNames=(await runtimeJsFiles()).filter(name=>name!=='app.js').concat('styles.css',offlineShellExtras).sort();
  if(!installedDigests||JSON.stringify(Object.keys(installedDigests).sort())!==JSON.stringify(memberNames))throw Error('Offline build dependency manifest differs from published runtime files');
  for(const name of memberNames){
   const actual=createHash('sha256').update(await fs.readFile(path.join(dist,name))).digest('hex');
@@ -738,7 +741,7 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  if([...html.matchAll(appRef)].length!==1)throw Error('Expected one versioned app.js entry in dist/index.html');
  if([...html.matchAll(styleRef)].length!==1)throw Error('Expected one versioned styles.css entry in dist/index.html');
  await fs.writeFile(distIndex,html.replace(appRef,()=>`src="app.js?v=${appHash}"`).replace(styleRef,()=>`href="styles.css?v=${stylesheetHash}"`));
- await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});await fs.rm(path.join(dist,'design-preview'),{recursive:true,force:true});console.log('Built dist: app, highway, and report JavaScript modules, PWA manifest/icons, 404 fallback; no real contract data');
+ await fs.rm(path.join(dist,'design-preview'),{recursive:true,force:true});console.log('Built dist: app, highway, and report JavaScript modules, PWA manifest/icons, 404 fallback; no real contract data');
 }else if(mode==='serve'){
  const{default:http}=await import('node:http');const port=Number(process.env.PORT||4173);const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'};
  const allowed=new Set(['/index.html','/404.html','/manifest.webmanifest',...(await runtimeJsFiles()).map(f=>'/'+f),'/styles.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);

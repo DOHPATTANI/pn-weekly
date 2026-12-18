@@ -1,4 +1,4 @@
-// Replaced deterministically by sourceBundles. No data, route, or registration changes.
+import {createReleaseRouter,bindCoherentRefreshNotice,matchesReleaseStylesheet,releasePrintStylesheet} from './offline-release-pins.js';
 const PN_OFFLINE_ID="__PN_OFFLINE_ID__";
 const PN_OFFLINE_DIGESTS=/*PN_OFFLINE_DIGESTS*/null;
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -10,7 +10,7 @@ export function offlineAppURL(html,scope){
 async function startOfflineAppPrecache(worker,storage,request){
  const scope=new URL('./',worker.location.href),indexUrl=new URL('index.html',scope);
  const cacheName='pn-weekly-shell-build-'+PN_OFFLINE_ID;
- const marker=new URL('__pn_weekly_shell_complete__',scope);
+ const marker=new URL('__pn_weekly_shell_complete__',scope),router=createReleaseRouter(worker,storage,request,scope,{cacheName,marker,indexUrl,hash:pnOfflineHash,appURL:offlineAppURL,buildId:PN_OFFLINE_ID,styleDigest:PN_OFFLINE_DIGESTS['styles.css'],nativeMembers:Object.keys(PN_OFFLINE_DIGESTS)});
  const fetchChecked=async(url,expected)=>{
   const read=async cache=>{const r=await request(url,{cache});if(!r.ok)throw Error('Missing offline asset');return r;};
   const check=async r=>await pnOfflineHash(await r.clone().arrayBuffer())===expected;
@@ -22,11 +22,14 @@ async function startOfflineAppPrecache(worker,storage,request){
  };
  async function install(){
   const cache=await storage.open(cacheName);
+  // A worker update can pair an old root with changed unversioned imports.
+  // Its failed install must not replace or delete the active complete cache.
+  if(await cache.match(marker))throw Error('Offline shell already complete for this build');
   try{
    const index=await request(indexUrl,{cache:'reload'});
    if(!index.ok)throw Error('Missing offline index');
-   const appURL=offlineAppURL(await index.clone().text(),scope);
-   const releaseHash=appURL.searchParams.get('v');
+   const indexText=await index.clone().text(),appURL=offlineAppURL(indexText,scope);
+   const releaseHash=appURL.searchParams.get('v');if(releaseHash!=='27.3.5'&&!matchesReleaseStylesheet(indexText,PN_OFFLINE_DIGESTS['styles.css']))throw Error('Mixed offline stylesheet and index');
    let app=await request(appURL);
    const checkApp=async r=>{
     if(!r.ok)return false;
@@ -39,7 +42,6 @@ async function startOfflineAppPrecache(worker,storage,request){
     const url=new URL(name,scope);
     await cache.put(url,await fetchChecked(url,hash));
    }));
-   await cache.addAll(['THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'].map(f=>new URL(f,scope)));
    await cache.put(appURL,app);
    await cache.put(scope,index.clone());await cache.put(indexUrl,index);
    await cache.put(marker,new Response(appURL.href));
@@ -53,16 +55,14 @@ async function startOfflineAppPrecache(worker,storage,request){
  }
  async function fetchScoped(event,url){
   const cache=await storage.open(cacheName);
-  const isApp=url.pathname===new URL('app.js',scope).pathname;
-  const exact=await cache.match(event.request);
-  if(isApp){
-   if(exact)return exact;
-   // No cross-version ignoreSearch fallback for the application bundle.
-   return request(event.request);
-  }
-  const relative=url.pathname.slice(scope.pathname.length);
-  if(Object.hasOwn(PN_OFFLINE_DIGESTS,relative)){
-   return exact||await cache.match(new URL(relative,scope))||request(event.request);
+  const isApp=url.pathname===new URL('app.js',scope).pathname,relative=url.pathname.slice(scope.pathname.length), navigation=event.request.mode==='navigate'&&(!relative.includes('.')||relative==='index.html'||relative==='404.html');
+  const exact=await cache.match(event.request), coherent=await (navigation?router.navigate(event):router.pinnedAsset(event,url,relative)).catch(()=>navigation?null:router.browserFailure());if(coherent)return coherent;
+  if(navigation)return (await cache.match(marker)&&await cache.match(indexUrl))||router.browserFailure();
+  if(isApp||Object.hasOwn(PN_OFFLINE_DIGESTS,relative)){
+   // A verified shell member may be lost to cache eviction. Never substitute
+   // mutable deployed bytes for that member; explicit refresh can recover it.
+   if(!await cache.match(marker))return router.browserFailure();
+   return (isApp?exact:exact||await cache.match(new URL(relative,scope)))||router.browserFailure();
   }
   const fallback=()=>cache.match(indexUrl);
   try{

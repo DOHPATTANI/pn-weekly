@@ -903,3 +903,21 @@ Unreviewed CSV/XLSX link IDs cannot confer operator authority; the import retain
 ## ทะเบียนทางหลวง: ไม่แสดงฟิลด์เดิมหลังปลดจากฐานข้อมูล
 
 นำคอลัมน์และตัวกรองสังกัด/จังหวัด รวมถึงป้ายเจ้าของโครงข่ายเดิมออกจากมุมมองปัจจุบันและตัวอย่างชุดนำเข้า ไม่ให้ค่าคงค้างจากไฟล์เก่ากำหนดผลค้นหา คงรูปแบบอ่านไฟล์เก่า ข้อมูลประวัติ ช่วง กม. ชื่อ/ชื่อเรียกอื่น แนวเส้น และคอลัมน์ที่อยู่ของบัญชีผิวทาง ไม่ต้องรัน migration และย้อนด้วยการคืนแผ่นแสดงผลกับตัวกรองเดิม
+
+## PN Weekly 28.0: refresh a single tab on one verified release
+
+A normal refresh stages the deployed HTML and all manifest assets together, then
+pins the tab to verified bytes. An incomplete rollout keeps the last complete
+release, other tabs retain their own release, and external or workspace data is
+not cached as part of the release. An HTML-only update still stages by document
+fingerprint even if the application assets are identical.
+
+Reject a native worker reinstall over an already-complete cache with the same
+build ID; an old worker entry plus newer module graph must not erase or change
+the active shell after a failed install. Missing known shell members fail closed
+with a refresh message, not with mutable network bytes. Online refresh checks
+member presence and can re-stage the same release in a separate, bounded cache;
+old tabs stay pinned. If every cache slot is still reserved, keep a verified
+release and report that the latest is not ready rather than evict those slots.
+An offline tab uses a complete retained snapshot or shows the retry message. Unrelated requests keep their own network behavior. No database changes. Roll back through the prior
+complete app deployment, keeping ordinary native worker handoff for old tabs.

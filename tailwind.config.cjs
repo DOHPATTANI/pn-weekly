@@ -1,6 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ['./index.html', './src/**/*.js', './src/**/*.css'],
+  // Generated utilities must not feed the next incremental scan.
+  content: ['./index.html', './src/**/*.js', './src/**/*.css', '!./src/tailwind.generated.css'],
   prefix: 'tw-',
   corePlugins: { preflight: false },
   theme: {

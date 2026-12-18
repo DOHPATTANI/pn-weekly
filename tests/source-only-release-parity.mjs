@@ -77,7 +77,7 @@ try{
 
  const app=await readFile(at('dist/app.js'),'utf8');
  const offline=JSON.parse(app.match(/const PN_OFFLINE_DIGESTS=(\{[^\r\n]*\});/)?.[1]??'null');
- const members=generated.filter(name=>name!=='app.js');
+ const members=expected.filter(name=>!['app.js','index.html','404.html'].includes(name));
  assert.deepEqual(Object.keys(offline??{}).sort(),members);
  for(const name of members) assert.equal(offline[name],regenerated[name],'Offline digest mismatch for '+name);
  const html=await readFile(at('dist/index.html'),'utf8');
