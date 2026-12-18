@@ -13561,6 +13561,12 @@ html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--an
  }
 }
 
+/* Only opted-in one-field workflow forms use the compact dialog layout. */
+#modal:has(form[data-compact-entry-form]) { width: 420px; }
+#modal:has(form[data-compact-entry-form]) .dialog-head h2 { min-width: 0; overflow-wrap: anywhere; }
+#modal form[data-compact-entry-form] > .form-grid { grid-template-columns: minmax(0, 1fr); }
+#modal form[data-compact-entry-form] > .dialog-actions { flex-wrap: wrap; }
+
 /* Asset History uses the central bulk toolbar and row-detail button in its own action cell. */
 @media (min-width: 641px) {
  #app .asset-history-table :is(th, td).management-column { min-width: 68px !important; width: 68px !important; text-align: center !important; }

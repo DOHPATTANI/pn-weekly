@@ -91,6 +91,10 @@ jobs:
         run: node --test tests/weekly-unpaid-review-postgres.mjs tests/control-section-retirement-postgres.mjs tests/highway-registry-retirement-repair-postgres.mjs tests/highway-route-metadata-retirement-postgres.mjs
       - name: Verify the approved weekly command layouts and themes
         run: npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors' --project desktop-reference --project mobile-390
+      - name: Verify compact payment and Catalog forms in Chromium and WebKit
+        run: |
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-payment-date-fit.spec.ts tests/visual/catalog-compact-entry.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
+          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/weekly-payment-date-fit.spec.ts tests/visual/catalog-compact-entry.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
       - name: Verify the weekly registry sync command on desktop and mobile
         run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts tests/visual/weekly-management-column.spec.ts tests/visual/weekly-unpaid-review.spec.ts --project desktop-reference --project mobile-390
       - name: Verify Asset History row actions in WebKit
