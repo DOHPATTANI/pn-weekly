@@ -11159,7 +11159,7 @@ html body.highways-shell #mobile-dock-more:focus-visible {
 .pn-smart-choice-input input::placeholder { text-overflow:ellipsis; }
 .pn-smart-choice-input input::-webkit-search-cancel-button { display:none; }
 .pn-smart-choice-input button { position:absolute; inset:0 0 0 auto; inline-size:44px; display:grid; place-items:center; border:0; background:transparent; color:var(--text-secondary); font:inherit; cursor:pointer; }
-.pn-smart-choice-popup { position:fixed; z-index:110; inset:auto; margin:0; padding:0; box-sizing:border-box; overflow:auto; overscroll-behavior:contain; background:var(--bg-elevated); color:var(--text-primary); border:1px solid var(--border); border-radius:var(--radius-md,8px); box-shadow:0 8px 24px #0003; }
+.pn-smart-choice-popup { position:fixed; z-index:110; inset:auto; margin:0; padding:0; box-sizing:border-box; overflow:auto; overscroll-behavior:contain; background:var(--bg-elevated); color:var(--text-primary); border:1px solid var(--border); border-radius:var(--radius-md,8px); box-shadow:var(--shadow-md); }
 .pn-smart-choice-popup [role=option] { display:flex; align-items:center; min-block-size:44px; padding:6px 12px; overflow-wrap:anywhere; cursor:pointer; }
 .pn-smart-choice-popup [role=option]:is(:hover,[data-active],[aria-selected=true]) { background:var(--bg-muted,var(--bg-elevated)); outline:1px solid var(--primary); outline-offset:-2px; }
 .pn-smart-choice-popup [role=status]:not(:empty) { display:block; padding:10px 12px; }
