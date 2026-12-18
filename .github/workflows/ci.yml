@@ -91,10 +91,10 @@ jobs:
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-route-retired-columns.spec.ts --project desktop-reference --project mobile-390
           PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/highway-route-retired-columns.spec.ts --project desktop-reference --project mobile-390
-      - name: Verify ROW browse choices in Chromium and WebKit
+      - name: Verify ROW browse and entry choices in Chromium and WebKit
         run: |
           for engine in chromium webkit; do
-            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/highway-row-filter-choice.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/highway-row-filter-choice.spec.ts tests/visual/highway-row-editor-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
           done
       - name: Verify unpaid-only archive against disposable PostgreSQL
         run: node --test tests/weekly-unpaid-review-postgres.mjs tests/control-section-retirement-postgres.mjs tests/highway-registry-retirement-repair-postgres.mjs tests/highway-route-metadata-retirement-postgres.mjs

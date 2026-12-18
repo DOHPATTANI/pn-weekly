@@ -542,6 +542,7 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
   if(!selected||!route||String(selected.routeId??selected.route_id)!==String(route.id))return '';
   return `ปลายทาง: ทล.${route.routeCode??route.route_code} ตอน ${selected.sectionCode??selected.section_code} · ${selected.sectionName??selected.section_name??''} (${selected.kmStartLabel??(0, host.formatKmPlusFromMetres)(selected.kmStartM??selected.km_start_m)}–${selected.kmEndLabel??(0, host.formatKmPlusFromMetres)(selected.kmEndM??selected.km_end_m)})`;
  };
+ let syncRowSection;
  const filterSections=()=>{
   const next=sections.filter(s=>String(s.routeId??s.route_id)===form.elements.routeId.value);
   const control=form.elements.sectionId;
@@ -551,18 +552,26 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
    control.add(new Option((0, host.formatControlSectionOption)(s,route?.routeCode??route?.route_code),String(s.id)));
   }
   control.disabled=!next.length;
+  syncRowSection?.();
  };
  const toggle=()=>{
   const scope=describeScope();
   form.querySelector('[data-csv-target]').textContent=scope;
   prepare.disabled=!scope||(rowEntry?(!form.elements.kmStart.value.trim()||!form.elements.kmEnd.value.trim()):!form.elements.file.files?.length);
  };
+ // A Smart Choice search edits only the picker query, not the reviewed ROW draft.
+ const isChoiceQuery=target=>rowEntry&&target.matches('.pn-smart-choice-input > input[type=search]');
  form.addEventListener('submit',e=>e.preventDefault());
- form.addEventListener('change',e=>{if(e.target.matches('[data-csv-accept-partial]'))return;clear();if(e.target===form.elements.routeId)filterSections();toggle();});
- if(rowEntry)form.addEventListener('input',e=>{if(e.target.matches('input')&&form.getAttribute('aria-busy')!=='true'){clear();toggle();}});
+ form.addEventListener('change',e=>{if(e.target.matches('[data-csv-accept-partial]')||isChoiceQuery(e.target))return;clear();if(e.target===form.elements.routeId)filterSections();toggle();});
+ if(rowEntry)form.addEventListener('input',e=>{if(e.target.matches('input')&&!isChoiceQuery(e.target)&&form.getAttribute('aria-busy')!=='true'){clear();toggle();}});
  if(preselected)form.elements.routeId.value=String(preselected.routeId??preselected.route_id);
  filterSections();
  if(preselected)form.elements.sectionId.value=String(preselected.id);
+ if(rowEntry){
+  host.mountNativeSmartChoice?.(form.elements.routeId,'hw-row-add-route','ทางหลวง');
+  syncRowSection=host.mountNativeSmartChoice?.(form.elements.sectionId,'hw-row-add-section','ตอนควบคุม');
+  host.mountNativeSmartChoice?.(form.elements.side,'hw-row-add-side','ฝั่งทาง');
+ }
  form.querySelector('[data-close]').onclick=()=>{if(form.getAttribute('aria-busy')!=='true')form.closest('dialog')?.close();};
  const show=state=>{
   if(!state||!form.isConnected)return;
