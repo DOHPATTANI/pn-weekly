@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createReleaseRouter} from '../offline-release-pins.js';
+import {bindCoherentRefreshNotice,createReleaseRouter} from '../offline-release-pins.js';
 import {offlineAppURL} from '../app.js';
 
 function fixture(){
@@ -136,4 +136,17 @@ test('refresh repairs a damaged native or staged cache without redirecting exist
  const before=f.requests.length;
  assert.match(await f.stage(r,'offline-repaired'),/<b>A<\/b>/);
  assert.deepEqual(f.requests.slice(before),[],'reported offline skips the network entirely');
+});
+
+test('obsolete close-all message stays hidden but real refresh and incomplete-release notices remain',async()=>{
+ const answer=data=>({postMessage:(_message,[port])=>port.postMessage(data)});
+ const waiting=answer({ready:true,buildId:'new'}),reg={waiting};
+ const worker={controller:answer(null),addEventListener(){}};
+ const el={hidden:false,textContent:'stale'};
+ const show=bindCoherentRefreshNotice(reg,worker,el,'old');
+ await show();assert.deepEqual(el,{hidden:true,textContent:''});
+ worker.controller=answer({ready:true,buildId:'old'});
+ await show();assert.equal(el.hidden,false);assert.match(el.textContent,/รีเฟรชแท็บนี้/);
+ worker.controller=answer({ready:true,previous:true});
+ await show();assert.equal(el.hidden,false);assert.match(el.textContent,/กำลังใช้รุ่นที่ตรวจสอบแล้ว/);
 });

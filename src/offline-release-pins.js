@@ -209,7 +209,7 @@ export function bindCoherentRefreshNotice(reg,worker,element,pageBuild){
   if(run!==sequence)return;
   capable=!!active;previous=!!active?.previous;waitingBuild=next?.buildId||'';
   const text=previous?'ยังโหลดรุ่นล่าสุดไม่ครบ กำลังใช้รุ่นที่ตรวจสอบแล้ว ลองรีเฟรชเมื่อออนไลน์'
-   :waiting&&control&&waitingBuild!==pageBuild?(capable?'เว็บรุ่นใหม่พร้อมแล้ว รีเฟรชแท็บนี้เพื่อเปิดรุ่นล่าสุด':'เว็บรุ่นใหม่พร้อมแล้ว บันทึกงานก่อน แล้วปิดแท็บและหน้าต่าง PN Weekly ทั้งหมด จากนั้นเปิดใหม่'):'';
+   :waiting&&control&&capable&&waitingBuild!==pageBuild?'เว็บรุ่นใหม่พร้อมแล้ว รีเฟรชแท็บนี้เพื่อเปิดรุ่นล่าสุด':'';
   if(element){element.hidden=!text;element.textContent=text;}
  }
  worker.addEventListener('controllerchange',show);
