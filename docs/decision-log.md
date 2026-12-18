@@ -1015,3 +1015,20 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - ROW Edit is unchanged: fixed disabled section and existing segment ID, no side/legal-reference fields. The generic manual renderer contains a side select, but the real edit path excludes it. Preserve that control boundary.
 - Smart Choice search is transient: both input and change events from its search field preserve the existing preview; committed native choices and actual draft fields still invalidate it.
 - Existing scope reads and confirm guards are unchanged. Shared pavement dialogs and the ROW CSV staging studio are deliberately not migrated here. Roll back the ROW Add-only mounts/sync and regenerate runtime bundles; no schema or data changes.
+
+## 2026-12-18 — ROW CSV studio uses shared choices for its three draft defaults
+
+- Adapt only fallback section, survey year, and fallback side in the ROW CSV studio. Keep the native values, single native change handler, existing parser precedence, and focus handoff on rerender. Dataset kind and pavement/registry controls remain native.
+- A deferred synthetic file repopulated a closed ROW draft on 28.13. Invalidate ROW-started reads after close, clear, kind exit, replacement, staging, or commit; verify identity after I/O. Retain fallback when reopening the same staged/local draft so the picker and preview agree. ROW choices and file input are disabled during stage/commit, with no new network path.
+- Rollback: revert these ROW-only mounts and guards, keep base Browse/Add and shared Clear, then regenerate bundles. No schema, server RPC, preview precedence, or ledger policy changes.
+
+## 2026-12-18 — ROW CSV replacement locks the prior preview's actions
+
+- While a replacement file is reading, keep the previous draft recoverable but visibly pause Stage/Commit, including historical Commit. Handler guards enforce that boundary independently of the disabled markup. A failed read restores ordinary availability without staging or confirming; a successful read replaces the preview and requires explicit stage again.
+- A newer file, close, clear or kind change supersedes previous ROW reads. Only the matching generation can clear the pending state or publish a result. Other import modes retain the existing path.
+
+## 2026-12-18 — Freeze all ROW CSV draft-mutating actions during replacement
+
+- While a ROW read is pending, freeze active Stage/Commit/Discard, history Open/Commit/Discard, mapping input/apply/reset, dataset version, and scope choices. Read-only history refresh and preview filtering plus intentional close/clear/kind/replace remain available.
+- History Open and Discard can otherwise set the busy flag mid-read; Discard also writes. Guard both UI and entrypoints. The matching file generation releases pending state even if another busy path supersedes it; a newer read owns its own pending state.
+- Rollback reverts the ROW CSV candidate and regenerates source bundles; no schema, wire payload, or registry/pavement behavior changed.

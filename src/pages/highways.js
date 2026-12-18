@@ -1109,6 +1109,7 @@ export const createHighwayPage = getBindings => ctx => {
    : { valid: true, errors: [], mapping: baseMapping };
 
   const kind = imp.kind || 'pavement_xml';
+  const rowCsvReading=kind==='row_csv'&&imp.rowCsvReading;
   const isBundle = kind === 'registry_bundle';
   const parsed = imp.parsed || null;
   const normalizedRows = imp.normalizedRows || [];
@@ -1163,7 +1164,7 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
      <div class="actions">
       <button type="button" class="btn hw-btn-sm" data-hw-action="refresh-batches">รีเฟรชชุดนำเข้า</button>
-      <button type="button" class="btn hw-btn-sm" data-hw-action="clear-import" ${hasParsedOrBatch ? '' : 'disabled'}>ล้างแบบฟอร์ม</button>
+      <button type="button" class="btn hw-btn-sm" data-hw-action="clear-import" ${hasParsedOrBatch||rowCsvReading ? '' : 'disabled'}>ล้างแบบฟอร์ม</button>
      </div>
     </div>
 
@@ -1199,7 +1200,7 @@ export const createHighwayPage = getBindings => ctx => {
        </select>
       </label>
       <label class="field">เวอร์ชันชุดข้อมูลอ้างอิง (ไม่บังคับ)
-       <input type="text" id="hw-imp-dataset-ver" placeholder="เช่น 2569-Q1" value="${hwEsc(imp.sourceDatasetVersion || '')}">
+       <input type="text" id="hw-imp-dataset-ver" ${rowCsvReading ? 'disabled' : ''} placeholder="เช่น 2569-Q1" value="${hwEsc(imp.sourceDatasetVersion || '')}">
       </label>
      `}
     </div>
@@ -1234,6 +1235,7 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
     `}
 
+    ${rowCsvReading ? '<div class="notice" role="status">กำลังอ่านไฟล์เขตทางใหม่ กรุณารอก่อนพักหรือยืนยันข้อมูล</div>' : ''}
     ${imp.error ? `<div class="notice" role="alert">${hwEsc(imp.error)}</div>` : ''}
 
     ${isBundle ? '' : `
@@ -1242,8 +1244,8 @@ export const createHighwayPage = getBindings => ctx => {
       <div class="hw-mapping-toolbar">
        <span class="sub">ระบุชื่อคอลัมน์/แท็กต้นทางแบบเจาะจงหากชื่อไม่ตรงกับ Alias เริ่มต้น (เว้นว่างเพื่อใช้ Alias อัตโนมัติ)</span>
        <div class="actions">
-        <button type="button" class="btn hw-btn-sm primary" data-hw-action="apply-mapping">ใช้ Mapping และตรวจไฟล์ใหม่</button>
-        <button type="button" class="btn hw-btn-sm" data-hw-action="reset-mapping">คืนค่าเริ่มต้น</button>
+        <button type="button" class="btn hw-btn-sm primary" data-hw-action="apply-mapping" ${rowCsvReading ? 'disabled' : ''}>ใช้ Mapping และตรวจไฟล์ใหม่</button>
+        <button type="button" class="btn hw-btn-sm" data-hw-action="reset-mapping" ${rowCsvReading ? 'disabled' : ''}>คืนค่าเริ่มต้น</button>
        </div>
       </div>
       <div class="table-scroll">
@@ -1265,7 +1267,7 @@ export const createHighwayPage = getBindings => ctx => {
           return `<tr>
            <td><code>${hwEsc(key)}</code></td>
            <td><span class="pill ${def.required ? 'warn' : ''}">${def.required ? 'บังคับ' : 'ทางเลือก'}</span></td>
-           <td><input type="text" class="hw-map-input" data-hw-map-source="${hwEsc(key)}" placeholder="อัตโนมัติ" value="${hwEsc(overrides[key] || '')}"></td>
+           <td><input type="text" class="hw-map-input" data-hw-map-source="${hwEsc(key)}" ${rowCsvReading ? 'disabled' : ''} placeholder="อัตโนมัติ" value="${hwEsc(overrides[key] || '')}"></td>
            <td>${isAmbig ? '<span class="pill danger">กำกวม</span>' : isMissingReq ? '<span class="pill danger">ไม่พบคอลัมน์</span>' : matchedCol ? `<span class="pill">จับคู่: ${hwEsc(matchedCol)}</span>` : '<span class="sub">–</span>'}</td>
            <td class="sub">${hwEsc((def.aliases || []).slice(0, 6).join(', '))}${(def.aliases || []).length > 6 ? '…' : ''}</td>
           </tr>`;
@@ -1489,9 +1491,9 @@ export const createHighwayPage = getBindings => ctx => {
         : `<span class="sub">${summary?.canStage ? 'พร้อมส่งเข้าพื้นที่พักข้อมูล (Stage) เพื่อตรวจสอบซ้ำและยืนยันนำเข้า' : 'ไม่สามารถ Stage ได้จนกว่าจะแก้ไขข้อผิดพลาดระดับไฟล์'}</span>`}
       </div>
       <div class="actions">
-       <button type="button" class="btn primary" data-hw-action="stage-import" ${(!summary?.canStage || imp.busy || activeBatch?.status === 'staged') ? 'disabled' : ''}>1. พักข้อมูล (Stage)</button>
-       <button type="button" class="btn primary" data-hw-action="commit-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy || imp.blockedRowBatches?.has(activeBatch.id)) ? 'disabled' : ''}>2. ยืนยันนำเข้า (Commit)</button>
-       <button type="button" class="btn danger" data-hw-action="discard-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy) ? 'disabled' : ''}>ยกเลิกชุดนำเข้า (Discard)</button>
+       <button type="button" class="btn primary" data-hw-action="stage-import" ${(!summary?.canStage || imp.busy || rowCsvReading || activeBatch?.status === 'staged') ? 'disabled' : ''}>1. พักข้อมูล (Stage)</button>
+       <button type="button" class="btn primary" data-hw-action="commit-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy || rowCsvReading || imp.blockedRowBatches?.has(activeBatch.id)) ? 'disabled' : ''}>2. ยืนยันนำเข้า (Commit)</button>
+       <button type="button" class="btn danger" data-hw-action="discard-import" ${(!activeBatch || activeBatch.status !== 'staged' || imp.busy || rowCsvReading) ? 'disabled' : ''}>ยกเลิกชุดนำเข้า (Discard)</button>
       </div>
      </div>
     </section>
@@ -1529,8 +1531,8 @@ export const createHighwayPage = getBindings => ctx => {
          <td class="sub">${hwEsc(hwFormatAuditTime(b.created_at))}</td>
          <td>
           <div class="row-actions">
-           <button type="button" class="btn hw-btn-sm" data-hw-open-batch="${hwEsc(b.id)}">เปิดดู</button>
-           ${b.status === 'staged' ? `<button type="button" class="btn hw-btn-sm primary" data-hw-commit-batch="${hwEsc(b.id)}" ${imp.blockedRowBatches?.has(b.id) ? 'disabled' : ''}>Commit</button><button type="button" class="btn hw-btn-sm danger" data-hw-discard-batch="${hwEsc(b.id)}">Discard</button>` : ''}
+           <button type="button" class="btn hw-btn-sm" data-hw-open-batch="${hwEsc(b.id)}" ${rowCsvReading ? 'disabled' : ''}>เปิดดู</button>
+           ${b.status === 'staged' ? `<button type="button" class="btn hw-btn-sm primary" data-hw-commit-batch="${hwEsc(b.id)}" ${rowCsvReading||imp.blockedRowBatches?.has(b.id) ? 'disabled' : ''}>Commit</button><button type="button" class="btn hw-btn-sm danger" data-hw-discard-batch="${hwEsc(b.id)}" ${rowCsvReading ? 'disabled' : ''}>Discard</button>` : ''}
           </div>
          </td>
         </tr>`;
