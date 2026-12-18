@@ -108,5 +108,8 @@
   ],
   "contract-import-review.js": [
     "src/contract-import-review.js"
+  ],
+  "province-g3.js": [
+    "src/province-g3.js"
   ]
 }

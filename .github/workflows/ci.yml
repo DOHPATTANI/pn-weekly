@@ -115,11 +115,11 @@ jobs:
         run: npx --no-install playwright test tests/visual/contract-child-draft.spec.ts tests/visual/contract-child-entry-pagination.spec.ts tests/visual/contract-dossier-personnel-manage.spec.ts --project desktop-reference --project mobile-390
       - name: Verify contract import previews and boundary splits in Chromium and WebKit
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts --project desktop-reference --project mobile-390
-          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts --project desktop-reference --project mobile-390
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts tests/visual/province-g3-import.spec.ts --project desktop-reference --project mobile-390
+          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts tests/visual/province-g3-import.spec.ts --project desktop-reference --project mobile-390
       - name: Verify System-format contract files without changing external formats
         run: |
-          node --test tests/system-registry-exchange.test.mjs
+          node --test tests/system-registry-exchange.test.mjs tests/province-g3-import.test.mjs
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/system-registry-exchange.spec.ts --project desktop-reference --project mobile-390
           PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/system-registry-exchange.spec.ts --project desktop-reference --project mobile-390
       - name: Verify contractor matching in CSV and Excel imports

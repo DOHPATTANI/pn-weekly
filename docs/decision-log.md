@@ -895,3 +895,7 @@ Unreviewed CSV/XLSX link IDs cannot confer operator authority; the import retain
 - Reuse the existing payment month and exact payment date fields. Day 1 is rendered as a suggestion for review, never written as the actual payment date. An operator can select and save a documented first day in the existing calendar.
 - Reject the alternatives of persisting an estimated exact date or changing official export columns: either could imply a false payment date or change downstream reports. A month-only import ignores incoming payment status and preserves the actual date/status already recorded; no database schema, history rewrite or data backfill.
 - Regression coverage: month-only versus exact date, calendar confirmation, preserved status, CSV/XLSX preview and one final write on desktop/mobile. Roll back by reverting this app/source/test commit; canonical month and exact-date fields remain compatible.
+
+## ก-3 งบจังหวัด (เฉพาะเมนูนำเข้าจากแหล่งภายนอก)
+
+เพิ่มตัวอ่านหัวตารางแบบกลุ่มเฉพาะงบจังหวัด ตรวจปีจาก A1 กับปีที่เลือก ใช้ช่องชื่องานในหน้าตัวอย่างโดยไม่เดาจากชื่อถนน และไม่แปลงเดือนเบิกจ่ายเป็นวันที่จริง คง ก-3 กลุ่มอื่น งบฉุกเฉิน ก-4 และรูปแบบระบบเดิม ไม่เพิ่มฐานข้อมูล ย้อนด้วยการคืนชุด parser และ preview นี้
