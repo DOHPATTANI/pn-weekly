@@ -1224,8 +1224,8 @@ button[data-loading="true"]::after, .btn[aria-busy="true"]::after { content: "";
   .p301-scope .period-control { width: 100%; }
 }
 @media (max-width: 650px) {
-  #modal .personnel-edit-table thead { display: none; }
-  #modal .personnel-edit-table, #modal .personnel-edit-table tbody { display: block; }
+  #modal .personnel-edit-table:not([data-contract-child-managed]) thead { display: none; }
+  #modal .personnel-edit-table:not([data-contract-child-managed]), #modal .personnel-edit-table:not([data-contract-child-managed]) tbody { display: block; }
   #modal .personnel-edit-table tr[data-person-row] { display: grid; grid-template-columns: 24px minmax(0, 1fr) 76px; gap: var(--space-3xs) var(--space-2); padding: var(--space-3) var(--space-1); border-bottom: 1px solid var(--border); }
   #modal .personnel-edit-table tr[data-person-row] > th { grid-column: 1; grid-row: 1 / 4; background: transparent; }
   #modal .personnel-edit-table tr[data-person-row] > td { padding: var(--space-3xs) var(--space-0); border: 0; width: auto !important; }

@@ -450,6 +450,26 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
  column-gap: var(--pn-table-shell-gap) !important;
 }
 
+/* Every edit-contract child table has three actions, not the legacy two-action personnel width. */
+@media (min-width: 641px) {
+ #modal table[data-contract-child-managed].standalone-management-open.mobile-records :is(th, td).management-column {
+  display: table-cell !important;
+  --pn-child-manage-width: calc(132px + 2 * var(--space-3xs) + 2 * var(--space-3));
+  position: static;
+  width: var(--pn-child-manage-width) !important;
+  min-width: var(--pn-child-manage-width) !important;
+  max-width: none !important;
+ }
+ #modal table.personnel-edit-table[data-contract-child-managed].standalone-management-open thead th:not(.management-column):not(:first-child) { width: auto; }
+ /* The 7% personnel ordinal track was narrower than its Thai label and sort icon. */
+ #modal table.personnel-edit-table[data-contract-child-managed] thead th:first-child { width: max(7%, 88px); }
+ #modal table[data-contract-child-managed] thead th:first-child > .sort-head { white-space: nowrap; }
+}
+#modal table[data-contract-child-managed] td.management-column .row-actions {
+ gap: var(--space-3xs);
+ min-inline-size: 0;
+}
+
 /* One Add control, two positions: heading on desktop, list footer on phones. */
 #modal [data-contract-child-responsive] {
  display: grid;
@@ -486,14 +506,15 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
   width: 100%;
  }
  #modal [data-contract-child-responsive] > .table-density > label { display: none !important; }
- #modal [data-contract-child-responsive] table.standalone-management-open.mobile-records td.management-column {
+ #modal table[data-contract-child-managed].standalone-management-open.mobile-records td.management-column {
   display: flex !important;
   grid-column: 1 / -1;
   width: 100% !important;
-  min-inline-size: 0;
+  min-width: 0 !important;
+  max-width: none !important;
   justify-content: flex-end !important;
  }
- #modal [data-contract-child-responsive] table td.management-column .row-actions { justify-content: flex-end !important; }
+ #modal table[data-contract-child-managed] td.management-column .row-actions { justify-content: flex-end !important; }
  #modal section:has([data-toggle-detail-tools][aria-expanded="true"]) table.record-routes.mobile-records td.management-column[data-detail-tools]:not([hidden]) {
   display: flex !important;
   grid-column: 1 / -1;
