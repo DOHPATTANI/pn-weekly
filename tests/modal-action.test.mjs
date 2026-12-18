@@ -31,3 +31,11 @@ test('updating modal action label preserves the element, glyph and accessible na
  assert.equal(attrs.get('aria-label'),span.textContent);
  assert.equal(button.textContent,'ไม่แตะ');
 });
+test('modal actions do not lose optional disclosure or native hidden state',()=>{
+ const sort=renderModalAction('sort',{expanded:false,hidden:true,hook:'data-child-sort'});
+ assert.match(sort,/data-modal-action="sort"/);
+ assert.match(sort,/aria-expanded="false"/);
+ assert.match(sort,/ hidden aria-label=/);
+ assert.match(sort,/<svg.*aria-hidden="true"/);
+ assert.doesNotMatch(renderModalAction('sort'),/aria-expanded=| hidden aria-label=/);
+});

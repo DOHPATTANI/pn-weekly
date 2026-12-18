@@ -42,10 +42,10 @@ function contractSegmentField(seg,index,key,label,direct){
 }
 
 function contractChildActions(index){
- return '<td class="management-column"><div class="row-actions">'+['detail','edit','delete'].map(action=>renderIconAction(action,'data-contract-child-'+action,index,{label:{detail:'ดูรายละเอียด',edit:'แก้ไข',delete:'ลบ'}[action]})).join('')+'</div></td>';
+ return '<td class="management-column"><div class="row-actions">'+['detail','edit','delete'].map(action=>renderModalAction(action,{hook:'data-contract-child-'+action,value:index,iconOnly:true,className:'pn-icon-action'}).replace('<button ','<button data-pn-icon-action="'+action+'" ')).join('')+'</div></td>';
 }
 function contractChildTable(key,headings,add,tableClass='',label=''){
- const responsive=key!=='extensions',headingTag=key==='extensions'?'h3':'h4',button='<button type="button" class="btn pn-management-action contract-child-add" data-pn-command-tone="add" data-contract-child-add>'+miniIcon('add')+'<span>'+esc(add)+'</span></button>';
+ const responsive=key!=='extensions',headingTag=key==='extensions'?'h3':'h4',button=renderModalAction('add',{hook:'data-contract-child-add',label:add,className:'pn-management-action contract-child-add'}).replace('<button ','<button data-pn-command-tone="add" ');
  return '<section class="registry-section '+(key==='extensions'?'extension-records':'')+'" data-contract-child-table="'+key+'"'+(responsive?' data-contract-child-responsive':'')+'>'+(label?'<'+headingTag+'>'+esc(label)+'</'+headingTag+'>':'')+(responsive?button:'')+'<div class="table-density">'+(responsive?'':button)+'</div><div class="table-scroll"><table class="'+tableClass+'" data-own-row-details data-contract-child-managed><thead><tr>'+headings.map(h=>'<th scope="col">'+h+'</th>').join('')+'<th scope="col">จัดการ</th></tr></thead><tbody></tbody></table></div><div hidden data-contract-child-values></div></section>';
 }
 function placeContractChildAdd(section,reset=false){
@@ -61,9 +61,9 @@ function personnelEditorHTML(){return '<div class="personnel-editor"><datalist i
 function extensionRowsHTML(){return contractChildTable('extensions',['ครั้งที่','สิ้นสุดเดิม','ประเภท','จำนวนวัน','สิ้นสุดหลังปรับ'],'เพิ่มรายการ','','บันทึกการขยาย / ลดอายุสัญญา');}
 function openContractChild(opener,{title,markup='',setup,save,remove,removeMessage,facts}){
  const parent=$('#modal'),dialog=document.createElement('dialog');dialog.dataset.contractChildPopup='';dialog.className='pn-action-confirmation';
- const closeIcon=renderIconAction('close','data-contract-child-cancel',undefined,{label:'ปิด'});
+ const closeIcon=renderModalAction('close',{hook:'data-contract-child-cancel',iconOnly:true});
  dialog.setAttribute('aria-labelledby','contract-child-title');
- dialog.innerHTML='<div class="dialog-head"><h2 id="contract-child-title">'+esc(title)+'</h2>'+closeIcon+'</div><div class="dialog-body">'+(facts?rowFactsHTML(facts)+'<div class="dialog-actions"><button type="button" class="btn" data-contract-child-cancel>ปิด</button></div>':'<form><div class="form-grid">'+markup+'</div><p class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="btn" data-contract-child-cancel>ยกเลิก</button>'+(remove?'<button type="button" class="btn danger" data-contract-child-remove>ลบ</button>':'')+'<button type="submit" class="btn primary" data-contract-child-save>บันทึก</button></div></form>')+'</div>';
+ dialog.innerHTML='<div class="dialog-head"><h2 id="contract-child-title">'+esc(title)+'</h2>'+closeIcon+'</div><div class="dialog-body">'+(facts?rowFactsHTML(facts)+'<div class="dialog-actions">'+renderModalAction('close',{hook:'data-contract-child-cancel'})+'</div>':'<form><div class="form-grid">'+markup+'</div><p class="form-error" role="alert"></p><div class="dialog-actions">'+renderModalAction('cancel',{hook:'data-contract-child-cancel'})+(remove?renderModalAction('delete',{hook:'data-contract-child-remove'}):'')+renderModalAction('save',{hook:'data-contract-child-save',type:'submit'})+'</div></form>')+'</div>';
  let busy=false;
  const fallback=opener.closest('[data-contract-child-table]')?.querySelector('[data-contract-child-add]');
  const restore=()=>{if(!parent.open)return;(opener.isConnected&&!opener.matches(':disabled')?opener:fallback)?.focus({preventScroll:true});};

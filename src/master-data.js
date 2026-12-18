@@ -2,7 +2,7 @@
 // This module receives UI and persistence callbacks; no separate database state.
 // Shared 24px action glyphs. Soft inset planes add depth without changing the silhouette.
 const ACTION_GLYPHS=Object.freeze({
- previous:'<path d="m15 6-6 6 6 6"/>',
+ previous:'<path d="m15 6-6 6 6 6"/>',sort:'<path d="m8 8 4-4 4 4m-8 8 4 4 4-4"/>',
  warning:'<path d="M10.3 4.8 3.2 18a1.6 1.6 0 0 0 1.4 2.3h14.8a1.6 1.6 0 0 0 1.4-2.3L13.7 4.8a2 2 0 0 0-3.4 0ZM12 9v4m0 3h.01"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 2.5 2.5L16 13"/>',
  next:'<path d="m9 6 6 6-6 6"/>',
@@ -33,15 +33,15 @@ export function renderIconAction(action,attribute,value,options={}){
  const data=value===undefined?attribute:attribute+`="${esc(value)}"`;
  return `<button type="button" class="btn pn-icon-action${extra}"${options.text?' data-pn-icon-label':''} data-pn-icon-action="${action}" ${data} aria-label="${label}" title="${label}">${miniIcon(icon)}${options.text?'<span>'+esc(options.text)+'</span>':''}</button>`;
 }
-const MODAL_ACTIONS=Object.freeze({close:['close','ปิด'],cancel:['close','ยกเลิก'],confirm:['confirm','ยืนยัน','primary'],save:['save','บันทึก','primary'],add:['add','เพิ่ม','primary'],edit:['edit','แก้ไข'],delete:['delete','ลบ','danger'],detail:['eye','ดูรายละเอียด'],preview:['eye','ดูตัวอย่าง'],open:['open','เปิด'],import:['import','นำเข้า'],export:['export','ส่งออก'],print:['print','พิมพ์'],calendar:['calendar','เลือกวันที่'],date:['calendar','เลือกวันที่'],previous:['previous','ก่อนหน้า'],next:['next','ถัดไป'],clear:['close','ล้าง'],tools:['tools','เครื่องมือ'],retry:['retry','ลองอีกครั้ง'],archive:['archive','เก็บรายงาน'],transfer:['transfer','ย้าย'],select:['select','เลือก'],map:['map','ดูบนแผนที่']});
+const MODAL_ACTIONS=Object.freeze({close:['close','ปิด'],cancel:['close','ยกเลิก'],confirm:['confirm','ยืนยัน','primary'],save:['save','บันทึก','primary'],add:['add','เพิ่ม','primary'],edit:['edit','แก้ไข'],delete:['delete','ลบ','danger'],detail:['eye','ดูรายละเอียด'],preview:['eye','ดูตัวอย่าง'],open:['open','เปิด'],import:['import','นำเข้า'],export:['export','ส่งออก'],print:['print','พิมพ์'],calendar:['calendar','เลือกวันที่'],date:['calendar','เลือกวันที่'],previous:['previous','ก่อนหน้า'],next:['next','ถัดไป'],clear:['close','ล้าง'],tools:['tools','เครื่องมือ'],retry:['retry','ลองอีกครั้ง'],archive:['archive','เก็บรายงาน'],transfer:['transfer','ย้าย'],select:['select','เลือก'],map:['map','ดูบนแผนที่'],sort:['sort','เรียงข้อมูล']});
 /** Native modal button with an explicit glyph, semantic variant and stable visible label; the caller owns handlers and form state. */
-export function renderModalAction(kind,{label,type='button',hook,value,variant,disabled=false,iconOnly=false,id,className,form,describedBy}={}){
+export function renderModalAction(kind,{label,type='button',hook,value,variant,disabled=false,iconOnly=false,id,className,form,describedBy,expanded,hidden=false}={}){
  if(!Object.hasOwn(MODAL_ACTIONS,kind)||!['button','submit','reset'].includes(type)||(hook&&!/^data-[a-z][a-z0-9-]*$/.test(hook)))throw Error('Invalid modal action');
  const [icon,defaultLabel,defaultVariant]=MODAL_ACTIONS[kind],text=esc(String(label??'').trim()||defaultLabel),tone=variant??defaultVariant;
  if(tone&&!['neutral','primary','danger'].includes(tone))throw Error('Invalid modal action variant');
  const data=hook?' '+hook+(value===undefined?'':'="'+esc(value)+'"'):'';
- const attrs=Object.entries({id,form,'aria-describedby':describedBy}).filter(([,v])=>v!=null).map(([name,v])=>' '+name+'="'+esc(v)+'"').join('');
- return `<button type="${type}" class="btn pn-modal-action${tone&&tone!=='neutral'?' '+tone:''}${className?' '+esc(className):''}" data-modal-action="${kind}"${iconOnly?' data-modal-icon-only':''}${data}${attrs}${disabled?' disabled':''} aria-label="${text}"${iconOnly?' title="'+text+'"':''}>${miniIcon(icon)}${iconOnly?'':'<span data-action-label>'+text+'</span>'}</button>`;
+ const attrs=Object.entries({id,form,'aria-describedby':describedBy,'aria-expanded':expanded}).filter(([,v])=>v!=null).map(([name,v])=>' '+name+'="'+esc(v)+'"').join('');
+ return `<button type="${type}" class="btn pn-modal-action${tone&&tone!=='neutral'?' '+tone:''}${className?' '+esc(className):''}" data-modal-action="${kind}"${iconOnly?' data-modal-icon-only':''}${data}${attrs}${hidden?' hidden':''}${disabled?' disabled':''} aria-label="${text}"${iconOnly?' title="'+text+'"':''}>${miniIcon(icon)}${iconOnly?'':'<span data-action-label>'+text+'</span>'}</button>`;
 }
 /** Retain shared decorative glyphs and keep the accessible label synchronized while a workflow changes state. */
 export function setModalActionLabel(button,label){const span=button.querySelector('[data-action-label]');if(span)span.textContent=label;else if(!button.hasAttribute('data-modal-icon-only'))button.textContent=label;if(button.hasAttribute('aria-label'))button.setAttribute('aria-label',label);if(button.hasAttribute('title'))button.title=label;}

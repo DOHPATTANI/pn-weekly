@@ -157,6 +157,12 @@ jobs:
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contractor-import-match.spec.ts --project desktop-reference --project mobile-390
           PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contractor-import-match.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify nested contract dialogs and confirmed drafts in WebKit
+        env:
+          PN_FOCUS_ENGINE: webkit
+        run: |
+          npx --no-install playwright test tests/visual/contract-child-draft.spec.ts --project desktop-reference --project mobile-390
+          npx --no-install playwright test tests/visual/contract-child-entry-pagination.spec.ts --grep "details open the exact requested draft span|extension pagination and active sorting survive a confirmed child change" --project desktop-reference --project mobile-390
       - name: Verify contract child action containment in WebKit
         run: PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-child-entry-pagination.spec.ts --grep "fit the right edge|ordinal sort labels" --project desktop-reference --project tablet-768 --project mobile-390
       - name: Run contract table management layout checks
