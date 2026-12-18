@@ -72,7 +72,11 @@ test('details open the exact requested draft span or independently disclosed per
  await dismissDraft();
 
  await detail();await tools();await modal.locator('#detail-add-route').click();
- await expect(popup.locator('[data-reg-route]')).toBeVisible();
+ await expect(popup.locator('#contract-native-route-trigger')).toBeVisible();
+ const canonicalRoute=popup.locator('select[data-reg-route]');
+ await expect(canonicalRoute).toHaveCount(1);
+ await expect(canonicalRoute).toBeHidden();
+ await expect(canonicalRoute).toHaveValue('');
  await expect(popup.locator('[name=seg_2_kmStart]')).toHaveValue('');
  await popup.getByRole('button',{name:'ยกเลิก',exact:true}).click();
  await expect(spans.locator('tr')).toHaveCount(2);

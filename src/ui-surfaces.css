@@ -172,7 +172,7 @@
  #modal #pn-pavement-detail .pn-pav-detail-hero :is(.sub, .pill) { color: var(--pn-ui-hint); }
 }
 
-/* Contract list: native row count, shared column command, then management. */
+/* Contract list: row count, shared column command, then management. */
 @media screen {
  #app.highways-ui[data-screen="projects"] .registry-density {
   --registry-command-row: 1;
@@ -188,7 +188,7 @@
   grid-column: 1 / -1;
   grid-row: 1;
  }
- #app.highways-ui[data-screen="projects"] .registry-density > label:has(select[data-table-size="registry"]) {
+ #app.highways-ui[data-screen="projects"] .registry-density > :is(label:has(select[data-table-size="registry"]), .pn-smart-choice:has(#registry-row-count-trigger)) {
   grid-column: 1 !important;
   grid-row: var(--registry-command-row) !important;
   justify-self: start !important;
@@ -196,6 +196,15 @@
   margin-inline: 0 !important;
   inline-size: max-content !important;
  }
+ #app[data-screen="projects"] :is(#dashboard-tools-panel, .registry-density) label[hidden]:has(> select),
+ #executiveHeader[data-screen="projects"] #institutional-scope label[hidden]:has(> select) { display: none !important; }
+ #app.highways-ui[data-screen="projects"] .registry-density > .pn-smart-choice { display: block; align-self: center; }
+ #app.highways-ui[data-screen="projects"] .registry-density .pn-smart-choice-trigger { min-inline-size: 68px; }
+ :is(#app[data-screen="projects"] .registry-density, #executiveHeader[data-screen="projects"] #institutional-scope) .pn-smart-choice > label {
+  position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+ }
+ #executiveHeader[data-screen="projects"] #institutional-scope .period-control > .pn-smart-choice { flex: none; inline-size: clamp(72px, 17vw, 115px); }
+ #executiveHeader[data-screen="projects"] #institutional-scope .pn-smart-choice-trigger { padding-inline: 8px; font-size: var(--text-xs); }
  #app.highways-ui[data-screen="projects"] .registry-density > #registry-column-settings {
   grid-column: 2 !important;
   grid-row: var(--registry-command-row) !important;

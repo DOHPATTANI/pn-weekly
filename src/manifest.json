@@ -108,7 +108,8 @@
     "src/highway-controller.js"
   ],
   "contract-controls-page.js": [
-    "src/contract-work-code-picker.js"
+    "src/contract-work-code-picker.js",
+    "src/contract-native-choices.js"
   ],
   "contract-import-review.js": [
     "src/contract-import-review.js"

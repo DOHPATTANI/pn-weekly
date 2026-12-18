@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
@@ -115,6 +115,11 @@ jobs:
         run: npx --no-install playwright test tests/visual/archive-detail-escape.spec.ts tests/visual/edit-archive-from-list.spec.ts --project desktop-reference --project mobile-390
       - name: Verify confirmed contract child drafts before a single parent save
         run: npx --no-install playwright test tests/visual/contract-child-draft.spec.ts tests/visual/contract-child-entry-pagination.spec.ts tests/visual/contract-dossier-personnel-manage.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify native Contract editor and child picker owners
+        run: |
+          for engine in chromium webkit; do
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/contract-editor-native-choices.spec.ts tests/visual/contract-direct-section.spec.ts
+          done
       - name: Verify contract editor registry linkage and work-code picker in Chromium and WebKit
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-imported-section-hydration.spec.ts tests/visual/contract-work-code-picker.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
@@ -137,6 +142,8 @@ jobs:
         run: PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-child-entry-pagination.spec.ts --grep "fit the right edge|ordinal sort labels" --project desktop-reference --project tablet-768 --project mobile-390
       - name: Run contract table management layout checks
         run: npx --no-install playwright test tests/visual/contract-management-icons.spec.ts tests/visual/registry-budget-card-strip.spec.ts
+      - name: Verify Contract Registry data choices on WebKit
+        run: PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-management-icons.spec.ts --grep "data controls preserve"
       - name: Verify saved funding and fiscal-year scope on startup
         run: npx --no-install playwright test tests/visual/startup-fiscal-scope.spec.ts --project desktop-reference --project mobile-390
       - name: Verify archived row deletion on desktop and mobile

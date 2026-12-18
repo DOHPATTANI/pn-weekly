@@ -34,7 +34,7 @@ for(const mode of ['light','dark'])test('contract header and row pictograms pres
  await expect(manage).toBeVisible();
  await expect(view).toHaveCount(0);
  const order=await density.evaluate(n=>{
-  const label=n.querySelector('label:has(select[data-table-size])')!.getBoundingClientRect();
+  const label=n.querySelector('#registry-row-count-trigger')!.getBoundingClientRect();
   const col=n.querySelector('#registry-column-settings')!.getBoundingClientRect();
   const management=n.querySelector('[data-selection-mode]')!.getBoundingClientRect();
   const bounds=n.getBoundingClientRect();const css=getComputedStyle(n);
@@ -71,7 +71,8 @@ for(const mode of ['light','dark'])test('contract header and row pictograms pres
     const cell=button.closest('td')!,a=button.getBoundingClientRect(),c=cell.getBoundingClientRect();
     const first=cell.querySelector('[data-registry-view]')!.getBoundingClientRect();
     const wrap=button.closest('.row-actions')!, w=wrap.getBoundingClientRect(), cs=getComputedStyle(wrap), cl=getComputedStyle(cell);
-    const rightAligned=cs.justifyContent==='flex-end'&&Math.abs(c.right-parseFloat(cl.paddingRight)-a.right)<=2&&first.left>=c.left;
+    // Chromium can serialize flex-end as flow-end; the pixel checks still prove right alignment.
+    const rightAligned=['flex-end','flow-end'].includes(cs.justifyContent)&&Math.abs(c.right-parseFloat(cl.paddingRight)-a.right)<=2&&first.left>=c.left;
     const buttons=[...wrap.querySelectorAll('button')].map(el=>el.getBoundingClientRect());
     return {flags:[rightAligned,buttons.length===3&&buttons.every(b=>b.width>=44&&b.height>=44),document.documentElement.scrollWidth<=innerWidth],cell:[c.left,c.right],wrap:[w.left,w.right,cs.justifyContent,cs.width],first:[first.left,first.right],last:[a.left,a.right],pad:[cl.paddingLeft,cl.paddingRight],vw:innerWidth};
    });
@@ -92,4 +93,75 @@ for(const mode of ['light','dark'])test('contract header and row pictograms pres
   await cancel();
  }
  expect(mutations).toEqual([]);
+});
+test('Contract Registry data controls preserve native values, scope and list pagination',async({page})=>{
+ const records=Array.from({length:12},(_,i)=>({...p,id:'QA-'+i,contract:'QF-'+i+'/2569',title:'Synthetic facet '+i,budgetAccount:i?'งบสมมุติ ข':'งบสมมุติ ก',workCode:'31411',contractorId:i?'CTR-B':'CTR-A',supervisorIds:['QA-MASTER'],segments:[{routeNumber:i?'0043':'0042',controlSection:'0001'}]}));
+ const scope=applyWorkCodeCatalog(normalizeState({version:1,revision:1,projects:[],years:[2570,2569],reports:[],contractRegistry:records,contractors:[{id:'CTR-A',name:'ผู้รับจ้างสมมุติ ก'},{id:'CTR-B',name:'ผู้รับจ้างสมมุติ ข'}],supervisors:[{id:'QA-MASTER',name:'ผู้ควบคุมสมมุติ'}],settings:{}}));
+ const writes:string[]=[],reads:any[]=[];
+ await page.addInitScript(()=>localStorage.setItem('pn-weekly-filters',JSON.stringify({funding:'DOH',year:2569})));
+ await page.route('**/*',route=>{
+  const u=new URL(route.request().url()),rpc=u.pathname.split('/').at(-1)??'';
+  if(['127.0.0.1','localhost'].includes(u.hostname))return route.continue();
+  if(['pn2_load_screen','pn2_load_scope'].includes(rpc)){
+   const body=route.request().postDataJSON();reads.push(body);
+   return route.fulfill({json:{...scope,loadedScope:{funding:body.requested_funding,year:body.requested_year,reportId:null}}});
+  }
+  if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
+  if(rpc.startsWith('pn2_')&&!/^pn2_(load|list|search)/.test(rpc))writes.push(rpc);
+  return route.abort();
+ });
+ await page.goto('/projects');
+ const trigger=(id:string)=>page.locator('#'+id+'-trigger');
+ const choose=async (id:string,name:string|RegExp)=>{
+  await trigger(id).click();
+  await page.locator('#'+id+'-list').getByRole('option',{name,exact:typeof name==='string'}).click();
+ };
+ await expect(trigger('registry-scope-year')).toContainText('2569');
+ await expect(trigger('registry-scope-funding')).toBeVisible();
+ await expect(page.locator('#report-select')).toHaveCount(0);
+
+ const rows=page.locator('table[data-table-owner=registry] tbody tr[data-registry-row]');
+ await choose('registry-row-count','10');
+ await expect(rows).toHaveCount(10);
+ await choose('registry-row-count','25');
+ await expect(page.locator('[data-table-size=registry]')).toHaveValue('25');
+ await expect(rows).toHaveCount(12);
+ await expect(trigger('registry-row-count')).toBeFocused();
+
+ await page.locator('#dashboard-tools-toggle').click();
+ for(const key of ['budget','plan','stage','route'])await expect(trigger('registry-filter-'+key)).toBeVisible();
+ await expect(trigger('registry-filter-category')).toHaveCount(0);
+ await expect(trigger('registry-filter-work-code')).toHaveCount(0);
+ const budget=trigger('registry-filter-budget');
+ await budget.click();
+ await page.locator('#registry-filter-budget-search').fill('ไม่มีตัวเลือกนี้');
+ await expect(page.locator('#registry-filter-budget-status')).toHaveText('ไม่พบรายการ');
+ await page.keyboard.press('Escape');
+ await expect(budget).toBeFocused();
+ await expect(page.locator('#dashboard-budget')).toHaveValue('');
+ await choose('registry-filter-budget','งบสมมุติ ก');
+ await expect(page.locator('#dashboard-budget')).toHaveValue('งบสมมุติ ก');
+ await expect(budget).toBeFocused();
+ await expect(rows).toHaveCount(1);
+ await choose('registry-filter-plan',/^(?!หมวดแผนงาน \(ทั้งหมด\))/);
+ await expect(trigger('registry-filter-work-code')).toBeVisible();
+ await page.locator('#dashboard-people-toggle').click();
+ await expect(trigger('registry-filter-supervisor')).toBeVisible();
+ await choose('registry-filter-contractor','ผู้รับจ้างสมมุติ ก');
+ await expect(page.locator('#dashboard-contractor')).toHaveValue('CTR-A');
+ await page.locator('#dashboard-clear').click();
+ await expect(rows).toHaveCount(12);
+
+ await choose('registry-scope-year',/2570/);
+ await expect(page.locator('#year')).toHaveValue('2570');
+ await expect(trigger('registry-scope-year')).toContainText('2570');
+ await expect.poll(()=>reads.some(x=>x.requested_year===2570)).toBe(true);
+ await choose('registry-scope-funding',/งบจังหวัด/);
+ await expect(page.locator('#funding-select')).toHaveValue('PROVINCE');
+ await expect.poll(()=>reads.some(x=>x.requested_funding==='PROVINCE')).toBe(true);
+ expect(writes).toEqual([]);
+ await page.goto('/');
+ await expect(page.locator('#app')).toHaveAttribute('data-screen','dashboard');
+ await expect(trigger('registry-scope-funding')).toHaveCount(0);
+ await expect(page.locator('#institutional-scope #funding-select')).toBeVisible();
 });

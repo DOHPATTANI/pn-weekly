@@ -1,5 +1,17 @@
 # Decision log
 
+## 2026-12-18 - Search native choices in the Contract editor
+
+- Give the parent and child editors the shared split trigger and search for genuine select fields, retaining native values, authority, and one change event. Mirror dependent options after their existing rebuild. Keep an existing child only while its parent still admits it; clear an incompatible classification choice without silently changing the authoritative work code. Do not change datalists, import, filter, or date workflows. Commit native-adapter touch options on click so closing the picker cannot expose controls to a retargeted touch. Revert the binder, owner registrations, generated files, and their tests together.
+
+### จุดแก้และเกณฑ์ตรวจทะเบียนสัญญา
+
+- **แผงค้นหา:** `src/contract-work-code-picker.js:2` (`smartChoiceField`) และ :5 (`bindSmartChoice`) คงค่าที่ช่องเปิด; แว่นขยาย–ช่องพิมพ์–× อยู่แถวแรกในแผง × เห็นแม้คำค้นว่างและไม่ล้างค่าที่เลือก มือถือไม่เปิดคีย์บอร์ดเองเมื่อเปิดแผง
+- **ฟอร์มหลักและป๊อปอัพย่อย:** `src/contract-native-choices.js:13` (`mountNativeSmartChoice`) และ :31 (`mountContractNativeChoices`) คงค่าและเหตุการณ์ของช่องเดิม ลูกแสดงเฉพาะรายการภายใต้แม่ที่เลือก เก็บค่าลูกถ้ายังใช้ได้ และไม่เลือกแทนผู้ใช้เมื่อค่าเดิมหลุดเงื่อนไข
+- **ตัวกรองหน้าและกลุ่มงบ:** `src/operations.js:1226` (ค้นหา `mountRegistry` หรือ `dashboard-`) และ :1639 (ค้นหา `registry-scope-funding`) เปลี่ยนวิธีแสดงเฉพาะทะเบียนสัญญา หน้าอื่นคงเดิม
+- **หน้าต่างนำเข้า:** `src/registry-dialogs.js:222` (`registryImportDialog`) ใช้โมดูลกลางกับตัวเลือกข้อมูลเท่านั้น ไฟล์และขั้นตอนตรวจตัวอย่าง–ยืนยันคงเดิม
+- **ตรวจซ้ำก่อนส่งมอบ:** ลองงบทั้งสอง ตัวเลือกสัมพันธ์กัน/อิสระ ค้นหา–ล้าง–ปิด และการแตะ/คืนโฟกัสในจอคอม แท็บเล็ต และมือถือโดยไม่บันทึกข้อมูลจริง ตรวจหน้าเว็บจริงหลังปล่อย แยกผลจำลองออกจาก Android เครื่องจริง
+
 ## 2026-12-18 - Hide the obsolete close-all update notice
 
 - Hide only the notice for an older controlling worker that cannot refresh one tab independently. Keep the ordinary refresh notice and the fallback message when a new release is incomplete. Do not change worker registration, update, cache, or data handling. Revert the notice condition, generated bundles and regression together.
