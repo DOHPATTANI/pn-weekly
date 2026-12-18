@@ -1,14 +1,13 @@
 // Page module: /p301 (/pn-weekly/p301)
 export const createP301Page = getBindings => ctx => {
- const { esc, fmt, p301Record, p301WorkflowStatus, registryRecords, renderReferenceMetrics, selectP301ReferenceMetrics } = getBindings();
+ const { esc, fmt, p301Record, p301WorkflowStatus, p301MatchesFilteredRecord, registryRecords, renderReferenceMetrics, selectP301ReferenceMetrics } = getBindings();
  const {
   state, year, funding, p301Filter, p301Query,
   getPage, setPage, header, periodBar, advancedFilterMatch, tableSize, miniIcon
  } = ctx;
  const records = registryRecords(state, year, funding).map(r => ({ r, data: p301Record(state, r) }));
- const shown = records.filter(({ r, data }) => advancedFilterMatch({ r })
-  && (p301Filter === 'all' || p301WorkflowStatus(data) === p301Filter)
-  && (!p301Query || [r.contract, r.title, r.workCode, r.funding==='PROVINCE'?data.workCode:'', data.contractorName].join(' ').toLowerCase().includes(p301Query.toLowerCase())));
+ const filters = {p301Filter,p301Query,advancedFilterMatch,p301WorkflowStatus};
+ const shown = records.filter(item => p301MatchesFilteredRecord(item, filters));
  const size = tableSize('p301');
  const maxPages = Math.max(1, Math.ceil(shown.length / size));
  const currentPage = Math.min(getPage(), maxPages);

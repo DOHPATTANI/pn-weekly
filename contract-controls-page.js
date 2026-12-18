@@ -143,3 +143,8 @@ export function refreshP301ManualCode(form,previous,next){
  form.elements.variant.replaceChildren(new Option('กำหนดเอง / คงค่าปัจจุบัน',''),...next.variants.map((v,i)=>new Option((v.label||v.feature)+' · '+v.usefulLifeYears+' ปี / '+v.rate+'%',String(i))));
  form.elements.confirmed.checked=false;
 }
+
+export function p301MatchesFilteredRecord({r,data},{p301Filter,p301Query,advancedFilterMatch,p301WorkflowStatus}){
+ return advancedFilterMatch({r})&&(p301Filter==='all'||p301WorkflowStatus(data)===p301Filter)
+  &&(!p301Query||[r.contract,r.title,r.workCode,r.funding==='PROVINCE'?data.workCode:'',data.contractorName].join(' ').toLowerCase().includes(p301Query.toLowerCase()));
+}

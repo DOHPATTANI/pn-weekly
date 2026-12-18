@@ -2,7 +2,7 @@
 
 ## 2026-12-18 - Choose the P.3-01 work code separately for Province
 
-- Province starts without a P.3-01 code and stores an explicitly selected official catalogue code in the existing P.3-01 override object, not the contract registry code or funding. Use the same bundled catalogue for live, preview, and scoped export; an unclassified asset remains pending while other ready records still export. DOH derivation and revision rules stay unchanged. Revert the projection, picker, validation, and generated files together; do not rewrite stored contracts.
+- Province starts without a P.3-01 code and stores an explicitly selected official catalogue code in the existing P.3-01 override object, not the contract registry code or funding. Use the same bundled catalogue for live, preview, and scoped export; an unclassified asset remains pending while other ready records still export. Compare a save against the defaults for the selected code to avoid freezing derived categories; preserve deliberate overrides. Filter current-page preview and its exports with the same predicate as the register; the all-years PDF remains unfiltered. DOH derivation and revision rules stay unchanged. Revert the projection, picker, validation, and generated files together; do not rewrite stored contracts.
 
 ## 2026-12-18 - Search native choices in the Contract editor
 

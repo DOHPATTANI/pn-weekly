@@ -1,12 +1,13 @@
 import {expect,test,type Page} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 
 test.use({serviceWorkers:'block'});
 const makeRow=(id:string,funding:string)=>({id,year:2569,funding,contract:id==='qa-province'?'QA/PROVINCE':id,workCode:'31510',workCodeId:'qa-code',title:'Synthetic P.3-01',actualCost:125000,contractValue:150000,acceptanceDate:'2026-11-01',start:'2026-10-01',end:'2026-11-02'});
-async function mockApp(page:Page,funding:string){
+async function mockApp(page:Page,funding:string,seedCode?:string){
  page.setDefaultTimeout(12000);
  let data=applyWorkCodeCatalog(normalizeState({version:1,revision:4,years:[2569],projects:[],reports:[],contractors:[],settings:{},workCodes:[{id:'qa-code',name:'31510'}],
- contractRegistry:[makeRow('qa-province','PROVINCE'),makeRow('qa-doh','DOH'),{...makeRow('qa-ready','PROVINCE'),p301:{workCodeOverride:'31510'}}]}));
+ contractRegistry:[{...makeRow('qa-province','PROVINCE'),...(seedCode?{p301:{workCodeOverride:seedCode}}:{})},makeRow('qa-doh','DOH'),{...makeRow('qa-ready','PROVINCE'),p301:{workCodeOverride:'31510'}},...(seedCode?[{...makeRow('qa-unrelated','PROVINCE'),workCode:'31411',workCodeId:'',p301:{workCodeOverride:'31411'}}]:[])]}));
  const writes:any[]=[],unexpected:string[]=[];let denyNext=false;
  await page.addInitScript(f=>localStorage.setItem('pn-weekly-filters',JSON.stringify({funding:f,year:2569})),funding);
  await page.route('**/*',r=>{
@@ -115,4 +116,72 @@ test('DOH settings retain their original derived code and have no override picke
  await expect(form).toContainText('รหัสทะเบียน 31510');
  await expect(form.locator('[name=usefulLifeYears]')).toHaveValue('10');
  expect(writes).toEqual([]);
+});
+
+test('Province depreciation defaults follow the chosen code but a manual category survives',async({page,hasTouch})=>{
+ const {writes,unexpected}=await mockApp(page,'PROVINCE');
+ await page.goto('/p301');
+ const form=page.locator('#p301-form'),trigger=form.locator('#p301-work-code-trigger'),query=form.locator('#p301-work-code-search');
+ const category=form.locator('[name=assetCategory]'),life=form.locator('[name=usefulLifeYears]');
+ const choose=async(code:string)=>{
+  await trigger.click();await query.fill(code);
+  const option=form.getByRole('option',{name:new RegExp('^'+code+' ·')});
+  if(hasTouch)await option.tap();else await option.click();
+ };
+ const save=async()=>{
+  await form.getByRole('button',{name:'บันทึก พ.3-01',exact:true}).click();
+  await expect(form).toBeHidden();
+  return writes.at(-1).changes.collections.contractRegistry.upsert[0].p301;
+ };
+ await edit(page,'qa-province');
+ await choose('31510');
+ await expect(category).toHaveValue('สินทรัพย์โครงสร้างพื้นฐานอื่น');
+ await expect(life).toHaveValue('10');
+ const first=await save();
+ expect(first.workCodeOverride).toBe('31510');
+ expect(Object.hasOwn(first,'assetCategory')).toBe(false);
+ await edit(page,'qa-province');await choose('20510');
+ await expect(category).toHaveValue('สิ่งก่อสร้าง');
+ await expect(life).toHaveValue('40');
+ const second=await save();
+ expect(second.workCodeOverride).toBe('20510');
+ expect(Object.hasOwn(second,'assetCategory')).toBe(false);
+ await edit(page,'qa-province');
+ await category.selectOption('ถนน');
+ const manual=await save();expect(manual.assetCategory).toBe('ถนน');
+ await edit(page,'qa-province');await choose('31510');
+ await expect(category).toHaveValue('ถนน');
+ await expect(life).toHaveValue('10');
+ const fourth=await save();expect(fourth.assetCategory).toBe('ถนน');
+ expect(writes).toHaveLength(4);expect(unexpected).toEqual([]);
+});
+
+test('P.3-01 filtered preview and export select the same registry or manual code rows as the table',async({page})=>{
+ const {writes,unexpected}=await mockApp(page,'PROVINCE','20510');
+ await page.goto('/p301');
+ const search=page.locator('#p301-search'),modal=page.locator('#modal');
+ await search.fill('31510');
+ const rows=page.locator('table.p301-table tbody tr[data-select-id]');
+ await expect(rows).toHaveCount(2);
+ await expect(rows.filter({hasText:'QA/PROVINCE'})).toContainText('20510');
+ await page.locator('#p301-preview-all').click();
+ await expect(modal.getByText(/2 สัญญา/)).toBeVisible();
+ await expect(modal.locator('iframe')).toHaveAttribute('srcdoc',/20510/);
+ await expect(modal.locator('iframe')).toHaveAttribute('srcdoc',/31510/);
+ await expect(modal.locator('iframe')).not.toHaveAttribute('srcdoc',/qa-unrelated/);
+ const [xlsx]=await Promise.all([page.waitForEvent('download'),modal.locator('#p301-preview-xlsx').click()]);
+ const workbook=await readFile(await xlsx.path(),'utf8');
+ expect(workbook).toContain('name="QA-PROVINCE"');
+ expect(workbook).toContain('name="qa-ready"');
+ expect(workbook).not.toContain('name="qa-unrelated"');
+ await modal.locator('.dialog-head [data-close]').click();
+ await search.fill('20510');await expect(rows).toHaveCount(1);
+ await page.locator('#p301-preview-all').click();
+ await expect(modal.getByText(/1 สัญญา/)).toBeVisible();
+ await expect(modal.locator('iframe')).toHaveAttribute('srcdoc',/20510/);
+ await modal.locator('.dialog-head [data-close]').click();
+ await page.locator('#p301-year-export').click();
+ await expect(modal.getByText(/3 สัญญา/)).toBeVisible();
+ await expect(modal.locator('iframe')).toHaveAttribute('srcdoc',/qa-unrelated/);
+ expect(writes).toEqual([]);expect(unexpected).toEqual([]);
 });
