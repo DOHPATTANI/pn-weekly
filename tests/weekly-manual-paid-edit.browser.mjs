@@ -93,12 +93,13 @@ try{
     await show.click();await paidRow.waitFor({state:'attached'});
     assert.equal(await paidRow.locator('[data-entry],[data-inline-name]').count(),0);
    }else await paidRow.waitFor({state:'attached'});
+   await p.locator('.weekly-table-panel [data-selection-mode]').click();
    const modal=p.locator('#modal[open]');
    const close=async()=>{await modal.locator('[data-close]').first().click();await modal.waitFor({state:'hidden'});};
    const form=modal.locator('#amend-form');
    const launch=async()=>{
     if(!locked)await paidRow.locator('[data-amend-entry]').click();
-    else{await paidRow.focus();await paidRow.press('Enter');await modal.locator('[data-row-detail-edit]').click();}
+    else{await paidRow.locator('.management-column [data-row-details]').click();await modal.locator('[data-row-detail-edit]').click();}
     await form.waitFor();
    };
    if(locked){

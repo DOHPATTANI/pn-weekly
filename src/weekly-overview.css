@@ -723,19 +723,6 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  --pn-lifecycle-ink: var(--status-success-fg);
  --pn-lifecycle-bg: var(--status-success-bg);
 }
-#app.highways-ui[data-screen="weekly"] .pn-weekly-date-step {
- display: inline-flex;
- align-items: center;
- gap: var(--space-2);
- white-space: normal;
- color: var(--text-primary) !important;
-}
-
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table button.btn.pn-weekly-date-step,
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table button.btn.pn-weekly-date-step > :is(span, svg) {
- color: var(--text-primary) !important;
-}
-
 /* Paid-carry verification is separate from manual confirmation and the lifecycle badge. */
 [data-paid-carry-row][hidden],
 [data-paid-carry-count][hidden],

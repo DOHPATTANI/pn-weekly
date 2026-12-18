@@ -263,7 +263,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-pa
  margin-inline-start: auto !important;
 }
 #app .weekly-table .management-column { text-align: center !important; }
-#app .weekly-table .management-column .row-actions { justify-content: center !important; }
+#app .weekly-table .management-column .row-actions { justify-content: center !important; flex-wrap: wrap !important; min-width: 0; }
 @media (max-width: 640px) {
  #app .weekly-table.selection-active:is(.mobile-records, .mobile-record-table) > tbody > tr > td.management-column {
   display: flex !important;
