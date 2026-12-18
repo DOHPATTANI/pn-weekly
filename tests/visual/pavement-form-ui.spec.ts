@@ -182,7 +182,9 @@ for(const mode of ['light','dark'])test('pavement add has no exposed seam above 
  await page.locator('[data-hw-add-pavement-entry]').click();
  const dialog=page.locator('#modal[open]');
  await expect(dialog.getByRole('heading',{name:'เพิ่มช่วงบัญชีผิวทาง'})).toBeVisible();
- await dialog.locator('[name=sectionId]').selectOption(control.id);
+ await dialog.locator('#pn-pav-section-trigger').tap();
+ await dialog.locator('#pn-pav-section-list').getByRole('option',{name:/0042.*0201/}).tap();
+ await expect(dialog.locator('[name=sectionId]')).toHaveValue(control.id);
  const rail=dialog.getByRole('navigation',{name:'ไปยังหัวข้อบัญชีผิวทาง'});
  await expect(rail).toBeVisible();
  const km=dialog.locator('[name=km_start_m]');

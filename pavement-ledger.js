@@ -267,6 +267,7 @@ async function openPnPavementForm(segment=null){
   <div class="actions ledger-edit-actions">${hasEdit?renderModalAction('delete',{hook:'data-ledger-edit-remove',disabled:true}):''}${renderModalAction('close',{hook:'data-pav-close'})}${renderModalAction('save',{type:'submit',disabled:true})}</div>
  </form>`);
  const form=$('#pn-roadnet-pavement-form');if(!form)return;
+ const dialog=form.closest('dialog');
  const fields=form.querySelector('[data-pav-content]'), errors=form.querySelector('[data-pav-error]'), status=form.querySelector('[data-pav-status]');
  const submit=form.querySelector('[type=submit]'), lanes=form.querySelector('[data-pav-lanes]'), close=form.querySelector('[data-pav-close]');
  const remove=form.querySelector('[data-ledger-edit-remove]');
@@ -357,7 +358,8 @@ async function openPnPavementForm(segment=null){
  }
  function setBusy(value){
   busy=value;form.setAttribute('aria-busy',String(value));
-  el.sectionId.disabled=hasEdit||value;
+  const sectionDisabled=hasEdit||value;
+  if(el.sectionId.disabled!==sectionDisabled){el.sectionId.disabled=sectionDisabled;syncSection?.();}
   for(const node of fields.querySelectorAll('input,select,textarea'))node.disabled=value||
    (record?.preserveGeometry&&['km_start_m','km_end_m'].includes(node.name));
   for(const syncChoice of smartChoices.values())syncChoice?.();
@@ -365,13 +367,14 @@ async function openPnPavementForm(segment=null){
  }
  async function load(){
   const id=++seq, req=scope();
+  const current=()=>id===seq&&form.isConnected&&dialog?.open;
   record=null;fields.hidden=true;submit.disabled=true;if(remove)remove.disabled=true;session.clear();errors.textContent='';
   form.querySelector('[data-pav-bounds]').textContent='';
   status.textContent=req.sectionId?'กำลังโหลดข้อมูลช่วงทาง…':'เลือกตอนควบคุมก่อน';
   if(!req.sectionId)return;
   try{
    const reply=await pnPublicCsvRequest('review',{...req,action:'form-load'});
-   if(id!==seq||!form.isConnected)return;
+   if(!current())return;
    const data=reply.manualRecord;
    if(!data?.fields||data.segmentId!==segId||data.sectionId!==req.sectionId||!data.bounds)throw Error(reply.rows?.[0]?.reason||'ระบบยังไม่พร้อมเปิดฟอร์มบัญชีผิวทาง');
    record=data;cache=new Map((data.fields.lane_details??[]).map(x=>[x.lane,x]));lanes.replaceChildren();keySig='';
@@ -399,7 +402,7 @@ async function openPnPavementForm(segment=null){
    form.querySelector('[data-pav-bounds]').textContent='ขอบเขตตอน '+fmt(data.bounds.km_start_m)+' ถึง '+fmt(data.bounds.km_end_m)+
     (data.preserveGeometry?' · ช่วง กม. นี้ล็อกไว้เพราะมีแนวเส้นที่บันทึกแล้ว':'');
    fields.hidden=false;status.textContent='';setBusy(false);sync();
-  }catch(e){if(id===seq&&form.isConnected){status.textContent='';errors.textContent=e.message;}}
+  }catch(e){if(current()){status.textContent='';errors.textContent=e.message;}}
  }
  form.onsubmit=e=>{
   e.preventDefault();if(!record||busy)return;
@@ -435,6 +438,7 @@ async function openPnPavementForm(segment=null){
  close.onclick=()=>{if(!busy)form.closest('dialog')?.close();};
  el.sectionId.onchange=load;
  el.sectionId.value=String(segment?.sectionId??highwayState.pavementFilters?.sectionId??'');
+ const syncSection=hasEdit?null:mountNativeSmartChoice?.(el.sectionId,'pn-pav-section','ตอนควบคุม');
  void load();
 }
 
