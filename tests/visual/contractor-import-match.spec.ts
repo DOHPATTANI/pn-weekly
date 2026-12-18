@@ -37,10 +37,13 @@ for(const mode of ['csv','xlsx','stale','skip'])test('contractor import: '+mode,
   await commit.click();
   await expect(page.locator('#registry-import > .form-error')).toContainText('เลือกผู้รับจ้าง');
   expect(writes).toEqual([]);
-  await select.selectOption('CTR-fixture');
+  await preview.locator('#registry-import-contractor-0-trigger').click();
+  await preview.locator('#registry-import-contractor-0-list').getByRole('option',{name:company.name,exact:false}).click();
   await expect(preview.locator('[data-contractor-remember]')).toBeEnabled();
  }else if(mode==='skip'){
-  await preview.locator('[data-import-choice]').selectOption('skip');
+  const skip=preview.locator('[data-import-choice] option[value=skip]');
+  await preview.locator('#registry-import-choice-0-trigger').click();
+  await preview.locator('#registry-import-choice-0-list').getByRole('option',{name:await skip.textContent()||'',exact:true}).click();
  }else{
   await expect(select.locator('option').first()).toContainText('ใช้ '+company.name);
  }

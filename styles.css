@@ -11182,15 +11182,38 @@ html body.highways-shell #mobile-dock-more:focus-visible {
 /* Shared data choice; listbox stays in the dialog's top layer without moving form rows. */
 .pn-smart-choice { min-inline-size:0; align-self:start; align-content:start; gap:6px; }
 .pn-smart-choice label { line-height:1.35; }
-.pn-smart-choice-input { position:relative; min-inline-size:0; }
-.pn-smart-choice-input input { box-sizing:border-box; width:100%; min-inline-size:0; padding-inline-end:44px; }
+.pn-smart-choice-trigger { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; min-inline-size:0; padding:8px 12px; font:inherit; text-align:start; border:1px solid var(--border); background:var(--bg-elevated); color:var(--text-primary); border-radius:var(--radius-sm,8px); cursor:pointer; }
+.pn-smart-choice-trigger span:first-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.pn-smart-choice-trigger:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.pn-smart-choice-input { position:relative; min-inline-size:0; flex:none; padding:6px; }
+.pn-smart-choice-input input, :is(#modal,#app) .pn-smart-choice-input input[type=search] { box-sizing:border-box; width:100%; min-inline-size:0; padding-inline:36px 44px; }
+.pn-smart-choice-search-icon { position:absolute; inset-inline-start:17px; top:50%; transform:translateY(-50%); display:flex; pointer-events:none; color:var(--text-secondary); }
 .pn-smart-choice-input input::placeholder { text-overflow:ellipsis; }
 .pn-smart-choice-input input::-webkit-search-cancel-button { display:none; }
-.pn-smart-choice-input button { position:absolute; inset:0 0 0 auto; inline-size:44px; display:grid; place-items:center; border:0; background:transparent; color:var(--text-secondary); font:inherit; cursor:pointer; }
-.pn-smart-choice-popup { position:fixed; z-index:110; inset:auto; margin:0; padding:0; box-sizing:border-box; overflow:auto; overscroll-behavior:contain; background:var(--bg-elevated); color:var(--text-primary); border:1px solid var(--border); border-radius:var(--radius-md,8px); box-shadow:var(--shadow-md); }
+.pn-smart-choice-input button { position:absolute; inset:6px 6px 6px auto; inline-size:44px; display:grid; place-items:center; border:0; background:transparent; color:var(--text-secondary); font:inherit; cursor:pointer; }
+.pn-smart-choice-input button:disabled { opacity:.45; cursor:default; }
+.pn-smart-choice-popup { position:fixed; z-index:110; inset:auto; margin:0; padding:0; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; background:var(--bg-elevated); color:var(--text-primary); border:1px solid var(--border); border-radius:var(--radius-md,8px); box-shadow:var(--shadow-md); }
+.pn-smart-choice-popup [role=listbox] { position:relative; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .pn-smart-choice-popup [role=option] { display:flex; align-items:center; min-block-size:44px; padding:6px 12px; overflow-wrap:anywhere; cursor:pointer; }
 .pn-smart-choice-popup [role=option]:is(:hover,[data-active],[aria-selected=true]) { background:var(--bg-muted,var(--bg-elevated)); outline:1px solid var(--primary); outline-offset:-2px; }
 .pn-smart-choice-popup [role=status]:not(:empty) { display:block; padding:10px 12px; }
+
+
+/* Phone sheet stays within the visual viewport while the list scrolls independently. */
+.pn-smart-choice-popup[data-sheet] { padding-block-end:env(safe-area-inset-bottom,0px); border-radius:var(--radius-lg,14px) var(--radius-lg,14px) 0 0; max-inline-size:100%; }
+.pn-smart-choice-popup[data-sheet]::backdrop { background:var(--overlay,var(--text-primary)); opacity:.24; }
+.pn-smart-choice-popup[data-sheet]:focus { outline:none; }
+.pn-smart-choice-sheet-head { min-height:48px; display:flex; flex:none; align-items:center; justify-content:space-between; gap:12px; padding-inline:16px 8px; }
+.pn-smart-choice-sheet-head > div { min-inline-size:0; padding-block:8px; }
+.pn-smart-choice-sheet-selection:not(:empty) { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--text-secondary); font-size:var(--text-xs); }
+.pn-smart-choice-sheet-head button { min-inline-size:44px; block-size:44px; border:0; background:transparent; color:var(--text-primary); font:inherit; }
+.pn-smart-choice-popup[data-sheet] .pn-smart-choice-input { padding-inline:16px; }
+.pn-smart-choice-popup[data-sheet] .pn-smart-choice-search-icon { inset-inline-start:27px; }
+.pn-smart-choice-popup[data-sheet] .pn-smart-choice-input button { inset-inline-end:16px; }
+.pn-smart-choice-popup[data-sheet] .pn-smart-choice-input input, :is(#modal,#app) .pn-smart-choice-popup[data-sheet] .pn-smart-choice-input input[type=search] { font-size:max(16px,1em); }
+.pn-smart-choice-popup[data-sheet] [role=listbox] { flex:1; }
+.pn-smart-choice-popup[data-sheet] [role=option] { justify-content:space-between; gap:12px; padding-inline:16px; }
+.pn-smart-choice-popup[data-sheet] [role=option][aria-selected=true]::after { content:"✓" / ""; flex:none; color:var(--primary); font-weight:700; }
 /* Records and weekly action polish; existing data ownership remains in operations. */
 html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-action svg { display: none; }
 html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-main-actions {
@@ -13454,7 +13477,7 @@ html body.highways-shell :is(#app.highways-ui, #modal) .selection-toolbar[data-s
  #modal #pn-pavement-detail .pn-pav-detail-hero :is(.sub, .pill) { color: var(--pn-ui-hint); }
 }
 
-/* Contract list: native row count, shared column command, then management. */
+/* Contract list: row count, shared column command, then management. */
 @media screen {
  #app.highways-ui[data-screen="projects"] .registry-density {
   --registry-command-row: 1;
@@ -13470,7 +13493,7 @@ html body.highways-shell :is(#app.highways-ui, #modal) .selection-toolbar[data-s
   grid-column: 1 / -1;
   grid-row: 1;
  }
- #app.highways-ui[data-screen="projects"] .registry-density > label:has(select[data-table-size="registry"]) {
+ #app.highways-ui[data-screen="projects"] .registry-density > :is(label:has(select[data-table-size="registry"]), .pn-smart-choice:has(#registry-row-count-trigger)) {
   grid-column: 1 !important;
   grid-row: var(--registry-command-row) !important;
   justify-self: start !important;
@@ -13478,6 +13501,15 @@ html body.highways-shell :is(#app.highways-ui, #modal) .selection-toolbar[data-s
   margin-inline: 0 !important;
   inline-size: max-content !important;
  }
+ #app[data-screen="projects"] :is(#dashboard-tools-panel, .registry-density) label[hidden]:has(> select),
+ #executiveHeader[data-screen="projects"] #institutional-scope label[hidden]:has(> select) { display: none !important; }
+ #app.highways-ui[data-screen="projects"] .registry-density > .pn-smart-choice { display: block; align-self: center; }
+ #app.highways-ui[data-screen="projects"] .registry-density .pn-smart-choice-trigger { min-inline-size: 68px; }
+ :is(#app[data-screen="projects"] .registry-density, #executiveHeader[data-screen="projects"] #institutional-scope) .pn-smart-choice > label {
+  position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+ }
+ #executiveHeader[data-screen="projects"] #institutional-scope .period-control > .pn-smart-choice { flex: none; inline-size: clamp(72px, 17vw, 115px); }
+ #executiveHeader[data-screen="projects"] #institutional-scope .pn-smart-choice-trigger { padding-inline: 8px; font-size: var(--text-xs); }
  #app.highways-ui[data-screen="projects"] .registry-density > #registry-column-settings {
   grid-column: 2 !important;
   grid-row: var(--registry-command-row) !important;

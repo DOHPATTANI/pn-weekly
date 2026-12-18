@@ -28,8 +28,11 @@ for(const mode of ['apply','wrong-year','wrong-format','cancel','review-existing
   await page.locator('.file-submenu > summary').filter({hasText:'นำเข้าจากแหล่งภายนอก'}).click();
   await page.locator('[data-action="convert-g3"]').click();
   const form=page.locator('#registry-import');
-  await form.locator('[name="funding"]').selectOption('PROVINCE');
-  await form.locator('[name="year"]').selectOption(mode==='wrong-year'?'2570':'2569');
+  await form.locator('#registry-import-funding-trigger').click();
+  await form.locator('#registry-import-funding-list').getByRole('option',{name:'งบจังหวัด',exact:false}).click();
+  await expect(form.locator('[name=funding]')).toHaveValue('PROVINCE');
+  await form.locator('#registry-import-year-trigger').click();
+  await form.locator('#registry-import-year-list').getByRole('option',{name:mode==='wrong-year'?'2570':'2569',exact:true}).click();
   await form.locator('#registry-file').setInputFiles(mode==='wrong-format'?{name:'wrong.csv',mimeType:'text/csv',buffer:Buffer.from('contract,title,start,end,duration,finalPaymentDate\nQA-123,ผิดชนิด,2025-10-15,2025-11-15,30,2025-11-12')}:{name:'synthetic-province.xls',mimeType:'application/vnd.ms-excel',buffer:bytes});
   await form.locator('#load-registry-file').click();
   const commit=form.locator('#commit-registry-import');
@@ -49,7 +52,8 @@ for(const mode of ['apply','wrong-year','wrong-format','cancel','review-existing
   await expect(form.locator('.form-error')).toContainText('กรอกชื่องานแถว');
   expect(writes).toEqual([]);
   await title.fill('ชื่องานจากผู้ใช้');
-  await form.locator('[data-contractor-choice]').selectOption('CTR-fixture');
+  await form.locator('#registry-import-contractor-0-trigger').click();
+  await form.locator('#registry-import-contractor-0-list').getByRole('option',{name:company.name,exact:false}).click();
   if(mode==='cancel'){await page.locator('#modal [data-close]').click();await expect(form).not.toBeVisible();expect(writes).toEqual([]);return;}
   const review=form.locator('[data-province-review]');
   await commit.click();
@@ -75,3 +79,49 @@ for(const mode of ['apply','wrong-year','wrong-format','cancel','review-existing
   expect(row.finalPaymentDate).toBeUndefined();expect(row.paidCarry).toBeUndefined();
  });
 }
+
+test('G-3 inferred year is mirrored silently; G-4 scope uses the same control',async({page})=>{
+ const scope=applyWorkCodeCatalog(normalizeState({version:1,revision:4,years:[2569],projects:[],reports:[],settings:{},contractRegistry:[]}));
+ const writes:string[]=[];
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url()),rpc=url.pathname.split('/').at(-1)??'';
+  if(['localhost','127.0.0.1'].includes(url.hostname))return route.continue();
+  if(['pn2_load_screen','pn2_load_scope'].includes(rpc))return route.fulfill({json:scope});
+  if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
+  if(rpc==='pn2_highway_list_registry')return route.fulfill({json:{routes:[],sections:[],audit:[]}});
+  if(rpc.startsWith('pn2_')&&!rpc.startsWith('pn2_load_'))writes.push(rpc);
+  return route.abort();
+ });
+ await page.goto('/projects');
+ const open=async (action:string)=>{
+  await page.locator('.file-menu > summary').click();
+  await page.locator('.file-submenu > summary').filter({hasText:'นำเข้าจากแหล่งภายนอก'}).click();
+  await page.locator('[data-action="'+action+'"]').click();
+ };
+ await open('import-personnel');
+ const people=page.locator('#personnel-import');
+ await expect(people.locator('#personnel-file')).toHaveAttribute('type','file');
+ await people.locator('#personnel-import-funding-trigger').click();
+ await people.locator('#personnel-import-funding-list').getByRole('option',{name:'งบจังหวัด',exact:false}).click();
+ await expect(people.locator('[name=funding]')).toHaveValue('PROVINCE');
+ await expect(people.locator('#personnel-import-year-trigger')).toContainText('2569');
+ await page.locator('#modal [data-close]').click();
+
+ await page.goto('/projects');
+ await open('convert-g3');
+ const form=page.locator('#registry-import');
+ await form.locator('[name=year]').evaluate((el:HTMLSelectElement)=>{
+  el.dataset.changeCount='0';
+  el.addEventListener('change',()=>el.dataset.changeCount=String(Number(el.dataset.changeCount)+1));
+ });
+ const matrix=[{a:'ID Code',b:'เลขที่',c:'ลักษณะงาน'},{a:'QA-YEAR',b:'QA/2570',c:'Synthetic inferred year'}];
+ const bytes=Buffer.from(await registryXLSX(matrix,{columns:[['a','ปีงบประมาณ 2570'],['b',''],['c','']]}).arrayBuffer());
+ await form.locator('#registry-file').setInputFiles({name:'qa-year.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:bytes});
+ await form.locator('#load-registry-file').click();
+ await expect(form.locator('[name=year]')).toHaveValue('2570');
+ await expect(form.locator('#registry-import-year-trigger')).toContainText('2570');
+ await expect(form.locator('[name=year]')).toHaveAttribute('data-change-count','0');
+ await expect(form.locator('#registry-import-preview tbody tr')).toHaveCount(1);
+ await page.locator('#modal [data-close]').click();
+ expect(writes).toEqual([]);
+});

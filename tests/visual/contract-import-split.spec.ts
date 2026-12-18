@@ -34,6 +34,14 @@ for (const kind of ['csv','xlsx','stale'])test('contract import split: '+kind,as
  await preview.getByText('ทางเลือกแยกช่วงทางที่ 1').click();
  await expect(preview.getByText('ทล.0042 / 0002 Center - South · กม.2+000–2+123')).toBeVisible();
  await expect(preview.locator('[data-import-split]')).toHaveValue('split');
+ const splitTrigger=preview.locator('#registry-import-split-0-0-trigger');
+ const splitList=preview.locator('#registry-import-split-0-0-list');
+ await splitTrigger.click();
+ await splitList.getByRole('option',{name:'คงแถวเดิมโดยไม่ผูก',exact:true}).click();
+ await expect(preview.locator('[data-import-split]')).toHaveValue('keep');
+ await splitTrigger.click();
+ await splitList.getByRole('option',{name:'ใช้ช่วงที่แยก',exact:true}).click();
+ await expect(preview.locator('[data-import-split]')).toHaveValue('split');
  expect(writes).toEqual([]);
  changed=kind==='stale';
  await page.locator('#commit-registry-import').click();

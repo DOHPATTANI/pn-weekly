@@ -52,7 +52,7 @@ test('contract child edits confirm and remain local until the single parent save
  await attemptSave(false);await expect(popup.locator('[name=days]')).toHaveValue('9');
  await expect(ext.locator('tbody')).toContainText('7');
  await attemptSave(true);await expect(popup).toHaveCount(0);await expect(ext.locator('tbody')).toContainText('9');
- await ext.locator('[data-contract-child-add]').click();await popup.locator('[name=type]').selectOption('reduce');
+ await ext.locator('[data-contract-child-add]').click();await popup.locator('#contract-native-extension-type-trigger').click();await popup.getByRole('option',{name:'ลด',exact:true}).click();
  await popup.locator('[name=days]').fill('2');await expect(popup.locator('[name=end]')).toHaveValue('2027-01-07');
  await expect(popup.locator('[name=previousEnd] + .thai-date-text')).toHaveText('9 มกราคม 2570');
  await expect(popup.locator('[name=end] + .thai-date-text')).toHaveText('7 มกราคม 2570');
@@ -73,7 +73,7 @@ test('contract child edits confirm and remain local until the single parent save
  await manage(people);
  await people.locator('[data-contract-child-delete]').first().click();await confirm.locator('[data-action-confirm-submit]').click();
  await expect(people.locator('tbody')).toContainText('ยังไม่มีรายการ');
- await ext.locator('[data-contract-child-add]').click();await popup.locator('[name=type]').selectOption('reduce');
+ await ext.locator('[data-contract-child-add]').click();await popup.locator('#contract-native-extension-type-trigger').click();await popup.getByRole('option',{name:'ลด',exact:true}).click();
  await popup.locator('[name=days]').fill('2');
  await attemptSave(true);
  expect(patches).toEqual([]);
@@ -129,11 +129,11 @@ test('edit segment rows hide successful links and never guess whether historical
  await segments.locator('[data-contract-child-add]').click();
  await expect(waiting).toBeHidden();
  await expect(popup.locator('[data-reg-route] option[value="QA-route"]')).toHaveCount(1);
- await popup.locator('[data-reg-route]').selectOption(route.id);
+ await popup.locator('#contract-native-route-trigger').click();await popup.getByRole('option',{name:/0042/}).click();
  await expect(waiting).toBeVisible();
- await popup.locator('[data-reg-section]').selectOption(control.id);
+ await popup.locator('#contract-native-section-trigger').click();await popup.getByRole('option',{name:/0203/}).click();
  await expect(waiting).toBeHidden();
- await popup.locator('[data-reg-section]').selectOption('');
+ await popup.locator('#contract-native-section-trigger').click();await popup.getByRole('option',{name:'เลือกตอนควบคุม',exact:true}).click();
  await expect(waiting).toBeVisible();
  await popup.locator('button[data-contract-child-cancel]').first().click();
  await expect(popup).toHaveCount(0);
