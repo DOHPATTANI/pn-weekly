@@ -997,3 +997,9 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Replace only the displayed maintenance-record table with compact year groups and labeled row facts on desktop/mobile. Keep the virtual road diagram, pavement ledger, current filters, pagination, export selection and centralized command behavior. Use the shared labeled Details action and show grouped summary facts before recorded date editing. Roll back UI by reverting the scoped web layout while keeping the canonical report projection.
 
 - When a confirmed warranty value changes or is cleared, invalidate the history snapshot after the existing save flow succeeds; the current view or next visit reloads the selected history scope. Regressions also verify that the unchanged road diagram and pavement table still render.
+
+## 2026-12-18 — ROW browse filters use shared Smart Choice
+
+- Scope: ROW browse only. Preserve canonical section ID and side enum in existing selects; use the already shipped touch-safe owner adapter in `src/operations.js` (`compactOperationalLayout`) and preserve trigger focus across `src/highway-controller.js` (`bindHighways / syncSearchInputs`) repaint.
+- The adapter handles temporary search and selected label; an explicit choice still runs the existing native change handler and resets page 1. No changes to numeric width/search inputs, actions, ROW editor, pavement, or import behavior.
+- Rollback: remove the two opt-ins and their focus handoff, then regenerate the source-built browser files; no data or database migration.

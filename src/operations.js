@@ -1636,7 +1636,7 @@ function compactOperationalLayout(){
  updateExecutiveNotifications();
  mountReferenceLayout({$,view,state,report,weeklyRows:()=>reportRowsMatching(activeRows()),sharedRegistryRows:()=>sharedRegistryRows(registryVisibleRecords())});
  mountPNCompactFilters(app,view);
- if(view==='projects'){mountNativeSmartChoice($('#institutional-scope #year'),'registry-scope-year','ปีงบประมาณ');mountNativeSmartChoice($('#institutional-scope #funding-select'),'registry-scope-funding','กลุ่มงบ');mountNativeSmartChoice(app.querySelector('.registry-density select[data-table-size=registry]'),'registry-row-count','จำนวนแถวต่อหน้า');}scheduleOperationalLayout();
+ if(view==='projects'){mountNativeSmartChoice($('#institutional-scope #year'),'registry-scope-year','ปีงบประมาณ');mountNativeSmartChoice($('#institutional-scope #funding-select'),'registry-scope-funding','กลุ่มงบ');mountNativeSmartChoice(app.querySelector('.registry-density select[data-table-size=registry]'),'registry-row-count','จำนวนแถวต่อหน้า');}if(view==='highways'){mountNativeSmartChoice($('#hw-row-section'),'hw-row-section-choice','ตอนควบคุม');mountNativeSmartChoice($('#hw-row-side'),'hw-row-side-choice','ฝั่งเขตทาง');}scheduleOperationalLayout();
 }
 let lastNormalizedState,navigatingPopstate=false,routeInitialized=false;
 
