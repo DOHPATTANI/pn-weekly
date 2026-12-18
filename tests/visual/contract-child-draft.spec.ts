@@ -119,6 +119,8 @@ test('edit segment rows hide successful links and never guess whether historical
  await edit.click();
  const parent=page.locator('#contract-form'),segments=parent.locator('[data-contract-child-table="segments"]'),popup=page.locator('[data-contract-child-popup]'),waiting=popup.locator('[data-contract-section-waiting]');
  await expect(segments.locator('tbody tr')).toHaveCount(4);
+ await expect(segments.locator('thead th').filter({hasText:'ชื่อตอน'})).toHaveCount(1);
+ await expect(segments.locator('thead')).not.toContainText('ชื่อตอน / โครงการ');
  await expect(segments.locator('.hw-link-pill')).toHaveCount(0);
  await expect(segments).not.toContainText('รอเลือกตอนควบคุม');
  await expect(parent.locator('[name=seg_0_highwaySectionId]')).toHaveValue(control.id);
