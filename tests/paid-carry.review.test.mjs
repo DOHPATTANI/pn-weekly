@@ -122,3 +122,29 @@ test('month-only import cannot mark paid or overwrite the established date, whil
  const attemptedDowngrade=Payment.previewRegistryImport(paidState,[{...imported,payment:'รอเบิกจ่าย'}],2569,'DOH');
  assert.equal(Payment.applyRegistryImport(paidState,attemptedDowngrade,{0:'overwrite'}).state.contractRegistry[0].payment,'เบิกจ่ายแล้ว','month-only data cannot downgrade a paid record');
 });
+
+test('explicit paid status includes all 43 verified rows without changing the default queue', async()=>{
+ const {createWeeklyRenderers}=await import('../src/pages/weekly-table.js');
+ const {createContractFilterIndex}=await import('../src/contract-filters.js');
+ const rows=Array.from({length:44},(_,i)=>({p:{id:String(i),contract:'QA-'+String(i).padStart(2,'0'),title:'งานทดสอบ'},e:i<43?{...valid,confirmed:i<10}:{actual:1,payment:'รอส่งมอบงาน'}}));
+ const ids=new Set(rows.slice(0,43).map(x=>x.p.id));
+ const idx=createContractFilterIndex({stage:row=>Payment.deriveContractStage(row,'2026-10-12')});
+ let dashboardStage='all',query='',page=1,shownReport;
+ const label=()=>'',byOrder=(a,b)=>Number(a.p.id)-Number(b.p.id);
+ const render=createWeeklyRenderers(()=>({
+  ...Payment,activePaidCarryIds:()=>ids,noPaidCarry:new Set(),dashboardStage,weeklyPaidShowAllReport:shownReport,selected:'R',
+  sortTableRecords:x=>x,sortRows:byOrder,weeklySort:{},tableSize:()=>10,getPage:()=>page,setPage:v=>{page=v;},esc:String,query,
+  state:{contractRegistry:[],workTypes:[]},report:()=>report,reportRowsMatching:(items,{omitStatus=false}={})=>items.filter(row=>idx.matches(row,{status:omitStatus?'all':dashboardStage,query})),
+  weeklyExpired:()=>false,sortHead:label,weeklyInlinePaidLocked:()=>false,miniIcon:label,renderIconAction:label,renderWeeklyPersonPrefix:label,renderPnStatusIcon:label
+ }));
+ assert.match(render.summary(rows),/เบิกจ่ายแล้ว 43 สัญญา/);
+ assert.match(render.table(rows,true),/data-id="43"/);
+ assert.doesNotMatch(render.table(rows,true),/data-id="0"/);
+ dashboardStage='paid';
+ assert.match(render.table(rows,true),/แสดง 1–10 จาก 43 รายการ/);
+ assert.doesNotMatch(render.table(rows,true),/data-id="43"/);
+ page=5;assert.match(render.table(rows,true),/แสดง 41–43 จาก 43 รายการ/);
+ query='QA-42';page=1;assert.match(render.table(rows,true),/data-id="42"/);
+ dashboardStage='all';query='';assert.doesNotMatch(render.table(rows,true),/data-id="42"/);
+ shownReport='R';assert.match(render.table(rows,true),/แสดง 1–10 จาก 44 รายการ/);
+});

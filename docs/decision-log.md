@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-18 - Separate explicit paid browsing from the weekly update queue
+
+- Use the same status selection for Weekly cards and filters. An explicit paid status displays verified paid rows rather than pruning them from the table, while the default update queue still omits them. Preserve search and other facets; clear the incompatible unconfirmed flag when selecting paid. The paid verification, confirmation and save rules stay unchanged. Revert the renderer, status binding, generated bundles and regression together.
+
 ## 2026-12-18 - Put weekly payment actions in Manage
 
 - Keep the payment lifecycle badge next to the contract number, remove the redundant payment table column and show the single labeled date or paid-correction action inside Manage. Use the existing shared semantic calendar/edit palette, with visible text rather than a tooltip-only action. No changes to saved dates, payment state, confirmation, or report exports. Revert the table, renderer, shared action styling and focused tests together.
