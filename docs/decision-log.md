@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-18 - Match imported contractor names against the register
+
+- Reuse registered names and aliases plus legal-form-aware abbreviation matching. Unknown or conflicting names require explicit selection or skip, rather than creating a new contractor or changing an existing assignment. Keep file spelling for audit and learn an alias only with opt-in. Preserve whole-file confirmation and revision checks. No schema or access changes. Revert the import source, generated bundle and tests together to roll back.
+
 ## 2026-12-17 - Check for PN Weekly updates when an active tab comes back
 
 - A WebKit test with a tab left open showed no update notice after reconnecting until an explicit Service Worker update check. Reuse the existing registration and notice: check when the browser reconnects or the tab becomes visible, without forcing activation, navigation, or reload. Keep the old cache in use until all PN Weekly tabs are closed; do not change draft persistence or production data. Require the two-version PWA test to discover the waiting worker on reconnect without calling update from the test. Revert the listener, generated bundle and regression expectation together to roll back.

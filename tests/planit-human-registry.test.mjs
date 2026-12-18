@@ -30,20 +30,32 @@ test('contradictory and non-unique business keys never update another contract',
  const wrong=preview(s,[{...row('หจก.ทดสอบ'),workspaceId:'foreign'}])[0];
  assert.ok(wrong.errors.length);
 });
-test('exact alias links, fuzzy suggestions do not link, and unmatched pending names are reused',()=>{
+test('verified names and aliases link without auto-creating or rewriting the master',()=>{
  const s=state(),alias=apply(s,[row('หจก.ทดสอบ')]).state;
  assert.equal(alias.contractRegistry.at(-1).contractorId,'CTR-private');
- const n='ห้างหุ้นส่วนทดศอบ';
- assert.equal(A.registryImportContractorMatch(s,n).exact.length,0);
- const first=apply(s,[{...row(n),contractorCanonicalName:'Poison',contractorAliases:'["BAD"]'}]).state;
- const pending=first.contractors.find(c=>c.name===n);assert.ok(pending?.needsNameReview);assert.equal(pending.aliases,undefined);
- const again=apply(first,[row(n,'011/2569')]).state;
- assert.equal(again.contractors.length,first.contractors.length);
- assert.equal(again.contractRegistry.filter(r=>r.contractorId===pending.id).length,2);
- const oldAlias=again.contractors.find(c=>c.id==='CTR-private').aliases.slice();
- assert.equal(A.reassignContractor(again,pending.id,'CTR-private'),2);
- assert.deepEqual(again.contractors.find(c=>c.id==='CTR-private').aliases,oldAlias);
- assert.equal(again.contractRegistry.filter(r=>r.contractorRaw===n&&r.contractorId==='CTR-private').length,2);
+ const unknown={...row('ห้างหุ้นส่วนทดศอบ'),contractorCanonicalName:'Poison',contractorAliases:'["BAD"]',contractorId:'CTR-private'};
+ const prior=structuredClone(s);
+ assert.throws(()=>apply(s,[unknown]),/เลือกผู้รับจ้างในทะเบียนหรือข้าม/);
+ assert.equal(apply(s,[unknown],{}, {0:'skip'}).skipped,1);
+ assert.deepEqual(s,prior);
+ const chosen=apply(s,[unknown],{0:{id:'CTR-private'}}).state;
+ assert.deepEqual(chosen.contractors,s.contractors);
+ assert.equal(chosen.contractRegistry.at(-1).contractorId,'CTR-private');
+ assert.equal(chosen.contractRegistry.at(-1).contractorRaw,unknown.contractorRaw);
+ assert.equal(chosen.contractRegistry.at(-1).contractorCanonicalName,undefined);
+});
+test('legal abbreviations compare only the same entity type; an incumbent cannot be replaced automatically',()=>{
+ const s=state();
+ s.contractors.push({id:'CTR-company',name:'บริษัท ทดสอบ จำกัด'},{id:'CTR-partner',name:'ห้างหุ้นส่วนจำกัด ตัวอย่าง'},{id:'CTR-listed',name:'บริษัท ทดสอบ จำกัด (มหาชน)'});
+ for(const [raw,id] of [['บจก. ทดสอบ','CTR-company'],['หจก. ตัวอย่าง','CTR-partner'],['บมจ. ทดสอบ','CTR-listed']]){
+  assert.equal(A.registryImportContractorMatch(s,raw).automatic?.id,id);
+ }
+ assert.equal(A.registryImportContractorMatch(s,'ทดสอบ').automatic,null);
+ const update={...s.contractRegistry[0],contractorRaw:'บจก. ทดสอบ'};
+ assert.throws(()=>apply(s,[update]),/เลือกผู้รับจ้างในทะเบียนหรือข้าม/);
+ assert.equal(apply(s,[update],{0:{id:'CTR-company'}}).state.contractRegistry[0].contractorId,'CTR-company');
+ assert.equal(apply(s,[{...update,contractorRaw:''}]).state.contractRegistry[0].contractorId,'CTR-private');
+ assert.equal(apply(s,[{...update,contractorRaw:''}]).state.contractRegistry[0].contractorRaw,s.contractRegistry[0].contractorRaw);
 });
 test('ambiguity requires explicit choice or skip; learning needs opt-in and rejects collisions',()=>{
  const s=state();s.contractors.push({id:'CTR-second',name:'รายอื่น',aliases:['หจก.ทดสอบ'],needsNameReview:true});
@@ -57,4 +69,15 @@ test('ambiguity requires explicit choice or skip; learning needs opt-in and reje
  assert.equal(A.registryImportContractorMatch(no,'นามสะกดใหม่').exact.length,0);
  const yes=apply(s,novel,{0:{id:'CTR-private',remember:true}}).state;
  assert.equal(A.registryImportContractorMatch(yes,'นามสะกดใหม่').exact[0].id,'CTR-private');
+});
+
+test('stale selections and newly ambiguous auto-matches fail without changing contracts or masters',()=>{
+ const s=state(),rows=[row('หจก.ทดสอบ')],p=preview(s,rows),stale=structuredClone(s);
+ stale.contractors[0].archived=true;
+ const copy=structuredClone(stale);
+ assert.throws(()=>A.applyRegistryImport(stale,p,{0:'overwrite'},{0:{id:'CTR-private'}}),/รายชื่อผู้รับจ้างเปลี่ยนแล้ว/);
+ assert.deepEqual(stale,copy);
+ stale.contractors[0].archived=false;
+ stale.contractors.push({id:'CTR-duplicate',name:'หจก.ทดสอบ'});
+ assert.throws(()=>A.applyRegistryImport(stale,p,{0:'overwrite'},{}),/หลายราย/);
 });
