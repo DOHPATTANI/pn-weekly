@@ -25,7 +25,7 @@ const registryViewCache=new WeakMap();function registryVisibleRecords(){const ke
 
 
 const financeLabels=[['budgetAct','พ.ร.บ.'],['allocatedBudget','จัดสรร'],['poAmount','PO'],['carryBudget','เงินกันปีถัดไป'],['paidFiscal','เบิกจ่ายภายในปีงบประมาณ'],['paidCarry','เบิกจ่ายเงินกันปีถัดไป']];
-const segmentFields=[['routeNumber','หมายเลขทางหลวง'],['controlSection','ตอนควบคุม'],['sectionName','ชื่อตอน / โครงการ'],['kmStart','กม.เริ่มต้น'],['kmEnd','กม.สิ้นสุด'],['direction','ฝั่งที่ทำงาน'],['workExtent','ลักษณะช่วงงาน'],['routeNote','หมายเหตุช่วงทาง']];
+const segmentFields=[['routeNumber','หมายเลขทางหลวง'],['controlSection','ตอนควบคุม'],['sectionName','ชื่อตอน'],['kmStart','กม.เริ่มต้น'],['kmEnd','กม.สิ้นสุด'],['direction','ฝั่งที่ทำงาน'],['workExtent','ลักษณะช่วงงาน'],['routeNote','หมายเหตุช่วงทาง']];
 const segmentLinkFields=typeof HIGHWAY_SEGMENT_LINK_FIELDS!=='undefined'?HIGHWAY_SEGMENT_LINK_FIELDS:['highwaySectionId','highwayRouteId','highwaySectionLabel','highwayLinkedAt'];
 function hwSegmentRegistryLists(){const reg=typeof highwayState==='object'?highwayState:null;const data=reg?.registryData||reg||{};return{routes:Array.isArray(data.routes)?data.routes:[],sections:Array.isArray(data.sections)?data.sections:[]};}
 const contractWorkSides=Object.freeze([{value:'LT',label:'ซ้ายทาง'},{value:'RT',label:'ขวาทาง'},{value:'LT+RT',label:'ทั้งสองฝั่ง'}]);
