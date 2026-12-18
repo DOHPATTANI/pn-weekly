@@ -88,22 +88,24 @@ function openContractChild(opener,{title,markup='',setup,save,remove,removeMessa
 }
 function contractSegmentPopup(seg,index,direct){
  const prefix='seg_'+index+'_',hidden=(key,value)=>'<input type="hidden" name="'+key+'" value="'+esc(value??'')+'">';
- const markup='<label class="field">สายทางจากทะเบียน<select data-reg-route></select></label><label class="field">ตอนควบคุมจากทะเบียน<select data-reg-section></select></label><p class="hint" data-contract-section-waiting role="status" hidden>รอเลือกตอนควบคุม</p>'+segmentFields.map(([k,l])=>contractSegmentField(seg,index,k,l,direct)).join('')+segmentLinkFields.map(k=>hidden(prefix+k,seg[k])).join('')+(direct?hidden(prefix+'requireSection','1'):'');
+ const markup='<label class="field">สายทางจากทะเบียน<select data-reg-route></select></label><label class="field">ตอนควบคุมจากทะเบียน<select data-reg-section></select></label><p class="hint" data-contract-section-waiting role="status" hidden>รอเลือกตอนควบคุม</p><p class="hint" data-contract-section-derived role="status" hidden>แสดงตามข้อมูลช่วงทางที่ตรงกับทะเบียนปัจจุบัน โดยไม่ได้บันทึกการจับคู่เพิ่ม</p>'+segmentFields.map(([k,l])=>contractSegmentField(seg,index,k,l,direct)).join('')+segmentLinkFields.map(k=>hidden(prefix+k,seg[k])).join('')+(direct?hidden(prefix+'requireSection','1'):'');
  const setup=form=>{
   const route=form.querySelector('[data-reg-route]'),section=form.querySelector('[data-reg-section]'),value=k=>form.elements[prefix+k],active=x=>(x.isActive??x.is_active)!==false;
   const waiting=form.querySelector('[data-contract-section-waiting]');let choosing=false;const showWaiting=()=>{waiting.hidden=!(choosing&&route.value&&!value('highwaySectionId').value);};const clearLink=()=>segmentLinkFields.forEach(k=>{value(k).value='';});
   const fill=(select,list,label,chosen)=>{select.replaceChildren(new Option(label,''),...list);select.value=chosen??'';if(select.selectedIndex<0)select.selectedIndex=0;};
   const refresh=(routeId=value('highwayRouteId').value,sectionId=value('highwaySectionId').value)=>{
    const registry=highwayState.isSyntheticFallback?{routes:[],sections:[]}:hwSegmentRegistryLists(),routes=registry.routes.filter(active);
-   const linked=registry.sections.find(x=>String(x.id)===sectionId),current=routes.find(x=>String(x.id)===(routeId||String(linked?.routeId??linked?.route_id??'')));
+   const inferred=!choosing&&!sectionId?resolveImportedContractSection({...Object.fromEntries(['routeNumber','controlSection','sectionName','kmStart','kmEnd'].map(k=>[k,value(k).value===String(seg[k]??'')?seg[k]:value(k).value])),highwayRouteId:routeId},registry):null;
+   const linked=inferred??registry.sections.find(x=>String(x.id)===sectionId),current=routes.find(x=>String(x.id)===(routeId||String(linked?.routeId??linked?.route_id??'')));
+   form.querySelector('[data-contract-section-derived]').hidden=!inferred;
    fill(route,routes.map(x=>new Option('ทล.'+(x.routeCode??x.route_code)+' · '+(x.officialName??x.official_name??''),String(x.id))),'เลือกสายทาง',current?.id);
    const children=registry.sections.filter(x=>current&&active(x)&&String(x.routeId??x.route_id)===route.value);
-   fill(section,children.map(x=>new Option(formatControlSectionOption(x,current.routeCode??current.route_code),String(x.id))),'เลือกตอนควบคุม',sectionId);section.disabled=!route.value;showWaiting();
+   fill(section,children.map(x=>new Option(formatControlSectionOption(x,current.routeCode??current.route_code),String(x.id))),'เลือกตอนควบคุม',inferred?.id??sectionId);section.disabled=!route.value;showWaiting();
   };
   const resetIdentity=()=>{if(direct)for(const k of ['routeNumber','controlSection','sectionName'])value(k).value='';clearLink();};
   route.onchange=()=>{choosing=true;const id=route.value;resetIdentity();refresh(id,'');};
-  section.onchange=()=>{choosing=true;const {routes,sections}=hwSegmentRegistryLists(),rt=routes.find(x=>active(x)&&String(x.id)===route.value),sc=sections.find(x=>active(x)&&String(x.id)===section.value&&String(x.routeId??x.route_id)===route.value);if(!rt||!sc||highwayState.isSyntheticFallback){resetIdentity();showWaiting();return;}for(const [k,v]of Object.entries({routeNumber:rt.routeCode??rt.route_code,controlSection:sc.sectionCode??sc.section_code,sectionName:sc.sectionName??sc.section_name}))value(k).value=v??'';const source=segmentsFromForm(new FormData(form))[0]||{};const next=computeReversibleSectionLink(source,sc,rt);segmentLinkFields.forEach(k=>{value(k).value=next?.[k]||'';});showWaiting();};
-  for(const k of ['routeNumber','controlSection'])if(!direct)value(k).oninput=()=>{clearLink();refresh('','');};
+  section.onchange=()=>{choosing=true;const {routes,sections}=hwSegmentRegistryLists(),rt=routes.find(x=>active(x)&&String(x.id)===route.value),sc=sections.find(x=>active(x)&&String(x.id)===section.value&&String(x.routeId??x.route_id)===route.value);if(!rt||!sc||highwayState.isSyntheticFallback){resetIdentity();showWaiting();return;}for(const [k,v]of Object.entries({routeNumber:rt.routeCode??rt.route_code,controlSection:sc.sectionCode??sc.section_code,sectionName:sc.sectionName??sc.section_name}))value(k).value=v??'';const source=segmentsFromForm(new FormData(form))[0]||{};const next=computeReversibleSectionLink(source,sc,rt);segmentLinkFields.forEach(k=>{value(k).value=next?.[k]||'';});form.querySelector('[data-contract-section-derived]').hidden=true;showWaiting();};
+  if(!direct)for(const k of ['routeNumber','controlSection','sectionName','kmStart','kmEnd'])value(k).oninput=()=>{if(k==='routeNumber'||k==='controlSection')clearLink();if(!value('highwaySectionId').value){choosing=false;refresh();}};
   refresh();if(!highwayState?.loaded)void loadHighwayRegistry({silent:true}).then(()=>{if(form.isConnected&&!route.value)refresh();});
  };return {markup,setup};
 }

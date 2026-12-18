@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as A from '../app.js';
-import {contractImportSplitProposal as propose,contractImportSplitMarkup as markup,contractImportConfirmSplits as confirm} from '../contract-import-review.js';
+import {contractImportSplitProposal as propose,contractImportSplitMarkup as markup,contractImportConfirmSplits as confirm,resolveImportedContractSection as resolve} from '../contract-import-review.js';
 const north={id:'s-first',route_id:'r',section_code:'0001',section_name:'North - Center',km_start_m:0,km_end_m:2000,is_active:true};
 const south={...north,id:'s-second',section_code:'0002',section_name:'Center - South',km_start_m:2000,km_end_m:5000};
 const registry={routes:[{id:'r',route_code:'0042',is_active:true}],sections:[north,south]};
@@ -57,4 +57,16 @@ test('Province accepted split replaces its flat coordinates and preserves exact 
  const res=A.applyRegistryImport(s,confirmed,{},{}).state.contractRegistry[0];
  assert.deepEqual(res.segments.map(seg=>[seg.controlSection,seg.kmStart,seg.kmEnd,seg.direction,seg.routeNote]),[['0001','1+940','2+000','RT','Synthetic note'],['0002','2+000','2+123','RT','Synthetic note']]);
  assert.ok(res.segments.every(seg=>!seg.highwaySectionId)); // Trusted server resolves stable FK, never upload one.
+});
+
+test('strict single-section suggestion matches inclusive end, never writes an ID or guesses',()=>{
+ const item={routeNumber:'42',controlSection:'1',sectionName:'North – Center ตอน 1',kmStart:'0+000',kmEnd:'2+000'};
+ assert.equal(resolve(item,registry)?.id,north.id);
+ assert.equal(resolve({...item,kmStart:10,kmEnd:2000},registry)?.id,north.id);
+ assert.equal(resolve({...item,kmStart:'2+000'},registry),null);
+ assert.equal(resolve({...item,kmEnd:'2+001'},registry),null);
+ for(const segment of [{...item,kmStart:'1,000+000'},{...item,routeNumber:''},{...item,sectionName:'Likely North – Center'},{...item,highwaySectionId:'stale'},{...item,highwayRouteId:'other'}])assert.equal(resolve(segment,registry),null);
+ assert.equal(resolve(item,{...registry,sections:[{...north,is_active:false}]}),null);
+ assert.equal(resolve(item,{...registry,sections:[...registry.sections,{...north,id:'second-candidate'}]}),null);
+ assert.equal(Object.hasOwn(item,'highwaySectionId'),false);
 });

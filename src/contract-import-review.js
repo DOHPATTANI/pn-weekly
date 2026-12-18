@@ -68,6 +68,20 @@ const sectionName=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').
 const metre=v=>{if(typeof v==='number')return Number.isSafeInteger(v)&&v>=0?v:null;const m=String(v??'').normalize('NFKC').trim().match(/^(\d{1,13})\+(\d{1,3})$/);const n=m?Number(m[1])*1000+Number(m[2]):null;return Number.isSafeInteger(n)?n:null;};
 const stamp=n=>Math.floor(n/1000)+'+'+String(n%1000).padStart(3,'0');
 
+// Mirror the strict SQL rule for display only; never claim an inferred ID is the stored FK.
+export function resolveImportedContractSection(seg,registry){
+ if(!seg||String(seg.highwaySectionId??'').trim())return null;
+ const code=roadCode(seg.routeNumber),control=roadCode(seg.controlSection),name=sectionName(seg.sectionName),start=metre(seg.kmStart),end=metre(seg.kmEnd);
+ if(!code||!control||!name||start===null||end===null||start>end)return null;
+ const routes=new Map((registry?.routes??[]).filter(r=>(r.is_active??r.isActive)===true&&roadCode(r.route_code??r.routeCode)===code&&(!seg.highwayRouteId||String(r.id)===String(seg.highwayRouteId))).map(r=>[String(r.id),r]));
+ const names=[name,name.replace(/\s+ตอน\s+\d+$/,'')];
+ const matches=(registry?.sections??[]).filter(s=>{
+  const from=s.km_start_m??s.kmStartM,to=s.km_end_m??s.kmEndM,n=sectionName(s.section_name??s.sectionName);
+  return s.id&&(s.is_active??s.isActive)===true&&routes.has(String(s.route_id??s.routeId))&&roadCode(s.section_code??s.sectionCode)===control
+   &&n&&names.includes(n)&&Number.isSafeInteger(from)&&Number.isSafeInteger(to)&&start>=from&&start<to&&end<=to;
+ });
+ return matches.length===1?matches[0]:null;
+}
 export function contractImportSplitProposal(seg,registry){
  if(!seg||seg.highwaySectionId)return null;
  const code=roadCode(seg.routeNumber),control=roadCode(seg.controlSection),name=sectionName(seg.sectionName),start=metre(seg.kmStart),end=metre(seg.kmEnd);

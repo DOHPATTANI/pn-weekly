@@ -31,21 +31,28 @@ test('workspace-safe segment FK keeps existing authority and survives projection
   await db.exec(priorSnapshot);
   await db.query("insert into public.pn2_workspaces(workspace_id,revision,document) values($1,0,'{}')",[uid]);
   await db.query('insert into public.pn2_fiscal_years(workspace_id,year) values($1,2569)',[uid]);
-  await db.query("insert into public.pn2_funding_sources(workspace_id,id,name) values($1,'DOH','Synthetic')",[uid]);
+  await db.query("insert into public.pn2_funding_sources(workspace_id,id,name) values($1,'DOH','Synthetic'),($1,'PROVINCE','Synthetic province')",[uid]);
   await db.query(`insert into public.doh_highway_routes(id,workspace_id,route_code,official_name)
    values('r42',$1,'0042','Fixture'),('alt42',$1,'42','Fixture'),('r43',$1,'0043','Fixture'),('rx',$2,'0042','Fixture')`,[uid,other]);
   await db.query(`insert into public.doh_highway_control_sections(id,workspace_id,route_id,section_code,section_name,km_start_m,km_end_m,is_active)
    values ('unique',$1,'r42','0201','Fixture',0,100,true),('amb-one',$1,'r42','0202','Fixture',0,100,true),
     ('amb-two',$1,'alt42','202','Fixture',100,200,true),('inactive',$1,'r43','0201','Fixture',0,100,false),
     ('foreign',$2,'rx','0201','Fixture',0,100,true)`,[uid,other]);
-  const insert=(id,segments)=>db.query(`insert into public.pn2_contract_registry(workspace_id,id,contract_no,fiscal_year,funding_source,title,start_date,end_date,base_days,payload)
-   values ($1,$2,$2,2569,'DOH','Fixture','2026-10-01','2026-10-07',7,$3)`,[uid,id,JSON.stringify({segments})]);
+  const insert=(id,segments,funding='DOH')=>db.query(`insert into public.pn2_contract_registry(workspace_id,id,contract_no,fiscal_year,funding_source,title,start_date,end_date,base_days,payload)
+   values ($1,$2,$2,2569,$4,'Fixture','2026-10-01','2026-10-07',7,$3)`,[uid,id,JSON.stringify({segments}),funding]);
   await insert('historical',seed);
   const workspaceBefore=(await db.query('select document,revision from public.pn2_workspaces where workspace_id=$1',[uid])).rows;
   const ids=async id=>(await db.query(`select highway_section_id from public.pn2_registry_segments where workspace_id=$1 and registry_id=$2 order by ordinal`,[uid,id])).rows.map(x=>x.highway_section_id);
   const payload=async id=>(await db.query('select payload from public.pn2_contract_registry where workspace_id=$1 and id=$2',[uid,id])).rows[0].payload;
   await db.exec(sql);
   const after=['unique','amb-one','amb-one',null,null,null,null,'inactive'];
+  for(const funding of ['DOH','PROVINCE']){
+   const row=segment('42','0201',{kmStart:'0+000',kmEnd:'0+100'});
+   const key='new-import-'+funding;
+   await insert(key,[row],funding);
+   assert.deepEqual(await ids(key),['unique']);
+   assert.deepEqual((await payload(key)).segments,[row],'authoritative FK is stored separately from original payload');
+  }
   const strict=[
    segment('0042','0201',{sectionName:'  Fixture  ตอน 1 ',kmStart:'0+010',kmEnd:'0+100'}),
    segment('0042','0201',{sectionName:'similar Fixture'}),
