@@ -2095,7 +2095,7 @@ function bindHighways(){
   }
  });
 
- const syncSearchInputs=(id,targetObj,key,pageKey,liveText=false)=>{
+ const syncSearchInputs=(id,targetObj,key,pageKey,liveText=false,picker=false)=>{
   const el=(0, host.$)(id);
   if(!el)return;
   const eventName=el.tagName==='SELECT'?'change':'input';
@@ -2104,9 +2104,9 @@ function bindHighways(){
    targetObj[key]=e.target.value;
    if(pageKey)highwayState[pageKey]=1;
    if(el.tagName==='SELECT'||(liveText&&!e.isComposing)){
-    const rowPickerId=(id==='#hw-row-section'||id==='#hw-row-side')&&el.closest('label')?.nextElementSibling?.querySelector('.pn-smart-choice-trigger:focus')?.id;
+    const pickerId=(picker||id==='#hw-row-section'||id==='#hw-row-side')&&el.closest('label')?.nextElementSibling?.querySelector('.pn-smart-choice-trigger:focus')?.id;
     (0, host.render)();
-    if(rowPickerId)(0,host.$)('#'+rowPickerId)?.focus({preventScroll:true});
+    if(pickerId)(0,host.$)('#'+pickerId)?.focus({preventScroll:true});
     if(liveText){
      const next=(0, host.$)(id);
      next?.focus();
@@ -2140,10 +2140,14 @@ function bindHighways(){
  syncSearchInputs('#hw-sections-status',highwayState.filters,'statusFilter','sectionsPage');
 
  syncSearchInputs('#hw-pav-query',highwayState.pavementFilters,'query','pavementPage',true);
- syncSearchInputs('#hw-pav-section',highwayState.pavementFilters,'sectionId','pavementPage');
- syncSearchInputs('#hw-pav-year',highwayState.pavementFilters,'surveyYear','pavementPage');
- syncSearchInputs('#hw-pav-surface',highwayState.pavementFilters,'surfaceType','pavementPage');
- syncSearchInputs('#hw-pav-side',highwayState.pavementFilters,'side','pavementPage');
+ for(const [id,key,label] of [
+  ['hw-pav-section','sectionId','ตอนควบคุม'],['hw-pav-year','surveyYear','ปีสำรวจ (พ.ศ.)'],
+  ['hw-pav-surface','surfaceType','ประเภทผิวทาง'],['hw-pav-side','side','ฝั่งทาง']
+ ]){
+  const selector='#'+id;
+  host.mountNativeSmartChoice?.((0,host.$)(selector),id+'-choice',label);
+  syncSearchInputs(selector,highwayState.pavementFilters,key,'pavementPage',false,true);
+ }
 
  syncSearchInputs('#hw-row-query',highwayState.rowFilters,'query','rowPage',true);
  syncSearchInputs('#hw-row-section',highwayState.rowFilters,'sectionId','rowPage');
