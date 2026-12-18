@@ -26,5 +26,22 @@ function weeklySummary(rows){
   return `<button type="button" data-filter="${key}" class="summary-count weekly-bento-card card-${key} status-${key} ${dashboardStage===key?'selected':''}" aria-pressed="${dashboardStage===key}" aria-label="${label} ${count} สัญญา ${percent} ของทั้งหมด"><span class="pn-week-ring" aria-hidden="true"><svg viewBox="0 0 40 40" focusable="false"><circle class="pn-week-ring-track" cx="20" cy="20" r="16"/><circle class="pn-week-ring-arc" cx="20" cy="20" r="16" pathLength="100" transform="rotate(-90 20 20)" style="--pn-ring-offset:${offset};${count?'':'visibility:hidden'}"/></svg><span class="pn-week-ring-number">${percent}</span></span><div class="bento-top">${renderPnStatusIcon(key,'pn-week-status-icon')}<span class="bento-title">${label}</span></div><div class="bento-body"><strong class="stat-number bento-number">${count.toLocaleString('th-TH')}</strong></div><div class="bento-foot"><span class="bento-subtext">${sub}</span></div></button>`;
  }).join('')}</div></section>`;
 }
- return {table:projectTable,summary:weeklySummary};
+ /** Render the selected weekly snapshot once; capabilities and writes belong to the shell. */
+ function weeklyDetail({project,entry,week,range,expired,fmt}){
+  const {esc,openWeeklyLifecycle}=getBindings();
+  const {stage,label}=openWeeklyLifecycle(entry||{});
+  const facts=items=>'<dl>'+items.map(([name,value])=>'<div><dt>'+esc(name)+'</dt><dd>'+esc(value||'ยังไม่ระบุ')+'</dd></div>').join('')+'</dl>';
+  const metrics=[['แผนสะสม',entry?.plan],['ผลงานสัปดาห์นี้',entry?.weekly],['ผลงานสะสม',entry?.actual]];
+  const date=value=>value?fmt(value):'';
+  return `<header class="pn-week-detail-hero"><p>${esc(week)} · ${esc(range)}</p><div><h3>${esc(project?.contract||'ไม่ระบุเลขสัญญา')}</h3>${expired?'<span class="pill red pn-weekly-contract-expired">หมดอายุสัญญา</span>':''}<span class="pill pn-weekly-lifecycle pn-weekly-lifecycle-${stage}">${esc(label)}</span></div><strong>${esc(project?.title||'ไม่ระบุชื่องาน')}</strong></header>
+    <section><h4>ความก้าวหน้า</h4><dl class="pn-week-detail-metrics">${metrics.map(([name,value])=>'<div><dt>'+esc(name)+'</dt><dd>'+esc(value==null||value===''?'–':String(value)+'%')+'</dd></div>').join('')}</dl></section>
+    <div class="pn-week-detail-pair"><section><h4>ผู้เกี่ยวข้อง</h4>${facts([['ผู้รับจ้าง',project?.contractor],['ผู้ควบคุมงาน',project?.supervisor]])}</section><section><h4>ส่งมอบ ตรวจรับ และเบิกจ่าย</h4>${facts([['วันส่งมอบงาน',date(entry?.deliveryDate)],['วันตรวจรับงาน',date(entry?.acceptanceDate)],['วันเบิกจ่าย',date(entry?.paymentDate)]])}</section></div>
+    <section class="pn-week-detail-note"><h4>หมายเหตุ</h4><p>${esc(entry?.note||'ไม่มีหมายเหตุ')}</p></section>`;
+ }
+ /** Layout only: all permissions, modal controls and event binding remain in the application shell. */
+ function weeklyDetailDialog(extra,deleteReason,open,datesLabel,weeklyAction){
+  const {esc}=getBindings();
+  return `<article class="row-detail pn-week-detail">${extra}<p class="hint" id="row-detail-limits">${esc(deleteReason)}</p><div class="dialog-actions record-actions pn-week-detail-actions" role="group" aria-label="คำสั่งรายละเอียดรายสัปดาห์">${weeklyAction('close','close','ปิดหน้าต่าง')}${open?weeklyAction('open','open','เปิดรายงาน'):''}${datesLabel?weeklyAction('date','dates',datesLabel):''}${weeklyAction('delete','delete','ลบ')}${weeklyAction('edit','edit','แก้ไข')}</div></article>`;
+ }
+ return {table:projectTable,summary:weeklySummary,detail:weeklyDetail,detailDialog:weeklyDetailDialog};
 }

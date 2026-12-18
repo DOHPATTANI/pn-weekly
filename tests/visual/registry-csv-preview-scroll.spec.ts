@@ -15,6 +15,7 @@ for(const mode of ['light','dark'])test('registry CSV preview scrolls without co
   const rpc=url.pathname.split('/').at(-1)??'';
   if(rpc==='pn2_load_screen'||rpc==='pn2_load_scope')return route.fulfill({json:workspace});
   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
+  if(rpc==='pn2_highway_list_registry')return route.fulfill({json:{routes:[],sections:[],audit:[]}});
   if(rpc.startsWith('pn2_')&&!rpc.startsWith('pn2_load_'))writes.push(rpc);
   return route.abort();
  });
@@ -25,7 +26,10 @@ for(const mode of ['light','dark'])test('registry CSV preview scrolls without co
  await page.locator('[data-action="import-registry-csv"]').filter({visible:true}).first().click();
  const modal=page.locator('#modal[open]');
  await modal.locator('#registry-file').setInputFiles(fixture);
- await modal.locator('#load-registry-file').click();
+ const read=modal.locator('#load-registry-file');
+ await expect(read).toHaveAccessibleName('อ่านไฟล์และตรวจข้อมูล');
+ await expect(read.locator('svg')).toHaveAttribute('aria-hidden','true');
+ await read.click();
  const preview=modal.locator('#registry-import-preview');
  await expect(preview.locator('tbody tr')).toHaveCount(fixtureRows.length);
  const first=preview.locator('tbody [data-row-selector]').first();
@@ -41,6 +45,9 @@ for(const mode of ['light','dark'])test('registry CSV preview scrolls without co
  expect(geometry.overflowY).toBe('auto');
  const confirm=preview.locator('#commit-registry-import');
  await expect(confirm).toBeEnabled();
+ await expect(confirm).toHaveAttribute('data-modal-action','import');
+ await expect(confirm.locator('svg')).toHaveAttribute('aria-hidden','true');
+ await expect(preview.locator('#download-registry-csv')).toHaveAccessibleName('ดาวน์โหลด Excel');
  await confirm.click({trial:true});
  expect(await confirm.evaluate(button=>{
   const rect=button.getBoundingClientRect();

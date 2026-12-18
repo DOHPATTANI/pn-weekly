@@ -10,8 +10,8 @@ const workspace=applyWorkCodeCatalog(normalizeState({
 const route={id:'qa-route',route_code:'0042',official_name:'QA fixture',is_active:true};
 const section={id:'qa-section',route_id:route.id,section_code:'0201',section_name:'QA fixture',
  km_start_m:10000,km_end_m:20000,is_active:true};
-const canonical={section_id:section.id,section_name:'QA stale title',route_code:'0077',section_code:'0999',side:'both',km_start_m:10000,km_end_m:12000,is_active:true,
- row_width_left_m:8,row_width_right_m:9};
+const canonical={section_id:section.id,section_name:'QA stale title',route_code:'0077',section_code:'0999',side:'both',km_start_m:10000,km_end_m:10052,is_active:true,
+ row_width_left_m:20,row_width_right_m:20};
 const hostAnchor=' get zoomToHighwaySection(){return zoomToHighwaySection;}\n},{deferRowReads:true,deferPavementReads:true});';
 
 for (const deferRow of [false,true]) test('actual app shell Roadnet '+(deferRow?'deferred ROW default':'eager comparison'),async({page,baseURL})=>{
@@ -63,11 +63,32 @@ for (const deferRow of [false,true]) test('actual app shell Roadnet '+(deferRow?
  expect(reads.filter(r=>r==='pavement')).toHaveLength(1);
  expect(reads.filter(r=>r==='row')).toHaveLength(deferRow?0:1);
  await show('row');
- const row=page.locator('[data-hw-select-row="qa-row"]');
+ const row=page.locator('[data-hw-select-row="qa-row"]'),eye=row.locator('[data-row-details]');
  await expect(row).toContainText('QA fixture');
  await expect(row).toContainText('0042');
  await expect(row).toContainText('0201');
  await expect(row).not.toContainText(/QA stale title|0077|0999|qa-section/);
+  await page.getByRole('button',{name:'จัดการ',exact:true}).click();
+ await expect(eye).toBeVisible();
+ await eye.click();
+ const dialog=page.locator('#modal'), detail=dialog.locator('.pn-grouped-detail');
+ await expect(dialog.getByRole('heading',{name:'รายละเอียดทะเบียนเขตทาง'})).toBeVisible();
+ await expect(detail.getByRole('heading')).toHaveCount(4);
+ await expect(detail).toContainText('0.052 กม. · 52 ม.');
+ await expect(detail).toContainText('10+052');
+ await expect(detail).toContainText('ประมาณ 40 ม.');
+ await expect(detail.getByRole('heading',{name:'เอกสารอ้างอิง'}).locator('..')).toContainText('ยังไม่ระบุ');
+ await expect(dialog.locator('[data-hw-popup-add],[data-row-detail-edit],[data-row-detail-delete]')).toHaveCount(3);
+ const sizes=await detail.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
+ expect(sizes.scroll-sizes.width).toBeLessThanOrEqual(1);
+ await page.keyboard.press('Escape');
+ await expect(dialog).toBeHidden();await expect(eye).toBeFocused();
+ await eye.press('Enter');await dialog.locator('[data-row-detail-edit]').click();
+ await expect(dialog.locator('form')).toBeVisible();
+ await dialog.locator('.dialog-head [data-close]').click();await expect(dialog).toBeHidden();
+ await eye.press('Enter');await dialog.locator('[data-row-detail-delete]').click();
+ await expect(dialog.locator('#pn-row-archive')).toBeVisible();
+ await dialog.locator('[data-row-archive-cancel]').click();await expect(dialog).toBeHidden();
  expect(reads).toEqual(deferRow?['pavement','row']:['row','pavement']);
  await show('pavement');
  await show('row');

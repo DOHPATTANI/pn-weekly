@@ -1,0 +1,33 @@
+import {expect,test} from '@playwright/test';
+import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+const fixture=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projects:[],contractors:[],years:[2569],reports:[],settings:{}}));
+test.use({serviceWorkers:'block'});
+test('basic-data CSV actions preview without writing and retain native file selection',async({page})=>{
+ const requests:string[]=[];
+ await page.route('**/*',route=>{
+  const u=new URL(route.request().url()),rpc=u.pathname.split('/').at(-1)??'';
+  if(['127.0.0.1','localhost'].includes(u.hostname))return route.continue();
+  if(['pn2_load_screen','pn2_load_scope'].includes(rpc))return route.fulfill({json:fixture});
+  if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
+  if(rpc==='pn2_highway_list_registry')return route.fulfill({json:{routes:[],sections:[],audit:[]}});
+  if(rpc==='pn2_highway_list_import_batch')return route.fulfill({json:{batch:null,rows:[]}});
+  if(rpc.startsWith('pn2_'))requests.push(rpc);
+  return route.abort();
+ });
+ await page.goto('/catalog');
+ await page.locator('#app .file-menu>summary').filter({visible:true}).first().click();
+ await page.locator('[data-master-csv-import]').filter({visible:true}).first().click();
+ const form=page.locator('#master-import');
+ const file=form.locator('#master-file'), read=form.getByRole('button',{name:'อ่านและตรวจข้อมูล'});
+ await expect(file).toHaveAttribute('type','file');
+ await expect(read.locator('svg')).toHaveAttribute('aria-hidden','true');
+ await file.setInputFiles({name:'contractor-qa.csv',mimeType:'text/csv',buffer:Buffer.from('\ufeffชื่อผู้รับจ้าง,ที่อยู่\r\nบริษัท สมมุติ,ที่อยู่ทดสอบ')});
+ await read.press('Enter');
+ await expect(form.locator('#master-preview tbody')).toContainText('บริษัท สมมุติ');
+ const commit=form.getByRole('button',{name:'นำเข้าเพิ่ม / อัปเดตข้อมูล'});
+ await expect(commit).toHaveAttribute('data-modal-action','import');
+ await expect(commit.locator('svg')).toHaveAttribute('aria-hidden','true');
+ await page.locator('#modal [data-close]').click();
+ await expect(form).toBeHidden();
+ expect(requests).toEqual([]);
+});

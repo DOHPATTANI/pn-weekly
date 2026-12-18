@@ -201,6 +201,19 @@ function hwBatchStatusMeta(status) {
  return { cls: 'warn', label: 'รอตรวจสอบ/ยืนยัน (staged)' };
 }
 
+export const createHighwayRowDetail = getBindings => (row, group) => {
+ const {esc}=getBindings();
+ const meters=value=>value==null?'ยังไม่ระบุ':value+' ม.';
+ const length=row.kmStartM!=null&&row.kmEndM>row.kmStartM?row.lengthKm.toFixed(3)+' กม. · '+meters(Math.round(row.lengthKm*1000)):'ยังไม่ระบุ';
+ const total=row.rowWidthLeftM!=null&&row.rowWidthRightM!=null?row.totalRowWidthM:row.rowWidthM;
+ const geometry=row.geometrySource==='registry-estimate'?'แนวอ้างอิงจากทะเบียน (ประมาณ)':row.geometrySource==='registry'?'แนวทะเบียนทางหลวง':row.hasGeometry?'มีแนวเส้น':'ยังไม่ระบุ';
+ return `<header class="record-overview"><h3 class="record-title">ทล. ${esc(row.routeCode)} · ตอน ${esc(row.sectionCode)}</h3><p>${esc(row.sectionName||'ยังไม่ระบุ')}</p><div class="record-state"><span class="pill">${esc(row.sideLabel)}</span>${row.isReadOnlySample?'<span class="pill">ตัวอย่าง</span>':''}</div></header><div class="record-sections pn-grouped-detail">
+ ${group('ช่วงเขตทาง',[['กม. เริ่มต้น',row.kmStartLabel],['กม. สิ้นสุด',row.kmEndLabel],['ระยะทาง',length]])}
+ ${group('ความกว้างเขตทาง',[['ซ้ายทาง',meters(row.rowWidthLeftM)],['ขวาทาง',meters(row.rowWidthRightM)],['ความกว้างรวม',total==null?'ยังไม่ระบุ':'ประมาณ '+meters(total)]])}
+ ${group('เอกสารอ้างอิง',[['เอกสารอ้างอิง',row.legalReference||'ยังไม่ระบุ']])}
+ ${group('แนวเส้น',[['สถานะแนวเส้น',geometry],...(row.sourceStatus?[['สถานะข้อมูล',row.sourceStatus]]:[])])}
+ </div>`;
+};
 export const createHighwayPage = getBindings => ctx => {
   const { PN_PAVEMENT_FORM_ENABLED,
     canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, pavementTablePresentation,

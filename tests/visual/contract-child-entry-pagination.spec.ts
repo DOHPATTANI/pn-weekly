@@ -34,8 +34,22 @@ test('details open the exact requested draft span or independently disclosed per
  const detail=()=>page.locator('[data-registry-view="'+id+'"]').click();
  const dismissDraft=()=>modal.locator('[data-cancel-contract]').click();
  const tools=()=>modal.locator('[data-toggle-detail-tools]').click();
- await detail();await tools();
- await modal.locator('[data-open-route-editor="1"]').click();
+ await detail();
+ const routeTools=modal.locator('[data-toggle-detail-tools]'),add=modal.locator('#detail-add-route');
+ await expect(routeTools).toHaveAttribute('data-modal-action','edit');
+ await expect(routeTools).toHaveAttribute('aria-expanded','false');
+ await expect(add).toBeHidden();
+ await tools();
+ await expect(routeTools).toHaveAttribute('aria-expanded','true');
+ await expect(add).toBeVisible();
+ const edit=modal.locator('[data-open-route-editor="1"]');
+ await expect(edit).toHaveAttribute('data-modal-action','edit');
+ await edit.click();
+ const save=popup.locator('[data-contract-child-save]'),remove=popup.locator('[data-contract-child-remove]');
+ await expect(save).toHaveAttribute('type','submit');
+ await expect(save.locator('svg')).toHaveAttribute('aria-hidden','true');
+ await expect(remove).toHaveAttribute('data-modal-action','delete');
+ await expect(popup.getByRole('button',{name:'ยกเลิก',exact:true})).toHaveAttribute('data-modal-action','cancel');
  await expect(popup.locator('[name=seg_1_kmStart]')).toHaveValue('90+100');
  await popup.locator('[data-contract-child-remove]').click();
  await expect(confirm).toBeVisible();
@@ -65,7 +79,9 @@ test('details open the exact requested draft span or independently disclosed per
  await dismissDraft();
 
  for(const key of ['inspection','supervision']){
-  await detail();await modal.locator('[data-manage-people="'+key+'"]').click();
+  await detail();const manage=modal.locator('[data-manage-people="'+key+'"]');
+  await expect(manage).toHaveAttribute('data-modal-action','edit');
+  await manage.click();
   const active=modal.locator('[data-contract-child-table="'+key+'"] [data-selection-mode]');
   await expect(active).toHaveAttribute('aria-expanded','true');await expect(active).toBeFocused();
   await expect(modal.locator('[data-contract-child-table="'+(key==='inspection'?'supervision':'inspection')+'"] [data-selection-mode]')).toHaveAttribute('aria-expanded','false');
@@ -83,6 +99,9 @@ test('extension pagination and active sorting survive a confirmed child change',
  const visibleRows=ext.locator('tbody tr:visible');
  const visibleDays=async()=>(await visibleRows.locator('td:nth-child(4)').allTextContents()).map(x=>Number(x.trim()));
  await expect(visibleRows).toHaveCount(10);
+ const compact=ext.locator('.contract-sort-mobile');
+ await expect(compact).toHaveAttribute('data-modal-action','sort');
+ await expect(compact.locator('svg')).toHaveAttribute('aria-hidden','true');
  await descending.click();await descending.click();
  await expect(sortHeading).toHaveAttribute('aria-sort','descending');
  expect(await visibleDays()).toEqual([12,11,10,9,8,7,6,5,4,3]);

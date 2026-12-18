@@ -265,7 +265,7 @@ async function removeLedgerFromEdit(opener,scope,record){
 function pnPavementDialogs(){
  return (0, host.createPnPavementDialogs)({getView:()=>host.view,getHighwayState:()=>highwayState,loadHighwayRegistry,refreshHighwayPavementSection,modal: host.modal,esc: host.esc,$: host.$,toast: host.toast,
   pnPublicCsvRequest,makeLedgerSaveSession: host.makeLedgerSaveSession,renderCsvReviewPanel: host.renderCsvReviewPanel,withButtonLock: host.withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit,
-  formatControlSectionOption: host.formatControlSectionOption,renderIconAction: host.renderIconAction});
+  formatControlSectionOption: host.formatControlSectionOption,renderModalAction: host.renderModalAction});
 }
 function openPnRowArchiveDialog(row){
  if(highwayState.isSyntheticFallback||row?.isReadOnlySample||!row?.id||!row?.sectionId)return;

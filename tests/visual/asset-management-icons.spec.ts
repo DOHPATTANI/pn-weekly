@@ -2,10 +2,10 @@ import {expect,test} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 const p={id:'QA-ASSET-ICON',year:2569,funding:'DOH',contract:'QA 07/2569',title:'Synthetic asset controls',
  start:'2026-01-01',end:'2026-12-31',amount:100000,duration:365,category:'UNCATEGORIZED',extensions:[]};
-const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[p],contractors:[],reports:[],settings:{}}));
+const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[p],contractRegistry:[{...p,projectId:p.id,contractValue:100000}],contractors:[],reports:[],settings:{}}));
 test.use({serviceWorkers:'block'});
 for(const mode of ['light','dark'])test('asset management controls keep icons, labels and eligibility ('+mode+')',async({page},info)=>{
- test.skip(!['mobile-390','desktop-reference'].includes(info.project.name));
+
  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),mode);
  const mutations:string[]=[];
  await page.route('**/*',route=>{
@@ -24,6 +24,16 @@ for(const mode of ['light','dark'])test('asset management controls keep icons, l
  page.setDefaultTimeout(6500);
  if(info.project.name==='mobile-390')await details.click();else await row.press('Enter');
  const modal=page.locator('#modal[open]');
+ await expect(modal.getByRole('heading',{name:'สรุปทะเบียน พ.3-01'})).toBeVisible();
+ await expect(modal.getByRole('heading',{name:'ข้อมูลทะเบียน'})).toBeVisible();
+ await expect(modal.getByRole('heading',{name:'ค่าเสื่อมราคา'})).toBeVisible();
+ await expect(modal.getByRole('heading',{name:'สัญญาอ้างอิง'})).toBeVisible();
+ await expect(modal.locator('.contract-dossier')).toHaveCount(0);
+ await expect(modal.getByRole('button',{name:'ลบสัญญา'})).toBeVisible();
+ await expect(modal.locator('.record-sections')).toContainText('ไม่ใช่มูลค่าที่ใช้ขึ้นทะเบียนทรัพย์สิน');
+ await expect(modal.locator('.record-overview')).not.toContainText('100,000');
+ await expect(modal.locator('.record-sections')).toContainText('100,000');
+ expect(await modal.evaluate(el=>el.getBoundingClientRect().right<=innerWidth&&el.getBoundingClientRect().left>=0)).toBeTruthy();
  const action=(name:string)=>modal.locator('[data-asset-detail-action="'+name+'"]');
  for(const name of ['preview','export','rule']){
   await expect(action(name).locator('svg')).toHaveAttribute('aria-hidden','true');

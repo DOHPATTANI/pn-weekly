@@ -23,6 +23,19 @@ test('dossier personnel details appear once in each shared Manage column',async(
  await page.locator('.registry-density [data-selection-mode]').click();
  const detail=page.locator('[data-registry-view="'+id+'"]'),modal=page.locator('#modal[open]');
  await detail.click();
+ const dossier=modal.locator('.pn-grouped-dossier');
+ for(const [id,kind,label] of [['detail-delete','delete','ลบสัญญา'],['detail-close','close','ปิด'],['detail-edit','edit','แก้ไขสัญญา']]){
+  const action=modal.locator('#'+id);
+  await expect(action).toHaveAttribute('data-modal-action',kind);
+  await expect(action).toHaveAccessibleName(label);
+  await expect(action.locator('[data-action-label]')).toHaveText(label);
+  await expect(action.locator('svg')).toHaveAttribute('aria-hidden','true');
+ }
+ await expect(dossier.getByRole('heading',{name:'โครงการและระยะสัญญา'})).toBeVisible();
+ await expect(dossier.getByRole('heading',{name:'ส่งมอบและตรวจรับ'})).toBeVisible();
+ for(const label of ['วงเงินสัญญา','ผลงานสะสมล่าสุด','สิ้นสุดสัญญาปัจจุบัน','วันส่งมอบงาน','วันตรวจรับงาน']){
+  await expect(dossier.locator('dt').filter({hasText:new RegExp('^'+label+'$')})).toHaveCount(1);
+ }
  for(const width of info.project.name==='mobile-390'?[390]:[818,1440]){
   await page.setViewportSize({width,height:900});
   for(const p of people){

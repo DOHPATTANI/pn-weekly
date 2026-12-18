@@ -452,6 +452,8 @@ table[data-selection-key]:not(.selection-active) > tbody > tr:has([data-row-sele
 .record-summary dd { font-size: var(--text-xl); font-weight: 600; margin: var(--space-0); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .record-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-0) var(--space-8); }
 .record-section { min-width: 0; border-top: 1px solid var(--border); padding: var(--space-5) var(--space-0); }
+.record-sections.pn-grouped-detail { gap: var(--space-3); }
+.pn-grouped-detail > .record-section { border: 1px solid var(--border); border-radius: var(--space-3); padding: var(--space-4); }
 .record-section.record-wide { grid-column: 1 / -1; }
 .record-section h3 { font-size: var(--text-lg); margin: var(--space-0) var(--space-0) var(--space-4); color: var(--primary); }
 .record-section h4 { font-size: var(--text-sm); margin: var(--space-4) var(--space-0) var(--space-1); }
@@ -11548,6 +11550,45 @@ input[data-pn-calendar-anchor] { display: none !important; }
  gap: var(--space-2);
  margin-inline-end: auto;
 }
+/* Dossier groups use the existing typography and theme tokens. */
+#modal .pn-grouped-dossier .record-overview {
+ padding: var(--space-4);
+ background: var(--bg-elevated);
+ border: 1px solid var(--border);
+ border-radius: var(--radius-md);
+}
+#modal .pn-dossier-summary-title { margin: var(--space-4) 0 var(--space-2); }
+#modal .pn-grouped-dossier .record-summary { margin: 0; }
+#modal .pn-grouped-dossier .record-sections { gap: var(--space-3); margin-top: var(--space-3); }
+#modal .pn-grouped-dossier .record-section {
+ padding: var(--space-4);
+ border: 1px solid var(--border);
+ border-radius: var(--radius-md);
+ background: var(--bg-elevated);
+}
+#modal .pn-grouped-dossier .record-facts > div + div { border-block-start: 1px solid var(--border); }
+@media (max-width: 640px) {
+ #modal .pn-grouped-dossier .record-section, #modal .pn-grouped-dossier .record-overview { padding: var(--space-3); }
+ #modal .pn-grouped-dossier .record-facts > div { grid-template-columns: minmax(0, 45%) minmax(0, 1fr); }
+}
+
+/* Shared labeled controls for app, child and body-attached confirmation dialogs. */
+#modal .btn.pn-modal-action, .pn-modal-action { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-block-size:44px; }
+.pn-modal-action > .pn-action-glyph { flex:none; pointer-events:none; }
+.pn-modal-action > [data-action-label] { min-inline-size:0; overflow-wrap:anywhere; }
+.pn-modal-action[data-modal-icon-only] { inline-size:44px; min-inline-size:44px; padding:0; }
+.pn-modal-action:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+/* Keep the pavement ledger palette when its modal uses the shared action markup. */
+#modal #pn-pavement-detail .pn-modal-action[data-modal-action="edit"] {
+ color: var(--pn-icon-edit-fg);
+ background-color: var(--pn-icon-edit-bg);
+ border-color: var(--pn-icon-edit-border);
+}
+#modal #pn-pavement-detail .pn-modal-action[data-modal-action="delete"][data-modal-icon-only] {
+ color: var(--pn-icon-delete-fg) !important;
+ background-color: var(--pn-icon-delete-bg) !important;
+ border-color: var(--pn-icon-delete-border) !important;
+}
 /* Shared dashboard and weekly status presentation. No report/print surface is targeted. */
 #app.highways-ui :is(.pn-overview-stage, .weekly-bento-card) { --pn-stage-tone: var(--primary); }
 #app.highways-ui :is(.pn-stage-ongoing, .card-ongoing) { --pn-stage-tone: var(--pn-status-running); }
@@ -12239,7 +12280,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  gap: var(--space-1) var(--space-2);
  max-inline-size: 100%;
 }
-#app.highways-ui[data-screen="weekly"] .pn-weekly-contract-expired {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-contract-expired {
  display: inline-flex !important;
  align-items: center;
  margin: 0;
@@ -12250,7 +12291,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
 }
 
 /* Open weekly reports: lifecycle badge and date action use semantic theme tokens on all sizes. */
-#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle {
  --pn-lifecycle-ink: var(--status-warning-fg);
  --pn-lifecycle-bg: var(--status-warning-bg);
  display: inline-flex;
@@ -12261,15 +12302,15 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  background: var(--pn-lifecycle-bg) !important;
  border: 1px solid color-mix(in srgb, var(--pn-lifecycle-ink) 40%, transparent) !important;
 }
-#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-deliver {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle-deliver {
  --pn-lifecycle-ink: var(--status-delivery-fg);
  --pn-lifecycle-bg: var(--status-delivery-bg);
 }
-#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-pay {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle-pay {
  --pn-lifecycle-ink: var(--status-info-fg);
  --pn-lifecycle-bg: var(--status-info-bg);
 }
-#app.highways-ui[data-screen="weekly"] .pn-weekly-lifecycle-paid {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle-paid {
  --pn-lifecycle-ink: var(--status-success-fg);
  --pn-lifecycle-bg: var(--status-success-bg);
 }
@@ -12313,6 +12354,38 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .operational-doc
   flex-wrap: nowrap;
   min-width: 0;
  }
+}
+
+/* Weekly snapshot dialog. Use the existing theme and action palette in every mode. */
+#modal .pn-week-detail { display:grid; gap:var(--space-3); min-width:0; }
+#modal .pn-week-detail :is(h3,h4,p,dl,dd) { margin:0; }
+#modal .pn-week-detail h4 { color:var(--text-primary); margin-block-end:var(--space-2); }
+#modal .pn-week-detail-hero,
+#modal .pn-week-detail-pair > section,
+#modal .pn-week-detail-note,
+#modal .pn-week-detail-metrics > div {
+ padding:var(--space-3);
+ border:1px solid var(--border);
+ border-radius:var(--radius-md);
+ background:var(--bg-elevated);
+ overflow-wrap:anywhere;
+}
+#modal .pn-week-detail-hero { display:grid; gap:var(--space-2); border-inline-start:4px solid var(--primary); }
+#modal .pn-week-detail-hero div { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-2); }
+#modal .pn-week-detail-hero p,
+#modal .pn-week-detail dt { color:var(--text-secondary); font-size:var(--text-sm); }
+#modal .pn-week-detail-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-2); }
+#modal .pn-week-detail-metrics dd { font-size:var(--text-lg); font-weight:700; }
+#modal .pn-week-detail-metrics > :last-child { border-color:var(--primary); }
+#modal .pn-week-detail-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); }
+#modal .pn-week-detail-pair dl { display:grid; gap:var(--space-2); }
+#modal .pn-week-detail-pair dl > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-2); }
+#modal .pn-week-detail-note p { white-space:pre-wrap; }
+#modal .pn-week-detail-actions { flex-wrap:wrap; }
+#modal .pn-week-detail-actions [data-modal-action="date"] > .pn-action-glyph { color:var(--pn-icon-edit-fg); }
+@media (max-width:550px) {
+ #modal .pn-week-detail-pair { grid-template-columns:minmax(0,1fr); }
+ #modal .pn-week-detail-metrics > div { padding:var(--space-2); }
 }
 /* PN Weekly filter layout across previews; existing controls and handlers are retained. */
 @media screen {

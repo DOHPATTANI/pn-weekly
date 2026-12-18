@@ -101,8 +101,6 @@ jobs:
           PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/weekly-payment-date-fit.spec.ts tests/visual/catalog-compact-entry.spec.ts tests/visual/weekly-paid-saved-queue.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
       - name: Verify the weekly registry sync command on desktop and mobile
         run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts tests/visual/weekly-management-column.spec.ts tests/visual/weekly-unpaid-review.spec.ts --project desktop-reference --project mobile-390
-      - name: Verify Asset History row actions in WebKit
-        run: PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/asset-history-deferred-module.spec.ts --grep "View appears in Manage" --project desktop-reference --project tablet-768 --project mobile-390
       - name: Verify deferred pages and offline cache
         run: npx --no-install playwright test tests/visual/weekly-deferred-module.spec.ts tests/visual/projects-deferred-module.spec.ts tests/visual/asset-history-deferred-module.spec.ts tests/visual/p301-deferred-module.spec.ts tests/visual/reports-deferred-module.spec.ts
       - name: Run direct contract span and coverage regressions
@@ -175,12 +173,60 @@ jobs:
           path: dist/
           retention-days: 1
 
+  popup_checks:
+    name: Shared popup browser checks
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: 'npm'
+      - run: npm ci --prefer-offline
+      - name: Verify Asset History row actions in WebKit
+        run: PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/asset-history-deferred-module.spec.ts --grep "View appears in Manage|asset history preview commands" --project desktop-reference --project tablet-768 --project mobile-390
+      - name: Verify shared popup actions and previews in Chromium and WebKit
+        run: |
+          for engine in chromium webkit; do
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test \
+              tests/visual/modal-action.spec.ts tests/visual/asset-management-icons.spec.ts \
+              tests/visual/asset-header-management-icons.spec.ts tests/visual/pavement-icon-actions.spec.ts \
+              tests/visual/master-csv-modal-actions.spec.ts tests/visual/registry-csv-preview-scroll.spec.ts \
+              --project desktop-reference --project mobile-390
+          done
+      - name: Verify report, dossier and Catalog popup actions in WebKit
+        env:
+          PN_FOCUS_ENGINE: webkit
+        run: >-
+          npx --no-install playwright test tests/visual/archive-detail-escape.spec.ts
+          tests/visual/contract-dossier-personnel-manage.spec.ts tests/visual/catalog-management-icons.spec.ts
+          --project desktop-reference --project mobile-390
+      - name: Verify deferred right-of-way detail actions in WebKit
+        env:
+          PN_FOCUS_ENGINE: webkit
+        run: >-
+          npx --no-install playwright test tests/visual/highway-row-deferred-full-host.spec.ts
+          --grep "deferred ROW default" --project desktop-reference --project mobile-390
+      - name: Verify nested contract dialogs and confirmed drafts in WebKit
+        env:
+          PN_FOCUS_ENGINE: webkit
+        run: |
+          npx --no-install playwright test tests/visual/contract-child-draft.spec.ts --project desktop-reference --project mobile-390
+          npx --no-install playwright test tests/visual/contract-child-entry-pagination.spec.ts --grep "details open the exact requested draft span|extension pagination and active sorting survive a confirmed child change" --project desktop-reference --project mobile-390
+
   supabase:
     if: >-
       ${{ vars.PN_WEB_ONLY_MAINTENANCE != '1' &&
           github.ref == 'refs/heads/main' &&
           github.event_name == 'workflow_dispatch' && !inputs.verify_only }}
-    needs: checks
+    needs: [checks, popup_checks]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -230,12 +276,13 @@ jobs:
   verify-release:
     if: >-
       ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.checks.result == 'success' &&
+          needs.popup_checks.result == 'success' &&
           (((github.event_name == 'push' ||
              (github.event_name == 'workflow_dispatch' && inputs.verify_only)) &&
             needs.supabase.result == 'skipped') ||
            (github.event_name == 'workflow_dispatch' && !inputs.verify_only &&
             needs.supabase.result == 'success')) }}
-    needs: [checks, supabase]
+    needs: [checks, popup_checks, supabase]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

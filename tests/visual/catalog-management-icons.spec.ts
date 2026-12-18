@@ -54,9 +54,18 @@ for(const mode of ['light','dark'])test('catalog actions use shared pictograms a
   await expect(opener).toBeFocused();
   if(trigger==='#work-catalog-reference'){
    await opener.click();
+   for(const [id,kind] of [['work-catalog-prev','previous'],['work-catalog-next','next'],['work-catalog-install','retry']]){
+    const command=detail.locator('#'+id);
+    await expect(command).toHaveAttribute('data-modal-action',kind);
+    await expect(command.locator('[data-action-label]')).not.toHaveText('');
+    await expect(command.locator('svg')).toHaveAttribute('aria-hidden','true');
+   }
+   await expect(detail.locator('#work-catalog-prev')).toBeDisabled();
    await detail.locator('[data-work-budget]').first().click();
    const budget=detail.locator('#work-budget-form');
    await expect(budget).toBeVisible();
+   await expect(budget.locator('#work-budget-back')).toHaveAttribute('data-modal-action','previous');
+   await expect(budget.locator('button[type=submit]')).toHaveAttribute('data-modal-action','save');
    await page.keyboard.press('Escape');
    await expect(budget).toBeVisible();
    await budget.locator('#work-budget-back').click();
