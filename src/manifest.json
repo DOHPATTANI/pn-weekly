@@ -106,6 +106,9 @@
   "highway-controller.js": [
     "src/highway-controller.js"
   ],
+  "contract-controls-page.js": [
+    "src/contract-work-code-picker.js"
+  ],
   "contract-import-review.js": [
     "src/contract-import-review.js"
   ],
