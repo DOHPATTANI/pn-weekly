@@ -107,6 +107,10 @@ jobs:
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts --project desktop-reference --project mobile-390
           PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify contractor matching in CSV and Excel imports
+        run: |
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contractor-import-match.spec.ts --project desktop-reference --project mobile-390
+          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contractor-import-match.spec.ts --project desktop-reference --project mobile-390
       - name: Run contract table management layout checks
         run: npx --no-install playwright test tests/visual/contract-management-icons.spec.ts tests/visual/registry-budget-card-strip.spec.ts
       - name: Verify saved funding and fiscal-year scope on startup
