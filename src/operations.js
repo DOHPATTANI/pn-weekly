@@ -666,6 +666,7 @@ function syncWeeklyArchivedCards(){
   identity.append(badge);
   const expired=value(row,'.weekly-name-line .pill.warn,.pill.warn');
   if(expired)identity.append(make('span','pill warn pn-weekly-contract-expired',expired));
+  const stage=row.querySelector('.pn-weekly-lifecycle');if(stage)identity.append(stage.cloneNode(true));
   head.append(identity);
   const names=make('div','pn-archived-people');
   for(const [kind,label] of [['contractor','ผู้รับจ้าง'],['supervisor','ผู้ควบคุมงาน']]){
@@ -684,6 +685,8 @@ function syncWeeklyArchivedCards(){
    metrics.append(metric);
   }
   card.append(head,make('h2','pn-archived-title',value(row,'[data-name-kind="title"]')||'ไม่ระบุชื่องาน'),names,metrics);
+  const dates=row.querySelector('[data-contract-dates]');
+  if(dates){const button=dates.cloneNode(true);button.onclick=()=>dates.click();card.append(button);}
   list.append(card);
  }
  if(old)old.replaceWith(list);else wrap.after(list);
@@ -1294,17 +1297,6 @@ function renderWeeklyPersonPrefix(kind,label){
  const path=kind==='contractor'?'M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 21v-6h6v6':'M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z';
  return `<span class="pn-weekly-person-prefix"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${path}"/></svg><span>${label}:</span></span>`;
 }
-/** @param {object} entry Weekly entry. @returns {string} Escaped lifecycle badge markup. */
-function weeklyLifecycleBadge(entry){
- const {stage,label}=openWeeklyLifecycle(entry);
- return `<span class="pill pn-weekly-lifecycle pn-weekly-lifecycle-${stage}">${esc(label)}</span>`;
-}
-/** @param {string} id Project ID. @param {object} entry Weekly entry. @returns {string} Current stage action or no control. */
-function weeklyLifecycleAction(id,entry){
- if(weeklyInlinePaidLocked(report(),entry))return `<button type="button" class="btn pn-weekly-date-step" data-amend-entry="${esc(id)}" aria-label="แก้ไขรายการที่เบิกจ่ายแล้ว">${miniIcon('edit')}<span>แก้ไขรายการ</span></button>`;
- const {action}=openWeeklyLifecycle(entry);
- return action?`<button type="button" class="btn weekly-dates-action pn-weekly-date-step" data-contract-dates="${esc(id)}" aria-label="${esc(action)}"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 2.5 2.5L16 13"/></svg><span>${esc(action)}</span></button>`:'<span aria-hidden="true">–</span>';
-}
 function projectTable(rows,weekly=false){return weeklyPageRenderers?.table(rows,weekly)??'';}
 let weeklyPaidCarry,weeklyPaidShowAllReport;
 const noPaidCarry=new Set();
@@ -1404,7 +1396,7 @@ async function weeklyArchiveDialog(){
  $('[data-archive-back]').onclick=()=>$('#modal').close();if($('[data-archive-confirm]'))$('[data-archive-confirm]').onclick=()=>withButtonLock($('[data-archive-confirm]'),()=>confirmWeeklySelection([...grouped.keys()].filter(Boolean)),e=>toast(e.message,true));$$('[data-archive-fix]').forEach(button=>button.onclick=()=>button.dataset.archiveKind==='dates'?archiveWeeklyDatesDialog(r,button.dataset.archiveFix):amendDialog(button.dataset.archiveFix));
 }
 /** Render weekly from the current validated scope. @returns {string} HTML; does not save business records. */
-const getWeeklyRenderBindings=()=>({activePaidCarryIds,noPaidCarry,weeklyReviewEligible,weeklyPaidShowAllReport,selected,complete,statusKey,sortTableRecords,weeklyUpdateQueueRows,reportRowsMatching,weeklySort,compareData,sortRows,effectiveEnd,tableSize,getPage:()=>page,setPage:value=>{page=value;},esc,query,filterUnconfirmed,state,budgetFilter,category,filter,weeklyExpired,report,fmt,sortHead,weeklyLifecycleBadge,renderWeeklyPersonPrefix,weeklyLifecycleAction,effectiveDays,elapsed,expired,computeStatusDistribution,today,dashboardStage,renderPnStatusIcon});
+const getWeeklyRenderBindings=()=>({activePaidCarryIds,noPaidCarry,weeklyReviewEligible,weeklyPaidShowAllReport,selected,complete,statusKey,sortTableRecords,weeklyUpdateQueueRows,reportRowsMatching,weeklySort,compareData,sortRows,effectiveEnd,tableSize,getPage:()=>page,setPage:value=>{page=value;},esc,query,filterUnconfirmed,state,budgetFilter,category,filter,weeklyExpired,report,fmt,sortHead,openWeeklyLifecycle,weeklyInlinePaidLocked,miniIcon,renderWeeklyPersonPrefix,effectiveDays,elapsed,expired,computeStatusDistribution,today,dashboardStage,renderPnStatusIcon});
 function weekly(){
  if(!PN_PAGES.weekly){
   loadWeeklyPage(getWeeklyRenderBindings,()=>{if(view==='weekly')render();});

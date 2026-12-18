@@ -736,6 +736,13 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table bu
  color: var(--text-primary) !important;
 }
 
+#app.highways-ui[data-screen="weekly"] .pn-archived-card > .pn-weekly-date-step {
+ grid-column: 1 / -1;
+ justify-self: start;
+ min-block-size: 44px;
+ max-inline-size: 100%;
+}
+
 /* Paid-carry verification is separate from manual confirmation and the lifecycle badge. */
 [data-paid-carry-row][hidden],
 [data-paid-carry-count][hidden],

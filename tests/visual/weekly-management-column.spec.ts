@@ -66,7 +66,8 @@ test('archived weekly reports render only one Manage eye and no inline details a
  });
  await page.goto('/weekly');
  await expect(page.locator('#report-select')).toHaveValue(previous.id);
- await expect(page.locator('select[data-entry=payment]').first()).toBeDisabled();
+ await expect(page.locator('#app')).toHaveAttribute('data-report-locked','true');
+ await expect(page.locator('.weekly-table select[data-entry=payment]')).toHaveCount(0);
  const table=page.locator('.weekly-table'),row=table.locator('tr[data-id="QA-UNPAID"]');
  const manage=page.locator('.weekly-table-panel [data-selection-mode]');
  const eye=row.locator('[data-row-details]');

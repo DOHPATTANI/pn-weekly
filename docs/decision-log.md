@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-18 - Use stage buttons in all weekly tables
+
+- The archived table used a disabled payment selector and calendar icon while a draft used a labeled stage action. Use the same button and stage badge across years, including the compact archived card. Keep the existing archived date correction, validation and confirmation path intact. No schedule, schema or stored status changes. Revert the table, shared renderer, styles, generated files and focused test together.
+
 ## 2026-12-18 - Keep 28.0 source and Refresh checks portable
 
 - When an embedded browser or Playwright blocks service workers, registration can return no handle. Leave ordinary navigation running without a refresh-notice listener; keep real registration and rejection handling unchanged. Commit LF rules for all hashed generated modules so a Windows checkout cannot turn their bytes into CRLF. Preserve the exact-byte build gate. Revert the scoped guard, generated app and parity check together to roll back.

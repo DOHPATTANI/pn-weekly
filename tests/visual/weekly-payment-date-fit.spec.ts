@@ -8,20 +8,20 @@ const report={id:'date-fit-week',title:'Synthetic date fit week',start:'2026-10-
  entries:{pay:entry,deliver:{...entry,deliveryDate:'',acceptanceDate:'',payment:'รอส่งมอบงาน'},repair:{...entry,payment:'เบิกจ่ายแล้ว'}}};
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:8,years:[year],projects,reports:[report],settings:{},loadedScope:{reportId:report.id,funding:'DOH',year,previousEntries:{}}}));
 test.use({serviceWorkers:'block'});
-async function boot(page:Page){
+async function boot(page:Page,scope=workspace,active=report){
  const writes:string[]=[];
  await page.clock.setFixedTime(new Date('2026-10-15T04:00:00Z'));
  await page.route('**/*',r=>{
   const u=new URL(r.request().url()),name=u.pathname.split('/').at(-1)||'';
   if(['localhost','127.0.0.1'].includes(u.hostname))return r.continue();
-  if(['pn2_load_screen','pn2_load_scope','pn2_revalidate_scope'].includes(name))return r.fulfill({json:workspace});
-  if(name==='pn2_load_report_detail')return r.fulfill({json:{report,revision:8}});
+  if(['pn2_load_screen','pn2_load_scope','pn2_revalidate_scope'].includes(name))return r.fulfill({json:scope});
+  if(name==='pn2_load_report_detail')return r.fulfill({json:{report:active,revision:8}});
   if(name==='pn2_load_branding')return r.fulfill({json:{}});
   if(/patch|save|amend|commit|delete/.test(name))writes.push(name);
   return r.abort();
  });
  await page.goto('/weekly');
- await expect(page.locator('#report-select')).toHaveValue(report.id);
+ await expect(page.locator('#report-select')).toHaveValue(active.id);
  return writes;
 }
 
@@ -89,5 +89,55 @@ test('archive missing-payment repair uses the same compact single-date layout',a
  const {dialog}=await assertSingleDateFits(page);
  await expect(dialog.locator('h2')).toContainText('แก้ไขวันที่เบิกจ่ายเดิม');
  await dialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+ expect(writes).toEqual([]);
+});
+
+
+for(const fiscalYear of [2569,2567])test(`archived ${fiscalYear} uses one labeled date action per eligible row`,async({page})=>{
+ const paid={...entry,payment:'เบิกจ่ายแล้ว',paymentDate:'2026-10-15'};
+ const active={...report,year:fiscalYear,locked:true,lockedAt:'2026-10-21T12:00:00Z',entries:{
+  ...report.entries,repair:paid,ongoing:{...entry,actual:40,deliveryDate:'',acceptanceDate:'',payment:'รอส่งมอบงาน'}
+ }};
+ const scopedProjects=[...projects,{...projects[0],id:'ongoing'}].map(p=>({...p,year:fiscalYear,contract:`QA-${p.id}/${fiscalYear}`}));
+ const scope=applyWorkCodeCatalog(normalizeState({version:1,revision:8,years:[fiscalYear],projects:scopedProjects,reports:[active],settings:{},
+  loadedScope:{reportId:active.id,funding:'DOH',year:fiscalYear,previousEntries:{}}}));
+ const writes=await boot(page,scope,active);
+ await expect(page.locator('#app')).toHaveAttribute('data-report-locked','true');
+ const table=page.locator('.weekly-table');
+ await expect(table.locator('select[data-entry="payment"]')).toHaveCount(0);
+ const mobile=await page.evaluate(()=>innerWidth<=640);
+ for(const [id,command] of [['pay','บันทึกวันเบิกจ่าย'],['deliver','บันทึกส่งมอบ–ตรวจรับ'],['repair','แก้ไขวันที่เบิกจ่าย'],['ongoing','']]){
+  const row=mobile?page.locator('.pn-archived-card').filter({hasText:`QA-${id}/${fiscalYear}`}):table.locator(`tr[data-id="${id}"]`);
+  const button=row.locator('[data-contract-dates]');
+  await expect(row).toBeVisible();
+  await expect(button).toHaveCount(command?1:0);
+  if(!command)continue;
+  await expect(button).toHaveText(command);
+  if(id==='pay'){
+   await button.click();
+   const dialog=page.locator('#modal[open]');
+   for(const name of ['deliveryDate','acceptanceDate','paymentDate'])await expect(dialog.locator(`[name=${name}]`)).toBeVisible();
+   await dialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+   await expect(dialog).toBeHidden();
+   await expect(button).toBeFocused();
+  }
+  if(id==='repair'){
+   await button.press('Enter');
+   const dialog=page.locator('#modal[open]'),submit=dialog.getByRole('button',{name:'บันทึกวันที่',exact:true});
+   const field=dialog.locator('[name=paymentDate]');
+   await expect(field).toHaveValue('2026-10-15');
+   await submit.click();
+   await expect(dialog.locator('.form-error')).toContainText('ยังไม่มีข้อมูลเปลี่ยนแปลง');
+   expect(writes).toEqual([]);
+   await field.click();
+   await dialog.locator('.thai-owned-calendar.open').getByLabel('16 ตุลาคม 2569',{exact:true}).click();
+   await submit.click();
+   await expect(dialog.locator('[data-paid-edit-review]')).toBeVisible();
+   await expect(dialog.getByRole('button',{name:'ยืนยันและบันทึกรายการนี้'})).toBeVisible();
+   expect(writes).toEqual([]);
+   await dialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+   await expect(button).toBeFocused();
+  }
+ }
  expect(writes).toEqual([]);
 });
