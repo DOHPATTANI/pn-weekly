@@ -44,6 +44,9 @@ async function assertSingleDateFits(page:Page){
 test('short payment date fits, retains calendar/validation, then the two-date form keeps its layout',async({page})=>{
  const writes=await boot(page);
  const widths=await page.evaluate(()=>innerWidth===390?[390,320]:[innerWidth]);
+ const manage=page.locator('.weekly-table-panel [data-selection-mode]');
+ await expect(page.locator('.weekly-table [data-contract-dates]').first()).toBeHidden();
+ await manage.click();
  for(const width of widths){
   if(width!==await page.evaluate(()=>innerWidth))await page.setViewportSize({width,height:780});
   const action=page.locator('.weekly-table tr[data-id="pay"] [data-contract-dates]');
@@ -105,14 +108,28 @@ for(const fiscalYear of [2569,2567])test(`archived ${fiscalYear} uses one labele
  await expect(page.locator('#app')).toHaveAttribute('data-report-locked','true');
  const table=page.locator('.weekly-table');
  await expect(table.locator('select[data-entry="payment"]')).toHaveCount(0);
- const mobile=await page.evaluate(()=>innerWidth<=640);
+ await expect(table.getByRole('columnheader',{name:'การเบิกจ่าย'})).toHaveCount(0);
+ await expect(page.locator('.pn-archived-card [data-contract-dates]')).toHaveCount(0);
+ await expect(table.locator('td:not(.management-column) [data-contract-dates]')).toHaveCount(0);
+ await expect(table.locator('[data-contract-dates]').first()).toBeHidden();
+ await page.locator('.weekly-table-panel [data-selection-mode]').click();
  for(const [id,command] of [['pay','บันทึกวันเบิกจ่าย'],['deliver','บันทึกส่งมอบ–ตรวจรับ'],['repair','แก้ไขวันที่เบิกจ่าย'],['ongoing','']]){
-  const row=mobile?page.locator('.pn-archived-card').filter({hasText:`QA-${id}/${fiscalYear}`}):table.locator(`tr[data-id="${id}"]`);
-  const button=row.locator('[data-contract-dates]');
+  const row=table.locator(`tr[data-id="${id}"]`);
+  const button=row.locator('.management-column [data-contract-dates]');
+  await expect(row.locator('.pn-weekly-contract-id .pn-weekly-lifecycle')).toHaveCount(1);
   await expect(row).toBeVisible();
   await expect(button).toHaveCount(command?1:0);
   if(!command)continue;
   await expect(button).toHaveText(command);
+  await expect(button).toHaveAttribute('data-pn-icon-action','date');
+  const style=await button.evaluate(el=>{
+   const icon=el.querySelector('svg')!, cell=el.closest('td')!, color=document.createElement('span');
+   color.style.color='var(--pn-icon-edit-fg)';el.append(color);
+   const expected=getComputedStyle(color).color;color.remove();
+   const b=el.getBoundingClientRect(),c=cell.getBoundingClientRect();
+   return {palette:getComputedStyle(icon).color===expected,inside:b.left>=c.left-1&&b.right<=c.right+1};
+  });
+  expect(style).toEqual({palette:true,inside:true});
   if(id==='pay'){
    await button.click();
    const dialog=page.locator('#modal[open]');

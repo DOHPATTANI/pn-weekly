@@ -2,6 +2,9 @@
 // This module receives UI and persistence callbacks; no separate database state.
 // Shared 24px action glyphs. Soft inset planes add depth without changing the silhouette.
 const ACTION_GLYPHS=Object.freeze({
+ previous:'<path d="m15 6-6 6 6 6"/>',
+ warning:'<path d="M10.3 4.8 3.2 18a1.6 1.6 0 0 0 1.4 2.3h14.8a1.6 1.6 0 0 0 1.4-2.3L13.7 4.8a2 2 0 0 0-3.4 0ZM12 9v4m0 3h.01"/>',
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 2.5 2.5L16 13"/>',
  next:'<path d="m9 6 6 6-6 6"/>',
  street:'<circle cx="12" cy="5" r="2"/><path d="M6 11l6-2 6 2m-6-2v5m0 0-4 6m4-6 4 6"/>',
  expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
@@ -22,12 +25,12 @@ const ACTION_GLYPHS=Object.freeze({
  tools:'<path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 });
 export const miniIcon=name=>Object.hasOwn(ACTION_GLYPHS,name)?'<svg class="pn-action-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACTION_GLYPHS[name]+'</svg>':'';
-const ICON_ACTIONS=Object.freeze({map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"],preview:["archive","ดูตัวอย่างรายงาน"],open:["open","เปิดข้อมูลรายสัปดาห์"]});
+const ICON_ACTIONS=Object.freeze({date:['calendar','บันทึกวันที่'],map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"],preview:["archive","ดูตัวอย่างรายงาน"],open:["open","เปิดข้อมูลรายสัปดาห์"]});
 export function renderIconAction(action,attribute,value,options={}){
  const [icon,defaultLabel]=ICON_ACTIONS[action];
  const label=esc(options.label??defaultLabel),extra=options.className?' '+esc(options.className):'';
  const data=value===undefined?attribute:attribute+`="${esc(value)}"`;
- return `<button type="button" class="btn pn-icon-action${extra}" data-pn-icon-action="${action}" ${data} aria-label="${label}" title="${label}">${miniIcon(icon)}</button>`;
+ return `<button type="button" class="btn pn-icon-action${extra}"${options.text?' data-pn-icon-label':''} data-pn-icon-action="${action}" ${data} aria-label="${label}" title="${label}">${miniIcon(icon)}${options.text?'<span>'+esc(options.text)+'</span>':''}</button>`;
 }
 // Shared native confirmation for forms and details that must stay open on cancel.
 export function askActionConfirmation(parent,{kind='save',title,message,confirmText,danger=false,opener=document.activeElement}={}){

@@ -615,7 +615,7 @@ function mountRowDetails(root=document){
   const weeklyActions=row.querySelector('[data-weekly-row-actions]');
   if(weeklyActions){
    const r=report(),entry=r.entries?.[row.dataset.id],paid=weeklyInlinePaidLocked(r,entry);
-   weeklyActions.replaceChildren(button);
+   weeklyActions.prepend(button);
    if(r.locked)continue;
    weeklyActions.insertAdjacentHTML('beforeend',renderIconAction('edit','data-weekly-manage-edit',row.dataset.id,{label:paid?'รายการเบิกจ่ายแล้วไม่แก้จากหน้านี้':'แก้ไขผลงานรายสัปดาห์',disabled:paid})+
     renderIconAction('delete','data-weekly-manage-delete',row.dataset.id,{label:paid?'รายการเบิกจ่ายแล้วไม่ลบจากหน้านี้':'ลบรายการออกจากรายงานสัปดาห์นี้'}));
@@ -685,8 +685,6 @@ function syncWeeklyArchivedCards(){
    metrics.append(metric);
   }
   card.append(head,make('h2','pn-archived-title',value(row,'[data-name-kind="title"]')||'ไม่ระบุชื่องาน'),names,metrics);
-  const dates=row.querySelector('[data-contract-dates]');
-  if(dates){const button=dates.cloneNode(true);button.onclick=()=>dates.click();card.append(button);}
   list.append(card);
  }
  if(old)old.replaceWith(list);else wrap.after(list);
@@ -1396,7 +1394,7 @@ async function weeklyArchiveDialog(){
  $('[data-archive-back]').onclick=()=>$('#modal').close();if($('[data-archive-confirm]'))$('[data-archive-confirm]').onclick=()=>withButtonLock($('[data-archive-confirm]'),()=>confirmWeeklySelection([...grouped.keys()].filter(Boolean)),e=>toast(e.message,true));$$('[data-archive-fix]').forEach(button=>button.onclick=()=>button.dataset.archiveKind==='dates'?archiveWeeklyDatesDialog(r,button.dataset.archiveFix):amendDialog(button.dataset.archiveFix));
 }
 /** Render weekly from the current validated scope. @returns {string} HTML; does not save business records. */
-const getWeeklyRenderBindings=()=>({activePaidCarryIds,noPaidCarry,weeklyReviewEligible,weeklyPaidShowAllReport,selected,complete,statusKey,sortTableRecords,weeklyUpdateQueueRows,reportRowsMatching,weeklySort,compareData,sortRows,effectiveEnd,tableSize,getPage:()=>page,setPage:value=>{page=value;},esc,query,filterUnconfirmed,state,budgetFilter,category,filter,weeklyExpired,report,fmt,sortHead,openWeeklyLifecycle,weeklyInlinePaidLocked,miniIcon,renderWeeklyPersonPrefix,effectiveDays,elapsed,expired,computeStatusDistribution,today,dashboardStage,renderPnStatusIcon});
+const getWeeklyRenderBindings=()=>({activePaidCarryIds,noPaidCarry,weeklyReviewEligible,weeklyPaidShowAllReport,selected,complete,statusKey,sortTableRecords,weeklyUpdateQueueRows,reportRowsMatching,weeklySort,compareData,sortRows,effectiveEnd,tableSize,getPage:()=>page,setPage:value=>{page=value;},esc,query,filterUnconfirmed,state,budgetFilter,category,filter,weeklyExpired,report,fmt,sortHead,openWeeklyLifecycle,weeklyInlinePaidLocked,miniIcon,renderIconAction,renderWeeklyPersonPrefix,effectiveDays,elapsed,expired,computeStatusDistribution,today,dashboardStage,renderPnStatusIcon});
 function weekly(){
  if(!PN_PAGES.weekly){
   loadWeeklyPage(getWeeklyRenderBindings,()=>{if(view==='weekly')render();});

@@ -46,6 +46,7 @@ import { chromiumLaunchOptions } from '../tools/test-runtime.mjs';
  await p.locator('#save-weekly-drafts').click();
  const completed=await waitStored(x=>x.actual===100);
  assert.equal(completed.note,'งานแล้วเสร็จ รอส่งมอบงาน');
+ await p.locator('.weekly-table-panel [data-selection-mode]').click();
  await action.waitFor({state:'visible',timeout:7000});
  assert.equal((await badge.textContent()).trim(),'รอส่งมอบงาน');
  assert.match(await action.innerText(),/บันทึกส่งมอบ/);

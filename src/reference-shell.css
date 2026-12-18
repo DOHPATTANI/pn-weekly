@@ -3659,7 +3659,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  --pn-icon-action-fg: var(--pn-icon-detail-fg);
  --pn-icon-action-border: var(--pn-icon-detail-border);
 }
-[data-pn-icon-action="edit"] {
+:is([data-pn-icon-action="edit"], [data-pn-icon-action="date"]) {
  --pn-icon-action-bg: var(--pn-icon-edit-bg);
  --pn-icon-action-fg: var(--pn-icon-edit-fg);
  --pn-icon-action-border: var(--pn-icon-edit-border);
@@ -3677,6 +3677,15 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   min-block-size: 44px;
  }
 }
+
+/* A text-labeled action uses the same semantic palette as its square counterpart. */
+:is(#app, #modal) button.btn.pn-icon-action[data-pn-icon-label] {
+ display: inline-flex; align-items: center; justify-content: center;
+ gap: var(--space-1); inline-size: auto; block-size: auto;
+ max-inline-size: 100%; padding: var(--space-1) var(--space-2);
+ white-space: normal; font-size: var(--text-xs);
+}
+:is(#app, #modal) button.btn.pn-icon-action[data-pn-icon-label] > svg { flex: none; }
 
 /* Present the icon and label as one centered action, not two independently stretched items. */
 :is(#app, #modal) button.btn:is(.pn-management-action, .pn-catalog-action):has(> svg):not(:where([role="menu"] *, .command-menu-panel *, .dashboard-export-menu *, .file-menu-panel *)) {

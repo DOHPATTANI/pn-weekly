@@ -847,6 +847,9 @@ export function amendReport(state,id,patch,at=new Date().toISOString()){
 // This module receives UI and persistence callbacks; no separate database state.
 // Shared 24px action glyphs. Soft inset planes add depth without changing the silhouette.
 const ACTION_GLYPHS=Object.freeze({
+ previous:'<path d="m15 6-6 6 6 6"/>',
+ warning:'<path d="M10.3 4.8 3.2 18a1.6 1.6 0 0 0 1.4 2.3h14.8a1.6 1.6 0 0 0 1.4-2.3L13.7 4.8a2 2 0 0 0-3.4 0ZM12 9v4m0 3h.01"/>',
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 2.5 2.5L16 13"/>',
  next:'<path d="m9 6 6 6-6 6"/>',
  street:'<circle cx="12" cy="5" r="2"/><path d="M6 11l6-2 6 2m-6-2v5m0 0-4 6m4-6 4 6"/>',
  expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
@@ -867,12 +870,12 @@ const ACTION_GLYPHS=Object.freeze({
  tools:'<path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 });
 export const miniIcon=name=>Object.hasOwn(ACTION_GLYPHS,name)?'<svg class="pn-action-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACTION_GLYPHS[name]+'</svg>':'';
-const ICON_ACTIONS=Object.freeze({map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"],preview:["archive","ดูตัวอย่างรายงาน"],open:["open","เปิดข้อมูลรายสัปดาห์"]});
+const ICON_ACTIONS=Object.freeze({date:['calendar','บันทึกวันที่'],map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"],preview:["archive","ดูตัวอย่างรายงาน"],open:["open","เปิดข้อมูลรายสัปดาห์"]});
 export function renderIconAction(action,attribute,value,options={}){
  const [icon,defaultLabel]=ICON_ACTIONS[action];
  const label=esc(options.label??defaultLabel),extra=options.className?' '+esc(options.className):'';
  const data=value===undefined?attribute:attribute+`="${esc(value)}"`;
- return `<button type="button" class="btn pn-icon-action${extra}" data-pn-icon-action="${action}" ${data} aria-label="${label}" title="${label}">${miniIcon(icon)}</button>`;
+ return `<button type="button" class="btn pn-icon-action${extra}"${options.text?' data-pn-icon-label':''} data-pn-icon-action="${action}" ${data} aria-label="${label}" title="${label}">${miniIcon(icon)}${options.text?'<span>'+esc(options.text)+'</span>':''}</button>`;
 }
 // Shared native confirmation for forms and details that must stay open on cancel.
 export function askActionConfirmation(parent,{kind='save',title,message,confirmText,danger=false,opener=document.activeElement}={}){
@@ -2463,8 +2466,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 import {createReleaseRouter,bindCoherentRefreshNotice,matchesReleaseStylesheet,releasePrintStylesheet} from './offline-release-pins.js';
-const PN_OFFLINE_ID="4cf96cb89d537b7c";
-const PN_OFFLINE_DIGESTS={"styles.css":"4a6b57db671bbc859fda1fc29eb57c1a7fa50f583ed9dc9b6e53e9df034a9435","roadnet.js":"79010e8c2e6d1d5ff9bbf766b40e6e3d1bab6ab87ea14ed04a0d585a9e733fe8","highway-page.js":"849f64535fdd5fc272514dcff8742c8aa21a133455c1373255a1d54f5e53bccb","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"b8480ba192bbd25eb9dd6d4fa698affd1638506979fe39e513c57b0806d787a5","weekly-page.js":"35b739fe89aaa74ad05b6741483e0be143c49a2275238ff8ebb579ddc5a18c36","projects-page.js":"5ca7a055a1425bfd428d8dce9cc18da4a5e5f6bba30ce8ddc2e6b8c140e26351","p301-page.js":"fa1fb3a1a032dad07966c3512471238c22236c634aecb87d4cd831843dfc5eb5","asset-history-page.js":"c0e8adcb727be3179f5bc2cb0470e81f565cc1e84de9f6a8c9b6aad716707b51","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"25d51102b43c8e548b7de8668934e7b37f39659715e6c2af9bca6ee83e7ea0e5","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"aef11690ee98bbd1f96c7b3ed362dca16b6d35a1d1a8099d3b076237229275be","highway-controller.js":"273da35d0532f4839c3e1c7587c8fd47676d5359411647f748aee472b58c5579","contract-import-review.js":"32cc5e621a46cee904d85b0f83c3ca53a0e1063e53c213c8f736c6f4a3750107","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"94622604f8e4a927f361c2c04c57d4e3cd1803362abcb9da713b4ef257bbcedc","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
+const PN_OFFLINE_ID="4cc496531e2162fd";
+const PN_OFFLINE_DIGESTS={"styles.css":"f419ae8195f8fdbd2caf5d1cae530e6821250f47752ffebabebaeba89cf143d0","roadnet.js":"79010e8c2e6d1d5ff9bbf766b40e6e3d1bab6ab87ea14ed04a0d585a9e733fe8","highway-page.js":"849f64535fdd5fc272514dcff8742c8aa21a133455c1373255a1d54f5e53bccb","report-output.js":"bf48ddff10c52a647026eb77633f12d1746976ffc099dfe0c67d739fd980bf24","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"b8480ba192bbd25eb9dd6d4fa698affd1638506979fe39e513c57b0806d787a5","weekly-page.js":"a8a228c6eb75efbac0f292460bb958a6597332551b16e40fcbb388e1a6e1825f","projects-page.js":"5ca7a055a1425bfd428d8dce9cc18da4a5e5f6bba30ce8ddc2e6b8c140e26351","p301-page.js":"fa1fb3a1a032dad07966c3512471238c22236c634aecb87d4cd831843dfc5eb5","asset-history-page.js":"c0e8adcb727be3179f5bc2cb0470e81f565cc1e84de9f6a8c9b6aad716707b51","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"25d51102b43c8e548b7de8668934e7b37f39659715e6c2af9bca6ee83e7ea0e5","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"aef11690ee98bbd1f96c7b3ed362dca16b6d35a1d1a8099d3b076237229275be","highway-controller.js":"273da35d0532f4839c3e1c7587c8fd47676d5359411647f748aee472b58c5579","contract-import-review.js":"32cc5e621a46cee904d85b0f83c3ca53a0e1063e53c213c8f736c6f4a3750107","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"94622604f8e4a927f361c2c04c57d4e3cd1803362abcb9da713b4ef257bbcedc","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -3217,7 +3220,7 @@ function mountRowDetails(root=document){
   const weeklyActions=row.querySelector('[data-weekly-row-actions]');
   if(weeklyActions){
    const r=report(),entry=r.entries?.[row.dataset.id],paid=weeklyInlinePaidLocked(r,entry);
-   weeklyActions.replaceChildren(button);
+   weeklyActions.prepend(button);
    if(r.locked)continue;
    weeklyActions.insertAdjacentHTML('beforeend',renderIconAction('edit','data-weekly-manage-edit',row.dataset.id,{label:paid?'รายการเบิกจ่ายแล้วไม่แก้จากหน้านี้':'แก้ไขผลงานรายสัปดาห์',disabled:paid})+
     renderIconAction('delete','data-weekly-manage-delete',row.dataset.id,{label:paid?'รายการเบิกจ่ายแล้วไม่ลบจากหน้านี้':'ลบรายการออกจากรายงานสัปดาห์นี้'}));
@@ -3287,8 +3290,6 @@ function syncWeeklyArchivedCards(){
    metrics.append(metric);
   }
   card.append(head,make('h2','pn-archived-title',value(row,'[data-name-kind="title"]')||'ไม่ระบุชื่องาน'),names,metrics);
-  const dates=row.querySelector('[data-contract-dates]');
-  if(dates){const button=dates.cloneNode(true);button.onclick=()=>dates.click();card.append(button);}
   list.append(card);
  }
  if(old)old.replaceWith(list);else wrap.after(list);
@@ -3998,7 +3999,7 @@ async function weeklyArchiveDialog(){
  $('[data-archive-back]').onclick=()=>$('#modal').close();if($('[data-archive-confirm]'))$('[data-archive-confirm]').onclick=()=>withButtonLock($('[data-archive-confirm]'),()=>confirmWeeklySelection([...grouped.keys()].filter(Boolean)),e=>toast(e.message,true));$$('[data-archive-fix]').forEach(button=>button.onclick=()=>button.dataset.archiveKind==='dates'?archiveWeeklyDatesDialog(r,button.dataset.archiveFix):amendDialog(button.dataset.archiveFix));
 }
 /** Render weekly from the current validated scope. @returns {string} HTML; does not save business records. */
-const getWeeklyRenderBindings=()=>({activePaidCarryIds,noPaidCarry,weeklyReviewEligible,weeklyPaidShowAllReport,selected,complete,statusKey,sortTableRecords,weeklyUpdateQueueRows,reportRowsMatching,weeklySort,compareData,sortRows,effectiveEnd,tableSize,getPage:()=>page,setPage:value=>{page=value;},esc,query,filterUnconfirmed,state,budgetFilter,category,filter,weeklyExpired,report,fmt,sortHead,openWeeklyLifecycle,weeklyInlinePaidLocked,miniIcon,renderWeeklyPersonPrefix,effectiveDays,elapsed,expired,computeStatusDistribution,today,dashboardStage,renderPnStatusIcon});
+const getWeeklyRenderBindings=()=>({activePaidCarryIds,noPaidCarry,weeklyReviewEligible,weeklyPaidShowAllReport,selected,complete,statusKey,sortTableRecords,weeklyUpdateQueueRows,reportRowsMatching,weeklySort,compareData,sortRows,effectiveEnd,tableSize,getPage:()=>page,setPage:value=>{page=value;},esc,query,filterUnconfirmed,state,budgetFilter,category,filter,weeklyExpired,report,fmt,sortHead,openWeeklyLifecycle,weeklyInlinePaidLocked,miniIcon,renderIconAction,renderWeeklyPersonPrefix,effectiveDays,elapsed,expired,computeStatusDistribution,today,dashboardStage,renderPnStatusIcon});
 function weekly(){
  if(!PN_PAGES.weekly){
   loadWeeklyPage(getWeeklyRenderBindings,()=>{if(view==='weekly')render();});
