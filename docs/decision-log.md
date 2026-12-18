@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-18 - Keep 28.0 source and Refresh checks portable
+
+- When an embedded browser or Playwright blocks service workers, registration can return no handle. Leave ordinary navigation running without a refresh-notice listener; keep real registration and rejection handling unchanged. Commit LF rules for all hashed generated modules so a Windows checkout cannot turn their bytes into CRLF. Preserve the exact-byte build gate. Revert the scoped guard, generated app and parity check together to roll back.
+
 ## 2026-12-18 - Preserve System-format contract exchange without exporting authority
 
 - The visible System CSV and Excel share headers and preserve canonical contractor names, exact versus month-only payment, and multiple road spans. A new file uses flat columns for one span or business-only JSON for multiple spans. Older headers still read; unchanged legacy flat rows keep all incumbent spans, ambiguous flat edits must use JSON, and imported internal links or people IDs cannot confer authority. A structured blank preserves direction or note on a uniquely matched span; ambiguous matches stop. An existing ID Code cannot rename a contract through import. Use the same System workbook writer when browser Worker setup fails, without retrying any download or swallowing worksheet errors. Keep ก-3, ก-3 งบฉุกเฉิน and ก-4 unchanged. Existing contract/Weekly links stay in place; no database migration, production data rewrite or new payment dates. Roll back by reverting the system-format source, generated bundles and tests together.

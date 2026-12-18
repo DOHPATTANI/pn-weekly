@@ -326,7 +326,7 @@ window.addEventListener('online',()=>{void enqueueSave(async()=>{
  $$('#modal [data-archive-row-delete],#modal [data-archive-delete-submit]').forEach(button=>{button.disabled=true;});
  updateSaveStatus();
 });
-if('serviceWorker'in navigator)navigator.serviceWorker.register(new URL('app.js?v=27.3.5',appBaseHref()),{type:'module',scope:new URL('./',appBaseHref()).pathname}).then(reg=>{
+if('serviceWorker'in navigator)navigator.serviceWorker.register(new URL('app.js?v=27.3.5',appBaseHref()),{type:'module',scope:new URL('./',appBaseHref()).pathname}).then(reg=>{if(!reg)return;
  const show=bindCoherentRefreshNotice(reg,navigator.serviceWorker,$('#pwa-update-status'),PN_OFFLINE_ID);
  let checking=false;const check=()=>{show();if(!navigator.onLine||reg.waiting||reg.installing||checking)return;checking=true;void reg.update().catch(()=>{}).finally(()=>{checking=false;show();});};show();
  reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',show));window.addEventListener('online',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});

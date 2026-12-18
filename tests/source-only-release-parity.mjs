@@ -12,6 +12,8 @@ const manifest=JSON.parse(await readFile(path.join(repo,'src/manifest.json'),'ut
 const generated=Object.keys(manifest).sort();
 assert.ok(generated.includes('app.js')&&generated.includes('styles.css'));
 for(const name of generated) assert.match(name,/^[a-zA-Z0-9_-]+\.(?:js|css)$/,'Only flat runtime output names are supported');
+const eol=execFileSync('git',['check-attr','eol','--',...generated],{cwd:repo,encoding:'utf8'}).trim().split(/\r?\n/);
+assert.deepEqual(eol,generated.map(name=>name+': eol: lf'),'Tracked runtime outputs must keep exact LF bytes on Windows');
 const fixed=['tools.mjs','package.json','tailwind.config.cjs','postcss.config.cjs','tests/pglite-supabase-fixture.mjs','tools/test-runtime.mjs','index.html','404.html','manifest.webmanifest','THSarabun.ttf',...generated];
 const source=execFileSync('git',['ls-files','-z','--','src','icons'],{cwd:repo,encoding:'utf8'}).split('\0').filter(Boolean);
 assert.ok(source.includes('src/manifest.json'));
