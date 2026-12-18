@@ -1321,14 +1321,29 @@ button[data-loading="true"]::after, .btn[aria-busy="true"]::after { content: "";
 .history-filters { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: end; }
 .history-filters .field { min-width: 150px; }
 .history-filters .field:last-child { flex: 1; min-width: 220px; }
-.history-panel .asset-history-table { width: 100%; min-width: 1150px; table-layout: fixed; }
-.asset-history-table td { white-space: normal; vertical-align: top; overflow-wrap: break-word; }
-.asset-history-table th:nth-child(1) { width: 70px; }
-.asset-history-table th:nth-child(2) { width: 140px; }
-.asset-history-table th:nth-child(3) { width: 440px; }
-.asset-history-table th:nth-child(4) { width: 160px; }
-.asset-history-table th:nth-child(5) { width: 300px; }
-.asset-history-table small { display: block; font-size: var(--text-xs); color: var(--text-muted); }
+.history-panel .ah-history-list { width:100%;min-width:0;display:block;color:var(--text); }
+.ah-history-list tbody { display:block; }
+.ah-history-list .ah-year-group { display:block;margin:0 0 .35rem; }
+.ah-history-list .ah-year-group:not(:first-child) { margin-top:1rem; }
+.ah-history-list .ah-year-group th { display:block;text-align:left;background:none;border:0;font-size:var(--text-lg);padding:.25rem .5rem; }
+.ah-year-group th span,.ah-history-label,.ah-history-identity span,.ah-history-item small { color:var(--text-muted);font-size:var(--text-sm); }
+.ah-year-group th span { margin-inline-start:.5rem;font-weight:400; }
+.ah-history-list .ah-history-item { display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,.8fr) minmax(0,.8fr) max-content;align-items:start;gap:.75rem;padding:.8rem;margin:0;border:1px solid var(--border);background:var(--surface); }
+.ah-history-list .ah-history-item + .ah-history-item { border-top:0; }
+.ah-history-item td { display:block;padding:0;border:0;background:none;min-width:0;overflow-wrap:anywhere;white-space:normal; }
+.ah-history-identity,.ah-history-amount,.ah-history-expiry { text-align:left; }
+.ah-history-identity :is(strong,span),.ah-history-label,.ah-history-item small { display:block; }
+.ah-history-identity strong { font-size:var(--text-base); }
+.ah-history-expiry time { font-weight:700; }
+.ah-history-expiry small { display:table;background:var(--surface-2,var(--surface));border:1px solid var(--border);padding:0 .35rem;border-radius:4px; }
+.ah-history-action button { min-height:44px;white-space:nowrap; }
+.ah-history-list:not(.selection-active) .ah-history-item td:has([data-row-selector]) { display:none; }
+.ah-history-list.selection-active .ah-history-item { grid-template-columns:max-content minmax(0,1.75fr) minmax(0,.8fr) minmax(0,.8fr) max-content; }
+@media (max-width:700px) {
+ .ah-history-list .ah-history-item,.ah-history-list.selection-active .ah-history-item { grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem;padding:.7rem; }
+ .ah-history-identity,.ah-history-action { grid-column:1/-1; }
+ .ah-history-action { justify-self:start; }
+}
 
 @media (max-width: 700px) {
   .p301-layout-workspace { grid-template-columns: minmax(0, 1fr); }
@@ -1462,6 +1477,19 @@ button[data-loading="true"]::after, .btn[aria-busy="true"]::after { content: "";
   .p301-layout-workspace:has(.p301-form-config) { grid-template-columns: minmax(0, 1fr); }
   .p301-form-config { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Asset History's PDF sheet is not the legacy five-column image/Excel layout. */
+.maintenance-page { box-sizing:border-box; padding:30px 40px 0; color:#111; }
+.maintenance-page header { text-align:center; margin:0 0 12px; }
+.maintenance-page header h1 { margin:0; font:700 28px/34px "TH SarabunPSK",sans-serif; }
+.maintenance-page header p { margin:0; font:700 20px/24px "TH SarabunPSK",sans-serif; overflow-wrap:anywhere; }
+.maintenance-page table { width:1042px; table-layout:fixed; border-collapse:collapse; background:white; }
+.maintenance-page :is(th,td) { box-sizing:border-box; border:1px solid #333; padding:4px 5px; font:400 18px/20px "TH SarabunPSK",sans-serif; vertical-align:top; }
+.maintenance-page th { font-weight:700; text-align:center; vertical-align:middle; background:#eee; }
+.maintenance-page :is(th,td) > span { display:block; white-space:pre; min-inline-size:0; }
+.maintenance-page td:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(7),:nth-child(8),:nth-child(10),:nth-child(11),:nth-child(12)) { text-align:center; }
+.maintenance-page td:is(:nth-child(6),:nth-child(9)) { text-align:right; }
+.maintenance-page .maintenance-footnote { margin:7px 0 0; font:400 15px/19px "TH SarabunPSK",sans-serif; text-align:left; }
 /* v23 review-to-archive status and classification use existing form/table owners. */
 .weekly-archive-status { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .archive-issues { display: grid; gap: var(--space-3); max-height: 55vh; overflow: auto; }
