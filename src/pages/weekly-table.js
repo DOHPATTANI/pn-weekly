@@ -38,5 +38,10 @@ function weeklySummary(rows){
     <div class="pn-week-detail-pair"><section><h4>ผู้เกี่ยวข้อง</h4>${facts([['ผู้รับจ้าง',project?.contractor],['ผู้ควบคุมงาน',project?.supervisor]])}</section><section><h4>ส่งมอบ ตรวจรับ และเบิกจ่าย</h4>${facts([['วันส่งมอบงาน',date(entry?.deliveryDate)],['วันตรวจรับงาน',date(entry?.acceptanceDate)],['วันเบิกจ่าย',date(entry?.paymentDate)]])}</section></div>
     <section class="pn-week-detail-note"><h4>หมายเหตุ</h4><p>${esc(entry?.note||'ไม่มีหมายเหตุ')}</p></section>`;
  }
- return {table:projectTable,summary:weeklySummary,detail:weeklyDetail};
+ /** Layout only: all permissions, modal controls and event binding remain in the application shell. */
+ function weeklyDetailDialog(extra,deleteReason,open,datesLabel,weeklyAction){
+  const {esc}=getBindings();
+  return `<article class="row-detail pn-week-detail">${extra}<p class="hint" id="row-detail-limits">${esc(deleteReason)}</p><div class="dialog-actions record-actions pn-week-detail-actions" role="group" aria-label="คำสั่งรายละเอียดรายสัปดาห์">${weeklyAction('close','close','ปิดหน้าต่าง')}${open?weeklyAction('open','open','เปิดรายงาน'):''}${datesLabel?weeklyAction('date','dates',datesLabel):''}${weeklyAction('delete','delete','ลบ')}${weeklyAction('edit','edit','แก้ไข')}</div></article>`;
+ }
+ return {table:projectTable,summary:weeklySummary,detail:weeklyDetail,detailDialog:weeklyDetailDialog};
 }

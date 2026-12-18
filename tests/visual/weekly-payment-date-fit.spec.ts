@@ -175,9 +175,9 @@ for(const locked of [false,true])test(`weekly detail snapshot uses shared contro
  await expect(detail.locator('h4')).toHaveText(['ความก้าวหน้า','ผู้เกี่ยวข้อง','ส่งมอบ ตรวจรับ และเบิกจ่าย','หมายเหตุ']);
  await expect(detail.locator('.pn-week-detail-metrics dd')).toHaveText(['85%','0%','100%']);
  await expect(detail.getByText('Synthetic fixture',{exact:true})).toHaveCount(1);
- await expect(detail.locator('[data-row-detail-edit]')).toHaveAttribute('data-pn-icon-action','edit');
+ await expect(detail.locator('[data-row-detail-edit]')).toHaveAttribute('data-modal-action','edit');
  await expect(detail.locator('[data-row-detail-delete]')).toBeDisabled();
- await expect(detail.locator('[data-row-detail-dates]')).toHaveAttribute('data-pn-icon-action','date');
+ await expect(detail.locator('[data-row-detail-dates]')).toHaveAttribute('data-modal-action','date');
  await page.keyboard.press('Escape');
  await expect(modal).toBeHidden();
  await expect(opener).toBeFocused();

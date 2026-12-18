@@ -791,6 +791,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .operational-doc
 #modal .pn-week-detail-pair dl > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-2); }
 #modal .pn-week-detail-note p { white-space:pre-wrap; }
 #modal .pn-week-detail-actions { flex-wrap:wrap; }
+#modal .pn-week-detail-actions [data-modal-action="date"] > .pn-action-glyph { color:var(--pn-icon-edit-fg); }
 @media (max-width:550px) {
  #modal .pn-week-detail-pair { grid-template-columns:minmax(0,1fr); }
  #modal .pn-week-detail-metrics > div { padding:var(--space-2); }

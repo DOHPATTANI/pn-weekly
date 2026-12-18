@@ -7,6 +7,18 @@ export function selectAssetPavementTableRows(context, highwayState, selectPaveme
   && !row.isReadOnlySample && (row.sourceSystem ?? row.source_system) !== 'synthetic_phase2_sample');
  return selectPavementViewModel({ registryData: highwayState?.registryData, pavementSegments, filters: { sectionId } }).filteredSegments;
 }
+export const createAssetHistoryDetail = getBindings => (history, group) => {
+ const { esc, fmt, fmtKmPlus, inferSegmentDirectionSide, kmMetres } = getBindings();
+ const station = value => { const metres=kmMetres(value);return metres===null?'ยังไม่ระบุ':'กม. '+fmtKmPlus(metres/1000); };
+ const range = s => station(s.kmStart)+' – '+station(s.kmEnd);
+ const amount = history.amount == null ? 'ยังไม่ระบุ' : history.amount.toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
+ return `<header class="record-overview"><h3 class="record-title">${esc(history.contract)}</h3><p>${esc(history.title)}</p></header><div class="record-sections pn-grouped-detail">
+ ${group('สรุปรายการประวัติ', [['ช่วง กม.',history.segments.map(range).join(' · ')],['ระยะทางที่ระบุได้',history.distanceKm==null?'ยังไม่ระบุ':history.distanceKm.toFixed(3)+' กม.']])}
+ ${group('ขอบเขตงาน', history.segments.flatMap((segment,i)=>[[history.segments.length>1?'ช่วง กม. '+(i+1):'ช่วง กม.',range(segment)],['ฝั่งทาง',inferSegmentDirectionSide([segment])],...(segment.workExtent==='coverage'?[['ลักษณะช่วงงาน','ช่วงครอบคลุม ไม่ระบุ กม. ย่อย']]:[]),...(segment.routeNote?[['หมายเหตุช่วงทาง',segment.routeNote]]:[])]))}
+ ${group('ขอบเขตยอดเงิน', [['ยอดรวมทั้งสัญญา',amount],['ระดับของยอด',history.amountIsContractTotal?'ยอดรวมหลายสายทางหรือช่วงทางยังระบุไม่ครบ ไม่ได้แยกเฉพาะทรัพย์สินนี้':'ยอดรวมทั้งสัญญา']])}
+ ${group('สัญญาอ้างอิง',[['รหัสงาน',history.workCode],['ปีงบประมาณ',history.year],['วันที่ตรวจรับงาน',history.date?fmt(history.date):'ยังไม่ระบุ']])}
+ </div>`;
+};
 export const createAssetHistoryPage = getBindings => ctx => {
  const { ASSET_HISTORY_COLUMNS, assetRouteKey, esc, fmt, fmtKmPlus, formatControlSectionOption, inferSegmentDirectionSide, kmMetres, p301Money, selectAssetDiagramPavement, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel, selectAssetHighwayContext, selectPavementViewModel, pavementTablePresentation, highwayPavementDisplayColors } = getBindings();
  const {

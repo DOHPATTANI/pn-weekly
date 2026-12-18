@@ -87,3 +87,83 @@ test('archive read dialogs dismiss by Escape without bypassing busy or form guar
  await expect(modal).not.toBeVisible();
  expect(unexpected).toEqual([]);
 });
+
+test('archive export commands and weekly report layout retain separate shared icons',async({page})=>{
+ const writes:string[]=[];
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(['127.0.0.1','localhost'].includes(url.hostname))return route.continue();
+  const rpc=url.pathname.split('/').at(-1)||'';
+  if(['pn2_load_screen','pn2_load_scope','pn2_revalidate_scope'].includes(rpc))return route.fulfill({json:fixture});
+  if(rpc==='pn2_load_report_detail')return route.fulfill({json:{report,revision:0}});
+  if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
+  if(/save|patch|amend|import|activity/.test(rpc))writes.push(rpc);
+  return route.abort();
+ });
+ const modal=page.locator('#modal[open]');
+ await page.goto('/reports');
+ await page.locator('.archive-panel [data-selection-mode]').click();
+ const opener=page.locator('[data-preview-archive-report]').filter({visible:true}).first();
+ await opener.click();
+ for(const [id,kind,label] of [['print-report','print','PDF / พิมพ์'],['xlsx-report','export','Excel .xlsx'],['jpg-report','export','รูปภาพ JPG']]){
+  const button=modal.locator('#'+id);
+  await expect(button).toBeVisible();
+  await expect(button).toHaveAttribute('data-modal-action',kind);
+  await expect(button).toHaveAccessibleName(label);
+  await expect(button.locator('svg')).toHaveAttribute('aria-hidden','true');
+ }
+ await expect(modal.locator('#edit-report-layout')).toHaveCount(0);
+ await page.keyboard.press('Escape');
+ await expect(opener).toBeFocused();
+ await page.goto('/weekly');
+ await expect(page.locator('#report-select')).toHaveValue(report.id);
+ const settings=page.locator('#weekly-form-settings');
+ if(!await settings.isVisible())await page.locator('.operational-more > summary').click();
+ await settings.click();
+ const layout=modal.locator('#report-layout-form');
+ await expect(layout).toBeVisible();
+ for(const [id,kind] of [['layout-fit','tools'],['layout-default','retry'],['layout-preview','preview'],['layout-download','export'],['layout-back','previous'],['layout-save','save'],['layout-stay','edit'],['layout-discard','close']]){
+  const button=layout.locator('#'+id);
+  await expect(button).toHaveAttribute('data-modal-action',kind);
+  await expect(button.locator('[data-action-label]')).not.toHaveText('');
+  await expect(button.locator('svg')).toHaveAttribute('aria-hidden','true');
+ }
+ await expect(layout.locator('#layout-save')).toHaveAttribute('type','submit');
+ const output=layout.locator('#layout-download');
+ for(const [mode,label] of [['image','ดาวน์โหลดภาพ JPG'],['excel','ดาวน์โหลด Excel ทดสอบ'],['pdf','ทดสอบพิมพ์ / PDF']]){
+  await layout.locator('#layout-format').selectOption(mode);
+  await expect(output).toHaveAccessibleName(label);
+  await expect(output.locator('[data-action-label]')).toHaveText(label);
+  await expect(output.locator('svg')).toHaveCount(1);
+  await expect(layout.locator('#layout-status')).toContainText('ตัวอย่างล่าสุด',{timeout:20000});
+  await expect(output).toBeEnabled();
+ }
+ await layout.locator('#layout-fit').click();
+ await expect(output).toBeDisabled();
+ await expect(layout.locator('#layout-save')).toBeEnabled();
+ await layout.locator('#layout-default').click();
+ await expect(layout.locator('#layout-save')).toBeDisabled();
+ await layout.locator('#layout-fit').click();
+ await page.keyboard.press('Escape');
+ await expect(layout).toBeVisible();
+ await layout.locator('#layout-back').click();
+ await expect(layout.locator('#layout-stay')).toBeFocused();
+ await layout.locator('#layout-stay').click();
+ await expect(layout.locator('#layout-back')).toBeFocused();
+ await layout.locator('#layout-back').click();
+ await layout.locator('#layout-discard').click();
+ await expect(modal).toHaveCount(0);
+ const tools=page.locator('.operational-more');
+ const weeklyPreview=tools.locator('[data-action=preview]');
+ if(!await weeklyPreview.isVisible())await tools.locator('summary').click();
+ await weeklyPreview.click();
+ const editor=modal.locator('#edit-report-layout');
+ await expect(editor).toHaveAttribute('data-modal-action','edit');
+ await expect(editor).toHaveAccessibleName('ปรับรูปแบบตาราง');
+ await editor.click();
+ await expect(layout).toBeVisible();
+ await modal.locator('[data-close]').click();
+ await expect(modal.locator('.report-preview--document')).toBeVisible();
+ await modal.locator('[data-close]').click();
+ expect(writes).toEqual([]);
+});

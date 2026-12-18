@@ -398,3 +398,42 @@ input[data-pn-calendar-anchor] { display: none !important; }
  gap: var(--space-2);
  margin-inline-end: auto;
 }
+/* Dossier groups use the existing typography and theme tokens. */
+#modal .pn-grouped-dossier .record-overview {
+ padding: var(--space-4);
+ background: var(--bg-elevated);
+ border: 1px solid var(--border);
+ border-radius: var(--radius-md);
+}
+#modal .pn-dossier-summary-title { margin: var(--space-4) 0 var(--space-2); }
+#modal .pn-grouped-dossier .record-summary { margin: 0; }
+#modal .pn-grouped-dossier .record-sections { gap: var(--space-3); margin-top: var(--space-3); }
+#modal .pn-grouped-dossier .record-section {
+ padding: var(--space-4);
+ border: 1px solid var(--border);
+ border-radius: var(--radius-md);
+ background: var(--bg-elevated);
+}
+#modal .pn-grouped-dossier .record-facts > div + div { border-block-start: 1px solid var(--border); }
+@media (max-width: 640px) {
+ #modal .pn-grouped-dossier .record-section, #modal .pn-grouped-dossier .record-overview { padding: var(--space-3); }
+ #modal .pn-grouped-dossier .record-facts > div { grid-template-columns: minmax(0, 45%) minmax(0, 1fr); }
+}
+
+/* Shared labeled controls for app, child and body-attached confirmation dialogs. */
+#modal .btn.pn-modal-action, .pn-modal-action { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-block-size:44px; }
+.pn-modal-action > .pn-action-glyph { flex:none; pointer-events:none; }
+.pn-modal-action > [data-action-label] { min-inline-size:0; overflow-wrap:anywhere; }
+.pn-modal-action[data-modal-icon-only] { inline-size:44px; min-inline-size:44px; padding:0; }
+.pn-modal-action:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+/* Keep the pavement ledger palette when its modal uses the shared action markup. */
+#modal #pn-pavement-detail .pn-modal-action[data-modal-action="edit"] {
+ color: var(--pn-icon-edit-fg);
+ background-color: var(--pn-icon-edit-bg);
+ border-color: var(--pn-icon-edit-border);
+}
+#modal #pn-pavement-detail .pn-modal-action[data-modal-action="delete"][data-modal-icon-only] {
+ color: var(--pn-icon-delete-fg) !important;
+ background-color: var(--pn-icon-delete-bg) !important;
+ border-color: var(--pn-icon-delete-border) !important;
+}

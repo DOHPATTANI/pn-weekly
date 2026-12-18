@@ -65,7 +65,7 @@ export async function pnSavePavementOnce(session,request){
 }
 // Shared open-access add/edit form.
 function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,refreshHighwayPavementSection,modal,esc,$,toast,
- pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,renderLedgerEditRemove,removeLedgerFromEdit,formatControlSectionOption,renderIconAction,pavementTablePresentation}){
+ pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,removeLedgerFromEdit,formatControlSectionOption,renderModalAction,pavementTablePresentation}){
 async function openPnPavementForm(segment=null){
  const highwayState=getHighwayState();
  if(getView()!=='highways'||highwayState.isSyntheticFallback)return;
@@ -115,7 +115,7 @@ async function openPnPavementForm(segment=null){
    ${group('3. ตำแหน่ง',['province_name','amphoe_name','tambon_name'],'','pn-pav-step-3')}
    ${group('4. หมายเหตุ',['note'],'','pn-pav-step-4')}
   </div>
-  <div class="actions ledger-edit-actions">${hasEdit?renderLedgerEditRemove():''}<button type="button" class="btn" data-pav-close>ปิด</button><button class="btn primary" type="submit" disabled>บันทึก</button></div>
+  <div class="actions ledger-edit-actions">${hasEdit?renderModalAction('delete',{hook:'data-ledger-edit-remove',disabled:true}):''}${renderModalAction('close',{hook:'data-pav-close'})}${renderModalAction('save',{type:'submit',disabled:true})}</div>
  </form>`);
  const form=$('#pn-roadnet-pavement-form');if(!form)return;
  const fields=form.querySelector('[data-pav-content]'), errors=form.querySelector('[data-pav-error]'), status=form.querySelector('[data-pav-status]');
@@ -356,10 +356,10 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
   <div data-pav-archive-review></div>
   <p class="hint" role="status" id="pn-pavement-access-status" data-pav-access-status></p>
   <div class="actions">
-   <button type="button" class="btn" data-pav-detail-close>ปิด</button>
-   ${PN_PAVEMENT_FORM_ENABLED&&!highwayState.isSyntheticFallback?'<button type="button" class="btn" data-pav-detail-add>เพิ่มรายการ</button>':'<button type="button" class="btn" disabled aria-describedby="pn-pavement-access-status">เพิ่มรายการ</button>'}
-   ${PN_PAVEMENT_FORM_ENABLED?`${renderIconAction('edit','data-pav-detail-edit')}
-    ${renderIconAction('delete','data-pav-detail-remove')}`:''}
+   ${renderModalAction('close',{hook:'data-pav-detail-close'})}
+   ${PN_PAVEMENT_FORM_ENABLED&&!highwayState.isSyntheticFallback?renderModalAction('add',{hook:'data-pav-detail-add',label:'เพิ่มรายการ',variant:'neutral'}):renderModalAction('add',{label:'เพิ่มรายการ',variant:'neutral',disabled:true,describedBy:'pn-pavement-access-status'})}
+   ${PN_PAVEMENT_FORM_ENABLED?`${renderModalAction('edit',{hook:'data-pav-detail-edit',iconOnly:true})}
+    ${renderModalAction('delete',{hook:'data-pav-detail-remove',iconOnly:true})}`:''}
   </div>
  </article>`);
  const detail=$('#pn-pavement-detail');
@@ -385,11 +385,11 @@ function openPnPavementDetail(segmentId,{confirmRemoval=false}={}){
    reviewBox.innerHTML=`<section class="notice" role="group" aria-label="ตรวจรายการก่อนลบ"><strong>ลบออกจากบัญชีที่ใช้งาน?</strong>
      <p>${esc(header)} · กม. ${esc(fmt(get('km_start_m','kmStartM')))} – ${esc(fmt(get('km_end_m','kmEndM')))}</p>
      <p>ช่วงนี้จะไม่แสดงในบัญชีผิวทางหรือแผนที่ แต่ระบบยังเก็บข้อมูลและประวัติเดิมไว้</p>
-     <button type="button" class="btn" data-pav-archive-cancel>ยกเลิกการลบ</button>
-    </section>${renderCsvReviewPanel({rows:state.review.rows,manual:true,allowConfirm:state.canConfirm})}`;
+     ${renderModalAction('cancel',{hook:'data-pav-archive-cancel',label:'ยกเลิกการลบ'})}
+    </section>${renderCsvReviewPanel({rows:state.review.rows,manual:true,allowConfirm:state.canConfirm,archiveSegment:true})}`;
    reviewBox.querySelector('[data-pav-archive-cancel]').onclick=()=>{session.clear();reviewBox.replaceChildren();remove.focus();};
    const confirm=reviewBox.querySelector('[data-hw-action="confirm-csv-review"]');
-   if(confirm){confirm.textContent='ยืนยันลบออกจากบัญชี';confirm.classList.add('danger');
+   if(confirm){
     confirm.onclick=()=>withButtonLock(confirm,async()=>{
      const reply=await session.confirm(state.id);
      if(reply?.status!=='saved')throw Error('ข้อมูลเปลี่ยนหลังตรวจ กรุณาเปิดช่วงล่าสุดแล้วตรวจใหม่');

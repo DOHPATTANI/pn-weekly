@@ -452,6 +452,8 @@ table[data-selection-key]:not(.selection-active) > tbody > tr:has([data-row-sele
 .record-summary dd { font-size: var(--text-xl); font-weight: 600; margin: var(--space-0); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .record-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-0) var(--space-8); }
 .record-section { min-width: 0; border-top: 1px solid var(--border); padding: var(--space-5) var(--space-0); }
+.record-sections.pn-grouped-detail { gap: var(--space-3); }
+.pn-grouped-detail > .record-section { border: 1px solid var(--border); border-radius: var(--space-3); padding: var(--space-4); }
 .record-section.record-wide { grid-column: 1 / -1; }
 .record-section h3 { font-size: var(--text-lg); margin: var(--space-0) var(--space-0) var(--space-4); color: var(--primary); }
 .record-section h4 { font-size: var(--text-sm); margin: var(--space-4) var(--space-0) var(--space-1); }

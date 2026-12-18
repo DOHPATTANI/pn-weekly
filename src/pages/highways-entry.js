@@ -2,8 +2,9 @@
 let highwayPageRequest, highwayPageError;
 function loadHighwayPage(onReady){
  if(PN_PAGES.highways||highwayPageRequest||highwayPageError)return;
- highwayPageRequest=import('./highway-page.js').then(({createHighwayPage})=>{
+ highwayPageRequest=import('./highway-page.js').then(({createHighwayPage,createHighwayRowDetail})=>{
   PN_PAGES.highways=createHighwayPage(getHighwayPageBindings);
+  PN_PAGES.highwayRowDetail=createHighwayRowDetail(getHighwayPageBindings);
  }).catch(()=>{highwayPageError=true;}).finally(()=>{
   highwayPageRequest=undefined;
   onReady();
