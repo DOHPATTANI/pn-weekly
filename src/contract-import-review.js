@@ -1,3 +1,4 @@
+import {isScopedRegistryFile} from './province-g3.js';
 // A file cannot authorize an explicit highway link. Retain only a provable incumbent.
 const importRoadFields=['routeNumber','controlSection','sectionName','kmStart','kmEnd'];
 const segmentBusinessKeys=[...importRoadFields,'direction','routeNote'];
@@ -98,6 +99,6 @@ export function contractImportConfirmSplits(items,chosen,values,registry,canonic
    if(choice!=='split')return segment;
    changed=true;return current.segments;
   });
-  if(!changed)return item;const record={...item.record,segments:next};if(record.sourceProfile==='pn-system')for(const key of segmentBusinessKeys)delete record[key];return {...item,record};
+  if(!changed)return item;const record={...item.record,segments:next};if(isScopedRegistryFile(record))for(const key of segmentBusinessKeys)delete record[key];return {...item,record};
  });
 }
