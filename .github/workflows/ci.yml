@@ -199,6 +199,7 @@ jobs:
               tests/visual/modal-action.spec.ts tests/visual/asset-management-icons.spec.ts \
               tests/visual/asset-header-management-icons.spec.ts tests/visual/pavement-icon-actions.spec.ts \
               tests/visual/master-csv-modal-actions.spec.ts tests/visual/registry-csv-preview-scroll.spec.ts \
+              tests/visual/asset-history-maintenance-print.spec.ts \
               --project desktop-reference --project mobile-390
           done
       - name: Verify report, dossier and Catalog popup actions in WebKit

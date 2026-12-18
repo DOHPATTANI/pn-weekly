@@ -962,3 +962,17 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Use one search/listbox interaction for existing general and category work-code controls. Retain both fields, category dependencies and the canonical work-code string; clear query is not a data action.
 - Use a dialog-owned popover instead of in-flow list or document portal to avoid pushing adjacent fields or making the list inert. Render the control at normal grid width and allow an edge-clamped, separately scrolling list.
 - Roll back by reverting the pilot source and regenerating runtime bundles; no database, deployment or data migration needed. Other selector families are not migrated in this pilot.
+
+### 2026-12-18 — Asset History approved 13-column maintenance report
+- Print/PDF, Excel, and PNG pages now use one selected-scope report model and the same filenames; saved register data and unrelated P.3-01 formats are unchanged. A4 landscape keeps all approved columns readable; the sample workbook's portrait metadata is not used as a restriction.
+- Actual disbursement is the amount; no fallback to contract value. Unallocated financial totals are marked with a report footnote, not presented as span totals. Remarks show only the persisted contractor name; an estimate is shown only when the delivery date and approved work code are both known. Existing five-column width preferences are not overwritten by viewing and default to the approved 13-column layout until the user explicitly saves.
+- Rollback: revert this candidate and rebuild the generated page, report and CSS assets. No database schema or historical records need to be restored.
+
+### 2026-12-18 · Asset History Excel scope
+- The existing Excel command defaults to the displayed section and can explicitly export all active verified control sections as one Pattani workbook. Excel alone gains this choice; PDF and PNG continue to use the current report.
+- The existing read RPC returns intersection metadata for the current fiscal/funding scope but renders only one section per request. Bulk reads are capped at three concurrent calls, verified against the same revision before packaging, then rows are assigned by stable official section ID only. Empty official sections have a labeled sheet; unmatched legacy spans remain unassigned. A full-contract total is not duplicated across sheets; only amounts attributable under the existing report rules are shown.
+- The bulk path respects active selection, side and search. It produces no partial offline/stale/cancelled workbook. Rollback is this source change plus regenerated bundles; no database/schema changes.
+
+### 2026-12-18 · Estimated end of maintenance warranty
+- For the Asset History report only, add the most common observed warranty years for an exact work code to the recorded delivery date; use the longer duration for a tied mode. Preserve an empty cell when either input is unsupported. If an anniversary would be February 29 in a non-leap year, use the last day of February.
+- Mark the result as an estimate in every output and keep the Excel value a typed date. The current source has no verified stored warranty-end field; never parse one from general remarks or claim an estimate is a contract date. No stored data or schema changes. Revert the report projection and its generated bundle to undo.

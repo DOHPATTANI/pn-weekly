@@ -81,7 +81,8 @@
     "src/pages/p301.js"
   ],
   "asset-history-page.js": [
-    "src/pages/asset-history.js"
+    "src/pages/asset-history.js",
+    "src/pages/asset-history-print.js"
   ],
   "reports-page.js": [
     "src/pages/reports.js"

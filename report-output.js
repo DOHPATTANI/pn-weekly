@@ -91,7 +91,17 @@ export function printWeeklyReport(target,report){
  doc.title=name;
  try{target.print();}catch(error){target.removeEventListener('afterprint',restore);restore();throw error;}
 }
-export function exportFilename(name,{timestamp=true,now=new Date()}={}){const clean=String(name||'export').replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim();if(!timestamp)return clean;const dot=clean.lastIndexOf('.'),base=dot>0?clean.slice(0,dot):clean,ext=dot>0?clean.slice(dot):'';const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(now).reduce((out,x)=>({...out,[x.type]:x.value}),{});return `${base}_${parts.year}${parts.month}${parts.day}-${parts.hour}${parts.minute}${parts.second}${ext}`;}
+function exportTimestamp(now,clockSeparator){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(now).reduce((out,x)=>({...out,[x.type]:x.value}),{});return `${parts.year}${parts.month}${parts.day}${clockSeparator}${parts.hour}${parts.minute}${parts.second}`;}
+export function exportFilename(name,{timestamp=true,now=new Date()}={}){const clean=String(name||'export').replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim();if(!timestamp)return clean;const dot=clean.lastIndexOf('.'),base=dot>0?clean.slice(0,dot):clean,ext=dot>0?clean.slice(dot):'';return `${base}_${exportTimestamp(now,'-')}${ext}`;}
+/** Name an Asset History output from its selected scope, not contract spans. */
+export const assetHistoryDistrictExcelStem=(now=new Date())=>'ประวัติบำรุงรักษาทางหลวง ขท.ปัตตานี_'+exportTimestamp(now,'_');
+export function assetHistoryExportStem(asset, section, formatKm, now=new Date()){
+ const name=String(section?.sectionName||asset?.sectionName||'').trim().replace(/^ตอน\s+/u,'');
+ const {kmStartM:start,kmEndM:end}=section||{};
+ const range=Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>=0&&end>start?'ระหว่าง กม.'+formatKm(start)+' - กม.'+formatKm(end):'';
+ const stem=['ประวัติบำรุงรักษาทางหลวง',asset?.routeNumber?'ทล.'+asset.routeNumber:'',asset?.controlSection,name?'ตอน '+name:'',range].filter(Boolean).join(' ');
+ return exportFilename(stem,{timestamp:false})+'_'+exportTimestamp(now,'_');
+}
 export function download(data,name,type,options){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=exportFilename(name,options);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 // OOXML workbook, stored ZIP entries; no network or runtime dependency required.
 const colName=i=>{let out='';for(i++;i>0;i=Math.floor((i-1)/26))out=String.fromCharCode(65+(i-1)%26)+out;return out;};

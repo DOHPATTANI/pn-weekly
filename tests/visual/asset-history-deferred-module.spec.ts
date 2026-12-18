@@ -131,9 +131,13 @@ test('asset history preview commands and layout use shared icons without saving 
  }
  const print=modal.locator('#history-print'),frame=modal.locator('iframe');
  await expect(print).toBeEnabled();
- await frame.evaluate((e:HTMLIFrameElement)=>{e.contentWindow!.print=()=>{e.dataset.testPrinted='true';};});
+ await frame.evaluate((e:HTMLIFrameElement)=>{e.contentWindow!.print=()=>{e.dataset.testPrinted=e.contentDocument!.title;};});
  await print.press('Enter');
- await expect(frame).toHaveAttribute('data-test-printed','true');
+ const stem=/^ประวัติบำรุงรักษาทางหลวง ทล\.0042 0201 ตอน QA History Section ระหว่าง กม\.10\+000 - กม\.12\+000_[0-9]{8}_[0-9]{6}$/;
+ await expect(frame).toHaveAttribute('data-test-printed',stem);
+ await page.evaluate(()=>{HTMLAnchorElement.prototype.click=function(){document.documentElement.dataset.testFilename=this.download;};});
+ await modal.locator('#history-excel').click();
+ await expect(page.locator('html')).toHaveAttribute('data-test-filename',new RegExp(stem.source.slice(0,-1)+'\\.xlsx$'));
  await modal.getByRole('button',{name:'ปรับรูปแบบตาราง'}).click();
  const layout=modal.locator('#history-layout-form');
  await expect(layout.getByRole('button',{name:'แสดงตัวอย่าง'})).toHaveAttribute('data-modal-action','preview');

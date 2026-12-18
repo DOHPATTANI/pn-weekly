@@ -156,3 +156,16 @@
   .p301-layout-workspace:has(.p301-form-config) { grid-template-columns: minmax(0, 1fr); }
   .p301-form-config { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Asset History's PDF sheet is not the legacy five-column image/Excel layout. */
+.maintenance-page { box-sizing:border-box; padding:30px 40px 0; color:#111; }
+.maintenance-page header { text-align:center; margin:0 0 12px; }
+.maintenance-page header h1 { margin:0; font:700 28px/34px "TH SarabunPSK",sans-serif; }
+.maintenance-page header p { margin:0; font:700 20px/24px "TH SarabunPSK",sans-serif; overflow-wrap:anywhere; }
+.maintenance-page table { width:1042px; table-layout:fixed; border-collapse:collapse; background:white; }
+.maintenance-page :is(th,td) { box-sizing:border-box; border:1px solid #333; padding:4px 5px; font:400 18px/20px "TH SarabunPSK",sans-serif; vertical-align:top; }
+.maintenance-page th { font-weight:700; text-align:center; vertical-align:middle; background:#eee; }
+.maintenance-page :is(th,td) > span { display:block; white-space:pre; min-inline-size:0; }
+.maintenance-page td:is(:nth-child(1),:nth-child(2),:nth-child(3),:nth-child(7),:nth-child(8),:nth-child(10),:nth-child(11),:nth-child(12)) { text-align:center; }
+.maintenance-page td:is(:nth-child(6),:nth-child(9)) { text-align:right; }
+.maintenance-page .maintenance-footnote { margin:7px 0 0; font:400 15px/19px "TH SarabunPSK",sans-serif; text-align:left; }
