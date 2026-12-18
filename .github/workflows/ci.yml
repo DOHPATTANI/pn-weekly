@@ -208,7 +208,7 @@ jobs:
         run: |
           for engine in chromium webkit; do
             PN_FOCUS_ENGINE="$engine" npx --no-install playwright test \
-              tests/visual/modal-action.spec.ts tests/visual/asset-management-icons.spec.ts \
+              tests/visual/modal-action.spec.ts tests/visual/asset-management-icons.spec.ts tests/visual/dashboard-alert-popup-actions.spec.ts \
               tests/visual/asset-header-management-icons.spec.ts tests/visual/pavement-icon-actions.spec.ts \
               tests/visual/master-csv-modal-actions.spec.ts tests/visual/registry-csv-preview-scroll.spec.ts \
               tests/visual/asset-history-maintenance-print.spec.ts tests/visual/asset-history-warranty-edit.spec.ts \
