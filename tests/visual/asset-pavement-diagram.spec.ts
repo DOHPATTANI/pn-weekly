@@ -175,9 +175,15 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
   const sep=row.locator('.ah-contract-separator');
   await expect(sep).toBeHidden();
   const detail=row.locator('[data-row-details]');
+  const manage=page.locator('.selection-toolbar[data-selection-for^="assetHistory:"] [data-selection-mode]');
+  await expect(detail).toHaveCount(1);
+  await expect(detail).toBeHidden();
+  await manage.click();
+  await expect(row.locator('td:last-child.management-column .row-actions > [data-row-details]')).toBeVisible();
   await expect(detail).toBeVisible();
   await expect(row.locator('td:not(:last-child) [data-row-details]')).toHaveCount(0);
   await expect(row.locator('td:last-child [data-row-details]')).toHaveCount(1);
+  await expect(row.locator('td:nth-last-child(2)')).toHaveText(contract.note);
   const [l,d,t,m]= (await Promise.all([link.boundingBox(),detail.boundingBox(),title.boundingBox(),meta.boundingBox()])).map(box=>box!);
   expect(t.y).toBeGreaterThanOrEqual(l.y+l.height-1);
   expect(m.y).toBeGreaterThanOrEqual(t.y+t.height-1);
