@@ -52,7 +52,8 @@ test('ROW section and side search are read-only and restore focus after a commit
  await expect(search).toBeFocused();
  await search.fill('0202');
  await expect(nativeSection).toHaveValue('');await expect(primary).toBeVisible();await expect(secondary).toBeVisible();
- await popup.getByRole('button',{name:'ล้างคำค้น'}).click();await expect(search).toHaveValue('');
+ await press(popup.getByRole('button',{name:'ล้างคำค้น'}));
+ await expect(search).toHaveValue('');await expect(search).toBeFocused();
  await search.press('Escape');await expect(sectionTrigger).toBeFocused();
  await expect(page.locator('html')).not.toHaveAttribute('data-row-changes');
  const commit=async(query:string,trigger:typeof sectionTrigger,prefix:string,option:RegExp)=>{

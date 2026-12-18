@@ -76,7 +76,7 @@ export function bindSmartChoice(form,id,value,{nativeOptions=false,commitOnClick
   if(isPhone.matches&&event.target===popup&&(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)){event.preventDefault();event.stopPropagation();close(true);return;}
   const row=rowFor(event.target);if(open&&row){if(commitOnClick)event.preventDefault();choose(row);}
  });
- clear.addEventListener('pointerdown',event=>event.preventDefault());clear.addEventListener('click',()=>{input.focus({preventScroll:true});input.value='';update();});
+ clear.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse')event.preventDefault();});clear.addEventListener('click',()=>{input.focus({preventScroll:true});input.value='';update();});
  value.addEventListener('change',close);form.closest('dialog')?.addEventListener('close',close,{once:true});
  return {setOptions(options,selection=value.value){rows=options;if(!nativeOptions)value.value=selection;close();}};
 }
