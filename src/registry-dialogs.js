@@ -202,7 +202,7 @@ function openWeeklyStageDateDialog(report,pid,{archivePaymentRepair=false}={}){
  if(!action)return;
  const payment=archivePaymentRepair||stage==='pay';
  const fields=payment?[['วันที่เบิกจ่าย','paymentDate']]:[['วันส่งมอบงาน','deliveryDate'],['วันตรวจรับงาน','acceptanceDate']];
- modal(action+' · '+project.contract,`<form><div class="form-grid">${fields.map(([label,key])=>field(label,key,entry[key]||'','date','required')).join('')}</div>${payment?registryPaymentDateReview(state.contractRegistry.find(x=>x.projectId===pid)?.paymentMonth,entry.paymentDate||state.contractRegistry.find(x=>x.projectId===pid)?.finalPaymentDate):''}${buttons(action)}</form>`,async form=>{
+ modal(action+' · '+project.contract,`<form${fields.length===1?' data-compact-entry-form':''}><div class="form-grid">${fields.map(([label,key])=>field(label,key,entry[key]||'','date','required')).join('')}</div>${payment?registryPaymentDateReview(state.contractRegistry.find(x=>x.projectId===pid)?.paymentMonth,entry.paymentDate||state.contractRegistry.find(x=>x.projectId===pid)?.finalPaymentDate):''}${buttons(action)}</form>`,async form=>{
   const patch=Object.fromEntries(fields.map(([,key])=>[key,String(form.get(key)||'')]));
   await mutate(action,draft=>{
    const current=draft.reports.find(item=>item.id===report.id);
