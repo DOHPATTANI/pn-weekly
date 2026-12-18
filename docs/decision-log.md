@@ -956,3 +956,9 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - กำหนดชนิดคำสั่งในโค้ด ไม่อนุมานจากป้ายภาษาไทย และแก้ข้อความผ่าน span ของปุ่มเพื่อไม่ทำไอคอนหาย ปุ่มชนิด native เช่นปฏิทินและตัวเลือกไฟล์ไม่เปลี่ยนพฤติกรรม
 - ปุ่มเฉพาะหน้าจะย้ายตามรอบของแต่ละโมดูล ย้อนกลับได้โดย revert งานส่วนแสดงผลและ build ใหม่ ไม่แก้ฐานข้อมูล
 - เมื่อรวมปุ่มหน้าต่างทั้งชุด ย้ายเฉพาะการแสดงรายละเอียด พ.3-01 ไปโมดูลหน้าเดิมแบบโหลดตามการเปิดหน้า เพื่อคง app.js ต่ำกว่า 5,000 บรรทัด ส่วนตัวจัดการคำสั่งและเงื่อนไขบันทึก/ลบยังอยู่ที่เดิม
+
+## 2026-12-18 — Contract Smart Choice pilot
+
+- Use one search/listbox interaction for existing general and category work-code controls. Retain both fields, category dependencies and the canonical work-code string; clear query is not a data action.
+- Use a dialog-owned popover instead of in-flow list or document portal to avoid pushing adjacent fields or making the list inert. Render the control at normal grid width and allow an edge-clamped, separately scrolling list.
+- Roll back by reverting the pilot source and regenerating runtime bundles; no database, deployment or data migration needed. Other selector families are not migrated in this pilot.
