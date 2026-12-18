@@ -941,3 +941,8 @@ old tabs stay pinned. If every cache slot is still reserved, keep a verified
 release and report that the latest is not ready rather than evict those slots.
 An offline tab uses a complete retained snapshot or shows the retry message. Unrelated requests keep their own network behavior. No database changes. Roll back through the prior
 complete app deployment, keeping ordinary native worker handoff for old tabs.
+
+### 2026-12-18: Show a strictly matched PN Weekly section in an imported contract's editor
+- Cause: the import trigger stores the effective control section in the relational projection; the workspace read model returns the parent segment JSON. This affected both provincial and department funding even when a foreign key already existed.
+- Decision: display the one eligible match in the current, active authoritative registry without writing hidden IDs. Retain explicit selections, skip ambiguous or incomplete evidence, and do not add direct ACL bypass, a new read endpoint, or a historical write/backfill.
+- Rollback: revert the editor fallback and its generated assets together; the existing import trigger and saved records are unaffected.

@@ -256,6 +256,12 @@ input[data-pn-calendar-anchor] { display: none !important; }
 }
 .thai-owned-calendar .flatpickr-day { flex: 0 0 calc(100% / 7); max-inline-size: none; }
 
+/* The existing contract has wide child tables; keep other dialog and mobile widths. */
+@media (min-width: 901px) {
+ #modal:has(.dialog-body > #contract-form[data-confirm-save]) {
+  inline-size: min(88vw, 88rem);
+ }
+}
 /* Shared section navigation for long forms inside a scrolling dialog body. */
 #modal .form-section-rail {
  box-sizing: border-box;

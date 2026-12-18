@@ -7,6 +7,7 @@ test.use({serviceWorkers:'block'});
 for(const mode of ['light','dark'])for(const narrow of [false,true])test('contract section rail stays pinned while navigating in '+mode+(narrow?' at 320px':''),async({page,browserName},info)=>{
  test.skip(narrow && (browserName!=='chromium'||info.project.name!=='mobile-390'),'320px native touch and keyboard regression');
  if(narrow)await page.setViewportSize({width:320,height:840});
+ else if(info.project.name==='desktop-reference')await page.setViewportSize({width:1907,height:960});
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),mode);
  const mutations:string[]=[];
@@ -34,6 +35,21 @@ for(const mode of ['light','dark'])for(const narrow of [false,true])test('contra
   const form=dialog.locator('#contract-form');
   const rail=form.getByRole('navigation',{name:'ข้ามไปยังหมวดข้อมูล'});
   await expect(rail).toBeVisible();
+  if(!narrow && action==='edit'){
+   const layout=await form.evaluate(node=>{
+    const dialog=node.closest('dialog')!,rail=node.querySelector('.form-section-rail')!,segment=node.querySelector('[data-contract-child-table="segments"] .table-scroll')!;
+    const box=dialog.getBoundingClientRect();
+    return {width:box.width,left:box.left,right:box.right,viewport:innerWidth,
+     railOverflow:rail.scrollWidth-rail.clientWidth,tableOverflow:segment.scrollWidth-segment.clientWidth};
+   });
+   expect(layout.left).toBeGreaterThanOrEqual(0);
+   expect(layout.right).toBeLessThanOrEqual(layout.viewport+1);
+   if(info.project.name==='desktop-reference'){
+    expect(layout.width).toBeGreaterThanOrEqual(layout.viewport*.62);
+    expect(layout.railOverflow).toBeLessThanOrEqual(1);
+    expect(layout.tableOverflow).toBeLessThanOrEqual(1);
+   }
+  }
   expect(await form.locator('.form-section-card').evaluateAll(cards=>cards.every(card=>getComputedStyle(card).borderTopStyle==='solid'&&getComputedStyle(card).borderTopWidth==='1px'))).toBe(true);
   const geometry=await form.locator('.form-section-head').first().evaluate(head=>{
    const badge=head.querySelector('.form-step-badge')!.getBoundingClientRect(), title=head.querySelector('h3')!.getBoundingClientRect();

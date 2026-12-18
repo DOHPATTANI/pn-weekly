@@ -227,3 +227,7 @@
  #app.highways-ui .pn-contract-controls .pn-label-wide { display: none; }
  #app.highways-ui .pn-contract-controls .pn-label-narrow { display: inline; }
 }
+
+/* Keep the contract code picker in the form column, including its scrolled choices. */
+#contract-form .registry-work-code-picker { min-inline-size:0; max-inline-size:100%; }
+#contract-form #registry-work-code-search, #contract-form #registry-work-code-list { inline-size:100%; min-inline-size:0; max-inline-size:100%; box-sizing:border-box; }
