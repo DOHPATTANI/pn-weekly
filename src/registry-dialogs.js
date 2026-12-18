@@ -29,10 +29,6 @@ const segmentFields=[['routeNumber','หมายเลขทางหลวง'
 const segmentLinkFields=typeof HIGHWAY_SEGMENT_LINK_FIELDS!=='undefined'?HIGHWAY_SEGMENT_LINK_FIELDS:['highwaySectionId','highwayRouteId','highwaySectionLabel','highwayLinkedAt'];
 function hwSegmentRegistryLists(){const reg=typeof highwayState==='object'?highwayState:null;const data=reg?.registryData||reg||{};return{routes:Array.isArray(data.routes)?data.routes:[],sections:Array.isArray(data.sections)?data.sections:[]};}
 const contractWorkSides=Object.freeze([{value:'LT',label:'ซ้ายทาง'},{value:'RT',label:'ขวาทาง'},{value:'LT+RT',label:'ทั้งสองฝั่ง'}]);
-function contractSegmentDisplay(key,value){
- if(key!=='direction')return value||'ยังไม่ระบุ';
- const side=inferSegmentDirectionSide([{direction:value}]);return side==='ยังไม่ระบุฝั่ง'&&value?value:side;
-}
 function contractSegmentField(seg,index,key,label,direct){
  const name='seg_'+index+'_'+key,value=seg[key]||'';
  if(direct&&['routeNumber','controlSection','sectionName'].includes(key))return '<input type="hidden" name="'+esc(name)+'" value="'+esc(value)+'">';
@@ -118,7 +114,7 @@ function contractPersonPopup(member,group,people){
 function bindContractChildTables(form,record,draft){
  const parent=form.closest('dialog'),keyOf=section=>section.dataset.contractChildTable,extensionBase=()=>({...record,end:form.elements.end.value||record.end});
  const config={
-  segments:{rows:draft.segments,label:'ช่วงทาง',facts:(row,i)=>[['สาย / ช่วง','สาย / ช่วงที่ '+(i+1)],...segmentFields.map(([key,label])=>[label,contractSegmentDisplay(key,row[key])])],display:(row,i)=>['สาย / ช่วงที่ '+(i+1),...segmentFields.slice(0,6).map(([key])=>contractSegmentDisplay(key,row[key]))],edit:(row,i,added,done)=>({...contractSegmentPopup(row,i,added||!!row.requireSection),save:child=>{const fd=new FormData(child);validateNewContractSegmentLinks(fd);const next=segmentsFromForm(fd)[0];if(!next)throw Error('กรุณากรอกช่วงงาน');return ()=>done({...next,requireSection:added||!!row.requireSection});}})},
+  segments:{rows:draft.segments,label:'ช่วงทาง',facts:(row,i)=>[['สาย / ช่วง','สาย / ช่วงที่ '+(i+1)],...segmentFields.map(([key,label])=>[label,contractSegmentDisplay(inferSegmentDirectionSide,key,row[key])])],display:(row,i)=>['สาย / ช่วงที่ '+(i+1),...segmentFields.slice(0,6).map(([key])=>contractSegmentDisplay(inferSegmentDirectionSide,key,row[key]))],edit:(row,i,added,done)=>({...contractSegmentPopup(row,i,added||!!row.requireSection),save:child=>{const fd=new FormData(child);validateNewContractSegmentLinks(fd);const next=segmentsFromForm(fd)[0];if(!next)throw Error('กรุณากรอกช่วงงาน');return ()=>done({...next,requireSection:added||!!row.requireSection});}})},
   extensions:{rows:draft.extensions,label:'การปรับอายุสัญญา',display:(x,i)=>[x.sequence||i+1,fmt(x.previousEnd||''),x.type==='reduce'||x.type==='ลด'?'ลด':'ขยาย',x.days,fmt(x.end||'')],edit:(row,i,added,done)=>{
    const sequence=row.sequence||Math.max(0,...draft.extensions.map(x=>Number(x.sequence)||0))+1,days=Math.abs(Number(row.days)||7),type=row.type==='reduce'||row.type==='ลด'?'reduce':'extend';
    const preview=(seq,t,d)=>recalculateExtensionChain(extensionBase(),[...draft.extensions.filter((_,idx)=>idx!==i),{id:'preview',sequence:seq,type:t,days:d,approved:true}]).extensions.find(x=>x.id==='preview');

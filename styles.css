@@ -11144,6 +11144,10 @@ html body.highways-shell #mobile-dock-more:focus-visible {
  #app.highways-ui .pn-contract-controls .pn-label-wide { display: none; }
  #app.highways-ui .pn-contract-controls .pn-label-narrow { display: inline; }
 }
+
+/* Keep the contract code picker in the form column, including its scrolled choices. */
+#contract-form .registry-work-code-picker { min-inline-size:0; max-inline-size:100%; }
+#contract-form #registry-work-code-search, #contract-form #registry-work-code-list { inline-size:100%; min-inline-size:0; max-inline-size:100%; box-sizing:border-box; }
 /* Records and weekly action polish; existing data ownership remains in operations. */
 html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-action svg { display: none; }
 html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-main-actions {
@@ -11402,6 +11406,12 @@ input[data-pn-calendar-anchor] { display: none !important; }
 }
 .thai-owned-calendar .flatpickr-day { flex: 0 0 calc(100% / 7); max-inline-size: none; }
 
+/* The existing contract has wide child tables; keep other dialog and mobile widths. */
+@media (min-width: 901px) {
+ #modal:has(.dialog-body > #contract-form[data-confirm-save]) {
+  inline-size: min(88vw, 88rem);
+ }
+}
 /* Shared section navigation for long forms inside a scrolling dialog body. */
 #modal .form-section-rail {
  box-sizing: border-box;

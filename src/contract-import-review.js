@@ -96,6 +96,10 @@ export function contractImportSplitProposal(seg,registry){
  if(pieces.some(({s,start,end},i)=>!roadCode(s.section_code)||!sectionName(s.section_name)||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>=end||(i>0&&pieces[i-1].end!==start)))return null;
  return {source:seg,sectionKeys:pieces.map(({s,start,end})=>[s.id,start,end]),segments:pieces.map(({s,start:a,end:b})=>({...seg,routeNumber:routes[0].route_code,controlSection:s.section_code,sectionName:s.section_name,kmStart:stamp(Math.max(start,a)),kmEnd:stamp(Math.min(end,b))}))};
 }
+export function contractSegmentDisplay(inferSegmentDirectionSide,key,value){
+ if(key!=='direction')return value||'ยังไม่ระบุ';
+ const side=inferSegmentDirectionSide([{direction:value}]);return side==='ยังไม่ระบุฝั่ง'&&value?value:side;
+}
 export function contractImportSplitText(s){return 'ทล.'+s.routeNumber+' / '+s.controlSection+' '+s.sectionName+' · กม.'+s.kmStart+'–'+s.kmEnd;}
 
 export function contractImportSplitMarkup(proposals,index,esc){
