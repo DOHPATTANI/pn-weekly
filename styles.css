@@ -3915,7 +3915,7 @@ body:has(> main > #app) {
     scroll-behavior: auto !important;
   }
 }
-#app .tw-scope-command-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-4)}#app .tw-period-control{display:flex;min-width:0;flex:1 1 0%;flex-wrap:wrap;align-items:center;gap:var(--space-3)}#app .tw-inline-period-field{display:inline-flex;align-items:center;white-space:nowrap;gap:var(--space-2)}#app .tw-table-toolbar{display:flex;align-items:center;gap:var(--space-3)}.tw-flex{display:flex}.tw-inline-flex{display:inline-flex}.tw-min-w-0{min-width:0}.tw-flex-1{flex:1 1 0%}.tw-flex-wrap{flex-wrap:wrap}.tw-items-center{align-items:center}.tw-justify-between{justify-content:space-between}.tw-gap-2{gap:.5rem}/* v26: one operational command owner; report documents have their own layout. */
+#app .tw-scope-command-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-4)}#app .tw-period-control{display:flex;min-width:0;flex:1 1 0%;flex-wrap:wrap;align-items:center;gap:var(--space-3)}#app .tw-inline-period-field{display:inline-flex;align-items:center;white-space:nowrap;gap:var(--space-2)}#app .tw-table-toolbar{display:flex;align-items:center;gap:var(--space-3)}.tw-flex{display:flex}.tw-inline-flex{display:inline-flex}.tw-min-w-0{min-width:0}.tw-flex-1{flex:1 1 0%}.tw-flex-wrap{flex-wrap:wrap}.tw-items-center{align-items:center}/* v26: one operational command owner; report documents have their own layout. */
 #app .operational-dock {
   position: sticky;
   top: var(--operational-shell-top);

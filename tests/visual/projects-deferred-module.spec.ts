@@ -23,6 +23,22 @@ async function useFixture(context){
 }
 test.describe('contract registry module load on navigation',()=>{
  test.use({serviceWorkers:'block'});
+ test('a blocked registration that returns no worker keeps navigation working',async({page,context})=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+   if(navigator.serviceWorker)navigator.serviceWorker.register=async ()=>{
+    document.documentElement.dataset.qaBlockedWorker='true';
+    return undefined as unknown as ServiceWorkerRegistration;
+   };
+  });
+  await useFixture(context);
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-qa-blocked-worker','true');
+  await go(page,'projects');
+  await expect(page.locator('.registry-table')).toContainText('QA-REG-187');
+  expect(errors).toEqual([]);
+ });
  test('dashboard does not fetch it, registry loads it once',async({page,context})=>{
   const reads:string[]=[],errors:string[]=[];
   page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/projects-page.js'))reads.push(r.url());});

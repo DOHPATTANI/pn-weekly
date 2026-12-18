@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-18 - Keep 28.0 source and Refresh checks portable
+
+- When an embedded browser or Playwright blocks service workers, registration can return no handle. Leave ordinary navigation running without a refresh-notice listener; keep real registration and rejection handling unchanged. Commit LF rules for all hashed generated modules so a Windows checkout cannot turn their bytes into CRLF. Preserve the exact-byte build gate. Revert the scoped guard, generated app and parity check together to roll back.
+
 ## 2026-12-18 - Preserve System-format contract exchange without exporting authority
 
 - The visible System CSV and Excel share headers and preserve canonical contractor names, exact versus month-only payment, and multiple road spans. A new file uses flat columns for one span or business-only JSON for multiple spans. Older headers still read; unchanged legacy flat rows keep all incumbent spans, ambiguous flat edits must use JSON, and imported internal links or people IDs cannot confer authority. A structured blank preserves direction or note on a uniquely matched span; ambiguous matches stop. An existing ID Code cannot rename a contract through import. Use the same System workbook writer when browser Worker setup fails, without retrying any download or swallowing worksheet errors. Keep ก-3, ก-3 งบฉุกเฉิน and ก-4 unchanged. Existing contract/Weekly links stay in place; no database migration, production data rewrite or new payment dates. Roll back by reverting the system-format source, generated bundles and tests together.
@@ -903,3 +907,21 @@ Unreviewed CSV/XLSX link IDs cannot confer operator authority; the import retain
 ## ทะเบียนทางหลวง: ไม่แสดงฟิลด์เดิมหลังปลดจากฐานข้อมูล
 
 นำคอลัมน์และตัวกรองสังกัด/จังหวัด รวมถึงป้ายเจ้าของโครงข่ายเดิมออกจากมุมมองปัจจุบันและตัวอย่างชุดนำเข้า ไม่ให้ค่าคงค้างจากไฟล์เก่ากำหนดผลค้นหา คงรูปแบบอ่านไฟล์เก่า ข้อมูลประวัติ ช่วง กม. ชื่อ/ชื่อเรียกอื่น แนวเส้น และคอลัมน์ที่อยู่ของบัญชีผิวทาง ไม่ต้องรัน migration และย้อนด้วยการคืนแผ่นแสดงผลกับตัวกรองเดิม
+
+## PN Weekly 28.0: refresh a single tab on one verified release
+
+A normal refresh stages the deployed HTML and all manifest assets together, then
+pins the tab to verified bytes. An incomplete rollout keeps the last complete
+release, other tabs retain their own release, and external or workspace data is
+not cached as part of the release. An HTML-only update still stages by document
+fingerprint even if the application assets are identical.
+
+Reject a native worker reinstall over an already-complete cache with the same
+build ID; an old worker entry plus newer module graph must not erase or change
+the active shell after a failed install. Missing known shell members fail closed
+with a refresh message, not with mutable network bytes. Online refresh checks
+member presence and can re-stage the same release in a separate, bounded cache;
+old tabs stay pinned. If every cache slot is still reserved, keep a verified
+release and report that the latest is not ready rather than evict those slots.
+An offline tab uses a complete retained snapshot or shows the retry message. Unrelated requests keep their own network behavior. No database changes. Roll back through the prior
+complete app deployment, keeping ordinary native worker handoff for old tabs.

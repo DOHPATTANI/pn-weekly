@@ -49,3 +49,7 @@ PLAYWRIGHT_VISUAL_APPROVED=1 PLAYWRIGHT_BASE_URL=https://your-approved-test-targ
 ```
 
 When local browser dependencies are unavailable, use `docker compose -f docker-compose.visual.yml run --rm visual-test` with the same two environment variables. Playwright reports and failure artifacts are ignored; approved snapshots remain versioned with the test.
+
+### Refreshing a deployed release with open tabs
+
+A normal online refresh loads the latest complete release in that tab; tabs that were not refreshed stay on their own verified release until navigation. If the release is incomplete or the connection is offline, the refreshed tab keeps the last verified complete version. The verified release includes HTML, compiled CSS and JavaScript (including deferred pages), the bundled font, web app manifest and icons. External map/media services and workspace data keep their own loading behavior. No refresh writes contract data or forces other tabs to reload. For the first transition from an older service worker that does not support this feature, the existing update notice may still require closing all PN Weekly tabs once.

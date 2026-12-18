@@ -111,5 +111,8 @@
   ],
   "province-g3.js": [
     "src/province-g3.js"
+  ],
+  "offline-release-pins.js": [
+    "src/offline-release-pins.js"
   ]
 }

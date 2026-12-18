@@ -35,7 +35,7 @@ export async function verifySourceOnlyOffline(standard,regenerated,hashes,engine
   if(stale)staleServes++;
   const data=(stale?a:release).files[key];
   if(!Buffer.isBuffer(data))return res.writeHead(404).end();
-  res.writeHead(200,{'Content-Type':mime[path.extname(key)],'Cache-Control':'no-store'}).end(data);
+  res.writeHead(200,{'Content-Type':mime[path.extname(key)],'Cache-Control':'no-store','Content-Security-Policy':"connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:"}).end(data);
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port;
@@ -45,17 +45,22 @@ export async function verifySourceOnlyOffline(standard,regenerated,hashes,engine
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   const externalWrites=[];
   const errors=[];
-  await context.route('**/*',route=>{
-   const url=new URL(route.request().url());
-   if(url.origin===origin)return route.continue();
-   const rpc=url.pathname.split('/').at(-1);
-   if(rpc==='pn2_load_screen')return route.fulfill({json:workspace});
-   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
-   if(route.request().method()==='POST'&&!/\/pn2_(?:load_screen|load_branding|load_report_detail|highway_list_registry|highway_list_segments)$/.test(url.pathname))externalWrites.push(url.pathname);
-   return route.abort();
-  });
+  // Mock only in-page reads; WPE can stall a controlled navigation while
+  // a context-level route is fulfilling its separate workspace request.
+  await context.exposeBinding('recordQaBlockedWrite',(_,name)=>externalWrites.push(name));
+  await context.addInitScript(seed=>{
+   const native=window.fetch;
+   window.fetch=async function(input,init){
+    const url=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href);
+    if(!url.hostname.endsWith('.supabase.co'))return native.call(this,input,init);
+    const rpc=url.pathname.split('/').at(-1);
+    const reads={pn2_load_screen:seed,pn2_load_scope:seed,pn2_load_branding:{},pn2_load_report_detail:{},pn2_highway_list_registry:{routes:[],sections:[],audit:[]},pn2_highway_list_segments:{segments:[]},pn2_highway_list_import_batch:{batch:null,rows:[]},pn2_highway_pavement_distance_v1:{kind:'pavement-distance-v1',segments:[]}};
+    if(!Object.hasOwn(reads,rpc)){await window.recordQaBlockedWrite(rpc);throw Error('Blocked test mutation');}
+    return new Response(JSON.stringify(reads[rpc]),{headers:{'Content-Type':'application/json'}});
+   };
+  },workspace);
   context.on('page',page=>page.on('pageerror',error=>errors.push(error.message)));
-  const visible=(page)=>page.locator('.dash-kpis').first().waitFor({state:'visible',timeout:15000});
+  const visible=async(page)=>{try{await page.locator('.dash-kpis').first().waitFor({state:'visible',timeout:15000});}catch(error){console.error('dashboard startup',engine,page.url(),errors,await page.locator('body').innerText().then(s=>s.slice(0,450)));throw error;}};
   const update=page=>page.evaluate(()=>{void navigator.serviceWorker.getRegistration().then(r=>r.update()).catch(()=>{});});
   const pathVersion=(build)=>build.digests['app.js'].slice(0,16);
   async function hashesAt(page,build){
@@ -119,6 +124,7 @@ export async function verifySourceOnlyOffline(standard,regenerated,hashes,engine
   await dashboard(old,a);
   await active(observer,a);
   await hashesAt(old,a);
+  const second=await context.newPage();await dashboard(second,a);
   console.log(engine, 'A active');
   release=b;
   mixed=true;
@@ -136,7 +142,8 @@ export async function verifySourceOnlyOffline(standard,regenerated,hashes,engine
   await update(old);
   await waiting(old,b);
   await hashesAt(old,b);
-  const second=await context.newPage();await dashboard(second,a);
+  await old.reload();await old.locator('#app[data-screen=highways]').waitFor({state:'attached',timeout:15000});await old.locator('[data-hw-tab=sections]').waitFor({state:'visible',timeout:15000});await pinned(old,b);
+  await pinned(second,a);
   await old.close();
   await waiting(second,b);
   await second.close();
@@ -154,7 +161,7 @@ export async function verifySourceOnlyOffline(standard,regenerated,hashes,engine
   await offlineHighway(restored,a);
   assert.deepEqual(externalWrites,[]);
   assert.deepEqual(errors,[]);
-  console.log(engine+' mobile 390x844: mixed stale module rejected; 2 old tabs pinned; clean source-only activation, offline highway, exact-cache-byte checks and whole-artifact rollback passed.');
+  console.log(engine+' mobile 390x844: mixed stale module rejected; explicit navigation switched only one tab; clean source-only activation, offline highway, exact-cache-byte checks and whole-artifact rollback passed.');
  }finally{
   await browser?.close();
   server.closeAllConnections();
