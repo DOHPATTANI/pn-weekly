@@ -6,10 +6,10 @@ const workspace=applyWorkCodeCatalog(normalizeState({
  settings:{highwayConfig:{features:{longdoMap:false}}}
 }));
 const route={id:'qa-route',route_code:'0042',official_name:'สายทางทดสอบ',network_owner_code:'QA-LEGACY-OWNER',highway_class:'ประเภทเดิมทดสอบ',valid_from:'2020-02-01',valid_to:'2021-02-01',aliases:['ชื่อเดิมทดสอบ'],is_active:true};
-const section={id:'qa-sec',route_id:route.id,section_code:'0201',section_name:'ตอนควบคุมทดสอบ',km_start_m:10000,km_end_m:12000,is_active:true};
+const section={id:'qa-sec',route_id:route.id,section_code:'0201',section_name:'ตอนควบคุมทดสอบ',km_start_m:10000,km_end_m:12000,bureau_code:'QA-OLD-BUREAU',district_code:'QA-OLD-DISTRICT',subdistrict_code:'QA-OLD-DEPOT',province_name:'QA-OLD-PROVINCE',amphoe_name:'QA-OLD-AMPHOE',tambon_name:'QA-OLD-TAMBON',is_active:true};
 
 test.use({serviceWorkers:'block'});
-test('route list and CSV preview omit retired route columns without writes',async({page},info)=>{
+test('registry, Basic Data and legacy CSV preview omit retired metadata without writes',async({page},info)=>{
  test.skip(!['desktop-reference','mobile-390'].includes(info.project.name));
  const writes:string[]=[];
  await page.route('**/*',request=>{
@@ -26,6 +26,27 @@ test('route list and CSV preview omit retired route columns without writes',asyn
   return request.abort();
  });
  await page.goto('/highways');
+ const retiredText=/QA-(?:LEGACY-OWNER|OLD-(?:BUREAU|DISTRICT|DEPOT|PROVINCE|AMPHOE|TAMBON))|ประเภทเดิมทดสอบ|สังกัด \/ จังหวัด/;
+ const openTable=async()=>{const pane=page.locator('[data-hw-mobile-pane="table"]');if(await pane.isVisible())await pane.click();};
+ const body=page.locator('[data-table-owner="highways-search"]');
+ await openTable();
+ await expect(body.locator('thead th')).toHaveText(['สายทาง','ตอนควบคุม / ชื่อตอน','ช่วง กม. (ระยะทาง)','จัดการ']);
+ await expect(body.locator('tbody')).toContainText('ตอนควบคุมทดสอบ');
+ await expect(body).not.toContainText(retiredText);
+ await expect(page.locator('#hw-filter-province,#hw-filter-bureau')).toHaveCount(0);
+ const search=page.locator('#hw-search-query');
+ await search.fill('QA-OLD-PROVINCE');await search.press('Enter');
+ await expect(body.locator('tbody')).toContainText('ไม่พบตอนควบคุมตามเงื่อนไข');
+ await expect(body.locator('tbody .empty')).toHaveAttribute('colspan','4');
+ await search.fill('0042');await search.press('Enter');await expect(body.locator('tbody')).toContainText('ตอนควบคุมทดสอบ');
+ await page.locator('[data-hw-tab="sections"]').click();await openTable();
+ const sections=page.locator('[data-table-owner="highways-sections"]');
+ await expect(sections.locator('thead th')).toHaveCount(7);
+ await expect(sections.locator('tbody')).toContainText('ตอนควบคุมทดสอบ');
+ await expect(sections).not.toContainText(retiredText);
+ await expect(page.locator('#hw-sections-route')).not.toContainText('QA-LEGACY-OWNER');
+ await expect(page.locator('#hw-sections-search')).not.toHaveAttribute('placeholder',/อำเภอ/);
+ await page.locator('#hw-sections-search').fill('');
  await page.locator('[data-hw-tab="routes"]').click();
  const pane=page.locator('[data-hw-mobile-pane="table"]');
  if(await pane.isVisible())await pane.click();
@@ -43,11 +64,24 @@ test('route list and CSV preview omit retired route columns without writes',asyn
  await page.locator('[data-hw-go-import="registry_bundle"]').filter({hasText:'นำเข้า CSV',visible:true}).click();
  await page.locator('#hw-imp-bundle-csv').setInputFiles({
   name:'synthetic-route.csv',mimeType:'text/csv',
-  buffer:Buffer.from('Road No.,CS No.,Description,Start,End,Length\n0042,0201,ตอนควบคุมทดสอบ,10+000,12+000,2.000')
+  buffer:Buffer.from('Road No.,CS No.,Description,Start,End,Length,District Code,District Name,Depot Code,Depot Name\n0042,0201,ตอนควบคุมทดสอบ,10+000,12+000,2.000,QA-OLD-DISTRICT,QA-OLD-DISTRICT,QA-OLD-DEPOT,QA-OLD-DEPOT')
  });
  const preview=page.locator('[data-table-owner="highways-bundle-routes"]');
  await expect(preview.locator('thead th')).toHaveText(['รหัสสายทาง','ชื่อสายทางทางการ','แหล่งที่มา']);
  await expect(preview.locator('tbody')).toContainText('0042');
  await expect(preview.locator('tbody')).toContainText('doh_roadnet');
+ const importSections=page.locator('[data-table-owner="highways-bundle-sections"]');
+ await expect(importSections.locator('thead th')).toHaveText(['สายทาง','รหัสตอน','ชื่อตอนควบคุม','ช่วง กม. (ระยะทาง)','แนวเส้น GeoJSON']);
+ await expect(importSections.locator('tbody')).toContainText('0201');
+ await expect(importSections).not.toContainText(retiredText);
+ await expect(page.locator('[data-hw-action="commit-bundle"]')).toBeEnabled();
+ await page.goto('/catalog');
+ await page.locator('[data-catalog-tab="roadSections"]').click();
+ const catalog=page.locator('[data-table-owner="catalog"]');
+ await expect(catalog.locator('tbody')).toContainText('ตอนควบคุมทดสอบ');
+ await catalog.locator('tbody tr').first().press('Enter');
+ const detail=page.locator('#modal');
+ await expect(detail).not.toContainText(/เจ้าของโครงข่าย|รหัสแขวง|จังหวัด|QA-OLD/);
+ await expect(detail).toContainText('ช่วง กม.');
  expect(writes).toEqual([]);
 });

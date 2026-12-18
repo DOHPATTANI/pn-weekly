@@ -220,7 +220,7 @@ export const createHighwayPage = getBindings => ctx => {
   registryData: null,
   pavementSegments: [],
   rowSegments: [],
-  filters: { query: '', province: 'ปัตตานี', bureauCode: '', kmFrom: '', kmTo: '', statusFilter: 'active', routeId: '' },
+  filters: { query: '', kmFrom: '', kmTo: '', statusFilter: 'active', routeId: '' },
   pavementFilters: { sectionId: '', surveyYear: '', surfaceType: '', side: '', query: '' },
   rowFilters: { sectionId: '', side: '', widthMin: '', widthMax: '', query: '' },
   selectedSectionId: '',
@@ -269,8 +269,6 @@ export const createHighwayPage = getBindings => ctx => {
      isSyntheticFallback: Boolean(hs.isSyntheticFallback),
      summaryMetrics: [],
      routeOptions: [],
-     provinceOptions: ['ปัตตานี'],
-     bureauOptions: [],
      filteredRoutes: [],
      filteredSections: [],
      selectedSection: null,
@@ -376,7 +374,6 @@ export const createHighwayPage = getBindings => ctx => {
  const validTabs = ['search', 'routes', 'sections', 'pavement', 'row'];
  const activeTab = validTabs.includes(hs.tab)  ? hs.tab : 'search';
  const f = hs.filters || {};
- const activeProvince = f.province ?? cfg.defaultProvince ?? 'ปัตตานี';
  const imp = hs.importState || {};
 
  const activeSummaryMetrics = activeTab === 'pavement'
@@ -427,8 +424,6 @@ export const createHighwayPage = getBindings => ctx => {
   +transferMenu('ส่งออก',`<button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>ส่งออก CSV</button>`);
 
  const renderSearchTab = () => {
-  const provinceOpts = [...new Set(['ปัตตานี', ...(vm.provinceOptions || [])].filter(Boolean))];
-  const bureauOpts = vm.bureauOptions || [];
   const mobilePane = hs.mobilePane === 'map' ? 'map' : 'table';
 
   const filterBar = `
@@ -436,22 +431,6 @@ export const createHighwayPage = getBindings => ctx => {
     <div class="hw-filter-grid">
      <label class="field hw-filter-search">คำค้นสายทาง / ตอนควบคุม
       <input type="search" id="hw-search-query" class="search" placeholder="เช่น 43, 0043, 0302, มะพร้าวต้นเดียว (กด /)" value="${hwEsc(f.query || '')}">
-     </label>
-     <label class="field">จังหวัด
-      <select id="hw-filter-province">
-       <option value="all" ${activeProvince === 'all' ? 'selected' : ''}>ทุกจังหวัด</option>
-       ${provinceOpts.map(p => `<option value="${hwEsc(p)}" ${activeProvince === p ? 'selected' : ''}>${hwEsc(p)}</option>`).join('')}
-      </select>
-     </label>
-     <label class="field">สังกัดสำนัก / แขวง / หมวด
-      <select id="hw-filter-bureau">
-       <option value="">ทุกสังกัด</option>
-       ${bureauOpts.map(b => {
-        const val = typeof b === 'string' ? b : (b.value ?? b.code ?? '');
-        const lbl = typeof b === 'string' ? b : (b.label ?? b.name ?? val);
-        return `<option value="${hwEsc(val)}" ${String(f.bureauCode || '') === String(val) ? 'selected' : ''}>${hwEsc(lbl)}</option>`;
-       }).join('')}
-      </select>
      </label>
      <label class="field">ช่วง กม. เริ่มต้น
       <input type="text" id="hw-filter-km-from" placeholder="เช่น 94+000" value="${hwEsc(f.kmFrom || '')}">
@@ -501,7 +480,6 @@ export const createHighwayPage = getBindings => ctx => {
         <th>สายทาง</th>
         <th>ตอนควบคุม / ชื่อตอน</th>
         <th>ช่วง กม. (ระยะทาง)</th>
-        <th>สังกัด / จังหวัด</th>
         <th scope="col" class="hw-search-manage-cell">จัดการ</th>
        </tr>
       </thead>
@@ -509,13 +487,12 @@ export const createHighwayPage = getBindings => ctx => {
        ${[...searchGroups].map(([routeId, items]) => {
         const color = lineStyles?.get(String(routeId))?.color;
         const chip = items.some(sec => sec.hasGeometry) ? `<span class="hw-route-swatch" data-hw-route-swatch="${hwEsc(routeId)}" aria-hidden="true"${color ? ` style="--hw-route-color:${hwEsc(color)}"` : ' hidden'}></span>` : '';
-        return `<tr class="hw-route-group"><th colspan="5">${chip}<strong>ทล. ${hwEsc(items[0].routeCode)}</strong> <span class="sub">${items.length} ตอนในหน้านี้</span></th></tr>` + items.map(sec => {
+        return `<tr class="hw-route-group"><th colspan="4">${chip}<strong>ทล. ${hwEsc(items[0].routeCode)}</strong> <span class="sub">${items.length} ตอนในหน้านี้</span></th></tr>` + items.map(sec => {
         const isSel = selectedSection?.id === sec.id;
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''} ${sec.isActive ? '' : 'is-inactive'}" data-hw-select-section="${hwEsc(sec.id)}" tabindex="0" aria-selected="${isSel}">
-         <td><strong class="hw-route-code">ทล. ${hwEsc(sec.routeCode)}</strong><div class="sub">${hwEsc(sec.networkOwnerCode)}</div></td>
+         <td><strong class="hw-route-code">ทล. ${hwEsc(sec.routeCode)}</strong></td>
          <td><strong class="hw-section-code">${hwEsc(sec.sectionCode)}</strong> <span class="hw-section-name">${hwEsc(sec.sectionName)}</span><div class="sub">${hwEsc([sec.originName, sec.destinationName].filter(Boolean).join(' – ') || '–')}${sec.sourceSystem === 'synthetic_phase1_sample' ? ' <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'} (${hwEsc(hwDirectionLabel(sec.kmDirectionStatus))})</div></td>
-         <td>${hwEsc(sec.provinceName || '–')}<div class="sub">${hwEsc([sec.bureauCode, sec.districtCode, sec.subdistrictCode].filter(Boolean).join(' / ') || '–')}</div></td>
          <td class="hw-search-manage-cell">
           <div class="row-actions hw-search-row-actions">
            <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
@@ -527,7 +504,7 @@ export const createHighwayPage = getBindings => ctx => {
          </td>
         </tr>`;
         }).join('');
-       }).join('') || '<tr><td colspan="5" class="empty">ไม่พบตอนควบคุมตามเงื่อนไข ลองเปลี่ยนคำค้นหรือขยายตัวกรองจังหวัด</td></tr>'}
+       }).join('') || '<tr><td colspan="4" class="empty">ไม่พบตอนควบคุมตามเงื่อนไข ลองเปลี่ยนคำค้นหรือตัวกรอง</td></tr>'}
       </tbody>
      </table>
     </div>
@@ -752,7 +729,7 @@ export const createHighwayPage = getBindings => ctx => {
    <section class="card hw-filter-bar hw-filter-list" aria-label="ตัวกรองทะเบียนตอนควบคุม">
     <div class="hw-list-toolbar">
      <label class="field hw-toolbar-search">ค้นหาตอนควบคุม
-      <input type="search" id="hw-sections-search" class="search" placeholder="รหัสตอน เช่น 0302, ชื่อตอน, อำเภอ" value="${hwEsc(f.query || '')}">
+      <input type="search" id="hw-sections-search" class="search" placeholder="รหัสตอน เช่น 0302 หรือชื่อตอน" value="${hwEsc(f.query || '')}">
      </label>
      <label class="field">สายทาง
       <select id="hw-sections-route">
@@ -787,7 +764,6 @@ export const createHighwayPage = getBindings => ctx => {
         <th>รหัสตอน</th>
         <th>ชื่อตอนควบคุม / ต้นทาง–ปลายทาง</th>
         <th>ช่วง กม. (ระยะทาง)</th>
-        <th>สังกัด / จังหวัด</th>
         <th>แนวเส้น / ทิศ กม.</th>
         <th>สถานะ</th>
         <th>จัดการ</th>
@@ -795,11 +771,10 @@ export const createHighwayPage = getBindings => ctx => {
       </thead>
       <tbody>
        ${pagedSections.map(sec => `<tr class="${sec.isActive ? '' : 'is-inactive'}">
-        <td><strong>ทล. ${hwEsc(sec.routeCode)}</strong><div class="sub">${hwEsc(sec.networkOwnerCode)}</div></td>
+        <td><strong>ทล. ${hwEsc(sec.routeCode)}</strong></td>
         <td>${sec.hasGeometry ? browseSwatch(browseSectionColors?.get(String(sec.id))) : ''}<strong>${hwEsc(sec.sectionCode)}</strong></td>
         <td>${hwEsc(sec.sectionName)}<div class="sub">${hwEsc([sec.originName, sec.destinationName].filter(Boolean).join(' – ') || '–')}</div></td>
         <td class="tabular-nums"><strong>${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'}</div>${renderSectionTwoLane(sec)}</td>
-        <td>${hwEsc(sec.provinceName || '–')}<div class="sub">${hwEsc([sec.bureauCode, sec.districtCode, sec.subdistrictCode].filter(Boolean).join(' / ') || '–')}</div></td>
         <td><span class="pill ${sec.hasGeometry ? '' : 'warn'}">${sec.hasGeometry ? 'มีแนวเส้น' : 'ไม่มีแนวเส้น'}</span><div class="sub">${hwEsc(hwDirectionLabel(sec.kmDirectionStatus))}</div></td>
         <td><span class="pill ${sec.isActive ? '' : 'danger'}">${sec.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>
         <td>
@@ -810,7 +785,7 @@ export const createHighwayPage = getBindings => ctx => {
           <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
          </div>
         </td>
-       </tr>`).join('') || '<tr><td colspan="8" class="empty">ไม่พบตอนควบคุมตามเงื่อนไข</td></tr>'}
+       </tr>`).join('') || '<tr><td colspan="7" class="empty">ไม่พบตอนควบคุมตามเงื่อนไข</td></tr>'}
       </tbody>
      </table>
     </div>
@@ -1371,7 +1346,6 @@ export const createHighwayPage = getBindings => ctx => {
          <th>รหัสตอน</th>
          <th>ชื่อตอนควบคุม</th>
          <th>ช่วง กม. (ระยะทาง)</th>
-         <th>สังกัด / จังหวัด</th>
          <th>แนวเส้น GeoJSON</th>
         </tr>
        </thead>
@@ -1383,10 +1357,9 @@ export const createHighwayPage = getBindings => ctx => {
           <td><strong>${hwEsc(s.section_code)}</strong>${isDiscontinuous ? '<div class="sub"><span class="pill warn">ตอนไม่ต่อเนื่อง</span></div>' : ''}</td>
           <td>${hwEsc(s.section_name)}<div class="sub">${hwEsc([s.origin_name, s.destination_name].filter(Boolean).join(' – ') || '–')}</div></td>
           <td class="tabular-nums"><strong>${hwEsc(fmtKm(s.km_start_m))} – ${hwEsc(fmtKm(s.km_end_m))}</strong><div class="sub">${hwEsc(Number(s.length_km ?? ((s.km_end_m - s.km_start_m) / 1000)).toFixed(3))} กม.</div></td>
-          <td>${hwEsc(s.province_name || 'ปัตตานี')}<div class="sub">${hwEsc([s.district_name || s.district_code, s.depot_name || s.subdistrict_code].filter(Boolean).join(' / ') || '–')}</div></td>
           <td>${s.hasGeometry && s.referenceGeom ? `<span class="pill">${hwEsc(s.referenceGeom.type)}</span>` : '<span class="pill warn">ไม่มีแนวเส้น</span>'}</td>
          </tr>`;
-        }).join('') || '<tr><td colspan="6" class="empty">ไม่พบตอนควบคุม</td></tr>'}
+        }).join('') || '<tr><td colspan="5" class="empty">ไม่พบตอนควบคุม</td></tr>'}
        </tbody>
       </table>
      </div>

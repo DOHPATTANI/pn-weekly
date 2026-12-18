@@ -87,6 +87,10 @@ jobs:
         run: |
           node --test tests/highway-account-registry-line.test.mjs
           npx --no-install playwright test tests/visual/pavement-form-v2.spec.ts --grep "one-sided pavement"
+      - name: Verify retired registry fields stay out of live surfaces and legacy preview
+        run: |
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-route-retired-columns.spec.ts --project desktop-reference --project mobile-390
+          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/highway-route-retired-columns.spec.ts --project desktop-reference --project mobile-390
       - name: Verify unpaid-only archive against disposable PostgreSQL
         run: node --test tests/weekly-unpaid-review-postgres.mjs tests/control-section-retirement-postgres.mjs tests/highway-registry-retirement-repair-postgres.mjs tests/highway-route-metadata-retirement-postgres.mjs
       - name: Verify the approved weekly command layouts and themes

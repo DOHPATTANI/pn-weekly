@@ -198,7 +198,6 @@ export function selectHighwayWorkspaceViewModel({
    };
   })
   .sort((a, b) =>
-   a.networkOwnerCode.localeCompare(b.networkOwnerCode, 'th') ||
    a.routeCode.localeCompare(b.routeCode, 'th', { numeric: true })
   );
 
@@ -206,15 +205,6 @@ export function selectHighwayWorkspaceViewModel({
  const rawQuery = rules.normalizeHighwayCodeInput(filterObj.query ?? filterObj.search);
  const queryLower = rawQuery.toLocaleLowerCase('th');
  const codeToken = rawQuery.replace(/^ทล\.?\s*/u, '').trim();
-
- const hasExplicitProvince = Object.hasOwn(filterObj, 'province') || Object.hasOwn(filterObj, 'provinceName');
- const rawProvince = hasExplicitProvince
-  ? rules.normalizeHighwayCodeInput(filterObj.province ?? filterObj.provinceName)
-  : resolvedConfig.defaultProvince;
- const provinceFilter = (!rawProvince || rawProvince === 'all' || rawProvince === '*') ? '' : rawProvince;
-
- const rawBureau = rules.normalizeHighwayCodeInput(filterObj.bureauCode ?? filterObj.bureau);
- const bureauFilter = (!rawBureau || rawBureau === 'all') ? '' : rawBureau;
 
  const rawRouteId = rules.normalizeHighwayCodeInput(filterObj.routeId);
  const routeIdFilter = (!rawRouteId || rawRouteId === 'all') ? '' : rawRouteId;
@@ -247,21 +237,8 @@ export function selectHighwayWorkspaceViewModel({
    return true;
   }
   const haystack = [
-   s.networkOwnerCode,
-   s.routeCode,
-   s.routeSearchKey,
-   s.officialName,
-   s.sectionCode,
-   s.sectionSearchKey,
-   s.sectionName,
-   s.originName,
-   s.destinationName,
-   s.provinceName,
-   s.amphoeName,
-   s.tambonName,
-   s.bureauCode,
-   s.districtCode,
-   s.subdistrictCode
+   s.routeCode, s.routeSearchKey, s.officialName, s.sectionCode, s.sectionSearchKey,
+   s.sectionName, s.originName, s.destinationName
   ].join(' ').toLocaleLowerCase('th');
   return haystack.includes(queryLower);
  };
@@ -269,8 +246,6 @@ export function selectHighwayWorkspaceViewModel({
  const filteredSections = normalizedSections
   .filter(s =>
    sectionMatchesStatus(s) &&
-   (!provinceFilter || s.provinceName === provinceFilter) &&
-   (!bureauFilter || s.bureauCode === bureauFilter) &&
    (!routeIdFilter || s.routeId === routeIdFilter) &&
    sectionMatchesKm(s) &&
    sectionMatchesQuery(s)
@@ -282,18 +257,16 @@ export function selectHighwayWorkspaceViewModel({
   );
 
  const filteredSectionRouteIds = new Set(filteredSections.map(s => s.routeId));
- const hasSectionOnlyFilter = Boolean(bureauFilter || kmFromM !== null || kmToM !== null);
+ const hasSectionOnlyFilter = Boolean(kmFromM !== null || kmToM !== null);
 
  const routeMatchesQuery = r => {
   if (!rawQuery) return true;
   if (filteredSectionRouteIds.has(r.id)) return true;
   if (codeToken && rules.highwayCodeMatches(r.routeCode, codeToken)) return true;
   const haystack = [
-   r.networkOwnerCode,
    r.routeCode,
    r.routeSearchKey,
    r.officialName,
-   r.highwayClass,
    ...r.aliases
   ].join(' ').toLocaleLowerCase('th');
   return haystack.includes(queryLower);
@@ -304,10 +277,6 @@ export function selectHighwayWorkspaceViewModel({
   if (routeIdFilter && r.id !== routeIdFilter) return false;
   if (!routeMatchesQuery(r)) return false;
   if (hasSectionOnlyFilter) return filteredSectionRouteIds.has(r.id);
-  if (provinceFilter && r.sectionCount > 0 && !filteredSectionRouteIds.has(r.id)) {
-   const routeSectionsInStatus = normalizedSections.filter(s => s.routeId === r.id && sectionMatchesStatus(s));
-   if (routeSectionsInStatus.length > 0) return false;
-  }
   return true;
  });
 
@@ -369,15 +338,8 @@ export function selectHighwayWorkspaceViewModel({
   routeCode: r.routeCode,
   officialName: r.officialName,
   isActive: r.isActive,
-  label: `${r.networkOwnerCode !== 'DOH' ? r.networkOwnerCode + ' · ' : ''}ทล.${r.routeCode} · ${r.officialName}`
+  label: `ทล.${r.routeCode} · ${r.officialName}`
  }));
-
- const provinceSet = new Set(normalizedSections.map(s => s.provinceName).filter(Boolean));
- if (resolvedConfig.defaultProvince) provinceSet.add(resolvedConfig.defaultProvince);
- const provinceOptions = [...provinceSet].sort((a, b) => a.localeCompare(b, 'th'));
-
- const bureauOptions = [...new Set(normalizedSections.map(s => s.bureauCode).filter(Boolean))]
-  .sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
 
  const resolvedSelectedSectionId = selectedSectionId ? String(selectedSectionId) : '';
  const selectedSection = resolvedSelectedSectionId
@@ -436,8 +398,6 @@ export function selectHighwayWorkspaceViewModel({
   summaryMetrics,
   summaryCounts,
   routeOptions,
-  provinceOptions,
-  bureauOptions,
   filteredRoutes,
   filteredSections,
   selectedSection,

@@ -677,8 +677,6 @@ const highwayState={
  rowSegments:null,
  filters:{
   query:'',
-  province:host.DEFAULT_HIGHWAY_CONFIG.defaultProvince,
-  bureauCode:'',
   kmFrom:'',
   kmTo:'',
   statusFilter:'active',
@@ -2012,15 +2010,13 @@ function bindHighways(){
   else if(act==='refresh')void (0, host.withButtonLock)(btn,()=>loadHighwayRegistry(true),e=>(0, host.toast)(e.message,true));
   else if(act==='apply-search'){
    highwayState.filters.query=(0, host.$)('#hw-search-query')?.value??'';
-   highwayState.filters.province=(0, host.$)('#hw-filter-province')?.value??host.DEFAULT_HIGHWAY_CONFIG.defaultProvince;
-   highwayState.filters.bureauCode=(0, host.$)('#hw-filter-bureau')?.value??'';
    highwayState.filters.kmFrom=(0, host.$)('#hw-filter-km-from')?.value??'';
    highwayState.filters.kmTo=(0, host.$)('#hw-filter-km-to')?.value??'';
    highwayState.filters.statusFilter=(0, host.$)('#hw-filter-status')?.value??'active';
    highwayState.searchPage=1;
    (0, host.render)();
   }else if(act==='reset-search'){
-   highwayState.filters={query:'',province:host.DEFAULT_HIGHWAY_CONFIG.defaultProvince,bureauCode:'',kmFrom:'',kmTo:'',statusFilter:'active',routeId:''};
+   highwayState.filters={query:'',kmFrom:'',kmTo:'',statusFilter:'active',routeId:''};
    highwayState.selectedSectionId='';
    highwayState.searchPage=1;
    (0, host.render)();
@@ -2108,8 +2104,6 @@ function bindHighways(){
    });
   }
  };
- syncSearchInputs('#hw-filter-province',highwayState.filters,'province','searchPage');
- syncSearchInputs('#hw-filter-bureau',highwayState.filters,'bureauCode','searchPage');
  syncSearchInputs('#hw-filter-status',highwayState.filters,'statusFilter','searchPage');
  syncSearchInputs('#hw-search-query',highwayState.filters,'query','searchPage');
  syncSearchInputs('#hw-filter-km-from',highwayState.filters,'kmFrom','searchPage');
