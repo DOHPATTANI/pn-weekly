@@ -223,7 +223,7 @@ test('createPhase1SyntheticFixtures provides Pattani read-only sample with 0043/
  assert.equal(createPhase1SyntheticFixtures().sections.find(s => s.sectionCode === '0302').sectionName, 'มะพร้าวต้นเดียว–ปูยุดบารู');
 });
 
-test('selectHighwayWorkspaceViewModel supports search, province/KM/status filters, missing-geometry fallback, and immutability', () => {
+test('selectHighwayWorkspaceViewModel supports search, KM/status filters, missing-geometry fallback, and immutability', () => {
  const fixtures = createPhase1SyntheticFixtures();
  const registryData = {
   routes: [
@@ -298,21 +298,19 @@ test('selectHighwayWorkspaceViewModel supports search, province/KM/status filter
  assert.equal(Selectors.selectHighwayWorkspaceViewModel({ registryData, filters: { query: '0302' } }).filteredSections[0].sectionCode, '0302');
  assert.equal(Selectors.selectHighwayWorkspaceViewModel({ registryData, filters: { query: '302' } }).filteredSections[0].sectionCode, '0302');
 
- // Default province ('ปัตตานี') shows 3 Pattani active sections (1 missing geometry still in table)
+ // Default active status shows 3 active sections (1 missing geometry still in table)
  const vmDefault = Selectors.selectHighwayWorkspaceViewModel({ registryData });
  assert.equal(vmDefault.filteredSections.length, 3);
  assert.equal(vmDefault.mapFeatures.length, 2);
  assert.equal(vmDefault.summaryCounts.missingGeometryCount, 1);
  assert(vmDefault.filteredSections.some(s => s.sectionCode === '0101' && s.hasGeometry === false));
 
- // Broaden province to 'all' + statusFilter 'all' shows Yala inactive section too
+ // All statuses include the inactive section, independent of old location metadata.
  const vmAll = Selectors.selectHighwayWorkspaceViewModel({
   registryData,
-  filters: { province: 'all', statusFilter: 'all' }
+  filters: { statusFilter: 'all' }
  });
  assert.equal(vmAll.filteredSections.length, 4);
- assert(vmAll.provinceOptions.includes('ยะลา'));
- assert(vmAll.provinceOptions.includes('ปัตตานี'));
 
  // KM half-open boundary filter: [98+427, 100+000) must NOT match 0302 [94952, 98427)
  const vmBoundary = Selectors.selectHighwayWorkspaceViewModel({
@@ -929,4 +927,18 @@ test('pavement map keeps confirmed main lines while retaining every active ledge
  assert.ok(vm.mapFeatures.every(s=>s.selected===false&&s.geometrySource==='registry'));
  assert.deepEqual(vm.mapFeatures.find(s=>s.id==='main').geometry,line);
  assert.deepEqual(Selectors.selectPavementViewModel({registryData,pavementSegments:[pavementSegments[1]]}).mapFeatures,[]);
+});
+
+test('retired route and section metadata cannot hide registry records or match search',()=>{
+ const registryData={routes:[{id:'r',route_code:'0042',official_name:'Official route',aliases:['Official alias'],network_owner_code:'Retired Owner Fixture',highway_class:'Retired Class Fixture'}],sections:[{id:'s',route_id:'r',section_code:'0201',section_name:'Official section',km_start_m:100,km_end_m:200,province_name:'Retired Province Fixture',bureau_code:'Retired Bureau Fixture',district_code:'Retired District Fixture',subdistrict_code:'Retired Depot Fixture',amphoe_name:'Retired Amphoe Fixture',tambon_name:'Retired Tambon Fixture',valid_from:'2026-01-01'}]};
+ const view=filters=>Selectors.selectHighwayWorkspaceViewModel({registryData,filters});
+ assert.equal(view({province:'legacy scope',bureauCode:'legacy scope'}).filteredSections[0].id,'s');
+ assert.equal(view({}).filteredSections[0].validFrom,'2026-01-01');
+ assert.equal(view({}).routeOptions[0].label,'ทล.0042 · Official route');
+ for(const query of ['Retired Owner Fixture','Retired Class Fixture','Retired Province Fixture','Retired Bureau Fixture','Retired District Fixture','Retired Depot Fixture','Retired Amphoe Fixture','Retired Tambon Fixture']){
+  assert.equal(view({query}).filteredRoutes.length,0,query);assert.equal(view({query}).filteredSections.length,0,query);
+ }
+ for(const query of ['0042','0201','Official route','Official section'])assert.equal(view({query}).filteredSections.length,1,query);
+ assert.equal(view({query:'Official alias'}).filteredRoutes.length,1);
+ assert.equal(view({kmFrom:'0+200',kmTo:'0+300'}).filteredSections.length,0);
 });
