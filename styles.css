@@ -13687,7 +13687,8 @@ html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--an
  inset: calc(100% + var(--space-2)) auto auto 0 !important;
  margin: 0;
  width: max-content !important;
- max-width: calc(100% - var(--space-8)) !important;
+ /* This panel is anchored to the trigger; its width is bounded by the viewport, not by the trigger. */
+ max-width: calc(100vi - var(--space-8)) !important;
  max-height: 60dvh;
  overflow: auto;
 }

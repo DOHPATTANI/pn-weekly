@@ -1032,3 +1032,9 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - While a ROW read is pending, freeze active Stage/Commit/Discard, history Open/Commit/Discard, mapping input/apply/reset, dataset version, and scope choices. Read-only history refresh and preview filtering plus intentional close/clear/kind/replace remain available.
 - History Open and Discard can otherwise set the busy flag mid-read; Discard also writes. Guard both UI and entrypoints. The matching file generation releases pending state even if another busy path supersedes it; a newer read owns its own pending state.
 - Rollback reverts the ROW CSV candidate and regenerates source bundles; no schema, wire payload, or registry/pavement behavior changed.
+
+## 2026-12-19 — ROW anchored transfer panel keeps its entire pointer target
+
+- The panel's old percentage limit was relative to the narrow positioned DETAILS trigger, not the available screen. On 1353px desktop the 67.8px panel clipped 128.8px action buttons; their centers hit the table toolbar. Actual 28.14 mouse depended on this geometry; Enter on the same control bypassed the clipping. Exact 28.13 and 28.14 both reproduce with a synthetic ledger.
+- Bound the one opt-in anchored ROW panel by viewport inline width, keeping its intrinsic action width and existing stacking, map/filter/table geometry and pointer behavior of non-anchored pavement/registry menus. Regression covers real mouse/touch hit and local mock-only downloads.
+- Rollback: revert the scoped width cap and regenerate CSS/application pins. No data changes.
