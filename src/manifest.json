@@ -105,5 +105,8 @@
   ],
   "highway-controller.js": [
     "src/highway-controller.js"
+  ],
+  "contract-import-review.js": [
+    "src/contract-import-review.js"
   ]
 }

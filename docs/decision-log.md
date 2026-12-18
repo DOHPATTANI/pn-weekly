@@ -854,3 +854,18 @@ The ROW ledger joins the same section ID and its owning route ID as pavement. Re
 - Codified `src/theme-tokens.css` as the single `:root` token owner (3 themes x light/dark/system, `4px` spacing grid, `--text-dock`, `--pn-icon-sheen`, semantic `--t-l-*`/`--t-d-*`, and `--z-*` contract), paired with `src/ui-surfaces.css` and `src/reference-shell.css` for the unified hairline surface ladder, zero nested `.card .card`, 0 FAIL / 0 REFLEX token discipline, balanced split-views, mobile `320px` dock/toolbar constraints, and preserved action-color contracts (`#166534` Add, `#D71920` Delete, 6-tone `.weekly-bento-card` gradients, `4px` `[data-pavement-table]` swatches) while keeping `.main-report`, `.p301-accessible`, and live DB data strictly isolated.
 - Aligned z-index values in `AGENTS.md` § 11.4 and `docs/UI-LAYOUT-STANDARDS-v27.3.md` with `src/theme-tokens.css:60-79`.
 - Roll back by reverting this documentation commit; no runtime code, bundle, or database schema changes included.
+
+
+2026-12-15: Keep current contract-segment links workspace-bound
+
+- Add only a nullable composite foreign key on the normalized contract-segment projection. Keep existing IDs, raw contract segments, grouped asset identities, settings catalogs and archived snapshots unchanged. Deactivation stays allowed; no cascade into contract data on physical section deletion.
+- Read-only PN Weekly check: 252 payload segments and 252 projected rows; no explicit section or route IDs, missing projections, invalid explicit links, or affected parent contracts. Existing code matching found 245 unique, 2 ambiguous, 4 blank and 1 unmatched; unresolved entries stay null. This is point-in-time evidence.
+- Keep personnel-only saves from rebuilding segment relations. The existing writer keeps links for exact rows and uniquely matched link identities, validates genuinely changed explicit links, and rejects ambiguous historical remapping instead of guessing. The form and API keep the explicit payload link. The FK protects its workspace-bound projection. Uniquely inferred legacy links are storage-only; do not silently promote them to operator selections or change asset-history grouping.
+- Rollout gate: finish #308 separately; replay route retirement then this migration for fresh and upgraded disposable databases, rerun production aggregates immediately before release, and require the full CI and scoped SQL review. If local and remote migration history disagree, stop; do not repair or force it in this change.
+- Rollback is a new migration restoring the exact pre-migration parent writer before dropping the new FK, indexes, nullable column and helper, with schema reload. No source payload or historical records need restoring. The fixture exercises this unwind.
+
+- Draft #313 auto-link gate: exact codes/name plus both contained KM endpoints, otherwise leave inferred links unresolved; manual review remains separate.
+
+### Contract file import: strict section matching and boundary proposal
+
+Unreviewed CSV/XLSX link IDs cannot confer operator authority; the import retains only a uniquely identifiable incumbent assignment. A complete source span crossing exactly adjacent, active official sections on one unambiguous route defaults to the displayed split. The existing file-level import action is the sole confirmation; preserving the original unlinked span remains possible. Missing, invalid, or ambiguous evidence never produces a split. The existing database resolver still checks each resulting segment and the existing workspace revision protects contract writes. No persistent review badge or status RPC was added. Roll back by reverting the import-specific frontend and test changes, independently of the #313 schema release.
