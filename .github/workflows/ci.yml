@@ -117,6 +117,11 @@ jobs:
         run: npx --no-install playwright test tests/visual/archive-detail-escape.spec.ts tests/visual/edit-archive-from-list.spec.ts --project desktop-reference --project mobile-390
       - name: Verify confirmed contract child drafts before a single parent save
         run: npx --no-install playwright test tests/visual/contract-child-draft.spec.ts tests/visual/contract-child-entry-pagination.spec.ts tests/visual/contract-dossier-personnel-manage.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify contract editor registry linkage and work-code picker in Chromium and WebKit
+        run: |
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-imported-section-hydration.spec.ts tests/visual/contract-work-code-picker.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
+          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-imported-section-hydration.spec.ts tests/visual/contract-work-code-picker.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
+          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-form-rail.spec.ts --grep 'stays pinned while navigating in (light|dark)$' --project desktop-reference --project tablet-768 --project mobile-390
       - name: Verify contract import previews and boundary splits in Chromium and WebKit
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts tests/visual/province-g3-import.spec.ts --project desktop-reference --project mobile-390
