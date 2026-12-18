@@ -1096,7 +1096,7 @@ const {
  get kmIntervalsOverlap(){return kmIntervalsOverlap;},
  get kmMetres(){return kmMetres;},
  get loadHighwayPage(){return loadHighwayPage;},
- get makeLedgerSaveSession(){return makeLedgerSaveSession;},
+ get makeLedgerSaveSession(){return makeLedgerSaveSession;},get mountNativeSmartChoice(){return mountNativeSmartChoice;},
  get mergeRegistrySources(){return mergeRegistrySources;},
  get miniIcon(){return miniIcon;},
  get modal(){return modal;},

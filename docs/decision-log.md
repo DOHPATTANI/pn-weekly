@@ -1008,3 +1008,10 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 
 - Only suppress mouse-down focus transfer on Clear; suppressing touch pointerdown in WPE WebKit emitted pointerup/touchend but prevented the click needed to clear the query.
 - The same click handler still owns query clearing and focus restoration; native selections, keyboard handling, and modal save boundaries are unchanged. Tests use touch taps in existing dual-engine Registry and ROW browse gates. Revert the pointer-type guard and regenerate if rollback is required.
+
+## 2026-12-18 — ROW Add uses shared Smart Choice
+
+- ROW Add adapts highway, dependent section, and side only. The ROW dataset stays fixed; highway choice still clears the native section and any old preview. Explicit adapter resync follows replacement of native section options.
+- ROW Edit is unchanged: fixed disabled section and existing segment ID, no side/legal-reference fields. The generic manual renderer contains a side select, but the real edit path excludes it. Preserve that control boundary.
+- Smart Choice search is transient: both input and change events from its search field preserve the existing preview; committed native choices and actual draft fields still invalidate it.
+- Existing scope reads and confirm guards are unchanged. Shared pavement dialogs and the ROW CSV staging studio are deliberately not migrated here. Roll back the ROW Add-only mounts/sync and regenerate runtime bundles; no schema or data changes.
