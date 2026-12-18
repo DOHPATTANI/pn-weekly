@@ -2,6 +2,10 @@
 
 Vanilla ESM application with generated app.js/styles.css from src/manifest.json. Read Rules.md and AGENTS.md before changes. Main user documentation is MANUAL.md.
 
+### Release numbering
+
+Increment the minor number for a scoped, compatible change (27.4 → 27.5 for the provincial ก-3 import). Use the next major number (28.0) for a substantial change. The sidebar label in `index.html` is the user-facing release number. After Pages publishes, check the deployed label and asset fingerprints independently; do not change the legacy source asset tokens or package/database version fields to relabel the site.
+
 ### Highway and pavement runtime modules
 
 - Edit `src/highway-controller.js` for shared highway registry state, loading, map/table bindings and ledger workflows; it generates `highway-controller.js`. Page renderers remain in `src/pages/`.
