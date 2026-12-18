@@ -38,6 +38,7 @@ export function pnPavementEqValue(raw,first,second,changed){
  return pair.join(' / ');
 }
 const PN_PAVEMENT_AREAS=['province_name','amphoe_name','tambon_name'];
+const PN_PAVEMENT_SMART_FIELDS=['median_type','mission','road_type'];
 const PN_PAVEMENT_CHOICES=new Set(['median_type','mission','road_type','province_name','amphoe_name','tambon_name','lanes_left','lanes_right']);
 export function pnPavementChoices(rows,key,parents={}){
  const roadnet=pnPavementRoadnetCatalog(key,parents);
@@ -65,7 +66,7 @@ export async function pnSavePavementOnce(session,request){
 }
 // Shared open-access add/edit form.
 function createPnPavementDialogs({getView,getHighwayState,loadHighwayRegistry,refreshHighwayPavementSection,modal,esc,$,toast,
- pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,removeLedgerFromEdit,formatControlSectionOption,renderModalAction,pavementTablePresentation}){
+ pnPublicCsvRequest,makeLedgerSaveSession,renderCsvReviewPanel,withButtonLock,removeLedgerFromEdit,formatControlSectionOption,renderModalAction,pavementTablePresentation,mountNativeSmartChoice}){
 async function openPnPavementForm(segment=null){
  const highwayState=getHighwayState();
  if(getView()!=='highways'||highwayState.isSyntheticFallback)return;
@@ -125,6 +126,11 @@ async function openPnPavementForm(segment=null){
  let record=null,seq=0,busy=false,cache=new Map(),keySig='',eqChanged=false;
  if(remove)remove.onclick=()=>withButtonLock(remove,async()=>{if(busy||!record)return;setBusy(true);try{await removeLedgerFromEdit(remove,scope(),record);}finally{if(form.isConnected){setBusy(false);remove.focus({preventScroll:true});}}},e=>{errors.textContent=e.message;});
  const shoulderOverrides=new Set();
+ const smartChoices=new Map(PN_PAVEMENT_SMART_FIELDS.map(key=>{
+  const select=fields.querySelector('[data-pav-choice="'+key+'"] select');
+  return [select,mountNativeSmartChoice?.(select,'pn-pav-'+key,esc(select.getAttribute('aria-label')))];
+ }));
+ const isChoiceSearch=target=>target.matches('.pn-smart-choice-input > input[type="search"]')&&smartChoices.has(target.closest('[data-pav-choice]')?.querySelector('select'));
  let originalLaneKeys=new Set();
  const laneCount=(key)=>{
   const value=el[key].value.trim();
@@ -142,7 +148,7 @@ async function openPnPavementForm(segment=null){
   if(input.value&&selected<0)selected=values.push(input.value)-1;
   select.replaceChildren(new Option(roadnet?'ไม่ระบุ':'เลือกหรือเว้นว่าง',''),...values.map((v,i)=>new Option(v,String(i))),...(fixed?[]:[new Option('อื่น ๆ (ระบุเอง)','other')]));
   select.value=selected>=0?String(selected):'';
-  input.hidden=true;
+  input.hidden=true;smartChoices.get(select)?.();
  }
  function refreshAreasFrom(parent){
   const index=PN_PAVEMENT_AREAS.indexOf(parent);
@@ -155,7 +161,7 @@ async function openPnPavementForm(segment=null){
  function resetReview(){session.clear();errors.textContent='';}
  fields.addEventListener('change',e=>{
   const box=e.target.closest('[data-pav-choice]');
-  if(!box)return;
+  if(!box||isChoiceSearch(e.target))return;
   const key=box.dataset.pavChoice,input=box.querySelector('[data-pav-choice-value]'),select=box.querySelector('select');
   if(e.target===select){
    const other=select.value==='other';
@@ -206,6 +212,7 @@ async function openPnPavementForm(segment=null){
   el.sectionId.disabled=hasEdit||value;
   for(const node of fields.querySelectorAll('input,select,textarea'))node.disabled=value||
    (record?.preserveGeometry&&['km_start_m','km_end_m'].includes(node.name));
+  for(const syncChoice of smartChoices.values())syncChoice?.();
   submit.disabled=value||!record;close.disabled=value;if(remove)remove.disabled=value||!record?.expected;
  }
  async function load(){
@@ -268,7 +275,7 @@ async function openPnPavementForm(segment=null){
   },err=>{errors.textContent=err.message;});
  };
  form.addEventListener('input',e=>{
-  if(!fields.contains(e.target))return;
+  if(!fields.contains(e.target)||isChoiceSearch(e.target))return;
   if(['eq_first','eq_second'].includes(e.target.name)){eqChanged=true;fields.querySelector('[data-pav-eq-legacy]').hidden=true;}
   resetReview();
   if(['km_start_m','km_end_m','lanes_left','lanes_right'].includes(e.target.name))sync();
