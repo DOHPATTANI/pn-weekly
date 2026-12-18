@@ -47,7 +47,8 @@ test('Contract parent and personnel pickers retain native scope, dependent value
  await query('funding').fill('Province');
  await expect(reset).toBeEnabled();
  await expect(form.locator('[name=funding]')).toHaveValue('DOH');
- await reset.click();
+ if(hasTouch)await reset.tap();else await reset.click();
+ await expect(query('funding')).toBeFocused();
  await expect(reset).toBeDisabled();
  await expect(query('funding')).toHaveValue('');
  await query('funding').press('Escape');

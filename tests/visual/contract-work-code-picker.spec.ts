@@ -134,8 +134,9 @@ for(const funding of ['DOH','PROVINCE'])for(const mode of ['light','dark'])test(
  await expect(selectionLabel).toHaveText('00107 · ทดสอบเลขศูนย์นำหน้า');
  await trigger.click();
  await field.fill('NO-MATCH-FIXTURE');
- await dialog.getByRole('button',{name:'ล้างคำค้น'}).click();
+ if(hasTouch)await clearQuery.tap();else await clearQuery.click();
  await expect(field).toHaveValue('');
+ await expect(field).toBeFocused();
  await expect(clearQuery).toBeDisabled();
  await expect(saved).toHaveValue('00107');
  await field.press('Escape');

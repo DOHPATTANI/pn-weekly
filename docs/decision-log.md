@@ -1003,3 +1003,8 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Scope: ROW browse only. Preserve canonical section ID and side enum in existing selects; use the already shipped touch-safe owner adapter in `src/operations.js` (`compactOperationalLayout`) and preserve trigger focus across `src/highway-controller.js` (`bindHighways / syncSearchInputs`) repaint.
 - The adapter handles temporary search and selected label; an explicit choice still runs the existing native change handler and resets page 1. No changes to numeric width/search inputs, actions, ROW editor, pavement, or import behavior.
 - Rollback: remove the two opt-ins and their focus handoff, then regenerate the source-built browser files; no data or database migration.
+
+## 2026-12-18 — Smart Choice clear action keeps touch activation
+
+- Only suppress mouse-down focus transfer on Clear; suppressing touch pointerdown in WPE WebKit emitted pointerup/touchend but prevented the click needed to clear the query.
+- The same click handler still owns query clearing and focus restoration; native selections, keyboard handling, and modal save boundaries are unchanged. Tests use touch taps in existing dual-engine Registry and ROW browse gates. Revert the pointer-type guard and regenerate if rollback is required.
