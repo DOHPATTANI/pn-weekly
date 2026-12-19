@@ -11,7 +11,7 @@ const groups=[{id:'DOH',name:'งบกรมทางหลวง'},{id:'PROVIN
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569,2568],projects:[],reports:[],settings:{roadSections:assets,highwayConfig:{features:{longdoMap:false}}}}));
 type Read={requested_route:string|null;requested_control:string|null;requested_year:number|null;requested_funding:string|null};
 test.use({serviceWorkers:'block'});
-async function fixture(page:Page, hold?:(read:Read)=>Promise<void>|undefined){
+async function fixture(page:Page, hold?:(read:Read)=>Promise<void>|undefined, rejectLayout?:()=>Promise<void>){
  const reads:Read[]=[],network:string[]=[],unexpected:string[]=[],downloads:string[]=[];
  page.on('download',item=>downloads.push(item.suggestedFilename()));
  await page.context().route('**/*',async r=>{
@@ -33,6 +33,7 @@ async function fixture(page:Page, hold?:(read:Read)=>Promise<void>|undefined){
   if(rpc==='pn2_highway_pavement_distance_v1')return r.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_segments'){const q=r.request().postDataJSON();return r.fulfill({json:{kind:q.requested_kind,section_id:q.requested_section_id??null,segments:[]}});}
   if(rpc==='pn2_highway_list_import_batch')return r.fulfill({json:{batch:null,rows:[]}});
+  if(rejectLayout&&rpc==='pn2_patch_workspace'){await rejectLayout();return r.fulfill({status:409,json:{code:'40001',message:'QA layout save was rejected'}});}
   unexpected.push(rpc);return r.abort();
  });
  await page.goto('/asset-history');
@@ -138,6 +139,40 @@ test('Asset History Excel extent is a preview-only draft and restores dialog foc
  await press(modal.locator('[data-close]').first());
  await expect(modal).toHaveCount(0);await expect(launcher).toBeFocused();
  expect(network).toHaveLength(count);expect(unexpected).toEqual([]);expect(downloads).toEqual([]);
+});
+
+test('Asset History layout keeps the shared busy close guard and restores focus after rejection',async({page,hasTouch})=>{
+ let release!:()=>void;
+ const pending=new Promise<void>(resolve=>release=resolve);
+ const {network,unexpected,downloads}=await fixture(page,undefined,()=>pending);
+ const press=(l:Locator)=>hasTouch?l.tap():l.click();
+ const launcher=page.locator('#history-preview'),modal=page.locator('#modal[open]');
+ try{
+  await press(launcher);
+  await press(modal.locator('#history-layout'));
+  const form=modal.locator('#history-layout-form'),save=form.locator('[type=submit]'),close=modal.locator('[data-close]').first();
+  const width=form.locator('[name=historyWidth0]');
+  await width.fill('99');
+  await press(save);
+  await expect.poll(()=>network.filter(rpc=>rpc==='pn2_patch_workspace').length).toBe(1);
+  await expect(form).toHaveAttribute('aria-busy','true');
+  await press(close);
+  await expect(form).toBeVisible();
+  await width.press('Escape');
+  await expect(form).toBeVisible();
+  await expect(width).toHaveValue('99');
+  await expect(save).toBeDisabled();
+  release();
+  await expect(form.locator('.form-error')).toContainText('QA layout save was rejected');
+  await expect(save).toBeEnabled();
+  await width.press('Escape');
+  await expect(form).toBeVisible();
+  await press(close);
+  await expect(modal).toHaveCount(0);
+  await expect(launcher).toBeFocused();
+  expect(network.filter(rpc=>rpc==='pn2_patch_workspace')).toHaveLength(1);
+  expect(unexpected).toEqual([]);expect(downloads).toEqual([]);
+ }finally{release();}
 });
 
 for(const finish of ['dismiss','select'])test('Asset History keeps an active search through a pending read and disposes it on teardown ('+finish+')',async({page,hasTouch})=>{
