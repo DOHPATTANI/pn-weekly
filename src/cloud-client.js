@@ -53,9 +53,9 @@ const coalesceRead=createReadCoalescer();
  * @param {string} [xClientInfo] Version marker kept in the read coalescing key.
  * @returns {Promise<unknown>} Parsed RPC result.
  */
-function request(name,body,xClientInfo){
+function request(name,body,xClientInfo,quietRead=false){
  if(!/^pn2_load_/.test(name))return requestOnce(name,body);
- return coalesceRead(JSON.stringify([config(),name,body,xClientInfo]),()=>requestOnce(name,body,xClientInfo));
+ return coalesceRead(JSON.stringify([config(),name,body,xClientInfo]),()=>requestOnce(name,body,xClientInfo,quietRead));
 }
 /**
  * Perform an RPC; marked reads use a short timeout without taking over the ordinary progress indicator.
@@ -64,14 +64,14 @@ function request(name,body,xClientInfo){
  * @param {string} [xClientInfo] Optional versioned read marker.
  * @returns {Promise<unknown>} Parsed result or a rejected promise with an RPC or network error.
  */
-async function requestOnce(name,body,xClientInfo){
+async function requestOnce(name,body,xClientInfo,quietFeedback=false){
  const c=config();if(!c)throw Error('ยังไม่ได้ตั้งค่า Supabase');
- const read=/^pn2_load_/.test(name),quiet=name==='pn2_record_activity'||Boolean(xClientInfo),token=Symbol(name);if(!quiet){request.close?.();request.current=token;}
- let close;const timer=setTimeout(()=>{if(!quiet&&request.current===token){close=operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังบันทึกข้อมูล',detail:read?'กำลังรับข้อมูลล่าสุด':'กำลังส่งข้อมูลและรอฐานข้อมูลยืนยันผล'});request.close=close;}},350);
+ const read=/^pn2_load_/.test(name),quiet=quietFeedback||name==='pn2_record_activity'||Boolean(xClientInfo),token=Symbol(name);if(!quiet){request.close?.();request.current=token;}
+ let close,feedbackGeneration=operationFeedback.generation;const currentFeedback=()=>request.current===token&&operationFeedback.generation===feedbackGeneration;const timer=setTimeout(()=>{if(!quiet&&currentFeedback()){close=operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังบันทึกข้อมูล',detail:read?'กำลังรับข้อมูลล่าสุด':'กำลังส่งข้อมูลและรอฐานข้อมูลยืนยันผล'});feedbackGeneration=operationFeedback.generation;request.close=close;}},350);
  try{
  const res=await fetch(c.url+'/rest/v1/rpc/'+name,{method:'POST',signal:AbortSignal.timeout(xClientInfo?3500:30000),headers:{apikey:c.key,'Content-Type':'application/json',...(xClientInfo?{'x-client-info':xClientInfo}:{})},body:JSON.stringify(body)});
  let data;try{
- const total=knownTransferSize(res.headers);if(res.body&&total>0){const reader=res.body.getReader(),decoder=new TextDecoder();let received=0,text='';while(true){const part=await reader.read();if(part.done)break;received+=part.value.length;text+=decoder.decode(part.value,{stream:true});if(close&&request.current===token)operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังตรวจผลบันทึก',detail:'กำลังรับข้อมูลจากระบบ',progress:Math.min(99,received/total*100)});}text+=decoder.decode();data=JSON.parse(text);}else data=await res.json();
+ const total=knownTransferSize(res.headers);if(res.body&&total>0){const reader=res.body.getReader(),decoder=new TextDecoder();let received=0,text='';while(true){const part=await reader.read();if(part.done)break;received+=part.value.length;text+=decoder.decode(part.value,{stream:true});if(close&&currentFeedback()){close=operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังตรวจผลบันทึก',detail:'กำลังรับข้อมูลจากระบบ',progress:Math.min(99,received/total*100)});feedbackGeneration=operationFeedback.generation;request.close=close;}}text+=decoder.decode();data=JSON.parse(text);}else data=await res.json();
  }catch{throw Error('Supabase ตอบกลับไม่ถูกต้อง HTTP '+res.status);}
  if(!res.ok){
   const err=cloudRpcResponseError(name,data,res.status);
@@ -97,7 +97,7 @@ const revalidateWeeklyScreen=(scope,marker)=>request('pn2_load_screen',{requeste
  * @returns {Promise<unknown>} Proof receipt or an incompatible response that the caller will reject.
  */
 const loadPaidCarryProofCloud=({funding,year,reportId})=>request('pn2_load_screen',{requested_funding:funding,requested_year:year,requested_report:reportId},'pn-weekly/paid-saved-v2');
-const patchCloud=(changes,revision,action)=>request('pn2_patch_workspace',{changes,expected_revision:revision,action});
+const patchCloud=(changes,revision,action,{ownsFeedback=false}={})=>requestOnce('pn2_patch_workspace',{changes,expected_revision:revision,action},undefined,ownsFeedback);
 const loadP301ExportCloud=funding=>request('pn2_load_p301_export',{requested_funding:funding});
 const loadWeeklyProjectionCloud=({funding,year,reportId})=>request('pn2_load_weekly_scope_v2',{requested_funding:funding,requested_year:year,requested_report:reportId});
 // Explicit physical deletion only. Never substitute a generic workspace patch.
@@ -106,7 +106,7 @@ const deleteRegistryHardCloud=(ids,revision,bulk=false)=>bulk
  :request('pn2_delete_registry_contract_v1',{requested_registry_id:ids[0],expected_revision:revision});
 const loadFullCloud=()=>request('pn2_load_workspace',{});const loadActiveCloud=()=>request('pn2_load_active_workspace',{});
 const loadAssetHistoryCloud=({route=null,control=null,year=null,funding=null}={})=>request('pn2_load_asset_history',{requested_route:route||null,requested_control:control||null,requested_year:year,requested_funding:funding});
-const loadHistoryCloud=()=>request('pn2_load_import_history',{});const loadHistoryPageCloud=(page,query='',kind='all')=>request('pn2_search_history',{requested_page:page||1,requested_query:query,requested_kind:kind});const loadHistoryChangeCloud=(id,index)=>request('pn2_load_history_change',{requested_run:id,requested_index:index});const loadBrandingCloud=knownHash=>request('pn2_load_branding',{known_hash:knownHash||''});
+const loadHistoryCloud=()=>request('pn2_load_import_history',{});const loadHistoryPageCloud=(page,query='',kind='all')=>request('pn2_search_history',{requested_page:page||1,requested_query:query,requested_kind:kind});const loadHistoryChangeCloud=(id,index)=>request('pn2_load_history_change',{requested_run:id,requested_index:index});const loadBrandingCloud=(knownHash,{quiet=false}={})=>request('pn2_load_branding',{known_hash:knownHash||''},undefined,quiet);
 const saveCloud=(state,revision)=>{const {importHistory,importHistoryDeferred,...payload}=state;return request('pn2_save_workspace',{payload,expected_revision:revision});};
 function disconnect(){runtimeOverride=null;}
 

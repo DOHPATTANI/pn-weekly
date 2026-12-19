@@ -1,8 +1,8 @@
 # Decision log
 
-## 2026-12-19 - Report confirmed Contract Registry save progress (28.24)
+## 2026-12-19 - Isolate Contract Registry parent save progress (28.27)
 
-- Scope progress to parent contract Add/Edit after the existing confirmation rules. Show 100% only after the exact sent revision advances by one and the registry repaint succeeds; an uncertain live result is never automatically replayed. Keep the originating draft locked and available for comparison in a separate tab. Classify a durable offline queue before painting so a paint failure does not invite another write. No schema, Weekly, or export changes. Roll back this source change and regenerate the bundles.
+- Keep existing Add/Edit confirmation and shared Access Profile C. Place pending progress in the original Contract form footer from submit through verified receipt and repaint; 100% only follows the exact sent revision advancing by one and successful repaint. Retain the uncertain draft for reconciliation without automatic retry; a durable local queue is not a database success. Keep terminal feedback bound to the original scope, including Dashboard, and prevent older transport callbacks from updating or dismissing a newer result. Preserve the quiet startup branding path. Roll back only this source change and rebuild; no database migration.
 
 ## 2026-12-19 - Search the Asset History scope and Excel preview choices
 
@@ -1078,3 +1078,12 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Adapt only the existing section, survey-year, top-level surface, and exact side Browse selects. The native filter value, data sources, empty defaults, page reset, and ROW path remain unchanged. Restore focus to the live replacement trigger on a committed choice.
 - Do not convert Add/Edit, CSV, free-text query or action menus here. No change to map display, road classification, sort order, saved records or transfer behavior.
 - Rollback: revert the four Browse mounts/focus opt-in plus their test gate and regenerate runtime; leave shared Smart Choice and ROW intact.
+
+## 2026-12-19 — Keep optional artwork off the main operational startup path
+
+- Scope: clean online initial Weekly Update and Contract Registry only. Required report details, existing repairs, stale work-code catalog, saves and later reads keep their prior path. A prior URL+revision+scope-proven PNG can be used during startup or offline; an explicitly empty logo is never restored from cache.
+- Decision: keep the same branding RPC and timeout but settle the optional image independently. Require normalized clean current scope, and apply only to the original state/selection/route/network generation when no pending scope, edit, or save owns the UI. Settings consumes the same read before its first form render without repainting an already open form.
+- Alternatives: no broad cached-table-first change, preload, full late workspace cache rewrite, or client-side change to automatic repair.
+- Verification: deterministic Chromium/WebKit tests hold the branded read while checking the first Registry table and Settings, and reject any automatic mutation on stale Weekly catalog branding failure. Timing comparisons remain synthetic evidence outside the CI pass threshold.
+- Rollback: revert the scoped patch and regenerated app/settings assets. No database, permission, or migration rollback.
+- Codex follow-up: evaluate the route again after the base screen response, and if early browser history lands on Settings after a logo read already started, wait for that same promise before first Settings render. An intervening history change can release the wait. Keep the existing screen’s unproved logo omission through normalization and ordinary clones, including export activity, without changing device writers, deliberate empty logos, or workspace metadata.
