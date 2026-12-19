@@ -100,8 +100,8 @@ for(const mode of ['add','edit'])test('fixed pavement choices '+mode+' retain na
  const median=form.locator('#pn-pav-median_type-trigger'), query=form.locator('#pn-pav-median_type-search');
  const error=form.locator('[data-pav-error]');
  await expect(median).toBeEnabled();
- await expect(form.locator('.pn-smart-choice-trigger')).toHaveCount(isEdit?3:4);
- await expect(form.locator('[name=lanes_left]')).toBeVisible();
+ await expect(form.locator('.pn-smart-choice-trigger')).toHaveCount(isEdit?5:6);
+ await expect(form.locator('#pn-pav-lanes_left-trigger')).toBeVisible();
  const baseline=isEdit?legacy:'';
  await expect(form.locator('[name=median_type]')).toHaveValue(baseline);
  await expect(form.locator('#pn-pav-mission-selection')).toHaveText(isEdit?'ทางก่อสร้าง':'ทางบำรุง');
@@ -298,7 +298,7 @@ test('pavement manual form uses lane defaults and saves once',async({page},info)
  await expect(form.locator('[name="province_name"]')).toHaveValue('ปัตตานี');
  await expect(form.locator('[name="mission"]')).toHaveValue('ทางบำรุง');
  await expect(form.locator('[name="survey_year"],[name="width_m"],[name="surface_type"]')).toHaveCount(0);
- await form.locator('[name="lanes_left"]').selectOption('2');
+ await selectPavementChoice(page,form,'lanes_left','2');
  await expect(form.locator('[data-pav-lane]')).toHaveCount(3);
  const surface=form.getByRole('combobox',{name:'ชนิดผิวทาง · ซ้ายทาง ช่อง 1',exact:true}), shoulder=form.getByRole('combobox',{name:'ไหล่ทาง · ซ้ายทาง ช่อง 1',exact:true});
  await expect(surface.locator('option:checked')).toHaveText('AC.');
@@ -336,15 +336,15 @@ test('editing preserves existing and blank legacy lane values while new lanes ge
  await expect(laneChoice('R1','shoulder')).toHaveValue('Cold Mix');
  await expect(form.locator('[name="mission"]')).toHaveValue('ทางก่อสร้าง');
  await expect(form.locator('[name="province_name"]')).toHaveValue('นราธิวาส');
- await form.locator('[name="lanes_left"]').selectOption('2');
+ await selectPavementChoice(page,form,'lanes_left','2');
  await expect(laneChoice('L2','surface')).toHaveValue('AC.');
  await expect(laneChoice('L2','shoulder')).toHaveValue('AC.');
  await form.getByRole('combobox',{name:'ชนิดผิวทาง · ซ้ายทาง ช่อง 2',exact:true}).selectOption({label:'Conc.'});
  await expect(laneChoice('L2','shoulder')).toHaveValue('Conc.');
  await form.getByRole('combobox',{name:'ไหล่ทาง · ซ้ายทาง ช่อง 2',exact:true}).selectOption({label:'Mod AC.'});
- await form.locator('[name="lanes_left"]').selectOption('1');
+ await selectPavementChoice(page,form,'lanes_left','1');
  await expect(laneChoice('L2','surface')).toHaveCount(0);
- await form.locator('[name="lanes_left"]').selectOption('2');
+ await selectPavementChoice(page,form,'lanes_left','2');
  await expect(laneChoice('L2','surface')).toHaveValue('Conc.');
  await expect(laneChoice('L2','shoulder')).toHaveValue('Mod AC.');
  await form.getByRole('combobox',{name:'ชนิดผิวทาง · ซ้ายทาง ช่อง 2',exact:true}).selectOption({label:'AC.'});
@@ -476,14 +476,14 @@ test('one-sided pavement editor offers 0–4 and shows only the selected lane',a
  await expect(form.locator('[data-pav-lane=R1]')).toHaveCount(0);
  await expect(form.locator('[data-pav-equivalent-card]')).toBeHidden();
  await expect(form.locator('[data-pav-calc=distanceKm]')).toHaveText('1.000');
- await left.selectOption('0');
+ await selectPavementChoice(page,form,'lanes_left','0');
  await form.getByRole('button',{name:'บันทึก',exact:true}).click();
  await expect(form.locator('[data-pav-error]')).toContainText('รวมอย่างน้อย 1 ช่อง');
  expect(writes).toEqual([]);
- await left.selectOption('1');
- await right.selectOption('1');
+ await selectPavementChoice(page,form,'lanes_left','1');
+ await selectPavementChoice(page,form,'lanes_right','1');
  await expect(form.locator('[data-pav-equivalent-card]')).toBeVisible();
- await left.selectOption('0');
+ await selectPavementChoice(page,form,'lanes_left','0');
  await expect(form.locator('[data-pav-lane=R1]')).toBeVisible();
  await expect(form.locator('[data-pav-lane=L1]')).toHaveCount(0);
  await expect(form.locator('[data-pav-equivalent-card]')).toBeHidden();
@@ -512,8 +512,8 @@ for (const mode of ['add','edit']) for (const side of ['L','R']) test('one-sided
  if(mode==='add')await selectPavementChoice(page,form,'road_type','ทางขนาน');
  else await expect(form.locator('#pn-pav-road_type-selection')).toHaveText('ทางขนาน');
  const left=side==='L'?1:0,right=side==='R'?1:0;
- await form.locator('select[name="lanes_left"]').selectOption(String(left));
- await form.locator('select[name="lanes_right"]').selectOption(String(right));
+ await selectPavementChoice(page,form,'lanes_left',String(left));
+ await selectPavementChoice(page,form,'lanes_right',String(right));
  await expect(form.locator('[data-pav-lane]')).toHaveCount(1);
  const lane=form.locator('[data-pav-lane="'+side+'1"]');
  await expect(lane).toBeVisible();
@@ -545,7 +545,7 @@ for(const outcome of ['save','scoped read fails','cancel'] as const)test('sectio
  await page.locator('[data-hw-detail-pavement]').first().click();
  await page.locator('[data-pav-detail-edit]').click();
  const form=page.locator('#pn-roadnet-pavement-form');
- await form.locator('[name="lanes_left"]').selectOption('3');
+ await selectPavementChoice(page,form,'lanes_left','3');
  const previous=pavementReads.length, unrelated=otherReads.length;
  if(outcome==='cancel'){
   await form.locator('[data-pav-close]').click();
@@ -723,5 +723,87 @@ test('pavement section choice locks while explicit Add save uses its canonical s
   await expect.poll(()=>pavementReads.slice(baseline)).toEqual([section.id]);
   expect(writes).toHaveLength(1);
   expect(externalAttempts.filter(host=>!['fonts.googleapis.com','fonts.gstatic.com'].includes(host))).toEqual([]);
+ }finally{settle();}
+});
+
+test('pavement lane count choices keep draft errors until one committed change',async({page})=>{
+ const {writes}=await visitPavement(page,[existing]);
+ await page.locator('[data-hw-add-pavement-entry]').click();
+ const form=page.locator('#pn-roadnet-pavement-form');
+ await selectPavementChoice(page,form,'section',/0042.*0201/);
+ const left=form.locator('select[name=lanes_left]'),right=form.locator('select[name=lanes_right]');
+ const trigger=form.locator('#pn-pav-lanes_left-trigger'),search=form.locator('#pn-pav-lanes_left-search');
+ const error=form.locator('[data-pav-error]');
+ await expect(left).toHaveValue('1');await expect(right).toHaveValue('1');
+ await expect(left).toBeHidden();
+ await expect(form.locator('[data-pav-lane]')).toHaveCount(2);
+ await selectPavementChoice(page,form,'lanes_left','เลือกจำนวนช่อง');
+ await expect(left).toHaveValue('');
+ await form.getByRole('button',{name:'บันทึก',exact:true}).click();
+ await expect(error).toContainText('เลือกจำนวนช่องซ้ายและขวา');
+ const activity=await form.evaluateHandle(root=>{
+  const counts={change:0,input:0,rows:0,clear:0};
+  root.addEventListener('change',e=>{if((e.target as Element).matches('select[name=lanes_left]'))counts.change++;});
+  root.addEventListener('input',e=>{if((e.target as Element).matches('select[name=lanes_left]'))counts.input++;});
+  new MutationObserver(records=>{counts.rows+=records.length;}).observe(root.querySelector('[data-pav-lanes]')!,{childList:true});
+  new MutationObserver(records=>{counts.clear+=records.length;}).observe(root.querySelector('[data-pav-error]')!,{childList:true});
+  return counts;
+ });
+ await pressPavementControl(page,trigger);
+ await expect(form.locator('#pn-pav-lanes_left-list').getByRole('option')).toHaveCount(6);
+ await pressPavementControl(page,search);
+ await search.fill('never matches');
+ await expect(form.locator('#pn-pav-lanes_left-list').getByRole('option')).toHaveCount(0);
+ await pressPavementControl(page,form.getByRole('button',{name:'ล้างคำค้น'}));
+ await search.fill('no rows');
+ await search.evaluate(node=>(node as HTMLInputElement).blur());
+ await search.press('Escape');
+ await expect(trigger).toBeFocused();
+ await selectPavementChoice(page,form,'lanes_left','เลือกจำนวนช่อง');
+ expect(await activity.jsonValue()).toEqual({change:0,input:0,rows:0,clear:0});
+ await expect(error).toContainText('เลือกจำนวนช่องซ้ายและขวา');
+ await selectPavementChoice(page,form,'lanes_left','0');
+ expect(await activity.jsonValue()).toEqual({change:1,input:0,rows:1,clear:1});
+ await expect(error).toBeEmpty();
+ await expect(trigger).toBeFocused();
+ await expect(left).toHaveValue('0');
+ await expect(form.locator('[data-pav-lane=R1]')).toBeVisible();
+ await expect(form.locator('[data-pav-lane=L1]')).toHaveCount(0);
+ const canonical=()=>form.evaluate(node=>Object.fromEntries(['lanes_left','lanes_right'].map(name=>[name,new FormData(node as HTMLFormElement).get(name)])));
+ expect(await canonical()).toEqual({lanes_left:'0',lanes_right:'1'});
+ await selectPavementChoice(page,form,'lanes_left','4');
+ await selectPavementChoice(page,form,'lanes_right','4');
+ expect(await canonical()).toEqual({lanes_left:'4',lanes_right:'4'});
+ expect(await form.locator('[data-pav-lane]').evaluateAll(els=>els.map(e=>e.getAttribute('data-pav-lane')))).toEqual(['L1','L2','L3','L4','R1','R2','R3','R4']);
+ await expect(form.locator('[data-pav-calc=twoLaneDistanceKm]')).toHaveText('8.000');
+ await form.locator('[data-pav-close]').click();
+ expect(writes).toEqual([]);
+});
+
+test('pavement lane count choices retain the Edit-only existing count above four',async({page})=>{
+ const incumbent={...existing,lanes_left:5,lanes_right:1,lane_details:[{lane:'L5',surface_type:'Conc.',shoulder_type:'Mod AC.'}]};
+ let settle!:()=>void;
+ const hold=new Promise<void>(resolve=>{settle=resolve});
+ try{
+  const {writes}=await visitPavement(page,[incumbent],true,false,hold);
+  await page.locator('[data-highway-table-manage]').click();
+  await page.locator('[data-hw-edit-pavement]').first().click();
+  const form=page.locator('#pn-roadnet-pavement-form');
+  const left=form.locator('#pn-pav-lanes_left-trigger'),right=form.locator('#pn-pav-lanes_right-trigger');
+  await expect(left).toContainText('5');
+  await expect(form.locator('[name=sectionId]')).toBeVisible();
+  await expect(form.locator('[name=sectionId]')).toBeDisabled();
+  await selectPavementChoice(page,form,'lanes_left','4');
+  await expect(form.locator('[data-pav-lane=L5]')).toHaveCount(0);
+  await selectPavementChoice(page,form,'lanes_left','5');
+  await expect(form.locator('[name=L5_surface]')).toHaveValue('Conc.');
+  await expect(form.locator('[name=L5_shoulder]')).toHaveValue('Mod AC.');
+  expect(writes).toEqual([]);
+  await form.getByRole('button',{name:'บันทึก',exact:true}).click();
+  await expect.poll(()=>writes.length).toBe(1);
+  await expect(left).toBeDisabled();await expect(right).toBeDisabled();
+  expect(writes[0]).toMatchObject({id:incumbent.id,lanes_left:5,lanes_right:1});
+  expect(writes[0].lane_details).toContainEqual({lane:'L5',surface_type:'Conc.',shoulder_type:'Mod AC.'});
+  settle();await expect(form).toBeHidden();expect(writes).toHaveLength(1);
  }finally{settle();}
 });

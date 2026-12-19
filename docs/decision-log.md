@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-19 - Share searchable lane counts in pavement Add and Edit
+
+- Retain the two named native counts and drive preview invalidation and recalculation from one explicit committed count change. Keep blank distinct from zero, Add defaults, accepted incumbent legacy options, lane materials and shoulder cache. Ignore transient picker search and avoid double input/change handling. Mirror hydrated options and save lock. Do not change per-lane choices, geography, rules, payloads, map or CSV. Roll back the form adapter sites, tests and regenerated bundles together.
+
 ## 2026-12-19 - Use the existing section identity in pavement Add
 
 - Mount the native-choice adapter only for the Add section input after its existing Browse prefill. Its value remains the canonical registry ID. The form may read the ledger while the user chooses or clears another section; changing the query is not choosing. Synchronize the picker only when its native disabled state changes during a save. Ignore late loads for closed forms or superseded choices. Edit keeps its visible disabled native section; do not rework ledger caching, pavement rules, map or CSV. Revert the scoped picker, lifecycle guard, pins and tests together.
