@@ -10429,7 +10429,7 @@ alter table public.pn2_registry_segments validate constraint pn2_registry_segmen
 notify pgrst, 'reload schema';
 commit;
 
--- Source: 20261219193000_guard_weekly_mobile_paid_successor.sql
+-- Source: 20261219195805_guard_weekly_mobile_paid_successor.sql
 -- Opt-in only: leave all existing archive amendment callers and cascade rules unchanged.
 BEGIN;
 CREATE OR REPLACE FUNCTION public.pn2_load_weekly_mobile_archive_progress_v1()
