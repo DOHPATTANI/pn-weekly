@@ -49,7 +49,8 @@ test('paid proof removes only verified work from active queue and keeps show-all
   }
   if(rpc==='pn2_load_report_detail')return route.fulfill({json:{revision:7,report:previous,previousEntries:{}}});
   if(rpc==='pn2_load_branding'||rpc==='pn2_record_activity')return route.fulfill({json:{}});
-  if(rpc==='pn2_save_entry'&&query.contract_id==='QA-UNPAID'&&query.expected_revision===revision){
+  if(rpc==='pn2_load_weekly_mobile_archive_progress_v1')return route.fulfill({json:{preservesPaidSuccessors:true,protectsCurrentProgress:true,atomicProgressBatch:true}});
+  if(['pn2_save_entry','pn2_weekly_mobile_current_progress_v1'].includes(rpc)&&query.contract_id==='QA-UNPAID'&&query.expected_revision===revision){
    saves.push({id:query.contract_id,revision,entry:query.entry});
    return route.fulfill({json:{revision:++revision}});
   }
@@ -61,6 +62,26 @@ test('paid proof removes only verified work from active queue and keeps show-all
  const currentLabel=page.locator('.weekly-archive-status strong');
  await page.goto('/weekly');
  await expect(row('QA-PAID-NOW')).toHaveCount(1);await expect(toggle).toBeHidden();
+ for(const mode of ['light','dark']){
+  if(await page.locator('html').getAttribute('data-ui-effective-mode')!==mode)await page.locator('#executiveTheme').click();
+  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+  const colors=await table.evaluate(table=>{
+   const paid=table.querySelector('tr[data-id="QA-PAID-NOW"]')!,normal=table.querySelector('tr[data-id="QA-UNPAID"]')!;
+   const resolve=(node:Element,token:string)=>{const probe=document.createElement('i');probe.style.color='var('+token+')';node.append(probe);const color=getComputedStyle(probe).color;probe.remove();return color;};
+   const selectors=['.contract-link','.weekly-name-line .name','[data-name-kind="contractor"]','[data-name-kind="supervisor"]'];
+   const color=(el:Element)=>getComputedStyle(el).color;
+   const ordinary=selectors.map(x=>[color(paid.querySelector(x)!),color(normal.querySelector(x)!)]);
+   const status=paid.querySelector('.pn-weekly-lifecycle-paid')!;
+   const icon=table.querySelector('thead [data-sort-key] svg');
+   const mobile=paid.querySelector('.pn-weekly-person-prefix svg');
+   return {ordinary,semantic:[color(status),resolve(status,'--status-success-fg')],
+    icon:icon?[getComputedStyle(icon).stroke,color(icon)]:null,mobile:mobile?.getBoundingClientRect().width?[getComputedStyle(mobile).stroke,resolve(mobile,'--text-secondary')]:null};
+  });
+  for(const [paidColor,ordinaryColor] of colors.ordinary)expect(paidColor).toBe(ordinaryColor);
+  expect(colors.semantic[0]).toBe(colors.semantic[1]);
+  if(colors.icon)expect(colors.icon[0]).toBe(colors.icon[1]);
+  if(colors.mobile)expect(colors.mobile[0]).toBe(colors.mobile[1]);
+ }
  expect(requests).toEqual([]);
  gate=true;await page.reload();await expect(row('QA-PAID-NOW')).toHaveCount(1);await expect.poll(()=>requests.length).toBeGreaterThan(0);await expect(toggle).toBeHidden();
  receipt='fresh';await page.reload();
@@ -153,26 +174,26 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await expect(row('QA-PAID-NOW')).toHaveCount(0);
  expect(requests.filter(r=>r===8)).toHaveLength(1);
 
- // Numeric editing keeps the native input node until blur (number inputs have no selection API).
+ // Both supported editors keep typed numbers local until the user commits.
  await toggle.click();
  await expect(row('QA-PAID-NOW')).toHaveCount(1);
- const plan=row('QA-UNPAID').locator('[data-entry="plan"]');
- await plan.press('F2');
- const planNode=await plan.elementHandle();
- const planReads=requests.length;
- await page.keyboard.insertText('8');
- await page.keyboard.insertText('8');
- await expect(plan).toHaveValue('88');
+ const inlinePlan=row('QA-UNPAID').locator('[data-entry="plan"]');
+ const mobile=await page.evaluate(()=>matchMedia('(max-width: 640px)').matches);
+ await expect(inlinePlan).not.toBeEditable();
+ if(mobile)await inlinePlan.tap();else await inlinePlan.press('F2');
+ await expect(inlinePlan).toBeEditable();
+ const planReads=requests.length,planNode=await inlinePlan.elementHandle();
+ await inlinePlan.fill('88');await expect(inlinePlan).toHaveValue('88');
  expect(await planNode?.evaluate(node=>node===document.activeElement&&node.isConnected)).toBe(true);
  expect(requests.length).toBe(planReads);
  expect(saves).toHaveLength(1);
- await plan.press('Tab');
+ await inlinePlan.press('Enter');
  await expect.poll(()=>saves.length).toBe(2);
  expect(saves[1].entry.plan).toBe(88);
  await expect(toggle).toBeVisible();
  await expect(toggle).toHaveAttribute('aria-pressed','true');
  await expect(row('QA-PAID-NOW')).toHaveCount(1);
- expect(requests.filter(r=>r===9)).toHaveLength(1);
+ await expect.poll(()=>requests.filter(r=>r===9)).toHaveLength(1);
  await toggle.click();
  await expect(row('QA-PAID-NOW')).toHaveCount(0);
 

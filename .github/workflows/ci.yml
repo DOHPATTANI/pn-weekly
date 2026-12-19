@@ -102,9 +102,15 @@ jobs:
             PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/highway-row-filter-choice.spec.ts tests/visual/highway-row-editor-choices.spec.ts tests/visual/row-csv-native-choices.spec.ts tests/visual/highway-row-transfer-pointer.spec.ts tests/visual/highway-pavement-filter-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
           done
       - name: Verify unpaid-only archive against disposable PostgreSQL
-        run: node --test tests/weekly-unpaid-review-postgres.mjs tests/control-section-retirement-postgres.mjs tests/highway-registry-retirement-repair-postgres.mjs tests/highway-route-metadata-retirement-postgres.mjs
+        run: node --test tests/weekly-unpaid-review-postgres.mjs tests/weekly-mobile-paid-successor-postgres.mjs tests/control-section-retirement-postgres.mjs tests/highway-registry-retirement-repair-postgres.mjs tests/highway-route-metadata-retirement-postgres.mjs
       - name: Verify the approved weekly command layouts and themes
         run: npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors' --project desktop-reference --project mobile-390
+      - name: Verify Weekly scoped presentation and QuickEdit in Chromium and WebKit
+        run: |
+          for engine in chromium webkit; do
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors|weekly summary keeps|archived mobile cards keep|Weekly More tools stays'
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/weekly-mobile-archived-progress.spec.ts tests/visual/weekly-device-warning.spec.ts
+          done
       - name: Verify compact payment and Catalog forms in Chromium and WebKit
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-payment-date-fit.spec.ts tests/visual/catalog-compact-entry.spec.ts tests/visual/weekly-paid-saved-queue.spec.ts --project desktop-reference --project tablet-768 --project mobile-390

@@ -1074,3 +1074,9 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Adapt only the existing section, survey-year, top-level surface, and exact side Browse selects. The native filter value, data sources, empty defaults, page reset, and ROW path remain unchanged. Restore focus to the live replacement trigger on a committed choice.
 - Do not convert Add/Edit, CSV, free-text query or action menus here. No change to map display, road classification, sort order, saved records or transfer behavior.
 - Rollback: revert the four Browse mounts/focus opt-in plus their test gate and regenerate runtime; leave shared Smart Choice and ROW intact.
+
+### 2026-12-19 — Weekly inline QuickEdit eligibility and paid successor guard (28.26 draft; not live)
+- Limit new inline progress edits to the two named fields of effective ongoing or expired records, on open and historical reports. Cumulative remains calculated. Existing generic amendment, separate batch, historical outbox policy, and formulas stay unchanged.
+- The two opt-in single-save RPCs use the existing report revision lock and calculation paths. For historical weekly changes compare the before/after authoritative paid successor and abort the transaction if any weekly percentage would change. Missing capability/offline leaves the current inline draft unsent. No legacy transport fallback for the new controls.
+- New inline drafts are keyed by workspace, report and cell in separate local storage, never read by bulk save or replay. Disk/cache risk on Weekly is actionable only for a dirty unsaved draft (with a dismissible notice); unrelated sync failures and other screens keep their prior behavior.
+- An earlier combined edit covering legacy recovery is not part of this change. This source alone requires database capability before use; rollback is to remove the new UI entry and optional callers, leaving the additive RPC functions inert for older clients.

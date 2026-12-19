@@ -207,58 +207,18 @@
 }
 #app.highways-ui[data-screen="dashboard"] .pn-overview-comparison p b { color: var(--pn-status-running); }
 
-/* Weekly 6 equal status cards: clean hairline surface ladder without thick side stripes */
+/* Same summary hierarchy on every screen: heading, percentage + count, description. */
 html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card {
  display: grid !important;
- grid-template-columns: auto minmax(0, 1fr);
- align-items: center !important;
+ grid-template-columns: minmax(0, 1fr);
+ align-content: start;
  justify-content: stretch !important;
- column-gap: var(--space-2) !important;
-}
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card > .pn-week-ring {
- grid-column: 1;
- grid-row: 1 / 4;
- display: grid;
- place-items: center;
- align-self: center;
- inline-size: clamp(36px, 6vw, 44px);
- aspect-ratio: 1;
-}
-#app.highways-ui[data-screen="weekly"] .pn-week-ring svg {
- grid-area: 1 / 1;
- width: 100%;
- height: 100%;
- display: block;
-}
-#app.highways-ui[data-screen="weekly"] .pn-week-ring circle { fill: none; stroke-width: 3; }
-#app.highways-ui[data-screen="weekly"] .pn-week-ring-track {
- stroke: color-mix(in srgb, var(--text-primary) 20%, transparent);
-}
-#app.highways-ui[data-screen="weekly"] .pn-week-ring-arc {
- stroke: var(--weekly-accent, var(--primary));
- stroke-dasharray: 100;
- stroke-dashoffset: var(--pn-ring-offset);
- animation: pn-status-ring-in 520ms var(--ease-out) both;
-}
-@keyframes pn-status-ring-in {
- from { stroke-dashoffset: 100; }
- to { stroke-dashoffset: var(--pn-ring-offset); }
-}
-@media (prefers-reduced-motion: reduce) {
- #app.highways-ui[data-screen="weekly"] .pn-week-ring-arc { animation: none; }
-}
-#app.highways-ui[data-screen="weekly"] .pn-week-ring-number {
- grid-area: 1 / 1;
- color: var(--text-primary) !important;
- font-size: var(--text-xs) !important;
- line-height: 1 !important;
- font-weight: 700;
- font-variant-numeric: tabular-nums;
- white-space: nowrap !important;
+ align-items: center !important;
+ text-align: start !important;
 }
 html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card > :is(.bento-top, .bento-body, .bento-foot) {
- grid-column: 2;
  min-inline-size: 0;
+ inline-size: 100%;
 }
 html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card > .bento-top {
  display: flex !important;
@@ -273,7 +233,49 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-ca
  height: 1em;
  color: var(--weekly-accent, var(--primary));
 }
-html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card > .bento-body { text-align: right; }
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card > .bento-body {
+ display: flex !important;
+ flex-wrap: nowrap;
+ justify-content: space-between;
+ align-items: center;
+ gap: var(--space-1);
+}
+#app.highways-ui[data-screen="weekly"] .pn-week-bar {
+ box-sizing: border-box;
+ display: grid;
+ place-items: center;
+ position: relative;
+ isolation: isolate;
+ flex: none;
+ inline-size: 56px;
+ block-size: 22px;
+ overflow: hidden;
+ border: 1px solid color-mix(in srgb, var(--weekly-accent, var(--primary)) 55%, var(--border));
+ border-radius: var(--radius-sm);
+ background: var(--bg-elevated);
+}
+#app.highways-ui[data-screen="weekly"] .pn-week-bar-fill {
+ position: absolute;
+ inset: 0 auto 0 0;
+ inline-size: var(--pn-week-fill);
+ background: color-mix(in srgb, var(--weekly-accent, var(--primary)) 33%, var(--bg-elevated));
+}
+#app.highways-ui[data-screen="weekly"] .pn-week-bar-number {
+ position: relative;
+ color: var(--text-primary) !important;
+ font-size: var(--text-xs) !important;
+ line-height: 1 !important;
+ font-weight: 700;
+ font-variant-numeric: tabular-nums;
+ white-space: nowrap !important;
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card :is(.bento-title,.bento-subtext) {
+ text-align: start;
+ white-space: normal !important;
+ overflow-wrap: anywhere;
+ text-overflow: clip;
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card .bento-number { margin-block: 0; white-space: nowrap !important; }
 
 @media (max-width: 900px) {
  #app.highways-ui[data-screen="dashboard"] .pn-overview-pair { grid-template-columns: minmax(0, 1fr); }
@@ -288,17 +290,12 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-ca
   column-gap: var(--space-1) !important;
   padding-inline: var(--space-2) !important;
  }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card > .bento-top { grid-area: 1 / 1 / 2 / -1; }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card > .bento-body { grid-area: 2 / 2 / 3 / 3; }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card > .pn-week-ring {
-  grid-area: 2 / 1 / 3 / 2;
-  inline-size: 36px;
- }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card > .bento-foot { display: none !important; }
  #app.highways-ui[data-screen="weekly"] .pn-week-status-icon { width: 12px; height: 12px; }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card .bento-title {
   font-size: clamp(0.75rem, 2.65vw, 0.8125rem) !important;
-  white-space: nowrap !important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card .bento-number {
+  font-size: clamp(0.875rem, 3.7vw, 1.125rem) !important;
  }
 }
 @media (max-width: 355px) {
@@ -517,6 +514,12 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   color: var(--text-primary);
   overflow-wrap: anywhere;
  }
+ #app.highways-ui .pn-archived-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+ }
  #app.highways-ui .pn-archived-person {
   font-size: 0.84rem;
   line-height: 1.35;
@@ -525,10 +528,20 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   gap: var(--space-1);
   align-items: baseline;
  }
+ #app.highways-ui .pn-archived-person {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+ }
+ #app.highways-ui .pn-archived-person > :last-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+ }
  #app.highways-ui .pn-archived-person .pn-weekly-person-prefix {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  flex: none;
+  white-space: nowrap;
  }
  #app.highways-ui .pn-archived-person svg { width: 14px; height: 14px; flex: none; }
  #app.highways-ui .pn-archived-metrics {
@@ -568,6 +581,17 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   border-radius: var(--radius-sm);
   background: var(--bg-input, var(--bg-surface));
  }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card] {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+ }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card]:focus-visible { outline: 2px solid var(--primary); }
  #app.highways-ui .pn-asset-preview-cards .pn-archived-status {
   width: fit-content;
   max-width: 100%;
@@ -619,10 +643,6 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   padding: var(--space-2) !important;
   min-block-size: 76px !important;
  }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card > .pn-week-ring {
-  inline-size: 36px;
- }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-week-ring circle { stroke-width: 2.7; }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock {
   padding: var(--space-2) !important;
  }
@@ -678,6 +698,39 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock:has(> .weekly-batch-tools):not(:has(> .operational-more[open])) {
   row-gap: var(--space-2) !important;
   padding-block: var(--space-1) !important;
+ }
+}
+
+@media (max-width: 640px) {
+ #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .pn-weekly-contract-id:has(.pn-weekly-contract-expired) .pn-weekly-lifecycle {
+  display: none;
+ }
+}
+
+@media (min-width: 360px) and (max-width: 640px) {
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records > tbody > tr:has([data-name-kind="contractor"]):has([data-name-kind="supervisor"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records td:has(.weekly-name-line),
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records td:has(.weekly-name-line) > .mobile-cell-value {
+  display: contents;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records td .weekly-name-line {
+  grid-column: 1 / -1;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .sub:has(> [data-name-kind="contractor"]) {
+  grid-column: 1;
+  margin-block-start: 0;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records td:has([data-name-kind="supervisor"]) {
+  grid-column: 2;
+  padding-block: 0 !important;
+ }
+ #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records [data-name-kind="contractor"],
+ #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records [data-name-kind="supervisor"] {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
  }
 }
 
@@ -743,6 +796,16 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .operational-doc
 #app.highways-ui[data-screen="weekly"] .operational-dock :is([data-action="new-report"], .operational-more > summary) > svg {
  flex: none;
 }
+html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock {
+ --pn-weekly-action-size: max(44px, var(--pn-weekly-reviewed-command, 0px), var(--pn-weekly-intermediate-command, 0px));
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock:has(> button[data-action="new-report"]) > button[data-action="new-report"],
+html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock:has(> button[data-action="new-report"]) #save-weekly-drafts,
+html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock:has(> button[data-action="new-report"]) > .operational-more:not([open]) > summary.btn {
+ --pn-mobile-control-paint-block: 100%;
+ block-size: var(--pn-weekly-action-size) !important;
+ min-block-size: var(--pn-weekly-action-size) !important;
+}
 @media screen and (max-width: 700px) {
  html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock > :is([data-action="new-report"], [data-action="lock"]) {
   grid-column: 1 / -1;
@@ -763,6 +826,38 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .operational-doc
   flex-wrap: nowrap;
   min-width: 0;
  }
+}
+
+/* Let Weekly tool labels size the vertical disclosure without escaping the dock. */
+html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock > .operational-more[open] > .command-menu-panel {
+ box-sizing: border-box;
+ inline-size: max-content;
+ min-inline-size: 0;
+ max-inline-size: min(22rem, calc(100dvw - 2 * var(--space-3)));
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock > .operational-more[open] > .command-menu-panel > button {
+ display: flex;
+ flex-wrap: nowrap;
+ align-items: center;
+ justify-content: flex-start;
+ text-align: start;
+ white-space: nowrap;
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock > .operational-more[open] > .command-menu-panel > button > svg { flex: none; }
+html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock > .operational-more[open] > .command-menu-panel > button > span {
+ min-inline-size: 0;
+ white-space: nowrap;
+}
+@media (max-width: 700px) {
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock > .operational-more { position: static; }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock > .operational-more[open] > .command-menu-panel {
+  inset-inline-end: var(--space-2);
+  max-inline-size: calc(100% - 2 * var(--space-2));
+ }
+}
+@media (max-width: 330px) {
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock > .operational-more[open] > .command-menu-panel > button,
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-dock > .operational-more[open] > .command-menu-panel > button > span { white-space: normal; }
 }
 
 /* Weekly snapshot dialog. Use the existing theme and action palette in every mode. */
