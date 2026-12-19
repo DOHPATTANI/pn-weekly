@@ -82,8 +82,8 @@ async function requestOnce(name,body,xClientInfo,quietFeedback=false){
  }catch(e){e.problem||=toProblemDetails(e,e.status||503,'/rest/v1/rpc/'+name);throw e;}
  finally{clearTimeout(timer);if(request.current===token){close?.();request.close=undefined;}}
 }
-const loadDetailCloud=id=>request('pn2_load_report_detail',{requested_report:id});
-const loadCloud=(scope={})=>request(scope.screen?'pn2_load_screen':'pn2_load_scope',{requested_funding:scope.funding||null,requested_year:scope.year||null,requested_report:scope.reportId||null});
+const loadDetailCloud=(id,{quiet=false}={})=>request('pn2_load_report_detail',{requested_report:id},undefined,quiet);
+const loadCloud=(scope={}, {quiet=false}={})=>request(scope.screen?'pn2_load_screen':'pn2_load_scope',{requested_funding:scope.funding||null,requested_year:scope.year||null,requested_report:scope.reportId||null},undefined,quiet);
 /**
  * Request the live default weekly scope with an optional conditional validator in the version marker.
  * @param {{funding?:string|null}} scope Requested funding.
