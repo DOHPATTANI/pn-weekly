@@ -1093,3 +1093,9 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - The two opt-in single-save RPCs use the existing report revision lock and calculation paths. For historical weekly changes compare the before/after authoritative paid successor and abort the transaction if any weekly percentage would change. Missing capability/offline leaves the current inline draft unsent. No legacy transport fallback for the new controls.
 - New inline drafts are keyed by workspace, report and cell in separate local storage, never read by bulk save or replay. Disk/cache risk on Weekly is actionable only for a dirty unsaved draft (with a dismissible notice); unrelated sync failures and other screens keep their prior behavior.
 - An earlier combined edit covering legacy recovery is not part of this change. This source alone requires database capability before use; rollback is to remove the new UI entry and optional callers, leaving the additive RPC functions inert for older clients.
+
+### 2026-12-20 · Contract/Weekly scoped read progress (reconstructed on #359)
+- Decision: eligible first Contract/Weekly loads and later owned workspace reads use the existing progress text inside the page. The shell stays interactive during loading, stale result sections are hidden/inert, and the exact newest request or navigation owns the next draw. Do not claim reduced data latency.
+- Keep: save and error feedback, existing QuickEdit drafts and authority flags, offline queue and restore, branding/repair, and opt-in Weekly preview. No new schema, provider or network reads/changes.
+- Scope: `src/operations.js` cold read, scope ownership, render/bind; `src/cloud-client.js` private option pass-through; `index.html` status only. Reject a blanket removal of global feedback or showing slow target using old rows.
+- Rollback: revert this isolated UI/source delta and regenerate runtime; no DB rollback. Local reconstruction is not proof of production behavior.

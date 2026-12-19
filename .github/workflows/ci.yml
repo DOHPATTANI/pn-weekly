@@ -141,6 +141,11 @@ jobs:
           for engine in chromium webkit; do
             PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/contract-editor-native-choices.spec.ts tests/visual/contract-direct-section.spec.ts tests/visual/contract-save-progress.spec.ts
           done
+      - name: Verify scope-owned Weekly and Contract read progress
+        run: |
+          for engine in chromium webkit; do
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/route-owned-read-loader.spec.ts --project desktop-reference --project mobile-390
+          done
       - name: Verify contract editor registry linkage and work-code picker in Chromium and WebKit
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-imported-section-hydration.spec.ts tests/visual/contract-work-code-picker.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
