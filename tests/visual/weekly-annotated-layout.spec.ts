@@ -95,11 +95,12 @@ for (const mode of ['light', 'dark']) {
    const buttons = [update, tools];
    const sizes = await Promise.all(buttons.map(button => button.boundingBox()));
    expect(sizes.every(box=>box && box.height>=40)).toBe(true);
+   const [createBox,editBox,toolsBox]=[await create.boundingBox(),...sizes];
+   expect(Math.abs(createBox.height-editBox.height)).toBeLessThanOrEqual(1);
+   expect(Math.abs(editBox.height-toolsBox.height)).toBeLessThanOrEqual(1);
    if(widths[info.project.name]<=640){
-    const [createBox,editBox,toolsBox]=[await create.boundingBox(),...sizes];
     expect(createBox.y+createBox.height).toBeLessThanOrEqual(editBox.y);
     expect(editBox.x).toBeLessThan(toolsBox.x);
-    expect(Math.abs(editBox.height-toolsBox.height)).toBeLessThanOrEqual(1);
    }
   }
   if (desktop) {
@@ -157,15 +158,15 @@ for (const mode of ['light', 'dark']) {
   const stages = page.locator('.weekly-bento-card');
   await expect(stages).toHaveCount(6);
   await expect(stages.first()).toBeVisible();
-  await expect(stages.locator('.pn-week-ring')).toHaveCount(6);
+  await expect(stages.locator('.pn-week-bar')).toHaveCount(6);
   await expect(stages.locator('.pn-week-status-icon')).toHaveCount(6);
-  await expect(stages.first().locator('.pn-week-ring-number')).toHaveText('100%');
+  await expect(stages.first().locator('.pn-week-bar-number')).toHaveText('100%');
   expect(await stages.evaluateAll(nodes => nodes.every(node => {
-   const ring = node.querySelector('.pn-week-ring')!.getBoundingClientRect();
-   const percent = node.querySelector('.pn-week-ring-number')!.getBoundingClientRect();
+   const bar = node.querySelector('.pn-week-bar')!.getBoundingClientRect();
+   const percent = node.querySelector('.pn-week-bar-number')!.getBoundingClientRect();
    const count = node.querySelector('.bento-number')!.getBoundingClientRect();
    const title = node.querySelector('.bento-title')!;
-   return title.scrollWidth <= title.clientWidth + 1 && ring.right <= count.left && percent.right <= ring.right && percent.left >= ring.left;
+   return title.scrollWidth <= title.clientWidth + 1 && bar.right <= count.left && percent.right <= bar.right && percent.left >= bar.left && percent.top >= bar.top && percent.bottom <= bar.bottom && Math.abs((bar.top + bar.bottom) / 2 - (count.top + count.bottom) / 2) <= 1;
   }))).toBe(true);
   expect(await stages.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth))).toBe(true);
   const rightInsets = await stages.evaluateAll(nodes => nodes.map(node =>
@@ -190,8 +191,8 @@ for (const mode of ['light', 'dark']) {
   const expired = stages.filter({ hasText: 'หมดอายุสัญญา' }).first();
   await expired.click();
   await expect(expired).toHaveClass(/selected/);
-  await expect(stages.first().locator('.pn-week-ring-number')).toHaveText('100%');
-  await expect(stages.filter({ hasText: 'กำลังดำเนินการ' }).locator('.pn-week-ring-number')).toHaveText('100%');
+  await expect(stages.first().locator('.pn-week-bar-number')).toHaveText('100%');
+  await expect(stages.filter({ hasText: 'กำลังดำเนินการ' }).locator('.pn-week-bar-number')).toHaveText('100%');
   await stages.first().click();
   const manage = page.locator('.selection-toolbar[data-selection-for^="weekly:"]');
   await manage.getByRole('button', { name:'จัดการ',exact:true }).click();
@@ -202,7 +203,7 @@ for (const mode of ['light', 'dark']) {
   const running = stages.filter({ hasText: 'กำลังดำเนินการ' }).first();
   await running.click();
   await expect(running).toHaveClass(/selected/);
-  await expect(stages.first().locator('.pn-week-ring-number')).toHaveText('100%');
+  await expect(stages.first().locator('.pn-week-bar-number')).toHaveText('100%');
   const assertNoOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) + 1);
   await assertNoOverflow();
   await page.evaluate(() => { window.scrollTo(0,0); return document.fonts.ready; });
@@ -215,7 +216,7 @@ for (const mode of ['light', 'dark']) {
   expect(switchedBackgrounds).not.toEqual(backgrounds);
   expect(new Set(switchedBackgrounds).size).toBe(6);
   await expect(running).toHaveClass(/selected/);
-  await expect(stages.first().locator('.pn-week-ring-number')).toHaveText('100%');
+  await expect(stages.first().locator('.pn-week-bar-number')).toHaveText('100%');
   await page.locator('#executiveTheme').click();
   await update.click();
   await week.selectOption('qa-archived');
@@ -446,7 +447,7 @@ test('reviewed common dropdown sizes and motion respect device preferences', asy
   expect(geometry.heights.every(h=>geometry.fine?h===36:h>=44)).toBe(true);
   if(slug==='weekly'){
    expect(await toggle.evaluate(e=>Math.round(e.getBoundingClientRect().height))).toBe(44);
-   await expect(page.locator('.pn-week-ring-arc').first()).toHaveCSS('animation-name','none');
+   await expect(page.locator('.pn-week-bar-fill').first()).toHaveCSS('animation-name','none');
   }
   await toggle.click();
   await expect(panel).toBeHidden();
@@ -576,11 +577,10 @@ test('weekly phone colors and painted controls match the reviewed design', async
  expect(size!.width).toBeGreaterThanOrEqual(info.project.name==='mobile-390'?190:180);
  expect(size!.width).toBeLessThanOrEqual(194);
  expect(size!.height).toBeGreaterThanOrEqual(44);
- const stroke=page.locator('.weekly-bento-card.card-all .pn-week-ring-arc');
- const mode=await page.locator('html').getAttribute('data-ui-effective-mode');
- await expect(stroke).toHaveCSS('stroke',mode==='light'?'rgb(49, 92, 131)':'rgb(143, 185, 245)');
+ const bar=page.locator('.weekly-bento-card.card-all .pn-week-bar-fill');
+ const tintBefore=await bar.evaluate(e=>getComputedStyle(e).backgroundColor);
  await page.locator('#executiveTheme').click();
- await expect(stroke).toHaveCSS('stroke',mode==='light'?'rgb(143, 185, 245)':'rgb(49, 92, 131)');
+ await expect.poll(()=>bar.evaluate(e=>getComputedStyle(e).backgroundColor)).not.toBe(tintBefore);
  const density=page.locator('.weekly-table-panel>.table-density');
  const picker=density.locator('select[data-table-size="weekly"]');
  const manage=density.getByRole('button',{name:'จัดการ',exact:true});
@@ -680,6 +680,89 @@ test('completed weekly row shows one touch-sized handover action', async ({page}
  expect(writes).toEqual([]);
 });
 
+test('weekly summary keeps whole percentages beside counts and mobile people wrap in both themes',async({page},info)=>{
+ const mobile=info.project.name==='mobile-390';
+ const widths=mobile?[390,418]:[info.project.name==='tablet-768'?768:1440];
+ const jobs=Array.from({length:47},(_,i)=>({...p,id:'qa-weekly-summary-'+i,contract:'QA '+String(i+1).padStart(2,'0')+'/2569',
+  end:i===0?'2026-05-01':p.end,duration:i===0?120:p.duration,
+  contractor:i===1?'ห้างหุ้นส่วนจำกัดผู้รับจ้างทดสอบชื่อยาวสำหรับทดสอบการตัดบรรทัดบนโทรศัพท์':'กิตติ',
+  supervisor:i===1?'นายผู้ควบคุมงานทดสอบชื่อสะกดยาวมากที่ไม่ควรถูกซ่อน':'สมชาย'
+ }));
+ const reportEntries=Object.fromEntries(jobs.map((job,i)=>[job.id,i<43?entries[p.id]:{
+  ...entries[p.id],actual:100,deliveryDate:'2026-08-01',acceptanceDate:'2026-09-01',paymentDate:'2026-10-01',payment:'เบิกจ่ายแล้ว'
+ }]));
+ const current={...locked,entries:reportEntries,snapshots:Object.fromEntries(jobs.map(j=>[j.id,j]))};
+ const active={...draft,entries:reportEntries};
+ const data=applyWorkCodeCatalog(normalizeState({version:1,revision:7,years:[2569],projects:jobs,reports:[current,active],settings:{}}));
+ const unexpected:string[]=[];
+ await page.route('**/*',async intercepted=>{
+  const u=new URL(intercepted.request().url());
+  if(u.hostname==='127.0.0.1'||u.hostname==='localhost')return intercepted.continue();
+  if(!u.hostname.endsWith('.supabase.co'))return intercepted.abort();
+  const rpc=u.pathname.split('/').at(-1)!;
+  if(/^pn2_load_(screen|scope)$/.test(rpc))return intercepted.fulfill({json:data});
+  if(rpc==='pn2_load_branding')return intercepted.fulfill({json:{}});
+  if(rpc==='pn2_highway_list_registry')return intercepted.fulfill({json:{routes:[],sections:[],audit:[]}});
+  unexpected.push(rpc);return intercepted.abort();
+ });
+ for(const width of widths){
+  await page.setViewportSize({width,height:820});
+  for(const mode of ['light','dark']){
+   await page.goto('/weekly');
+   if(await page.locator('html').getAttribute('data-ui-effective-mode')!==mode)await page.locator('#executiveTheme').click();
+   await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+   const week=page.locator('#report-select');
+   await week.selectOption(current.id);
+   const cards=page.locator('.weekly-bento-card');
+   await expect(cards).toHaveCount(6);
+   await expect(cards.first().locator('.pn-week-bar-number')).toHaveText('100%');
+   await expect(cards.locator('.pn-week-bar-number').filter({hasText:'89.4%'})).toHaveCount(1);
+   await expect(cards.locator('.pn-week-bar-number').filter({hasText:/^0%$/})).not.toHaveCount(0);
+   const geometry=await cards.evaluateAll(nodes=>nodes.map(node=>{
+    const box=(sel:string)=>node.querySelector(sel)!.getBoundingClientRect();
+    const card=node.getBoundingClientRect(),bar=box('.pn-week-bar'),number=box('.pn-week-bar-number'),count=box('.bento-number');
+    return {width:bar.width,aligned:Math.abs(bar.y+bar.height/2-count.y-count.height/2)<=1,
+     fit:bar.x>=card.x&&number.x>=bar.x&&number.right<=bar.right&&bar.right<=count.x&&count.right<=card.right,
+     desc:box('.bento-subtext').height};
+   }));
+   expect(geometry.every(e=>e.width>=54&&e.aligned&&e.fit&&e.desc>0)).toBe(true);
+   if(mobile){
+    const archive=page.locator('.pn-archived-cards');
+    const expired=archive.locator('article').filter({hasText:'QA 01/2569'});
+    await expect(expired.locator('.pn-archived-identity .pill')).toHaveCount(1);
+    await expect(expired.locator('.pn-archived-identity .pill')).toHaveText('หมดอายุสัญญา');
+    const names=await expired.locator('.pn-archived-person').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().top));
+    expect(Math.abs(names[0]-names[1])).toBeLessThanOrEqual(1);
+    const long=archive.locator('article').filter({hasText:'QA 02/2569'});
+    expect(await long.locator('.pn-archived-person').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1))).toBe(true);
+    await expect(long.locator('.pn-archived-person').first()).toContainText(jobs[1].contractor);
+    const peopleName='weekly-mobile-people-'+width+'-'+mode;
+    await info.attach(peopleName,{body:await expired.screenshot({animations:'disabled',path:info.outputPath(peopleName+'.png')}),contentType:'image/png'});
+    await week.selectOption(active.id);
+    const commands=page.locator('.operational-dock');
+    const createButton=commands.locator('button[data-action="new-report"]'),updateButton=commands.locator('#save-weekly-drafts'),toolsButton=commands.locator('.operational-more summary');
+    await expect(createButton).toBeVisible();
+    await expect(updateButton).toBeVisible();
+    await expect(toolsButton).toBeVisible();
+    const [create, update, tools]=await Promise.all([createButton.boundingBox(),updateButton.boundingBox(),toolsButton.boundingBox()]);
+    expect(create!.y+create!.height).toBeLessThanOrEqual(update!.y);
+    expect(Math.abs(create!.height-update!.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(create!.height-tools!.height)).toBeLessThanOrEqual(1);
+    expect(create!.width).toBeGreaterThan(update!.width);
+    const wrapper=page.locator('.weekly-table.mobile-records tbody tr').filter({hasText:'QA 01/2569'});
+    await expect(wrapper.locator('.pn-weekly-contract-expired')).toBeVisible();
+    await expect(wrapper.locator('.pn-weekly-lifecycle')).toBeHidden();
+    const shortNames=await wrapper.locator('.pn-weekly-person-prefix').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().top));
+    expect(Math.abs(shortNames[0]-shortNames[1])).toBeLessThanOrEqual(2);
+   }
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+   const barName='weekly-approved-bars-'+width+'-'+mode;
+   await info.attach(barName,{body:await page.locator('.weekly-summary').screenshot({animations:'disabled',path:info.outputPath(barName+'.png')}),contentType:'image/png'});
+  }
+ }
+ expect(unexpected.filter(x=>/patch|save|import|delete|amend/.test(x))).toEqual([]);
+});
+
 test('archived mobile cards keep the approved badges and real detail action', async ({page},info)=>{
  test.skip(info.project.name==='desktop-reference');
  const width=info.project.name==='mobile-390'?412:320;
@@ -701,10 +784,20 @@ test('archived mobile cards keep the approved badges and real detail action', as
  await expect(card.getByRole('button',{name:/^ดูรายละเอียด/})).toHaveCount(0);
  const status=identity.getByText('หมดอายุสัญญา',{exact:true});
  await expect(status).toBeVisible();
+ await expect(identity.locator('.pill')).toHaveCount(1);
  await expect(identity.locator('.pn-archived-contract + .pn-weekly-contract-expired')).toHaveText('หมดอายุสัญญา');
  const bb=await identity.locator('.pn-archived-contract').boundingBox(),ss=await status.boundingBox();
  expect(Math.abs(bb!.y+bb!.height/2-ss!.y-ss!.height/2)).toBeLessThanOrEqual(2);
- expect(await card.locator('input,textarea').count()).toBe(0);
+ await expect(card.locator('input,textarea')).toHaveCount(2);
+ for(const key of ['plan','weekly']){
+  const input=card.locator('[data-quick-card][data-entry="'+key+'"]');
+  await expect(input).toBeVisible();
+  await expect(input).not.toBeEditable();
+  const bounds=await input.boundingBox(),slot=await input.locator('..').boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(slot!.x);
+  expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(slot!.x+slot!.width+1);
+ }
+ await expect(card.locator('input[data-entry=actual]')).toHaveCount(0);
  await expect(card.locator('.pn-archived-metrics')).toContainText('93.43%');
  await page.locator('.weekly-table-panel [data-selection-mode]').click();
  await page.locator('.weekly-table .management-column [data-row-details]').first().click();
@@ -974,4 +1067,41 @@ for (const mode of ['light', 'dark']) test(`comparable mobile controls keep thei
  const tabletManage=page.locator('.table-density button[data-selection-mode]:visible').first();
  await expect(tabletManage).toBeVisible();
  expect(Number.isNaN((await tabletManage.evaluate(measure)).paint)).toBe(true);
+});
+
+test('Weekly More tools stays a vertical list with single-line icon labels',async({page},info)=>{
+ const widths=info.project.name==='desktop-reference'?[1440]:info.project.name==='tablet-768'?[768]:[320,390,418];
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(['127.0.0.1','localhost'].includes(url.hostname))return route.continue();
+  if(url.hostname.endsWith('.supabase.co')&&url.pathname.endsWith('/pn2_load_screen'))return route.fulfill({json:workspace});
+  return route.abort();
+ });
+ for(const width of widths){
+  await page.setViewportSize({width,height:820});
+  await page.goto('/weekly');
+  const dock=page.locator('.operational-dock'),summary=dock.locator('.operational-more > summary');
+  await summary.press('Enter');
+  const panel=dock.locator('.operational-more > .command-menu-panel');
+  await expect(panel).toBeVisible();
+  const measurements=await panel.evaluate(node=>{
+   const bounds=node.getBoundingClientRect();
+   const buttons=Array.from(node.querySelectorAll('button')).filter(b=>b.getBoundingClientRect().height>0);
+   return {left:bounds.left,right:bounds.right,scroll:node.scrollWidth,client:node.clientWidth,buttons:buttons.map(b=>{
+    const label=b.querySelector('span')??b,range=document.createRange();range.selectNodeContents(label);
+    const lines=new Set([...range.getClientRects()].filter(r=>r.width>1&&r.height>1).map(r=>Math.round(r.top)));
+    const icon=b.querySelector('svg')?.getBoundingClientRect(),rect=b.getBoundingClientRect();
+    return {lines:lines.size,y:Math.round(rect.top),icon:icon?Math.abs((icon.top+icon.bottom)/2-(rect.top+rect.bottom)/2):0};
+   })};
+  });
+  expect(measurements.left).toBeGreaterThanOrEqual(-1);
+  expect(measurements.right).toBeLessThanOrEqual(width+1);
+  expect(measurements.scroll).toBeLessThanOrEqual(measurements.client+1);
+  expect(measurements.buttons.length).toBeGreaterThan(1);
+  expect(new Set(measurements.buttons.map(b=>b.y)).size).toBe(measurements.buttons.length);
+  expect(measurements.buttons.every(b=>(width===320||b.lines===1)&&b.icon<=2)).toBe(true);
+  await panel.locator('button').first().press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(summary).toBeFocused();
+ }
 });

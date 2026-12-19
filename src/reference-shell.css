@@ -1783,9 +1783,9 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
  #app.highways-ui .pill { background: var(--status-success-bg) !important; color: var(--status-success-fg) !important; border: 1px solid color-mix(in srgb, var(--status-success-fg) 38%, transparent) !important; }
  #app.highways-ui .pill.warn { background: var(--status-warning-bg) !important; color: var(--status-warning-fg) !important; border-color: color-mix(in srgb, var(--status-warning-fg) 38%, transparent) !important; }
  #app.highways-ui .pill.red { background: var(--status-danger-bg) !important; color: var(--status-danger-fg) !important; border-color: color-mix(in srgb, var(--status-danger-fg) 38%, transparent) !important; }
- #app.highways-ui tr.waiting-delivery, #app.highways-ui tr.waiting-delivery :is(td, .name, .code, .sub) { color: var(--status-success-fg) !important; }
- #app.highways-ui tr.waiting-payment, #app.highways-ui tr.waiting-payment :is(td, .name, .code, .sub) { color: var(--status-info-fg) !important; }
- #app.highways-ui tr.paid, #app.highways-ui tr.paid :is(td, .name, .code, .sub) { color: var(--status-danger-fg) !important; }
+ #app.highways-ui tr.waiting-delivery:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)), #app.highways-ui tr.waiting-delivery :is(td, .name, .code, .sub):not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)) { color: var(--status-success-fg) !important; }
+ #app.highways-ui tr.waiting-payment:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)), #app.highways-ui tr.waiting-payment :is(td, .name, .code, .sub):not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)) { color: var(--status-info-fg) !important; }
+ #app.highways-ui tr.paid:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)), #app.highways-ui tr.paid :is(td, .name, .code, .sub):not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)) { color: var(--status-danger-fg) !important; }
  #toast { background: var(--hero-bg) !important; color: var(--hero-text) !important; border: 1px solid var(--hero-accent) !important; }
  * { scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
  *::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); }
@@ -4371,8 +4371,6 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 /* Keep normal-size table text legible on each themed row surface. */
 @media screen {
  html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-table .inline-report-text { color: var(--text-primary); }
- html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-table .paid .inline-report-text,
- html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="weekly"] .weekly-table tr.paid .inline-report-text { color: var(--status-danger-fg) !important; }
  html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="p301"] .p301-table small { color: var(--text-secondary); }
  html[data-ui-effective-mode="dark"] #app.highways-ui[data-screen="reports"] .archive-table .amended-indicator { color: var(--status-warning-fg); }
  html[data-ui-effective-mode="light"] #app.highways-ui[data-screen="highways"] table[data-table-owner="highways-sections"] tbody .sub { color: var(--text-primary) !important; }
@@ -4568,3 +4566,15 @@ html body.highways-shell #mobile-dock-more:focus-visible {
  }
  #app-sidebar #operation-feedback[data-phase="loading"] { inset: auto; max-width: none; }
 }
+
+
+/* Failed Weekly draft persistence is actionable, not a fixed row in the table. */
+#weekly-draft-risk{
+ position:fixed;inset:auto var(--space-5) calc(5rem + var(--safe-bottom,0px)) auto;
+ z-index:var(--z-toast);width:min(26rem,calc(100% - 2 * var(--space-5)));padding:var(--space-4);
+ background:var(--hero-bg);color:var(--hero-text);border:1px solid var(--hero-accent);
+ border-radius:var(--radius-sm);box-shadow:var(--shadow-md);
+}
+#weekly-draft-risk[hidden]{display:none;}
+#weekly-draft-risk p{margin:0 0 var(--space-3);}
+@media print{#weekly-draft-risk{display:none!important;}}

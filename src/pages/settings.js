@@ -82,3 +82,28 @@ export function paintWorkspaceLogo(value) {
  if(!icon){icon=document.createElement('link');icon.rel='icon';document.head.append(icon);}
  icon.href=value||'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#145744"/><text x="13" y="44" font-size="36" fill="white">P</text></svg>');
 }
+
+/** One non-modal notice per failed-persistence episode. Never blocks an unsaved form. */
+export function createWeeklyDraftRiskNotice() {
+ let shown=false,notice;
+ return (enabled,atRisk)=>{
+  if(!atRisk)shown=false;
+  if(!enabled||!atRisk){if(notice)notice.hidden=true;return;}
+  if(shown)return;
+  if(!notice){
+   notice=document.createElement('aside');
+   notice.id='weekly-draft-risk';
+   notice.hidden=true;
+   notice.innerHTML='<p role="alert" aria-atomic="true"></p><button type="button" class="btn" aria-label="ปิดการแจ้งเตือน">ปิด</button>';
+   const dismiss=notice.querySelector('button');
+   dismiss.onpointerdown=event=>event.preventDefault(); // Do not blur/save the active inline editor.
+   dismiss.onclick=()=>{notice.hidden=true;};
+   document.body.append(notice);
+  }
+  shown=true;
+  const message=notice.querySelector('p');
+  message.textContent='';
+  notice.hidden=false;
+  message.textContent='เก็บร่างบนอุปกรณ์นี้ไม่ได้ ค่าที่ยังไม่ได้บันทึกอาจหายเมื่อปิดหรือรีเฟรชหน้าเว็บ กรุณาเก็บค่าที่กรอกไว้หรือตรวจผลการบันทึกก่อนออก';
+ };
+}

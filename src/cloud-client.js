@@ -110,9 +110,9 @@ const loadHistoryCloud=()=>request('pn2_load_import_history',{});const loadHisto
 const saveCloud=(state,revision)=>{const {importHistory,importHistoryDeferred,...payload}=state;return request('pn2_save_workspace',{payload,expected_revision:revision});};
 function disconnect(){runtimeOverride=null;}
 
-const saveEntryCloud=(reportId,contractId,entry,changes,revision,action)=>request('pn2_save_entry',{report_id:reportId,contract_id:contractId,entry,changes,expected_revision:revision,action});
-const amendCloud=(id,patch,revision)=>request('pn2_amend_report_delta',{report_id:id,entries_patch:patch,expected_revision:revision});
-
+const saveEntryCloud=(reportId,contractId,entry,changes,revision,action,guarded=false)=>{const payload={report_id:reportId,contract_id:contractId,entry,changes,expected_revision:revision,action};return guarded?saveProtectedWeeklyProgress('pn2_weekly_mobile_current_progress_v1',payload,'protectsCurrentProgress'):request('pn2_save_entry',payload);};
+const amendCloud=(id,patch,revision,guarded=false)=>{const payload={report_id:id,entries_patch:patch,expected_revision:revision};return guarded?saveProtectedWeeklyProgress('pn2_weekly_mobile_archive_progress_v1',payload,'preservesPaidSuccessors'):request('pn2_amend_report_delta',payload);};
+async function saveProtectedWeeklyProgress(rpc,payload,flag){const connection=config(),capability=await request('pn2_load_weekly_mobile_archive_progress_v1',{}).catch(()=>null);if(capability?.[flag]!==true||config()!==connection||!navigator.onLine)throw Error('ระบบยังไม่รองรับการป้องกันข้อมูลสัปดาห์ที่เบิกจ่ายแล้ว กรุณาเก็บค่าที่กรอกไว้และลองใหม่หลังอัปเดตระบบ');return request(rpc,payload);}
 const importCloud=(payload,revision,source)=>request('pn2_import_workspace',{payload:jsonImportPayload(payload),expected_revision:revision,source});
 const importChangesCloud=(changes,revision,source)=>request('pn2_import_changes',{changes,expected_revision:revision,source});
 const activityCloud=event=>request('pn2_record_activity',{event});

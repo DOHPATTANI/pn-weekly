@@ -64,8 +64,8 @@
 #app .budget-summary-card .sub { font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere; }
 #app .p301-summary .p301-stat { background: var(--bg-surface); border-color: var(--border); color: var(--text-primary); }
 
-#app :is(.weekly-table, .registry-table) tr.paid :is(td, .name, .code, .sub),
-#app :is(.weekly-table, .registry-table) .paid :is(td, .name, .code, .sub) { color: var(--text-primary) !important; }
+#app :is(.weekly-table, .registry-table) tr.paid :is(td, .name, .code, .sub):not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)),
+#app :is(.weekly-table, .registry-table) .paid :is(td, .name, .code, .sub):not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)) { color: var(--text-primary) !important; }
 #app .progress .track span,
 #app .semantic-progress { background: var(--progress-color, var(--progress-low)) !important; }
 #app .progress[data-progress-band="low"] { --progress-color: var(--progress-low); }

@@ -285,9 +285,9 @@ dialog::backdrop { background: var(--backdrop-scrim); }
 .report-card h3 { margin-top: var(--space-4); }
 .report-card .actions { margin-top: var(--space-5); }
 .report-card .sub { min-height: 40px; }
-.paid, .paid td, .paid .sub, .paid input, .paid select, .paid * { color: var(--print-paid-legacy) !important; }
-#app .waiting-delivery, #app .waiting-delivery * { color: var(--delivery-ink) !important; }
-#app .waiting-payment, #app .waiting-payment * { color: var(--payment-ink) !important; }
+.paid:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)), .paid td:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)), .paid .sub:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)), .paid input:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)), .paid select:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)), .paid *:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)) { color: var(--print-paid-legacy) !important; }
+#app .waiting-delivery:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)), #app .waiting-delivery *:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)) { color: var(--delivery-ink) !important; }
+#app .waiting-payment:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)), #app .waiting-payment *:not(:where(#app[data-screen="weekly"] .weekly-table, #app[data-screen="weekly"] .weekly-table *)) { color: var(--payment-ink) !important; }
 .weekly-input { width: 74px; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-xs); }
 .weekly-note { width: 180px; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-xs); }
 .weekly-select { padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-xs); max-width: 125px; }
