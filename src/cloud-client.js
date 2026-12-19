@@ -64,14 +64,14 @@ function request(name,body,xClientInfo,quietRead=false){
  * @param {string} [xClientInfo] Optional versioned read marker.
  * @returns {Promise<unknown>} Parsed result or a rejected promise with an RPC or network error.
  */
-async function requestOnce(name,body,xClientInfo,quietRead=false){
+async function requestOnce(name,body,xClientInfo,quietFeedback=false){
  const c=config();if(!c)throw Error('ยังไม่ได้ตั้งค่า Supabase');
- const read=/^pn2_load_/.test(name),quiet=quietRead||name==='pn2_record_activity'||Boolean(xClientInfo),token=Symbol(name);if(!quiet){request.close?.();request.current=token;}
- let close;const timer=setTimeout(()=>{if(!quiet&&request.current===token){close=operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังบันทึกข้อมูล',detail:read?'กำลังรับข้อมูลล่าสุด':'กำลังส่งข้อมูลและรอฐานข้อมูลยืนยันผล'});request.close=close;}},350);
+ const read=/^pn2_load_/.test(name),quiet=quietFeedback||name==='pn2_record_activity'||Boolean(xClientInfo),token=Symbol(name);if(!quiet){request.close?.();request.current=token;}
+ let close,feedbackGeneration=operationFeedback.generation;const currentFeedback=()=>request.current===token&&operationFeedback.generation===feedbackGeneration;const timer=setTimeout(()=>{if(!quiet&&currentFeedback()){close=operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังบันทึกข้อมูล',detail:read?'กำลังรับข้อมูลล่าสุด':'กำลังส่งข้อมูลและรอฐานข้อมูลยืนยันผล'});feedbackGeneration=operationFeedback.generation;request.close=close;}},350);
  try{
  const res=await fetch(c.url+'/rest/v1/rpc/'+name,{method:'POST',signal:AbortSignal.timeout(xClientInfo?3500:30000),headers:{apikey:c.key,'Content-Type':'application/json',...(xClientInfo?{'x-client-info':xClientInfo}:{})},body:JSON.stringify(body)});
  let data;try{
- const total=knownTransferSize(res.headers);if(res.body&&total>0){const reader=res.body.getReader(),decoder=new TextDecoder();let received=0,text='';while(true){const part=await reader.read();if(part.done)break;received+=part.value.length;text+=decoder.decode(part.value,{stream:true});if(close&&request.current===token)operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังตรวจผลบันทึก',detail:'กำลังรับข้อมูลจากระบบ',progress:Math.min(99,received/total*100)});}text+=decoder.decode();data=JSON.parse(text);}else data=await res.json();
+ const total=knownTransferSize(res.headers);if(res.body&&total>0){const reader=res.body.getReader(),decoder=new TextDecoder();let received=0,text='';while(true){const part=await reader.read();if(part.done)break;received+=part.value.length;text+=decoder.decode(part.value,{stream:true});if(close&&currentFeedback()){close=operationFeedback('loading',{title:read?'กำลังโหลดข้อมูล':'กำลังตรวจผลบันทึก',detail:'กำลังรับข้อมูลจากระบบ',progress:Math.min(99,received/total*100)});feedbackGeneration=operationFeedback.generation;request.close=close;}}text+=decoder.decode();data=JSON.parse(text);}else data=await res.json();
  }catch{throw Error('Supabase ตอบกลับไม่ถูกต้อง HTTP '+res.status);}
  if(!res.ok){
   const err=cloudRpcResponseError(name,data,res.status);
@@ -97,7 +97,7 @@ const revalidateWeeklyScreen=(scope,marker)=>request('pn2_load_screen',{requeste
  * @returns {Promise<unknown>} Proof receipt or an incompatible response that the caller will reject.
  */
 const loadPaidCarryProofCloud=({funding,year,reportId})=>request('pn2_load_screen',{requested_funding:funding,requested_year:year,requested_report:reportId},'pn-weekly/paid-saved-v2');
-const patchCloud=(changes,revision,action)=>request('pn2_patch_workspace',{changes,expected_revision:revision,action});
+const patchCloud=(changes,revision,action,{ownsFeedback=false}={})=>requestOnce('pn2_patch_workspace',{changes,expected_revision:revision,action},undefined,ownsFeedback);
 const loadP301ExportCloud=funding=>request('pn2_load_p301_export',{requested_funding:funding});
 const loadWeeklyProjectionCloud=({funding,year,reportId})=>request('pn2_load_weekly_scope_v2',{requested_funding:funding,requested_year:year,requested_report:reportId});
 // Explicit physical deletion only. Never substitute a generic workspace patch.
