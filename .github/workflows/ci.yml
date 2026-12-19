@@ -1,24 +1,14 @@
 name: Check and deploy PLANNET DOH
 run-name: PLANNET DOH · ${{ github.event_name }} · ${{ github.sha }}
 on:
-  push:
-    branches: [main]
   pull_request:
-  workflow_dispatch:
-    inputs:
-      verify_only:
-        description: Verify the installed schema without applying migrations
-        type: boolean
-        default: true
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  checks:
+  checks_core:
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
@@ -83,24 +73,10 @@ jobs:
         run: npx --no-install playwright test tests/visual/settings-responsive-width.spec.ts
       - name: Run pinned dialog and right-of-way form regressions
         run: npx --no-install playwright test tests/visual/contract-form-rail.spec.ts tests/visual/pavement-form-ui.spec.ts --grep 'stays pinned|sticky section rail|right-of-way'
-      - name: Verify one-sided pavement editing and main-road map selection
-        run: |
-          node --test tests/highway-account-registry-line.test.mjs
-          npx --no-install playwright test tests/visual/pavement-form-v2.spec.ts --grep "one-sided pavement"
-      - name: Verify fixed pavement editor choices in Chromium and WebKit
-        run: |
-          for engine in chromium webkit; do
-            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/pavement-form-v2.spec.ts --grep 'fixed pavement choices|one-sided pavement|pavement section (choice|closed)|pavement lane (count|material) choices|pavement location choices|Add stays available with filtered' --project desktop-reference --project mobile-390 --project tablet-768
-          done
       - name: Verify retired registry fields stay out of live surfaces and legacy preview
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-route-retired-columns.spec.ts --project desktop-reference --project mobile-390
           PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/highway-route-retired-columns.spec.ts --project desktop-reference --project mobile-390
-      - name: Verify pavement browse and ROW choices in Chromium and WebKit
-        run: |
-          for engine in chromium webkit; do
-            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/highway-row-filter-choice.spec.ts tests/visual/highway-row-editor-choices.spec.ts tests/visual/row-csv-native-choices.spec.ts tests/visual/highway-row-transfer-pointer.spec.ts tests/visual/highway-pavement-filter-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
-          done
       - name: Verify unpaid-only archive against disposable PostgreSQL
         run: node --test tests/weekly-unpaid-review-postgres.mjs tests/weekly-mobile-paid-successor-postgres.mjs tests/control-section-retirement-postgres.mjs tests/highway-registry-retirement-repair-postgres.mjs tests/highway-route-metadata-retirement-postgres.mjs
       - name: Verify the approved weekly command layouts and themes
@@ -136,25 +112,11 @@ jobs:
         run: npx --no-install playwright test tests/visual/archive-detail-escape.spec.ts tests/visual/edit-archive-from-list.spec.ts --project desktop-reference --project mobile-390
       - name: Verify confirmed contract child drafts before a single parent save
         run: npx --no-install playwright test tests/visual/contract-child-draft.spec.ts tests/visual/contract-child-entry-pagination.spec.ts tests/visual/contract-dossier-personnel-manage.spec.ts --project desktop-reference --project mobile-390
-      - name: Verify native Contract editor and child picker owners
-        run: |
-          for engine in chromium webkit; do
-            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/contract-editor-native-choices.spec.ts tests/visual/contract-direct-section.spec.ts tests/visual/contract-save-progress.spec.ts
-          done
       - name: Verify scope-owned Weekly and Contract read progress
         run: |
           for engine in chromium webkit; do
             PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/route-owned-read-loader.spec.ts --project desktop-reference --project mobile-390
           done
-      - name: Verify contract editor registry linkage and work-code picker in Chromium and WebKit
-        run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-imported-section-hydration.spec.ts tests/visual/contract-work-code-picker.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
-          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-imported-section-hydration.spec.ts tests/visual/contract-work-code-picker.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
-          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-form-rail.spec.ts --grep 'stays pinned while navigating in (light|dark)$' --project desktop-reference --project tablet-768 --project mobile-390
-      - name: Verify contract import previews and boundary splits in Chromium and WebKit
-        run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts tests/visual/province-g3-import.spec.ts --project desktop-reference --project mobile-390
-          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts tests/visual/province-g3-import.spec.ts --project desktop-reference --project mobile-390
       - name: Verify System-format contract files without changing external formats
         run: |
           node --test tests/system-registry-exchange.test.mjs tests/province-g3-import.test.mjs
@@ -219,6 +181,86 @@ jobs:
           path: dist/
           retention-days: 1
 
+  pavement_row_checks:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: 'npm'
+      - run: npm ci --prefer-offline
+      - name: Verify one-sided pavement editing and main-road map selection
+        run: |
+          node --test tests/highway-account-registry-line.test.mjs
+          npx --no-install playwright test tests/visual/pavement-form-v2.spec.ts --grep "one-sided pavement"
+      - name: Verify fixed pavement editor choices in Chromium and WebKit
+        run: |
+          for engine in chromium webkit; do
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/pavement-form-v2.spec.ts --grep 'fixed pavement choices|one-sided pavement|pavement section (choice|closed)|pavement lane (count|material) choices|pavement location choices|Add stays available with filtered' --project desktop-reference --project mobile-390 --project tablet-768
+          done
+      - name: Verify pavement browse and ROW choices in Chromium and WebKit
+        run: |
+          for engine in chromium webkit; do
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/highway-row-filter-choice.spec.ts tests/visual/highway-row-editor-choices.spec.ts tests/visual/row-csv-native-choices.spec.ts tests/visual/highway-row-transfer-pointer.spec.ts tests/visual/highway-pavement-filter-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+          done
+
+  contract_browser_checks:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: 'npm'
+      - run: npm ci --prefer-offline
+      - name: Verify native Contract editor and child picker owners
+        run: |
+          for engine in chromium webkit; do
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/contract-editor-native-choices.spec.ts tests/visual/contract-direct-section.spec.ts tests/visual/contract-save-progress.spec.ts
+          done
+      - name: Verify contract editor registry linkage and work-code picker in Chromium and WebKit
+        run: |
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-imported-section-hydration.spec.ts tests/visual/contract-work-code-picker.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
+          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-imported-section-hydration.spec.ts tests/visual/contract-work-code-picker.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
+          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-form-rail.spec.ts --grep 'stays pinned while navigating in (light|dark)$' --project desktop-reference --project tablet-768 --project mobile-390
+      - name: Verify contract import previews and boundary splits in Chromium and WebKit
+        run: |
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts tests/visual/province-g3-import.spec.ts --project desktop-reference --project mobile-390
+          PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts tests/visual/province-g3-import.spec.ts --project desktop-reference --project mobile-390
+
+  checks:
+    if: ${{ always() }}
+    needs: [checks_core, pavement_row_checks, contract_browser_checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Require every validation job to succeed
+        shell: bash
+        env:
+          CORE: ${{ needs.checks_core.result }}
+          PAVEMENT_ROW: ${{ needs.pavement_row_checks.result }}
+          CONTRACT: ${{ needs.contract_browser_checks.result }}
+        run: |
+          printf 'core=%s pavement_row=%s contract=%s\n' "$CORE" "$PAVEMENT_ROW" "$CONTRACT"
+          test "$CORE" = success && test "$PAVEMENT_ROW" = success && test "$CONTRACT" = success
+
   popup_checks:
     name: Shared popup browser checks
     runs-on: ubuntu-latest
@@ -267,118 +309,3 @@ jobs:
         run: |
           npx --no-install playwright test tests/visual/contract-child-draft.spec.ts --project desktop-reference --project mobile-390
           npx --no-install playwright test tests/visual/contract-child-entry-pagination.spec.ts --grep "details open the exact requested draft span|extension pagination and active sorting survive a confirmed child change" --project desktop-reference --project mobile-390
-
-  supabase:
-    if: >-
-      ${{ vars.PN_WEB_ONLY_MAINTENANCE != '1' &&
-          github.ref == 'refs/heads/main' &&
-          github.event_name == 'workflow_dispatch' && !inputs.verify_only }}
-    needs: [checks, popup_checks]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || 'iiuearxdsbilcpsfzhyp' }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-      - name: Sync SQL migrations to Supabase
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          latest=$(gh api repos/${{ github.repository }}/commits/main --jq .sha)
-          test "$latest" = "${{ github.sha }}" || { echo "Outdated database release"; exit 1; }
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
-            echo "### ตรวจฐานที่อัปเดตผ่าน Supabase connector" >> $GITHUB_STEP_SUMMARY
-            node tools.mjs verify-db
-            exit 0
-          fi
-          mkdir -p supabase/migrations
-          if [ ! -f supabase/config.toml ]; then
-            printf 'project_id = "%s"\n' "$SUPABASE_PROJECT_REF" > supabase/config.toml
-          fi
-          for f in supabase/migrations/*.sql; do
-            [ -e "$f" ] || continue
-            base=$(basename "$f" .sql)
-            ver=$(echo "$base" | cut -d'_' -f1)
-            rest=$(echo "$base" | cut -d'_' -f2-)
-            safe=$(echo "$rest" | sed 's/[^a-zA-Z0-9_-]/_/g; s/__*/_/g; s/^_//; s/_$//')
-            [ -n "$safe" ] || safe="migration"
-            target="supabase/migrations/${ver}_${safe}.sql"
-            if [ "$f" != "$target" ]; then
-              mv "$f" "$target"
-            fi
-          done
-          supabase link --project-ref "$SUPABASE_PROJECT_REF"
-          supabase db push --remote --include-all --yes --password "$SUPABASE_DB_PASSWORD"
-          node tools.mjs verify-db
-          echo "### ✅ ซิงก์ฐานข้อมูล Supabase สำเร็จ ($SUPABASE_PROJECT_REF)" >> $GITHUB_STEP_SUMMARY
-
-  verify-release:
-    if: >-
-      ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.checks.result == 'success' &&
-          needs.popup_checks.result == 'success' &&
-          (((github.event_name == 'push' ||
-             (github.event_name == 'workflow_dispatch' && inputs.verify_only)) &&
-            needs.supabase.result == 'skipped') ||
-           (github.event_name == 'workflow_dispatch' && !inputs.verify_only &&
-            needs.supabase.result == 'success')) }}
-    needs: [checks, popup_checks, supabase]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - name: Reject outdated schema verification
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          test "$latest" = "$GITHUB_SHA" || { echo "Outdated release"; exit 1; }
-      - name: Verify the preinstalled core schema
-        if: needs.supabase.result == 'skipped'
-        run: node tools.mjs verify-db
-
-  deploy:
-    if: ${{ !cancelled() && needs.verify-release.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
-    needs: verify-release
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v5
-      - name: Download dist artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: dist-build
-          path: dist
-      - name: Reject outdated release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          latest=$(gh api repos/${{ github.repository }}/commits/main --jq .sha)
-          test "$latest" = "${{ github.sha }}" || { echo "Outdated release. Start a new workflow on main instead of rerunning an old release."; exit 1; }
-      - name: Ensure the published bundle matches the authorized Roadnet profile
-        run: |
-          ! grep -Fq 'PN_ROADNET_READ_ONLY' dist/app.js
-          ! grep -Fq 'const PN_SITE_OWNER_RELEASE_PROFILE =' dist/app.js
-          test ! -e dist/_site-owner
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-      - name: Wait for Pages artifact index
-        run: sleep 10
-      - uses: actions/deploy-pages@v4
-        id: deployment
