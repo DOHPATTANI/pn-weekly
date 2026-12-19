@@ -1074,3 +1074,11 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Adapt only the existing section, survey-year, top-level surface, and exact side Browse selects. The native filter value, data sources, empty defaults, page reset, and ROW path remain unchanged. Restore focus to the live replacement trigger on a committed choice.
 - Do not convert Add/Edit, CSV, free-text query or action menus here. No change to map display, road classification, sort order, saved records or transfer behavior.
 - Rollback: revert the four Browse mounts/focus opt-in plus their test gate and regenerate runtime; leave shared Smart Choice and ROW intact.
+
+## 2026-12-19 — Keep optional artwork off the main operational startup path
+
+- Scope: clean online initial Weekly Update and Contract Registry only. Required report details, existing repairs, stale work-code catalog, saves and later reads keep their prior path. A prior URL+revision+scope-proven PNG can be used during startup or offline; an explicitly empty logo is never restored from cache.
+- Decision: keep the same branding RPC and timeout but settle the optional image independently. Require normalized clean current scope, and apply only to the original state/selection/route/network generation when no pending scope, edit, or save owns the UI. Settings consumes the same read before its first form render without repainting an already open form.
+- Alternatives: no broad cached-table-first change, preload, full late workspace cache rewrite, or client-side change to automatic repair.
+- Verification: deterministic Chromium/WebKit tests hold the branded read while checking the first Registry table and Settings, and reject any automatic mutation on stale Weekly catalog branding failure. Timing comparisons remain synthetic evidence outside the CI pass threshold.
+- Rollback: revert the scoped patch and regenerated app/settings assets. No database, permission, or migration rollback.

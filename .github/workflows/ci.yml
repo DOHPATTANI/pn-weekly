@@ -161,6 +161,11 @@ jobs:
         run: PN_FOCUS_ENGINE=webkit npx --no-install playwright test tests/visual/contract-management-icons.spec.ts --grep "data controls preserve"
       - name: Verify saved funding and fiscal-year scope on startup
         run: npx --no-install playwright test tests/visual/startup-fiscal-scope.spec.ts --project desktop-reference --project mobile-390
+      - name: Deferred startup branding ownership in Chromium and WebKit
+        run: |
+          for engine in chromium webkit; do
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/startup-branding-ownership.spec.ts --project desktop-reference --workers=1
+          done
       - name: Verify archived row deletion on desktop and mobile
         run: npx --no-install playwright test tests/visual/archive-row-delete.spec.ts tests/visual/archive-detail-escape.spec.ts --project desktop-reference --project mobile-390
       - name: Verify pavement CSV preview and visible ledger exports
