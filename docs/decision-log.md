@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-19 - Search Highway Registry Browse filters without changing selection ownership
+
+- Opt only Route status and Section route/status into the existing native-choice adapter. Preserve status tokens, route IDs and zero-padded display labels. Only a committed choice resets the current list page; restore focus to the remounted trigger. Search/Clear/Escape do not change the filter or cause reads/writes. Summary/Search, editing, CSV, maps and data stay unchanged. Revert the scoped binder and rebuild its pinned assets; no data rollback.
+
 ## 2026-12-19 - Search linked pavement locations without changing their catalogue
 
 - Mount the same picker for province, district and subdistrict together, keeping the existing native option owner, named custom Other input, static Pattani catalogue, active scoped fallback elsewhere, and incumbent label hydration. Search, clear and cancel do not change a selection; real parent change retains valid descendants and clears incompatible ones. Ignore identical descendant refreshes and keep child focus/query during a genuine late Other commit without replacing the trigger text node. Save and access remain unchanged. Revert the location allowlist and regenerate its pins to roll back; no data rollback is needed.
