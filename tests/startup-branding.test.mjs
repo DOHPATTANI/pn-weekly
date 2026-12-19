@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {canDeferStartupBranding,prepareStartupBranding,restoreStartupBrandingCache} from '../settings-page.js';
-import {normalizeState,reportLinkAudit} from '../app.js';
+import {cloneForMutation,normalizeState,reportLinkAudit} from '../app.js';
 
 test('deferred logo uses only the connection cache, starts once, and skips stale results',async ()=>{
  const loadedScope={year:2569,funding:'DOH',reportId:'R'};
@@ -97,4 +97,17 @@ test('offline presentation restores only the same revisioned workspace and never
  }finally{
   if(old)Object.defineProperty(globalThis,'localStorage',old);else delete globalThis.localStorage;
  }
+});
+
+
+test('an omitted deferred logo survives normalization and ordinary mutation clones',()=>{
+ const data={revision:2,referenceDeferred:true,settings:{},loadedScope:{year:2569,funding:'DOH',reportId:'R'}};
+ normalizeState(data);
+ assert.equal(Object.hasOwn(data.settings,'logo'),false);
+ const mutation=normalizeState(cloneForMutation(data));
+ assert.equal(Object.hasOwn(mutation.settings,'logo'),false);
+ mutation.settings.logo='';
+ assert.equal(Object.hasOwn(normalizeState(cloneForMutation(mutation)).settings,'logo'),true);
+ const ordinary=normalizeState({settings:{}});
+ assert.equal(ordinary.settings.logo,'');
 });

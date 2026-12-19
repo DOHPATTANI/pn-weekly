@@ -32,9 +32,21 @@ function readStartupBrandingCache(connection){
 }
 /** Restore only proven artwork for the same device snapshot; never replace an explicit blank. */
 export function restoreStartupBrandingCache(data,connection){
- if(!data?.referenceDeferred||!data.settings||data.settings.logo!==undefined||!connection)return;
+ if(!data?.referenceDeferred||!data.settings||typeof data.settings!=='object'||data.settings.logo!==undefined||!connection)return;
  const asset=readStartupBrandingCache(connection),scope=cachedBrandingScope(data);
  if(scope&&asset?.scope===scope&&typeof asset.logo==='string')data.settings.logo=validStartupLogo(asset.logo);
+}
+
+/** Wait for the existing read only while early browser history points to Settings. */
+export async function settleStartupSettingsBranding(finish,isSettings,owns){
+ if(!finish)return;
+ let settled=false;
+ const pending=finish(owns,false).finally(()=>{settled=true;});
+ while(isSettings()&&!settled){
+  const route=new AbortController();
+  const moved=new Promise(resolve=>window.addEventListener('popstate',resolve,{once:true,signal:route.signal}));
+  try{await Promise.race([pending,moved]);}finally{route.abort();}
+ }
 }
 
 /**
@@ -46,14 +58,15 @@ export function prepareStartupBranding(data, cloud) {
  const connection=cloud.config(),cached=readStartupBrandingCache(connection);
  const settings=data.settings, revision=data.revision,scope=cachedBrandingScope(data);
  if(scope&&cached?.scope===scope&&typeof cached.logo==='string')settings.logo=validStartupLogo(cached.logo);
- const initialLogo=settings.logo||'';
+ const initialLogo=settings.logo;
  const response=cloud.loadBrandingCloud(cached?.hash,{quiet:true}).catch(()=>null);
  return async (isCurrent,paint=true)=>{
   const branding=await response,asset=branding?.notModified?cached:branding;
-  if(typeof asset?.logo!=='string'||!navigator.onLine||cloud.config()!==connection||!isCurrent(data)||data.settings!==settings||data.revision!==revision||(settings.logo||'')!==initialLogo)return;
+  if(typeof asset?.logo!=='string'||!navigator.onLine||cloud.config()!==connection||!isCurrent(data)||data.settings!==settings||data.revision!==revision||settings.logo!==initialLogo)return;
   const logo=validStartupLogo(asset.logo);
   try{localStorage.setItem(startupBrandingCacheKey(connection),JSON.stringify({...asset,logo,scope}));}catch{}
-  if((settings.logo||'')!==logo){settings.logo=logo;if(paint)paintWorkspaceLogo(logo);}
+  settings.logo=logo;
+  if(paint&&(initialLogo||'')!==logo)paintWorkspaceLogo(logo);
  };
 }
 
