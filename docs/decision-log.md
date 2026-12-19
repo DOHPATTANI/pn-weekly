@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-19 - Search linked pavement locations without changing their catalogue
+
+- Mount the same picker for province, district and subdistrict together, keeping the existing native option owner, named custom Other input, static Pattani catalogue, active scoped fallback elsewhere, and incumbent label hydration. Search, clear and cancel do not change a selection; real parent change retains valid descendants and clears incompatible ones. Ignore identical descendant refreshes and keep child focus/query during a genuine late Other commit without replacing the trigger text node. Save and access remain unchanged. Revert the location allowlist and regenerate its pins to roll back; no data rollback is needed.
+
 ## 2026-12-19 - Keep paved surface and shoulder choices attached to their lane
 
 - Use stable lane-and-field picker IDs, leaving native selects and named material values in charge. Copy surface to that lane’s shoulder until a direct shoulder choice overrides it; do not change legacy stored values or unrelated lanes. Close and dispose dynamic bindings before replacement so a detached search cannot affect another lane or section. Preserve lock during Save. Roll back these owner/opt-in adapter changes and rebuild pinned assets; no data rollback.

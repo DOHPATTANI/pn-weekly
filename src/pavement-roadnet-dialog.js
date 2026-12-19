@@ -127,7 +127,7 @@ async function openPnPavementForm(segment=null){
  let record=null,seq=0,busy=false,cache=new Map(),keySig='',eqChanged=false;
  if(remove)remove.onclick=()=>withButtonLock(remove,async()=>{if(busy||!record)return;setBusy(true);try{await removeLedgerFromEdit(remove,scope(),record);}finally{if(form.isConnected){setBusy(false);remove.focus({preventScroll:true});}}},e=>{errors.textContent=e.message;});
  const shoulderOverrides=new Set();
- const smartChoices=new Map(PN_PAVEMENT_SMART_FIELDS.map(key=>{
+ const smartChoices=new Map([...PN_PAVEMENT_SMART_FIELDS,...PN_PAVEMENT_AREAS].map(key=>{
   const select=fields.querySelector('[data-pav-choice="'+key+'"] select');
   return [select,mountNativeSmartChoice?.(select,'pn-pav-'+key,esc(select.getAttribute('aria-label')))];
  }));
@@ -149,23 +149,28 @@ async function openPnPavementForm(segment=null){
  const fmt=m=>m==null?'':Math.floor(Number(m)/1000)+'+'+String(Number(m)%1000).padStart(3,'0');
  const scope=()=>({kind:'manual',dataset:'pavement',sectionId:el.sectionId.value,segmentId:segId});
  const areaValues=()=>Object.fromEntries(PN_PAVEMENT_AREAS.map(k=>[k,el[k].value.trim().normalize('NFC')]));
- function fillChoice(box){
+ function fillChoice(box,onlyChanged=false,preserveOpen=false){
   const {pavChoice:key}=box.dataset,input=box.querySelector('[data-pav-choice-value]'),select=box.querySelector('select');
   const parents=areaValues(),roadnet=pnPavementRoadnetCatalog(key,parents);
   const fixed=key==='lanes_left'||key==='lanes_right'||Boolean(roadnet);
   const values=pnPavementChoices(catalog,key,parents);
   let selected=values.findIndex(v=>v.toLowerCase()===input.value.toLowerCase());
   if(input.value&&selected<0)selected=values.push(input.value)-1;
-  select.replaceChildren(new Option(roadnet?'ไม่ระบุ':'เลือกหรือเว้นว่าง',''),...values.map((v,i)=>new Option(v,String(i))),...(fixed?[]:[new Option('อื่น ๆ (ระบุเอง)','other')]));
-  select.value=selected>=0?String(selected):'';
-  input.hidden=true;(smartChoices.get(select)||laneChoices.get(select))?.();
+  const options=[new Option(roadnet?'ไม่ระบุ':'เลือกหรือเว้นว่าง',''),...values.map((v,i)=>new Option(v,String(i))),...(fixed?[]:[new Option('อื่น ๆ (ระบุเอง)','other')])];
+  const selectedValue=selected>=0?String(selected):'';
+  if(onlyChanged&&input.hidden&&select.value===selectedValue&&select.options.length===options.length&&options.every((option,i)=>{
+   const current=select.options[i];return option.value===current.value&&option.text===current.text&&option.disabled===current.disabled;
+  }))return;
+  select.replaceChildren(...options);
+  select.value=selectedValue;
+  input.hidden=true;(smartChoices.get(select)||laneChoices.get(select))?.(preserveOpen);
  }
- function refreshAreasFrom(parent){
+ function refreshAreasFrom(parent,preserveOpen=false){
   const index=PN_PAVEMENT_AREAS.indexOf(parent);
   if(index<0)return;
   for(const key of PN_PAVEMENT_AREAS.slice(index+1)){
    if(!pnPavementChoices(catalog,key,areaValues()).includes(el[key].value))el[key].value='';
-   fillChoice(fields.querySelector('[data-pav-choice="'+key+'"]'));
+   fillChoice(fields.querySelector('[data-pav-choice="'+key+'"]'),true,preserveOpen);
   }
  }
  function resetReview(){session.clear();errors.textContent='';}
@@ -184,7 +189,7 @@ async function openPnPavementForm(segment=null){
    const shoulder=lane.querySelector('[data-pav-choice="shoulder_type"]');
    shoulder.querySelector('[data-pav-choice-value]').value=input.value;fillChoice(shoulder);
   }
-  refreshAreasFrom(key); resetReview();
+  refreshAreasFrom(key,e.target===input&&select.value==='other');resetReview();
  });
  function retainLanes(){
   for(const row of lanes.querySelectorAll('[data-pav-lane]')){

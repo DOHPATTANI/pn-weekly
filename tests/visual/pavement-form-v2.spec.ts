@@ -100,7 +100,7 @@ for(const mode of ['add','edit'])test('fixed pavement choices '+mode+' retain na
  const median=form.locator('#pn-pav-median_type-trigger'), query=form.locator('#pn-pav-median_type-search');
  const error=form.locator('[data-pav-error]');
  await expect(median).toBeEnabled();
- await expect(form.locator('.pn-smart-choice-trigger')).toHaveCount(isEdit?9:10);
+ await expect(form.locator('.pn-smart-choice-trigger')).toHaveCount(isEdit?12:13);
  await expect(form.locator('#pn-pav-lanes_left-trigger')).toBeVisible();
  const baseline=isEdit?legacy:'';
  await expect(form.locator('[name=median_type]')).toHaveValue(baseline);
@@ -149,8 +149,8 @@ for(const mode of ['add','edit'])test('fixed pavement choices '+mode+' retain na
  await expect(form.locator('[name=road_type]')).toHaveValue('ทางขนาน');
  if(isEdit){
   const nativeDistrict=form.locator('[data-pav-choice=amphoe_name] select');
-  await expect(nativeDistrict).toBeVisible();
-  await nativeDistrict.selectOption('other');
+  await expect(nativeDistrict).toBeHidden();
+  await selectPavementChoice(page,form,'amphoe_name','อื่น ๆ (ระบุเอง)');
   const district=form.getByRole('textbox',{name:'อำเภอ (ระบุเอง)',exact:true});
   await expect(district).toBeFocused();
   await district.fill('อำเภอทดสอบ');
@@ -910,4 +910,117 @@ test('pavement lane material choices reset their bindings when the Add section i
  await expect(form).toBeVisible();
  await form.locator('[data-pav-close]').click();
  expect(writes).toEqual([]);
+});
+
+test('pavement location choices preserve legacy Pattani labels and clear only invalid children',async({page})=>{
+ if(page.viewportSize()!.width>1300)await page.setViewportSize({width:1353,height:930});
+ const row={...existing,lanes_left:1,lanes_right:1,province_name:'ปัตตานี',amphoe_name:'หนองจิก',tambon_name:'ชื่อตำบลเดิม'};
+ const {writes}=await visitPavement(page,[row],true);
+ await page.locator('[data-highway-table-manage]').click();
+ await page.locator('[data-hw-edit-pavement]').first().click();
+ const form=page.locator('#pn-roadnet-pavement-form');
+ const field=(k:string)=>form.locator('[name='+k+']');
+ const trigger=(k:string)=>form.locator('#pn-pav-'+k+'-trigger');
+ const search=form.locator('#pn-pav-amphoe_name-search'),popup=form.locator('#pn-pav-amphoe_name-popup');
+ await expect(trigger('tambon_name')).toContainText('ชื่อตำบลเดิม');
+ await expect(field('tambon_name')).toHaveValue('ชื่อตำบลเดิม');
+ await trigger('amphoe_name').scrollIntoViewIfNeeded();
+ const address=form.locator('#pn-pav-step-3'),note=form.locator('#pn-pav-step-4');
+ const dimensions=()=>address.evaluate(n=>({height:n.getBoundingClientRect().height,noteOffset:(n.nextElementSibling?.getBoundingClientRect().top??0)-n.getBoundingClientRect().top}));
+ const before=await dimensions();
+ await pressPavementControl(page,trigger('amphoe_name'));
+ expect(await dimensions()).toEqual(before);
+ const bounds=await popup.boundingBox(),viewport=page.viewportSize()!;
+ expect(bounds).not.toBeNull();
+ expect(bounds!.x).toBeGreaterThanOrEqual(-1);
+ expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(viewport.width+1);
+ expect(bounds!.y).toBeGreaterThanOrEqual(0);
+ expect(bounds!.y+bounds!.height).toBeLessThanOrEqual(viewport.height+1);
+ await pressPavementControl(page,search);
+ await search.fill('โคกโพธิ์');
+ await expect(popup.getByRole('option')).toHaveCount(1);
+ await search.press('Enter');
+ expect(writes).toEqual([]);
+ await pressPavementControl(page,popup.getByRole('button',{name:'ล้างคำค้น'}));
+ await search.fill('ไม่มีตัวเลือก');
+ await search.press('Escape');
+ await expect(trigger('amphoe_name')).toBeFocused();
+ await expect(field('tambon_name')).toHaveValue('ชื่อตำบลเดิม');
+ await selectPavementChoice(page,form,'amphoe_name','หนองจิก');
+ await expect(field('tambon_name')).toHaveValue('ชื่อตำบลเดิม');
+ await selectPavementChoice(page,form,'amphoe_name','โคกโพธิ์');
+ await expect(field('province_name')).toHaveValue('ปัตตานี');
+ await expect(field('tambon_name')).toHaveValue('');
+ await selectPavementChoice(page,form,'tambon_name','นาประดู่');
+ await expect(field('tambon_name')).toHaveValue('นาประดู่');
+ await expect(note).toBeAttached();
+ expect(writes).toEqual([]);
+ await form.getByRole('button',{name:'บันทึก',exact:true}).click();
+ await expect.poll(()=>writes.length).toBe(1);
+ expect(writes[0]).toMatchObject({id:row.id,province_name:'ปัตตานี',amphoe_name:'โคกโพธิ์',tambon_name:'นาประดู่'});
+ await expect(form).toBeHidden();
+});
+
+test('pavement location choices scope non-Pattani catalog and retain named Other inputs',async({page})=>{
+ if(page.viewportSize()!.width>1300)await page.setViewportSize({width:1353,height:930});
+ const records=[
+  {...existing,province_name:'นราธิวาส',amphoe_name:'อำเภอเอ',tambon_name:'ตำบลร่วม'},
+  {...existing,id:'qa-area-b',province_name:'นราธิวาส',amphoe_name:'อำเภอบี',tambon_name:'ตำบลร่วม'},
+  {...existing,id:'qa-area-other',province_name:'ยะลา',amphoe_name:'อำเภอข้ามจังหวัด',tambon_name:'ตำบลอื่น'},
+  {...existing,id:'qa-area-inactive',is_active:false,province_name:'นราธิวาส',amphoe_name:'อำเภอไม่ได้ใช้',tambon_name:'ตำบลไม่ได้ใช้'}
+ ];
+ let settle!:()=>void;const hold=new Promise<void>(resolve=>{settle=resolve;});
+ try{
+  const {writes}=await visitPavement(page,records,false,false,hold);
+  await page.locator('[data-hw-add-pavement-entry]').click();
+  const form=page.locator('#pn-roadnet-pavement-form');
+  await selectPavementChoice(page,form,'section',/0042.*0201/);
+  await expect(form.locator('[name=province_name]')).toHaveValue('ปัตตานี');
+  await selectPavementChoice(page,form,'province_name','นราธิวาส');
+  await pressPavementControl(page,form.locator('#pn-pav-amphoe_name-trigger'));
+  const options=form.locator('#pn-pav-amphoe_name-list').getByRole('option');
+  await expect(options).toHaveText(['เลือกหรือเว้นว่าง','อำเภอเอ','อำเภอบี','อื่น ๆ (ระบุเอง)']);
+  await pressPavementControl(page,options.getByText('อำเภอเอ',{exact:true}));
+  await selectPavementChoice(page,form,'tambon_name','ตำบลร่วม');
+  await selectPavementChoice(page,form,'amphoe_name','อำเภอบี');
+  await expect(form.locator('[name=tambon_name]')).toHaveValue('ตำบลร่วม');
+  await selectPavementChoice(page,form,'amphoe_name','เลือกหรือเว้นว่าง');
+  await expect(form.locator('[name=amphoe_name]')).toHaveValue('');
+  await expect(form.locator('[name=tambon_name]')).toHaveValue('');
+  // A real named Other blur can expand the child options after its trigger starts opening in WebKit.
+  await selectPavementChoice(page,form,'amphoe_name','อื่น ๆ (ระบุเอง)');
+  const draftDistrict=form.getByRole('textbox',{name:'อำเภอ (ระบุเอง)',exact:true});
+  await draftDistrict.fill('อำเภอเอ');
+  await pressPavementControl(page,form.locator('#pn-pav-tambon_name-trigger'));
+  const changedList=form.locator('#pn-pav-tambon_name-list').getByRole('option');
+  await expect(changedList).toHaveText(['เลือกหรือเว้นว่าง','ตำบลร่วม','อื่น ๆ (ระบุเอง)']);
+  // Simulate a later owner event while the child already has active search focus, without stealing focus.
+  const childSearch=form.locator('#pn-pav-tambon_name-search');
+  await pressPavementControl(page,childSearch);await childSearch.fill('ตำบลร่วม');
+  const lateCommit=(value:string)=>draftDistrict.evaluate((node,text)=>{
+   (node as HTMLInputElement).value=text;node.dispatchEvent(new Event('change',{bubbles:true}));
+  },value);
+  await lateCommit('อำเภอกรอกเอง');
+  await expect(childSearch).toBeFocused();await expect(childSearch).toHaveValue('ตำบลร่วม');
+  await expect(changedList).toHaveCount(0);
+  await lateCommit('อำเภอเอ');
+  await expect(childSearch).toBeFocused();await expect(childSearch).toHaveValue('ตำบลร่วม');
+  await expect(changedList).toHaveText(['ตำบลร่วม']);
+  await pressPavementControl(page,form.locator('#pn-pav-tambon_name-list').getByRole('option',{name:'ตำบลร่วม',exact:true}));
+  await expect(form.locator('[name=tambon_name]')).toHaveValue('ตำบลร่วม');
+  await selectPavementChoice(page,form,'amphoe_name','เลือกหรือเว้นว่าง');
+  await selectPavementChoice(page,form,'amphoe_name','อื่น ๆ (ระบุเอง)');
+  const district=form.getByRole('textbox',{name:'อำเภอ (ระบุเอง)',exact:true});
+  await expect(district).toBeFocused();await district.fill('อำเภอกรอกเอง');
+  await selectPavementChoice(page,form,'tambon_name','อื่น ๆ (ระบุเอง)');
+  const custom=form.getByRole('textbox',{name:'ตำบล (ระบุเอง)',exact:true});
+  await expect(custom).toBeFocused();await custom.fill('ตำบลกรอกเอง');
+  await form.locator('[name=km_start_m]').fill('11+000');
+  expect(writes).toEqual([]);
+  await form.getByRole('button',{name:'บันทึก',exact:true}).click();
+  await expect.poll(()=>writes.length).toBe(1);
+  for(const key of ['province_name','amphoe_name','tambon_name'])await expect(form.locator('#pn-pav-'+key+'-trigger')).toBeDisabled();
+  expect(writes[0]).toMatchObject({section_id:section.id,province_name:'นราธิวาส',amphoe_name:'อำเภอกรอกเอง',tambon_name:'ตำบลกรอกเอง'});
+  settle();await expect(form).toBeHidden();expect(writes).toHaveLength(1);
+ }finally{settle();}
 });
