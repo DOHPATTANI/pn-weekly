@@ -133,7 +133,7 @@ jobs:
       - name: Verify native Contract editor and child picker owners
         run: |
           for engine in chromium webkit; do
-            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/contract-editor-native-choices.spec.ts tests/visual/contract-direct-section.spec.ts
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/contract-editor-native-choices.spec.ts tests/visual/contract-direct-section.spec.ts tests/visual/contract-save-progress.spec.ts
           done
       - name: Verify contract editor registry linkage and work-code picker in Chromium and WebKit
         run: |

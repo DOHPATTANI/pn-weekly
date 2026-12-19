@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-19 - Report confirmed Contract Registry save progress (28.24)
+
+- Scope progress to parent contract Add/Edit after the existing confirmation rules. Show 100% only after the exact sent revision advances by one and the registry repaint succeeds; an uncertain live result is never automatically replayed. Keep the originating draft locked and available for comparison in a separate tab. Classify a durable offline queue before painting so a paint failure does not invite another write. No schema, Weekly, or export changes. Roll back this source change and regenerate the bundles.
+
 ## 2026-12-19 - Search the Asset History scope and Excel preview choices
 
 - The editable layout dialog delegates its header close to the original shared modal handler and restores focus only after that handler closes the dialog. Preserve the existing pending-save and Escape guards; verify mock rejection before closing.
