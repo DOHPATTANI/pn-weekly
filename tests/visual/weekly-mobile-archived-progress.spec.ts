@@ -9,11 +9,11 @@ const old={id:'qa-old',title:'รายงานเก่าจำลอง',sta
 const prior={...old,id:'qa-prior',title:'รายงานก่อนหน้า',start:'2026-11-17',end:'2026-11-23',reference:'2026-11-23',entries:{[pid]:{...e,weekly:40}}};
 const current={...old,id:'qa-current',title:'รายงานใหม่จำลอง',start:'2026-12-01',end:'2026-12-07',reference:'2026-12-07',locked:false,lockedAt:null,entries:{...entries,[pid]:{...e,weekly:20,actual:60}}};
 test.use({serviceWorkers:'block'});
-const capability='pn2_load_weekly_mobile_archive_progress_v1', amender='pn2_weekly_mobile_archive_progress_v1',save='pn2_weekly_mobile_current_progress_v1';
-async function mock(page,target,failure='',brandingGate=null){
+const capability='pn2_load_weekly_mobile_archive_progress_v1', amender='pn2_weekly_mobile_archive_progress_v1',save='pn2_weekly_mobile_current_progress_v1',legacySave='pn2_save_entry';
+async function mock(page,target,failure='',brandingGate=null,noteScenario=''){
  let data=applyWorkCodeCatalog(normalizeState({version:1,revision:8,years:[2569],reports:[current,old,prior],projects,settings:{}}));
  if(brandingGate){data.referenceDeferred=true;data.loadedScope={funding:'DOH',year:2569,reportId:target.id,previousEntries:{}};delete data.settings.logo;}
- const writes:Array<{rpc:string;body:any}>=[],unexpected:string[]=[];
+ const writes:Array<{rpc:string;body:any}>=[],unexpected:string[]=[];let noteSaved=false;
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());if(['localhost','127.0.0.1'].includes(u.hostname))return route.continue();
   if(!u.hostname.endsWith('.supabase.co'))return route.abort();
@@ -24,12 +24,19 @@ async function mock(page,target,failure='',brandingGate=null){
    return route.fulfill({json:{hash:'qa-brand',logo:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9QAAAAASUVORK5CYII='}});
   }
   if(rpc==='pn2_load_branding'||rpc==='pn2_record_activity')return route.fulfill({json:{}});
-  if(rpc===capability)return route.fulfill({json:failure==='capability'?{}:{preservesPaidSuccessors:true,protectsCurrentProgress:true,atomicProgressBatch:true}});
+  if(rpc===capability)return route.fulfill({json:failure==='capability'||noteScenario&&!noteSaved?{}:{preservesPaidSuccessors:true,protectsCurrentProgress:true,atomicProgressBatch:true}});
   if(rpc===amender){const body=route.request().postDataJSON();writes.push({rpc,body});
    if(failure==='paid')return route.fulfill({status:400,json:{message:'บันทึกไม่ได้ เพราะจะเปลี่ยนเปอร์เซ็นต์ของสัปดาห์ที่เบิกจ่ายแล้ว'}});
    data=amendReport(data,body.report_id,body.entries_patch);data.revision++;return route.fulfill({json:{document:data}});
   }
-  if(rpc===save){const body=route.request().postDataJSON();writes.push({rpc,body});return route.fulfill({json:{revision:9}});}
+  if(rpc===legacySave&&noteScenario){
+   const body=route.request().postDataJSON();writes.push({rpc,body});
+   noteSaved=true;data.revision=9;
+   const currentReport=data.reports.find(r=>r.id===current.id);
+   currentReport.entries[pid]={...body.entry,...(noteScenario==='changed'?{plan:95}:{})};
+   return route.fulfill({json:{revision:9,document:data}});
+  }
+  if(rpc===save){const body=route.request().postDataJSON();writes.push({rpc,body});return route.fulfill({json:{revision:noteScenario?10:9}});}
   if(!rpc.startsWith('pn2_load_'))unexpected.push(rpc);
   return route.fulfill({status:403,json:{message:'Synthetic unmatched endpoint'}});
  });
@@ -119,4 +126,37 @@ test('Startup logo respects a pending QuickEdit draft and does not write it',asy
   await expect(plan).toBeFocused();await expect(plan).toHaveValue('91.5');
   expect(writes).toEqual([]);expect(unexpected).toEqual([]);
  }finally{releaseLogo();}
+});
+
+
+for(const scenario of ['unchanged','changed'])test('Same-row legacy note leaves rejected QuickEdit visible; retry baseline '+scenario,async({page},info)=>{
+ const {writes,unexpected}=await mock(page,current,'',null,scenario);
+ const plan=field(page,info,current,pid,'plan'),note=field(page,info,current,pid,'note');
+ await start(plan,info);await plan.fill('91.5');await plan.press('Enter');
+ await expect(plan).toHaveAttribute('aria-invalid','true');
+ expect(writes).toEqual([]);
+ const feedback=page.locator('#operation-feedback');
+ if(await feedback.isVisible())await feedback.getByRole('button',{name:'ปิดการแจ้งเตือน'}).click();
+ await start(note,info);await note.fill('Synthetic unrelated legacy note');await note.press('Enter');
+ await expect.poll(()=>writes.length).toBe(1);
+ expect(writes[0]).toMatchObject({rpc:legacySave,body:{expected_revision:8,entry:{plan:100,note:'Synthetic unrelated legacy note'}}});
+ await expect(note).toHaveValue('Synthetic unrelated legacy note');
+ await expect(plan).toHaveValue('91.5');
+ await expect(plan).toHaveAttribute('aria-invalid','true');
+ const dock=page.locator('#save-weekly-drafts');
+ await dock.click();await expect(dock).toHaveAttribute('data-weekly-update','close');
+ await expect(plan).toHaveValue(scenario==='changed'?'95':'100');
+ await dock.click();await expect(dock).toHaveAttribute('data-weekly-update','edit');
+ await expect(plan).toHaveValue('91.5');
+ expect(writes).toHaveLength(1);
+ await start(plan,info);await plan.press('Enter');
+ if(scenario==='changed'){
+  await expect(page.getByText(/ค่าเดิมเปลี่ยนหลังเก็บร่าง/).filter({visible:true}).last()).toBeVisible();
+  await expect(plan).toHaveValue('91.5');await expect(plan).toHaveAttribute('aria-invalid','true');
+  expect(writes).toHaveLength(1);
+ }else{
+  await expect.poll(()=>writes.length).toBe(2);
+  expect(writes[1]).toMatchObject({rpc:save,body:{expected_revision:9,entry:{plan:91.5,note:'Synthetic unrelated legacy note'}}});
+ }
+ expect(unexpected).toEqual([]);
 });
