@@ -79,7 +79,16 @@ export function bindSmartChoice(form,id,value,{nativeOptions=false,commitOnClick
  clear.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse')event.preventDefault();});clear.addEventListener('click',()=>{input.focus({preventScroll:true});input.value='';update();});
  const ownerDialog=form.closest('dialog');
  value.addEventListener('change',close);ownerDialog?.addEventListener('close',close,{once:true});
- return {setOptions(options,selection=value.value){rows=options;if(!nativeOptions)value.value=selection;close();},
+ return {setOptions(options,selection=value.value,preserveOpen=false){
+  rows=options;if(!nativeOptions)value.value=selection;
+  if(preserveOpen!==true){close();return;}
+  const text=selected()||'เลือกรายการ';
+  if(summary.textContent!==text){
+   if(summary.firstChild?.nodeType===Node.TEXT_NODE)summary.firstChild.nodeValue=text;
+   else summary.textContent=text;
+  }
+  if(open){sheetSelection.textContent=selected();update();}
+ },
   dispose(){disposed=true;close();value.removeEventListener('change',close);ownerDialog?.removeEventListener('close',close);}};
 }
 export function bindRegistryWorkCode(form,state,nodes){
@@ -112,9 +121,9 @@ export function mountNativeSmartChoice(select,id,label){
  widget.querySelector('input[type=hidden]').remove();field.after(widget);
  const hadFocus=select===select.ownerDocument.activeElement;
  const binding=bindSmartChoice(widget,id,select,{nativeOptions:true,commitOnClick:true});
- const sync=()=>{
+ const sync=(preserveOpen=false)=>{
   const options=[...select.options].filter(o=>!o.disabled&&!o.parentElement.matches('optgroup:disabled')).map(o=>({value:o.value,label:o.textContent.trim()}));
-  binding.setOptions(options);
+  binding.setOptions(options,select.value,preserveOpen===true&&!select.disabled);
   trigger.disabled=select.disabled||!options.length;
  };
  field.hidden=true;sync();
