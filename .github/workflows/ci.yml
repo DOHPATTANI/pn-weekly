@@ -111,6 +111,11 @@ jobs:
             PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors|weekly summary keeps|archived mobile cards keep|Weekly More tools stays'
             PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/weekly-mobile-archived-progress.spec.ts tests/visual/weekly-device-warning.spec.ts
           done
+      - name: Verify current Weekly lifecycle save outcomes
+        run: |
+          for engine in chromium webkit; do
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/weekly-lifecycle-save-feedback.spec.ts --project desktop-reference --project mobile-390
+          done
       - name: Verify compact payment and Catalog forms in Chromium and WebKit
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-payment-date-fit.spec.ts tests/visual/catalog-compact-entry.spec.ts tests/visual/weekly-paid-saved-queue.spec.ts --project desktop-reference --project tablet-768 --project mobile-390

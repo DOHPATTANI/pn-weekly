@@ -24,6 +24,36 @@ export const createWeeklyPage = getBindings => ctx => {
 };
 
 function weeklyArchiveStatus(r,weeklyReviewTotalText){if(r.locked)return '';return `<div class="notice weekly-archive-status" role="status"><span><strong data-weekly-review-total>${weeklyReviewTotalText(r)}</strong><br><span data-paid-carry-count hidden></span><button class="btn" type="button" data-paid-saved-show-all hidden>ดูทั้งหมด รวมงานเบิกจ่ายแล้ว</button>ยืนยันรายการแล้วต้องกดเก็บรายงานเพื่อบันทึกเข้าคลัง</span><button type="button" class="btn" data-action="lock">ตรวจข้อมูลก่อนเก็บรายงาน</button></div>`;}
+
+const WEEKLY_LIFECYCLE_SAVE_MESSAGES = {
+ acknowledged:['success','บันทึกวันที่สำเร็จ','ฐานข้อมูลยืนยันการบันทึกแล้ว'],
+ 'acknowledged-cache-warning':['notice','ฐานข้อมูลบันทึกวันที่แล้ว','สำรองข้อมูลบนอุปกรณ์ไม่สำเร็จ ไม่ต้องกดบันทึกซ้ำ'],
+ queued:['notice','บันทึกบนอุปกรณ์แล้ว','รอส่งฐานข้อมูลเมื่อเชื่อมต่อได้'],
+ 'unconfirmed-queued':['notice','ยังยืนยันผลบนฐานข้อมูลไม่ได้','เก็บรายการรอส่งบนอุปกรณ์แล้ว ไม่ต้องกดบันทึกซ้ำ'],
+ unchanged:['notice','ไม่มีข้อมูลเปลี่ยนแปลง','ไม่ได้ส่งคำขอบันทึก'],
+ unknown:['notice','ยังยืนยันผลบนฐานข้อมูลไม่ได้','กรุณาโหลดข้อมูลล่าสุดเพื่อตรวจสอบก่อนลองใหม่'],
+};
+
+/** Presentation only: the existing queue and receipt semantics remain in the mutation. */
+export function createWeeklyLifecycleSaveFeedback(dialog,isCurrent,notify,keepOpen){
+ const owner=dialog.querySelector('[data-weekly-lifecycle-save]');
+ const owns=()=>owner?.isConnected&&dialog.open&&isCurrent();
+ const blockCancel=event=>{if(owner?.isConnected&&owner.matches('[aria-busy=true]'))event.preventDefault();};
+ dialog.addEventListener('cancel',blockCancel);
+ dialog.addEventListener('close',()=>dialog.removeEventListener('cancel',blockCancel),{once:true});
+ let outcome;
+ return {
+  observe(value){outcome=value;},
+  async submit(save){
+   let refreshFailed=false;outcome=undefined;
+   try{await save();}
+   catch(error){if(!owns())return keepOpen;if(!outcome)throw error;refreshFailed=outcome!=='unknown';}
+   if(!owns())return keepOpen;
+   const [phase,title,detail]=WEEKLY_LIFECYCLE_SAVE_MESSAGES[outcome]||WEEKLY_LIFECYCLE_SAVE_MESSAGES.unknown;
+   notify(refreshFailed?'notice':phase,{title,detail:refreshFailed?'แสดงข้อมูลล่าสุดไม่สำเร็จ กรุณาโหลดใหม่เพื่อตรวจผล ไม่ต้องกดบันทึกซ้ำ':detail});
+  }
+ };
+}
 // Weekly table and summary markup: all scope and mutation ownership stays with the shell.
 export function createWeeklyRenderers(getBindings){
 function projectTable(rows,weekly=false){
