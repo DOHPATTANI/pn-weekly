@@ -131,7 +131,14 @@ async function openPnPavementForm(segment=null){
   const select=fields.querySelector('[data-pav-choice="'+key+'"] select');
   return [select,mountNativeSmartChoice?.(select,'pn-pav-'+key,esc(select.getAttribute('aria-label')))];
  }));
- const isChoiceSearch=target=>target.matches('.pn-smart-choice-input > input[type="search"]')&&smartChoices.has(target.closest('[data-pav-choice]')?.querySelector('select'));
+ const countChoices=new Map(),countSearches=new Set();
+ for(const [key,label] of PN_PAVEMENT_FORM_FIELDS.filter(([key])=>key==='lanes_left'||key==='lanes_right')){
+  const select=el[key],id='pn-pav-'+key,binding=mountNativeSmartChoice?.(select,id,esc(label));
+  if(!binding)continue;
+  countChoices.set(select,binding);countSearches.add(form.querySelector('#'+id+'-search'));
+  select.addEventListener('change',()=>{if(record&&!busy){resetReview();sync();}});
+ }
+ const isChoiceSearch=target=>countSearches.has(target)||target.matches('.pn-smart-choice-input > input[type="search"]')&&smartChoices.has(target.closest('[data-pav-choice]')?.querySelector('select'));
  let originalLaneKeys=new Set();
  const laneCount=(key)=>{
   const value=el[key].value.trim();
@@ -215,6 +222,7 @@ async function openPnPavementForm(segment=null){
   for(const node of fields.querySelectorAll('input,select,textarea'))node.disabled=value||
    (record?.preserveGeometry&&['km_start_m','km_end_m'].includes(node.name));
   for(const syncChoice of smartChoices.values())syncChoice?.();
+  for(const syncCount of countChoices.values())syncCount();
   submit.disabled=value||!record;close.disabled=value;if(remove)remove.disabled=value||!record?.expected;
  }
  async function load(){
@@ -278,7 +286,7 @@ async function openPnPavementForm(segment=null){
   },err=>{errors.textContent=err.message;});
  };
  form.addEventListener('input',e=>{
-  if(!fields.contains(e.target)||isChoiceSearch(e.target))return;
+  if(!fields.contains(e.target)||isChoiceSearch(e.target)||countChoices.has(e.target))return;
   if(['eq_first','eq_second'].includes(e.target.name)){eqChanged=true;fields.querySelector('[data-pav-eq-legacy]').hidden=true;}
   resetReview();
   if(['km_start_m','km_end_m','lanes_left','lanes_right'].includes(e.target.name))sync();
