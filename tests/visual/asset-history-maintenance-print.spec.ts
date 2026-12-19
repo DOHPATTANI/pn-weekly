@@ -64,9 +64,10 @@ test('maintenance print uses exact 13 columns, fiscal order, long continuation a
  await expect(details).not.toContainText('ค่าประมาณ');
  await expect(details.getByRole('button',{name:'แก้วันหมดประกัน'})).toBeVisible();
  await details.locator('[data-history-detail-close]').click();
- const side=page.locator('select[name=historySide]');
+ const side=page.locator('#history-choice-historySide-trigger');
  if(!(await side.isVisible()))await page.getByRole('button',{name:'ตัวกรอง',exact:true}).click();
- await side.selectOption('left');
+ await side.click();
+ await page.locator('#history-choice-historySide-list').getByRole('option',{name:'ซ้ายทาง',exact:true}).click();
  const launcher=page.locator('#history-preview');
  await expect(launcher).toBeEnabled();await launcher.click();
  const dialog=page.locator('#modal[open]'),frame=dialog.frameLocator('iframe'),pages=frame.locator('.maintenance-page');
@@ -128,7 +129,8 @@ test('maintenance print uses exact 13 columns, fiscal order, long continuation a
  await dialog.locator('iframe').evaluate((el:HTMLIFrameElement)=>{el.contentWindow!.print=()=>{el.dataset.printCalled='true';};});
  await print.click();await expect(dialog.locator('iframe')).toHaveAttribute('data-print-called','true');
 
-  await dialog.locator('[name=historyExcelScope]').selectOption('all');
+  await dialog.locator('#history-excel-scope-trigger').click();
+  await dialog.locator('#history-excel-scope-list').getByRole('option',{name:'ทุกตอนควบคุม',exact:true}).click();
   await page.evaluate(()=>{
    const click=HTMLAnchorElement.prototype.click;
    HTMLAnchorElement.prototype.click=function(){
@@ -159,7 +161,8 @@ assert any('ไม่พบรายการตามขอบเขตที�
 assert all(any(r[0]=='ปีงบประมาณ' and len(r)==13 for r in sheet) for sheet in [a,b,c])
 `,districtPath],{encoding:'utf8'});
   if(!all.error&&!all.stderr.includes("No module named 'openpyxl'"))expect(all.status,all.stderr).toBe(0);
-  await dialog.locator('[name=historyExcelScope]').selectOption('current');
+  await dialog.locator('#history-excel-scope-trigger').click();
+  await dialog.locator('#history-excel-scope-list').getByRole('option',{name:'ตอนควบคุมที่เลือก',exact:true}).click();
  if(browserName==='chromium'&&info.project.name==='desktop-reference'){
   const [excel]=await Promise.all([page.waitForEvent('download'),dialog.locator('#history-excel').click()]);
   const excelPath=info.outputPath('asset-history-maintenance.xlsx');
@@ -229,7 +232,8 @@ print(json.dumps({'xlsxPages':int(sys.argv[3]),'pngPages':len(files),'amount':r[
  const beforeCancellation=downloads.length;
  await launcher.click();
  await expect(dialog.locator('#history-print')).toBeEnabled();
- await dialog.locator('[name=historyExcelScope]').selectOption('all');
+ await dialog.locator('#history-excel-scope-trigger').click();
+  await dialog.locator('#history-excel-scope-list').getByRole('option',{name:'ทุกตอนควบคุม',exact:true}).click();
  holdRead=new Promise(resolve=>{releaseHeldRead=resolve;});
  const started=historyRequests.length;
  await dialog.locator('#history-excel').click();
