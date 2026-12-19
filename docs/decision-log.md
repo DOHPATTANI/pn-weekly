@@ -1075,6 +1075,15 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Do not convert Add/Edit, CSV, free-text query or action menus here. No change to map display, road classification, sort order, saved records or transfer behavior.
 - Rollback: revert the four Browse mounts/focus opt-in plus their test gate and regenerate runtime; leave shared Smart Choice and ROW intact.
 
+## 2026-12-19 — Keep optional artwork off the main operational startup path
+
+- Scope: clean online initial Weekly Update and Contract Registry only. Required report details, existing repairs, stale work-code catalog, saves and later reads keep their prior path. A prior URL+revision+scope-proven PNG can be used during startup or offline; an explicitly empty logo is never restored from cache.
+- Decision: keep the same branding RPC and timeout but settle the optional image independently. Require normalized clean current scope, and apply only to the original state/selection/route/network generation when no pending scope, edit, or save owns the UI. Settings consumes the same read before its first form render without repainting an already open form.
+- Alternatives: no broad cached-table-first change, preload, full late workspace cache rewrite, or client-side change to automatic repair.
+- Verification: deterministic Chromium/WebKit tests hold the branded read while checking the first Registry table and Settings, and reject any automatic mutation on stale Weekly catalog branding failure. Timing comparisons remain synthetic evidence outside the CI pass threshold.
+- Rollback: revert the scoped patch and regenerated app/settings assets. No database, permission, or migration rollback.
+- Codex follow-up: evaluate the route again after the base screen response, and if early browser history lands on Settings after a logo read already started, wait for that same promise before first Settings render. An intervening history change can release the wait. Keep the existing screen’s unproved logo omission through normalization and ordinary clones, including export activity, without changing device writers, deliberate empty logos, or workspace metadata.
+
 ### 2026-12-19 — Weekly inline QuickEdit eligibility and paid successor guard (28.26 draft; not live)
 - Limit new inline progress edits to the two named fields of effective ongoing or expired records, on open and historical reports. Cumulative remains calculated. Existing generic amendment, separate batch, historical outbox policy, and formulas stay unchanged.
 - The two opt-in single-save RPCs use the existing report revision lock and calculation paths. For historical weekly changes compare the before/after authoritative paid successor and abort the transaction if any weekly percentage would change. Missing capability/offline leaves the current inline draft unsent. No legacy transport fallback for the new controls.

@@ -10,14 +10,19 @@ const prior={...old,id:'qa-prior',title:'รายงานก่อนหน้
 const current={...old,id:'qa-current',title:'รายงานใหม่จำลอง',start:'2026-12-01',end:'2026-12-07',reference:'2026-12-07',locked:false,lockedAt:null,entries:{...entries,[pid]:{...e,weekly:20,actual:60}}};
 test.use({serviceWorkers:'block'});
 const capability='pn2_load_weekly_mobile_archive_progress_v1', amender='pn2_weekly_mobile_archive_progress_v1',save='pn2_weekly_mobile_current_progress_v1';
-async function mock(page,target,failure=''){
+async function mock(page,target,failure='',brandingGate=null){
  let data=applyWorkCodeCatalog(normalizeState({version:1,revision:8,years:[2569],reports:[current,old,prior],projects,settings:{}}));
+ if(brandingGate){data.referenceDeferred=true;data.loadedScope={funding:'DOH',year:2569,reportId:target.id,previousEntries:{}};delete data.settings.logo;}
  const writes:Array<{rpc:string;body:any}>=[],unexpected:string[]=[];
- await page.route('**/*',route=>{
+ await page.route('**/*',async route=>{
   const u=new URL(route.request().url());if(['localhost','127.0.0.1'].includes(u.hostname))return route.continue();
   if(!u.hostname.endsWith('.supabase.co'))return route.abort();
   const rpc=u.pathname.split('/').at(-1)||'';
   if(rpc==='pn2_load_screen'||rpc==='pn2_load_scope')return route.fulfill({json:data});
+  if(rpc==='pn2_load_branding'&&brandingGate){
+   await brandingGate;
+   return route.fulfill({json:{hash:'qa-brand',logo:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9QAAAAASUVORK5CYII='}});
+  }
   if(rpc==='pn2_load_branding'||rpc==='pn2_record_activity')return route.fulfill({json:{}});
   if(rpc===capability)return route.fulfill({json:failure==='capability'?{}:{preservesPaidSuccessors:true,protectsCurrentProgress:true,atomicProgressBatch:true}});
   if(rpc===amender){const body=route.request().postDataJSON();writes.push({rpc,body});
@@ -28,7 +33,7 @@ async function mock(page,target,failure=''){
   if(!rpc.startsWith('pn2_load_'))unexpected.push(rpc);
   return route.fulfill({status:403,json:{message:'Synthetic unmatched endpoint'}});
  });
- await page.goto('/weekly');await page.locator('#report-select').selectOption(target.id);
+ await page.goto('/weekly');if(!brandingGate)await page.locator('#report-select').selectOption(target.id);
  await expect(page.locator('#report-select')).toHaveValue(target.id);
  return {writes,unexpected};
 }
@@ -97,4 +102,21 @@ test('Separate legacy batch keeps its existing cumulative draft without using gu
  expect(drafts.legacy.map(item=>item[1])).toEqual(expect.arrayContaining([expect.objectContaining({id:pid,k:'actual',value:61})]));
  expect(drafts.quick).toEqual([]);
  expect(writes).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+
+test('Startup logo respects a pending QuickEdit draft and does not write it',async({page},info)=>{
+ let releaseLogo:()=>void=()=>{};
+ const brandingGate=new Promise<void>(resolve=>{releaseLogo=resolve;});
+ try{
+  const {writes,unexpected}=await mock(page,current,'',brandingGate);
+  const plan=field(page,info,current,pid,'plan');
+  await start(plan,info);await plan.fill('91.5');
+  const response=page.waitForResponse(r=>r.url().endsWith('/pn2_load_branding'));
+  releaseLogo();await response;
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await expect(page.locator('.brand .logo img')).toHaveCount(0);
+  await expect(plan).toBeFocused();await expect(plan).toHaveValue('91.5');
+  expect(writes).toEqual([]);expect(unexpected).toEqual([]);
+ }finally{releaseLogo();}
 });
