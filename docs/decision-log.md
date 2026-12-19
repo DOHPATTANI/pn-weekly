@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-19 - Isolate Contract Registry parent save progress (28.27)
+
+- Keep existing Add/Edit confirmation and shared Access Profile C. Place pending progress in the original Contract form footer from submit through verified receipt and repaint; 100% only follows the exact sent revision advancing by one and successful repaint. Retain the uncertain draft for reconciliation without automatic retry; a durable local queue is not a database success. Keep terminal feedback bound to the original scope, including Dashboard, and prevent older transport callbacks from updating or dismissing a newer result. Preserve the quiet startup branding path. Roll back only this source change and rebuild; no database migration.
+
 ## 2026-12-19 - Search the Asset History scope and Excel preview choices
 
 - The editable layout dialog delegates its header close to the original shared modal handler and restores focus only after that handler closes the dialog. Preserve the existing pending-save and Escape guards; verify mock rejection before closing.
