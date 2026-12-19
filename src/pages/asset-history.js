@@ -1,4 +1,38 @@
 // Page module: /asset-history (/pn-weekly/asset-history)
+// Only the Asset History page owns these browse bindings and deferred redraws.
+export function createAssetHistoryChoiceLifecycle(){
+ const bindings=[];
+ let cancel;
+ return {
+  track(binding){if(binding)bindings.push(binding);},
+  defer(picker,paint){
+   cancel?.();
+   const area=picker.closest('.ah-filter-card'),events=new AbortController();
+   let pointer=null,frame=0,focusId=picker.id;
+   const queue=()=>{
+    if(pointer!==null||frame||events.signal.aborted)return;
+    frame=requestAnimationFrame(()=>{
+     frame=0;
+     if(pointer!==null||area.querySelector('.pn-smart-choice-trigger[aria-expanded="true"]'))return;
+     cancel?.();paint(focusId);
+    });
+   };
+   const observer=new MutationObserver(records=>{
+    const trigger=records.findLast(record=>record.target.classList.contains('pn-smart-choice-trigger'))?.target;
+    if(trigger)focusId=trigger.id;
+    queue();
+   });
+   cancel=()=>{observer.disconnect();events.abort();if(frame)cancelAnimationFrame(frame);cancel=null;};
+   observer.observe(area,{attributes:true,subtree:true,attributeFilter:['aria-expanded']});
+   const capture={capture:true,signal:events.signal};
+   document.addEventListener('pointerdown',event=>{pointer=event.pointerId;},capture);
+   for(const type of ['pointerup','pointercancel'])document.addEventListener(type,event=>{
+    if(pointer===event.pointerId){pointer=null;queue();}
+   },capture);
+  },
+  dispose(){cancel?.();for(const binding of bindings.splice(0))binding.dispose?.();}
+ };
+}
 export function selectAssetPavementTableRows(context, highwayState, selectPavementViewModel) {
  if (!context?.matched || !context.sectionId || highwayState?.isSyntheticFallback) return [];
  const sectionId = String(context.sectionId);

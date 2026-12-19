@@ -165,6 +165,11 @@ jobs:
         run: npx --no-install playwright test tests/visual/archive-row-delete.spec.ts tests/visual/archive-detail-escape.spec.ts --project desktop-reference --project mobile-390
       - name: Verify pavement CSV preview and visible ledger exports
         run: npx --no-install playwright test tests/visual/roadnet-visible-export.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+      - name: Verify Asset History scoped choices and preview drafts in Chromium and WebKit
+        run: |
+          for engine in chromium webkit; do
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/asset-history-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+          done
       - name: Verify highway search actions and registry Browse filters
         run: |
           for engine in chromium webkit; do

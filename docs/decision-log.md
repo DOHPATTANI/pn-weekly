@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-19 - Search the Asset History scope and Excel preview choices
+
+- Keep the native owners for funding, year, section and side; commit existing scope/load behavior from the shared picker only on a changed choice. Retain focus through its own load redraw, defer completed screens while a Browse search is open, and dispose those bindings on route replacement. Return focus on closing the preview. The Excel extent is a local draft until the existing Download Excel action; dispose it when replaced by layout. No change to report output, writes, map, details or contract data. Roll back the page binder and regenerate app pins; no data rollback.
+
 ## 2026-12-19 - Search Highway Registry Browse filters without changing selection ownership
 
 - Opt only Route status and Section route/status into the existing native-choice adapter. Preserve status tokens, route IDs and zero-padded display labels. Only a committed choice resets the current list page; restore focus to the remounted trigger. Search/Clear/Escape do not change the filter or cause reads/writes. Summary/Search, editing, CSV, maps and data stay unchanged. Revert the scoped binder and rebuild its pinned assets; no data rollback.
