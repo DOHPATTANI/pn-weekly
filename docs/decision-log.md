@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-19 - Keep paved surface and shoulder choices attached to their lane
+
+- Use stable lane-and-field picker IDs, leaving native selects and named material values in charge. Copy surface to that lane’s shoulder until a direct shoulder choice overrides it; do not change legacy stored values or unrelated lanes. Close and dispose dynamic bindings before replacement so a detached search cannot affect another lane or section. Preserve lock during Save. Roll back these owner/opt-in adapter changes and rebuild pinned assets; no data rollback.
+
 ## 2026-12-19 - Share searchable lane counts in pavement Add and Edit
 
 - Retain the two named native counts and drive preview invalidation and recalculation from one explicit committed count change. Keep blank distinct from zero, Add defaults, accepted incumbent legacy options, lane materials and shoulder cache. Ignore transient picker search and avoid double input/change handling. Mirror hydrated options and save lock. Do not change per-lane choices, geography, rules, payloads, map or CSV. Roll back the form adapter sites, tests and regenerated bundles together.

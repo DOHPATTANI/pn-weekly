@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:
@@ -90,7 +90,7 @@ jobs:
       - name: Verify fixed pavement editor choices in Chromium and WebKit
         run: |
           for engine in chromium webkit; do
-            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/pavement-form-v2.spec.ts --grep 'fixed pavement choices|one-sided pavement|pavement section (choice|closed)|pavement lane count choices|Add stays available with filtered' --project desktop-reference --project mobile-390 --project tablet-768
+            PN_FOCUS_ENGINE="$engine" npx --no-install playwright test tests/visual/pavement-form-v2.spec.ts --grep 'fixed pavement choices|one-sided pavement|pavement section (choice|closed)|pavement lane (count|material) choices|Add stays available with filtered' --project desktop-reference --project mobile-390 --project tablet-768
           done
       - name: Verify retired registry fields stay out of live surfaces and legacy preview
         run: |

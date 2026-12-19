@@ -138,7 +138,9 @@ async function openPnPavementForm(segment=null){
   countChoices.set(select,binding);countSearches.add(form.querySelector('#'+id+'-search'));
   select.addEventListener('change',()=>{if(record&&!busy){resetReview();sync();}});
  }
- const isChoiceSearch=target=>countSearches.has(target)||target.matches('.pn-smart-choice-input > input[type="search"]')&&smartChoices.has(target.closest('[data-pav-choice]')?.querySelector('select'));
+ const laneChoices=new Map();
+ const isChoiceSearch=target=>countSearches.has(target)||target.matches('.pn-smart-choice-input > input[type="search"]')&&isManagedChoice(target.closest('[data-pav-choice]')?.querySelector('[data-pav-select]'));
+ const isManagedChoice=select=>smartChoices.has(select)||laneChoices.has(select);
  let originalLaneKeys=new Set();
  const laneCount=(key)=>{
   const value=el[key].value.trim();
@@ -156,7 +158,7 @@ async function openPnPavementForm(segment=null){
   if(input.value&&selected<0)selected=values.push(input.value)-1;
   select.replaceChildren(new Option(roadnet?'ไม่ระบุ':'เลือกหรือเว้นว่าง',''),...values.map((v,i)=>new Option(v,String(i))),...(fixed?[]:[new Option('อื่น ๆ (ระบุเอง)','other')]));
   select.value=selected>=0?String(selected):'';
-  input.hidden=true;smartChoices.get(select)?.();
+  input.hidden=true;(smartChoices.get(select)||laneChoices.get(select))?.();
  }
  function refreshAreasFrom(parent){
   const index=PN_PAVEMENT_AREAS.indexOf(parent);
@@ -177,17 +179,22 @@ async function openPnPavementForm(segment=null){
    input.hidden=!other;if(other)input.focus();
   }
   const lane=box.closest('[data-pav-lane]');
-  if(key==='shoulder_type'&&lane)shoulderOverrides.add(lane.dataset.pavLane);
-  if(key==='lane_surface'&&lane&&!shoulderOverrides.has(lane.dataset.pavLane)){
+  if(e.target===select&&key==='shoulder_type'&&lane)shoulderOverrides.add(lane.dataset.pavLane);
+  if(e.target===select&&key==='lane_surface'&&lane&&!shoulderOverrides.has(lane.dataset.pavLane)){
    const shoulder=lane.querySelector('[data-pav-choice="shoulder_type"]');
-   shoulder.querySelector('input').value=input.value;fillChoice(shoulder);
+   shoulder.querySelector('[data-pav-choice-value]').value=input.value;fillChoice(shoulder);
   }
   refreshAreasFrom(key); resetReview();
  });
  function retainLanes(){
   for(const row of lanes.querySelectorAll('[data-pav-lane]')){
-   const inputs=row.querySelectorAll('input');cache.set(row.dataset.pavLane,{lane:row.dataset.pavLane,surface_type:inputs[0].value,shoulder_type:inputs[1].value});
+   const material=key=>row.querySelector('[data-pav-choice="'+key+'"] [data-pav-choice-value]').value;
+   cache.set(row.dataset.pavLane,{lane:row.dataset.pavLane,surface_type:material('lane_surface'),shoulder_type:material('shoulder_type')});
   }
+ }
+ function disposeLaneChoices(){
+  for(const binding of laneChoices.values())binding.dispose?.();
+  laneChoices.clear();
  }
  function sync(){
   const left=laneCount('lanes_left'),right=laneCount('lanes_right');
@@ -196,7 +203,7 @@ async function openPnPavementForm(segment=null){
   for(const output of form.querySelectorAll('[data-pav-calc]'))output.textContent=d[output.dataset.pavCalc]?.toFixed(3)??'–';
   const keys=pnPavementLaneKeys(left,right);
   if(keys.join()===keySig)return;
-  retainLanes();
+  retainLanes();disposeLaneChoices();
   const first=!keySig;
   keySig=keys.join();
   const laneRow=lane=>{
@@ -213,7 +220,12 @@ async function openPnPavementForm(segment=null){
    return group.length?`<section aria-label="${label}"><h4>${label}</h4>${group.map(laneRow).join('')}</section>`:'';
   }).join('');
   if(first&&keys.length)lanes.closest('details').open=true;
-  for(const box of lanes.querySelectorAll('[data-pav-choice]'))fillChoice(box);
+  for(const box of lanes.querySelectorAll('[data-pav-choice]')){
+   fillChoice(box);
+   const select=box.querySelector('[data-pav-select]'),name=box.querySelector('[data-pav-choice-value]').name;
+   const binding=mountNativeSmartChoice?.(select,'pn-pav-'+name,esc(select.getAttribute('aria-label')));
+   if(binding)laneChoices.set(select,binding);
+  }
  }
  function setBusy(value){
   busy=value;form.setAttribute('aria-busy',String(value));
@@ -223,12 +235,13 @@ async function openPnPavementForm(segment=null){
    (record?.preserveGeometry&&['km_start_m','km_end_m'].includes(node.name));
   for(const syncChoice of smartChoices.values())syncChoice?.();
   for(const syncCount of countChoices.values())syncCount();
+  for(const syncLane of laneChoices.values())syncLane();
   submit.disabled=value||!record;close.disabled=value;if(remove)remove.disabled=value||!record?.expected;
  }
  async function load(){
   const id=++seq, req=scope();
   const current=()=>id===seq&&form.isConnected&&dialog?.open;
-  record=null;fields.hidden=true;submit.disabled=true;if(remove)remove.disabled=true;session.clear();errors.textContent='';
+  disposeLaneChoices();record=null;fields.hidden=true;submit.disabled=true;if(remove)remove.disabled=true;session.clear();errors.textContent='';
   form.querySelector('[data-pav-bounds]').textContent='';
   status.textContent=req.sectionId?'กำลังโหลดข้อมูลช่วงทาง…':'เลือกตอนควบคุมก่อน';
   if(!req.sectionId)return;

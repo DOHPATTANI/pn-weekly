@@ -26,7 +26,7 @@ export function mountNativeSmartChoice(select,id,label){
  };
  field.hidden=true;sync();
  if(hadFocus&&!trigger.disabled)trigger.focus({preventScroll:true});
- return sync;
+ return Object.assign(sync,{dispose:binding.dispose});
 }
 export function mountContractNativeChoices(form,owner){
  const choices=contractNativeOwners[owner].map(([selector,key,label])=>mountNativeSmartChoice(form.querySelector(selector),'contract-native-'+key,label));
