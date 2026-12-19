@@ -2134,10 +2134,16 @@ function bindHighways(){
  syncSearchInputs('#hw-filter-km-from',highwayState.filters,'kmFrom','searchPage');
  syncSearchInputs('#hw-filter-km-to',highwayState.filters,'kmTo','searchPage');
  syncSearchInputs('#hw-routes-search',highwayState.filters,'query','routesPage');
- syncSearchInputs('#hw-routes-status',highwayState.filters,'statusFilter','routesPage');
  syncSearchInputs('#hw-sections-search',highwayState.filters,'query','sectionsPage');
- syncSearchInputs('#hw-sections-route',highwayState.filters,'routeId','sectionsPage');
- syncSearchInputs('#hw-sections-status',highwayState.filters,'statusFilter','sectionsPage');
+ for(const [id,key,pageKey,label] of [
+  ['hw-routes-status','statusFilter','routesPage','สถานะ'],
+  ['hw-sections-route','routeId','sectionsPage','สายทาง'],
+  ['hw-sections-status','statusFilter','sectionsPage','สถานะ']
+ ]){
+  const selector='#'+id;
+  host.mountNativeSmartChoice?.((0,host.$)(selector),id+'-choice',label);
+  syncSearchInputs(selector,highwayState.filters,key,pageKey,false,true);
+ }
 
  syncSearchInputs('#hw-pav-query',highwayState.pavementFilters,'query','pavementPage',true);
  for(const [id,key,label] of [
