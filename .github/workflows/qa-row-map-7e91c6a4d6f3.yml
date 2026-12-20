@@ -1,0 +1,210 @@
+name: Temporary inert ROW Longdo page (7e91c6a4d6f3)
+on:
+  push:
+    branches: [qa/row-map-7e91c6a4d6f3]
+permissions: {}
+jobs:
+  publish-exact-overlay:
+    if: >-
+      ${{ github.repository == 'DOHPATTANI/pn-weekly' &&
+          github.event.head_commit.message == 'QA PAGES REMOVE 7e91c6a4d6f3' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages-refs/heads/main
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      BASE_SHA: 35a776b49bc899af84ae796b3d1e8008a256a04c
+      BASE_RUN: '50610826254'
+      BASE_ARTIFACT: '17361086400'
+      QA_MODE: ${{ github.event.head_commit.message == 'QA PAGES INSTALL 7e91c6a4d6f3' && 'install' || 'remove' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Allow only the exact temporary file set
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/qa/row-map-7e91c6a4d6f3
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$BASE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git status --porcelain)" = ""
+          workflow='.github/workflows/qa-row-map-7e91c6a4d6f3.yml'
+          nonce='qa-row-map-7e91c6a4d6f3'
+          {
+            printf 'A\t%s\n' "$workflow"
+            if [ "$QA_MODE" = install ]; then
+              printf 'A\t%s/%s\n' "$nonce" index.html "$nonce" proof.mjs "$nonce" renderer.mjs
+            else
+              test ! -e "$nonce"
+            fi
+          } | LC_ALL=C sort > "$RUNNER_TEMP/row-qa.expected"
+          git diff --name-status --no-renames "$BASE_SHA" HEAD | LC_ALL=C sort > "$RUNNER_TEMP/row-qa.actual"
+          diff -u "$RUNNER_TEMP/row-qa.expected" "$RUNNER_TEMP/row-qa.actual"
+      - name: Download only the previously deployed baseline artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$BASE_ARTIFACT")
+          jq -e --arg sha "$BASE_SHA" --argjson run "$BASE_RUN" '
+            .name=="dist-build" and .expired==false and
+            .workflow_run.id==$run and .workflow_run.head_branch=="main" and .workflow_run.head_sha==$sha and
+            .digest=="sha256:725719aad1467ae75df4aa5ee9f6f9dd2fa0cb456e6ac1fd79325f899cb7ef6d"' <<<"$artifact" >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/156174380494" --jq '[.name,.conclusion] == ["deploy","success"]' | grep -qx true
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$BASE_ARTIFACT/zip" > "$RUNNER_TEMP/row-qa-baseline.zip"
+      - name: Verify all 30 baseline assets and optionally add the exact three inert files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, stat
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+
+          def digest(data): return sha256(data).hexdigest()
+          def manifest(files):
+              return ''.join(f'{files[k]}  {k}\n' for k in sorted(files)).encode()
+          root = Path(os.environ['RUNNER_TEMP'])
+          zpath = root / 'row-qa-baseline.zip'
+          assert digest(zpath.read_bytes()) == '725719aad1467ae75df4aa5ee9f6f9dd2fa0cb456e6ac1fd79325f899cb7ef6d'
+          target = root / 'row-qa-pages'
+          target.mkdir()
+          ordinary = {}
+          with ZipFile(zpath) as archive:
+              for item in archive.infolist():
+                  name = item.filename
+                  rel = PurePosixPath(name)
+                  assert not rel.is_absolute() and '..' not in rel.parts and '\\' not in name
+                  assert stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG, stat.S_IFDIR)
+                  if item.is_dir(): continue
+                  assert name == rel.as_posix() and name not in ordinary
+                  data = archive.read(item)
+                  out = target / name
+                  out.parent.mkdir(parents=True, exist_ok=True)
+                  out.write_bytes(data)
+                  ordinary[name] = digest(data)
+          assert len(ordinary) == 30
+          assert digest(manifest(ordinary)) == '12df3d6800cd5ee4435e09e81a78a52af639ee9e892bb146026602217a0008f9'
+          nonce = 'qa-row-map-7e91c6a4d6f3'
+          assert not (target / nonce).exists() and 'app.js' in ordinary
+          added = {}
+          if os.environ['QA_MODE'] == 'install':
+              allowed = {
+                'index.html': '1305f75ca8cdb06e241cc8268e2b62418a1a4e24838ad2959f112b94a3784906',
+                'proof.mjs': 'b1fb996d629d587cff93d581f40bff872f39057121c04a9863013ed09b550084',
+                'renderer.mjs': '7344959c8ca83a3eeac517bc4468d7eadc24877d2666410d79370f4c2c034a2e',
+              }
+              assert {p.name for p in Path(nonce).iterdir()} == set(allowed)
+              (target / nonce).mkdir()
+              for name, expected in allowed.items():
+                  src = Path(nonce) / name
+                  assert src.is_file() and not src.is_symlink()
+                  data = src.read_bytes()
+                  assert digest(data) == expected
+                  (target / nonce / name).write_bytes(data)
+                  added[f'{nonce}/{name}'] = expected
+          else:
+              assert os.environ['QA_MODE'] == 'remove' and not Path(nonce).exists()
+          actual = {p.relative_to(target).as_posix(): digest(p.read_bytes())
+                    for p in target.rglob('*') if p.is_file()}
+          assert actual == ordinary | added
+          print(f'Verified all {len(ordinary)} ordinary files byte-for-byte; {len(added)} nonce files.')
+          PY
+      - name: Recheck that the official baseline has not moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$BASE_SHA"
+      - name: Verify current public baseline before any dry deployment
+
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PYCODE'
+          import hashlib, os, time
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.parse import quote
+          from urllib.request import build_opener, HTTPRedirectHandler, Request
+          class RefuseRedirect(HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs): return None
+          def get(path):
+              req = Request('https://dohpattani.github.io/pn-weekly/' + quote(path) + '?row-check=' + str(time.time_ns()), headers={'Cache-Control':'no-cache','Accept-Encoding':'identity'})
+              try:
+                  with build_opener(RefuseRedirect()).open(req, timeout=7) as response:
+                      return response.status, response.read()
+              except HTTPError as exc:
+                  return exc.code,b''
+          folder=Path(os.environ['RUNNER_TEMP'])/'row-qa-pages'
+          nonce='qa-row-map-7e91c6a4d6f3'
+          files=[p for p in sorted(folder.rglob('*')) if p.is_file() and nonce not in p.relative_to(folder).parts]
+          assert len(files)==30
+          from concurrent.futures import ThreadPoolExecutor
+          def agrees(path):
+              rel=path.relative_to(folder).as_posix()
+              status,body=get(rel)
+              return status==200 and hashlib.sha256(body).digest()==hashlib.sha256(path.read_bytes()).digest()
+          with ThreadPoolExecutor(max_workers=4) as pool:
+              assert all(pool.map(agrees,files)), 'Public ordinary files differ from known approved release'
+          assert all(get(nonce+'/'+name)[0]==404 for name in ('index.html','proof.mjs','renderer.mjs')), 'An unexpected QA file is already public'
+          print('Exact 30 live ordinary artifacts, 3 QA paths HTTP 404.')
+          PYCODE
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/row-qa-pages
+      - name: Refuse outdated deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$BASE_SHA"
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Verify public baseline only and absent QA files after dry deployment
+
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PYCODE'
+          import hashlib, os, time
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.parse import quote
+          from urllib.request import build_opener, HTTPRedirectHandler, Request
+          class RefuseRedirect(HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs): return None
+          def get(path):
+              req = Request('https://dohpattani.github.io/pn-weekly/' + quote(path) + '?row-check=' + str(time.time_ns()), headers={'Cache-Control':'no-cache','Accept-Encoding':'identity'})
+              try:
+                  with build_opener(RefuseRedirect()).open(req, timeout=7) as response:
+                      return response.status, response.read()
+              except HTTPError as exc:
+                  return exc.code,b''
+          folder=Path(os.environ['RUNNER_TEMP'])/'row-qa-pages'
+          nonce='qa-row-map-7e91c6a4d6f3'
+          files=[p for p in sorted(folder.rglob('*')) if p.is_file() and nonce not in p.relative_to(folder).parts]
+          assert len(files)==30
+          from concurrent.futures import ThreadPoolExecutor
+          def agrees(path):
+              rel=path.relative_to(folder).as_posix()
+              status,body=get(rel)
+              return status==200 and hashlib.sha256(body).digest()==hashlib.sha256(path.read_bytes()).digest()
+          with ThreadPoolExecutor(max_workers=4) as pool:
+              assert all(pool.map(agrees,files)), 'Public ordinary files differ from known approved release'
+          assert all(get(nonce+'/'+name)[0]==404 for name in ('index.html','proof.mjs','renderer.mjs')), 'An unexpected QA file is already public'
+          print('Exact 30 live ordinary artifacts, 3 QA paths HTTP 404.')
+          PYCODE
