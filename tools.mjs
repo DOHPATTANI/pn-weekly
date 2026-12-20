@@ -741,6 +741,23 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  if([...html.matchAll(appRef)].length!==1)throw Error('Expected one versioned app.js entry in dist/index.html');
  if([...html.matchAll(styleRef)].length!==1)throw Error('Expected one versioned styles.css entry in dist/index.html');
  await fs.writeFile(distIndex,html.replace(appRef,()=>`src="app.js?v=${appHash}"`).replace(styleRef,()=>`href="styles.css?v=${stylesheetHash}"`));
+ // Temporary inert Longdo proof. Remove this entire block and the nonce directory after verification.
+ const qaName='qa-row-map-7e91c6a4d6f3',qaSource=path.join(root,qaName),qaTarget=path.join(dist,qaName);
+ const qaFiles={
+  'index.html':'1305f75ca8cdb06e241cc8268e2b62418a1a4e24838ad2959f112b94a3784906',
+  'proof.mjs':'b1fb996d629d587cff93d581f40bff872f39057121c04a9863013ed09b550084',
+  'renderer.mjs':'7344959c8ca83a3eeac517bc4468d7eadc24877d2666410d79370f4c2c034a2e'
+ };
+ if(!(await fs.lstat(qaSource)).isDirectory()||JSON.stringify((await fs.readdir(qaSource)).sort())!==JSON.stringify(Object.keys(qaFiles)))throw Error('Unexpected temporary ROW QA file set');
+ const qaChecked=await Promise.all(Object.entries(qaFiles).map(async([file,pin])=>{
+  const source=path.join(qaSource,file);
+  if(!(await fs.lstat(source)).isFile())throw Error('Invalid temporary ROW QA file: '+file);
+  const data=await fs.readFile(source);
+  if(createHash('sha256').update(data).digest('hex')!==pin)throw Error('Temporary ROW QA digest mismatch: '+file);
+  return [file,data];
+ }));
+ await fs.rm(qaTarget,{recursive:true,force:true});await fs.mkdir(qaTarget);
+ for(const [file,data] of qaChecked)await fs.writeFile(path.join(qaTarget,file),data,{flag:'wx'});
  await fs.rm(path.join(dist,'design-preview'),{recursive:true,force:true});console.log('Built dist: app, highway, and report JavaScript modules, PWA manifest/icons, 404 fallback; no real contract data');
 }else if(mode==='serve'){
  const{default:http}=await import('node:http');const port=Number(process.env.PORT||4173);const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'};
