@@ -36,6 +36,19 @@ test('pavement edit keeps theme contrast and sticky section rail in '+mode,async
  const form=page.locator('#pn-roadnet-pavement-form');
  const rail=form.getByRole('navigation',{name:'ไปยังหัวข้อบัญชีผิวทาง'});
  await expect(rail).toBeVisible();
+ const names=['ช่วงทาง','ช่องจราจร','เกาะกลาง','ประเภททาง','ตำแหน่ง','หมายเหตุ'];
+ await expect(rail.getByRole('button')).toHaveText(names);
+ if(page.viewportSize()!.width>640)await expect(rail.locator('.pn-action-glyph')).toHaveCount(6);
+ const destinations=await rail.getByRole('button').evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-controls')));
+ expect(destinations).toEqual(['pn-pav-step-1','pn-pav-step-lanes','pn-pav-step-2','pn-pav-step-road','pn-pav-step-3','pn-pav-step-4']);
+ const keys=async(id:string)=>form.locator('#'+id).locator(':is(input,select,textarea)[name]').evaluateAll(items=>items.map(item=>item.getAttribute('name')).filter(n=>!n?.startsWith('lane_')));
+ expect(await keys(destinations[0]!)).toEqual(['km_start_m','km_end_m']);
+ expect((await keys(destinations[1]!)).slice(0,2)).toEqual(['lanes_left','lanes_right']);
+ await expect(form.locator('#'+destinations[1]+' [data-pav-lanes]')).toHaveCount(1);
+ expect(await keys(destinations[2]!)).toEqual(['median_type','median_width_m']);
+ expect(await keys(destinations[3]!)).toEqual(['road_type','road_form','mission','eq_first','eq_second','eq']);
+ expect(await keys(destinations[4]!)).toEqual(['province_name','amphoe_name','tambon_name']);
+ expect(await keys(destinations[5]!)).toEqual(['note']);
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
  const surfaces=await form.evaluate(el=>{
   const rgb=(value:string)=>value.match(/[\d.]+/g)!.slice(0,3).map(Number);

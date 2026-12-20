@@ -398,8 +398,8 @@ test('pavement cards group content and the mobile edit rail fits without breakin
  await row.locator('[data-hw-edit-pavement]').click();
  const form=page.locator('#pn-roadnet-pavement-form'),nav=form.getByRole('navigation');
  await expect(nav).toBeVisible();
- await expect(nav.getByRole('button',{name:'ช่วงทางและช่องจราจร'})).toHaveText('ช่วงทาง');
- await expect(nav.getByRole('button',{name:'เกาะกลางและประเภททาง'})).toHaveText('เกาะกลาง');
+ await expect(nav.getByRole('button',{name:'ช่วงทาง',exact:true})).toHaveText('ช่วงทาง');
+ await expect(nav.getByRole('button',{name:'เกาะกลาง',exact:true})).toHaveText('เกาะกลาง');
  if(compact){
   for(const width of [320,360,390]){
    await page.setViewportSize({width,height:844});
@@ -408,7 +408,7 @@ test('pavement cards group content and the mobile edit rail fits without breakin
    expect(metrics.position).toBe('sticky');
    expect(metrics.overflow).toBe('auto');
    if(width>=360)expect(metrics.scroll).toBeLessThanOrEqual(metrics.w+1);
-   expect(metrics.buttons).toHaveLength(4);
+   expect(metrics.buttons).toHaveLength(6);
    for(const button of metrics.buttons){expect(button.w).toBeGreaterThanOrEqual(43.5);expect(button.h).toBeGreaterThanOrEqual(43.5);expect(button.y).toBeCloseTo(metrics.buttons[0].y,0);}
    const from=await box(form.locator('[name=km_start_m]')),to=await box(form.locator('[name=km_end_m]'));
    expect(from.y).toBeCloseTo(to.y,0);

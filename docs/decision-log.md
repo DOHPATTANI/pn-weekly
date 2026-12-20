@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-21 - Organize the pavement editor into six sections (28.35)
+
+- Keep the shared Add/Edit form and its existing validation and persistence. Add six focused jump targets for interval, lanes, median, road classification, location, and notes. Keep the area dependency chain province, district, subdistrict and the EQ inputs paired. Use the shared icon and sticky-rail styles. No CSV, database, maps, or other dialogs are changed. Rollback restores the previous form and bundles without database changes.
+
 ## 2026-12-19 - Isolate Contract Registry parent save progress (28.27)
 
 - Keep existing Add/Edit confirmation and shared Access Profile C. Place pending progress in the original Contract form footer from submit through verified receipt and repaint; 100% only follows the exact sent revision advancing by one and successful repaint. Retain the uncertain draft for reconciliation without automatic retry; a durable local queue is not a database success. Keep terminal feedback bound to the original scope, including Dashboard, and prevent older transport callbacks from updating or dismissing a newer result. Preserve the quiet startup branding path. Roll back only this source change and rebuild; no database migration.
