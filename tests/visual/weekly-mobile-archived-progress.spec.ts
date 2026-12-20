@@ -12,6 +12,7 @@ test.use({serviceWorkers:'block'});
 const capability='pn2_load_weekly_mobile_archive_progress_v1', amender='pn2_weekly_mobile_archive_progress_v1',save='pn2_weekly_mobile_current_progress_v1',legacySave='pn2_save_entry';
 async function mock(page,target,failure='',brandingGate=null,noteScenario=''){
  let data=applyWorkCodeCatalog(normalizeState({version:1,revision:8,years:[2569],reports:[current,old,prior],projects,settings:{}}));
+ if(failure==='paid-incomplete')for(const r of data.reports)if(r.entries[paid])r.entries[paid]={...r.entries[paid],paymentDate:'',acceptanceDate:''};
  if(brandingGate){data.referenceDeferred=true;data.loadedScope={funding:'DOH',year:2569,reportId:target.id,previousEntries:{}};delete data.settings.logo;}
  const writes:Array<{rpc:string;body:any}>=[],unexpected:string[]=[];let noteSaved=false;
  await page.route('**/*',async route=>{
@@ -158,5 +159,35 @@ for(const scenario of ['unchanged','changed'])test('Same-row legacy note leaves 
   await expect.poll(()=>writes.length).toBe(2);
   expect(writes[1]).toMatchObject({rpc:save,body:{expected_revision:9,entry:{plan:91.5,note:'Synthetic unrelated legacy note'}}});
  }
+ expect(unexpected).toEqual([]);
+});
+
+for(const target of [old,current])test('paid inline stops without dates: '+(target.locked?'archive':'current'),async({page},info)=>{
+ const {writes,unexpected}=await mock(page,target,'paid-incomplete');
+ const paidRow=page.locator('tr[data-id="'+paid+'"]');
+ await expect(paidRow).toHaveCount(1);
+ const mobile=info.project.name==='mobile-390';
+ if(target.locked&&mobile){
+  await expect(page.locator('[data-quick-card="'+paid+'"]')).toHaveCount(0);
+  await expect(page.locator('.pn-archived-card').filter({hasText:'QA-PAID/2569'})).toBeVisible();
+ }else{
+  for(const key of ['plan','weekly','note']){
+   const input=paidRow.locator('input[data-entry="'+key+'"]');
+   await expect(input).not.toBeEditable();
+   if(mobile)await input.tap();else{await input.press('F2');await input.dblclick();}
+   await expect(input).not.toBeEditable();
+   await expect(page.locator('#amend-form,[data-action-confirm-submit]')).toHaveCount(0);
+   await input.dispatchEvent('input');await input.dispatchEvent('change');
+  }
+  const name=paidRow.locator('[data-name-kind="title"]');
+  if(mobile)await name.tap();else await name.dblclick();
+  await expect(name.locator('input')).toHaveCount(0);
+ }
+ for(const id of [pid,expired]){
+  const input=field(page,info,target,id,'plan');
+  await start(input,info);
+  await input.press('Escape');
+ }
+ expect(writes).toEqual([]);
  expect(unexpected).toEqual([]);
 });
