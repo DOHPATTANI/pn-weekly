@@ -113,17 +113,20 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   expect(suggested.slice(prefix.length)).toMatch(/^ ทางหลวงหมายเลข 42 ตอนควบคุม 0201_[0-9]{8}-[0-9]{6}\.csv$/);
   if(kind==='pavement') await expect(button).toHaveText('ส่งออก CSV (เพื่อดูข้อมูล)');
   const csv = await readFile(await download.path(),'utf8');
-  expect(csv).toContain(kind==='pavement'?'0042,0201,10+000,12+000,both,2.000,,':'0042,0201,10+000,12+000,2000,both');
+  const [header, ...records]=csv.replace(/^\uFEFF/,'').split(/\r?\n/).filter(Boolean);
+  const headers=header.split(',');
+  expect(records).toHaveLength(1);
+  const values=records[0].split(',');
+  expect(values).toHaveLength(headers.length);
   if(kind==='pavement') {
-   const headers=csv.split(/\r?\n/)[0].split(',');
-   expect(headers.slice(5,7)).toEqual(['distance_km','two_lane_distance_km']);
-   expect(headers).not.toContain('length_m');
-   expect(csv.split(/\r?\n/)[0]).toContain('l1_surface_type,l1_shoulder_type');
-   expect(csv).toContain('CSV-ALLOWED,AC,Conc');
-   expect(csv.split(/\r?\n/)[0].split(',')).not.toContain('survey_year');
+   expect(headers.slice(0,6)).toEqual(['route_code','section_code','km_start','km_end','distance_km','two_lane_distance_km']);
+   expect(values.slice(0,6)).toEqual(['0042','0201','10+000','12+000','2.000','']);
+   for(const field of ['side','length_m','survey_year']) expect(headers).not.toContain(field);
+   const row=Object.fromEntries(headers.map((key,index)=>[key,values[index]]));
+   expect(row).toMatchObject({lanes_left:'1',lanes_right:'',note:'CSV-ALLOWED',l1_surface_type:'AC',l1_shoulder_type:'Conc',r1_surface_type:'',r1_shoulder_type:''});
   } else {
-   expect(csv.split(/\r?\n/)[0]).toMatch(/row_width_left_m,row_width_right_m,legal_reference,row_width_m$/);
-   expect(csv).toContain('17.5,22.5,DOH-QA,40');
+   expect(headers).toEqual(['route_code','section_code','km_start','km_end','length_m','side','row_width_left_m','row_width_right_m','legal_reference','row_width_m']);
+   expect(values).toEqual(['0042','0201','10+000','12+000','2000','both','17.5','22.5','DOH-QA','40']);
   }
   expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);
  }
