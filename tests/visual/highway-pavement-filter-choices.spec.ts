@@ -127,12 +127,16 @@ test('pavement Browse empty catalog shows meaningful unfiltered choices in dark 
  expect(unexpected).toEqual([]);
 });
 
-test('pavement shared total preserves true zero and unknown; geography displays province first',async({page})=>{
+test('pavement shared total preserves true zero and unknown; geography displays province first',async({page},info)=>{
  const scope={...row,id:'qa-one-source',survey_year:2569,surface_type:'AC.',side:'both',lanes_left:1};
  const geography={province_name:'ปัตตานี',amphoe_name:'หนองจิก',tambon_name:'ตุยง'};
  const {unexpected}=await paved(page,[{...scope,...geography,lanes_left:0,lanes_right:0},{...scope,id:'qa-unknown',lanes_right:null,lanes_total:8}] as typeof data,'light');
  const table=page.locator('[data-pavement-table]');
- await expect(table.getByRole('columnheader',{name:'ช่องจราจร',exact:true})).toHaveCount(1);
+ if(info.project.name==='mobile-390'){
+  await expect(table.locator('[data-hw-select-pavement=qa-one-source] .hw-pav-total')).toHaveAttribute('data-label','ช่องจราจร');
+ }else{
+  await expect(table.getByRole('columnheader',{name:'ช่องจราจร',exact:true})).toHaveCount(1);
+ }
  await expect(table.locator('[data-hw-select-pavement=qa-one-source] .hw-pav-total')).toHaveText('0');
  await expect(table.locator('[data-hw-select-pavement=qa-unknown] .hw-pav-total')).toHaveText('–');
  await expect(table.locator('[data-hw-select-pavement=qa-one-source] .hw-pav-location')).toHaveText('จ.ปัตตานี · อ.หนองจิก · ต.ตุยง');
