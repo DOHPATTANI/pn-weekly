@@ -44,7 +44,8 @@
     "src/records-review.css",
     "src/weekly-overview.css",
     "src/compact-filter-layout.css",
-    "src/ui-surfaces.css"
+    "src/ui-surfaces.css",
+    "vendor/pn-direction-leaflet/leaflet.css"
   ],
   "roadnet.js": [
     "src/highway-rules.js",
@@ -128,5 +129,17 @@
   ],
   "offline-release-pins.js": [
     "src/offline-release-pins.js"
+  ],
+  "highway-direction-session.js": [
+    "src/highway-direction-session.js"
+  ],
+  "highway-direction-dialog.js": [
+    "src/highway-direction-dialog.js"
+  ],
+  "highway-direction-leaflet.js": [
+    "src/highway-direction-leaflet.js"
+  ],
+  "pn-direction-leaflet-vendor.js": [
+    "src/pn-direction-leaflet-vendor.js"
   ]
 }

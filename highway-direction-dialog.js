@@ -1,0 +1,568 @@
+import {openDirectionalLineSession} from './highway-direction-session.js';
+import {mountPnDirectionalLeafletEditor} from './highway-direction-leaflet.js';
+
+const OSRM_BASE='https://router.project-osrm.org/route/v1/driving';
+const OSRM_UNAVAILABLE_MSG='ชุดออฟไลน์/เครือข่ายยังเรียก OSRM ไม่ได้ ยังไม่ได้ตรวจ/คำนวณตามแนวถนน กรุณาใช้โหมดวาด/แก้ไขอิสระ';
+const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90;
+const samePt=(a,b)=>a&&b&&a[0]===b[0]&&a[1]===b[1];
+const roundPt=p=>[Number(Number(p[0]).toFixed(8)),Number(Number(p[1]).toFixed(8))];
+
+export function pastedPoint(value){
+ const t=String(value??'').trim();
+ const m=t.match(/^(?:https:\/\/(?:(?:www\.|maps\.)?google\.[a-z.]+\/(?:maps\/)?(?:[^?#]*?@|\?q=)))?(-?\d+(?:\.\d+)?)[, ]+(-?\d+(?:\.\d+)?)(?:,\d+(?:\.\d+)?z(?:[/?#].*)?)?$/);
+ const point=m&&[Number(m[2]),Number(m[1])];
+ if(!valid(point)) throw Error('ใส่ละติจูด, ลองจิจูด หรือคัดลอกลิงก์พิกัดแบบเต็ม');
+ return point;
+}
+
+export function showDirectionalLineDialog({
+ owner,pavementSegment=null,sections,read,save,assertCurrent,mountReadOnly,onReadback,onClose,
+ osrmEndpoint=OSRM_BASE,tileUrl,onTelemetry
+}){
+ const isPavement=owner.ownerType==='pavement';
+ const node=document.createElement('dialog');
+ node.className='pn-direction-dialog';
+ node.setAttribute('aria-label',isPavement?'ดูแนวอ้างอิงเต็มตอนควบคุม':'จัดการแนวเส้นซ้าย–ขวา');
+ node.innerHTML=`<header class="dialog-head pn-direction-head"><div><h2>${isPavement?'แนวอ้างอิงเต็มตอนควบคุม (อ่านอย่างเดียว)':'แนวเส้นซ้าย–ขวา'}</h2><p class="sub" data-direction-role></p></div></header>
+<div class="pn-direction-body">
+ <div class="pn-direction-top">
+  <div class="pn-direction-selectors">
+   <label class="field">ตอนควบคุม <select data-direction-section></select></label>
+   <label class="field">ด้าน <select data-direction-side><option value="">เลือกด้าน</option><option value="left">ซ้าย</option><option value="right">ขวา</option></select></label>
+  </div>
+  <section class="pn-direction-meta" aria-label="ข้อมูลขอบเขตที่เลือก">
+   <p data-direction-route-section></p>
+   <p><strong data-direction-selected-side></strong></p>
+   <p data-direction-station></p>
+   <p class="pn-direction-pavement-note" data-direction-pavement-note hidden></p>
+  </section>
+ </div>
+ <div class="pn-direction-toolbar-bar" data-direction-toolbar hidden>
+  <div class="pn-direction-toolbar-actions">
+   <button type="button" class="btn primary" data-direction-start></button>
+   <div class="pn-direction-tool-group" role="group" aria-label="เครื่องมือแก้ไขแนวเส้น">
+    <button type="button" class="btn hw-btn-sm" data-direction-tool="move" aria-pressed="false">ย้ายจุด</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-tool="add" aria-pressed="false">เพิ่มจุด</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-tool="remove" aria-pressed="false">ลบจุด</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-tool="cut" aria-pressed="false">ตัดเส้น</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-undo>ย้อนกลับ</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-redo>ทำซ้ำ</button>
+   </div>
+   <div class="pn-direction-fit-group" role="group" aria-label="มุมมองแผนที่">
+    <button type="button" class="btn hw-btn-sm" data-direction-fit="draft">ซูมช่วง A–B</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-fit="full">ดูแนวเดิมทั้งตอน</button>
+   </div>
+  </div>
+  <p class="sub pn-direction-mode-hint" data-direction-mode-hint></p>
+ </div>
+ <div class="pn-direction-map" data-direction-map hidden></div>
+ <div class="pn-direction-panels">
+  <fieldset class="pn-manual-card pn-direction-card" data-direction-coords hidden>
+   <legend>พิกัด A / พิกัด B (แยกจาก กม. ทางการ)</legend>
+   <div class="pn-direction-coord-grid">
+    <label class="field">พิกัด A <input data-direction-coordinate-a readonly></label>
+    <label class="field">พิกัด B <input data-direction-coordinate-b readonly></label>
+   </div>
+   <div class="pn-direction-paste-row" data-direction-paste-row>
+    <label class="field">วางพิกัด Google Maps <input data-direction-paste placeholder="เช่น 6.700000, 101.100000 หรือลิงก์ Google Maps"></label>
+    <div class="pn-direction-inline-actions">
+     <button type="button" class="btn hw-btn-sm" data-direction-a>ใช้พิกัด A</button>
+     <button type="button" class="btn hw-btn-sm" data-direction-b>ใช้พิกัด B</button>
+    </div>
+   </div>
+  </fieldset>
+  <fieldset class="pn-manual-card pn-direction-card" data-direction-tools hidden>
+   <legend>ตัดช่วงจุดด้านใน และโหมดเส้นทาง</legend>
+   <div class="pn-direction-cut-row">
+    <label class="field">ตำแหน่งจุดเริ่มตัด (นับจาก 1) <input type="number" min="2" step="1" data-direction-cut-a></label>
+    <label class="field">ตำแหน่งจุดสุดท้ายที่ตัด <input type="number" min="2" step="1" data-direction-cut-b></label>
+    <button type="button" class="btn hw-btn-sm" data-direction-cut>ตัดช่วงจุดด้านใน</button>
+   </div>
+   <div class="pn-direction-osrm-box" data-direction-osrm-box>
+    <div class="pn-direction-mode-switch" role="radiogroup" aria-label="โหมดการแก้ไขแนวเส้น">
+     <label class="pn-direction-radio"><input type="radio" name="direction-route-mode" value="free" data-direction-mode="free" checked> วาด/แก้ไขอิสระ</label>
+     <label class="pn-direction-radio"><input type="radio" name="direction-route-mode" value="osrm" data-direction-mode="osrm"> ตามแนวถนน (OSRM)</label>
+     <button type="button" class="btn hw-btn-sm" data-direction-osrm>คำนวณตามแนวถนน (OSRM)</button>
+    </div>
+    <p class="sub" data-direction-osrm-status></p>
+   </div>
+  </fieldset>
+ </div>
+</div>
+<footer class="dialog-footer pn-direction-foot">
+ <p role="status" data-direction-status></p>
+ <div class="dialog-actions">
+  <button type="button" class="btn" data-direction-preview disabled>ดูตัวอย่าง</button>
+  <button type="button" class="btn primary" data-direction-confirm disabled>ยืนยันบันทึก</button>
+  <button type="button" class="btn" data-direction-close>ปิด</button>
+ </div>
+</footer>`;
+ document.body.append(node);
+
+ const pick=key=>node.querySelector('[data-direction-'+key+']');
+ const role=pick('role'),section=pick('section'),side=pick('side'),routeSection=pick('route-section'),selectedSide=pick('selected-side');
+ const station=pick('station'),pavNote=pick('pavement-note'),toolbar=pick('toolbar'),start=pick('start'),modeHint=pick('mode-hint');
+ const stage=pick('map'),coords=pick('coords'),pasteRow=pick('paste-row'),tools=pick('tools');
+ const preview=pick('preview'),confirm=pick('confirm'),close=pick('close'),status=pick('status');
+ const undoBtn=pick('undo'),redoBtn=pick('redo'),cutBtn=pick('cut'),cutA=pick('cut-a'),cutB=pick('cut-b');
+ const pasteInput=pick('paste'),pasteA=pick('a'),pasteB=pick('b');
+ const osrmBtn=pick('osrm'),osrmStatus=pick('osrm-status');
+ const toolButtons=[...node.querySelectorAll('[data-direction-tool]')];
+ const fitButtons=[...node.querySelectorAll('[data-direction-fit]')];
+ const modeRadios=[...node.querySelectorAll('[data-direction-mode]')];
+
+ role.textContent=isPavement
+  ?'แนวอ้างอิงเต็มตอนควบคุมสำหรับดูเท่านั้น ไม่ใช่แนวช่วงผิวทาง'
+  :'จัดการแนวเฉพาะตอนและด้านที่เลือก ไม่เปลี่ยนเลข กม. ทางการ';
+
+ if(sections.length>1)section.append(new Option('เลือกตอนควบคุม',''));
+ for(const item of sections)section.append(new Option(item.label,item.sectionId));
+
+ const km=m=>{
+  const n=m===null||m===undefined||m===''?NaN:Number(m);
+  return Number.isSafeInteger(n)&&n>=0?Math.floor(n/1000)+'+'+String(n%1000).padStart(3,'0'):'ไม่ระบุ';
+ };
+ const routeSectionLabel=item=>{
+  if(!item)return 'กรุณาเลือกตอนควบคุม';
+  const rc=item.routeCode?`ทล. ${item.routeCode} · `:'';
+  return `สาย/ตอนที่เลือก: ${rc}${item.label||item.sectionId}`;
+ };
+
+ const telemetry=[];
+ let map=null,session=null,generation=0,token=null,busy=false,editing=false;
+ let activeTool='move',routeMode='free',osrmBusy=false,osrmAbort=null,selectedCutIndex=null,hasPendingChanges=false;
+ const history=[],future=[];
+
+ function recordTelemetry(kind,detail={}){
+  const entry={ts:new Date().toISOString(),kind,sectionId:session?.scope?.sectionId??null,side:session?.scope?.side??null,...detail};
+  telemetry.push(entry);
+  node.dataset.osrmTelemetry=JSON.stringify(entry);
+  if(detail.status)node.dataset.osrmState=detail.status;
+  onTelemetry?.(entry);
+ }
+
+ const selectedItem=()=>sections.find(x=>x.sectionId===section.value)??null;
+ const coordinate=(key,point)=>{pick('coordinate-'+key).value=point?[point[1],point[0]].map(n=>Number(n).toFixed(8)).join(', '):'';};
+ const refreshCoordinates=()=>{const pts=session?.geometry().coordinates??[];coordinate('a',pts[0]);coordinate('b',pts.at(-1));};
+
+ function showSelectedHeader(item,sideValue,loadedSession=null,missingMessage=''){
+  routeSection.textContent=routeSectionLabel(item);
+  station.textContent=item?`กม. ทางการ (อ่านอย่างเดียว): ${km(item.kmStartM)} ถึง ${km(item.kmEndM)}`:'';
+  if(!sideValue){
+   selectedSide.textContent='ด้านที่เลือก: ยังไม่ได้เลือก (จะอ่านเฉพาะด้านที่ยืนยันจากฐานข้อมูล ไม่ดึงอีกด้านมาแทน)';
+  }else{
+   const sideName=sideValue==='left'?'ซ้าย':'ขวา';
+   if(missingMessage)selectedSide.textContent=`ด้านที่เลือก: ${sideName} (${missingMessage})`;
+   else if(loadedSession){
+    selectedSide.textContent=`ด้านที่เลือก: ${sideName}${loadedSession.revision===1?' · แนวอ้างอิงเริ่มต้น (ยังไม่บันทึกแนวด้านนี้)':` · รุ่นบันทึกที่ ${loadedSession.revision}`}`;
+   }else selectedSide.textContent=`ด้านที่เลือก: ${sideName}`;
+  }
+  if(isPavement&&pavementSegment){
+   pavNote.hidden=false;
+   const lanePart=pavementSegment.lane&&pavementSegment.lane!=='all'?` · ช่อง ${pavementSegment.lane}`:'';
+   pavNote.textContent=`ช่วงผิวทางที่เปิดดู (${pavementSegment.id}): กม. ${km(pavementSegment.kmStartM)} ถึง ${km(pavementSegment.kmEndM)}${lanePart} — แยกจากแนวอ้างอิงเต็มตอนและปิดการบันทึกแบบเขียนทับทั้งตอน`;
+  }else{
+   pavNote.hidden=true;
+   pavNote.textContent='';
+  }
+ }
+
+ function setTool(nextTool){
+  activeTool=nextTool;
+  if(nextTool!=='cut')selectedCutIndex=null;
+  refreshControls();
+  map?.sync();
+ }
+
+ function refreshControls(){
+  const pts=session?session.geometry().coordinates:[];
+  const mapState=stage.dataset.state||'';
+  const mapReady=mapState==='ready';
+  const osmUnavailable=mapState==='osm-unavailable';
+  const startLabel=session?.revision===1?'สร้างแนวใหม่':'แก้ไขแนวเดิม';
+  const needStartReason=`ต้องกด "${startLabel}" ก่อนจึงจะแก้ไขแนวเส้นได้`;
+  const blockReason=!session?'ยังไม่ได้โหลดแนวเส้น':!session.canEdit?'ดูแนวอ้างอิงเท่านั้น ฐานข้อมูลยังไม่เปิดสิทธิ์บันทึกด้านนี้':osmUnavailable?'โหลดพื้นแผนที่ OpenStreetMap ไม่ได้ ยังเปิดแก้ไขบนแผนที่ฐานไม่ได้':!mapReady?'กำลังโหลดแผนที่ฐาน OpenStreetMap':'';
+
+  if(!isPavement){
+   start.textContent=startLabel;
+   start.hidden=!session||editing;
+   start.disabled=!session?.canEdit||busy||osrmBusy||editing||!mapReady;
+   start.title=start.disabled?(blockReason||(editing?'กำลังแก้ไขแนวเส้นอยู่':'')):`คลิกเพื่อ${startLabel}จากพิกัด A/B เดิม`;
+  }else{
+   start.hidden=true;start.disabled=true;start.title='ช่วงผิวทางเปิดดูแนวอ้างอิงเต็มตอนเท่านั้น';
+  }
+
+  for(const btn of fitButtons){
+   btn.disabled=!map||busy||mapState==='fallback';
+   btn.title=btn.disabled?'แผนที่ยังไม่พร้อมใช้งาน':btn.dataset.directionFit==='full'?'ซูมดูแนวอ้างอิงเดิมทั้งตอน':'ซูมให้พอดีกับช่วงจุด A–B ปัจจุบัน';
+  }
+
+  const hasInterior=pts.length>2;
+  for(const btn of toolButtons){
+   const toolName=btn.dataset.directionTool;
+   const needsInterior=toolName==='remove'||toolName==='cut';
+   btn.setAttribute('aria-pressed',String(editing&&activeTool===toolName));
+   if(!editing||busy||osrmBusy||!session?.canEdit){
+    btn.disabled=true;
+    btn.title=blockReason||needStartReason;
+   }else if(needsInterior&&!hasInterior){
+    btn.disabled=true;
+    btn.title=`ต้องมีจุดด้านในอย่างน้อย 1 จุด (มากกว่า 2 จุด) จึงจะ${toolName==='remove'?'ลบจุด':'ตัดเส้น'}ได้`;
+   }else{
+    btn.disabled=false;
+    btn.title={move:'ลากหมุด A, B หรือจุดดัดเพื่อย้าย',add:'คลิกบนแผนที่หรือปุ่ม + เพื่อเพิ่มจุด',remove:'คลิกจุดด้านในที่ต้องการลบ (คง A และ B)',cut:'คลิกจุดเริ่มตัดและปลายตัดบนแผนที่ หรือระบุช่วงจุดด้านล่าง'}[toolName]||'';
+   }
+  }
+
+  undoBtn.disabled=!editing||busy||osrmBusy||history.length===0;
+  undoBtn.title=!editing?(blockReason||needStartReason):!history.length?'ยังไม่มีรายการแก้ไขให้ย้อนกลับ':'ย้อนกลับการแก้แนวล่าสุด';
+  redoBtn.disabled=!editing||busy||osrmBusy||future.length===0;
+  redoBtn.title=!editing?(blockReason||needStartReason):!future.length?'ไม่มีรายการที่ย้อนกลับไว้ให้ทำซ้ำ':'ทำซ้ำการแก้แนวที่ย้อนกลับ';
+
+  const editActive=editing&&!busy&&!osrmBusy&&Boolean(session?.canEdit);
+  pasteInput.disabled=!editActive;
+  pasteA.disabled=!editActive;
+  pasteB.disabled=!editActive;
+  pasteA.title=editActive?'นำพิกัดที่วางมาแทนที่ปลายแนว A':(blockReason||needStartReason);
+  pasteB.title=editActive?'นำพิกัดที่วางมาแทนที่ปลายแนว B':(blockReason||needStartReason);
+
+  cutA.disabled=!editActive||!hasInterior;
+  cutB.disabled=!editActive||!hasInterior;
+  cutBtn.disabled=!editActive||!hasInterior;
+  cutBtn.title=!editActive?(blockReason||needStartReason):!hasInterior?'ต้องมีจุดด้านในอย่างน้อย 1 จุดจึงจะตัดช่วงได้':'ตัดช่วงจุดด้านในระหว่างลำดับที่ระบุ';
+
+  for(const radio of modeRadios){
+   radio.disabled=!editActive;
+   radio.checked=radio.value===routeMode;
+   radio.parentElement.title=editActive?'':(blockReason||needStartReason);
+  }
+  osrmBtn.disabled=!editActive||routeMode!=='osrm';
+  osrmBtn.title=!editActive?(blockReason||needStartReason):routeMode!=='osrm'?'เลือกโหมด "ตามแนวถนน (OSRM)" ก่อนจึงจะคำนวณตามแนวถนนได้':'คำนวณแนวตามถนนจริงจากบริการ OSRM';
+
+  preview.disabled=!editActive||!hasPendingChanges||!mapReady;
+  preview.title=!editing?(blockReason||needStartReason):!mapReady?'แผนที่ OpenStreetMap ยังไม่พร้อม':!hasPendingChanges?'ยังไม่มีการเปลี่ยนแปลงแนวเส้น':'ดูตัวอย่างแนวที่แก้บนแผนที่ก่อนยืนยันบันทึก';
+  confirm.disabled=busy||osrmBusy||!token||!mapReady||isPavement;
+  confirm.title=isPavement?'ช่วงผิวทางปิดการบันทึกแบบเขียนทับทั้งตอน':!token?'กรุณากด "ดูตัวอย่าง" เพื่อตรวจแนวก่อนยืนยันบันทึก':'ยืนยันบันทึกแนวเส้นลงฐานข้อมูล';
+
+  if(!session)modeHint.textContent='';
+  else if(isPavement)modeHint.textContent='โหมดดูอย่างเดียวสำหรับช่วงผิวทาง (Longdo Map) ไม่สามารถบันทึกทับทั้งตอนได้';
+  else if(!session.canEdit)modeHint.textContent='ฐานข้อมูลยังไม่เปิดสิทธิ์แก้ไขด้านนี้ · ดูแนวอ้างอิงได้อย่างเดียว';
+  else if(osmUnavailable)modeHint.textContent='โหลดพื้นแผนที่ OpenStreetMap ไม่ได้ (ชุดออฟไลน์/เครือข่ายขัดข้อง) ยังไม่สามารถแก้ไขแนวบนแผนที่ฐานได้';
+  else if(!mapReady)modeHint.textContent='กำลังโหลดพื้นแผนที่ OpenStreetMap…';
+  else if(!editing)modeHint.textContent=`โหมดดูอย่างเดียว: กด "${startLabel}" ก่อนจึงจะใช้เครื่องมือย้าย เพิ่ม ลบ ตัดเส้น หรือปรับพิกัดได้`;
+  else{
+   const toolHelp={
+    move:'โหมดแก้ไข (ย้ายจุด): ลากหมุด A, B, จุดดัด หรือคลิก/ลาก + เพื่อเพิ่มจุด',
+    add:'โหมดแก้ไข (เพิ่มจุด): คลิกบนแผนที่หรือปุ่ม + เพื่อแทรกจุดระหว่างทาง (คง A และ B)',
+    remove:'โหมดแก้ไข (ลบจุด): คลิกจุดด้านในที่ต้องการลบ (ไม่สามารถลบจุด A หรือ B)',
+    cut:selectedCutIndex!==null
+     ?`โหมดแก้ไข (ตัดเส้น): เลือกจุดเริ่มตัดที่ลำดับ ${selectedCutIndex+1} แล้ว — คลิกจุดปลายตัดอีกจุดบนแผนที่`
+     :'โหมดแก้ไข (ตัดเส้น): คลิกจุดเริ่มตัดและจุดปลายตัดด้านใน 2 จุดบนแผนที่ หรือกรอกลำดับด้านล่าง'
+   };
+   modeHint.textContent=toolHelp[activeTool]||toolHelp.move;
+  }
+ }
+
+ function change(next,record=true){
+  if(!session?.canEdit||!editing||busy||osrmBusy)return false;
+  assertCurrent();
+  const previous=session.geometry();
+  if(JSON.stringify(previous)===JSON.stringify(next)||!session.edit(next))return false;
+  if(record){history.push(previous);if(history.length>40)history.shift();future.length=0;}
+  selectedCutIndex=null;
+  hasPendingChanges=true;
+  token=null;
+  refreshCoordinates();
+  if(next.coordinates.length<=2&&(activeTool==='remove'||activeTool==='cut'))activeTool='move';
+  refreshControls();
+  map?.sync();
+  status.textContent='แก้แนวแล้ว กรุณากด "ดูตัวอย่าง" เพื่อตรวจแนวก่อนบันทึก';
+  return true;
+ }
+
+ start.onclick=()=>{
+  if(!session?.canEdit||busy||osrmBusy||editing||stage.dataset.state!=='ready')return;
+  try{
+   assertCurrent();
+   const initial=session.geometry();
+   if(!Array.isArray(initial?.coordinates)||initial.coordinates.length<2||!initial.coordinates.every(valid)){
+    status.textContent='ไม่พบพิกัดต้นทางที่ยืนยันได้ ระบบไม่ดึงอีกด้านมาแทน';
+    return;
+   }
+   editing=true;
+   activeTool='move';
+   selectedCutIndex=null;
+   if(session.revision===1){
+    const endpointsOnly={type:'LineString',coordinates:[initial.coordinates[0],initial.coordinates.at(-1)]};
+    if(JSON.stringify(initial)!==JSON.stringify(endpointsOnly)){
+     session.edit(endpointsOnly);
+     hasPendingChanges=true;
+    }
+    refreshCoordinates();
+    status.textContent='เริ่มจากพิกัด A/B ของแนวอ้างอิงเดิม ลากหมุดหรือเพิ่มจุดระหว่าง A และ B เพื่อสร้างแนวใหม่';
+   }else{
+    status.textContent='กำลังแก้ไขแนวที่บันทึกไว้ ลากหมุด A/B หรือใช้เครื่องมือเหนือแผนที่';
+   }
+   refreshControls();
+   map?.sync();
+  }catch(e){status.textContent=e.message;}
+ };
+
+ for(const btn of toolButtons)btn.onclick=()=>{if(!btn.disabled)setTool(btn.dataset.directionTool);};
+ for(const btn of fitButtons)btn.onclick=()=>{if(!btn.disabled)map?.focus(btn.dataset.directionFit==='full');};
+
+ for(const end of ['a','b'])pick(end).onclick=()=>{
+  if(pick(end).disabled)return;
+  try{
+   const g=session.geometry(),p=pastedPoint(pasteInput.value);
+   g.coordinates[end==='a'?0:g.coordinates.length-1]=p;
+   change(g);
+  }catch(e){status.textContent=e.message;}
+ };
+
+ function performCut(startIdx,endIdx){
+  const g=session.geometry();
+  const lo=Math.min(startIdx,endIdx),hi=Math.max(startIdx,endIdx);
+  if(!Number.isInteger(lo)||!Number.isInteger(hi)||lo<1||hi<lo||hi>=g.coordinates.length-1){
+   throw Error('ตัดได้เฉพาะจุดด้านใน โดยคง A และ B');
+  }
+  g.coordinates.splice(lo,hi-lo+1);
+  change(g);
+ }
+
+ cutBtn.onclick=()=>{
+  if(cutBtn.disabled)return;
+  try{
+   const a=Number(cutA.value)-1,b=Number(cutB.value)-1;
+   performCut(a,b);
+  }catch(e){status.textContent=e.message;}
+ };
+
+ for(const undo of [true,false])pick(undo?'undo':'redo').onclick=()=>{
+  const btn=undo?undoBtn:redoBtn;
+  if(btn.disabled)return;
+  const from=undo?history:future,to=undo?future:history,next=from.at(-1);
+  if(!next||!session)return;
+  try{
+   const before=session.geometry();
+   if(change(next,false)){from.pop();to.push(before);refreshControls();}
+  }catch(e){status.textContent=e.message;}
+ };
+
+ for(const radio of modeRadios)radio.onchange=()=>{
+  if(!radio.checked)return;
+  routeMode=radio.value;
+  osrmStatus.textContent=routeMode==='osrm'
+   ?'เลือกโหมดตามแนวถนนแล้ว กด "คำนวณตามแนวถนน (OSRM)" เพื่อเรียกเส้นทางจริง (ไม่สร้างเส้นจำลองอัตโนมัติ)'
+   :'โหมดวาด/แก้ไขอิสระ: ลากหมุดหรือเพิ่ม/ลบ/ตัดจุดได้โดยตรง';
+  refreshControls();
+ };
+
+ osrmBtn.onclick=async()=>{
+  if(osrmBtn.disabled||!session||!editing||routeMode!=='osrm')return;
+  const version=generation;
+  osrmBusy=true;
+  osrmAbort?.abort();
+  osrmAbort=new AbortController();
+  const timer=setTimeout(()=>osrmAbort?.abort(),8000);
+  const g=session.geometry();
+  const pts=g.coordinates;
+  const via=pts.length<=12?pts:[pts[0],pts.at(-1)];
+  const waypointQuery=via.map(p=>`${p[0]},${p[1]}`).join(';');
+  recordTelemetry('osrm-request',{status:'loading',waypoints:via.length});
+  osrmStatus.textContent='กำลังคำนวณแนวตามถนนจาก OSRM…';
+  status.textContent='กำลังเชื่อมต่อบริการ OSRM…';
+  refreshControls();
+  try{
+   if(typeof navigator!=='undefined'&&navigator.onLine===false)throw Error('offline');
+   const url=`${osrmEndpoint.replace(/\/$/,'')}/${waypointQuery}?overview=full&geometries=geojson`;
+   const response=await fetch(url,{signal:osrmAbort.signal});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const data=await response.json();
+   const coords=data?.routes?.[0]?.geometry?.coordinates;
+   if(data?.code!=='Ok'||data?.routes?.[0]?.geometry?.type!=='LineString'||!Array.isArray(coords)||coords.length<2){
+    throw Error('invalid-osrm-response');
+   }
+   const cleaned=[];
+   for(const rawPt of coords){
+    if(!valid(rawPt))throw Error('invalid-osrm-coordinate');
+    const pt=roundPt(rawPt);
+    if(!cleaned.length||!samePt(cleaned.at(-1),pt))cleaned.push(pt);
+   }
+   if(cleaned.length<2||cleaned.length>10000)throw Error('invalid-osrm-length');
+   if(version!==generation||!node.open)return;
+   osrmBusy=false;
+   change({type:'LineString',coordinates:cleaned});
+   recordTelemetry('osrm-success',{status:'ready',pointCount:cleaned.length,distanceM:data.routes[0].distance??null});
+   osrmStatus.textContent=`คำนวณตามแนวถนน (OSRM) สำเร็จ (${cleaned.length} จุด) กรุณาตรวจบนแผนที่`;
+   status.textContent='คำนวณตามแนวถนน (OSRM) แล้ว กรุณากด "ดูตัวอย่าง" ก่อนบันทึก';
+  }catch(err){
+   if(version!==generation||!node.open)return;
+   osrmBusy=false;
+   recordTelemetry('osrm-unavailable',{status:'failed',reason:String(err?.message||'network-error'),message:OSRM_UNAVAILABLE_MSG});
+   osrmStatus.textContent=OSRM_UNAVAILABLE_MSG;
+   status.textContent=OSRM_UNAVAILABLE_MSG;
+   refreshControls();
+  }finally{
+   clearTimeout(timer);
+   osrmBusy=false;
+   if(version===generation&&node.open)refreshControls();
+  }
+ };
+
+ const reset=()=>{
+  generation++;osrmAbort?.abort();osrmAbort=null;osrmBusy=false;
+  token=null;session=null;editing=false;activeTool='move';routeMode='free';selectedCutIndex=null;hasPendingChanges=false;
+  history.length=0;future.length=0;
+  start.hidden=true;toolbar.hidden=true;coords.hidden=true;tools.hidden=true;
+  pasteInput.value='';cutA.value='';cutB.value='';osrmStatus.textContent='';modeHint.textContent='';
+  map?.destroy();map=null;delete stage.dataset.state;stage.hidden=true;
+  preview.disabled=true;confirm.disabled=true;status.textContent='';
+  for(const radio of modeRadios)radio.checked=radio.value==='free';
+  showSelectedHeader(selectedItem(),side.value);
+  refreshControls();
+ };
+
+ const dismiss=()=>{if(!busy&&node.open)node.close();};
+ node.addEventListener('close',()=>{reset();node.remove();onClose?.();});
+ node.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
+ close.onclick=dismiss;
+
+ section.onchange=()=>{side.value='';reset();};
+ side.onchange=async()=>{
+  reset();
+  const selected=selectedItem();
+  if(!selected||!side.value)return;
+  const version=generation;
+  const current=()=>{assertCurrent();if(version!==generation||!node.open)throw Error('รายการเปลี่ยน กรุณาเปิดใหม่');};
+  status.textContent='กำลังโหลดแนวเส้น';
+  try{
+   const next=await openDirectionalLineSession({...owner,routeId:selected.routeId,sectionId:selected.sectionId,side:side.value},{read,save,assertCurrent:current});
+   current();
+   const initialPts=next.geometry()?.coordinates??[];
+   if(initialPts.length<2||!initialPts.every(valid))throw Error('ไม่พบพิกัดต้นทางที่ยืนยันได้ ระบบไม่ดึงอีกด้านมาแทน');
+   session=next;
+   showSelectedHeader(selected,side.value,next);
+   coords.hidden=false;
+   pasteRow.hidden=isPavement;
+   refreshCoordinates();
+   stage.hidden=false;
+   if(isPavement){
+    toolbar.hidden=true;tools.hidden=true;
+    map=mountReadOnly(stage,{scope:next.scope,geometry:next.geometry(),revision:next.revision});
+    stage.dataset.state='ready';
+    status.textContent='ดูแนวอ้างอิงเต็มตอนควบคุมเท่านั้น (ช่วงผิวทางปิดการบันทึกทับทั้งตอน)';
+    refreshControls();
+    return;
+   }
+   toolbar.hidden=false;
+   tools.hidden=false;
+   if(next.revision>1)onReadback({scope:next.scope,geometry:next.geometry(),revision:next.revision});
+   const points=()=>session?.geometry().coordinates??[];
+   map=mountPnDirectionalLeafletEditor(stage,{
+    line:points(),
+    getFocusPath:points,
+    getEndpoints:()=>[points()[0],points().at(-1)].filter(Boolean),
+    getEditPath:()=>session?.canEdit&&editing&&!busy&&!osrmBusy?points():null,
+    getDraftPath:points,
+    getTool:()=>activeTool,
+    getSelectedCutIndex:()=>selectedCutIndex,
+    tileUrl,
+    onEndpoint(){},
+    onEndpointMotion(index,point){if(editing&&!busy)coordinate(index===0?'a':'b',point);},
+    onState(value){
+     stage.dataset.state=value;
+     if(value==='fallback'){
+      status.textContent='ไม่สามารถเปิดแผนที่แก้ไขได้';
+     }else if(value==='osm-unavailable'){
+      status.textContent='โหลดพื้นแผนที่ OpenStreetMap ไม่ได้ ยังเปิดแก้ไขแนวเส้นบนแผนที่ฐานไม่ได้';
+     }else if(value==='ready'&&!editing){
+      status.textContent=next.canEdit
+       ?(next.revision===1?'มีแนวอ้างอิงสำหรับเริ่มต้น ยังไม่มีแนวที่บันทึกด้านนี้ — กด "สร้างแนวใหม่" เพื่อเริ่มแก้ไข':'พบแนวที่บันทึกด้านนี้แล้ว — กด "แก้ไขแนวเดิม" เพื่อปรับแนว')
+       :'ดูแนวอ้างอิงเท่านั้น (ยังไม่เปิดสิทธิ์บันทึกในฐานข้อมูล)';
+     }
+     refreshControls();
+    },
+    onVertex(action){
+     try{
+      current();
+      const g=session.geometry(),path=g.coordinates;
+      if(action.type==='reject-endpoint'){
+       status.textContent=action.tool==='cut'?'ตัดได้เฉพาะจุดด้านใน โดยคง A และ B':'ห้ามลบจุด A หรือ B — ลบได้เฉพาะจุดด้านใน';
+       return;
+      }
+      if(action.type==='select'){
+       selectedCutIndex=action.index;
+       cutA.value=String(action.index+1);
+       status.textContent=`เลือกจุดลำดับที่ ${action.index+1}`;
+       refreshControls();
+       return;
+      }
+      if(action.type==='cut-pick'){
+       if(selectedCutIndex===null){
+        selectedCutIndex=action.index;
+        cutA.value=String(action.index+1);
+        status.textContent=`เลือกจุดเริ่มตัดลำดับ ${action.index+1} แล้ว คลิกจุดปลายตัดอีกจุดบนแผนที่`;
+        refreshControls();
+       }else{
+        cutB.value=String(action.index+1);
+        performCut(selectedCutIndex,action.index);
+       }
+       return;
+      }
+      if(action.type==='move'&&path[action.index])path[action.index]=action.point;
+      else if(action.type==='insert'&&action.index>0&&action.index<path.length)path.splice(action.index,0,action.point);
+      else if(action.type==='remove'&&action.index>0&&action.index<path.length-1)path.splice(action.index,1);
+      else return;
+      change(g);
+     }catch(e){status.textContent=e.message;}
+    }
+   });
+   refreshControls();
+  }catch{
+   if(version===generation&&node.open){
+    showSelectedHeader(selected,side.value,null,'ยังไม่พบแนวเส้นด้านนี้ที่พร้อมใช้ ไม่ดึงอีกด้านแทน');
+    status.textContent='ยังไม่พบแนวเส้นด้านนี้ที่พร้อมใช้ ไม่ใช้แนวอีกด้านแทน';
+    refreshControls();
+   }
+  }
+ };
+
+ preview.onclick=()=>{
+  try{
+   const which=session?.preview();
+   token=which?.token??null;
+   status.textContent=token?'ตรวจแนวที่แก้บนแผนที่ก่อนยืนยันบันทึก':'ยังไม่มีการเปลี่ยนแนวเส้น';
+  }catch(e){token=null;status.textContent=e.message;}
+  refreshControls();
+ };
+
+ confirm.onclick=async()=>{
+  if(busy||osrmBusy||!token||!session||isPavement)return;
+  busy=true;
+  for(const el of [section,side,preview,confirm,close])el.disabled=true;
+  refreshControls();
+  map?.sync();
+  try{
+   const receipt=await session.confirm(token);
+   if(!receipt)throw Error('ไม่มีแนวที่ยืนยัน กรุณาเปิดใหม่');
+   editing=false;hasPendingChanges=false;token=null;
+   onReadback(receipt);
+   showSelectedHeader(selectedItem(),side.value,receipt);
+   status.textContent='บันทึกและตรวจแนวจากฐานแล้ว';
+  }catch(e){
+   editing=false;token=null;
+   status.textContent=e.message;
+  }finally{
+   busy=false;
+   close.disabled=false;side.disabled=false;section.disabled=false;
+   refreshControls();
+   map?.sync();
+  }
+ };
+
+ showSelectedHeader(sections.length===1?sections[0]:selectedItem(),'');
+ refreshControls();
+ node.showModal();
+ return dismiss;
+}
