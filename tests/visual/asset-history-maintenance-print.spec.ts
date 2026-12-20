@@ -38,11 +38,11 @@ test('maintenance print uses exact 13 columns, fiscal order, long continuation a
   if(rpc==='pn2_load_screen'||rpc==='pn2_load_scope')return route.fulfill({json:workspace});
   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
   if(rpc==='pn2_load_asset_history'){
-   const {requested_route:road,requested_control:control}=route.request().postDataJSON();
+   const {requested_route:road,requested_control:control,requested_year:requestedYear}=route.request().postDataJSON();
    historyRequests.push([road,control].join('/'));
    if(holdRead&&!road&&!control){heldSeen=true;await holdRead;}
    if(control==='0203'||control==='0202'||(control==='202'&&road!=='42'))throw Error('Query must use known raw RPC tuple; empty official section must not be requested');
-   return route.fulfill({json:{revision:123,assets:[matchedAsset,secondAlias],asset:control==='202'?secondAlias:matchedAsset,years:[2568,2570],contractRegistry:control==='202'?secondRows:rows,unlinkedContracts:0}});
+   return route.fulfill({json:{revision:123,assets:[matchedAsset,secondAlias],asset:control==='202'?secondAlias:matchedAsset,years:[2568,2570],contractRegistry:(control==='202'?secondRows:rows).filter(r=>requestedYear==null||r.year===requestedYear),unlinkedContracts:0}});
   }
   if(rpc==='pn2_highway_list_registry')return route.fulfill({json:geo});
   if(rpc==='pn2_highway_list_import_batch')return route.fulfill({json:{batch:null,rows:[]}});
@@ -54,6 +54,15 @@ test('maintenance print uses exact 13 columns, fiscal order, long continuation a
  });
  await page.goto('/asset-history');
  const table=page.locator('.asset-history-table');
+ await expect(table).toBeVisible();
+ const yearScope=page.locator('#history-choice-historyYear-trigger');
+ if(!(await yearScope.isVisible()))await page.getByRole('button',{name:'ตัวกรอง',exact:true}).click();
+ await page.locator('#history-choice-historyFunding-trigger').click();
+ await page.locator('#history-choice-historyFunding-list').getByRole('option',{name:'ทุกกลุ่มงบ',exact:true}).click();
+ await expect(table).toBeVisible();
+ const initialAliasReads=historyRequests.filter(x=>x==='42/202').length;
+ await yearScope.click();
+ await page.locator('#history-choice-historyYear-list').getByRole('option',{name:'ทุกปีงบประมาณ',exact:true}).click();
  await expect(table).toContainText('QA-PRINT-51');
  await expect(table.locator('th').filter({hasText:'วันที่หมดประกัน'})).toHaveCount(1);
  const recent=table.locator('tr[data-select-id="row-51"]');
@@ -139,7 +148,7 @@ test('maintenance print uses exact 13 columns, fiscal order, long continuation a
    };
   });
   const [district]=await Promise.all([page.waitForEvent('download'),dialog.locator('#history-excel').click()]);
-  expect(historyRequests.filter(x=>x==='42/202')).toHaveLength(1);
+  expect(historyRequests.filter(x=>x==='42/202')).toHaveLength(initialAliasReads+1);
   const requestedName=await page.locator('html').getAttribute('data-workbook-request-name');
   expect(requestedName).toMatch(/^ประวัติบำรุงรักษาทางหลวง ขท\.ปัตตานี_\d{8}_\d{6}\.xlsx$/u);
   // Headless WPE normalizes spaces in its chosen path; the app still requests the exact name.
