@@ -2466,7 +2466,7 @@ export function buildVisibleHighwayRegistryCsv(routes, sections) {
 export function buildVisibleHighwaySegmentsCsv(rows, kind) {
  const common = ['route_code', 'section_code', 'km_start', 'km_end', 'length_m', 'side'];
  if (kind === 'pavement') {
-  return buildSegmentsCsv(rows, [...common, 'survey_year', 'lane', 'surface_type', 'width_m']);
+  return buildSegmentsCsv(rows, [...common.filter(key=>key!=='side'), 'survey_year', 'lane', 'surface_type', 'width_m']);
  }
  if (kind === 'row') {
   return buildSegmentsCsv(rows, [...common, 'row_width_left_m', 'row_width_right_m', 'legal_reference', 'row_width_m']);
@@ -2480,7 +2480,7 @@ const PN_PAV_CSV_DETAILS=Object.freeze([
  'road_type','road_form','province_name','amphoe_name','tambon_name','note'
 ]);
 const PN_PAV_CSV_KEYS=Object.freeze([
- 'route_code','section_code','km_start','km_end','side','distance_km','two_lane_distance_km',
+ 'route_code','section_code','km_start','km_end','distance_km','two_lane_distance_km',
  ...PN_PAV_CSV_DETAILS,...PN_PAV_CSV_LANE_KEYS.flatMap(lane=>[lane+'_surface_type',lane+'_shoulder_type'])
 ]);
 export function buildPavementExchangeCsv(rows){
@@ -2556,7 +2556,8 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
  const inputRows=readPavementExchangeCsv(input), duplicates=new Map();
  for(const raw of inputRows){
   if(code(raw.route_code)!==code(val(route,'route_code'))||code(raw.section_code)!==code(val(section,'section_code')))continue;
-  const key=[km(raw.km_start),km(raw.km_end),String(raw.side||'both').trim().toLowerCase()].join('|');
+  if(!['','both'].includes(String(raw.side??'').trim().toLowerCase()))continue;
+  const key=[km(raw.km_start),km(raw.km_end)].join('|');
   const types=duplicates.get(key)??new Map(), type=typeOf(raw);
   types.set(type,(types.get(type)||0)+1);
   duplicates.set(key,types);
@@ -2565,18 +2566,19 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
   const label='แถว '+(i+2);
   try{
    if(code(raw.route_code)!==code(val(route,'route_code'))||code(raw.section_code)!==code(val(section,'section_code')))throw Error('สายทางหรือตอนควบคุมไม่ตรงกับปลายทาง');
-   const start=km(raw.km_start),end=km(raw.km_end),side=String(raw.side||'both').trim().toLowerCase();
+   const start=km(raw.km_start),end=km(raw.km_end);
    if(!(Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>=lo&&end<=hi&&end>start))throw Error('ช่วง กม. ไม่ถูกต้องหรืออยู่นอกตอนควบคุม');
-   if(!['left','right','both'].includes(side))throw Error('ฝั่งทางต้องเป็น left, right หรือ both');
-   const key=[start,end,side].join('|'),type=typeOf(raw),types=duplicates.get(key);
-   if(types.get(type)>1||(types.has('')&&types.size>1))throw Error('ช่วง กม. ฝั่งทาง และประเภททางซ้ำหรือระบุไม่ครบในไฟล์');
+   if(!['','both'].includes(String(raw.side??'').trim().toLowerCase()))throw Error('ไฟล์ผิวทางแบบแยกฝั่งต้องรวมข้อมูลช่องซ้ายและขวาเป็นแถวเดียวก่อนนำเข้า');
+   const key=[start,end].join('|'),type=typeOf(raw),types=duplicates.get(key);
+   if(types.get(type)>1||(types.has('')&&types.size>1))throw Error('ช่วง กม. และประเภททางซ้ำหรือระบุไม่ครบในไฟล์');
    const scoped=ids.filter(s=>!s?.isReadOnlySample&&(s.is_active??s.isActive)!==false&&String(val(s,'section_id'))===sectionId&&
-    Number(val(s,'km_start_m'))===start&&Number(val(s,'km_end_m'))===end&&(s.side||'both')===side);
+    Number(val(s,'km_start_m'))===start&&Number(val(s,'km_end_m'))===end);
+   if(scoped.some(s=>!['','both'].includes(String(s.side??'').trim().toLowerCase())))throw Error('มีข้อมูลผิวทางเดิมแยกฝั่งในช่วงนี้ ต้องตรวจและรวมรายการก่อนนำเข้า');
    const matches=type?scoped.filter(s=>(typeOf(s)||'main')===type):scoped;
    if(matches.length>1)throw Error('พบข้อมูลเดิมหลายรายการในช่วงเดียวกัน ไม่สามารถเลือกรายการที่จะเขียนทับ');
    const legacyLaneOverlaps=type==='parallel'&&ids.some(s=>!s?.isReadOnlySample&&(s.is_active??s.isActive)!==false&&
     String(val(s,'section_id'))===sectionId&&Number(val(s,'survey_year'))===Number(fallbackYear)&&
-    (s.side||'both')===side&&(s.lane||'all')==='all'&&Number(val(s,'km_start_m'))<end&&start<Number(val(s,'km_end_m')));
+    (s.lane||'all')==='all'&&Number(val(s,'km_start_m'))<end&&start<Number(val(s,'km_end_m')));
    if(!matches.length&&(legacyLaneOverlaps||scoped.length))
     throw Error('ยังเพิ่มแถวแยกตามประเภททางจาก CSV ในช่วงนี้ไม่ได้ ระบบไม่เขียนทับแถวประเภทอื่น');
    const existing=matches[0], details={};
@@ -2623,7 +2625,7 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
    if(existing&&!changes.length){reviewRows.push({status:'unchanged',label});continue;}
    const year=Number(val(existing,'survey_year')??fallbackYear), revision=val(existing,'updated_at');
    if(!Number.isInteger(year)||year<1900||year>2700||(existing&&(!existing.id||!revision)))throw Error('ตรวจสอบรุ่นข้อมูลเดิมไม่ได้');
-   const normalized={section_id:sectionId,survey_year:year,side,lane:existing?.lane||'all',
+   const normalized={section_id:sectionId,survey_year:year,lane:existing?.lane||'all',
     surface_type:val(existing,'surface_type')||'AC.',width_m:val(existing,'width_m'),km_start_m:start,km_end_m:end,
     pavement_details_v2:details,pavement_expected_id:existing?.id??null,pavement_expected_updated_at:revision??null};
    rows.push({row_no:i+2,raw,normalized,errors:[],warnings:[]});
@@ -3391,7 +3393,6 @@ export function selectPavementViewModel({
  const fSectionId = rules.normalizeHighwayCodeInput(f.sectionId);
  const fYear = f.surveyYear !== undefined && f.surveyYear !== null && String(f.surveyYear).trim() !== '' ? Number(f.surveyYear) : null;
  const fSurface = rules.normalizeHighwayCodeInput(f.surfaceType);
- const fSide = rules.normalizeHighwayCodeInput(f.side).toLowerCase();
  const fQuery = rules.normalizeHighwayCodeInput(f.query);
  const queryLower = fQuery.toLocaleLowerCase('th');
  const codeToken = fQuery.replace(/^ทล\.?\s*/u, '').trim();
@@ -3401,12 +3402,11 @@ export function selectPavementViewModel({
    if (fSectionId && f.sectionId !== 'all' && s.sectionId !== fSectionId) return false;
    if (fYear !== null && Number.isFinite(fYear) && s.surveyYear !== fYear) return false;
    if (fSurface && fSurface !== 'all' && s.surfaceType.toLowerCase() !== fSurface.toLowerCase()) return false;
-   if (fSide && fSide !== 'all' && s.side !== fSide) return false;
    if (fQuery) {
     if (codeToken && (rules.highwayCodeMatches(s.routeCode, codeToken) || rules.highwayCodeMatches(s.sectionCode, codeToken))) {
      return true;
     }
-    const hay = [s.routeCode, s.sectionCode, s.sectionName, s.surfaceType, s.lane, s.sideLabel, String(s.surveyYear || '')]
+    const hay = [s.routeCode, s.sectionCode, s.sectionName, s.surfaceType, s.lane, String(s.surveyYear || '')]
      .join(' ')
      .toLocaleLowerCase('th');
     if (!hay.includes(queryLower)) return false;
@@ -3900,7 +3900,7 @@ export const pavementTablePresentation = Object.freeze({
     `<li class="hw-pav-lane-chip" aria-label="${pavementTablePresentation.laneLabel(key)} (${key}): ${esc(surface)}"><span>${key}</span><strong>${esc(surface)}</strong></li>`
    ).join('')}</ul></div>` : '';
   }).join('');
-  const width=seg.widthM==null?'':`ผิวทาง ${{both:'รวม ',left:'ซ้าย ',right:'ขวา '}[seg.side]||''}${seg.widthM} ม.`;
+  const width=seg.widthM==null?'':`ผิวทาง รวม ${seg.widthM} ม.`;
   const median=[seg.medianType,seg.medianWidthM==null?'':`${seg.medianWidthM} ม.`].filter(Boolean).join(' · ');
   const extras=showRecordedDetails?[width,median].filter(Boolean).join(' · '):'';
   return `<td class="hw-pav-route"><div class="hw-pav-heading"><strong>ทล. ${esc(seg.routeCode)} · ${esc(seg.sectionCode)}</strong></div><div class="sub">${esc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>

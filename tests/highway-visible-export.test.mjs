@@ -12,7 +12,7 @@ const row = {
 };
 test('read-only pavement CSV keeps chainage, zero and escaped cells; reveals no hidden or ROW fields',()=>{
  const csv = buildVisibleHighwaySegmentsCsv([row], 'pavement');
- assert.equal(csv, "\uFEFFroute_code,section_code,km_start,km_end,length_m,side,survey_year,lane,surface_type,width_m\r\n0042,0201,69+759,90+000,20241,both,2568,all,'=formula(),0\r\n");
+ assert.equal(csv, "\uFEFFroute_code,section_code,km_start,km_end,length_m,survey_year,lane,surface_type,width_m\r\n0042,0201,69+759,90+000,20241,2568,all,'=formula(),0\r\n");
 });
 test('read-only ROW CSV is limited to displayed widths and legal reference; legacy exporter stays unchanged',()=>{
  const csv = buildVisibleHighwaySegmentsCsv([row], 'row');

@@ -124,3 +124,25 @@ test('explicit parallel never updates a main row and does not count as the same 
  const adjacent=planPavementExchangeCsv(buildPavementExchangeCsv([{...parallel,km_start_m:12000,km_end_m:14000}]),section,route,[main],main.survey_year);
  assert.equal(adjacent.reviewRows[0].status,'new');
 });
+
+test('pavement side-free CSV preserves legacy both/blank but refuses separate sides',()=>{
+ const modern=exchange(), expected='route_code,section_code,km_start,km_end,distance_km,two_lane_distance_km,lanes_left,lanes_right,median_type,median_width_m,eq,mission,road_type,road_form,province_name,amphoe_name,tambon_name,note';
+ const [header,record]=modern.trim().split(/\r\n/);
+ assert.ok(header.startsWith(expected+',l1_surface_type,'));
+ assert.ok(!header.split(',').includes('side')&&!header.split(',').includes('lanes_total'));
+ const {side:_,...rowWithoutSide}=old;
+ for(const side of [null,'','both',' BOTH ','left','right']){
+  const csv=side===null?modern:header+',side\n'+record+','+side;
+  const result=planPavementExchangeCsv(csv,section,route,[rowWithoutSide],2569);
+  if(side==='left'||side==='right'){
+   assert.equal(result.rows.length,0);
+   assert.match(result.reviewRows[0].reason,/รวมข้อมูลช่องซ้ายและขวาเป็นแถวเดียว/);
+  }else{
+   assert.equal(result.rows[0].normalized.pavement_expected_id,old.id);
+   assert.ok(!Object.hasOwn(result.rows[0].normalized,'side'));
+  }
+ }
+ const conflict=planPavementExchangeCsv(modern,section,route,[{...old,side:'left'}],2569);
+ assert.equal(conflict.rows.length,0);
+ assert.match(conflict.reviewRows[0].reason,/ข้อมูลผิวทางเดิมแยกฝั่ง/);
+});

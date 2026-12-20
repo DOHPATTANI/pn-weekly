@@ -5,13 +5,13 @@ const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projec
 const route={id:'qa-road',route_code:'0042',official_name:'สายทดสอบ',is_active:true};
 const section={id:'qa-sec-1',route_id:route.id,section_code:'0201',section_name:'ตอนทดสอบหนึ่ง',km_start_m:10000,km_end_m:13000,is_active:true};
 const second={...section,id:'qa-sec-2',section_code:'0202',section_name:'ตอนทดสอบสอง'};
-const row={section_id:section.id,km_start_m:10000,km_end_m:11000,side:'both',is_active:true,road_type:'ทางหลัก',geometry:{type:'LineString',coordinates:[[101.25,6.8691],[101.251,6.8691]]}};
+const row={section_id:section.id,km_start_m:10000,km_end_m:11000,is_active:true,road_type:'ทางหลัก',geometry:{type:'LineString',coordinates:[[101.25,6.8691],[101.251,6.8691]]}};
 const data=[
  {...row,id:'qa-main',survey_year:2569,surface_type:'AC.'},
  {...row,id:'qa-parallel',survey_year:2568,surface_type:'Conc.',road_type:'ทางขนาน',side:'right'},
  {...row,id:'qa-missing',section_id:second.id,survey_year:2568,surface_type:null,side:'left'},
 ];
-const keys=['section','year','surface','side'] as const;
+const keys=['section','year','surface'] as const;
 type Key=typeof keys[number];
 test.use({serviceWorkers:'block'});
 
@@ -63,7 +63,7 @@ test('pavement Browse choices retain independent filters, current native values 
  await expectRows('qa-main','qa-parallel','qa-missing');
  for(const key of keys){await expect(native(key)).toBeHidden();await expect(native(key)).toHaveValue('');}
  await page.evaluate(()=>document.addEventListener('change',e=>{
-  if((e.target as Element).matches('#hw-pav-section,#hw-pav-year,#hw-pav-surface,#hw-pav-side')){
+  if((e.target as Element).matches('#hw-pav-section,#hw-pav-year,#hw-pav-surface')){
    const html=document.documentElement;html.dataset.pavChanges=String(Number(html.dataset.pavChanges||0)+1);
   }
  },true));
@@ -90,20 +90,20 @@ test('pavement Browse choices retain independent filters, current native values 
  await pick('section',/ทั้งหมด|ทุกตอน/,'');await expectRows('qa-main','qa-parallel','qa-missing');
  await pick('year',/2568/,'2568');await expectRows('qa-parallel','qa-missing');
  await pick('surface',/^ไม่ระบุ$/,'ไม่ระบุ');await expectRows('qa-missing');
- await pick('side',/ซ้าย/,'left');await expectRows('qa-missing');
- await pick('side',/ซ้าย/,'left');await expect(page.locator('html')).toHaveAttribute('data-pav-changes','5');
+ await expect(filter.locator('#hw-pav-side,#hw-pav-side-choice-trigger')).toHaveCount(0);
+ await expect(page.locator('html')).toHaveAttribute('data-pav-changes','4');
 
  await page.locator('[data-hw-tab=row]').click();
  await expect(trigger('section')).toHaveCount(0);
  await expect(page.locator('#hw-row-section-choice-trigger')).toHaveCount(1);
+ await expect(page.locator('#hw-row-side')).toHaveCount(1);
  await open();await show();
- await expect(native('year')).toHaveValue('2568');await expect(native('surface')).toHaveValue('ไม่ระบุ');await expect(native('side')).toHaveValue('left');
+ await expect(native('year')).toHaveValue('2568');await expect(native('surface')).toHaveValue('ไม่ระบุ');
  await expectRows('qa-missing');
 
  await press(filter.locator('[data-hw-action=reset-pavement]'));
  for(const key of keys)await expect(native(key)).toHaveValue('');
  await expectRows('qa-main','qa-parallel','qa-missing');
- await pick('side',/ทั้งสองฝั่ง/,'both');await expectRows('qa-main');
  await page.reload();await open();await show();
  for(const key of keys)await expect(native(key)).toHaveValue('');
  await expectRows('qa-main','qa-parallel','qa-missing');
