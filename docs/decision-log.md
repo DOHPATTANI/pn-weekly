@@ -1111,6 +1111,11 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Scope: `src/operations.js` cold read, scope ownership, render/bind; `src/cloud-client.js` private option pass-through; `index.html` status only. Reject a blanket removal of global feedback or showing slow target using old rows.
 - Rollback: revert this isolated UI/source delta and regenerate runtime; no DB rollback. Local reconstruction is not proof of production behavior.
 
+## 2026-12-21 — Control-section browse table and distance summary
+- Show route and control codes, name, kilometer bounds, distinct distance columns and a canonical depot label when the capability is available. Keep the current filters and map/geometry stored data intact.
+- Use the same pavement coverage estimator for the row and filtered summary. Show a dash when nothing is usable, flag incomplete scope and retain the confirmed single-lane handling.
+- Use the existing details/audit routes. The basic table's delete entry opens an exact-row non-mutating preview. Checking dependencies and enabling eventual deletion belong to a separate compatibility-reviewed patch; no writes are added here.
+
 ## 2026-12-21 — Paid Weekly Update rows stay out of ordinary inline editing
 - Paid status is independent of lifecycle-date completeness. A canonical paid status, or a valid payment date on or before the viewed report, blocks inline progress, notes and display names, including stale drafts at the write boundary. Keep explicit correction/date repair and historical percentage rules unchanged.
 - Regression: test real F2/double-click/touch entry points in current/archive and assert no save, including paid data with missing lifecycle dates; keep the ongoing/expired positive tests. Rollback reverts the narrow Weekly Update client guards without changing records or schema.

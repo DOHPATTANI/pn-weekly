@@ -1177,6 +1177,62 @@ function toggleHighwayActiveRecord(entityKind,targetId,nextActive){
   (0, host.toast)(`${nextActive?'เปิดใช้งาน':'ปิดใช้งาน'} ${label} แล้ว`);
  });
 }
+async function previewControlSectionDelete(opener){
+ const sec=hwViewModel().filteredSections.find(item=>item.id===opener.dataset.hwSectionDeletePreview);
+ if(!sec)return;
+ const scope=rowConnection(),id=sec.id,esc=host.esc;
+ const labels={contracts:'สัญญาที่เชื่อมแล้ว',pavement:'บัญชีผิวทาง',row:'บัญชีเขตทาง',provisionalDrafts:'ร่างแนวเขตทาง',imports:'ชุดนำเข้าที่ยังใช้รหัสนี้',legacyContracts:'สัญญาเก่าที่อ้างรหัสเดียวกัน',assetHistory:'จุดในประวัติทรัพย์สิน'};
+ const heading=`ทางหลวงหมายเลข ${sec.routeCode} ตอนควบคุม ${sec.sectionCode} · ${sec.sectionName}`;
+ const range=`ระหว่าง กม. ${sec.kmStartLabel} - กม. ${sec.kmEndLabel}`;
+ const action=host.renderModalAction;
+ host.modal('ลบตอนควบคุม',`<p><strong>${esc(heading)}</strong></p><p>${esc(range)}</p><div data-section-delete-links></div><p role="status" data-section-delete-status>กำลังตรวจข้อมูลที่เชื่อมอยู่…</p><div class="dialog-actions" data-section-delete-actions>${action('close',{hook:'data-modal-cancel'})}</div>`);
+ const dialog=host.$('#modal'),panel=dialog.querySelector('[data-section-delete-links]'),status=dialog.querySelector('[data-section-delete-status]'),actions=dialog.querySelector('[data-section-delete-actions]');
+ const displayed=()=>dialog.open&&status.isConnected;
+ const current=()=>displayed()&&host.view==='highways'&&host.online&&scope!==null&&scope===rowConnection();
+ dialog.addEventListener('close',()=>{if(opener.isConnected)opener.focus({preventScroll:true});},{once:true});
+ const unavailable='ยังตรวจข้อมูลที่เชื่อมอยู่ไม่ได้ จึงยังไม่สามารถลบได้';
+ if(!current()||highwayState.isSyntheticFallback||typeof host.cloud.readHighwaySectionDeleteCloud!=='function'){status.textContent=unavailable;return;}
+ try{
+  const receipt=await host.cloud.readHighwaySectionDeleteCloud(id);
+  if(!current()){if(displayed())status.textContent=unavailable;return;}
+  if(receipt?.supportsControlSectionDeleteV1!==true){status.textContent=unavailable;return;}
+  if(receipt.status==='not-found'){status.textContent='ไม่พบตอนควบคุมนี้ในทะเบียน กรุณาโหลดรายการใหม่';return;}
+  const counts=Object.entries(labels);
+  if(receipt.section?.id!==id||!counts.every(([key])=>Number.isSafeInteger(receipt.links?.[key])&&receipt.links[key]>=0)){
+   status.textContent=unavailable;return;
+  }
+  panel.innerHTML='<dl class="record-facts">'+counts.map(([key,label])=>`<div><dt>${label}</dt><dd>${receipt.links[key]}</dd></div>`).join('')+'</dl>';
+  if(counts.some(([key])=>receipt.links[key]>0)){status.textContent='ยังลบไม่ได้ เพราะตอนควบคุมนี้มีข้อมูลอ้างอิง';return;}
+  const expected=receipt.expected;
+  if(receipt.status!=='ready'||receipt.schemaSupported!==true||expected?.sectionId!==id||typeof expected.revision!=='string'||!expected.revision||typeof host.cloud.deleteHighwaySectionCloud!=='function'){
+   status.textContent=unavailable;return;
+  }
+  status.textContent='ไม่พบข้อมูลอ้างอิง หากยืนยัน ระบบจะลบตอนควบคุมนี้ออกจากทะเบียน';
+  actions.insertAdjacentHTML('beforeend',action('delete',{hook:'data-confirm-section-delete',label:'ยืนยันลบตอนควบคุม'}));
+  const confirm=actions.querySelector('[data-confirm-section-delete]');
+  confirm.onclick=()=>void host.withButtonLock(confirm,async()=>{
+   if(!current()){confirm.remove();status.textContent=unavailable;return;}
+   const dismiss=[...dialog.querySelectorAll('[data-close],[data-modal-cancel]')];
+   const blockCancel=event=>event.preventDefault();
+   dismiss.forEach(button=>{button.disabled=true;});dialog.addEventListener('cancel',blockCancel);
+   status.textContent='กำลังรอผลการลบจากฐานข้อมูล…';
+   try{
+    const result=await host.cloud.deleteHighwaySectionCloud(id,{sectionId:id,revision:expected.revision});
+    if(result?.supportsControlSectionDeleteV1!==true||result.status!=='deleted'||result.sectionId!==id||result.revision!==expected.revision)
+     throw Error('missing exact delete receipt');
+    if(!current())return;
+    await loadHighwayRegistry(true);
+    if(!current())return;
+    const remains=highwayState.registryData?.sections?.some(section=>String(section.id)===id);
+    confirm.remove();
+    if(highwayState.error||remains)status.textContent='ฐานข้อมูลยืนยันการลบแล้ว แต่ยังตรวจทะเบียนรอบใหม่ไม่ได้';
+    else {dialog.close();host.toast('ลบตอนควบคุมแล้ว');}
+   }catch{
+    if(displayed()){confirm.remove();status.textContent='ยังยืนยันผลการลบไม่ได้ กรุณาปิดหน้าต่างและตรวจรายการล่าสุดก่อนลองใหม่';}
+   }finally{dialog.removeEventListener('cancel',blockCancel);dismiss.forEach(button=>{button.disabled=false;});}
+  });
+ }catch{if(displayed())status.textContent=unavailable;}
+}
 function openHighwayAuditDrawer(entityKind,entityId){
  ensureHighwayRegistrySeed();
  const vm=hwViewModel();
@@ -2403,6 +2459,23 @@ function bindHighways(){
  const searchManage=(0, host.$)('[data-hw-manage-search]');
  if(searchManage)searchManage.onclick=()=>{highwayState.searchManageRows=!highwayState.searchManageRows;(0, host.render)();(0, host.$)('[data-hw-manage-search]')?.focus({preventScroll:true});};
  (0, host.$$)('[data-hw-search-view]').forEach(button=>button.onclick=e=>{e.stopPropagation();const row=button.closest('tr'),table=button.closest('table');if(row&&table)(0, host.rowDetailDialog)(table,row);});
+ (0, host.$$)('[data-hw-section-view]').forEach(button=>{
+  const row=button.closest('tr'),table=button.closest('table');
+  const show=opener=>{
+   (0, host.rowDetailDialog)(table,row,opener);
+   const actions=(0, host.$)('#modal .row-detail .record-actions');
+   if(!actions)return;
+   actions.insertAdjacentHTML('beforeend',(0, host.renderModalAction)('detail',{hook:'data-hw-section-audit',label:'ดูประวัติ'}));
+   actions.querySelector('[data-hw-section-audit]').onclick=()=>{
+    actions.closest('dialog')?.close();
+    openHighwayAuditDrawer('section',button.dataset.hwSectionView);
+   };
+  };
+  button.onclick=e=>{e.stopPropagation();show(button);};
+  row.ondblclick=e=>{if(!e.target.closest('button,a,input,textarea,select,label,[contenteditable=true]'))show(row);};
+  row.onkeydown=e=>{if(e.target===row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show(row);}};
+ });
+ (0, host.$$)('[data-hw-section-delete-preview]').forEach(button=>button.onclick=()=>void previewControlSectionDelete(button));
  (0, host.$$)('[data-hw-edit-route]').forEach(btn=>btn.onclick=()=>openHighwayRouteDialog(btn.dataset.hwEditRoute));
  (0, host.$$)('[data-hw-edit-section]').forEach(btn=>btn.onclick=()=>openHighwaySectionDialog(btn.dataset.hwEditSection));
  (0, host.$$)('[data-hw-toggle-active]').forEach(btn=>btn.onclick=()=>{
