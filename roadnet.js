@@ -1683,7 +1683,23 @@ export function normalizeImportRow(record, context = {}) {
 export function normalizeImportBatch(parsed, context = {}) {
  const seen = new Map();
  return ((parsed && parsed.records) || []).map(rec => {
-  const r = normalizeImportRow(rec, context);
+  const r = normalizeImportRow(rec, context.rowCsvAggregate?{...context,defaultSide:'both'}:context);
+  if(context.rowCsvAggregate){
+   const f=rec.fields??{};
+   if([f.side,f.direction].some(v=>_hwiNullDash(v)&&_hwiNormalizeSide(v,null).value!=='both'))r.errors.push('row_csv_split_side');
+   if(_hwiNullDash(f.legal_reference))r.errors.push('row_csv_legacy_legal');
+   if(r.normalized){
+    const n=r.normalized,left=n.row_width_left_m,right=n.row_width_right_m;
+    const km=_hwiNullDash(f.distance_km);
+    const metres=_hwiNullDash(Object.entries(rec.raw??{}).find(([key])=>_hwiNorm(key).toLowerCase()==='length_m')?.[1]);
+    if((km!=null&&Math.abs(Number(km)*1000-n.length_m)>1e-6)||
+       (metres!=null&&(!/^[0-9]+$/.test(metres)||Number(metres)!==n.length_m)))r.errors.push('row_csv_distance_conflict');
+    if(left!=null&&right!=null&&n.row_width_m!=null&&Math.abs(left+right-n.row_width_m)>1e-6)r.errors.push('row_csv_total_conflict');
+    r.normalized={section_id:n.section_id,route_code:n.route_code,section_code:n.section_code,km_start_m:n.km_start_m,
+     km_end_m:n.km_end_m,length_m:n.length_m,row_width_left_m:left,row_width_right_m:right};
+   }
+   if(r.errors.length)r.normalized=null;
+  }
   const raw = rec && rec.raw && typeof rec.raw === 'object' ? { ...rec.raw } : {};
   if (r.normalized) {
    const n = r.normalized;
@@ -2490,7 +2506,18 @@ export function buildVisibleHighwaySegmentsCsv(rows, kind) {
   return buildSegmentsCsv(rows, [...common.filter(key=>key!=='side'), 'survey_year', 'lane', 'surface_type', 'width_m']);
  }
  if (kind === 'row') {
-  return buildSegmentsCsv(rows, [...common, 'row_width_left_m', 'row_width_right_m', 'legal_reference', 'row_width_m']);
+  const columns=['route_code','section_code','km_start','km_end','distance_km','row_width_m','row_width_left_m','row_width_right_m'];
+  const lines=[columns.join(',')];
+  for(const row of rows||[]){
+   if(row?.side&&_hwiNormalizeSide(row.side,null).value!=='both')throw Error('พบข้อมูลเขตทางเดิมแยกฝั่ง กรุณาตรวจทะเบียนก่อนส่งออก CSV แบบรวม');
+   const rec=_hwiRowToExportRecord(row);
+   const a=_hwiParseKm(rec.km_start_m),b=_hwiParseKm(rec.km_end_m);
+   rec.distance_km=a!=null&&b!=null&&b>a?((b-a)/1000).toFixed(3):null;
+   if(rec.row_width_left_m!=null&&rec.row_width_left_m!==''&&rec.row_width_right_m!=null&&rec.row_width_right_m!=='')
+    rec.row_width_m=+(Number(rec.row_width_left_m)+Number(rec.row_width_right_m)).toFixed(2);
+   lines.push(columns.map(key=>_hwiCsvCell(rec[key])).join(','));
+  }
+  return '\uFEFF'+lines.join('\r\n')+'\r\n';
  }
  throw new TypeError('Unsupported highway ledger export');
 }
@@ -3525,7 +3552,7 @@ export function selectRowViewModel({
    const minRowWidthM = widthCandidates.length ? Math.min(...widthCandidates) : rowWidthM;
    const totalRowWidthM = (rowWidthLeftM !== null && rowWidthRightM !== null)
     ? +(rowWidthLeftM + rowWidthRightM).toFixed(2)
-    : (rowWidthM ?? maxRowWidthM);
+    : rowWidthM;
    const legalReference = rules.normalizeHighwayCodeInput(seg.legalReference ?? seg.legal_reference);
    const colorTokenVar = side === 'left' ? '--hw-row-left-fg' : side === 'right' ? '--hw-row-right-fg' : '--hw-row-both-fg';
    return {
@@ -3553,7 +3580,6 @@ export function selectRowViewModel({
 
  const f = filters && typeof filters === 'object' ? filters : {};
  const fSectionId = rules.normalizeHighwayCodeInput(f.sectionId);
- const fSide = rules.normalizeHighwayCodeInput(f.side).toLowerCase();
  const wMinRaw = String(f.widthMin ?? '').trim();
  const wMaxRaw = String(f.widthMax ?? '').trim();
  const wMin = wMinRaw !== '' && Number.isFinite(Number(wMinRaw)) ? Number(wMinRaw) : null;
@@ -3565,7 +3591,6 @@ export function selectRowViewModel({
  const filteredSegments = normalizedSegments
   .filter(s => {
    if (fSectionId && f.sectionId !== 'all' && s.sectionId !== fSectionId) return false;
-   if (fSide && fSide !== 'all' && s.side !== fSide) return false;
    if (wMin !== null) {
     if (s.maxRowWidthM === null || s.maxRowWidthM < wMin) return false;
    }
@@ -3576,7 +3601,7 @@ export function selectRowViewModel({
     if (codeToken && (rules.highwayCodeMatches(s.routeCode, codeToken) || rules.highwayCodeMatches(s.sectionCode, codeToken))) {
      return true;
     }
-    const hay = [s.routeCode, s.sectionCode, s.sectionName, s.sideLabel, s.legalReference]
+    const hay = [s.routeCode, s.sectionCode, s.sectionName]
      .join(' ')
      .toLocaleLowerCase('th');
     if (!hay.includes(queryLower)) return false;

@@ -170,6 +170,10 @@ function hwIssueLabel(code) {
   lanes_total_invalid: 'จำนวนช่องจราจรรวมต้องเป็นตัวเลข >= 0',
   lanes_left_invalid: 'จำนวนช่องจราจรซ้ายต้องเป็นตัวเลข >= 0',
   lanes_right_invalid: 'จำนวนช่องจราจรขวาต้องเป็นตัวเลข >= 0',
+  row_csv_split_side: 'พบไฟล์เขตทางแยกฝั่ง กรุณารวมความกว้างซ้ายและขวาเป็นแถวเดียวก่อนนำเข้า',
+  row_csv_legacy_legal: 'ไฟล์มีเอกสารอ้างอิงเดิม กรุณาเก็บไฟล์ต้นฉบับและนำคอลัมน์นี้ออกก่อนนำเข้า',
+  row_csv_distance_conflict: 'ระยะทางไม่ตรงกับช่วง กม. กรุณาตรวจข้อมูลในไฟล์',
+  row_csv_total_conflict: 'ความกว้างรวมไม่ตรงกับผลรวมซ้ายและขวา',
   row_width_invalid: 'ความกว้างเขตทางต้องเป็นตัวเลข >= 0',
   row_width_left_invalid: 'ความกว้างเขตทางซ้ายต้องเป็นตัวเลข >= 0',
   row_width_right_invalid: 'ความกว้างเขตทางขวาต้องเป็นตัวเลข >= 0',
@@ -987,21 +991,13 @@ export const createHighwayPage = getBindings => ctx => {
   const filterBar = `
    <section class="card hw-filter-bar" aria-label="ตัวกรองเขตทาง">
     <div class="hw-filter-grid hw-filter-grid-row">
-     <label class="field hw-filter-search">ค้นหาเขตทาง / เอกสารสิทธิ์
-      <input type="search" id="hw-row-query" class="search" placeholder="เช่น 0043, พ.ร.ฎ., ประกาศ" value="${hwEsc(rf.query || '')}">
+     <label class="field hw-filter-search">ค้นหาเขตทาง
+      <input type="search" id="hw-row-query" class="search" placeholder="เช่น 0043, 0302" value="${hwEsc(rf.query || '')}">
      </label>
      <label class="field">ตอนควบคุม
       <select id="hw-row-section">
        <option value="">ทุกตอนควบคุม</option>
        ${(rowVm.sectionOptions || []).map(o => `<option value="${hwEsc(o.id)}" ${String(rf.sectionId || '') === String(o.id) ? 'selected' : ''}>${hwEsc(o.label)}</option>`).join('')}
-      </select>
-     </label>
-     <label class="field">ฝั่งเขตทาง
-      <select id="hw-row-side">
-       <option value="">ทุกฝั่ง</option>
-       <option value="both" ${rf.side === 'both' ? 'selected' : ''}>ทั้งสองฝั่ง (both)</option>
-       <option value="left" ${rf.side === 'left' ? 'selected' : ''}>ซ้ายทาง (left)</option>
-       <option value="right" ${rf.side === 'right' ? 'selected' : ''}>ขวาทาง (right)</option>
       </select>
      </label>
      <label class="field">ความกว้างขั้นต่ำ (ม.)
@@ -1043,11 +1039,8 @@ export const createHighwayPage = getBindings => ctx => {
       <thead>
        <tr>
         <th>สายทาง / ตอน</th>
-        <th>ฝั่งทาง</th>
-        <th class="num">ซ้าย / ขวา (ม.)</th>
+        <th class="num">ความกว้างเขตทางทั้งหมด</th>
         <th>ช่วง กม. (ระยะทาง)</th>
-        <th>เอกสารอ้างอิงกฎหมาย</th>
-        <th>แนวเส้น</th>
         <th>จัดการ</th>
        </tr>
       </thead>
@@ -1056,11 +1049,8 @@ export const createHighwayPage = getBindings => ctx => {
         const isSel = selRow?.id === seg.id;
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-row="${hwEsc(seg.id)}" tabindex="0" aria-selected="${isSel}">
          <td><strong class="hw-route-code">ทล. ${hwEsc(seg.routeCode)}</strong> <span class="hw-section-code">${hwEsc(seg.sectionCode)}</span><div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
-         <td><span class="hw-row-side-pill is-${hwEsc(seg.side)}">${hwEsc(seg.sideLabel)}</span></td>
-         <td class="num tabular-nums"><strong class="hw-km-range">${seg.rowWidthLeftM ?? '–'} / ${seg.rowWidthRightM ?? '–'}</strong><div class="sub">${seg.totalRowWidthM != null ? `รวม ~${hwEsc(seg.totalRowWidthM)} ม.` : '–'}</div></td>
+         <td class="num tabular-nums"><strong class="hw-km-range">${seg.totalRowWidthM!=null ? hwEsc(seg.totalRowWidthM)+' ม.' : '–'}</strong><div class="sub">ซ้าย ${hwEsc(seg.rowWidthLeftM ?? '–')} / ขวา ${hwEsc(seg.rowWidthRightM ?? '–')} ม.</div></td>
          <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม.</div></td>
-         <td>${hwEsc(seg.legalReference || '–')}${seg.sourceStatus ? `<div class="sub">สถานะ: ${hwEsc(seg.sourceStatus)}</div>` : ''}</td>
-         <td class="hw-row-line-cell">${seg.geometrySource === 'registry-estimate' ? '' : `<span class="pill ${seg.hasGeometry ? '' : 'warn'}">${seg.geometrySource === 'registry' ? 'แนวทะเบียนทางหลวง' : seg.hasGeometry ? `GeoJSON v${seg.geometryRevision}` : 'ไม่มีแนวเส้น'}</span>`}</td>
          <td class="management-column">
           <div class="row-actions hw-pav-actions">
            ${renderIconAction('map','data-hw-map-row',seg.id)}
@@ -1070,7 +1060,7 @@ export const createHighwayPage = getBindings => ctx => {
           </div>
          </td>
         </tr>`;
-       }).join('') || '<tr><td colspan="7" class="empty">ไม่พบข้อมูลเขตทางตามเงื่อนไข — ลองปรับตัวกรองฝั่ง/ความกว้างหรือนำเข้าไฟล์ CSV</td></tr>'}
+       }).join('') || '<tr><td colspan="4" class="empty">ไม่พบข้อมูลเขตทางตามเงื่อนไข — ลองปรับตัวกรองความกว้างหรือนำเข้าไฟล์ CSV</td></tr>'}
       </tbody>
      </table>
     </div>
@@ -1213,13 +1203,13 @@ export const createHighwayPage = getBindings => ctx => {
         ${yearChoices.map(y => `<option value="${hwEsc(y)}" ${Number(imp.surveyYear ?? 2569) === Number(y) ? 'selected' : ''}>พ.ศ. ${hwEsc(y)}</option>`).join('')}
        </select>
       </label>
-      <label class="field">ฝั่งทางเริ่มต้น (เมื่อไฟล์ไม่ระบุ)
+      ${kind!=='row_csv'?`<label class="field">ฝั่งทางเริ่มต้น (เมื่อไฟล์ไม่ระบุ)
        <select id="hw-imp-default-side">
         <option value="both" ${(imp.defaultSide || 'both') === 'both' ? 'selected' : ''}>ทั้งสองฝั่ง (both)</option>
         <option value="left" ${imp.defaultSide === 'left' ? 'selected' : ''}>ซ้ายทาง (left)</option>
         <option value="right" ${imp.defaultSide === 'right' ? 'selected' : ''}>ขวาทาง (right)</option>
        </select>
-      </label>
+      </label>`:''}
       <label class="field">เวอร์ชันชุดข้อมูลอ้างอิง (ไม่บังคับ)
        <input type="text" id="hw-imp-dataset-ver" ${rowCsvReading ? 'disabled' : ''} placeholder="เช่น 2569-Q1" value="${hwEsc(imp.sourceDatasetVersion || '')}">
       </label>
@@ -1479,7 +1469,7 @@ export const createHighwayPage = getBindings => ctx => {
          const kmStr = n ? `${fmtKm(n.km_start_m)} – ${fmtKm(n.km_end_m)}` : `${r.raw?.km_start ?? r.raw?.['เริ่ม'] ?? r.raw?.['กม. เริ่มต้น'] ?? '–'} – ${r.raw?.km_end ?? r.raw?.['สิ้นสุด'] ?? r.raw?.['กม. สิ้นสุด'] ?? '–'}`;
          const detailText = n
           ? (kind === 'row_csv'
-             ? `ฝั่ง ${hwSideLabel(n.side)}, ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม. (รวม ${n.row_width_m ?? '–'} ม.)`
+             ? `ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม. (รวม ${n.row_width_left_m!=null&&n.row_width_right_m!=null ? +(Number(n.row_width_left_m)+Number(n.row_width_right_m)).toFixed(2) : '–'} ม.)`
              : `ปี ${n.survey_year ?? '–'}, ${n.surface_type || '–'}, กว้างรวม ${n.width_m != null ? `${n.width_m} ม.` : '–'}`)
           : '–';
          const extraColHtml = n

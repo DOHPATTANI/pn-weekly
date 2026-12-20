@@ -6,7 +6,7 @@ const route={id:'fixture-route',route_code:'0042',official_name:'Synthetic road'
 const section={id:'fixture-section',route_id:route.id,section_code:'0201',section_name:'Synthetic section',km_start_m:10000,km_end_m:30000,is_active:true};
 test.use({serviceWorkers:'block'});
 const otherSection={...section,id:'fixture-section-2',section_code:'0202',section_name:'ตอนทดสอบสำรอง'};
-const explicit='route_code,section_code,km_start,km_end,survey_year,side,row_width_left_m,row_width_right_m\n0042,0201,10+100,10+250,2568,left,5,6\n';
+const explicit='route_code,section_code,km_start,km_end,survey_year,side,row_width_left_m,row_width_right_m,legal_reference\n0042,0201,10+100,10+250,2568,both,5,6,\n';
 const fallback='km_start,km_end,row_width_left_m,row_width_right_m\n10+300,10+450,5,6\n';
 type RowCsvWindow=Window&{releaseRowCsv?:()=>Promise<void>;qaFinishRowRead?:Record<string,(ok:boolean)=>Promise<void>>;qaRejectRowDigest?:()=>void};
 const deferred=()=>{let resolve!:()=>void;const promise=new Promise<void>(f=>{resolve=f;});return {promise,resolve};};
@@ -23,7 +23,7 @@ async function mock(page:Page,withHistory=false){
   if(rpc==='pn2_load_branding')return req.fulfill({json:{}});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[route],sections:[section,otherSection],audit:[]}});
   if(rpc==='pn2_highway_pavement_distance_v1')return req.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
-  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{kind:req.request().postDataJSON().requested_kind,section_id:null,segments:[]}});
+  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{kind:req.request().postDataJSON().requested_kind,section_id:null,row_ledger_columns_v2:true,segments:[]}});
   if(rpc==='pn2_highway_list_import_batch'){
    const id=req.request().postDataJSON().requested_batch_id;
    if(withHistory&&id){
@@ -107,7 +107,7 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  const {stages,commits,stageGate,commitGate,unexpected}=await mock(page);
  const {dialog,open,upload}=await studio(page);
  await page.evaluate(()=>document.addEventListener('change',event=>{
-  if((event.target as Element).matches('#hw-imp-default-section,#hw-imp-year,#hw-imp-default-side')){
+  if((event.target as Element).matches('#hw-imp-default-section,#hw-imp-year')){
    const html=document.documentElement;html.dataset.qaRowChanges=String(Number(html.dataset.qaRowChanges||0)+1);
   }
  },true));
@@ -120,15 +120,15 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  };
  const stage=dialog.locator('[data-hw-action=stage-import]'),commit=dialog.locator('[data-hw-action=commit-import]');
  const preview=dialog.locator('[data-table-owner=highways-import-preview]');
- const sectionNative=dialog.locator('#hw-imp-default-section'),yearNative=dialog.locator('#hw-imp-year'),sideNative=dialog.locator('#hw-imp-default-side');
+ const sectionNative=dialog.locator('#hw-imp-default-section'),yearNative=dialog.locator('#hw-imp-year');
  await expect(dialog.locator('#hw-imp-kind')).toBeVisible();
- await expect(dialog.locator('.pn-smart-choice')).toHaveCount(3);
- await expect(sectionNative).toHaveValue('');await expect(yearNative).toHaveValue('2569');await expect(sideNative).toHaveValue('both');
- await choose('section',/0042.*0202/);await choose('year',/2567/);await choose('side',/ขวาทาง/);
- await expect(sectionNative).toHaveValue(otherSection.id);await expect(yearNative).toHaveValue('2567');await expect(sideNative).toHaveValue('right');
+ await expect(dialog.locator('.pn-smart-choice')).toHaveCount(2);
+ await expect(sectionNative).toHaveValue('');await expect(yearNative).toHaveValue('2569');await expect(dialog.locator('#hw-imp-default-side')).toHaveCount(0);
+ await choose('section',/0042.*0202/);await choose('year',/2567/);
+ await expect(sectionNative).toHaveValue(otherSection.id);await expect(yearNative).toHaveValue('2567');
  await upload('explicit-fixture.csv',explicit);
  await expect(preview).toContainText('0201');await expect(preview).toContainText(/10\+100.*10\+250/);
- await expect(preview).toContainText(/ฝั่ง ซ้าย/);
+ await expect(preview).toContainText(/ซ้าย 5.*ขวา 6/);
  await stage.evaluate(btn=>btn.setAttribute('data-qa-same-preview','true'));
  await act(trigger('section'));
  const search=popup('section').getByRole('combobox');
@@ -139,14 +139,14 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  await search.press('Escape');
  await expect(trigger('section')).toBeFocused();await expect(dialog).toBeVisible();
  await expect(stage).toHaveAttribute('data-qa-same-preview','true');
- await expect(changes).toHaveAttribute('data-qa-row-changes','3');
+ await expect(changes).toHaveAttribute('data-qa-row-changes','2');
  await choose('year',/2567/);
- await expect(changes).toHaveAttribute('data-qa-row-changes','3');
+ await expect(changes).toHaveAttribute('data-qa-row-changes','2');
  await expect(stage).toHaveAttribute('data-qa-same-preview','true');
  await choose('year',/2566/);
  await expect(stage).not.toHaveAttribute('data-qa-same-preview','true');
  await choose('year',/2567/);
- await expect(changes).toHaveAttribute('data-qa-row-changes','5');
+ await expect(changes).toHaveAttribute('data-qa-row-changes','4');
  expect([stages,commits]).toEqual([[],[]]);
  await dialog.locator('[data-hw-close-import-dialog]').click();await open();
  await expect(sectionNative).toHaveValue(otherSection.id);
@@ -157,15 +157,15 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  expect([stages,commits]).toEqual([[],[]]);
  await act(stage);
  await expect.poll(()=>stages.length).toBe(1);
- for(const key of ['section','year','side'])await expect(trigger(key)).toBeDisabled();
+ for(const key of ['section','year'])await expect(trigger(key)).toBeDisabled();
  await expect(commit).toBeDisabled();
- expect(stages[0]).toMatchObject({kind:'row_csv',default_section_id:otherSection.id,survey_year:2567,rows:[{normalized:{section_id:otherSection.id,side:'right',km_start_m:10300,km_end_m:10450}}]});
+ expect(stages[0]).toMatchObject({kind:'row_csv',default_section_id:otherSection.id,survey_year:2567,rows:[{normalized:{section_id:otherSection.id,km_start_m:10300,km_end_m:10450}}]});
  stageGate.resolve();
  await expect(commit).toBeEnabled();
  expect(commits).toEqual([]);
  await act(commit);
  await expect.poll(()=>commits.length).toBe(1);
- for(const key of ['section','year','side'])await expect(trigger(key)).toBeDisabled();
+ for(const key of ['section','year'])await expect(trigger(key)).toBeDisabled();
  expect(commits).toEqual([{requested_batch_id:'synthetic-batch'}]);
  commitGate.resolve();
  await expect(trigger('section')).toBeEnabled();
@@ -212,6 +212,10 @@ test('ROW CSV blocks old Stage and Commit during replacement and explicitly stag
  await act(stage);await expect(commit).toBeEnabled();
  expect(stages).toHaveLength(1);
  expect(stages[0]).toMatchObject({file_name:'first-A.csv'});
+ const wire=(stages[0] as {rows:{normalized:Record<string,unknown>,raw?:unknown}[]}).rows[0];
+ expect(wire).not.toHaveProperty('raw');
+ expect(wire.normalized).not.toHaveProperty('side');
+ expect(wire.normalized).not.toHaveProperty('legal_reference');
  await upload('pending-B-old.csv',explicit.replace('10+100','10+500').replace('10+250','10+650'));
  await expect(pending).toBeVisible();await expect(commit).toBeDisabled();
  const historyActions=['open','commit','discard'].map(action=>dialog.locator('[data-hw-'+action+'-batch=qa-history]'));

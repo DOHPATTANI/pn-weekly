@@ -43,7 +43,7 @@ test('ROW snapshot locks attributes to canonical staging, preserves geometry, an
   const replay=await save(fresh.batch.id);
   assert.equal(replay.already_committed,true);
   assert.equal(await rowCount(),2);
-  const change=await stage([insert(1000,10000,{row_width_left_m:6,row_width_right_m:null,legal_reference:null,geometry:{type:'LineString',coordinates:[[0,0],[1,1]]}})]);
+  const change=await stage([{normalized:{section_id:'qa-section',km_start_m:1000,km_end_m:10000,row_width_left_m:6,row_width_right_m:null}}]);
   assert.equal((await save(change.batch.id)).committed,1);
   const original=await one("select to_jsonb(r) from doh_highway_row_segments r where id='qa-original'");
   assert.equal(original.row_width_left_m,6);
