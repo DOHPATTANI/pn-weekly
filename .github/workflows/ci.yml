@@ -66,7 +66,7 @@ jobs:
         if: steps.ci-scope.outputs.lane == 'ui-css'
         run: npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts tests/visual/highway-reference-pin.spec.ts
       - name: Verify Overview completion and comparison on desktop and mobile
-        run: npx --no-install playwright test tests/visual/dashboard-completion-parity.spec.ts --project desktop-reference --project mobile-390
+        run: npx --no-install playwright test tests/visual/dashboard-completion-parity.spec.ts tests/visual/dashboard-budget-smart-choice.spec.ts --project desktop-reference --project mobile-390
       - name: Verify shared form contrast in both themes on desktop and mobile
         run: npx --no-install playwright test tests/visual/form-themes.spec.ts --project desktop-reference --project mobile-390
       - name: Verify light mobile sidebar contrast in all three palettes
