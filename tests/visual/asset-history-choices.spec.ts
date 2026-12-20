@@ -12,6 +12,7 @@ const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:
 type Read={requested_route:string|null;requested_control:string|null;requested_year:number|null;requested_funding:string|null};
 test.use({serviceWorkers:'block'});
 async function fixture(page:Page, hold?:(read:Read)=>Promise<void>|undefined, rejectLayout?:()=>Promise<void>){
+ await page.addInitScript(()=>localStorage.setItem('pn-weekly-filters',JSON.stringify({year:2569,funding:'DOH'})));
  const reads:Read[]=[],network:string[]=[],unexpected:string[]=[],downloads:string[]=[];
  page.on('download',item=>downloads.push(item.suggestedFilename()));
  await page.context().route('**/*',async r=>{
@@ -47,7 +48,7 @@ test('Asset History choices keep latest group/year, scoped section, and local si
  let release!:()=>void;
  const slow=new Promise<void>(resolve=>{release=resolve;});
  try{
-  const {reads,network,unexpected,downloads}=await fixture(page,r=>r.requested_year===2568&&r.requested_funding===null?slow:undefined);
+  const {reads,network,unexpected,downloads}=await fixture(page,r=>r.requested_year===2568&&r.requested_funding==='DOH'?slow:undefined);
   const trigger=(key:string)=>page.locator('#history-choice-'+key+'-trigger');
   const native=(key:string)=>page.locator('select[name='+key+']');
   const popup=(key:string)=>page.locator('#history-choice-'+key+'-popup');
@@ -59,6 +60,9 @@ test('Asset History choices keep latest group/year, scoped section, and local si
   for(const key of ['historyFunding','historyYear','historyAsset','historySide']){
    await expect(trigger(key)).toBeVisible();await expect(native(key)).toBeHidden();
   }
+  expect(reads[0]).toMatchObject({requested_year:2569,requested_funding:'DOH'});
+  await expect(trigger('historyFunding')).toContainText('ตามแถบหัว');
+  await expect(trigger('historyYear')).toContainText('ตามแถบหัว');
   const initial=network.length;
   const current=await native('historyAsset').inputValue();
   await press(trigger('historyAsset'));
@@ -78,9 +82,9 @@ test('Asset History choices keep latest group/year, scoped section, and local si
   await expect.poll(()=>reads.length).toBe(before+1);
   await pick('historyFunding',/งบจังหวัด/);
   await expect(page.locator('.asset-history-table')).toContainText('QA-PROVINCE-2568-LT');
-  expect(reads.slice(before)).toMatchObject([{requested_year:2568,requested_funding:null},{requested_year:2568,requested_funding:'PROVINCE'}]);
+  expect(reads.slice(before)).toMatchObject([{requested_year:2568,requested_funding:'DOH'},{requested_year:2568,requested_funding:'PROVINCE'}]);
   await expect(trigger('historyFunding')).toBeFocused();
-  const oldResponse=page.waitForResponse(r=>r.url().includes('/pn2_load_asset_history')&&r.request().postDataJSON()?.requested_year===2568&&r.request().postDataJSON()?.requested_funding===null);
+  const oldResponse=page.waitForResponse(r=>r.url().includes('/pn2_load_asset_history')&&r.request().postDataJSON()?.requested_year===2568&&r.request().postDataJSON()?.requested_funding==='DOH');
   release();await (await oldResponse).finished();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await expect(native('historyFunding')).toHaveValue('PROVINCE');await expect(native('historyYear')).toHaveValue('2568');
   await expect(page.locator('.asset-history-table')).toContainText('QA-PROVINCE-2568-LT');
@@ -103,6 +107,20 @@ test('Asset History choices keep latest group/year, scoped section, and local si
   await pick('historyYear',/ทุกปีงบประมาณ|ทั้งหมด/);
   await expect(page.locator('.asset-history-table')).toContainText('QA-DOH-2569-LT');
   expect(reads.slice(resetStart)).toMatchObject([{requested_year:2568,requested_funding:null},{requested_year:null,requested_funding:null}]);
+  const go=(view:string)=>page.locator('#nav [data-view='+view+']').evaluate(node=>(node as HTMLButtonElement).click());
+  await go('dashboard');
+  await expect(page.locator('#institutional-scope #year')).toHaveValue('2569');
+  await expect(page.locator('#institutional-scope #funding-select')).toHaveValue('DOH');
+  await page.locator('#institutional-scope #year').selectOption('2568');
+  await go('assetHistory');
+  const disclosure=page.getByRole('button',{name:'ตัวกรอง',exact:true});
+  if(await disclosure.count()&&(await disclosure.getAttribute('aria-expanded'))!=='true')await disclosure.click();
+  await expect(native('historyYear')).toHaveValue('all');
+  await expect(native('historyFunding')).toHaveValue('all');
+  const inheritStart=reads.length;
+  await pick('historyYear',/ตามแถบหัว.*2568/);
+  await expect(page.locator('.asset-history-table')).toContainText('QA-DOH-2568-LT');
+  expect(reads.slice(inheritStart)).toMatchObject([{requested_year:2568,requested_funding:null}]);
   expect(unexpected).toEqual([]);expect(downloads).toEqual([]);
  }finally{release();}
 });

@@ -98,7 +98,7 @@ const revalidateWeeklyScreen=(scope,marker)=>request('pn2_load_screen',{requeste
  */
 const loadPaidCarryProofCloud=({funding,year,reportId})=>request('pn2_load_screen',{requested_funding:funding,requested_year:year,requested_report:reportId},'pn-weekly/paid-saved-v2');
 const patchCloud=(changes,revision,action,{ownsFeedback=false}={})=>requestOnce('pn2_patch_workspace',{changes,expected_revision:revision,action},undefined,ownsFeedback);
-const loadP301ExportCloud=funding=>request('pn2_load_p301_export',{requested_funding:funding});
+const loadP301ExportCloud=(funding,{quiet=false}={})=>request('pn2_load_p301_export',{requested_funding:funding},undefined,quiet);
 const loadWeeklyProjectionCloud=({funding,year,reportId})=>request('pn2_load_weekly_scope_v2',{requested_funding:funding,requested_year:year,requested_report:reportId});
 // Explicit physical deletion only. Never substitute a generic workspace patch.
 const deleteRegistryHardCloud=(ids,revision,bulk=false)=>bulk
