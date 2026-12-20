@@ -104,6 +104,7 @@
     "src/ledger-review.js",
     "src/pavement-roadnet-dialog.js"
   ],
+  "row-single-canary.js": ["src/row-single-canary.js"],
   "row-area-preview.js": [
     "src/row-area-preview.js"
   ],

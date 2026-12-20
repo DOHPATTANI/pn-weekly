@@ -991,6 +991,68 @@ function rowAreaReference(){
  return {sectionId:section.id,mode:'provisional-registry',direction:'ascending',revision,line:geometry.coordinates,
    anchors:[{km:start,index:0},{km:end,index:geometry.coordinates.length-1}]};
 }
+// Exact invented synthetic section used only by the isolated normal-route desktop canary.
+const ROW_SINGLE_CANARY_SECTION='HWY-S-FFFFFFFFFFE1';
+const ROW_SINGLE_CANARY_MARKER='pn-row-single-camera-desktop-canary-v1';
+// Intentionally no deployed handler. Only an isolated desktop test can supply fictional responses.
+async function isolatedRowCanary(action,id,expected,payload){
+ const url=new URL('./__pn-row-canary-v1.synthetic',import.meta.url);
+ if(url.origin!==location.origin)throw Error('ไม่พบแหล่งข้อมูลทดสอบ');
+ const response=await fetch(url,{method:'POST',credentials:'omit',mode:'same-origin',redirect:'error',
+  cache:'no-store',signal:AbortSignal.timeout(3500),headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({action,sectionId:ROW_SINGLE_CANARY_SECTION,id,expected,payload})});
+ if(!response.ok||!/^application\/json(?:;|$)/i.test(response.headers.get('Content-Type')??''))
+  throw Error('ไม่พบแหล่งข้อมูลทดสอบ');
+ return response.json();
+}
+function rowSingleCanaryAxis(){
+ if(highwayState.tab!=='row'||highwayState.isSyntheticFallback||highwayState.deferredRowStatus!=='ready'||
+    !window.matchMedia('(min-width:1024px) and (pointer:fine)').matches)return null;
+ const section=highwayState.registryData?.sections?.find(s=>s.id===ROW_SINGLE_CANARY_SECTION);
+ const value=(camel,snake)=>section?.[camel]??section?.[snake];
+ const route=highwayState.registryData?.routes?.find(r=>r.id===value('routeId','route_id'));
+ const geometry=value('referenceGeom','reference_geom');
+ const line=geometry?.coordinates;
+ if(!section||(section.isActive??section.is_active)===false||value('sectionCode','section_code')!=='9901'||(route?.routeCode??route?.route_code)!=='9998'||
+    value('sourceSystem','source_system')!=='doh_roadnet'||value('kmDirectionStatus','km_direction_status')!=='ascending'||
+    Number(value('geometryRevision','geometry_revision'))!==1||Number(value('kmStartM','km_start_m'))!==69759||
+    Number(value('kmEndM','km_end_m'))!==90000||geometry?.type!=='LineString'||!Array.isArray(line)||line.length!==1508||
+    !line.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90))return null;
+ return {sectionId:section.id,mode:'provisional-registry',direction:'ascending',registryDirection:'ascending',
+  sourceSystem:'doh_roadnet',revision:1,legacy:false,line,anchors:[{km:69759,index:0},{km:90000,index:line.length-1}]};
+}
+async function tryOpenRowSingleCanary(trigger,id){
+ const axis=rowSingleCanaryAxis(),connection=host.cloud?.config?.();
+ if(!axis||!rowAreaRecords(ROW_SINGLE_CANARY_SECTION).some(row=>row.id===id)||!connection||!host.cloudMode||!host.online)return false;
+ const unchanged=()=>trigger.isConnected&&host.view==='highways'&&host.online&&host.cloud?.config?.()===connection&&
+  rowSingleCanaryAxis()?.line===axis.line&&rowAreaRecords(ROW_SINGLE_CANARY_SECTION).some(row=>row.id===id);
+ const read=async key=>{
+  if(!unchanged()||key!==id)throw Error('รายการทดสอบเปลี่ยน');
+  const result=await isolatedRowCanary('read',key);
+  const b=result?.expected?.basis;
+  if(!unchanged()||result?.isolatedDesktopCanary!==ROW_SINGLE_CANARY_MARKER||result.supportsRowMapEditorV1!==true||
+     result.status!=='ready'||result.row?.id!==id||b?.sectionId!==ROW_SINGLE_CANARY_SECTION||
+     b.routeCode!=='9998'||b.sectionCode!=='9901'||b.sourceSystem!=='doh_roadnet'||b.sourceGeometryRevision!==1||b.kmDirectionStatus!=='ascending'||
+     b.kmStartM!==69759||b.kmEndM!==90000||JSON.stringify(result.reference?.coordinates)!==JSON.stringify(axis.line))
+   throw Error('ไม่พบผลยืนยันสำหรับรายการทดสอบ');
+  return result;
+ };
+ const first=await read(id);
+ const {openRowProvisionalPreview}=await import('./row-single-canary.js');
+ if(!unchanged())return true;
+ let initial=first;
+ const cfg=hwRowViewModel().config;
+ if(cfg.features?.longdoMap===false)return true;
+ openRowProvisionalPreview({id,opener:trigger,desktopNative:true,mapApiKey:cfg.longdoApiKey,
+  getRows:()=>unchanged()?rowAreaRecords(ROW_SINGLE_CANARY_SECTION):[],
+  getAxis:key=>unchanged()&&key===ROW_SINGLE_CANARY_SECTION?axis:null,
+  readRecord:key=>{if(initial&&key===id&&unchanged()){const exact=initial;initial=null;return Promise.resolve(exact);}return read(key);},
+  saveRecord:(key,expected,payload)=>{
+   if(key!==id||!unchanged()||JSON.stringify(expected?.basis)!==JSON.stringify(first.expected.basis))throw Error('เงื่อนไขทดสอบเปลี่ยน');
+   return isolatedRowCanary('save',key,expected,payload);
+  }});
+ return true;
+}
 function rowAreaRecords(sectionId){
  const value=(r,camel,snake)=>r[camel]??r[snake]??null;
  const optionalNumber=v=>v==null||v===''?null:Number(v);
@@ -1012,7 +1074,7 @@ function highways(){
    : '<div class="notice" role="status">กำลังโหลดทะเบียนทางหลวง…</div>';
  }
  ensureHighwayRegistrySeed();
- return host.PN_PAGES.highways({...(0, host.getPageContext)(),rowAreaPreviewSectionId:rowAreaReference()?.sectionId});
+ return host.PN_PAGES.highways({...(0, host.getPageContext)(),rowAreaPreviewSectionId:(rowSingleCanaryAxis()??rowAreaReference())?.sectionId});
 }
 function hwViewModel(){
  ensureHighwayRegistrySeed();
@@ -1961,7 +2023,13 @@ function bindHighways(){
  ensureHighwayRegistrySeed();
  for(const trigger of (0,host.$$)('[data-row-area-preview]'))trigger.onclick=async event=>{
   event.stopPropagation();
-  const source=rowAreaReference(),id=trigger.dataset.rowAreaPreview;
+  const id=trigger.dataset.rowAreaPreview;
+  if(rowSingleCanaryAxis()&&rowAreaRecords(ROW_SINGLE_CANARY_SECTION).some(row=>row.id===id)){
+   try{await tryOpenRowSingleCanary(trigger,id);}
+   catch{if(trigger.isConnected)(0,host.toast)('ยังเปิดรายการทดสอบไม่ได้',true);}
+   return;
+  }
+  const source=rowAreaReference();
   if(!source||!rowAreaRecords(source.sectionId).some(r=>r.id===id))return;
   try{
    const {openRowProvisionalPreview}=await import('./row-area-preview.js');

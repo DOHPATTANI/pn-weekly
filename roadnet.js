@@ -4605,6 +4605,91 @@ export function mountHighwayMap(container, options = {}) {
  return handle;
 }
 
+// ROW uses the same street map, but its pins are draft coordinates, never registry edits.
+export function mountHighwayRowDraftMap(container,{apiKey,line,getEndpoints,getFocusPath,getDraftPath,getDraftVertex,onMove,onState}){
+ const handle={container,map:null,ready:false,destroyed:false,overlays:[]};
+ const toLocation=([lon,lat])=>({lon,lat});
+ let markers=[],draftOverlay=null,vertex=null,sdk,dropEvent,readyTimer,paintFrame=0,painted=false,tiles=false;
+ const detach=[];
+ const canvasShown=()=>{
+  const frame=container.getBoundingClientRect();
+  return frame.width>=32&&frame.height>=32&&[...container.querySelectorAll('canvas')].some(canvas=>{
+   const box=canvas.getBoundingClientRect(),css=getComputedStyle(canvas);
+   return canvas.width>0&&canvas.height>0&&box.width>=frame.width*.9&&box.height>=frame.height*.9&&css.visibility==='visible'&&Number(css.opacity)>0;
+  });
+ };
+ const certifySpatial=()=>!handle.destroyed&&handle.ready&&painted&&canvasShown();
+ const invalidate=()=>{
+  cancelAnimationFrame(paintFrame);paintFrame=0;tiles=painted=false;
+  if(handle.ready)state('awaiting-paint');
+ };
+ const state=value=>{if(!handle.destroyed)onState(value);};
+ const focus=full=>{try{return zoomToHighwaySection(handle,{geometry:{type:'LineString',coordinates:full?line:getFocusPath()}});}catch{return false;}};
+ function sync(){
+  if(!handle.ready||handle.destroyed)return;
+  for(const marker of [...markers,vertex,draftOverlay].filter(Boolean))handle.map.Overlays.remove(marker);
+  const path=getDraftPath(),selected=getDraftVertex();
+  draftOverlay=path?.length>1?new sdk.Polyline(path.map(toLocation),{lineWidth:4,lineColor:'#a855f7',lineStyle:sdk.LineStyle?.Solid}):null;
+  vertex=selected?new sdk.Marker(toLocation(selected),{draggable:true,title:'จุดดัดร่าง',icon:{html:highwayPinHtml('•','#6b21a8','#fff',24),offset:{x:0,y:0}}}):null;
+  if(draftOverlay)handle.map.Overlays.add(draftOverlay);
+  if(vertex)handle.map.Overlays.add(vertex);
+  markers=getEndpoints().map((p,i)=>new sdk.Marker(toLocation(p),{
+   draggable:true,title:'จุด '+(i?'B':'A')+' (ร่าง)',
+   icon:{html:highwayPinHtml(i?'B':'A',i?'#703988':'#105d66','#fff',28),offset:{x:0,y:0}}
+  }));
+  for(const marker of markers)handle.map.Overlays.add(marker);
+ }
+ function drop(marker){
+  if(handle.destroyed)return;
+  if(!certifySpatial()){invalidate();sync();return;}
+  const i=marker===vertex?2:markers.indexOf(marker),p=marker?.location?.();
+  if(i>=0&&Number.isFinite(p?.lon)&&Number.isFinite(p?.lat))onMove(i,[p.lon,p.lat]);
+  if(i>=0)sync();
+ }
+ const destroy=()=>{
+  clearTimeout(readyTimer);cancelAnimationFrame(paintFrame);
+  for(const cleanup of detach.splice(0))cleanup();
+  handle.map?.Event?.unbind?.(dropEvent,drop);
+  handle.overlays.push(...[...markers,vertex,draftOverlay].filter(Boolean));markers=[];vertex=draftOverlay=null;
+  destroyHighwayMap(handle);
+ };
+ function fallback(){
+  if(handle.destroyed)return;
+  state('fallback');destroy();
+ }
+ if(navigator.onLine===false||!String(apiKey||'').trim()){
+  fallback();return {sync,focus:()=>{},destroy};
+ }
+ state('loading');
+ readyTimer=setTimeout(fallback,15000);
+ loadLongdoMapSdk(apiKey).then(longdo=>{
+  if(handle.destroyed||!container.isConnected)return;
+  sdk=longdo;
+  handle.map=new sdk.Map({placeholder:container,layer:sdk.Layers?.NORMAL?[sdk.Layers.NORMAL]:undefined,ui:sdk.UiComponent?.Mobile||sdk.UiComponent?.Full});
+  dropEvent=sdk.EventName?.OverlayDrop??'overlayDrop';
+  handle.map.Event.bind('ready',()=>{
+   if(handle.destroyed||handle.ready)return;
+   try{
+    const overlay=new sdk.Polyline(line.map(toLocation),{lineWidth:6,lineColor:'#155e75',lineStyle:sdk.LineStyle?.Solid});
+    handle.map.Overlays.add(overlay);handle.overlays.push(overlay);
+    handle.ready=true;
+    const events=sdk.EventName??{},baseName=sdk.Layers?.NORMAL?.name;
+    const bind=(name,fn)=>{handle.map.Event.bind(name,fn);detach.push(()=>handle.map?.Event?.unbind?.(name,fn));};
+    bind(events.loadTile??'loadTile',name=>{if(baseName&&name===baseName)tiles=true;});
+    bind(events.Idle??'idle',()=>{
+     if(!tiles||paintFrame)return;
+     paintFrame=requestAnimationFrame(()=>{paintFrame=0;if(handle.destroyed)return;painted=tiles&&canvasShown();
+      if(painted){clearTimeout(readyTimer);state('ready');}
+     });
+    });
+    for(const name of ['Location','Zoom','Resize','ConnectionError','LayerChange'])bind(events[name]??name[0].toLowerCase()+name.slice(1),invalidate);
+    state('awaiting-paint');sync();handle.map.Event.bind(dropEvent,drop);focus(false);
+   }catch{fallback();}
+  });
+ }).catch(fallback);
+ return {sync,focus,destroy,certifySpatial,center:()=>{const p=handle.map?.location?.();return Number.isFinite(p?.lon)&&Number.isFinite(p?.lat)?[p.lon,p.lat]:null;}};
+}
+
 export function updateHighwayMap(handle, { layerMode, features, selectedSectionId, onSelectSection, constructionOutlineColor, constructionOverlays, routeLineStyles } = {}) {
  if (!handle || handle.destroyed) return;
  if (layerMode) handle.layerMode = layerMode;
