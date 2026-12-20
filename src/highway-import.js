@@ -1542,10 +1542,31 @@ export function buildVisibleHighwayRegistryCsv(routes, sections) {
 }
 
 // Only the displayed fields from published ledger rows; never from import staging.
+const PN_PAV_CSV_SIDE_HEADERS=['side','direction','ฝั่ง','ด้าน','ฝั่งทาง'];
+const PN_PAV_CSV_SIDE_MESSAGE='ไฟล์ผิวทางแบบแยกฝั่งหรือระบุฝั่งไม่ถูกต้อง ต้องรวมข้อมูลช่องซ้ายและขวาเป็นแถวเดียวก่อนนำเข้า';
+const PN_PAV_CSV_LEGACY_MESSAGE='มีข้อมูลผิวทางเดิมแยกฝั่งในช่วงนี้ ต้องตรวจและรวมรายการก่อนนำเข้า';
+function isAggregatePavementSide(value) {
+ return value==null||(typeof value==='string'&&['','both'].includes(value.trim().toLowerCase()));
+}
+export function assertAggregatePavementCsvSide(row) {
+ if(PN_PAV_CSV_SIDE_HEADERS.some(key=>!isAggregatePavementSide(row[key])))throw Error(PN_PAV_CSV_SIDE_MESSAGE);
+}
+export function assertNoLegacyPavementOverlap(row,segments) {
+ const value=(seg,key)=>_hwiPick(seg,key,key.replace(/_([a-z])/g,(_,c)=>c.toUpperCase()));
+ if((segments??[]).some(seg=>seg&&!seg.isReadOnlySample&&(seg.is_active??seg.isActive)!==false&&
+  !isAggregatePavementSide(seg.side)&&String(value(seg,'section_id'))===String(row.section_id)&&
+  Number(value(seg,'survey_year'))===Number(row.survey_year)&&(seg.lane||'all')===(row.lane||'all')&&
+  Number(value(seg,'km_start_m'))<row.km_end_m&&row.km_start_m<Number(value(seg,'km_end_m'))))
+  throw Error(PN_PAV_CSV_LEGACY_MESSAGE);
+}
+function assertAggregatePavementExport(row) {
+ if(!isAggregatePavementSide(row.side))throw Error('ส่งออก CSV บัญชีผิวทางไม่ได้: ยังมีรายการแยกฝั่ง กรุณารวมข้อมูลซ้ายและขวาก่อนส่งออก');
+}
 export function buildVisibleHighwaySegmentsCsv(rows, kind) {
  const common = ['route_code', 'section_code', 'km_start', 'km_end', 'length_m', 'side'];
  if (kind === 'pavement') {
-  return buildSegmentsCsv(rows, [...common, 'survey_year', 'lane', 'surface_type', 'width_m']);
+  for(const row of rows??[])if(row)assertAggregatePavementExport(row);
+  return buildSegmentsCsv(rows, [...common.filter(key=>key!=='side'), 'survey_year', 'lane', 'surface_type', 'width_m']);
  }
  if (kind === 'row') {
   return buildSegmentsCsv(rows, [...common, 'row_width_left_m', 'row_width_right_m', 'legal_reference', 'row_width_m']);
@@ -1559,7 +1580,7 @@ const PN_PAV_CSV_DETAILS=Object.freeze([
  'road_type','road_form','province_name','amphoe_name','tambon_name','note'
 ]);
 const PN_PAV_CSV_KEYS=Object.freeze([
- 'route_code','section_code','km_start','km_end','side','distance_km','two_lane_distance_km',
+ 'route_code','section_code','km_start','km_end','distance_km','two_lane_distance_km',
  ...PN_PAV_CSV_DETAILS,...PN_PAV_CSV_LANE_KEYS.flatMap(lane=>[lane+'_surface_type',lane+'_shoulder_type'])
 ]);
 export function buildPavementExchangeCsv(rows){
@@ -1567,6 +1588,7 @@ export function buildPavementExchangeCsv(rows){
  const camel=key=>key.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
  for(const row of rows||[]){
   if(!row||row.isReadOnlySample||(row.sourceSystem??row.source_system)==='synthetic_phase2_sample')continue;
+  assertAggregatePavementExport(row);
   const rec=_hwiRowToExportRecord(row);
   for(const key of PN_PAV_CSV_DETAILS)rec[key]=_hwiPick(row,key,camel(key));
   rec.province_name??=row.province;rec.amphoe_name??=row.amphoe;rec.tambon_name??=row.tambon;
@@ -1635,7 +1657,8 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
  const inputRows=readPavementExchangeCsv(input), duplicates=new Map();
  for(const raw of inputRows){
   if(code(raw.route_code)!==code(val(route,'route_code'))||code(raw.section_code)!==code(val(section,'section_code')))continue;
-  const key=[km(raw.km_start),km(raw.km_end),String(raw.side||'both').trim().toLowerCase()].join('|');
+  try{assertAggregatePavementCsvSide(raw);}catch{continue;}
+  const key=[km(raw.km_start),km(raw.km_end)].join('|');
   const types=duplicates.get(key)??new Map(), type=typeOf(raw);
   types.set(type,(types.get(type)||0)+1);
   duplicates.set(key,types);
@@ -1644,21 +1667,23 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
   const label='แถว '+(i+2);
   try{
    if(code(raw.route_code)!==code(val(route,'route_code'))||code(raw.section_code)!==code(val(section,'section_code')))throw Error('สายทางหรือตอนควบคุมไม่ตรงกับปลายทาง');
-   const start=km(raw.km_start),end=km(raw.km_end),side=String(raw.side||'both').trim().toLowerCase();
+   const start=km(raw.km_start),end=km(raw.km_end);
    if(!(Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>=lo&&end<=hi&&end>start))throw Error('ช่วง กม. ไม่ถูกต้องหรืออยู่นอกตอนควบคุม');
-   if(!['left','right','both'].includes(side))throw Error('ฝั่งทางต้องเป็น left, right หรือ both');
-   const key=[start,end,side].join('|'),type=typeOf(raw),types=duplicates.get(key);
-   if(types.get(type)>1||(types.has('')&&types.size>1))throw Error('ช่วง กม. ฝั่งทาง และประเภททางซ้ำหรือระบุไม่ครบในไฟล์');
+   assertAggregatePavementCsvSide(raw);
+   const key=[start,end].join('|'),type=typeOf(raw),types=duplicates.get(key);
+   if(types.get(type)>1||(types.has('')&&types.size>1))throw Error('ช่วง กม. และประเภททางซ้ำหรือระบุไม่ครบในไฟล์');
    const scoped=ids.filter(s=>!s?.isReadOnlySample&&(s.is_active??s.isActive)!==false&&String(val(s,'section_id'))===sectionId&&
-    Number(val(s,'km_start_m'))===start&&Number(val(s,'km_end_m'))===end&&(s.side||'both')===side);
+    Number(val(s,'km_start_m'))===start&&Number(val(s,'km_end_m'))===end);
+   if(scoped.some(s=>!isAggregatePavementSide(s.side)))throw Error(PN_PAV_CSV_LEGACY_MESSAGE);
    const matches=type?scoped.filter(s=>(typeOf(s)||'main')===type):scoped;
    if(matches.length>1)throw Error('พบข้อมูลเดิมหลายรายการในช่วงเดียวกัน ไม่สามารถเลือกรายการที่จะเขียนทับ');
    const legacyLaneOverlaps=type==='parallel'&&ids.some(s=>!s?.isReadOnlySample&&(s.is_active??s.isActive)!==false&&
     String(val(s,'section_id'))===sectionId&&Number(val(s,'survey_year'))===Number(fallbackYear)&&
-    (s.side||'both')===side&&(s.lane||'all')==='all'&&Number(val(s,'km_start_m'))<end&&start<Number(val(s,'km_end_m')));
+    (s.lane||'all')==='all'&&Number(val(s,'km_start_m'))<end&&start<Number(val(s,'km_end_m')));
    if(!matches.length&&(legacyLaneOverlaps||scoped.length))
     throw Error('ยังเพิ่มแถวแยกตามประเภททางจาก CSV ในช่วงนี้ไม่ได้ ระบบไม่เขียนทับแถวประเภทอื่น');
    const existing=matches[0], details={};
+   assertNoLegacyPavementOverlap({section_id:sectionId,survey_year:val(existing,'survey_year')??fallbackYear,lane:existing?.lane||'all',km_start_m:start,km_end_m:end},ids);
    for(const field of PN_PAV_CSV_DETAILS){
     const value=text(raw[field],field==='note'?300:80);
     if(value==null)continue;
@@ -1702,7 +1727,7 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
    if(existing&&!changes.length){reviewRows.push({status:'unchanged',label});continue;}
    const year=Number(val(existing,'survey_year')??fallbackYear), revision=val(existing,'updated_at');
    if(!Number.isInteger(year)||year<1900||year>2700||(existing&&(!existing.id||!revision)))throw Error('ตรวจสอบรุ่นข้อมูลเดิมไม่ได้');
-   const normalized={section_id:sectionId,survey_year:year,side,lane:existing?.lane||'all',
+   const normalized={section_id:sectionId,survey_year:year,lane:existing?.lane||'all',
     surface_type:val(existing,'surface_type')||'AC.',width_m:val(existing,'width_m'),km_start_m:start,km_end_m:end,
     pavement_details_v2:details,pavement_expected_id:existing?.id??null,pavement_expected_updated_at:revision??null};
    rows.push({row_no:i+2,raw,normalized,errors:[],warnings:[]});

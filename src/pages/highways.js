@@ -234,7 +234,7 @@ export const createHighwayPage = getBindings => ctx => {
   pavementSegments: [],
   rowSegments: [],
   filters: { query: '', kmFrom: '', kmTo: '', statusFilter: 'active', routeId: '' },
-  pavementFilters: { sectionId: '', surveyYear: '', surfaceType: '', side: '', query: '' },
+  pavementFilters: { sectionId: '', surveyYear: '', surfaceType: '', query: '' },
   rowFilters: { sectionId: '', side: '', widthMin: '', widthMax: '', query: '' },
   selectedSectionId: '',
   selectedRouteId: '',
@@ -850,14 +850,6 @@ export const createHighwayPage = getBindings => ctx => {
        ${(pavVm.surfaceOptions || []).map(sf => `<option value="${hwEsc(sf)}" ${String(pf.surfaceType || '') === String(sf) ? 'selected' : ''}>${hwEsc(sf)}</option>`).join('')}
       </select>
      </label>
-     <label class="field">ฝั่งทาง
-      <select id="hw-pav-side">
-       <option value="">ทุกฝั่ง</option>
-       <option value="both" ${pf.side === 'both' ? 'selected' : ''}>ทั้งสองฝั่ง (both)</option>
-       <option value="left" ${pf.side === 'left' ? 'selected' : ''}>ซ้ายทาง (left)</option>
-       <option value="right" ${pf.side === 'right' ? 'selected' : ''}>ขวาทาง (right)</option>
-      </select>
-     </label>
     </div>
     <div class="hw-filter-actions">
      <button type="button" class="btn" data-hw-action="reset-pavement">ล้างตัวกรอง</button>
@@ -1461,7 +1453,7 @@ export const createHighwayPage = getBindings => ctx => {
          const detailText = n
           ? (kind === 'row_csv'
              ? `ฝั่ง ${hwSideLabel(n.side)}, ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม. (รวม ${n.row_width_m ?? '–'} ม.)`
-             : `ปี ${n.survey_year ?? '–'}, ${n.surface_type || '–'}, ${hwSideLabel(n.side)}, กว้าง ${n.width_m != null ? `${n.width_m} ม.` : '–'}`)
+             : `ปี ${n.survey_year ?? '–'}, ${n.surface_type || '–'}, กว้างรวม ${n.width_m != null ? `${n.width_m} ม.` : '–'}`)
           : '–';
          const extraColHtml = n
           ? (kind === 'row_csv'

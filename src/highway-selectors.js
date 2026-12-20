@@ -703,7 +703,6 @@ export function selectPavementViewModel({
  const fSectionId = rules.normalizeHighwayCodeInput(f.sectionId);
  const fYear = f.surveyYear !== undefined && f.surveyYear !== null && String(f.surveyYear).trim() !== '' ? Number(f.surveyYear) : null;
  const fSurface = rules.normalizeHighwayCodeInput(f.surfaceType);
- const fSide = rules.normalizeHighwayCodeInput(f.side).toLowerCase();
  const fQuery = rules.normalizeHighwayCodeInput(f.query);
  const queryLower = fQuery.toLocaleLowerCase('th');
  const codeToken = fQuery.replace(/^ทล\.?\s*/u, '').trim();
@@ -713,12 +712,11 @@ export function selectPavementViewModel({
    if (fSectionId && f.sectionId !== 'all' && s.sectionId !== fSectionId) return false;
    if (fYear !== null && Number.isFinite(fYear) && s.surveyYear !== fYear) return false;
    if (fSurface && fSurface !== 'all' && s.surfaceType.toLowerCase() !== fSurface.toLowerCase()) return false;
-   if (fSide && fSide !== 'all' && s.side !== fSide) return false;
    if (fQuery) {
     if (codeToken && (rules.highwayCodeMatches(s.routeCode, codeToken) || rules.highwayCodeMatches(s.sectionCode, codeToken))) {
      return true;
     }
-    const hay = [s.routeCode, s.sectionCode, s.sectionName, s.surfaceType, s.lane, s.sideLabel, String(s.surveyYear || '')]
+    const hay = [s.routeCode, s.sectionCode, s.sectionName, s.surfaceType, s.lane, String(s.surveyYear || '')]
      .join(' ')
      .toLocaleLowerCase('th');
     if (!hay.includes(queryLower)) return false;

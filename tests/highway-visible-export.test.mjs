@@ -12,7 +12,7 @@ const row = {
 };
 test('read-only pavement CSV keeps chainage, zero and escaped cells; reveals no hidden or ROW fields',()=>{
  const csv = buildVisibleHighwaySegmentsCsv([row], 'pavement');
- assert.equal(csv, "\uFEFFroute_code,section_code,km_start,km_end,length_m,side,survey_year,lane,surface_type,width_m\r\n0042,0201,69+759,90+000,20241,both,2568,all,'=formula(),0\r\n");
+ assert.equal(csv, "\uFEFFroute_code,section_code,km_start,km_end,length_m,survey_year,lane,surface_type,width_m\r\n0042,0201,69+759,90+000,20241,2568,all,'=formula(),0\r\n");
 });
 test('read-only ROW CSV is limited to displayed widths and legal reference; legacy exporter stays unchanged',()=>{
  const csv = buildVisibleHighwaySegmentsCsv([row], 'row');
@@ -42,4 +42,10 @@ test('visible ROW CSV preserves total widths without expanding the private-field
  assert.equal(parsed.records[2].fields.legal_reference,'กฎหมาย, เอกสาร');
  assert.equal(parsed.records[0].fields.route_code,'0042');
  assert.equal(parsed.records[0].fields.section_code,'0201');
+});
+
+test('only pavement side-free export refuses legacy split rows',()=>{
+ const split={...row,side:'right'};
+ assert.throws(()=>buildVisibleHighwaySegmentsCsv([split],'pavement'),/กรุณารวมข้อมูลซ้ายและขวา/);
+ assert.match(buildVisibleHighwaySegmentsCsv([split],'row'),/,right,/);
 });

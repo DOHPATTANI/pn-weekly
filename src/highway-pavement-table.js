@@ -26,7 +26,7 @@ export const pavementTablePresentation = Object.freeze({
     `<li class="hw-pav-lane-chip" aria-label="${pavementTablePresentation.laneLabel(key)} (${key}): ${esc(surface)}"><span>${key}</span><strong>${esc(surface)}</strong></li>`
    ).join('')}</ul></div>` : '';
   }).join('');
-  const width=seg.widthM==null?'':`ผิวทาง ${{both:'รวม ',left:'ซ้าย ',right:'ขวา '}[seg.side]||''}${seg.widthM} ม.`;
+  const width=seg.widthM==null?'':`ผิวทาง ${{left:'ซ้าย',right:'ขวา',both:'รวม'}[seg.side]??'ไม่ระบุฝั่ง'} ${seg.widthM} ม.`;
   const median=[seg.medianType,seg.medianWidthM==null?'':`${seg.medianWidthM} ม.`].filter(Boolean).join(' · ');
   const extras=showRecordedDetails?[width,median].filter(Boolean).join(' · '):'';
   return `<td class="hw-pav-route"><div class="hw-pav-heading"><strong>ทล. ${esc(seg.routeCode)} · ${esc(seg.sectionCode)}</strong></div><div class="sub">${esc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
