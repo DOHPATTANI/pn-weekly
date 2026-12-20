@@ -527,7 +527,7 @@ export const createAssetHistoryPage = getBindings => ctx => {
 
    ${historyShowSegments ? `<div id="ah-pavement-table" class="table-scroll ah-subtable-wrap" role="region" aria-labelledby="toggle-ah-segments" tabindex="0"><table class="tbl operational-table hw-table" data-pavement-table data-own-row-details><thead><tr>${pavementTablePresentation.headings.map(label=>'<th scope="col">'+label+'</th>').join('')}</tr></thead><tbody>${tablePavements.map(seg=>
     `<tr data-asset-pavement-segment="${esc(seg.id)}" data-pavement-accent style="--hw-route-color:${esc(pavementColors.get(seg.id))}">${pavementTablePresentation.cells(seg,esc,true)}</tr>`
-   ).join('') || '<tr><td colspan="4" class="empty">ไม่พบข้อมูลบัญชีผิวทางสำหรับตอนควบคุมนี้</td></tr>'}</tbody></table></div>` : '<div id="ah-pavement-table" hidden></div>'}
+   ).join('') || '<tr><td colspan="5" class="empty">ไม่พบข้อมูลบัญชีผิวทางสำหรับตอนควบคุมนี้</td></tr>'}</tbody></table></div>` : '<div id="ah-pavement-table" hidden></div>'}
 
    ${historyShowAllKm ? `<div id="ah-readable-km" class="highway-readable-list ah-km-grid" role="region" aria-labelledby="toggle-ah-all-km">${shown.map(r => `<div class="ah-km-item tabular-nums"><strong>${esc(r.contract)}</strong><span class="ah-meta-item">ปี ${r.year}</span><span class="ah-meta-item">${esc(r.side)}</span><span class="ah-meta-item">${esc(r.segments.map(s => 'กม.' + (s.kmStart || '–') + '–' + (s.kmEnd || '–')).join(', '))}</span></div>`).join('') || '<p class="hint">ไม่มีรายการ</p>'}</div>` : '<div id="ah-readable-km" hidden></div>'}
   </section>`;

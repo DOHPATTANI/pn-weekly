@@ -56,21 +56,23 @@ test('virtual diagram and pavement detail table use canonical locality and per-l
  await expect(row.locator('.hw-pav-chain')).toContainText('ระยะทาง 0.511 กม.');
  const surface=row.locator('.hw-pav-surface');
  await expect(surface.locator('.hw-pav-lane-count')).toHaveText('จำนวนช่องจราจร');
- await expect(surface).toContainText('8 ช่องจราจร · ซ้าย 4 · ขวา 4 · ทางหลัก');
+ await expect(surface).toContainText('ซ้าย 4 · ขวา 4 · ทางหลัก');
+ await expect(row.locator('.hw-pav-total')).toHaveText('8');
  await expect(surface).toContainText('เกาะกลางแบบดินถมยกขึ้น · 1.4 ม.');
  const left=surface.getByRole('list',{name:'ซ้ายทาง'}),right=surface.getByRole('list',{name:'ขวาทาง'});
  await expect(left.getByRole('listitem')).toHaveText(['L1Conc','L2AC.','L3AC.']);
  await expect(right.getByRole('listitem')).toHaveText(['R1AC.','R2AC.','R3AC.']);
  expect(await surface.getByRole('listitem',{name:/ช่อง 4/}).count()).toBe(0);
  await expect(rows.first().locator('.hw-pav-lane-chip')).toHaveText(['L1AC.','R1AC.']);
- await expect(rows.first().locator('.hw-pav-lane-summary').first()).toHaveText('2 ช่องจราจร · ซ้าย 1 · ขวา 1 · ทางหลัก');
+ await expect(rows.first().locator('.hw-pav-lane-summary').first()).toHaveText('ซ้าย 1 · ขวา 1 · ทางหลัก');
+ await expect(rows.first().locator('.hw-pav-total')).toHaveText('2');
  await expect(rows.nth(2).locator('.hw-pav-lane-chip')).toHaveCount(0);
  for(const [fixture,heading,other,lane] of [['qa-left','ซ้ายทาง','ขวาทาง','L1'],['qa-right','ขวาทาง','ซ้ายทาง','R1']]){
   const one=rows.and(page.locator('[data-asset-pavement-segment="'+fixture+'"]'));
   await expect(one.getByRole('list',{name:heading}).getByRole('listitem')).toHaveText([lane+'AC.']);
   await expect(one.getByRole('list',{name:other})).toHaveCount(0);
  }
- await expect(row.locator('.hw-pav-location')).toHaveText('ต.โคกโพธิ์ · อ.โคกโพธิ์ · จ.ปัตตานี');
+ await expect(row.locator('.hw-pav-location')).toHaveText('จ.ปัตตานี · อ.โคกโพธิ์ · ต.โคกโพธิ์');
  await expect(table.getByRole('button',{name:/ดูรายละเอียด/})).toHaveCount(0);
  await expect(table.locator('[data-row-details]')).toHaveCount(0);
  expect(await table.evaluate(el=>({frame:el.scrollWidth<=el.clientWidth+1,page:document.documentElement.scrollWidth<=innerWidth+1}))).toEqual({frame:true,page:true});
@@ -82,7 +84,8 @@ test('virtual diagram and pavement detail table use canonical locality and per-l
  const registry=page.locator('[data-table-owner="highways-pavement"]');
  const registryRow=registry.locator('[data-hw-select-pavement="qa-b"]');
  await expect(registryRow.locator('.hw-pav-lane-count')).toHaveText('จำนวนช่องจราจร');
- await expect(registryRow.locator('.hw-pav-lane-summary').first()).toHaveText('8 ช่องจราจร · ซ้าย 4 · ขวา 4 · ทางหลัก');
+ await expect(registryRow.locator('.hw-pav-lane-summary').first()).toHaveText('ซ้าย 4 · ขวา 4 · ทางหลัก');
+ await expect(registryRow.locator('.hw-pav-total')).toHaveText('8');
  await expect(registryRow.locator('.hw-pav-lane-chip')).toHaveText(['L1Conc','L2AC.','L3AC.','R1AC.','R2AC.','R3AC.']);
  await expect(registry.locator('.hw-surface-pill')).toHaveCount(0);
  expect(await registry.evaluate(el=>({frame:el.scrollWidth<=el.parentElement!.clientWidth+1,page:document.documentElement.scrollWidth<=innerWidth+1}))).toEqual({frame:true,page:true});

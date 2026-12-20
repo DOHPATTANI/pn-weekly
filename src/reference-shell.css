@@ -3720,8 +3720,9 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 #app.highways-ui [data-pavement-table] .hw-pav-heading { white-space: normal; }
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing) { width: 100%; min-width: 0; table-layout: fixed; }
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing) :is(td, th) { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th { width: 20% !important; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th:nth-child(3) { width: 40% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th { width: 19% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th:nth-child(3) { width: 34% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th:nth-child(4) { width: 9% !important; }
 #app.highways-ui .hw-pav-lanes {
  display: flex;
  flex-wrap: wrap;
@@ -3775,7 +3776,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   white-space: normal;
   line-height: 1.4;
  }
- #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > :is(.hw-pav-route, .hw-pav-chain, .hw-pav-surface, .hw-pav-location, .hw-pav-commands) {
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > :is(.hw-pav-route, .hw-pav-chain, .hw-pav-surface, .hw-pav-total, .hw-pav-location, .hw-pav-commands) {
   grid-column: 1 / -1;
  }
  #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-route { grid-row: 1; }
@@ -3795,6 +3796,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  }
  #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-chain strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
  #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-surface,
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-total,
  #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-location {
   display: grid;
   grid-template-columns: minmax(0, 5em) minmax(0, 1fr);
@@ -3804,16 +3806,18 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   border-top: 1px solid var(--border);
  }
  #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-surface { grid-row: 3; }
- #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-location { grid-row: 4; }
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-total { grid-row: 4; }
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-total::before { content: "ช่องจราจร"; }
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-location { grid-row: 5; }
  #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-surface::before { content: "ผิวทาง / ช่อง"; }
  #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-commands.management-column {
   display: block !important;
-  grid-row: 5;
+  grid-row: 6;
   padding-top: var(--space-2);
   border-top: 1px solid var(--border);
  }
  #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > .hw-pav-commands::before { display: none; }
- #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > :is(.hw-pav-chain, .hw-pav-surface, .hw-pav-location)::before {
+ #app.highways-ui [data-pavement-table].mobile-records > tbody > tr > :is(.hw-pav-chain, .hw-pav-surface, .hw-pav-total, .hw-pav-location)::before {
   display: block;
   font-size: var(--text-xs);
   font-weight: 650;

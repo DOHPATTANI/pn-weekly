@@ -655,8 +655,9 @@ export function selectPavementViewModel({
    const roadType = rules.normalizeHighwayCodeInput(seg.roadType ?? seg.road_type) || (lane !== 'all' ? lane : '');
    const roadForm = rules.normalizeHighwayCodeInput(seg.roadForm ?? seg.road_form);
    const lanesTotal = _hwSelNumOrNull(seg.lanesTotal ?? seg.lanes_total);
-   const lanesLeft = _hwSelNumOrNull(seg.lanesLeft ?? seg.lanes_left);
-   const lanesRight = _hwSelNumOrNull(seg.lanesRight ?? seg.lanes_right);
+   const count = value=>/^[0-4]$/.test(String(value??'').trim()) ? Number(value) : null;
+   const lanesLeft = count(seg.lanesLeft ?? seg.lanes_left);
+   const lanesRight = count(seg.lanesRight ?? seg.lanes_right);
    const medianType = rules.normalizeHighwayCodeInput(seg.medianType ?? seg.median_type);
    const medianWidthM = _hwSelNumOrNull(seg.medianWidthM ?? seg.median_width_m);
    const surfaceType = rules.normalizeHighwayCodeInput(seg.surfaceType ?? seg.surface_type);

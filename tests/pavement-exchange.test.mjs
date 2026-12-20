@@ -126,10 +126,21 @@ test('explicit parallel never updates a main row and does not count as the same 
 });
 
 test('pavement side-free CSV preserves legacy both/blank but refuses separate sides',()=>{
- const modern=exchange(), expected='route_code,section_code,km_start,km_end,distance_km,two_lane_distance_km,lanes_left,lanes_right,median_type,median_width_m,eq,mission,road_type,road_form,province_name,amphoe_name,tambon_name,note';
+ const modern=exchange();
+ const expectedHeaders=[
+  'route_code','section_code','km_start','km_end','distance_km','two_lane_distance_km',
+  'lanes_total','lanes_left','lanes_right',
+  'median_type','median_width_m','eq','mission','road_type','road_form',
+  'tambon_name','amphoe_name','province_name','note',
+  'l1_surface_type','l1_shoulder_type','l2_surface_type','l2_shoulder_type',
+  'l3_surface_type','l3_shoulder_type','l4_surface_type','l4_shoulder_type',
+  'r1_surface_type','r1_shoulder_type','r2_surface_type','r2_shoulder_type',
+  'r3_surface_type','r3_shoulder_type','r4_surface_type','r4_shoulder_type'
+ ];
  const [header,record]=modern.trim().split(/\r\n/);
- assert.ok(header.startsWith(expected+',l1_surface_type,'));
- assert.ok(!header.split(',').includes('side')&&!header.split(',').includes('lanes_total'));
+ assert.equal(expectedHeaders.length,35);
+ assert.deepEqual(header.split(','),expectedHeaders);
+ assert.ok(!header.split(',').includes('side'));
  const {side:_,...rowWithoutSide}=old;
  for(const side of [null,'','both',' BOTH ','left','right']){
   const csv=side===null?modern:header+',side\n'+record+','+side;
@@ -168,4 +179,37 @@ test('legacy partial overlaps are blocked only in the same active pavement secti
 });
 test('public exchange exporter fails closed for non-aggregate rows',()=>{
  assert.throws(()=>exchange({side:'left'}),/กรุณารวมข้อมูลซ้ายและขวา/);
+});
+
+test('generated CSV total is computed from both physical counts (including zero) and does not change distance',()=>{
+ const csv=exchange({lanes_left:0,lanes_right:0,tambon_name:'ตุยง',amphoe_name:'หนองจิก',province_name:'ปัตตานี'});
+ const [head]=csv.trim().split(/\r\n/);
+ assert.deepEqual(head.split(',').slice(6,9),['lanes_total','lanes_left','lanes_right']);
+ assert.deepEqual(head.split(',').slice(15,19),['tambon_name','amphoe_name','province_name','note']);
+ assert.equal(readPavementExchangeCsv(csv)[0].lanes_total,'0');
+ for(const [right,total,equivalent] of [[0,'1','1.000'],[null,'',''],['','','']]){
+  const [row]=readPavementExchangeCsv(exchange({lanes_left:1,lanes_right:right,lanes_total:8}));
+  assert.equal(row.lanes_total,total);
+  if(right!=='')assert.equal(row.two_lane_distance_km,equivalent);
+ }
+});
+test('legacy column order and absent total work; explicit total validates but never normalizes as writable',()=>{
+ const [header,record]=exchange({lanes_left:1,lanes_right:0}).trim().split(/\r\n/);
+ const fields=header.split(','), values=record.split(','), pos=fields.indexOf('lanes_total');
+ const candidate=(h,v)=>h.join(',')+'\n'+v.join(',');
+ for(const input of [candidate(fields,values),candidate(fields.filter((_,i)=>i!==pos).reverse(), values.filter((_,i)=>i!==pos).reverse())]){
+  const [row]=planPavementExchangeCsv(input,section,route,[],2569).rows;
+  assert.ok(row);
+  assert.equal(row.normalized.pavement_details_v2.lanes_right,0);
+  assert.ok(!Object.hasOwn(row.normalized.pavement_details_v2,'lanes_total'));
+  assert.ok(!Object.hasOwn(row.normalized,'lanes_total'));
+ }
+ for(const bad of ['2','wrong','9']){
+  const badRow=values.map((v,i)=>i===pos?bad:v);
+  const result=planPavementExchangeCsv(candidate(fields,badRow),section,route,[],2569);
+  assert.equal(result.rows.length,0);
+  assert.match(result.reviewRows[0].reason,/จำนวนช่องจราจรรวมต้องตรง/);
+ }
+ const unknown=values.map((v,i)=>i===fields.indexOf('lanes_right')?'':v);
+ assert.equal(planPavementExchangeCsv(candidate(fields,unknown),section,route,[],2569).rows.length,0);
 });

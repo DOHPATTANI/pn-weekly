@@ -1,5 +1,12 @@
 # Decision log
 
+## 2026-12-21 - Unify pavement editor, derived lanes_total, and CSV column order (28.36)
+
+- Combine the six-group pavement Add/Edit editor (ช่วงทาง → ช่องจราจร → เกาะกลาง → ประเภททาง → ตำแหน่ง → หมายเหตุ, with EQ1/EQ2 at the end of road type), the derived `lanes_total` display/export, and consistent area ordering on top of 28.35 (#376).
+- Modern pavement exchange CSV now has 35 fixed columns (A–AI): A–F (`route_code`, `section_code`, `km_start`, `km_end`, `distance_km`, `two_lane_distance_km`), G–I (`lanes_total`, `lanes_left`, `lanes_right`), J–O (`median_type`, `median_width_m`, `eq`, `mission`, `road_type`, `road_form`), P–S (`tambon_name`, `amphoe_name`, `province_name`, `note`), and T–AI (`l1`–`l4` and `r1`–`r4` surface/shoulder). Older CSVs continue to be read by header name, never position. `lanes_total` is computed from `lanes_left + lanes_right` when both are known (0 allowed; unknown left blank) and is never normalized as a writable DB field.
+- Table and form display areas in Province → Amphoe → Tambon order, while CSV keeps `tambon_name,amphoe_name,province_name,note` before per-lane details.
+- Web-only release; no database migration or production data rewrite is required. Database retirement of `side` and optional DB-computed `lanes_total` remain separate reviewed migrations. Roll back by reverting this commit and rebuilding generated bundles.
+
 ## 2026-12-21 - Retire pavement side from CSV and Browse (28.34)
 
 - A pavement row represents both sides. Keep shoulder and lane details keyed by L/R and exact section/year/lane/station matching. New pavement CSV omits side; explicitly split legacy rows require review, not silent aggregation. Leave the physical column and shared RPCs unchanged in this web release. ROW, traced contract direction, and official stationing remain unchanged. A web rollback restores the prior bundle and requires no database rollback; later physical retirement is a separate checked migration.

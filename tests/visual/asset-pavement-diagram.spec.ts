@@ -106,10 +106,10 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(details).toHaveAttribute('tabindex','0');
  const headings=details.locator('thead th');
  const headingsText=await headings.allTextContents();
- expect(headingsText).toEqual(['สายทาง / ตอนควบคุม','ช่วง กม.','ชนิดผิวทาง / ช่องจราจร','พื้นที่']);
+ expect(headingsText).toEqual(['สายทาง / ตอนควบคุม','ช่วง กม.','ชนิดผิวทาง / ช่องจราจร','ช่องจราจร','พื้นที่']);
  await expect(details.getByText('ผิวทาง รวม 11 ม. · ไม่มีเกาะกลาง · 0 ม.',{exact:true})).toBeVisible();
- await expect(details.getByText('ต.เหนือ · อ.เมืองทดสอบ · จ.สมมุติ',{exact:true})).toBeVisible();
- await expect(details.getByText('ไม่ระบุจำนวนช่อง',{exact:true})).toBeVisible();
+ await expect(details.getByText('จ.สมมุติ · อ.เมืองทดสอบ · ต.เหนือ',{exact:true})).toBeVisible();
+ await expect(details.locator('.hw-pav-total').filter({hasText:/^–$/})).toHaveCount(1);
  await expect(details.locator('.hw-surface-pill')).toHaveCount(0);
  await expect(details.locator('button,[data-row-details],[data-row-selector]')).toHaveCount(0);
  expect(pavementReads).toEqual([section.id]);
@@ -193,7 +193,7 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  if(await mobileTable.isVisible())await mobileTable.click();
  const registry=page.locator('table[data-table-owner="highways-pavement"]');
  await expect(registry).toBeVisible();
- expect((await registry.locator('thead th').allTextContents()).slice(0,4)).toEqual(headingsText);
+ expect((await registry.locator('thead th').allTextContents()).slice(0,headingsText.length)).toEqual(headingsText);
  const registryRow=registry.locator('[data-hw-select-pavement="cur"]');
  expect(await Promise.all(sampleCells.map(c=>registryRow.locator(c).innerText()))).toEqual(assetCells);
  expect(await surfaceWithoutExtras(registry.locator('[data-hw-select-pavement="same-km-parallel"]'))).toEqual(assetOneSide);

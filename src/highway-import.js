@@ -1577,10 +1577,10 @@ export function buildVisibleHighwaySegmentsCsv(rows, kind) {
 const PN_PAV_CSV_LANE_KEYS=Object.freeze(['l1','l2','l3','l4','r1','r2','r3','r4']);
 const PN_PAV_CSV_DETAILS=Object.freeze([
  'lanes_left','lanes_right','median_type','median_width_m','eq','mission',
- 'road_type','road_form','province_name','amphoe_name','tambon_name','note'
+ 'road_type','road_form','tambon_name','amphoe_name','province_name','note'
 ]);
 const PN_PAV_CSV_KEYS=Object.freeze([
- 'route_code','section_code','km_start','km_end','distance_km','two_lane_distance_km',
+ 'route_code','section_code','km_start','km_end','distance_km','two_lane_distance_km','lanes_total',
  ...PN_PAV_CSV_DETAILS,...PN_PAV_CSV_LANE_KEYS.flatMap(lane=>[lane+'_surface_type',lane+'_shoulder_type'])
 ]);
 export function buildPavementExchangeCsv(rows){
@@ -1593,6 +1593,8 @@ export function buildPavementExchangeCsv(rows){
   for(const key of PN_PAV_CSV_DETAILS)rec[key]=_hwiPick(row,key,camel(key));
   rec.province_name??=row.province;rec.amphoe_name??=row.amphoe;rec.tambon_name??=row.tambon;
   const count=rec.lanes_left!=null&&rec.lanes_right!=null?Number(rec.lanes_left)+Number(rec.lanes_right):null;
+  const known=count=>/^[0-4]$/.test(String(count??'').trim());
+  rec.lanes_total=known(rec.lanes_left)&&known(rec.lanes_right)?count:null;
   const metres=Number(rec.length_m);
   rec.distance_km=Number.isFinite(metres)&&metres>0?(metres/1000).toFixed(3):null;
   rec.two_lane_distance_km=Number.isInteger(count)&&count>0&&rec.distance_km!==null?(Math.round(metres*count/2)/1000).toFixed(3):null;
@@ -1624,7 +1626,7 @@ export function readPavementExchangeCsv(text){
 
 export function isPavementExchangeCsv(input){
  const {rows}=tokenizeCsv(input);
- return (rows[0]??[]).some(value=>/^(lanes_left|lanes_right|median_type|province_name|[lr][1-4]_(surface|shoulder)_type)$/i.test(value.trim()));
+ return (rows[0]??[]).some(value=>/^(lanes_total|lanes_left|lanes_right|median_type|province_name|[lr][1-4]_(surface|shoulder)_type)$/i.test(value.trim()));
 }
 export function planPavementExchangeCsv(input, section, route, segments, fallbackYear){
  const code=value=>String(value??'').normalize('NFKC').trim().replace(/^0+(?=\d)/,'');
@@ -1700,6 +1702,12 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
     const value=details[field]??val(existing,field);
     return /^[0-4]$/.test(String(value??'').trim())?Number(value):null;
    };
+   const explicitTotal=text(raw.lanes_total,8);
+   if(explicitTotal!==null){
+    const left=laneCount('lanes_left'),right=laneCount('lanes_right');
+    if(!/^[0-8]$/.test(explicitTotal)||left===null||right===null||Number(explicitTotal)!==left+right)
+     throw Error('จำนวนช่องจราจรรวมต้องตรงกับผลรวมของจำนวนช่องซ้ายและขวา');
+   }
    // A blank column leaves the old count untouched; only explicit zero means no lane.
    if((!existing||'lanes_left' in details||'lanes_right' in details)&&
       !['lanes_left','lanes_right'].some(field=>laneCount(field)>0))

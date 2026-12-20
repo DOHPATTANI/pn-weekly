@@ -398,8 +398,8 @@ test('pavement cards group content and the mobile edit rail fits without breakin
  await row.locator('[data-hw-edit-pavement]').click();
  const form=page.locator('#pn-roadnet-pavement-form'),nav=form.getByRole('navigation');
  await expect(nav).toBeVisible();
- await expect(nav.getByRole('button',{name:'ช่วงทางและช่องจราจร'})).toHaveText('ช่วงทาง');
- await expect(nav.getByRole('button',{name:'เกาะกลางและประเภททาง'})).toHaveText('เกาะกลาง');
+ await expect(nav.getByRole('button',{name:'ช่วงทาง',exact:true})).toHaveText('ช่วงทาง');
+ await expect(nav.getByRole('button',{name:'เกาะกลาง',exact:true})).toHaveText('เกาะกลาง');
  if(compact){
   for(const width of [320,360,390]){
    await page.setViewportSize({width,height:844});
@@ -408,7 +408,7 @@ test('pavement cards group content and the mobile edit rail fits without breakin
    expect(metrics.position).toBe('sticky');
    expect(metrics.overflow).toBe('auto');
    if(width>=360)expect(metrics.scroll).toBeLessThanOrEqual(metrics.w+1);
-   expect(metrics.buttons).toHaveLength(4);
+   expect(metrics.buttons).toHaveLength(6);
    for(const button of metrics.buttons){expect(button.w).toBeGreaterThanOrEqual(43.5);expect(button.h).toBeGreaterThanOrEqual(43.5);expect(button.y).toBeCloseTo(metrics.buttons[0].y,0);}
    const from=await box(form.locator('[name=km_start_m]')),to=await box(form.locator('[name=km_end_m]'));
    expect(from.y).toBeCloseTo(to.y,0);
@@ -574,8 +574,9 @@ for(const outcome of ['save','scoped read fails','cancel'] as const)test('sectio
 async function isolatedSectionOwner(page:Page){
  const fixture=await visitPavement(page,[]);
  await page.evaluate(async()=>{
-  const [{createPnPavementDialogs},{mountNativeSmartChoice}]=await Promise.all([
-   import(new URL('/pavement-ledger.js',location.href).href),import(new URL('/contract-controls-page.js',location.href).href)
+  const [{createPnPavementDialogs},{mountNativeSmartChoice},{renderModalAction}]=await Promise.all([
+   import(new URL('/pavement-ledger.js',location.href).href),import(new URL('/contract-controls-page.js',location.href).href),
+   import(new URL('/app.js',location.href).href)
   ]);
   const dialog=document.createElement('dialog');
   dialog.id='qa-section-owner';document.body.append(dialog);
@@ -589,8 +590,7 @@ async function isolatedSectionOwner(page:Page){
     dialog.innerHTML=html;dialog.showModal();
     dialog.querySelector('[name=sectionId]')?.addEventListener('change',event=>changed.push((event.target as HTMLSelectElement).value));
    },esc:String,$:(selector:string)=>dialog.querySelector(selector),makeLedgerSaveSession:()=>({clear(){}}),
-   renderModalAction(key:string,{hook,type,disabled}:{hook?:string;type?:string;disabled?:boolean}){return '<button '+(hook||'')+' type="'+(type||'button')+'" '+(disabled?'disabled':'')+'>'+key+'</button>';},
-   mountNativeSmartChoice,pavementTablePresentation:{laneLabel:(id:string)=>id},
+   renderModalAction,mountNativeSmartChoice,pavementTablePresentation:{laneLabel:(id:string)=>id},
    formatControlSectionOption(s:typeof a,route:string){return 'ทล.'+route+' '+s.section_code+' '+s.section_name;},
    pnPublicCsvRequest(action:string,req:{action:string;sectionId:string;segmentId:string}){
     if(action!=='review'||req.action!=='form-load'){unexpected.push(action+':'+req.action);throw Error('unexpected write');}
@@ -677,6 +677,12 @@ test('pavement section choice keeps scope on search and accepts only the current
  await expect(form.locator('#pn-pav-mission-selection')).toHaveText('ทางบำรุง');
  await expect(form.locator('#pn-pav-median_type-trigger')).toBeEnabled();
  await expect(form.locator('#pn-pav-road_type-trigger')).toBeEnabled();
+ const nav=form.getByRole('navigation',{name:'ไปยังหัวข้อบัญชีผิวทาง'});
+ for(const [name,id] of [['ช่วงทาง','pn-pav-step-1'],['ช่องจราจร','pn-pav-step-lanes'],['เกาะกลาง','pn-pav-step-2'],['ประเภททาง','pn-pav-step-road'],['ตำแหน่ง','pn-pav-step-3'],['หมายเหตุ','pn-pav-step-4']]){
+  await expect(nav.getByRole('button',{name,exact:true})).toHaveAttribute('aria-controls',id);
+ }
+ await pressPavementControl(page,nav.getByRole('button',{name:'เกาะกลาง',exact:true}));
+ await expect(form.locator('#pn-pav-step-2')).toBeFocused();
  await selectPavementChoice(page,form,'section',/0201/);
  await selectPavementChoice(page,form,'section','เลือกตอนควบคุม');
  await settle(2,'opaque-a',true);

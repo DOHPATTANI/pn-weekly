@@ -121,9 +121,11 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   if(kind==='pavement') {
    expect(headers.slice(0,6)).toEqual(['route_code','section_code','km_start','km_end','distance_km','two_lane_distance_km']);
    expect(values.slice(0,6)).toEqual(['0042','0201','10+000','12+000','2.000','']);
+   expect(headers.slice(6,9)).toEqual(['lanes_total','lanes_left','lanes_right']);
+   expect(headers.slice(15,19)).toEqual(['tambon_name','amphoe_name','province_name','note']);
    for(const field of ['side','length_m','survey_year']) expect(headers).not.toContain(field);
    const row=Object.fromEntries(headers.map((key,index)=>[key,values[index]]));
-   expect(row).toMatchObject({lanes_left:'1',lanes_right:'',note:'CSV-ALLOWED',l1_surface_type:'AC',l1_shoulder_type:'Conc',r1_surface_type:'',r1_shoulder_type:''});
+   expect(row).toMatchObject({lanes_total:'',lanes_left:'1',lanes_right:'',note:'CSV-ALLOWED',l1_surface_type:'AC',l1_shoulder_type:'Conc',r1_surface_type:'',r1_shoulder_type:''});
   } else {
    expect(headers).toEqual(['route_code','section_code','km_start','km_end','length_m','side','row_width_left_m','row_width_right_m','legal_reference','row_width_m']);
    expect(values).toEqual(['0042','0201','10+000','12+000','2000','both','17.5','22.5','DOH-QA','40']);

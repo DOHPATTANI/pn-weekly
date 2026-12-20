@@ -233,6 +233,7 @@
  margin: var(--space-3) 0;
  padding: var(--space-3);
 }
+#pn-roadnet-pavement-form :is(.pn-pav-totals, .pn-pav-lane-detail) { margin-block-start: var(--space-3); }
 #pn-roadnet-pavement-form .pn-pav-totals > div { margin: 0; }
 #pn-roadnet-pavement-form .pn-pav-totals output {
  font-weight: 700;
@@ -449,10 +450,11 @@
   flex: 1 0 auto;
   min-inline-size: 44px;
   min-block-size: 44px;
-  padding-inline: clamp(var(--space-1), 1.7vw, var(--space-2));
+  padding-inline: var(--space-1);
   font-size: clamp(0.75rem, 3.3vw, 0.875rem) !important;
   line-height: 1.25;
  }
+ #modal #pn-roadnet-pavement-form .form-section-rail .pn-action-glyph { display: none; }
  #modal #pn-roadnet-pavement-form [data-form-section] { scroll-margin-block-start: 64px; }
  #modal #pn-roadnet-pavement-form .pn-pav-form-section,
  #modal #pn-roadnet-pavement-form .pn-pav-totals > div {
