@@ -435,9 +435,11 @@ test('account maps reuse registry centreline without per-row geography and keep 
  for(const id of notMapped)await expect(page.locator(`[data-qa-pavement-stroke="${id}"]`)).toHaveCount(0);
 
  await page.locator('[data-hw-tab="row"]').click();
- const switchTable=page.locator('[data-hw-mobile-pane="table"]');
- if(await switchTable.isVisible())await switchTable.click();
  const left=page.locator('[data-hw-select-row="row-left"]');
+ await expect(left).toBeAttached();
+ const switchTable=page.locator('[data-hw-mobile-pane="table"]');
+ if(width<=900)await switchTable.click();
+ await expect(left).toBeVisible();
  await expect(left.getByText(/แนวทะเบียน · ช่วง กม. โดยประมาณ/)).toHaveCount(0);
  const rgb=await left.locator('.hw-row-side-pill').evaluate(el=>getComputedStyle(el).color);
  if(width>900){await page.locator('[data-hw-map-collapse]').click();await expect(page.locator('#hw-row-map-pane')).toBeHidden();}
