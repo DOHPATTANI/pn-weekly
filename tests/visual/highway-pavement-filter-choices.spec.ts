@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {expect,test,type Locator,type Page} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 
@@ -123,5 +124,38 @@ test('pavement Browse empty catalog shows meaningful unfiltered choices in dark 
   await expect(native(key)).toHaveValue('');
   await expect(button).toBeFocused();
  }
+ expect(unexpected).toEqual([]);
+});
+
+test('pavement shared total preserves true zero and unknown; geography displays province first',async({page})=>{
+ const scope={...row,id:'qa-one-source',survey_year:2569,surface_type:'AC.',side:'both',lanes_left:1};
+ const geography={province_name:'ปัตตานี',amphoe_name:'หนองจิก',tambon_name:'ตุยง'};
+ const {unexpected}=await paved(page,[{...scope,...geography,lanes_left:0,lanes_right:0},{...scope,id:'qa-unknown',lanes_right:null,lanes_total:8}] as typeof data,'light');
+ const table=page.locator('[data-pavement-table]');
+ await expect(table.getByRole('columnheader',{name:'ช่องจราจร',exact:true})).toHaveCount(1);
+ await expect(table.locator('[data-hw-select-pavement=qa-one-source] .hw-pav-total')).toHaveText('0');
+ await expect(table.locator('[data-hw-select-pavement=qa-unknown] .hw-pav-total')).toHaveText('–');
+ await expect(table.locator('[data-hw-select-pavement=qa-one-source] .hw-pav-location')).toHaveText('จ.ปัตตานี · อ.หนองจิก · ต.ตุยง');
+ await page.getByText('ส่งออก',{exact:true}).click();
+ const [download]=await Promise.all([page.waitForEvent('download'),page.locator('[data-hw-export=pavement-csv]').click()]);
+ const [header,...lines]=(await readFile(await download.path(),'utf8')).trim().split(/\r?\n/);
+ const names=header.split(',');
+ expect(names.slice(6,9)).toEqual(['lanes_total','lanes_left','lanes_right']);
+ expect(names.slice(15,19)).toEqual(['tambon_name','amphoe_name','province_name','note']);
+ const rows=lines.map(line=>line.split(','));
+ expect(rows.some(cols=>cols[6]==='0'&&cols.slice(15,18).join('/')==='ตุยง/หนองจิก/ปัตตานี')).toBe(true);
+ expect(rows.some(cols=>cols[6]===''&&cols[7]==='1'&&cols[8]==='')).toBe(true);
+ await page.locator('[data-highway-table-manage]').click();
+ await table.locator('[data-hw-select-pavement=qa-one-source] [data-hw-detail-pavement]').click();
+ const detail=page.locator('#pn-pavement-detail');
+ await detail.locator('[data-pav-detail-edit]').click();
+ const form=page.locator('#pn-roadnet-pavement-form');
+ const nav=form.getByRole('navigation',{name:'ไปยังหัวข้อบัญชีผิวทาง'});
+ await expect(nav.getByRole('button')).toHaveCount(6);
+ await nav.getByRole('button',{name:'ตำแหน่ง',exact:true}).click();
+ const area=form.locator('#pn-pav-step-3');
+ await expect(area).toBeFocused();
+ expect(await area.locator('input[name]').evaluateAll(elements=>elements.map(el=>el.getAttribute('name')))).toEqual(['province_name','amphoe_name','tambon_name']);
+ await form.locator('[data-pav-close]').click();
  expect(unexpected).toEqual([]);
 });

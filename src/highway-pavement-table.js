@@ -1,16 +1,17 @@
-// The register and Asset History share these four cells; actions belong to the register only.
+// The register and Asset History share these cells; actions belong to the register only.
 export const pavementTablePresentation = Object.freeze({
  laneLabel(lane, withSide=true) {
   const key=/^([LR])([1-9]\d*)$/.exec(lane);
   return (key&&withSide?(key[1]==='L'?'ซ้ายทาง ':'ขวาทาง '):'')+'ช่อง '+(key?key[2]:lane);
  },
- headings: Object.freeze(['สายทาง / ตอนควบคุม','ช่วง กม.','ชนิดผิวทาง / ช่องจราจร','พื้นที่']),
+ headings: Object.freeze(['สายทาง / ตอนควบคุม','ช่วง กม.','ชนิดผิวทาง / ช่องจราจร','ช่องจราจร','พื้นที่']),
  cells(seg, esc, showRecordedDetails=false) {
   const admin=highwayPavementAdmin(seg);
-  const area=[admin.tambon && 'ต.' + admin.tambon,admin.amphoe && 'อ.' + admin.amphoe,admin.province && 'จ.' + admin.province].filter(Boolean).join(' · ');
+  const area=[admin.province && 'จ.' + admin.province,admin.amphoe && 'อ.' + admin.amphoe,admin.tambon && 'ต.' + admin.tambon].filter(Boolean).join(' · ');
   const {lanesLeft,lanesRight}=seg;
-  const total=seg.lanesTotal ?? (lanesLeft!=null && lanesRight!=null ? lanesLeft+lanesRight : null);
-  const laneInfo=[total!=null ? total+' ช่องจราจร' : 'ไม่ระบุจำนวนช่อง',lanesLeft!=null && 'ซ้าย '+lanesLeft,lanesRight!=null && 'ขวา '+lanesRight,
+  const known=count=>Number.isInteger(count)&&count>=0&&count<=4;
+  const total=known(lanesLeft)&&known(lanesRight) ? lanesLeft+lanesRight : null;
+  const laneInfo=[lanesLeft!=null && 'ซ้าย '+lanesLeft,lanesRight!=null && 'ขวา '+lanesRight,
    ...new Set([seg.roadType,seg.roadForm].filter(Boolean))].filter(Boolean).join(' · ');
   const laneDetails=seg.laneDetails??seg.lane_details;
   const lanes=Array.isArray(laneDetails)?laneDetails:[];
@@ -32,6 +33,7 @@ export const pavementTablePresentation = Object.freeze({
   return `<td class="hw-pav-route"><div class="hw-pav-heading"><strong>ทล. ${esc(seg.routeCode)} · ${esc(seg.sectionCode)}</strong></div><div class="sub">${esc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
    <td class="tabular-nums hw-pav-chain"><strong>${esc(seg.kmStartLabel)} – ${esc(seg.kmEndLabel)}</strong><div class="sub">ระยะทาง ${esc(seg.lengthKm.toFixed(3))} กม.</div></td>
    <td class="hw-pav-surface"><strong class="hw-pav-lane-count">จำนวนช่องจราจร</strong><div class="sub hw-pav-lane-summary">${esc(laneInfo)}</div>${laneGroups}${extras ? `<div class="sub">${esc(extras)}</div>` : ''}</td>
+   <td class="tabular-nums hw-pav-total"><strong>${esc(total ?? '–')}</strong></td>
    <td class="hw-pav-location">${esc(area || '–')}</td>`;
  }
 });

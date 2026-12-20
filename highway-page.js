@@ -903,7 +903,7 @@ export const createHighwayPage = getBindings => ctx => {
           ${canEditRow&&PN_PAVEMENT_FORM_ENABLED ? renderIconAction('delete','data-hw-remove-pavement',seg.id) : ''}
          </div></td>
         </tr>`;
-       }).join('') || '<tr><td colspan="5" class="empty">ไม่พบข้อมูลบัญชีผิวทางตามเงื่อนไข — ลองล้างตัวกรองหรือนำเข้าไฟล์ XML/GML</td></tr>'}
+       }).join('') || '<tr><td colspan="6" class="empty">ไม่พบข้อมูลบัญชีผิวทางตามเงื่อนไข — ลองล้างตัวกรองหรือนำเข้าไฟล์ XML/GML</td></tr>'}
       </tbody>
      </table>
     </div>

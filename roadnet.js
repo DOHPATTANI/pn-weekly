@@ -2498,10 +2498,10 @@ export function buildVisibleHighwaySegmentsCsv(rows, kind) {
 const PN_PAV_CSV_LANE_KEYS=Object.freeze(['l1','l2','l3','l4','r1','r2','r3','r4']);
 const PN_PAV_CSV_DETAILS=Object.freeze([
  'lanes_left','lanes_right','median_type','median_width_m','eq','mission',
- 'road_type','road_form','province_name','amphoe_name','tambon_name','note'
+ 'road_type','road_form','tambon_name','amphoe_name','province_name','note'
 ]);
 const PN_PAV_CSV_KEYS=Object.freeze([
- 'route_code','section_code','km_start','km_end','distance_km','two_lane_distance_km',
+ 'route_code','section_code','km_start','km_end','distance_km','two_lane_distance_km','lanes_total',
  ...PN_PAV_CSV_DETAILS,...PN_PAV_CSV_LANE_KEYS.flatMap(lane=>[lane+'_surface_type',lane+'_shoulder_type'])
 ]);
 export function buildPavementExchangeCsv(rows){
@@ -2514,6 +2514,8 @@ export function buildPavementExchangeCsv(rows){
   for(const key of PN_PAV_CSV_DETAILS)rec[key]=_hwiPick(row,key,camel(key));
   rec.province_name??=row.province;rec.amphoe_name??=row.amphoe;rec.tambon_name??=row.tambon;
   const count=rec.lanes_left!=null&&rec.lanes_right!=null?Number(rec.lanes_left)+Number(rec.lanes_right):null;
+  const known=count=>/^[0-4]$/.test(String(count??'').trim());
+  rec.lanes_total=known(rec.lanes_left)&&known(rec.lanes_right)?count:null;
   const metres=Number(rec.length_m);
   rec.distance_km=Number.isFinite(metres)&&metres>0?(metres/1000).toFixed(3):null;
   rec.two_lane_distance_km=Number.isInteger(count)&&count>0&&rec.distance_km!==null?(Math.round(metres*count/2)/1000).toFixed(3):null;
@@ -2545,7 +2547,7 @@ export function readPavementExchangeCsv(text){
 
 export function isPavementExchangeCsv(input){
  const {rows}=tokenizeCsv(input);
- return (rows[0]??[]).some(value=>/^(lanes_left|lanes_right|median_type|province_name|[lr][1-4]_(surface|shoulder)_type)$/i.test(value.trim()));
+ return (rows[0]??[]).some(value=>/^(lanes_total|lanes_left|lanes_right|median_type|province_name|[lr][1-4]_(surface|shoulder)_type)$/i.test(value.trim()));
 }
 export function planPavementExchangeCsv(input, section, route, segments, fallbackYear){
  const code=value=>String(value??'').normalize('NFKC').trim().replace(/^0+(?=\d)/,'');
@@ -2621,6 +2623,12 @@ export function planPavementExchangeCsv(input, section, route, segments, fallbac
     const value=details[field]??val(existing,field);
     return /^[0-4]$/.test(String(value??'').trim())?Number(value):null;
    };
+   const explicitTotal=text(raw.lanes_total,8);
+   if(explicitTotal!==null){
+    const left=laneCount('lanes_left'),right=laneCount('lanes_right');
+    if(!/^[0-8]$/.test(explicitTotal)||left===null||right===null||Number(explicitTotal)!==left+right)
+     throw Error('จำนวนช่องจราจรรวมต้องตรงกับผลรวมของจำนวนช่องซ้ายและขวา');
+   }
    // A blank column leaves the old count untouched; only explicit zero means no lane.
    if((!existing||'lanes_left' in details||'lanes_right' in details)&&
       !['lanes_left','lanes_right'].some(field=>laneCount(field)>0))
@@ -3368,8 +3376,9 @@ export function selectPavementViewModel({
    const roadType = rules.normalizeHighwayCodeInput(seg.roadType ?? seg.road_type) || (lane !== 'all' ? lane : '');
    const roadForm = rules.normalizeHighwayCodeInput(seg.roadForm ?? seg.road_form);
    const lanesTotal = _hwSelNumOrNull(seg.lanesTotal ?? seg.lanes_total);
-   const lanesLeft = _hwSelNumOrNull(seg.lanesLeft ?? seg.lanes_left);
-   const lanesRight = _hwSelNumOrNull(seg.lanesRight ?? seg.lanes_right);
+   const count = value=>/^[0-4]$/.test(String(value??'').trim()) ? Number(value) : null;
+   const lanesLeft = count(seg.lanesLeft ?? seg.lanes_left);
+   const lanesRight = count(seg.lanesRight ?? seg.lanes_right);
    const medianType = rules.normalizeHighwayCodeInput(seg.medianType ?? seg.median_type);
    const medianWidthM = _hwSelNumOrNull(seg.medianWidthM ?? seg.median_width_m);
    const surfaceType = rules.normalizeHighwayCodeInput(seg.surfaceType ?? seg.surface_type);
@@ -3895,19 +3904,20 @@ export function selectSyncedRoadCatalogRows(registryData = {}) {
  );
 }
 
-// The register and Asset History share these four cells; actions belong to the register only.
+// The register and Asset History share these cells; actions belong to the register only.
 export const pavementTablePresentation = Object.freeze({
  laneLabel(lane, withSide=true) {
   const key=/^([LR])([1-9]\d*)$/.exec(lane);
   return (key&&withSide?(key[1]==='L'?'ซ้ายทาง ':'ขวาทาง '):'')+'ช่อง '+(key?key[2]:lane);
  },
- headings: Object.freeze(['สายทาง / ตอนควบคุม','ช่วง กม.','ชนิดผิวทาง / ช่องจราจร','พื้นที่']),
+ headings: Object.freeze(['สายทาง / ตอนควบคุม','ช่วง กม.','ชนิดผิวทาง / ช่องจราจร','ช่องจราจร','พื้นที่']),
  cells(seg, esc, showRecordedDetails=false) {
   const admin=highwayPavementAdmin(seg);
-  const area=[admin.tambon && 'ต.' + admin.tambon,admin.amphoe && 'อ.' + admin.amphoe,admin.province && 'จ.' + admin.province].filter(Boolean).join(' · ');
+  const area=[admin.province && 'จ.' + admin.province,admin.amphoe && 'อ.' + admin.amphoe,admin.tambon && 'ต.' + admin.tambon].filter(Boolean).join(' · ');
   const {lanesLeft,lanesRight}=seg;
-  const total=seg.lanesTotal ?? (lanesLeft!=null && lanesRight!=null ? lanesLeft+lanesRight : null);
-  const laneInfo=[total!=null ? total+' ช่องจราจร' : 'ไม่ระบุจำนวนช่อง',lanesLeft!=null && 'ซ้าย '+lanesLeft,lanesRight!=null && 'ขวา '+lanesRight,
+  const known=count=>Number.isInteger(count)&&count>=0&&count<=4;
+  const total=known(lanesLeft)&&known(lanesRight) ? lanesLeft+lanesRight : null;
+  const laneInfo=[lanesLeft!=null && 'ซ้าย '+lanesLeft,lanesRight!=null && 'ขวา '+lanesRight,
    ...new Set([seg.roadType,seg.roadForm].filter(Boolean))].filter(Boolean).join(' · ');
   const laneDetails=seg.laneDetails??seg.lane_details;
   const lanes=Array.isArray(laneDetails)?laneDetails:[];
@@ -3929,6 +3939,7 @@ export const pavementTablePresentation = Object.freeze({
   return `<td class="hw-pav-route"><div class="hw-pav-heading"><strong>ทล. ${esc(seg.routeCode)} · ${esc(seg.sectionCode)}</strong></div><div class="sub">${esc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' · <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
    <td class="tabular-nums hw-pav-chain"><strong>${esc(seg.kmStartLabel)} – ${esc(seg.kmEndLabel)}</strong><div class="sub">ระยะทาง ${esc(seg.lengthKm.toFixed(3))} กม.</div></td>
    <td class="hw-pav-surface"><strong class="hw-pav-lane-count">จำนวนช่องจราจร</strong><div class="sub hw-pav-lane-summary">${esc(laneInfo)}</div>${laneGroups}${extras ? `<div class="sub">${esc(extras)}</div>` : ''}</td>
+   <td class="tabular-nums hw-pav-total"><strong>${esc(total ?? '–')}</strong></td>
    <td class="hw-pav-location">${esc(area || '–')}</td>`;
  }
 });
