@@ -104,6 +104,9 @@
     "src/ledger-review.js",
     "src/pavement-roadnet-dialog.js"
   ],
+  "row-area-preview.js": [
+    "src/row-area-preview.js"
+  ],
   "highway-controller.js": [
     "src/highway-controller.js"
   ],
