@@ -120,7 +120,12 @@ test('paid proof removes only verified work from active queue and keeps show-all
  const search=page.locator('#search');
  await search.fill('QA-PAID-NOW');
  await expect(row('QA-PAID-BEFORE')).toHaveCount(0);
- await expect(row('QA-PAID-NOW').locator('[data-paid-carry-row]')).toBeVisible();
+ const paidProof=row('QA-PAID-NOW').locator('[data-paid-carry-row]');
+ await expect.poll(()=>paidProof.evaluate(el=>el.hasAttribute('hidden'))).toBe(false);
+ await expect(paidProof).toBeVisible();
+ await expect(paidProof).toHaveText('ไม่ต้องยืนยันซ้ำ');
+ await expect(paidProof).not.toHaveClass(/\bpill\b/);
+ await expect(row('QA-PAID-NOW').locator('.pn-weekly-contract-id .pill:visible')).toHaveText(['เบิกจ่ายแล้ว']);
  await expect(row('QA-PAID-NOW').locator('[data-entry],[data-inline-name]')).toHaveCount(0);
  await expect(row('QA-PAID-NOW').locator('[data-row-details]')).toHaveCount(1);
  await search.fill('');

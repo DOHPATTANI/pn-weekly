@@ -1103,3 +1103,7 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Keep: save and error feedback, existing QuickEdit drafts and authority flags, offline queue and restore, branding/repair, and opt-in Weekly preview. No new schema, provider or network reads/changes.
 - Scope: `src/operations.js` cold read, scope ownership, render/bind; `src/cloud-client.js` private option pass-through; `index.html` status only. Reject a blanket removal of global feedback or showing slow target using old rows.
 - Rollback: revert this isolated UI/source delta and regenerate runtime; no DB rollback. Local reconstruction is not proof of production behavior.
+
+## 2026-12-21 — Paid Weekly Update rows stay out of ordinary inline editing
+- Paid status is independent of lifecycle-date completeness. A canonical paid status, or a valid payment date on or before the viewed report, blocks inline progress, notes and display names, including stale drafts at the write boundary. Keep explicit correction/date repair and historical percentage rules unchanged.
+- Regression: test real F2/double-click/touch entry points in current/archive and assert no save, including paid data with missing lifecycle dates; keep the ongoing/expired positive tests. Rollback reverts the narrow Weekly Update client guards without changing records or schema.

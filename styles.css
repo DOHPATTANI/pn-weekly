@@ -12366,12 +12366,6 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  }
 }
 
-@media (max-width: 640px) {
- #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .pn-weekly-contract-id:has(.pn-weekly-contract-expired) .pn-weekly-lifecycle {
-  display: none;
- }
-}
-
 @media (min-width: 360px) and (max-width: 640px) {
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records > tbody > tr:has([data-name-kind="contractor"]):has([data-name-kind="supervisor"]) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
