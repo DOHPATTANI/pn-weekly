@@ -41,7 +41,7 @@ test('registry, Basic Data and legacy CSV preview omit retired metadata without 
  await search.fill('0042');await search.press('Enter');await expect(body.locator('tbody')).toContainText('ตอนควบคุมทดสอบ');
  await page.locator('[data-hw-tab="sections"]').click();await openTable();
  const sections=page.locator('[data-table-owner="highways-sections"]');
- await expect(sections.locator('thead th')).toHaveCount(7);
+ await expect(sections.locator('thead th')).toHaveText(['ทางหลวงหมายเลข','ตอนควบคุม','ชื่อตอน','ช่วง กม.','ระยะทางรวม (กม.)','ระยะทางต่อ 2 ช่องจราจร (กม.)','หมวดทางหลวงที่รับผิดชอบ','จัดการ']);
  await expect(sections.locator('tbody')).toContainText('ตอนควบคุมทดสอบ');
  await expect(sections).not.toContainText(retiredText);
  await expect(page.locator('#hw-sections-route')).not.toContainText('QA-LEGACY-OWNER');
