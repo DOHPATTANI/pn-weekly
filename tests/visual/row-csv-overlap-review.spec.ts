@@ -15,7 +15,7 @@ for(const stale of [false,true])test('ROW CSV '+(stale?'rejects a stale review w
   if(rpc==='pn2_load_screen')return req.fulfill({json:workspace});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[route],sections:[section],audit:[]}});
   if(rpc==='pn2_highway_pavement_distance_v1')return req.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
-  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{kind:req.request().postDataJSON().requested_kind,section_id:null,segments:[]}});
+  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{kind:req.request().postDataJSON().requested_kind,section_id:null,row_ledger_columns_v2:true,segments:[]}});
   if(rpc==='pn2_highway_list_import_batch')return req.fulfill({json:{batches:[],rows:[]}});
   if(rpc==='pn2_highway_stage_row_csv_v1'){
    const payload=req.request().postDataJSON().payload;
@@ -50,7 +50,7 @@ for(const stale of [false,true])test('ROW CSV '+(stale?'rejects a stale review w
  const open=()=>page.locator('[data-hw-go-import=row_csv]').click();
  await open();
  const dialog=page.locator('[data-hw-import-dialog]');
- const chooseFile=async()=>dialog.locator('#hw-import-file').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('route_code,section_code,km_start,km_end,side,row_width_left_m\n0042,0201,10+100,10+250,left,5\n')});
+ const chooseFile=async()=>dialog.locator('#hw-import-file').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('route_code,section_code,km_start,km_end,row_width_left_m,row_width_right_m\n0042,0201,10+100,10+250,5,6\n')});
  const stage=dialog.locator('[data-hw-action=stage-import]'),confirm=dialog.locator('[data-hw-action=commit-import]');
  const compare=dialog.locator('[data-table-owner=highways-import-preview]'),range=/10\+100.*10\+250/;
  await chooseFile();
@@ -65,7 +65,10 @@ for(const stale of [false,true])test('ROW CSV '+(stale?'rejects a stale review w
  await expect(warning).toContainText(stale?'กรุณาตรวจใหม่ก่อนบันทึก':'ตรวจช่วง กม. และฝั่งทาง');
  await expect(dialog).not.toContainText(/PRIVATE-ROW-ID|doh_highway_row_active_interval_excl|23P01/);
  await expect(confirm).toBeDisabled();
- expect(stages).toHaveLength(1);expect(stages[0]).toMatchObject({kind:'row_csv',rows:[{normalized:{section_id:section.id,side:'left',km_start_m:10100,km_end_m:10250}}]});
+ expect(stages).toHaveLength(1);expect(stages[0]).toMatchObject({kind:'row_csv',rows:[{normalized:{section_id:section.id,km_start_m:10100,km_end_m:10250,row_width_left_m:5,row_width_right_m:6}}]});
+ const stagedNormalized=((stages[0].rows as {normalized:Record<string,unknown>}[])[0]).normalized;
+ expect(stagedNormalized).not.toHaveProperty('side');
+ expect(stagedNormalized).not.toHaveProperty('legal_reference');
  expect(commits).toEqual([{requested_batch_id:'synthetic-batch'}]);
  await dialog.locator('[data-hw-close-import-dialog]').click();
  await expect(dialog).toBeHidden();
