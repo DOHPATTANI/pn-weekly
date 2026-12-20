@@ -43,3 +43,9 @@ test('visible ROW CSV preserves total widths without expanding the private-field
  assert.equal(parsed.records[0].fields.route_code,'0042');
  assert.equal(parsed.records[0].fields.section_code,'0201');
 });
+
+test('only pavement side-free export refuses legacy split rows',()=>{
+ const split={...row,side:'right'};
+ assert.throws(()=>buildVisibleHighwaySegmentsCsv([split],'pavement'),/กรุณารวมข้อมูลซ้ายและขวา/);
+ assert.match(buildVisibleHighwaySegmentsCsv([split],'row'),/,right,/);
+});

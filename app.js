@@ -41,14 +41,14 @@ import {
   HIGHWAY_IMPORT_MAX_FEATURES, DEFAULT_IMPORT_MAPPING, validateImportMapping, resolveImportColumns, tokenizeCsv,
   parseRowCsv, classifyGmlSrs, parsePavementGml, validateImportGeometry, normalizeImportRow,
   normalizeImportBatch, summarizeImportBatch, sha256Hex, parseRegistryCsv, parseShapefileZip,
-  mergeRegistrySources, SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv,
-  buildPavementExchangeCsv, readPavementExchangeCsv, isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv,
-  buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, selectPavementViewModel, selectRowViewModel,
-  formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption, selectSyncedRoadCatalogRows, pavementTablePresentation,
-  createReferenceDraft, applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk,
-  highwayLineMidpoint, mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap,
-  highwayStylePreviewForRegistry, visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors, highwayPavementAdmin,
-  highwayPavementDisplayColors, parseHighwayLineStyle
+  mergeRegistrySources, SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, assertAggregatePavementCsvSide,
+  assertNoLegacyPavementOverlap, buildVisibleHighwaySegmentsCsv, buildPavementExchangeCsv, readPavementExchangeCsv, isPavementExchangeCsv,
+  planPavementExchangeCsv, buildPavementPublicExportCsv, buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone,
+  selectPavementViewModel, selectRowViewModel, formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption,
+  selectSyncedRoadCatalogRows, pavementTablePresentation, createReferenceDraft, applyReferenceDraft, clipHighwayReference,
+  registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap, updateHighwayMap,
+  zoomToHighwaySection, destroyHighwayMap, highwayStylePreviewForRegistry, visibleHighwayLineStyles, highwayRouteDisplayStyles,
+  highwaySectionDisplayColors, highwayPavementAdmin, highwayPavementDisplayColors, parseHighwayLineStyle
 } from './roadnet.js';
 export {
   canManageHighwayRoadManager, filterRoadnetSampleRegistry, filterRoadnetSampleSegments, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig,
@@ -59,12 +59,13 @@ export {
   HIGHWAY_IMPORT_MAX_FEATURES, DEFAULT_IMPORT_MAPPING, validateImportMapping, resolveImportColumns, tokenizeCsv,
   parseRowCsv, classifyGmlSrs, parsePavementGml, validateImportGeometry, normalizeImportRow,
   normalizeImportBatch, summarizeImportBatch, sha256Hex, parseRegistryCsv, parseShapefileZip,
-  mergeRegistrySources, SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, buildVisibleHighwaySegmentsCsv,
-  buildPavementExchangeCsv, readPavementExchangeCsv, isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv,
-  buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone, selectPavementViewModel, selectRowViewModel,
-  formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption, selectSyncedRoadCatalogRows, pavementTablePresentation,
-  createReferenceDraft, applyReferenceDraft, clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk,
-  highwayLineMidpoint, mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap
+  mergeRegistrySources, SEGMENT_EXPORT_COLUMNS, buildSegmentsCsv, buildVisibleHighwayRegistryCsv, assertAggregatePavementCsvSide,
+  assertNoLegacyPavementOverlap, buildVisibleHighwaySegmentsCsv, buildPavementExchangeCsv, readPavementExchangeCsv, isPavementExchangeCsv,
+  planPavementExchangeCsv, buildPavementPublicExportCsv, buildSegmentsGeoJson, selectHighwayWorkspaceViewModel, classifySurfaceTone,
+  selectPavementViewModel, selectRowViewModel, formatSegmentLinkSummary, selectAssetHighwayContext, formatControlSectionOption,
+  selectSyncedRoadCatalogRows, pavementTablePresentation, createReferenceDraft, applyReferenceDraft, clipHighwayReference,
+  registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint, mountHighwayMap, updateHighwayMap,
+  zoomToHighwaySection, destroyHighwayMap
 };
 /* PLANNET DOH v27.3.5 — JavaScript รวมไฟล์เดียว
 หมวด 1 กติกาข้อมูล / 2 รายงาน PDF–Excel / 3 ภาพ JPG / 4 ข้อมูลพื้นฐาน
@@ -2484,8 +2485,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 import {createReleaseRouter,bindCoherentRefreshNotice,matchesReleaseStylesheet,releasePrintStylesheet} from './offline-release-pins.js';
-const PN_OFFLINE_ID="29bb81361706db76";
-const PN_OFFLINE_DIGESTS={"styles.css":"5af34a9b5fe72470b9c75fd5f1e48ad69abc64509d967ccb3e1ae18cbb58380d","roadnet.js":"e0940e93865426d5d85118ccbb3adfb2c72740410b4554d9dd3dbf818a95402f","highway-page.js":"0ba1be64ed48bc565d3a163a4a14c8068ea28042d0ead59098498a0e343ddbb5","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"a22075e5bda05dfa6cfefcc253ef5c846277f581a3e1e7f96b5a171e7c7e9170","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"c2254483a9a2701e5466a85f9479d421ff52c2f1ac736ea7a173016c05439af2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"9162f476798f69bbd29d3881f725c85e67e368f63f84df00fb7b7909549bdf2e","row-area-preview.js":"be1aa75f295c740bb12913911d683c9163fed599acaf2bfea8045bd7e4a97781","highway-controller.js":"1e70e5298a4fbfbbc71206ddcc4f309e53ac7b82d0cc5ea90d99062e212804c5","contract-controls-page.js":"ef43e11e1d13d5a414399854691bb327ccadf41cffb0f5c0f76b921293e28f8c","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"fafabf207e2f581146e0235871d242d51e1c7920ec2714ddd59b3f73b864b7a3","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
+const PN_OFFLINE_ID="9435b4bc414a6990";
+const PN_OFFLINE_DIGESTS={"styles.css":"5af34a9b5fe72470b9c75fd5f1e48ad69abc64509d967ccb3e1ae18cbb58380d","roadnet.js":"66fc30f12f8e7a3a6fc36b84944a8553d0aa308a55b00384afcddcc057cc14b3","highway-page.js":"0ba1be64ed48bc565d3a163a4a14c8068ea28042d0ead59098498a0e343ddbb5","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"a22075e5bda05dfa6cfefcc253ef5c846277f581a3e1e7f96b5a171e7c7e9170","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"c2254483a9a2701e5466a85f9479d421ff52c2f1ac736ea7a173016c05439af2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"9162f476798f69bbd29d3881f725c85e67e368f63f84df00fb7b7909549bdf2e","row-area-preview.js":"be1aa75f295c740bb12913911d683c9163fed599acaf2bfea8045bd7e4a97781","highway-controller.js":"dc19389c9f8e4b2a785ebc711090118afaa1048c9778a48ecfee689a5ddb0bbc","contract-controls-page.js":"ef43e11e1d13d5a414399854691bb327ccadf41cffb0f5c0f76b921293e28f8c","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"fafabf207e2f581146e0235871d242d51e1c7920ec2714ddd59b3f73b864b7a3","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -3734,6 +3735,8 @@ const {
  get parseRowCsv(){return parseRowCsv;},
  get parseShapefileZip(){return parseShapefileZip;},
  get planPavementExchangeCsv(){return planPavementExchangeCsv;},
+ get assertAggregatePavementCsvSide(){return assertAggregatePavementCsvSide;},
+ get assertNoLegacyPavementOverlap(){return assertNoLegacyPavementOverlap;},
  get render(){return render;},
  get renderCsvReviewPanel(){return renderCsvReviewPanel;},
  get renderIconAction(){return renderIconAction;},get renderModalAction(){return renderModalAction;},get setModalActionLabel(){return setModalActionLabel;},

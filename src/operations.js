@@ -1111,6 +1111,8 @@ const {
  get parseRowCsv(){return parseRowCsv;},
  get parseShapefileZip(){return parseShapefileZip;},
  get planPavementExchangeCsv(){return planPavementExchangeCsv;},
+ get assertAggregatePavementCsvSide(){return assertAggregatePavementCsvSide;},
+ get assertNoLegacyPavementOverlap(){return assertNoLegacyPavementOverlap;},
  get render(){return render;},
  get renderCsvReviewPanel(){return renderCsvReviewPanel;},
  get renderIconAction(){return renderIconAction;},get renderModalAction(){return renderModalAction;},get setModalActionLabel(){return setModalActionLabel;},

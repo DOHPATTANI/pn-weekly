@@ -146,3 +146,26 @@ test('pavement side-free CSV preserves legacy both/blank but refuses separate si
  assert.equal(conflict.rows.length,0);
  assert.match(conflict.reviewRows[0].reason,/ข้อมูลผิวทางเดิมแยกฝั่ง/);
 });
+
+test('CSV retirement rejects explicit/malformed legacy side aliases before normalizing a rich import',()=>{
+ const [header,record]=exchange().trim().split(/\r\n/);
+ for(const fields of [['direction','left'],['ฝั่งทาง','right'],['side,direction','both,right'],['side','malformed'],['side,side','both,left']]){
+  const csv=header+','+fields[0]+'\n'+record+','+fields[1];
+  if(fields[0]==='side,side')assert.throws(()=>planPavementExchangeCsv(csv,section,route,[old],2569),/หัวตาราง/);
+  else {
+   const result=planPavementExchangeCsv(csv,section,route,[old],2569);
+   assert.equal(result.rows.length,0);
+   assert.match(result.reviewRows[0].reason,/ระบุฝั่งไม่ถูกต้อง/);
+  }
+ }
+});
+test('legacy partial overlaps are blocked only in the same active pavement section/year/lane',()=>{
+ const split={...old,km_start_m:10001,km_end_m:11000,survey_year:2569,side:'left'};
+ const [yes,...no]=[split,{...split,survey_year:2568},{...split,lane:'L1'},{...split,section_id:'other'},{...split,km_start_m:12000,km_end_m:13000},{...split,is_active:false}];
+ const plan=row=>planPavementExchangeCsv(exchange(),section,route,[row],2569);
+ assert.match(plan(yes).reviewRows[0].reason,/ข้อมูลผิวทางเดิมแยกฝั่ง/);
+ for(const row of no)assert.equal(plan(row).rows.length,1);
+});
+test('public exchange exporter fails closed for non-aggregate rows',()=>{
+ assert.throws(()=>exchange({side:'left'}),/กรุณารวมข้อมูลซ้ายและขวา/);
+});
