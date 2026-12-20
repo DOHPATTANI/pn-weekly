@@ -108,6 +108,9 @@
     "src/row-area-preview.js"
   ],
   "highway-controller.js": [
+    "src/highway-direction-draft.js",
+    "src/highway-direction-longdo.js",
+    "src/highway-direction-canary.js",
     "src/highway-controller.js"
   ],
   "contract-controls-page.js": [

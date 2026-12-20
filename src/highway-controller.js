@@ -9,6 +9,19 @@
  *   open route, section and import dialogs, and toggle active records.
  */
 export function createHighwayController(host,{deferRowReads=false,deferPavementReads=false}={}){
+ let directionCanary=null;
+ function setDirectionCanary(data){
+  directionCanary?.close();directionCanary=null;
+  if(typeof window==='undefined'||!allowPnDirectionCanary(window))return;
+  const connection=rowConnection();let binding;
+  const current=()=>{if(directionCanary!==binding||!binding||host.view!=='highways'||!host.cloudMode||!host.online||
+    !allowPnDirectionCanary(window)||rowConnection()!==connection)throw Error('หน้าหรือแหล่งข้อมูลทดลองเปลี่ยน กรุณาเปิดใหม่');};
+  const fixture=parsePnDirectionCanary(data,{
+   read(...args){current();return readPnDirectionFixture(...args);},
+   save(...args){current();return savePnDirectionFixture(...args);}
+  });
+  if(fixture)directionCanary=binding=createPnDirectionCanaryBinding(document,fixture,()=>highwayMapHandle);
+ }
  function rowCsvOverlapMessage(dataset,error){
   if(dataset!=='row')return '';
   if(error?.rowOverlap===true)return error.message;
@@ -946,6 +959,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
     if(data&&Array.isArray(data.routes)&&Array.isArray(data.sections)){
      const {registry,excluded}=(0, host.filterRoadnetSampleRegistry)(data);
      highwayState.registryData=registry;
+     setDirectionCanary(data);
      rowRegistryConnection=requestedConnection; rowRegistryToken=token;
      highwayState.excludedSampleIds=excluded;
      highwayState.isSyntheticFallback=false;
@@ -1935,6 +1949,8 @@ function exportHighwaySegments(target){
  }
 }
 function bindHighways(){
+ if(directionCanary&&host.view==='highways'&&allowPnDirectionCanary(window))directionCanary.bind();
+ else if(directionCanary){directionCanary.close();directionCanary=null;}
  if(host.view==='highways'&&!host.PN_PAGES.highways){
   const retry=(0, host.$)('[data-retry-highway-page]');
   if(retry)retry.onclick=()=>location.reload();
