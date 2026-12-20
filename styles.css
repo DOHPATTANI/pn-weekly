@@ -5202,6 +5202,64 @@ body:has(> main > #app) {
 @media (max-width: 480px) {
  #pn-pav-step-3 .form-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+#app.highways-ui[data-screen="highways"] [data-hw-section-summary] > .v282-kpi {
+ background: color-mix(in srgb, var(--section-kpi-fill) 88%, var(--pn-ui-surface)) !important;
+ text-align: right !important;
+}
+#app.highways-ui[data-screen="highways"] [data-hw-section-summary] > .v282-kpi:nth-child(1) { --section-kpi-fill: var(--status-info-bg); }
+#app.highways-ui[data-screen="highways"] [data-hw-section-summary] > .v282-kpi:nth-child(2) { --section-kpi-fill: var(--status-success-bg); }
+#app.highways-ui[data-screen="highways"] [data-hw-section-summary] > .v282-kpi:nth-child(3) { --section-kpi-fill: var(--status-warning-bg); }
+#app.highways-ui[data-screen="highways"] [data-hw-section-summary] > .v282-kpi:nth-child(4) { --section-kpi-fill: var(--status-delivery-bg); }
+#app.highways-ui[data-screen="highways"] [data-hw-section-summary] .v282-kpi-copy {
+ align-items: flex-end;
+ text-align: right !important;
+ direction: ltr;
+}
+#app.highways-ui[data-screen="highways"] [data-hw-section-summary] .v282-kpi-copy > :is(.kpi-label, .v, .s) {
+ width: 100%;
+ text-align: right !important;
+}
+#app.highways-ui[data-screen="highways"] [data-hw-section-summary] .v282-kpi-copy > .s {
+ color: var(--text-secondary) !important;
+}
+@media (min-width: 901px) {
+ #app.highways-ui[data-screen="highways"] [data-hw-section-summary] > .v282-kpi {
+  min-height: 0 !important;
+  padding: var(--space-3) var(--space-4) !important;
+ }
+ #app.highways-ui table[data-table-owner="highways-sections"] { width: 100%; }
+ #app.highways-ui table[data-table-owner="highways-sections"] :is(th, td) {
+  white-space: normal;
+ }
+ /* Only this table allows compact wrapping instead of the shared measured text floor. */
+ #app.highways-ui table[data-table-owner="highways-sections"] th { min-width: 0 !important; }
+ #app.highways-ui table[data-table-owner="highways-sections"] th:not(:nth-child(3)) {
+  width: 1% !important;
+ }
+ #app.highways-ui table[data-table-owner="highways-sections"] th:nth-child(2) { min-width: 5.4rem !important; }
+ #app.highways-ui table[data-table-owner="highways-sections"] th:nth-child(3) { min-width: 6.8rem !important; }
+ #app.highways-ui table[data-table-owner="highways-sections"] th:nth-child(5) { min-width: 5rem !important; }
+ #app.highways-ui table[data-table-owner="highways-sections"] th:nth-child(6) { min-width: 7.25rem !important; }
+ #app.highways-ui table[data-table-owner="highways-sections"] th:nth-child(7) { min-width: 7.6rem !important; }
+ #app.highways-ui[data-screen="highways"] table[data-table-owner="highways-sections"] :is(th, td) {
+  padding-inline: var(--space-3);
+  border-inline-color: color-mix(in srgb, var(--pn-table-divider) 44%, transparent);
+ }
+ #app.highways-ui[data-screen="highways"] table[data-table-owner="highways-sections"] thead > tr > th {
+  color: var(--text-primary);
+  line-height: 1.4;
+ }
+ #app.highways-ui table[data-table-owner="highways-sections"] tbody td:is(:nth-child(-n+2), :nth-child(4)) {
+  white-space: nowrap;
+ }
+ #app.highways-ui table[data-table-owner="highways-sections"] td:nth-child(6) .sub { min-inline-size: 10ch; }
+ #app.highways-ui table[data-table-owner="highways-sections"] .row-actions {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  white-space: nowrap;
+ }
+}
 /* Hallmark · shape: app screen · genre: modern-minimal · redesign: full · brand: DESIGN.md · v2.0.0 */
 /* Hallmark · pre-emit critique: P5 H4 E5 S4 R4 V4 · weakest: R, legacy cascades repeated raw hex literals and glass blurs; centralized all colors, fonts, spacing, shadows and motion into semantic theme tokens */
 

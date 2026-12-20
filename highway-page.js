@@ -218,7 +218,7 @@ export const createHighwayPage = getBindings => ctx => {
   const { PN_PAVEMENT_FORM_ENABLED,
     canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, pavementTablePresentation,
     highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
-    renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles, selectControlSectionTwoLaneDistance, controlSectionTwoLaneCoverageLabel
+    renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles, selectControlSectionTwoLaneDistance
   } = getBindings();
  const {
   state, highwayState, uiMode, header, miniIcon
@@ -389,16 +389,39 @@ export const createHighwayPage = getBindings => ctx => {
  const f = hs.filters || {};
  const imp = hs.importState || {};
 
+ const sectionDistances = new Map();
+ if (activeTab === 'sections') {
+  const bySection = new Map();
+  for (const row of hs.pavementForDistance ?? hs.pavementSegments ?? []) {
+   const id = String(row.sectionId ?? row.section_id ?? '');
+   const rows = bySection.get(id) || [];
+   rows.push(row);
+   bySection.set(id, rows);
+  }
+  for (const section of sections) sectionDistances.set(section.id, selectControlSectionTwoLaneDistance(section, {
+   pavementForDistance: bySection.get(section.id) || [],
+   stalePavementSections: hs.stalePavementSections,
+   isSyntheticFallback: hs.isSyntheticFallback
+  }));
+ }
+ const sectionCoverage = [...sectionDistances.values()];
+ const sectionUsable = sectionCoverage.filter(summary => summary.km !== null);
+ const sectionIncomplete = sectionCoverage.filter(summary => !summary.complete).length;
+ const sectionDistanceKpi = {
+  label: 'ระยะทางต่อ 2 ช่องจราจร (กม.)',
+  value: sectionUsable.length ? sectionUsable.reduce((sum, summary) => sum + summary.km, 0).toFixed(3) : 'ไม่ระบุ',
+  detail: sectionUsable.length && sectionIncomplete ? `ข้อมูลไม่ครบ ${sectionIncomplete} ตอน` : ''
+ };
  const activeSummaryMetrics = activeTab === 'pavement'
   ? (pavVm.summaryMetrics || [])
   : activeTab === 'row'
    ? (rowVm.summaryMetrics || [])
-   : (vm.summaryMetrics || []);
+   : (vm.summaryMetrics || []).map(metric => activeTab === 'sections' && metric.label === 'แนวเส้นแผนที่ (GeoJSON)' ? {...metric,...sectionDistanceKpi} : metric);
 
  const kpiHTML = activeSummaryMetrics.length
-  ? `<section class="hw-kpi-grid v282-kpi-grid" aria-label="สรุปทะเบียนทางหลวง">${activeSummaryMetrics.map((m, i) => {
+  ? `<section class="hw-kpi-grid v282-kpi-grid" ${activeTab === 'sections' ? 'data-hw-section-summary' : ''} aria-label="สรุปทะเบียนทางหลวง">${activeSummaryMetrics.map((m, i) => {
      const tone = m.tone || ['blue', 'green', 'amber', 'violet'][i % 4];
-     return `<article class="card relative overflow-hidden v282-kpi v283-enter ${hwEsc(tone)}"><span class="v282-top-accent tone-${hwEsc(tone)}" aria-hidden="true"></span><div class="v282-kpi-copy"><span class="kpi-label">${hwEsc(m.label)}</span><div class="v"><b>${hwEsc(m.value)}</b></div><div class="s">${hwEsc(m.detail || '')}</div></div></article>`;
+     return `<article class="card relative overflow-hidden v282-kpi v283-enter ${hwEsc(tone)}">${activeTab === 'sections' ? '' : `<span class="v282-top-accent tone-${hwEsc(tone)}" aria-hidden="true"></span>`}<div class="v282-kpi-copy"><span class="kpi-label">${hwEsc(m.label)}</span><div class="v"><b>${hwEsc(m.value)}</b></div><div class="s">${hwEsc(m.detail || '')}</div></div></article>`;
     }).join('')}</section>`
   : '';
 
@@ -731,12 +754,14 @@ export const createHighwayPage = getBindings => ctx => {
  `;
 
  const renderSectionTwoLane=section=>{
-  const value=selectControlSectionTwoLaneDistance(section,hs);
-  const note=controlSectionTwoLaneCoverageLabel(value);
-  if(value.km===null&&value.singleLane&&!value.incomplete&&!value.stale)return '<div class="sub" data-section-two-lane-distance>'+hwEsc(note)+'</div>';
-  return '<div class="sub" data-section-two-lane-distance>ระยะทางเทียบ 2 ช่อง (ทางหลัก): '+(value.km===null?'ไม่ระบุ':value.km.toFixed(3)+' กม.')+' · '+hwEsc(note)+'</div>';
+  const value=sectionDistances.get(section.id);
+  return '<div data-section-two-lane-distance><strong>'+(value.km===null?'ไม่ระบุ':value.km.toFixed(3))+'</strong>'
+   +(value.km!==null&&!value.complete?'<div class="sub">ข้อมูลไม่ครบช่วง</div>':'')+'</div>';
  };
  const renderSectionsTab = () => {
+  const depotRegistry = hs.registryData?.depot_assignment_v1 === true ? hs.registryData : null;
+  const depotNames = new Map((Array.isArray(depotRegistry?.depots) ? depotRegistry.depots : []).map(depot => [depot.id, depot.name]));
+  const sectionDepots = new Map((depotRegistry?.sections || []).map(section => [String(section.id), section.depot_id]));
   const routeOpts = vm.routeOptions || routes.map(r => ({ value: r.id, label: `ทล. ${r.routeCode} · ${r.officialName}` }));
   return `
    <section class="card hw-filter-bar hw-filter-list" aria-label="ตัวกรองทะเบียนตอนควบคุม">
@@ -770,35 +795,37 @@ export const createHighwayPage = getBindings => ctx => {
       ${`<button type="button" class="btn primary" data-hw-action="add-section">เพิ่มตอนควบคุม</button>`}
      </div></div>
    <div class="table-scroll">
-     <table class="tbl operational-table hw-table" data-table-owner="highways-sections">
+     <table class="tbl operational-table hw-table" data-table-owner="highways-sections" data-own-row-details>
       <thead>
        <tr>
-        <th>สายทาง</th>
-        <th>รหัสตอน</th>
-        <th>ชื่อตอนควบคุม / ต้นทาง–ปลายทาง</th>
-        <th>ช่วง กม. (ระยะทาง)</th>
-        <th>แนวเส้น / ทิศ กม.</th>
-        <th>สถานะ</th>
+        <th>ทางหลวงหมายเลข</th>
+        <th>ตอนควบคุม</th>
+        <th>ชื่อตอน</th>
+        <th>ช่วง กม.</th>
+        <th class="num">ระยะทางรวม (กม.)</th>
+        <th class="num">ระยะทางต่อ 2 ช่องจราจร (กม.)</th>
+        <th>หมวดทางหลวงที่รับผิดชอบ</th>
         <th>จัดการ</th>
        </tr>
       </thead>
       <tbody>
-       ${pagedSections.map(sec => `<tr class="${sec.isActive ? '' : 'is-inactive'}">
-        <td><strong>ทล. ${hwEsc(sec.routeCode)}</strong></td>
-        <td>${sec.hasGeometry ? browseSwatch(browseSectionColors?.get(String(sec.id))) : ''}<strong>${hwEsc(sec.sectionCode)}</strong></td>
-        <td>${hwEsc(sec.sectionName)}<div class="sub">${hwEsc([sec.originName, sec.destinationName].filter(Boolean).join(' – ') || '–')}</div></td>
-        <td class="tabular-nums"><strong>${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'}</div>${renderSectionTwoLane(sec)}</td>
-        <td><span class="pill ${sec.hasGeometry ? '' : 'warn'}">${sec.hasGeometry ? 'มีแนวเส้น' : 'ไม่มีแนวเส้น'}</span><div class="sub">${hwEsc(hwDirectionLabel(sec.kmDirectionStatus))}</div></td>
-        <td><span class="pill ${sec.isActive ? '' : 'danger'}">${sec.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>
-        <td>
-         <div class="row-actions">
-          <button type="button" class="btn hw-btn-sm" data-hw-show-section-map="${hwEsc(sec.id)}">แสดงแนว</button>
+       ${pagedSections.map(sec => `<tr class="${sec.isActive ? '' : 'is-inactive'}" tabindex="0">
+        <td class="tabular-nums">${sec.hasGeometry ? browseSwatch(browseSectionColors?.get(String(sec.id))) : ''}<strong>${hwEsc(sec.routeCode)}</strong></td>
+        <td class="tabular-nums"><strong>${hwEsc(sec.sectionCode)}</strong></td>
+        <td>${hwEsc(sec.sectionName)}</td>
+        <td class="tabular-nums"><strong>กม. ${hwEsc(sec.kmStartLabel)} - กม. ${hwEsc(sec.kmEndLabel)}</strong></td>
+        <td class="num tabular-nums">${hwEsc(sec.lengthKm)}</td>
+        <td class="num tabular-nums">${renderSectionTwoLane(sec)}</td>
+        <td>${hwEsc(depotNames.get(sectionDepots.get(String(sec.id))) || 'ยังไม่ระบุ')}</td>
+        <td class="management-column">
+         <div class="row-actions hw-pav-actions">
+          ${renderIconAction('map','data-hw-show-section-map',sec.id,{label:'แสดงแนวเส้น',text:'แสดงแนวเส้น'})}
+          ${renderIconAction('detail','data-hw-section-view',sec.id,{label:'ดู'})}
           ${renderIconAction('edit','data-hw-edit-section',sec.id)}
-          ${`<button type="button" class="btn hw-btn-sm ${sec.isActive ? 'danger' : ''}" data-hw-toggle-active="section:${hwEsc(sec.id)}:${sec.isActive ? 'false' : 'true'}">${sec.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
-          <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
+          ${renderIconAction('delete','data-hw-section-delete-preview',sec.id)}
          </div>
         </td>
-       </tr>`).join('') || '<tr><td colspan="7" class="empty">ไม่พบตอนควบคุมตามเงื่อนไข</td></tr>'}
+       </tr>`).join('') || '<tr><td colspan="8" class="empty">ไม่พบตอนควบคุมตามเงื่อนไข</td></tr>'}
       </tbody>
      </table>
     </div>
