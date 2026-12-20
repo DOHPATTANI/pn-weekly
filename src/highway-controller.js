@@ -978,6 +978,31 @@ async function loadHighwayRegistry(optionsOrForce=false){
  })();
  return highwayLoadPromise;
 }
+// Restricted pilot: the verified one-line PN Weekly source for 0042/0201 only.
+function rowAreaReference(){
+ if(highwayState.tab!=='row'||highwayState.isSyntheticFallback||highwayState.deferredRowStatus!=='ready')return null;
+ const section=highwayState.registryData?.sections?.find(s=>s.id==='HWY-S-6E46A27FF8F8');
+ const read=(camel,snake)=>section?.[camel]??section?.[snake];
+ const geometry=read('referenceGeom','reference_geom'),revision=Number(read('geometryRevision','geometry_revision'));
+ const start=Number(read('kmStartM','km_start_m')),end=Number(read('kmEndM','km_end_m'));
+ if(!section||(section.isActive??section.is_active)===false||read('sectionCode','section_code')!=='0201'||
+    read('sourceSystem','source_system')!=='doh_roadnet'||read('kmDirectionStatus','km_direction_status')!=='ascending'||
+    revision!==1||start!==69759||end!==90000||geometry?.type!=='LineString'||geometry.coordinates?.length!==1508)return null;
+ return {sectionId:section.id,mode:'provisional-registry',direction:'ascending',revision,line:geometry.coordinates,
+   anchors:[{km:start,index:0},{km:end,index:geometry.coordinates.length-1}]};
+}
+function rowAreaRecords(sectionId){
+ const value=(r,camel,snake)=>r[camel]??r[snake]??null;
+ const optionalNumber=v=>v==null||v===''?null:Number(v);
+ return (highwayState.rowSegments??[]).filter(r=>!r.isReadOnlySample&&(r.isActive??r.is_active)!==false&&
+   String(value(r,'sectionId','section_id'))===sectionId).map(r=>({
+    id:String(r.id),section:sectionId,start:optionalNumber(value(r,'kmStartM','km_start_m')),
+    end:optionalNumber(value(r,'kmEndM','km_end_m')),side:r.side,
+    left:optionalNumber(value(r,'rowWidthLeftM','row_width_left_m')),
+    right:optionalNumber(value(r,'rowWidthRightM','row_width_right_m')),
+    revision:[value(r,'geometryRevision','geometry_revision'),value(r,'updatedAt','updated_at')]
+   }));
+}
 /** Render highways from the current registry state. @returns {string} HTML; does not save business records. */
 function highways(){
  if(!host.PN_PAGES.highways){
@@ -987,7 +1012,7 @@ function highways(){
    : '<div class="notice" role="status">กำลังโหลดทะเบียนทางหลวง…</div>';
  }
  ensureHighwayRegistrySeed();
- return host.PN_PAGES.highways({...(0, host.getPageContext)()});
+ return host.PN_PAGES.highways({...(0, host.getPageContext)(),rowAreaPreviewSectionId:rowAreaReference()?.sectionId});
 }
 function hwViewModel(){
  ensureHighwayRegistrySeed();
@@ -1934,6 +1959,24 @@ function bindHighways(){
   return;
  }
  ensureHighwayRegistrySeed();
+ for(const trigger of (0,host.$$)('[data-row-area-preview]'))trigger.onclick=async event=>{
+  event.stopPropagation();
+  const source=rowAreaReference(),id=trigger.dataset.rowAreaPreview;
+  if(!source||!rowAreaRecords(source.sectionId).some(r=>r.id===id))return;
+  try{
+   const {openRowProvisionalPreview}=await import('./row-area-preview.js');
+   if(!trigger.isConnected||host.view!=='highways'||rowAreaReference()?.sectionId!==source.sectionId)return;
+   const connection=host.cloud?.config?.();
+   const stillCurrent=()=>host.view==='highways'&&rowAreaReference()?.sectionId===source.sectionId&&host.cloud?.config?.()===connection;
+   openRowProvisionalPreview({id,opener:trigger,getRows:()=>stillCurrent()?rowAreaRecords(source.sectionId):[],
+    getAxis:sectionId=>stillCurrent()&&sectionId===source.sectionId?rowAreaReference():null,
+    readDraft:connection&&host.cloudMode&&host.online ? ()=>host.cloud.loadRowEndpointDraftCloud(id) : null,
+    saveDraft:connection&&host.cloudMode&&host.online ? (expected,coordinates)=>{
+     if(!stillCurrent()||!host.online)throw Error('หน้าหรือการเชื่อมต่อเปลี่ยน กรุณาเปิดร่างใหม่');
+     return host.cloud.saveRowEndpointDraftCloud(id,expected,coordinates);
+    }:null});
+  }catch(e){if(trigger.isConnected)(0,host.toast)(e.message,true);}
+ };
  if(!highwayState.loaded&&!highwayState.loading&&host.cloudMode&&host.online)void loadHighwayRegistry();
  const demandScope=highwayState.loaded&&!highwayState.loading&&host.online&&pavementScope();
  if(demandScope&&highwayState.tab!=='pavement'&&pavementStatus()!=='ready'&&!sameRowScope(pavementDistanceRequest?.scope,demandScope))

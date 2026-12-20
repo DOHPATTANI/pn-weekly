@@ -92,6 +92,11 @@ jobs:
       - name: Verify pavement browse and ROW choices in Chromium
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-row-filter-choice.spec.ts tests/visual/highway-row-editor-choices.spec.ts tests/visual/row-csv-native-choices.spec.ts tests/visual/highway-row-transfer-pointer.spec.ts tests/visual/highway-pavement-filter-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+      - name: Verify the provisional ROW draft in Chromium and disposable PostgreSQL
+        if: steps.ci-scope.outputs.lane != 'ui-css'
+        run: |
+          node --test tests/row-endpoint-draft/postgres.test.mjs
+          node tests/row-endpoint-draft/chromium.browser.mjs
       - name: Verify unpaid-only archive against disposable PostgreSQL
         run: node --test tests/weekly-unpaid-review-postgres.mjs tests/weekly-mobile-paid-successor-postgres.mjs tests/control-section-retirement-postgres.mjs tests/highway-registry-retirement-repair-postgres.mjs tests/highway-route-metadata-retirement-postgres.mjs
       - name: Verify the approved weekly command layouts and themes
