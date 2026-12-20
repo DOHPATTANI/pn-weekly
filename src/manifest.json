@@ -104,6 +104,11 @@
     "src/ledger-review.js",
     "src/pavement-roadnet-dialog.js"
   ],
+  "row-leaflet.js": ["src/row-leaflet.js"],
+  "row-leaflet-vendor.js": ["vendor/row-leaflet/leaflet.js"],
+  "row-leaflet.css": ["vendor/row-leaflet/leaflet.css"],
+  "row-map-editor-v2.js": ["src/row-map-editor-v2.js"],
+  "row-map-readback-v2.js": ["src/row-map-readback-v2.js"],
   "row-area-preview.js": [
     "src/row-area-preview.js"
   ],
