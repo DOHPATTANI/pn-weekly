@@ -95,6 +95,7 @@ export function createP301ScopePreview(getBindings){
    output.replaceChildren();
    if(scope.year===String(header.year)&&scope.funding===header.funding){renderRows(scope,[header.state]);return;}
    if(!header.online){status.textContent='ออฟไลน์: ดูได้เฉพาะปีและกลุ่มงบในแถบหัว';return;}
+   if(!header.workspaceReady){status.textContent='ยังไม่ยืนยันข้อมูลของแหล่งนี้ กรุณาโหลดข้อมูลล่าสุด';return;}
    const groups=scope.all?header.state.fundingSources.map(group=>group.id):[scope.funding],key=JSON.stringify(groups);
    if(scope.all&&(!groups.length||groups.length>P301_PREVIEW_GROUP_LIMIT||new Set(groups).size!==groups.length||groups.some(group=>typeof group!=='string'||!group.trim()||group.length>128||group===P301_ALL_FUNDING))){
     status.textContent='ยังดูพร้อมกันทุกกลุ่มงบไม่ได้ กรุณาเลือกทีละกลุ่ม';return;
@@ -105,8 +106,8 @@ export function createP301ScopePreview(getBindings){
     if(!documents){
      documents=[];let received=0;
      for(let i=0;i<groups.length;i+=2){
-      const batch=await Promise.all(groups.slice(i,i+2).map(group=>readBounded(group,header.connection,()=>current()&&scopeContext().online)));
-      if(!current())return;
+      const batch=await Promise.all(groups.slice(i,i+2).map(group=>readBounded(group,header.connection,()=>current()&&scopeContext().workspaceReady&&scopeContext().online)));
+      if(!current()||!scopeContext().workspaceReady)return;
       if(!scopeContext().online){status.textContent='ออฟไลน์: ดูได้เฉพาะปีและกลุ่มงบในแถบหัว';return;}
       for(const [offset,data] of batch.entries()){
        const group=groups[i+offset];

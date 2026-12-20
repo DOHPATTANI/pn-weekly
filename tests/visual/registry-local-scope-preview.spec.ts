@@ -2,11 +2,11 @@ import {test,expect,type Page,type Locator} from '@playwright/test';
 import {normalizeState,applyWorkCodeCatalog} from '../../app.js';
 type Scope={funding:string;year:number};
 const dto=({funding,year}:Scope,revision=11,years=[2568,2569],count=1)=>{
- const contractRegistry=Array.from({length:count},(_,i)=>({id:'QA-'+funding+'-'+year+'-'+i,contract:'QA-'+funding+'-'+year+'-'+i,title:'งานทดสอบ '+i,year,funding,...(i===29?{deletedAt:'2026-01-01'}:{})}));
+ const contractRegistry=Array.from({length:count},(_,i)=>({id:'QA-'+funding+'-'+year+'-'+i,contract:'QA-'+funding+'-'+year+'-'+i,title:'งานทดสอบ '+i,year,funding,start:'2025-07-01',end:'2025-07-14',duration:14,...(i===29?{deletedAt:'2026-01-01'}:{})}));
  return {...applyWorkCodeCatalog(normalizeState({version:1,revision,years,funding,projects:[],reports:[],contractRegistry})),revision,loadedScope:{year,funding,reportId:null}};
 };
 test.use({serviceWorkers:'block'});
-async function fixture(page:Page,body:(scope:Scope)=>Promise<unknown>,years?:number[]){
+async function fixture(page:Page,body:(scope:Scope,host:string)=>Promise<unknown>,years?:number[]){
  const reads:Scope[]=[],unexpected:string[]=[],errors:string[]=[];
  let ready=false;
  await page.addInitScript(()=>localStorage.setItem('pn-weekly-filters',JSON.stringify({year:2569,funding:'DOH'})));
@@ -20,7 +20,7 @@ async function fixture(page:Page,body:(scope:Scope)=>Promise<unknown>,years?:num
    if(!ready)return route.fulfill({json:dto({year:2569,funding:'DOH'},11,years)});
    const {requested_funding:funding,requested_year:year,requested_report:report}=route.request().postDataJSON();
    if(report!==null)unexpected.push('report');
-   const scope={funding,year};reads.push(scope);return route.fulfill({json:await body(scope)});
+   const scope={funding,year};reads.push(scope);return route.fulfill({json:await body(scope,url.hostname)});
   }
   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
   unexpected.push(rpc||'no RPC');return route.abort();
@@ -58,13 +58,14 @@ test('Registry paginates true alternate records without operational actions, inc
  expect(f.unexpected).toEqual([]);expect(f.errors).toEqual([]);
 });
 test('Registry All combines exact eligible lists only when every scope shares a revision',async({page,hasTouch})=>{
+ const years=[2566,2567,2568,2569];
  let active=0,max=0,drift=false;
- const f=await fixture(page,async scope=>{active++;max=Math.max(active,max);await new Promise(r=>setTimeout(r,150));active--;return dto(scope,drift&&scope.funding==='PROVINCE'?12:11);});
+ const f=await fixture(page,async scope=>{active++;max=Math.max(active,max);await new Promise(r=>setTimeout(r,150));active--;return dto(scope,drift&&scope.funding==='PROVINCE'?12:11,years);},years);
  const press=(l:Locator)=>hasTouch?l.tap():l.click();
  await f.choose('year',/^ทุกปีงบประมาณ$/,press);
- await expect(f.table.locator('tbody tr')).toHaveCount(2);
- await f.choose('funding',/^ทุกกลุ่มงบ$/,press);
  await expect(f.table.locator('tbody tr')).toHaveCount(4);
+ await f.choose('funding',/^ทุกกลุ่มงบ$/,press);
+ await expect(f.table.locator('tbody tr')).toHaveCount(8);
  expect(max).toBe(2);
  drift=true;
  await f.choose('year',/^2568$/,press);
@@ -72,12 +73,12 @@ test('Registry All combines exact eligible lists only when every scope shares a 
  await expect(f.table).toHaveCount(0);expect(f.unexpected).toEqual([]);expect(f.errors).toEqual([]);
 });
 test('Registry asks to narrow very broad selections without issuing reads',async({page,hasTouch})=>{
- const years=[2565,2566,2567,2568,2569],f=await fixture(page,async scope=>dto(scope,11,years),years);
+ const years=[2561,2562,2563,2564,2565,2566,2567,2568,2569],f=await fixture(page,async scope=>dto(scope,11,years),years);
  const press=(l:Locator)=>hasTouch?l.tap():l.click();
  await f.choose('year',/^ทุกปีงบประมาณ$/,press);
- await expect(f.status).toContainText('ไม่เกิน 4 ชุด');
+ await expect(f.status).toContainText('ไม่เกิน 8 ชุด');
  await f.choose('funding',/^ทุกกลุ่มงบ$/,press);
- await expect(f.status).toContainText('10 ชุดข้อมูล');
+ await expect(f.status).toContainText('18 ชุดข้อมูล');
  expect(f.reads).toEqual([]);
  await f.choose('year',/^2568$/,press);
  await expect(f.table.locator('tbody tr')).toHaveCount(2);
@@ -110,5 +111,36 @@ test('Registry rejects stale results, wrong scope rows and offline preview reads
   await expect(f.status).toContainText('ตรวจข้อมูลครบทุกขอบเขตไม่ได้');
   await expect(f.table).toHaveCount(0);
   expect(f.reads.length).toBe(3);expect(f.unexpected).toEqual([]);expect(f.errors).toEqual([]);
+ }finally{release();}
+});
+
+test('Registry drops cached and delayed prior-project previews at the same revision',async({page,hasTouch})=>{
+ let release!:()=>void;const hold=new Promise<void>(resolve=>{release=resolve;});let oldHold=false,newPreviewReads=0;
+ try{
+  const f=await fixture(page,async(scope,host)=>{
+   if(host==='preview-switch-test.supabase.co'){
+    if(scope.year===2568)newPreviewReads++;
+    const newer=dto(scope);newer.contractRegistry.forEach(row=>{row.title='QA-new-project';});return newer;
+   }
+   if(oldHold&&scope.funding==='DOH'&&scope.year===2568)await hold;
+   return dto(scope);
+  });
+  const press=(l:Locator)=>hasTouch?l.tap():l.click();
+  await f.choose('year',/^2568$/,press);
+  await expect(f.table).toContainText('งานทดสอบ');
+  await f.choose('funding',/^งบจังหวัด$/,press);
+  await expect(f.table).toContainText('QA-PROVINCE');
+  oldHold=true;await f.choose('funding',/^(กรมทางหลวง|งบกรม)$/,press);
+  await expect.poll(()=>f.reads.length).toBe(3);
+  await page.evaluate(async()=>{const path=document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;const {cloud}=await import(path);cloud.setConfig('https://preview-switch-test.supabase.co','sb_publishable_synthetic_preview');});
+  await expect(f.status).toContainText('เปลี่ยนแหล่งข้อมูล');
+  await expect(f.table).toHaveCount(0);
+  // Perform an actual header scope refresh in the new connection before allowing previews.
+  await page.locator('#institutional-scope #funding-select').evaluate((el:HTMLSelectElement)=>{el.value='PROVINCE';el.dispatchEvent(new Event('change',{bubbles:true}));});
+  await expect.poll(()=>newPreviewReads).toBe(1);
+  await expect(f.table).toContainText('QA-new-project');
+  release();
+  await expect(f.table).not.toContainText('งานทดสอบ');
+  expect(f.errors).toEqual([]);
  }finally{release();}
 });

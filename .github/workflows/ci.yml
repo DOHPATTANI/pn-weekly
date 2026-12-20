@@ -160,6 +160,9 @@ jobs:
       - name: Verify Asset History scoped choices and preview drafts in Chromium
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/asset-history-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+      - name: Verify page-local year and funding previews in Chromium
+        run: |
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/dashboard-local-scope-preview.spec.ts tests/visual/p301-local-scope-preview.spec.ts tests/visual/registry-local-scope-preview.spec.ts --project desktop-reference --project mobile-390
       - name: Verify highway search actions and registry Browse filters
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-search-management.spec.ts

@@ -125,8 +125,8 @@ export const createDashboardPage = getBindings => ctx => {
 // Dashboard browse scope never becomes the selected report or canonical workspace scope.
 export function createDashboardBrowse(){
 const dashboardBrowse={year:'follow',funding:'follow',open:false};
-const DASHBOARD_BROWSE_CAP=4;
-const dashboardBrowseReads=new Map();
+const DASHBOARD_BROWSE_CAP=8;
+const dashboardBrowseReads=new Set();
 function dashboardBrowseSummary(doc,scope,report,rowsFor){
  if(!report)return {scope,date:'ไม่มีรอบรายงาน'};
  const entries=report.entries,validMap=value=>value&&typeof value==='object'&&!Array.isArray(value);
@@ -143,16 +143,16 @@ function dashboardBrowseResult(doc,scope,revision,rowsFor){
  if(doc.loadedScope.reportId==null?reports.length:!selected||reports.some(r=>(r.end||r.reference||'')>(selected.end||selected.reference||'')))throw Error('latest');
  return dashboardBrowseSummary(doc,scope,selected,rowsFor);
 }
-return function bindDashboardBrowse({pane,scope:current,read,mountNativeSmartChoice,rowsFor,esc}){
+return function bindDashboardBrowse({pane,scope:current,read,onConfigChange,mountNativeSmartChoice,rowsFor,esc}){
  if(!pane||dashboardBrowse.pane===pane)return;
  dashboardBrowse.dispose?.();
  dashboardBrowse.pane=pane;
- const {state,year,funding,cloudMode}=current();
+ const {state,year,funding,cloudMode,connection}=current();if(dashboardBrowse.blockedState!==state)dashboardBrowse.blockedState=null;
  const years=[...new Set(state.years.filter(Number.isSafeInteger))].sort((a,b)=>b-a),groups=[...new Map(state.fundingSources.filter(group=>group.id&&!['follow','all'].includes(group.id)).map(group=>[group.id,group])).values()];
  const revision=state.revision,headerYear=year,headerFunding=funding;
  const options=(items,value)=>items.map(([id,label])=>'<option value="'+esc(id)+'" '+(String(id)===String(value)?'selected':'')+'>'+esc(label)+'</option>').join('');
  const config=[['year','ปีงบประมาณ',['all','ทุกปีงบประมาณ'],years.map(y=>[y,String(y)])],['funding','กลุ่มงบ',['all','ทุกกลุ่มงบ'],groups.map(g=>[g.id,g.name])]];
- const invalid=()=>{const active=current();return active.view!=='dashboard'||!pane.isConnected||!pane.open||dashboardBrowse.pane!==pane||active.state.revision!==revision||headerYear!==active.year||headerFunding!==active.funding;};
+ const invalid=()=>{const active=current();return active.view!=='dashboard'||!pane.isConnected||!pane.open||dashboardBrowse.pane!==pane||active.connection!==connection||active.state!==state||active.state.revision!==revision||headerYear!==active.year||headerFunding!==active.funding;};
  const retry=pane.querySelector('[data-dash-browse-retry]'),fields=pane.querySelector('[data-dash-browse-fields]'),status=pane.querySelector('[role=status]'),output=pane.querySelector('[data-dash-browse-results]');
  pane.open=dashboardBrowse.open;
  fields.innerHTML=config.map(([axis,label,all,items])=>'<label class="field">'+label+'<select id="dashboard-browse-native-'+axis+'">'+options([['follow','ตามแถบหัว'],all,...items],dashboardBrowse[axis])+'</select></label>').join('');
@@ -162,44 +162,55 @@ return function bindDashboardBrowse({pane,scope:current,read,mountNativeSmartCho
   const pct=value=>value==null?'—':value.toLocaleString('th-TH',{maximumFractionDigits:1})+'%';
   output.innerHTML=rows.map(({scope,date,count,plan,actual})=>'<div class="panel"><strong>'+esc(groups.find(group=>group.id===scope.funding)?.name||scope.funding)+' · ปี '+scope.year+'</strong><p class="sub">'+esc(count==null?date:'สิ้นสุดรอบรายงาน '+date+' · '+count+' โครงการ')+'</p>'+(count==null?'':'<p>แผนสะสม '+pct(plan)+' · ผลสะสม '+pct(actual)+'</p>')+'</div>').join('');
  };
+
+ async function readBoundedDashboardScope(key,scope,connection,owner,state,alive){
+  while(alive()){
+   const old=[...dashboardBrowseReads].find(p=>p.connection===connection&&p.key===key);
+   if(old?.owner===owner&&old.state===state)return old.promise;
+   if(old){await old.promise.catch(()=>{});continue;}
+   if(dashboardBrowseReads.size>=2){await Promise.race([...dashboardBrowseReads].map(p=>p.promise.catch(()=>{})));continue;}
+   const item={connection,key,owner,state,promise:read(scope)};
+   dashboardBrowseReads.add(item);try{return await item.promise;}finally{dashboardBrowseReads.delete(item);}
+  }
+ }
  async function refresh(){
   const token=++request;
   output.replaceChildren();status.textContent='';retry.hidden=true;
-  if(invalid())return;
+  if(invalid()||dashboardBrowse.blockedState===state){if(current().connection!==connection||dashboardBrowse.blockedState===state)status.textContent='เปลี่ยนแหล่งข้อมูลแล้ว กรุณารอให้ข้อมูลใหม่โหลดเสร็จ';return;}
   const localYears=dashboardBrowse.year==='all'?years:[dashboardBrowse.year==='follow'?headerYear:Number(dashboardBrowse.year)];
   const localFundings=dashboardBrowse.funding==='all'?groups.map(g=>g.id):[dashboardBrowse.funding==='follow'?headerFunding:dashboardBrowse.funding];
   const size=localYears.length*localFundings.length;
   if(size>DASHBOARD_BROWSE_CAP){status.textContent='ขอบเขตนี้มี '+size+' ชุดข้อมูล เลือกปีหรือกลุ่มงบให้เหลือไม่เกิน '+DASHBOARD_BROWSE_CAP+' ชุด';return;}
   if(!size||localYears.some(y=>!years.includes(y))||localFundings.some(f=>!groups.some(g=>g.id===f))){status.textContent='ไม่พบปีหรือกลุ่มงบที่เลือก';return;}
   if(size===1&&localYears[0]===headerYear&&localFundings[0]===headerFunding){status.textContent='กำลังแสดงข้อมูลตามแถบหัวในแดชบอร์ดด้านล่าง';return;}
-  if(!navigator.onLine||!cloudMode){status.textContent='ต้องเชื่อมต่อเพื่อดูข้อมูลนอกแถบหัว';return;}
-  if(!Number.isSafeInteger(revision)){status.textContent='ไม่พบรุ่นข้อมูลที่ยืนยันได้';return;}
+  if(!connection||!navigator.onLine||!cloudMode){status.textContent='ต้องเชื่อมต่อเพื่อดูข้อมูลนอกแถบหัว';return;}
+  if(!current().workspaceReady||!Number.isSafeInteger(revision)){status.textContent='ยังไม่ยืนยันข้อมูลของแหล่งนี้ กรุณาโหลดข้อมูลล่าสุด';return;}
   const scopes=localYears.flatMap(y=>localFundings.map(f=>({year:y,funding:f}))),out=[],basket=JSON.stringify([revision,scopes]);
   const complete=rows=>{status.textContent='แยกตามรอบรายงานของแต่ละปีและกลุ่มงบ ไม่รวมเปอร์เซ็นต์ข้ามชุด';show(rows);};
-  if(dashboardBrowse.basket?.key===basket){complete(dashboardBrowse.basket.rows);return;}
+  if(dashboardBrowse.basket?.connection===connection&&dashboardBrowse.basket.state===state&&dashboardBrowse.basket.key===basket){complete(dashboardBrowse.basket.rows);return;}
   let next=0,failed=false;
-  const alive=()=>!invalid()&&request===token&&!failed;
+  const owner=dashboardBrowse.owner??=Symbol(),alive=()=>current().workspaceReady&&navigator.onLine&&!invalid()&&request===token&&!failed;
   async function worker(){
    while(alive()&&next<scopes.length){
     const i=next++,scope=scopes[i],key=JSON.stringify([revision,scope]);
     try {
-     while(alive()&&!dashboardBrowseReads.has(key)&&dashboardBrowseReads.size>=2)await Promise.race([...dashboardBrowseReads.values()].map(p=>p.catch(()=>{})));
+     const receipt=await readBoundedDashboardScope(key,scope,connection,owner,state,alive);
      if(!alive())return;
-     if(!dashboardBrowseReads.has(key)){
-      const p=read(scope).finally(()=>{if(dashboardBrowseReads.get(key)===p)dashboardBrowseReads.delete(key);});
-      dashboardBrowseReads.set(key,p);
-     }
-     out[i]=dashboardBrowseResult(await dashboardBrowseReads.get(key),scope,revision,rowsFor);
+     out[i]=dashboardBrowseResult(receipt,scope,revision,rowsFor);
     }catch{failed=true;if(!invalid()&&request===token){status.textContent='ตรวจข้อมูลครบทุกขอบเขตไม่ได้ โหลดหน้าล่าสุดหรือเลือกขอบเขตอีกครั้ง';retry.hidden=false;}return;}
    }
   }
   status.textContent='กำลังตรวจข้อมูล '+size+' ชุด';
   await Promise.all([worker(),worker()]);
-  if(alive()&&out.length===scopes.length){dashboardBrowse.basket={key:basket,rows:out};complete(out);}
+  if(alive()&&out.length===scopes.length){dashboardBrowse.basket={connection,state,key:basket,rows:out};complete(out);}
  }
  pane.ontoggle=()=>{if(pane.open!==dashboardBrowse.open){dashboardBrowse.open=pane.open;refresh();}};
  retry.onclick=refresh;
- dashboardBrowse.dispose=()=>{++request;handles.forEach(handle=>handle?.dispose());};
+ const invalidate=message=>{++request;dashboardBrowse.basket=null;dashboardBrowse.owner=Symbol();output.replaceChildren();retry.hidden=true;status.textContent=message;};
+ const disconnect=onConfigChange(()=>{dashboardBrowse.blockedState=current().state;invalidate('เปลี่ยนแหล่งข้อมูลแล้ว กรุณารอให้ข้อมูลใหม่โหลดเสร็จ');});
+ const offline=()=>invalidate('ต้องเชื่อมต่อเพื่อดูข้อมูลนอกแถบหัว');
+ window.addEventListener('offline',offline);
+ dashboardBrowse.dispose=()=>{++request;disconnect();window.removeEventListener('offline',offline);handles.forEach(handle=>handle?.dispose());};
  if(pane.open)refresh();
 }
 

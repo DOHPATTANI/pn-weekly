@@ -183,7 +183,7 @@ let startupPath=location.pathname;
 document.addEventListener('click',event=>{const button=event.target.closest?.('button[data-view]:not(:disabled)');if(!button)return;if(button.onclick){queuedView=undefined;return;}queuedView=button;}, {capture:true,signal:startupNav.signal});
 const selectStartupRoute=()=>{startupPath=location.pathname;queuedView=undefined;view=pathToView();};
 window.addEventListener('popstate',selectStartupRoute,{signal:startupNav.signal});
-let storageWarning=false,draftStoreUnavailable=false,weeklyOfflineInstallError='',finishStartupBranding,startupBrandingOrigin;const updateWeeklyDraftNotice=createWeeklyDraftRiskNotice();async function cacheWorkspace(data,revision){const result=await writeStore(data,revision);storageWarning=result?.durable===false;return result;}
+const previewWorkspaceConnections=new WeakMap(),previewWorkspaceReady=()=>!!cloud.config()&&previewWorkspaceConnections.get(state)===cloud.config();let storageWarning=false,draftStoreUnavailable=false,weeklyOfflineInstallError='',finishStartupBranding,startupBrandingOrigin;const updateWeeklyDraftNotice=createWeeklyDraftRiskNotice();async function cacheWorkspace(data,revision){const result=await writeStore(data,revision);storageWarning=result?.durable===false;return result;}
 const weeklyColdPreview=view==='weekly'&&new URLSearchParams(location.search).get('weekly-scope-preview')==='1', ordinaryColdEntry=!weeklyColdPreview&&['projects','weekly'].includes(view), weeklyColdIntent=weeklyColdPreview?
  await import('./weekly-page.js').then(({tryWeeklyColdPreview})=>tryWeeklyColdPreview({cloud,getView:()=>view,readOutbox:()=>readOutbox({strict:true}),
   validateWorkspace:validateLoadedWorkspace,mayEdit:(workspace,id,pid)=>{const r=workspace.reports.find(row=>row.id===id);return !!r?.entries?.[pid]&&!weeklyInlinePaidLocked(r,r.entries[pid]);}})).catch(()=>null):null;
@@ -912,7 +912,7 @@ function startInlineReportName(pid,kind='title'){const reportId=selected,r=repor
 let p301Filter='all',p301Query='';
 const p301StatusLabel={all:'สัญญาทั้งหมด',ready:'พร้อมจัดทำ',done:'จัดทำแล้ว',pending:'รอคิดค่าเสื่อม',exempt:'รับรู้เป็นค่าใช้จ่าย'};
 /** Render p301 from the current validated scope. @returns {string} HTML; does not save business records. */
-const getP301Bindings=() => ({ esc, fmt, money, registryCurrent, latestContractEntry, rowFactsHTML, renderIconAction, renderModalAction, p301Record, p301WorkflowStatus, p301MatchesFilteredRecord, registryRecords, renderReferenceMetrics, selectP301ReferenceMetrics, mountNativeSmartChoice, scopeContext:()=>({view,year,funding,state,connection:cloud.config(),online:cloudMode&&navigator.onLine}), readP301Preview:group=>cloud.loadP301ExportCloud(group,{quiet:true}) });
+const getP301Bindings=() => ({ esc, fmt, money, registryCurrent, latestContractEntry, rowFactsHTML, renderIconAction, renderModalAction, p301Record, p301WorkflowStatus, p301MatchesFilteredRecord, registryRecords, renderReferenceMetrics, selectP301ReferenceMetrics, mountNativeSmartChoice, scopeContext:()=>({view,year,funding,state,connection:cloud.config(),workspaceReady:previewWorkspaceReady(),online:cloudMode&&navigator.onLine}), readP301Preview:group=>cloud.loadP301ExportCloud(group,{quiet:true}) });
 function p301(){
  if(!PN_PAGES.p301){
   loadP301Page(getP301Bindings,()=>{if(view==='p301')render();});
@@ -1231,7 +1231,7 @@ function bindSharedContractTools(){
 /** Bind reference dashboard filters to the existing read state and export owners.
  * @returns {void} Attaches idempotent handlers; no automatic persistence writes.
  */
-function bindReferenceDashboardControls(){PN_PAGES.dashboardBrowse?.({pane:$('#dashboard-browse'),scope:()=>({state,year,funding,view,cloudMode}),read:scope=>cloud.loadCloud({...scope,screen:true},{quiet:true}),mountNativeSmartChoice,rowsFor,esc});
+function bindReferenceDashboardControls(){PN_PAGES.dashboardBrowse?.({pane:$('#dashboard-browse'),scope:()=>({state,year,funding,view,cloudMode,connection:cloud.config(),workspaceReady:previewWorkspaceReady()}),onConfigChange:cloud.onConfigChange,read:scope=>cloud.loadCloud({...scope,screen:true},{quiet:true}),mountNativeSmartChoice,rowsFor,esc});
  $$('[data-dashboard-completion]').forEach(button=>button.onclick=()=>{
   dashboardCompletion=button.dataset.dashboardCompletion===dashboardCompletion?'':button.dataset.dashboardCompletion;
   page=1;render();const table=$('#dashboard-project-table');table?.focus({preventScroll:true});
@@ -1636,7 +1636,7 @@ function compactOperationalLayout(){
  updateExecutiveNotifications();
  mountReferenceLayout({$,view,state,report,weeklyRows:()=>reportRowsMatching(activeRows()),sharedRegistryRows:()=>sharedRegistryRows(registryVisibleRecords())});
  mountPNCompactFilters(app,view);
- if(view==='projects'){PN_PAGES.registryBrowse?.({pane:$('#registry-browse'),current:()=>({state,year,funding,view,cloudMode}),read:scope=>cloud.loadCloud({...scope,screen:true},{quiet:true}),mountNativeSmartChoice,esc});mountNativeSmartChoice($('#institutional-scope #year'),'registry-scope-year','ปีงบประมาณ');mountNativeSmartChoice($('#institutional-scope #funding-select'),'registry-scope-funding','กลุ่มงบ');mountNativeSmartChoice(app.querySelector('.registry-density select[data-table-size=registry]'),'registry-row-count','จำนวนแถวต่อหน้า');}if(view==='highways'){mountNativeSmartChoice($('#hw-row-section'),'hw-row-section-choice','ตอนควบคุม');mountNativeSmartChoice($('#hw-row-side'),'hw-row-side-choice','ฝั่งเขตทาง');}scheduleOperationalLayout();
+ if(view==='projects'){PN_PAGES.registryBrowse?.({pane:$('#registry-browse'),current:()=>({state,year,funding,view,cloudMode,connection:cloud.config(),workspaceReady:previewWorkspaceReady()}),onConfigChange:cloud.onConfigChange,read:scope=>cloud.loadCloud({...scope,screen:true},{quiet:true}),mountNativeSmartChoice,esc});mountNativeSmartChoice($('#institutional-scope #year'),'registry-scope-year','ปีงบประมาณ');mountNativeSmartChoice($('#institutional-scope #funding-select'),'registry-scope-funding','กลุ่มงบ');mountNativeSmartChoice(app.querySelector('.registry-density select[data-table-size=registry]'),'registry-row-count','จำนวนแถวต่อหน้า');}if(view==='highways'){mountNativeSmartChoice($('#hw-row-section'),'hw-row-section-choice','ตอนควบคุม');mountNativeSmartChoice($('#hw-row-side'),'hw-row-side-choice','ฝั่งเขตทาง');}scheduleOperationalLayout();
 }
 let lastNormalizedState,navigatingPopstate=false,routeInitialized=false;
 
@@ -1890,7 +1890,7 @@ function bindRegistryClassification(){
 function catalog(){return PN_PAGES.catalog(getPageContext());}
 function bindCatalog(){catalogManager.bind();$('#depreciation-reference')?.addEventListener('click',e=>depreciationCatalogDialog('',e.currentTarget));$('#work-catalog-reference')?.addEventListener('click',e=>workCatalogDialog(e.currentTarget));if(view==='catalog'&&!highwayState.loaded&&!highwayState.loading)void loadHighwayRegistry({silent:false});}
 async function loadWorkspace(scope,{revalidate=false,allowRepair=true,deferBranding,quiet=false,superseded}={}){
- const cachedState=state;
+ const cachedState=state,previewConnection=cloud.config();
  const requestScope={...scope||{funding,year},screen:true};
  const ordinary=()=>cloud.loadCloud(requestScope,{quiet});
  const data=revalidate?await readWeeklyRevalidated({scope:requestScope,config:cloud.config,ordinary,request:cloud.revalidateWeeklyScreen,cache:weeklyRawScreenCache(),clean:async()=>!(await readOutbox()).some(j=>j.kind!=='activity')}):await ordinary();if(!data||superseded?.())return data;
@@ -1899,7 +1899,7 @@ async function loadWorkspace(scope,{revalidate=false,allowRepair=true,deferBrand
  if(data.referenceDeferred&&deferBranding?.()&&data.settings?.workCodeCatalog?.version===DOH_WORK_CATALOG.version&&canDeferStartupBranding(data,r,normalizeState,reportLinkAudit))finishStartupBranding=prepareStartupBranding(data,cloud);else if(data.referenceDeferred)jobs.push((async()=>{let cached;try{cached=JSON.parse(localStorage.getItem('pn-weekly-branding')||'null');}catch{}const branding=await cloud.loadBrandingCloud(cached?.hash,{quiet}),asset=branding?.notModified?cached:branding;if(asset&&typeof asset.logo==='string'&&!superseded?.()){data.settings.logo=asset.logo;try{localStorage.setItem('pn-weekly-branding',JSON.stringify(asset));}catch{}}})());
  if(r?.locked&&Object.keys(r.entries||{}).length&&!Object.keys(r.snapshots||{}).length)jobs.push((async()=>{const detail=reusableReportDetail(data,cachedState)||await cloud.loadDetailCloud(r.id,{quiet});if(!detail?.report||detail.revision!==data.revision)throw Error('ข้อมูลเปลี่ยนระหว่างโหลดรายงาน กรุณาโหลดล่าสุดอีกครั้ง');data.reports=data.reports.map(x=>x.id===r.id?detail.report:x);data.loadedScope={...data.loadedScope,previousEntries:detail.previousEntries||data.loadedScope.previousEntries||{}};})());
  const results=await Promise.allSettled(jobs);const failed=results.find(result=>result.status==='rejected');if(failed)throw failed.reason;
- if(superseded?.())return data;data.importHistoryDeferred=true;if(!data.contractors){if(!allowRepair)throw Error('ข้อมูลจากฐานไม่ครบ กรุณาลองโหลดใหม่');normalizeState(data);const result=await cloud.saveCloud(data,data.revision||0);data.revision=result.revision;}return data;
+ if(superseded?.())return data;data.importHistoryDeferred=true;if(!data.contractors){if(!allowRepair)throw Error('ข้อมูลจากฐานไม่ครบ กรุณาลองโหลดใหม่');normalizeState(data);const result=await cloud.saveCloud(data,data.revision||0);data.revision=result.revision;}const scopeInfo=data.loadedScope;if(previewConnection&&cloud.config()===previewConnection&&scopeInfo&&Number.isSafeInteger(data.revision)&&data.revision>=0&&Number.isSafeInteger(scopeInfo.year)&&typeof scopeInfo.funding==='string'&&(!requestScope.year||scopeInfo.year===requestScope.year)&&(!requestScope.funding||scopeInfo.funding===requestScope.funding)&&Array.isArray(data.years)&&data.years.includes(scopeInfo.year)&&Array.isArray(data.fundingSources)&&data.fundingSources.some(group=>group?.id===scopeInfo.funding)&&Array.isArray(data.projects)&&Array.isArray(data.contractRegistry)&&Array.isArray(data.reports)&&(scopeInfo.reportId===null||data.reports.some(report=>report?.id===scopeInfo.reportId)))previewWorkspaceConnections.set(data,previewConnection);return data;
 }
 
 function weekLabel(r){if(/^สัปดาห์ที่/.test(r.title))return r.title;const n=r.title.match(/(?:รอบที่|สัปดาห์ที่)\s*(\d+)/);return 'สัปดาห์ที่ '+(n?.[1]||state.reports.filter(x=>(!x.year||x.year===year)&&(!x.funding||x.funding===funding)).slice().sort((a,b)=>(a.end||'').localeCompare(b.end||'')).findIndex(x=>x.id===r.id)+1);}

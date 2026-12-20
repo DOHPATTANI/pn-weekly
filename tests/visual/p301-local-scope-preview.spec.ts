@@ -12,7 +12,7 @@ async function fixture(page:Page,body:(group:string)=>Promise<unknown>,extraGrou
   if(url.hostname==='127.0.0.1')return route.continue();
   if(!url.hostname.endsWith('.supabase.co'))return route.abort();
   const rpc=url.pathname.split('/').at(-1);
-  if(rpc==='pn2_load_scope'||rpc==='pn2_load_screen')return route.fulfill({json:{...workspace,fundingSources:[...workspace.fundingSources,...extraGroups.map(id=>({id,name:id}))]}});
+  if(rpc==='pn2_load_scope'||rpc==='pn2_load_screen')return route.fulfill({json:{...workspace,loadedScope:{funding:'DOH',year:2569,reportId:null},fundingSources:[...workspace.fundingSources,...extraGroups.map(id=>({id,name:id}))]}});
   if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
   if(rpc==='pn2_load_p301_export'){
    const {requested_funding:group}=route.request().postDataJSON();reads.push(group);
