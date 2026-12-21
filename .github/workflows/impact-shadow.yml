@@ -35,7 +35,7 @@ jobs:
           esac
           test "${#EXPECTED_SHA}" -eq 40 || { echo "Invalid expected_sha length" >&2; exit 1; }
           test "$EXPECTED_SHA" = "${GITHUB_SHA-}" || { echo "Runner SHA mismatch" >&2; exit 1; }
-          checkout_sha=$(git rev-parse HEAD)
+          checkout_sha=$(git -c safe.directory="$GITHUB_WORKSPACE" -C "$GITHUB_WORKSPACE" rev-parse HEAD)
           test "$checkout_sha" = "$EXPECTED_SHA" || { echo "Checkout SHA mismatch" >&2; exit 1; }
       - uses: actions/setup-node@v5
         with:

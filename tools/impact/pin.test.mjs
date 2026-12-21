@@ -16,7 +16,7 @@ for(const [name,pin,runner,ok] of [
   assert.equal(head.status,0);
   assert.ok(guard);
   const result=spawnSync(process.env.PN_TEST_SH||'sh',['-ec',guard],
-    {env:{...process.env,EXPECTED_SHA:pin,GITHUB_SHA:runner},encoding:'utf8'});
+    {env:{...process.env,EXPECTED_SHA:pin,GITHUB_SHA:runner,GITHUB_WORKSPACE:process.cwd().split(String.fromCharCode(92)).join('/')},encoding:'utf8'});
   assert.ifError(result.error);
   assert.equal(result.status,ok?0:1,result.stderr);
 });
