@@ -10,7 +10,7 @@ on:
         options: [startup-only, full, diagnostic]
         default: startup-only
       expected_sha:
-        description: Exact commit SHA required for full mode
+        description: Exact commit SHA required for full mode; optional pin for startup checks
         type: string
         default: ''
 permissions:
@@ -24,15 +24,19 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Confirm exact checkout for full Shadow
-        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
+      - name: Confirm exact checkout for pinned Shadow
+        if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'full' || inputs.expected_sha != '')
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
-          set -euo pipefail
-          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$EXPECTED_SHA" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          set -eu
+          case "${EXPECTED_SHA-}" in
+            ''|*[!0123456789abcdef]*) echo "Invalid expected_sha format" >&2; exit 1 ;;
+          esac
+          test "${#EXPECTED_SHA}" -eq 40 || { echo "Invalid expected_sha length" >&2; exit 1; }
+          test "$EXPECTED_SHA" = "${GITHUB_SHA-}" || { echo "Runner SHA mismatch" >&2; exit 1; }
+          checkout_sha=$(git rev-parse HEAD)
+          test "$checkout_sha" = "$EXPECTED_SHA" || { echo "Checkout SHA mismatch" >&2; exit 1; }
       - uses: actions/setup-node@v5
         with:
           node-version: 22
