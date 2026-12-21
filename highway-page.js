@@ -124,7 +124,7 @@ function hwSortLedgerTable(segments,sort,keys,value){
 }
 function hwLedgerSortHeader(key,label,sort,numeric=false){
  const direction=sort?.key===key?sort.direction:'none';
- return `<th scope="col" data-pn-sort-column="${key}" aria-sort="${direction}"${numeric?' class="num"':''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
+ return `<th scope="col" aria-label="${label}" data-pn-sort-column="${key}" aria-sort="${direction}"${numeric?' class="num"':''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
 }
 
 function hwNormalizeSectionRow(s, routeById) {
@@ -837,7 +837,7 @@ export const createHighwayPage = getBindings => ctx => {
       <tr>
        ${hwRouteColumns.map(([key, label]) => {
         const direction = hs.routeTableSort?.key === key ? hs.routeTableSort.direction : 'none';
-        return `<th scope="col" data-pn-sort-column="${key}" aria-sort="${direction}"${key === 'sectionCount' ? ' class="num"' : ''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
+        return `<th scope="col" aria-label="${label}" data-pn-sort-column="${key}" aria-sort="${direction}"${key === 'sectionCount' ? ' class="num"' : ''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
        }).join('')}
        <th>จัดการ</th>
       </tr>
@@ -914,7 +914,7 @@ export const createHighwayPage = getBindings => ctx => {
        <tr>
         ${hwSectionColumns.map(([key,label])=>{
          const direction=hs.sectionTableSort?.key===key?hs.sectionTableSort.direction:'none';
-         return `<th scope="col" data-pn-sort-column="${key}" aria-sort="${direction}"${['lengthKm','twoLaneKm'].includes(key)?' class="num"':''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
+         return `<th scope="col" aria-label="${label}" data-pn-sort-column="${key}" aria-sort="${direction}"${['lengthKm','twoLaneKm'].includes(key)?' class="num"':''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
         }).join('')}
         <th>จัดการ</th>
        </tr>

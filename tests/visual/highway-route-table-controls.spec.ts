@@ -77,6 +77,8 @@ test('Route Registry sorts all filtered rows before pagination, with keyboard an
  const unexpected=await fixture(page);
  await page.goto('/highways');await openRoutes(page);
  const table=routeTable(page);
+ const namedtable= table.getByRole('columnheader',{name:'รหัสสายทาง',exact:true});
+ await expect(namedtable.getByRole('button',{name:'เรียงตามรหัสสายทาง',exact:true})).toHaveCount(1);
  const filter=page.locator('#hw-routes-search');
  await filter.fill('ชุดทดสอบ');await filter.press('Enter');
  await expect(codes(table)).toHaveCount(10);
@@ -195,6 +197,8 @@ test('Control Sections sorts all filtered pages, keeps missing values last and p
  test.skip(info.project.name!=='desktop-reference');
  const unexpected=await fixture(page);await page.goto('/highways');await openSections(page);
  const table=sectionTable(page);
+ const namedtable= table.getByRole('columnheader',{name:'ทางหลวงหมายเลข',exact:true});
+ await expect(namedtable.getByRole('button',{name:'เรียงตามทางหลวงหมายเลข',exact:true})).toHaveCount(1);
  const filters=page.getByRole('region',{name:'ตัวกรองทะเบียนตอนควบคุม'});
  const toggle=filters.getByRole('button',{name:'ตัวกรอง',exact:true});
  if(await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
@@ -292,6 +296,8 @@ test('Pavement and ROW sort only the visible ledger and preserve downloaded CSV 
  test.skip(info.project.name!=='desktop-reference');
  const unexpected=await fixture(page,true);await page.goto('/highways');await openLedger(page,'pavement');
  const pav=ledgerTable(page,'pavement');
+ const namedpav= pav.getByRole('columnheader',{name:'ช่องจราจร',exact:true});
+ await expect(namedpav.getByRole('button',{name:'เรียงตามช่องจราจร',exact:true})).toHaveCount(1);
  await expect(pav.locator('thead [data-pn-sort-column]')).toHaveCount(5);
  expect((await ledgerIds(pav,'pavement'))[0]).toBe('qa-pav-0');
  const originalPav=await ledgerDownload(page,'pavement','csv'), originalPavGeo=await ledgerDownload(page,'pavement','geojson');
@@ -311,6 +317,8 @@ test('Pavement and ROW sort only the visible ledger and preserve downloaded CSV 
  expect(await ledgerDownload(page,'pavement','geojson')).toBe(originalPavGeo);
  await openLedger(page,'row');
  const row=ledgerTable(page,'row');
+ const namedrow= row.getByRole('columnheader',{name:'ความกว้างเขตทางทั้งหมด',exact:true});
+ await expect(namedrow.getByRole('button',{name:'เรียงตามความกว้างเขตทางทั้งหมด',exact:true})).toHaveCount(1);
  await expect(row.locator('thead [data-pn-sort-column]')).toHaveCount(3);
  const originalRow=await ledgerDownload(page,'row','csv'), originalRowGeo=await ledgerDownload(page,'row','geojson');
  expect(tokenizeCsv(originalRow).rows).toHaveLength(5);
