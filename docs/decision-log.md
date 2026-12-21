@@ -1161,6 +1161,11 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 
 Use the existing control-section assignment by ID for Control Sections, Pavement and Right of Way. Reuse the searchable choice control and export the filtered dataset in highway, section and start-station order. Keep CSV schemas, existing filename rules, geometries and production data unchanged. Revert the feature commit and rebuild to roll back.
 
-## 2026-12-21 - Separate read projection for operational highway alignments
+### 2026-12-21 · Shared highway map controls and per-side ROW widths
+- Keep the existing ROW centreline and official kilometre stations. Display only the recorded left/right widths as offsets from the direction-verified centreline; these map bands are not surveyed limits. Unknown widths/direction receive no invented side measurements.
+- Place Street View and expand above the map with a single shared toolbar. Remove the app's numeric zoom badge and redundant ROW/pavement headers without disabling underlying map navigation. Add high-contrast Longdo layer options.
+- Keep ROW orientation display metadata outside the ordered geometry tail of the shared pavement/ROW ledger contract. Rollback is a web-only patch reversal; no data, RPC or migration changes.
 
-The latest verified GeoJSON is staged into an independent source table with an explicit preview and idempotent activation. The public RPC emits only eligible exact registered spans, existing enabled directional pairs whose source matches, and directly recorded eligible pavement segments. No ROW axis or official station data is changed, and no legacy geometry is substituted. This migration does not load the production file or enable app adoption. Roll the app reader back first; do not modify the ROW schema for a rollback.
+## 2026-12-21 - Independent operational alignment and map read projection
+
+Stage exact approved source on an independent contract with matched active section/station identity. Gate the map projection off by default until the trusted nonempty receipt and approved rollout. Operational route/control/pavement maps, when active, do not substitute the old geometry on a missing response. ROW retains its official axis, widths and revision. Hold mismatched 0042/0201 plus three unapproved pairs; pavement uses exact recorded geometries, not ratio-estimated cuts. No migration or data is applied by this PR-review action. Roll back map activation before considering removal of the additive reader; leave ROW untouched.

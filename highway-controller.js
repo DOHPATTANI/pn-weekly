@@ -837,6 +837,32 @@ function rowConnection(){
  if(config!==observedRowConfig){observedRowConfig=config;rowConnectionEpoch=config==null?null:{};}
  return rowConnectionEpoch;
 }
+// The new GeoJSON is an opt-in read receipt, never a replacement for the official ROW axis.
+let operationalMapReceipt = null;
+const operationalMapsEnabled = () => host.state?.settings?.highwayConfig?.features?.operationalSourceMaps === true;
+const operationalMapSource = () => {
+ if (!operationalMapsEnabled()) return undefined;
+ const connection = rowConnection();
+ return connection && host.online && operationalMapReceipt?.connection === connection &&
+  operationalMapReceipt.token === highwayLoadToken ? operationalMapReceipt.data : null;
+};
+function ensureOperationalMapSource() {
+ if (!operationalMapsEnabled() || !host.online || !highwayState.loaded || highwayState.loading ||
+     highwayState.isSyntheticFallback || highwayState.tab === 'row' ||
+     typeof host.cloud?.loadHighwayOperationalSourceCloud !== 'function') return;
+ const connection = rowConnection(), token = highwayLoadToken;
+ if (!connection || (operationalMapReceipt?.connection === connection && operationalMapReceipt.token === token)) return;
+ const pending = {connection,token,data:null};
+ operationalMapReceipt = pending;
+ void Promise.resolve().then(()=>host.cloud.loadHighwayOperationalSourceCloud()).then(result=>{
+  const source = result?.operational_source_v1;
+  if (pending === operationalMapReceipt && rowConnection() === connection && token === highwayLoadToken &&
+      Array.isArray(source?.section_lines) && Array.isArray(source?.pavement_lines)) pending.data = source;
+ }).catch(()=>{}).finally(()=>{
+  if (pending === operationalMapReceipt && rowConnection() === connection && token === highwayLoadToken &&
+      host.view === 'highways' && highwayState.tab !== 'row' && pending.data) (0,host.render)();
+ });
+}
 function rowScope(){
  const key=rowConnection();
  return key==null||key!==rowRegistryConnection||rowRegistryToken!==highwayLoadToken?null:{key,token:highwayLoadToken,excluded:highwayState.excludedSampleIds};
@@ -1154,7 +1180,7 @@ function highways(){
    : '<div class="notice" role="status">กำลังโหลดทะเบียนทางหลวง…</div>';
  }
  ensureHighwayRegistrySeed();
- return host.PN_PAGES.highways({...(0, host.getPageContext)(),rowMapDesktop:rowMapDesktop()});
+ return host.PN_PAGES.highways({...(0, host.getPageContext)(),rowMapDesktop:rowMapDesktop(),operationalMapSource:operationalMapSource()});
 }
 function hwViewModel(){
  ensureHighwayRegistrySeed();
@@ -1165,7 +1191,8 @@ function hwViewModel(){
   selectedSectionId:highwayState.selectedSectionId,
   selectedRouteId:highwayState.selectedRouteId,
   config:host.state?.settings?.highwayConfig,
-  isSyntheticFallback:highwayState.isSyntheticFallback
+  isSyntheticFallback:highwayState.isSyntheticFallback,
+  operationalMapSource:operationalMapSource()
  });
 }
 function hwPavementViewModel(){
@@ -1175,7 +1202,8 @@ function hwPavementViewModel(){
   pavementSegments:highwayState.pavementSegments||[],
   filters:highwayState.pavementFilters,
   selectedSegmentId:highwayState.selectedPavementId,
-  config:host.state?.settings?.highwayConfig
+  config:host.state?.settings?.highwayConfig,
+  operationalMapSource:operationalMapSource()
  });
 }
 function hwRowViewModel(){
@@ -1559,6 +1587,7 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
  if(switchMobile)highwayState.mobilePane='map';
  const vm=hwViewModel();
  const sec=vm.filteredSections.find(s=>s.id===sectionId)||vm.selectedSection;
+ const mapSection=operationalMapsEnabled()?vm.mapFeatures.find(s=>s.id===sectionId):sec;
  if(!['search','routes','sections'].includes(highwayState.tab)){
   highwayState.tab='search';
   (0, host.render)();
@@ -1586,16 +1615,15 @@ function focusHighwaySectionOnMap(sectionId,switchMobile=false){
   sub.textContent=`ทล. ${sec.routeCode} ตอน ${sec.sectionCode} · ${sec.sectionName} (${sec.kmStartLabel} – ${sec.kmEndLabel})`;
  }
  const focusBtn=(0, host.$)('#app .hw-map-pane [data-hw-action="focus-map"]');
- if(focusBtn)focusBtn.disabled=!sec;
+ if(focusBtn)focusBtn.disabled=!mapSection;
  syncHighwayLineStylePanel(sec);
  (0, host.$)('#hw-road-manager')?.syncRoadManager?.();
  if(highwayMapHandle){
   (0, host.updateHighwayMap)(highwayMapHandle,{layerMode:'sections',features:vm.mapFeatures,selectedSectionId:sectionId});
   if(sec){
-   const zoomed=(0, host.zoomToHighwaySection)(highwayMapHandle,sec);
-   if(!sec.hasGeometry||!zoomed){
-    if(!sec.hasGeometry)(0, host.toast)('ตอนที่เลือกยังไม่มีแนวเส้น GeoJSON — แสดงตารางข้อมูลต่อเนื่อง');
-   }
+   if(mapSection)(0, host.zoomToHighwaySection)(highwayMapHandle,mapSection);
+   if(!mapSection||(!operationalMapsEnabled()&&!mapSection.hasGeometry))
+    (0, host.toast)('ตอนที่เลือกยังไม่มีแนวเส้น GeoJSON — แสดงตารางข้อมูลต่อเนื่อง');
   }
  }
 }
@@ -1632,7 +1660,7 @@ function focusHighwayPhase2FeatureOnMap(tabKind,featureId,switchMobile=false){
  const sub=(0, host.$)('#app .hw-map-pane .hw-pane-head .sub');
  if(sub&&item){
   sub.textContent=isPav
-   ?(mapItem?`ทล. ${item.routeCode} ตอน ${item.sectionCode} · ${item.surfaceType} (${item.kmStartLabel} – ${item.kmEndLabel})`:'รายการนี้แสดงเฉพาะในตารางบัญชีผิวทาง')
+   ?(mapItem?`ทล. ${item.routeCode} ตอน ${item.sectionCode} · ${item.surfaceType} (${item.kmStartLabel} – ${item.kmEndLabel})`:'ช่วงนี้ยังไม่มีแนวเส้นสำหรับแผนที่ — แสดงข้อมูลในตารางตามปกติ')
    :`ทล. ${item.routeCode} ตอน ${item.sectionCode} · ${item.sideLabel} (ซ้าย ${item.rowWidthLeftM??'–'} / ขวา ${item.rowWidthRightM??'–'} ม.)`;
  }
  const focusBtn=(0, host.$)('#app .hw-map-pane [data-hw-action^="focus-"]');
@@ -2268,6 +2296,7 @@ function bindDirectionalLineActions(){
  }
 }
 function confirmedDirectionalMapFeatures(features,layerMode){
+ if(operationalMapsEnabled())return features;
  if(layerMode!=='sections'||!['routes','sections'].includes(highwayState.tab)||!directionPlacements.size)return features;
  return features.flatMap(feature=>{
   const selected=['left','right'].map(side=>directionPlacements.get(String(feature.id)+':'+side)).filter(Boolean);
@@ -2306,6 +2335,7 @@ function bindHighways(){
   event.stopPropagation();void openRowMapOnDesktop(trigger.dataset.rowMapSection,trigger.dataset.rowMapEdit,trigger);
  };
  if(!highwayState.loaded&&!highwayState.loading&&host.cloudMode&&host.online)void loadHighwayRegistry();
+ ensureOperationalMapSource();
  const demandScope=highwayState.loaded&&!highwayState.loading&&host.online&&pavementScope();
  if(demandScope&&highwayState.tab!=='pavement'&&pavementStatus()!=='ready'&&!sameRowScope(pavementDistanceRequest?.scope,demandScope))
   void readPavementDistance(demandScope).then(()=>{if(host.view==='highways')(0,host.render)();});
@@ -2840,7 +2870,8 @@ function bindHighways(){
     return [];
    }
    const layer = (0, host.selectConstructionMapOverlays)({
-    records: host.state.contractRegistry || [], year: host.year, funding: host.funding, registry: highwayState.registryData, projectKm: host.kmMetres
+    records: host.state.contractRegistry || [], year: host.year, funding: host.funding, registry: highwayState.registryData, projectKm: host.kmMetres,
+    geometryBySection: operationalMapsEnabled()?hwViewModel().operationalGeometryBySection:undefined
    });
    const fundingLabel = (0, host.fundingName)(host.state, host.funding);
    scopeNotice.textContent =
@@ -2855,8 +2886,8 @@ function bindHighways(){
    layerMode,
    features:confirmedDirectionalMapFeatures(features,layerMode),
    selectedSectionId:selectedId,
-   referencePanel:layerMode==='sections'&&host.cloudMode&&host.online&&highwayState.loaded&&!highwayState.isSyntheticFallback?(0, host.$)('#hw-reference-preview'):null,
-   editorPanel:layerMode==='sections'&&host.cloudMode&&host.online&&highwayState.loaded&&!highwayState.isSyntheticFallback?(0, host.$)('#hw-reference-editor'):null,
+   referencePanel:!operationalMapsEnabled()&&layerMode==='sections'&&host.cloudMode&&host.online&&highwayState.loaded&&!highwayState.isSyntheticFallback?(0, host.$)('#hw-reference-preview'):null,
+   editorPanel:!operationalMapsEnabled()&&layerMode==='sections'&&host.cloudMode&&host.online&&highwayState.loaded&&!highwayState.isSyntheticFallback?(0, host.$)('#hw-reference-editor'):null,
    fallbackContainer:(0, host.$)('#hw-longdo-fallback'),
    constructionOverlays: buildConstructionLayer(),
    registryMapView: highwayState.tab,

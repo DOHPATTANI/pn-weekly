@@ -42,7 +42,8 @@ export const DEFAULT_HIGHWAY_CONFIG = Object.freeze({
   highwayRegistry: true,
   longdoMap: true,
   phase2PavementPreview: false,
-  phase2RowPreview: false
+  phase2RowPreview: false,
+  operationalSourceMaps: false
  })
 });
 
@@ -878,7 +879,7 @@ function parseHighwayLineStyle(color, width, borderColor, borderWidth) {
 }
 
 // Read-only construction layer: only draw ranges whose endpoints are proven by the registry.
-export function selectConstructionMapOverlays({records = [], year, funding, registry = {}, projectKm = null} = {}) {
+export function selectConstructionMapOverlays({records = [], year, funding, registry = {}, projectKm = null, geometryBySection = undefined} = {}) {
  const overlays = [], unresolved = [], seen = new Set();
  if (!Number.isInteger(Number(year)) || Number(year) <= 0 || !funding || typeof projectKm !== 'function') return {overlays, unresolved};
  const routes = Array.isArray(registry.routes) ? registry.routes : [];
@@ -905,7 +906,9 @@ export function selectConstructionMapOverlays({records = [], year, funding, regi
    if (start !== candidate.kmStartM || end !== candidate.kmEndM) { report('station-calibration-required'); continue; }
    const section = bySection.get(candidate.sectionId);
    if (!section || (section.sourceSystem ?? section.source_system) === 'synthetic_phase1_sample') { report('no-reference-geometry'); continue; }
-   const reference = validateGeoJsonLineGeometry(section.referenceGeom ?? section.reference_geom);
+   const reference = validateGeoJsonLineGeometry(geometryBySection === undefined
+    ? section.referenceGeom ?? section.reference_geom
+    : geometryBySection.get(candidate.sectionId));
    if (!reference.valid || !reference.hasGeometry) { report('no-reference-geometry'); continue; }
    const key = JSON.stringify([record.id, candidate.sectionId, start, end]);
    if (seen.has(key)) continue;
@@ -2852,6 +2855,39 @@ function _hwSelDepotMatches(registry, depotId) {
  };
 }
 
+// Operational map geometry is a read-only projection; official registry/ROW rows stay untouched.
+function _hwSelOperationalIndex(records, key) {
+ const result = new Map();
+ for (const item of Array.isArray(records) ? records : []) {
+  const id = item?.[key];
+  if (typeof id !== 'string' || !id) continue;
+  const before = result.get(id);
+  if (before) before.push(item);
+  else result.set(id, [item]);
+ }
+ return result;
+}
+
+function _hwSelOperationalGeometry(rows, sectionId, start, end, rules, expectedSide = 'both') {
+ if (!sectionId || !Number.isFinite(start) || !Number.isFinite(end) || start >= end) return null;
+ const exact = (rows ?? []).filter(item => item.section_id === sectionId &&
+  typeof item.km_start_m === 'number' && item.km_start_m === start &&
+  typeof item.km_end_m === 'number' && item.km_end_m === end);
+ if (!exact.length || exact.length > 2) return null;
+ const lines = new Map();
+ for (const item of exact) {
+  if (!['both','left','right'].includes(item.side) || lines.has(item.side)) return null;
+  const checked = rules.validateGeoJsonLineGeometry(item.geometry);
+  if (!checked.valid || !checked.hasGeometry || checked.geom?.type !== 'LineString') return null;
+  lines.set(item.side, checked.geom);
+ }
+ if (lines.has('both') && lines.size !== 1) return null;
+ if (expectedSide !== 'both') return lines.get(expectedSide) ?? null;
+ if (lines.size === 1) return lines.values().next().value;
+ // Two measured carriageways remain independent parts, not one fabricated path.
+ return {type:'MultiLineString',coordinates:[lines.get('left').coordinates,lines.get('right').coordinates]};
+}
+
 /** Build read-only Highway Registry workspace view model from live or synthetic data.
  * Never mutates input state, registryData, filters, or config.
  * @param {object} [params]
@@ -2870,7 +2906,8 @@ export function selectHighwayWorkspaceViewModel({
  selectedSectionId = null,
  selectedRouteId = null,
  config = undefined,
- isSyntheticFallback = undefined
+ isSyntheticFallback = undefined,
+ operationalMapSource = undefined
 } = {}) {
  const rules = _resolveHwRules();
  const resolvedConfig = rules.validateHighwayConfig(config);
@@ -3149,8 +3186,18 @@ export function selectHighwayWorkspaceViewModel({
      null)
   : (selectedSection ? (routesWithStats.find(r => r.id === selectedSection.routeId) || null) : null);
 
+ const operationalMode = operationalMapSource !== undefined;
+ const operationalGeometryBySection = operationalMode ? new Map() : undefined;
+ if (operationalMode) {
+  const indexed = _hwSelOperationalIndex(operationalMapSource?.section_lines, 'section_id');
+  for (const section of normalizedSections) {
+   if (!section.isActive || section.isReadOnlySample) continue;
+   const geom = _hwSelOperationalGeometry(indexed.get(section.id), section.id, section.kmStartM, section.kmEndM, rules);
+   if (geom) operationalGeometryBySection.set(section.id, geom);
+  }
+ }
  const mapFeatures = filteredSections
-  .filter(s => s.hasGeometry && s.geometryValid)
+  .filter(s => operationalMode ? operationalGeometryBySection.has(s.id) : s.hasGeometry && s.geometryValid)
   .map(s => ({
    id: s.id,
    routeId: s.routeId,
@@ -3160,12 +3207,12 @@ export function selectHighwayWorkspaceViewModel({
    kmStartLabel: s.kmStartLabel,
    kmEndLabel: s.kmEndLabel,
    lengthKm: s.lengthKm,
-   geometryRevision: s.geometryRevision,
-   kmDirectionStatus: s.kmDirectionStatus,
-   sourceSystem: s.sourceSystem,
-   referenceGeom: s.referenceGeom,
-   geometry: s.referenceGeom,
-   bounds: s.bounds,
+   geometryRevision: operationalMode ? null : s.geometryRevision,
+   kmDirectionStatus: operationalMode ? 'unconfirmed' : s.kmDirectionStatus,
+   sourceSystem: operationalMode ? 'operational_source_v1' : s.sourceSystem,
+   referenceGeom: operationalMode ? operationalGeometryBySection.get(s.id) : s.referenceGeom,
+   geometry: operationalMode ? operationalGeometryBySection.get(s.id) : s.referenceGeom,
+   bounds: operationalMode ? rules.extractGeoJsonBounds(operationalGeometryBySection.get(s.id)) : s.bounds,
    selected: selectedSection?.id === s.id
   }));
 
@@ -3197,6 +3244,7 @@ export function selectHighwayWorkspaceViewModel({
   selectedSection,
   selectedRoute,
   mapFeatures,
+  ...(operationalMode ? {operationalGeometryBySection} : {}),
   auditRows
  };
 }
@@ -3332,7 +3380,7 @@ function _hwSelRegistrySlices(sectionById, rules, segments) {
   const {sec,points,stations,metres}=entry;
   if(kmStartM<sec.kmStartM||kmEndM>sec.kmEndM)return null;
   if(kmStartM===sec.kmStartM&&kmEndM===sec.kmEndM)
-   return {geom:{type:'LineString',coordinates:points},source:'registry'};
+   return {geom:{type:'LineString',coordinates:points},source:'registry',axisReverse:reverseBySection.get(id)};
   if(!reverseBySection.has(id))return null;
   const officialLength=sec.kmEndM-sec.kmStartM;
   // Avoid slicing a simplified, truncated or otherwise incompatible reference line.
@@ -3347,7 +3395,7 @@ function _hwSelRegistrySlices(sectionById, rules, segments) {
    return [p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f];
   };
   const coordinates=[at(a),...points.filter((_,i)=>stations[i]>a&&stations[i]<b),at(b)];
-  return {geom:{type:'LineString',coordinates},source:'registry-estimate'};
+  return {geom:{type:'LineString',coordinates},source:'registry-estimate',axisReverse:reverseBySection.get(id)};
  };
 }
 
@@ -3400,6 +3448,7 @@ function _hwSelLedgerSegment(seg, idx, prefix, sectionById, registrySlice, rules
    section_name: sectionName,
   },
   side, sourceStatus, note,
+  rowAxisReverse: reference?.axisReverse ?? null,
   position: {
    kmStartM,
    km_start_m: kmStartM,
@@ -3435,7 +3484,8 @@ export function selectPavementViewModel({
  pavementSegments = [],
  filters = {},
  selectedSegmentId = null,
- config = undefined
+ config = undefined,
+ operationalMapSource = undefined
 } = {}) {
  const rules = _resolveHwRules();
  const resolvedConfig = rules.validateHighwayConfig(config);
@@ -3550,15 +3600,22 @@ export function selectPavementViewModel({
   ? (filteredSegments.find(s => s.id === resolvedSelectedId) || normalizedSegments.find(s => s.id === resolvedSelectedId) || null)
   : null;
 
+ const operationalMode = operationalMapSource !== undefined;
+ const indexed = operationalMode ? _hwSelOperationalIndex(operationalMapSource?.pavement_lines, 'segment_id') : null;
  const mapFeatures = filteredSegments
-  .filter(s => s.hasGeometry
-   && /^(?:ทางหลัก|main|main road|mainline)$/i.test(s.roadType)
+  .filter(s => /^(?:ทางหลัก|main|main road|mainline)$/i.test(s.roadType)
    && !/(?:ทางขนาน|ทางคู่ขนาน|ทางกลับรถ|ทางอื่น|^frontage(?: road)?$|^parallel(?: road)?$|u[- ]?turn)/i.test(s.roadForm))
-  .map(s => ({
-   ...s,
-   layerKind: 'pavement',
-   selected: selectedSegment?.id === s.id
-  }));
+  .flatMap(s => {
+   const geometry = operationalMode
+    ? (!s.isReadOnlySample && _hwSelOperationalGeometry(indexed.get(s.id), s.sectionId, s.kmStartM, s.kmEndM, rules, s.side))
+    : s.geometry;
+   if (!geometry) return [];
+   const projected = operationalMode ? {
+    geometry, referenceGeom:geometry, bounds:rules.extractGeoJsonBounds(geometry),
+    hasGeometry:true, geometrySource:'operational_source_v1'
+   } : {};
+   return [{...s,...projected,layerKind:'pavement',selected:selectedSegment?.id===s.id}];
+  });
 
  return {
   config: resolvedConfig,
@@ -3593,7 +3650,7 @@ export function selectRowViewModel({
  const normalizedSegments = (Array.isArray(rowSegments) ? rowSegments : [])
   .filter(Boolean)
   .map((seg, idx) => {
-   const { identity, side, sourceStatus, note, position } = _hwSelLedgerSegment(seg, idx, 'ROW', sectionById, registrySlice, rules);
+   const { identity, side, sourceStatus, note, position, rowAxisReverse } = _hwSelLedgerSegment(seg, idx, 'ROW', sectionById, registrySlice, rules);
    const rowWidthLeftM = _hwSelNumOrNull(seg.rowWidthLeftM ?? seg.row_width_left_m);
    const rowWidthRightM = _hwSelNumOrNull(seg.rowWidthRightM ?? seg.row_width_right_m);
    const rowWidthM = _hwSelNumOrNull(seg.rowWidthM ?? seg.row_width_m);
@@ -3623,6 +3680,7 @@ export function selectRowViewModel({
     legal_reference: legalReference || null,
     sourceStatus,
     note,
+    rowAxisReverse,
     ...position
    };
   })
@@ -4511,6 +4569,71 @@ export function highwayLineMidpoint(lines) {
  return null;
 }
 
+/** Project recorded ROW widths perpendicular to the centerline. Display only, not surveyed limits. */
+export function highwayRowWidthBand(line, meters, side) {
+ if (meters == null || meters === '' || !['left','right'].includes(side)) return null;
+ const width=Number(meters), first=line[0], radius=6371008.8, rad=Math.PI/180;
+ if (!first || line.length<2 || !Number.isFinite(width) || width<0) return null;
+ const sx=radius*rad*Math.cos(first.lat*rad), sy=radius*rad;
+ if (sx<=0) return null;
+ const sign=side==='left'?1:-1;
+ const edge=[];
+ for(let i=1;i<line.length;i++){
+  const a=line[i-1],b=line[i];
+  const x=(b.lon-a.lon)*sx,y=(b.lat-a.lat)*sy,d=Math.hypot(x,y);
+  if (!d) continue;
+  const lon=-sign*width*y/d/sx,lat=sign*width*x/d/sy;
+  edge.push({lon:a.lon+lon,lat:a.lat+lat},{lon:b.lon+lon,lat:b.lat+lat});
+ }
+ if (edge.length<2) return null;
+ return {width,edge,anchor:highwayLineMidpoint([edge]),ring:width>0?[...line,...edge.slice().reverse()]:null};
+}
+
+function highwayRenderRowWidths(longdo,handle,item,lines,selected) {
+ // Draw widths for all visible ranges, but only the selected range gets both labels.
+ if(item.rowAxisReverse!==true&&item.rowAxisReverse!==false)return;
+ const directed=lines.map(line=>item.rowAxisReverse?line.slice().reverse():line);
+ const labelLine=directed.reduce((a,b)=>b.length>a.length?b:a,[]);
+ const widths=[['left',item.rowWidthLeftM,'ซ้าย','#1d4f97','rgba(79,148,240,.30)'],
+  ['right',item.rowWidthRightM,'ขวา','#664000','rgba(255,192,59,.32)']];
+ const add=(overlay)=>{handle.map.Overlays.add(overlay);handle.overlays.push(overlay);};
+ for(const [side,width,title,ink,fill] of widths){
+  if(item.side&&item.side!=='both'&&item.side!==side)continue;
+  for(const line of directed){
+   const band=highwayRowWidthBand(line,width,side);
+   if(!band?.ring||!longdo.Polygon)continue;
+   const polygon=new longdo.Polygon(band.ring,{lineWidth:selected?2:1,lineColor:ink,fillColor:fill,clickable:false});
+   add(polygon);
+  }
+  if(!selected||!longdo.Marker)continue;
+  const band=highwayRowWidthBand(labelLine,width,side);
+  if(!band?.anchor)continue;
+  const number=band.width.toLocaleString('th-TH',{maximumFractionDigits:3});
+  const html=`<span class="hw-row-side-width" data-hw-row-width="${side}" style="--hw-side-ink:${ink}">${title} ${number} ม.</span>`;
+  add(new longdo.Marker(band.anchor,{icon:{html,offset:{x:0,y:side==='left'?17:-17}},clickable:false,weight:210}));
+ }
+}
+
+const HIGHWAY_LAYER_LABELS=new Set(['แผนที่','ดาวเทียม','จราจร','อื่นๆ','อื่น ๆ']);
+function markHighwayLayerChoices(container) {
+ const selector='button,[role="button"],a,span,div';
+ const mark=(node)=>{
+  if(node.nodeType!==1)return;
+  for(const candidate of [node,...node.querySelectorAll(selector)]){
+   if(candidate.childElementCount===0&&HIGHWAY_LAYER_LABELS.has(candidate.textContent.trim())){
+    candidate.dataset.pnLayerChoice='';
+   }
+  }
+ };
+ mark(container);
+ if(typeof MutationObserver!=='function')return ()=>{};
+ const observer=new MutationObserver(records=>{
+  for(const record of records)for(const node of record.addedNodes)mark(node);
+ });
+ observer.observe(container,{childList:true,subtree:true});
+ return ()=>observer.disconnect();
+}
+
 function highwayPaintMapLabels(handle) {
  const bounds = handle.container.getBoundingClientRect();
  if (!bounds.width || !bounds.height) return;
@@ -4549,12 +4672,8 @@ function highwayAddMapLabels(longdo, handle, candidates) {
    const {tambon, amphoe, province} = highwayPavementAdmin(item);
    const area=[tambon&&'ต.'+tambon,amphoe&&'อ.'+amphoe,province&&'จ.'+province].filter(Boolean);
    entries.push({lines,color,isSelected,first:area[0]||'',second:area.slice(1).join(' · ')});
-  } else {
-   const width = item.rowWidthTotalM ?? item.totalRowWidthM;
-   const both = item.side === 'both' && item.rowWidthLeftM > 0 && item.rowWidthRightM > 0;
-   const first = mode === 'row'
-    ? (both && Number(width) > 0 ? 'เขตทาง '+width+' ม.' : 'เขตทาง'+(item.sideLabel ? ' · '+item.sideLabel : ''))
-    : view === 'sections' ? (item.sectionName || item.sectionCode) : item.routeCode;
+  } else if (mode !== 'row') {
+   const first = view === 'sections' ? (item.sectionName || item.sectionCode) : item.routeCode;
    entries.push({lines, color, isSelected, first});
   }
  }
@@ -4653,23 +4772,12 @@ export function mountHighwayMap(container, options = {}) {
      map.zoom?.(Number(handle.zoom) || 10, true);
     } catch {}
     const labelEvents = ['Zoom','Location','Drop','Resize','Rotate','Pitch'].map(name => longdo.EventName?.[name] ?? name.toLowerCase());
-    const badge=container.ownerDocument.createElement('span');
-    badge.className='hw-map-zoom-level';
-    badge.dataset.hwMapZoomLevel='';
-    container.closest('.hw-map-stage')?.append(badge);
-    const updateLabels = () => {
-     const level=Number(map.zoom?.());
-     if(Number.isFinite(level)&&level>0){
-      const text=String(Math.round(level*10)/10);
-      badge.textContent=text;
-      badge.setAttribute('aria-label','ระดับซูม '+text);
-     }
-     highwayQueueMapLabels(handle);
-    };
+    const unmarkLayerControls=markHighwayLayerChoices(container);
+    const updateLabels=()=>highwayQueueMapLabels(handle);
     updateLabels();
     for (const event of labelEvents) map.Event?.bind?.(event, updateLabels);
     handle.clearLabelEvents = () => {
-     badge.remove();
+     unmarkLayerControls();
      for (const event of labelEvents) map.Event?.unbind?.(event, updateLabels);
      if (handle.labelFrame != null) cancelAnimationFrame(handle.labelFrame);
     };
@@ -4768,7 +4876,8 @@ export function updateHighwayMap(handle, { layerMode, features, selectedSectionI
   const preview = activeMode === 'sections' && !sectionView ? handle.routeLineStyles?.get(String(item.routeId)) : null;
   const color = sectionView ? handle.sectionColors?.get(String(item.id)) ?? stroke.color : preview?.color ?? stroke.color;
   const lines = geojsonToLongdoLines(featureGeometryOf(item));
-  labelCandidates.push({item, lines, color, isSelected});
+  if(activeMode==='row')highwayRenderRowWidths(longdo,handle,item,lines,isSelected);
+  else labelCandidates.push({item, lines, color, isSelected});
   for (const pts of lines) {
    if (preview?.borderWidth) {
     const outline = new longdo.Polyline(pts, {lineWidth: preview.width + 2 * preview.borderWidth, lineColor: preview.borderColor, lineStyle: longdo.LineStyle?.Solid});

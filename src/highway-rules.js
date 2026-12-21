@@ -42,7 +42,8 @@ export const DEFAULT_HIGHWAY_CONFIG = Object.freeze({
   highwayRegistry: true,
   longdoMap: true,
   phase2PavementPreview: false,
-  phase2RowPreview: false
+  phase2RowPreview: false,
+  operationalSourceMaps: false
  })
 });
 
@@ -878,7 +879,7 @@ function parseHighwayLineStyle(color, width, borderColor, borderWidth) {
 }
 
 // Read-only construction layer: only draw ranges whose endpoints are proven by the registry.
-export function selectConstructionMapOverlays({records = [], year, funding, registry = {}, projectKm = null} = {}) {
+export function selectConstructionMapOverlays({records = [], year, funding, registry = {}, projectKm = null, geometryBySection = undefined} = {}) {
  const overlays = [], unresolved = [], seen = new Set();
  if (!Number.isInteger(Number(year)) || Number(year) <= 0 || !funding || typeof projectKm !== 'function') return {overlays, unresolved};
  const routes = Array.isArray(registry.routes) ? registry.routes : [];
@@ -905,7 +906,9 @@ export function selectConstructionMapOverlays({records = [], year, funding, regi
    if (start !== candidate.kmStartM || end !== candidate.kmEndM) { report('station-calibration-required'); continue; }
    const section = bySection.get(candidate.sectionId);
    if (!section || (section.sourceSystem ?? section.source_system) === 'synthetic_phase1_sample') { report('no-reference-geometry'); continue; }
-   const reference = validateGeoJsonLineGeometry(section.referenceGeom ?? section.reference_geom);
+   const reference = validateGeoJsonLineGeometry(geometryBySection === undefined
+    ? section.referenceGeom ?? section.reference_geom
+    : geometryBySection.get(candidate.sectionId));
    if (!reference.valid || !reference.hasGeometry) { report('no-reference-geometry'); continue; }
    const key = JSON.stringify([record.id, candidate.sectionId, start, end]);
    if (seen.has(key)) continue;
