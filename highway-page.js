@@ -35,11 +35,14 @@ function hwFormatAuditTime(iso) {
 
 function hwAuditActionLabel(action) {
  const a = String(action || '').toLowerCase();
+ if(a==='direction_line_update')return 'แก้แนวเส้น';
+ if(a==='update_depot')return 'เปลี่ยนหมวดทางหลวง';
+ if(a.startsWith('import_'))return a.endsWith('_create')?'นำเข้าใหม่':'แก้ไขจากการนำเข้า';
  if (a.includes('create') || a.includes('insert') || a === 'new') return 'เพิ่มข้อมูล';
  if (a.includes('deactivate') || a.includes('disable')) return 'ปิดใช้งาน';
  if (a.includes('reactivate') || a.includes('enable')) return 'เปิดใช้งานอีกครั้ง';
  if (a.includes('update') || a.includes('upsert')) return 'แก้ไขข้อมูล';
- return action || 'เปลี่ยนแปลง';
+ return a.includes('delete')?'ลบข้อมูล':'เปลี่ยนแปลง';
 }
 
 function hwNormalizeRouteRow(r, sectionCountByRoute) {
@@ -110,14 +113,34 @@ function hwNormalizeSectionRow(s, routeById) {
  };
 }
 
-function hwRenderAuditDiff(beforeDoc, afterDoc) {
- const before = beforeDoc && typeof beforeDoc === 'object' ? beforeDoc : {};
- const after = afterDoc && typeof afterDoc === 'object' ? afterDoc : {};
- const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])]
-  .filter(k => !['updated_at', 'created_at', 'updatedAt', 'createdAt', 'reference_geom', 'referenceGeom'].includes(k));
- const changed = keys.filter(k => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
- if (!changed.length) return '<p class="sub">ไม่มีรายละเอียดการเปลี่ยนแปลงระดับช่องข้อมูล</p>';
- return `<dl class="hw-audit-diff">${changed.slice(0, 12).map(k => `<div><dt>${hwEsc(k)}</dt><dd><span>เดิม: ${hwEsc(before[k] == null ? '–' : typeof before[k] === 'object' ? JSON.stringify(before[k]) : String(before[k]))}</span><strong>ใหม่: ${hwEsc(after[k] == null ? '–' : typeof after[k] === 'object' ? JSON.stringify(after[k]) : String(after[k]))}</strong></dd></div>`).join('')}</dl>`;
+const HW_AUDIT_LABELS={
+ route_code:'หมายเลขทางหลวง',official_name:'ชื่อสายทาง',highway_class:'ประเภททางหลวง',section_code:'ตอนควบคุม',
+ section_name:'ชื่อตอน',origin_name:'ชื่อจุดต้น',destination_name:'ชื่อจุดปลาย',km_start_m:'กม. ต้น',km_end_m:'กม. ปลาย',
+ is_active:'สถานะ',province_name:'จังหวัด',amphoe_name:'อำเภอ',tambon_name:'ตำบล',depot_id:'รหัสหมวดทางหลวง',
+ depot_name:'หมวดทางหลวง',depot_code:'รหัสหมวดทางหลวง',geometry_revision:'รุ่นแนวเส้น',km_direction_status:'ทิศหลัก กม.',
+ survey_year:'ปีสำรวจ',lane:'ช่องจราจร',side:'ฝั่งทาง',surface_type:'ชนิดผิวทาง',width_m:'ความกว้าง (ม.)',distance_km:'ระยะทาง (กม.)',
+ row_width_m:'ความกว้างเขตทางรวม (ม.)',row_width_left_m:'ความกว้างซ้าย (ม.)',row_width_right_m:'ความกว้างขวา (ม.)',
+ lanes_total:'จำนวนเลนรวม',lanes_left:'จำนวนเลนซ้าย',lanes_right:'จำนวนเลนขวา',road_type:'ประเภททาง',road_form:'ลักษณะทาง',
+ median_type:'ชนิดเกาะกลาง',median_width_m:'ความกว้างเกาะกลาง (ม.)',mission:'ภารกิจทาง',eq:'EQ',lane_detail_summary:'รายละเอียดชนิดผิวทางและไหล่ทางแต่ละเลน',eq1:'EQ 1',eq2:'EQ 2',
+ point_count:'จำนวนจุดบนแนว',point_start:'พิกัดต้นแนว',point_end:'พิกัดปลายแนว'
+};
+function hwRenderAuditDiff(beforeDoc,afterDoc,action){
+ const canonical=doc=>Object.fromEntries(Object.entries(doc||{}).map(([k,v])=>[k.replace(/[A-Z]/g,ch=>'_'+ch.toLowerCase()),v]));
+ const before=canonical(beforeDoc),after=canonical(afterDoc);
+ const keys=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>HW_AUDIT_LABELS[k]&&JSON.stringify(before[k]??null)!==JSON.stringify(after[k]??null));
+ const value=(k,v)=>{
+  if(v==null||v==='')return 'ไม่ระบุ';
+  if(k==='is_active')return v?'ใช้งาน':'ปิดใช้งาน';
+  if(k==='side')return hwSideLabel(v);
+  if((k==='km_start_m'||k==='km_end_m')&&Number.isFinite(Number(v))){
+   const n=Number(v);return Math.floor(n/1000)+'+'+String(Math.floor(n%1000)).padStart(3,'0')+(n%1?String((n%1).toFixed(2)).slice(1):'');
+  }
+  if(['point_start','point_end'].includes(k)&&Array.isArray(v)&&v.length===2)return v.slice().reverse().map(Number).map(n=>n.toFixed(8)).join(', ');
+  return typeof v==='object'?'มีข้อมูลประกอบ':String(v);
+ };
+ const context=action==='direction_line_update'&&(after.side||after.section_code)?'<p class="sub">'+hwEsc([after.section_code,after.side?hwSideLabel(after.side):null].filter(Boolean).join(' · '))+'</p>':'';
+ if(!keys.length)return context+'<p class="sub">บันทึกเหตุการณ์นี้ไม่มีค่าเดิมและค่าใหม่ระดับช่อง</p>';
+ return context+`<dl class="hw-audit-diff">${keys.map(k=>`<div><dt>${hwEsc(HW_AUDIT_LABELS[k])}</dt><dd><span>เดิม: ${hwEsc(beforeDoc==null?'ไม่มีข้อมูลก่อนหน้า':value(k,before[k]))}</span><strong>ใหม่: ${hwEsc(value(k,after[k]))}</strong></dd></div>`).join('')}</dl>`;
 }
 
 function hwSideLabel(side) {
@@ -347,7 +370,6 @@ export const createHighwayPage = getBindings => ctx => {
  const selectedSection = vm.selectedSection ? hwNormalizeSectionRow(vm.selectedSection, routeById) : null;
  const mapFeatures = (vm.mapFeatures || sections).map(s => hwNormalizeSectionRow(s, routeById));
  const geomCount = mapFeatures.filter(s => s.hasGeometry).length;
- const auditRows = vm.auditRows || [];
 
  const searchPages = Math.max(1, Math.ceil(sections.length / pageSize));
  const searchPage = Math.max(1, Math.min(Number(hs.searchPage) || 1, searchPages));
@@ -535,7 +557,7 @@ export const createHighwayPage = getBindings => ctx => {
          <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(sec.kmStartLabel)} – ${hwEsc(sec.kmEndLabel)}</strong><div class="sub">${sec.lengthKm !== '–' ? hwEsc(sec.lengthKm) + ' กม.' : '–'} (${hwEsc(hwDirectionLabel(sec.kmDirectionStatus))})</div></td>
          <td class="hw-search-manage-cell">
           <div class="row-actions hw-search-row-actions">
-           <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="section:${hwEsc(sec.id)}">ดูประวัติ</button>
+           ${renderIconAction('history','data-hw-audit-entity','section:'+sec.id)}
            ${renderIconAction('map','data-hw-map-section',sec.id)}
            ${hs.searchManageRows===true?renderIconAction('detail','data-hw-search-view',sec.id,{label:'ดูรายละเอียดตอน '+sec.sectionCode}):''}
            ${hs.searchManageRows===true&&!isSynthetic&&sec.sourceSystem!=='synthetic_phase1_sample'?renderIconAction('edit','data-hw-edit-section',sec.id,{label:'แก้ไขตอน '+sec.sectionCode}):''}
@@ -735,12 +757,11 @@ export const createHighwayPage = getBindings => ctx => {
        <td>${browseSwatch(browseRouteColors?.get(String(rt.id))?.color)}<strong>${hwEsc(rt.routeCode)}</strong>${rt.sourceSystem === 'synthetic_phase1_sample' ? '<div class="sub"><span class="hw-sample-tag">ตัวอย่าง</span></div>' : ''}</td>
        <td>${hwEsc(rt.officialName)}</td>
        <td class="num tabular-nums">${rt.sectionCount}</td>
-       <td><span class="pill ${rt.isActive ? '' : 'danger'}">${rt.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>
+       <td><button type="button" role="switch" aria-checked="${rt.isActive?'true':'false'}" aria-label="สถานะสายทาง ${hwEsc(rt.routeCode)}" class="btn hw-status-switch" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive?'false':'true'}"><span class="hw-status-track" aria-hidden="true"></span><span>${rt.isActive?'ใช้งาน':'ปิดใช้งาน'}</span></button></td>
        <td>
         <div class="row-actions">
-         <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="route:${hwEsc(rt.id)}">ดูประวัติ</button>
+         ${renderIconAction('history','data-hw-audit-entity','route:'+rt.id)}
          ${renderIconAction('edit','data-hw-edit-route',rt.id)}
-         ${`<button type="button" class="btn hw-btn-sm ${rt.isActive ? 'danger' : ''}" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive ? 'false' : 'true'}">${rt.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
         </div>
        </td>
       </tr>`).join('') || '<tr><td colspan="5" class="empty">ไม่พบสายทางตามเงื่อนไข</td></tr>'}
@@ -825,6 +846,7 @@ export const createHighwayPage = getBindings => ctx => {
         <td class="management-column">
          <div class="row-actions hw-pav-actions">
           ${renderIconAction('map','data-hw-show-section-map',sec.id,{label:'ดูแผนที่'})}
+          ${renderIconAction('history','data-hw-audit-entity','section:'+sec.id)}
           ${renderIconAction('detail','data-hw-section-view',sec.id,{label:'ดู'})}
           ${renderIconAction('edit','data-hw-edit-section',sec.id)}
           ${renderIconAction('delete','data-hw-section-delete-preview',sec.id)}
@@ -930,6 +952,7 @@ export const createHighwayPage = getBindings => ctx => {
          ${pavementTablePresentation.cells(seg,hwEsc)}
          <td class="hw-pav-commands"><div class="row-actions hw-pav-actions">
           ${canMap ? renderIconAction('map','data-hw-map-pavement',seg.id,{label:'ดูแผนที่'}) : ''}
+          ${renderIconAction('history','data-hw-audit-entity','pavement:'+seg.id)}
           ${renderIconAction('detail','data-hw-detail-pavement',seg.id)}
           ${canEditRow ? renderIconAction('edit','data-hw-edit-pavement',seg.id) : ''}
           ${canEditRow&&PN_PAVEMENT_FORM_ENABLED ? renderIconAction('delete','data-hw-remove-pavement',seg.id) : ''}
@@ -1056,6 +1079,7 @@ export const createHighwayPage = getBindings => ctx => {
           <div class="row-actions hw-pav-actions">
            ${ctx.rowMapDesktop && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-row-map-edit="${hwEsc(seg.id)}" data-row-map-section="${hwEsc(seg.sectionId)}">แนวเส้น</button>` : ''}
            ${renderIconAction('map','data-hw-map-row',seg.id,{label:'ดูแผนที่'})}
+          ${renderIconAction('history','data-hw-audit-entity','row:'+seg.id)}
 
            ${!isSynthetic && !seg.isReadOnlySample ? renderIconAction('edit','data-hw-edit-row',seg.id)+renderIconAction('delete','data-hw-remove-row',seg.id) : ''}
           </div>
@@ -1562,13 +1586,7 @@ export const createHighwayPage = getBindings => ctx => {
  const renderAuditDrawer = () => {
   const dr = hs.auditDrawer || { open: false };
   if (!dr.open) return '';
-  const items = auditRows.filter(row => {
-   const kind = row.entityKind ?? row.entity_kind;
-   const eid = row.entityId ?? row.entity_id;
-   if (dr.entityKind && dr.entityKind !== 'all' && kind !== dr.entityKind) return false;
-   if (dr.entityId && eid !== dr.entityId) return false;
-   return true;
-  });
+  const items = Array.isArray(dr.items) ? dr.items : [];
   return `
    <div class="hw-drawer-backdrop" data-hw-close-audit="true"></div>
    <aside class="hw-audit-drawer" role="dialog" aria-modal="true" aria-labelledby="hw-audit-drawer-title">
@@ -1578,16 +1596,19 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
      <button type="button" class="btn-ghost icon-close" data-hw-close-audit="true" aria-label="ปิดประวัติ">${miniIcon('close')}</button>
     </div>
-    <div class="hw-drawer-body">
+    <div class="hw-drawer-body" aria-busy="${dr.loading?'true':'false'}">
+     ${dr.loading?'<p role="status">กำลังโหลดประวัติ…</p>':''}
+     ${dr.error?`<p role="alert">${hwEsc(dr.error)}</p><button type="button" class="btn" data-hw-audit-retry>ลองใหม่</button>`:''}
      ${items.map(item => `
       <article class="hw-audit-entry">
        <header class="hw-audit-entry-head">
         <span class="pill">${hwEsc(hwAuditActionLabel(item.action))}</span>
         <time class="sub">${hwEsc(hwFormatAuditTime(item.changedAt ?? item.changed_at))}</time>
        </header>
-       ${hwRenderAuditDiff(item.beforeDoc ?? item.before_doc, item.afterDoc ?? item.after_doc)}
+       ${hwRenderAuditDiff(item.beforeDoc ?? item.before_doc, item.afterDoc ?? item.after_doc,item.action)}
       </article>
-     `).join('') || '<p class="empty">ยังไม่มีประวัติการแก้ไขสำหรับรายการนี้</p>'}
+     `).join('') || (!dr.loading&&!dr.error?'<p class="empty">ไม่พบประวัติที่ระบบบันทึกไว้สำหรับรายการนี้</p>':'')}
+     ${dr.nextOffset!=null&&!dr.loading&&!dr.error?'<button type="button" class="btn" data-hw-audit-more>ดูรายการก่อนหน้า</button>':''}
     </div>
     <div class="dialog-actions hw-drawer-foot">
      <button type="button" class="btn" data-hw-close-audit="true">ปิด</button>
