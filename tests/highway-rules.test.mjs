@@ -893,6 +893,26 @@ test('right-of-way follows the current registry label via its section ID without
  const unmatched=Selectors.selectRowViewModel(options).filteredSegments[0];
  assert.equal(unmatched.sectionName,'Copied title');
 });
+test('ROW map gets known orientation without changing centreline or pavement identity', () => {
+ const record={id:'row',section_id:'s',km_start_m:1000,km_end_m:1500,side:'both',row_width_left_m:15,row_width_right_m:25};
+ const reference_geom={type:'LineString',coordinates:[[101.0045,6.7],[101,6.7]]};
+ const read=(km_direction_status,segment=record)=>Selectors.selectRowViewModel({
+  registryData:{routes:[{id:'r',route_code:'0042'}],sections:[{
+   id:'s',route_id:'r',section_code:'0201',km_start_m:1000,km_end_m:1500,reference_geom,km_direction_status
+  }]},rowSegments:[segment],selectedSegmentId:record.id
+ }).mapFeatures[0];
+ const full=read('reversed');
+ assert.equal(full.rowAxisReverse,true);
+ assert.deepEqual(full.geometry,reference_geom);
+ assert.deepEqual([full.rowWidthLeftM,full.rowWidthRightM],[15,25]);
+ assert.equal(read('ascending').rowAxisReverse,false);
+ assert.equal(read('unconfirmed').rowAxisReverse,null);
+ const part=read('reversed',{...record,km_start_m:1250});
+ assert.equal(part.geometrySource,'registry-estimate');
+ assert.equal(part.rowAxisReverse,true);
+ assert.ok(part.geometry.coordinates[0][0]>part.geometry.coordinates.at(-1)[0]);
+});
+
 test('pavement sorts restored segments by station before year or insertion order', () => {
  const registryData={routes:[{id:'r',route_code:'0042'}],sections:[{id:'s',route_id:'r',section_code:'0201',km_start_m:69590,km_end_m:80000}]};
  const row=(id,km_start_m,km_end_m,survey_year)=>({id,section_id:'s',km_start_m,km_end_m,survey_year,side:'both',surface_type:'AC.'});

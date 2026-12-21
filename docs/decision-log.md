@@ -1160,3 +1160,8 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 ## 2026-12-21 - Filter highway ledgers by responsible depot
 
 Use the existing control-section assignment by ID for Control Sections, Pavement and Right of Way. Reuse the searchable choice control and export the filtered dataset in highway, section and start-station order. Keep CSV schemas, existing filename rules, geometries and production data unchanged. Revert the feature commit and rebuild to roll back.
+
+### 2026-12-21 · Shared highway map controls and per-side ROW widths
+- Keep the existing ROW centreline and official kilometre stations. Display only the recorded left/right widths as offsets from the direction-verified centreline; these map bands are not surveyed limits. Unknown widths/direction receive no invented side measurements.
+- Place Street View and expand above the map with a single shared toolbar. Remove the app's numeric zoom badge and redundant ROW/pavement headers without disabling underlying map navigation. Add high-contrast Longdo layer options.
+- Keep ROW orientation display metadata outside the ordered geometry tail of the shared pavement/ROW ledger contract. Rollback is a web-only patch reversal; no data, RPC or migration changes.

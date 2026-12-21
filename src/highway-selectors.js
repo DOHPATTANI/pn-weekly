@@ -553,7 +553,7 @@ function _hwSelRegistrySlices(sectionById, rules, segments) {
   const {sec,points,stations,metres}=entry;
   if(kmStartM<sec.kmStartM||kmEndM>sec.kmEndM)return null;
   if(kmStartM===sec.kmStartM&&kmEndM===sec.kmEndM)
-   return {geom:{type:'LineString',coordinates:points},source:'registry'};
+   return {geom:{type:'LineString',coordinates:points},source:'registry',axisReverse:reverseBySection.get(id)};
   if(!reverseBySection.has(id))return null;
   const officialLength=sec.kmEndM-sec.kmStartM;
   // Avoid slicing a simplified, truncated or otherwise incompatible reference line.
@@ -568,7 +568,7 @@ function _hwSelRegistrySlices(sectionById, rules, segments) {
    return [p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f];
   };
   const coordinates=[at(a),...points.filter((_,i)=>stations[i]>a&&stations[i]<b),at(b)];
-  return {geom:{type:'LineString',coordinates},source:'registry-estimate'};
+  return {geom:{type:'LineString',coordinates},source:'registry-estimate',axisReverse:reverseBySection.get(id)};
  };
 }
 
@@ -621,6 +621,7 @@ function _hwSelLedgerSegment(seg, idx, prefix, sectionById, registrySlice, rules
    section_name: sectionName,
   },
   side, sourceStatus, note,
+  rowAxisReverse: reference?.axisReverse ?? null,
   position: {
    kmStartM,
    km_start_m: kmStartM,
@@ -814,7 +815,7 @@ export function selectRowViewModel({
  const normalizedSegments = (Array.isArray(rowSegments) ? rowSegments : [])
   .filter(Boolean)
   .map((seg, idx) => {
-   const { identity, side, sourceStatus, note, position } = _hwSelLedgerSegment(seg, idx, 'ROW', sectionById, registrySlice, rules);
+   const { identity, side, sourceStatus, note, position, rowAxisReverse } = _hwSelLedgerSegment(seg, idx, 'ROW', sectionById, registrySlice, rules);
    const rowWidthLeftM = _hwSelNumOrNull(seg.rowWidthLeftM ?? seg.row_width_left_m);
    const rowWidthRightM = _hwSelNumOrNull(seg.rowWidthRightM ?? seg.row_width_right_m);
    const rowWidthM = _hwSelNumOrNull(seg.rowWidthM ?? seg.row_width_m);
@@ -844,6 +845,7 @@ export function selectRowViewModel({
     legal_reference: legalReference || null,
     sourceStatus,
     note,
+    rowAxisReverse,
     ...position
    };
   })
