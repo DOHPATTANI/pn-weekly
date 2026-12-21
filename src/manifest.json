@@ -133,6 +133,7 @@
   "highway-direction-dialog.js": [
     "src/highway-direction-dialog.js"
   ],
+  "highway-gis-codec.js": ["src/highway-gis-codec.js"],
   "highway-direction-leaflet.js": [
     "src/highway-direction-leaflet.js"
   ],

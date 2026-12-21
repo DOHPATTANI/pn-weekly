@@ -331,10 +331,8 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
       || (context.section?.kmStartM != null && start < context.section.kmStartM)
       || (context.section?.kmEndM != null && end > context.section.kmEndM)) continue;
   const key = `${start}:${end}`;
-  const year = num(row.surveyYear ?? row.survey_year) ?? 0;
-  const old = groups.get(key);
-  if (!old || year > old.year) groups.set(key, { start, end, year, rows: [row] });
-  else if (year === old.year) old.rows.push(row);
+  const span=groups.get(key);
+  if(span)span.rows.push(row);else groups.set(key,{start,end,rows:[row]});
  }
  const spans = Array.from(groups.values()).sort((a, b) => a.start - b.start || a.end - b.end);
  const records = spans.map(({ start, end, rows }) => {
@@ -414,8 +412,7 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
   const a=value(row.kmStartM??row.km_start_m),b=value(row.kmEndM??row.km_end_m);
   if(a==null||b==null||!Number.isFinite(a)||!Number.isFinite(b)||a<start||b>end||b<=a){result.incomplete=true;continue;}
   const side=String(row.side??'').toLowerCase();
-  const survey=value(row.surveyYear??row.survey_year),year=Number.isInteger(survey)&&survey>=1900&&survey<=2700?survey:null;
-  const record={side,year,left:count(row.lanesLeft??row.lanes_left),right:count(row.lanesRight??row.lanes_right),total:count(row.lanesTotal??row.lanes_total)};
+  const record={side,left:count(row.lanesLeft??row.lanes_left),right:count(row.lanesRight??row.lanes_right),total:count(row.lanesTotal??row.lanes_total)};
   event(a).add.push(record);event(b).del.push(record);
  }
  const active=new Set(), points=[...events.keys()].sort((a,b)=>a-b);
@@ -423,9 +420,7 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
  for(let i=0;i<points.length-1;i++){
   const point=points[i],{add,del}=events.get(point);
   del.forEach(row=>active.delete(row));add.forEach(row=>active.add(row));
-  // Extend the history diagram's latest-known-vintage rule to every clip interval; never combine years inside one interval.
-  let latest=null;for(const row of active)if(row.year!==null&&(latest===null||row.year>latest))latest=row.year;
-  const rows=[...active].filter(row=>row.year===latest),unknown=rows.some(row=>!['left','right','both'].includes(row.side));
+  const rows=[...active],unknown=rows.some(row=>!['left','right','both'].includes(row.side));
   const left=rows.filter(row=>row.side==='left'||row.side==='both'),right=rows.filter(row=>row.side==='right'||row.side==='both');
   if(left.length>1||right.length>1){result.overlap=true;result.incomplete=true;continue;}
   const l=left[0]?.left??(!left.length&&right[0]?.left===0?0:null);

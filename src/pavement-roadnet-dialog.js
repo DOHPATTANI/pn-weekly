@@ -81,7 +81,7 @@ async function openPnPavementForm(segment=null){
  const catalog=Array.isArray(highwayState.pavementSegments)?highwayState.pavementSegments:[];
  const choice=(name,label,key=name,max=80,current='')=>`<div class="field" data-pav-choice="${key}"><label><span>${esc(label)}</span><select aria-label="${esc(label)}" data-pav-select></select></label><input name="${name}" aria-label="${esc(label)} (ระบุเอง)" maxlength="${max}" value="${esc(current)}" data-pav-choice-value hidden></div>`;
  const legacy={};
- const legacyKeys=new Set(['survey_year','surface_type','width_m']);
+ const legacyKeys=new Set(['surface_type','width_m']);
  const headings=[
   ['pn-pav-step-1','ช่วงทาง','open'],
   ['pn-pav-step-lanes','ช่องจราจร','tools'],

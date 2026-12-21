@@ -1169,3 +1169,10 @@ Use the existing control-section assignment by ID for Control Sections, Pavement
 ## 2026-12-21 - Highway route table sorting and saved desktop widths
 
 Start with Route Registry only. Sort the complete filtered routes before pagination; route codes and section counts use numeric ordering, names use Thai collation, and management actions are not sortable. Separate resize handles from sortable headers. Store desktop widths per table in the browser on completed resize, with a per-table reset in the toolbar. Existing mobile cards, database, exports and managed data are unchanged. Roll back by reverting this feature and rebuilding bundles.
+
+### Noona highway editor parity (2026-12-22 ICT)
+
+- Reuse map controls and the A/B layout for pavement and control sections; preserve exact owner scopes and existing directional writes. File actions are in the shared bottom bar.
+- The pavement row baseline uses the dedicated read/save RPCs when available. Unsupported legacy sides are not offered as writable; no geometry is copied into a different record.
+- This frontend-only branch does not replay production migrations. Reconcile the deployed baseline SQL and server history independently before any migration dispatch.
+- Rollback: revert this frontend commit; the existing registry, ROW and pavement records remain in the database.
