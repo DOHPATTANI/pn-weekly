@@ -109,7 +109,11 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
    const button=edit.locator('..').locator('[data-hw-direction-owner="'+owner+'"]');
    if(owner!=='registry'){
     const nextId=owner==='control'?'data-hw-section-view':'data-hw-detail-pavement';
-    assert.equal(await button.evaluate((node,attr)=>node.nextElementSibling?.hasAttribute(attr),nextId),true);
+    const mapId=owner==='control'?'data-hw-show-section-map':'data-hw-map-pavement';
+    assert.equal(await button.evaluate((node,[attr,mapAttr])=>{
+     const next=node.nextElementSibling;
+     return next?.hasAttribute(mapAttr)?next.nextElementSibling?.hasAttribute(attr):next?.hasAttribute(attr);
+    },[nextId,mapId]),true);
    }
    await button.waitFor({state:'attached'});
    const toggle=p.locator('.hw-table-management-toolbar [data-highway-table-manage]');
