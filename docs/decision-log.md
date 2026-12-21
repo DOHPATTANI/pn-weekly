@@ -1160,3 +1160,7 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 ## 2026-12-21 - Filter highway ledgers by responsible depot
 
 Use the existing control-section assignment by ID for Control Sections, Pavement and Right of Way. Reuse the searchable choice control and export the filtered dataset in highway, section and start-station order. Keep CSV schemas, existing filename rules, geometries and production data unchanged. Revert the feature commit and rebuild to roll back.
+
+## 2026-12-21 - Separate read projection for operational highway alignments
+
+The latest verified GeoJSON is staged into an independent source table with an explicit preview and idempotent activation. The public RPC emits only eligible exact registered spans, existing enabled directional pairs whose source matches, and directly recorded eligible pavement segments. No ROW axis or official station data is changed, and no legacy geometry is substituted. This migration does not load the production file or enable app adoption. Roll the app reader back first; do not modify the ROW schema for a rollback.
