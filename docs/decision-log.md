@@ -1169,3 +1169,11 @@ Use the existing control-section assignment by ID for Control Sections, Pavement
 ## 2026-12-21 - Highway route table sorting and saved desktop widths
 
 Start with Route Registry only. Sort the complete filtered routes before pagination; route codes and section counts use numeric ordering, names use Thai collation, and management actions are not sortable. Separate resize handles from sortable headers. Store desktop widths per table in the browser on completed resize, with a per-table reset in the toolbar. Existing mobile cards, database, exports and managed data are unchanged. Roll back by reverting this feature and rebuilding bundles.
+
+## 2026-12-21 - Extend desktop table controls to Control Sections
+
+Sort the filtered Control Sections table before pagination without reordering the map or CSV. Use natural code order, Thai display names and numeric station/distance values. Keep unknown values last in either direction and retain the existing order for ties. Save widths under this table's own browser key; reset that key only. Roll back by reverting these source changes and regenerating the runtime bundle; there are no database changes.
+
+## 2026-12-21 - Extend the same highway table controls to Pavement and ROW
+
+Sort presentation copies of the two ledgers, not the arrays used for export or maps. Pavement surface sorting uses recorded unambiguous per-lane values and location uses the displayed administrative names. ROW uses exact decimal stations and the displayed aggregate width, preserving zero versus unknown. Keep each desktop width preference independent and reserve action-column width when Manage opens. Mobile, CSV/GeoJSON content and database contracts are unchanged. Roll back by reverting the source changes and regenerating bundles.

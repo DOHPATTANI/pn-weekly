@@ -793,7 +793,7 @@ function mountHighwayManagementToolbar(table,bar,owner){
  }
  button.dataset.highwayTableManage='';
  bar.append(button);
- if(owner==='highways-routes')mountDesktopTableColumnWidths(table,bar);
+ if(owner!=='highways-search')mountDesktopTableColumnWidths(table,bar);
 }
 function mountTablePresentation(){
  for(const table of $$('#app table')){

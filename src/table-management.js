@@ -62,6 +62,15 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   }catch{return null;}
  })();
  let saved=widths;
+ const handles=new Map();
+ const announce=(head,handle)=>{
+  const width=Math.round(head.getBoundingClientRect().width);
+  if(!width)return;
+  // Automatic layout may fall outside the limits used for manual resizing.
+  handle.setAttribute('aria-valuemin',String(Math.min(minWidth(head),width)));
+  handle.setAttribute('aria-valuemax',String(Math.max(maxWidth,width)));
+  handle.setAttribute('aria-valuenow',String(width));
+ };
  const apply=value=>{
   table.toggleAttribute('data-pn-width-locked',Boolean(value));
   for(const head of heads){
@@ -71,6 +80,7 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   }
   if(value)table.style.setProperty('--pn-table-column-width',heads.reduce((sum,head)=>sum+value[head.dataset.pnSortColumn],0)+'px');
   else table.style.removeProperty('--pn-table-column-width');
+  for(const [head,handle] of handles)announce(head,handle);
  };
  const persist=value=>{
   saved=value;
@@ -90,7 +100,6 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   persist(null);apply(null);reset.disabled=true;menu.open=false;menu.querySelector('summary').focus();
  };
  reset.disabled=!saved;
- apply(saved);
  for(const head of heads){
   const key=head.dataset.pnSortColumn,min=minWidth(head);
   const handle=document.createElement('span');
@@ -98,11 +107,10 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   handle.tabIndex=0;handle.setAttribute('role','separator');handle.setAttribute('aria-orientation','vertical');
   handle.setAttribute('aria-label','ปรับความกว้าง '+head.querySelector('button').textContent.trim());
   handle.setAttribute('aria-valuemin',String(min));handle.setAttribute('aria-valuemax',String(maxWidth));
-  const announce=()=>handle.setAttribute('aria-valuenow',String(saved?.[key]??measure()[key]));
-  announce();
-  handle.onfocus=announce;
+  handles.set(head,handle);
+  handle.onfocus=()=>announce(head,handle);
   const adjusted=(base,width)=>({...base,[key]:Math.max(min,Math.min(maxWidth,Math.round(width)))});
-  const commit=value=>{persist(value);apply(value);announce();reset.disabled=false;};
+  const commit=value=>{persist(value);apply(value);reset.disabled=false;};
   let drag;
   handle.onpointerdown=event=>{
    if(event.button!==0||!desktop.matches)return;
@@ -114,14 +122,14 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
    const delta=event.clientX-drag.startX;
    if(!delta&&!drag.next)return;
    drag.next=adjusted(drag.base,drag.base[key]+delta);
-   apply(drag.next);handle.setAttribute('aria-valuenow',String(drag.next[key]));
+   apply(drag.next);
   };
   handle.onpointerup=event=>{
    if(drag?.id!==event.pointerId)return;
    const next=drag.next;drag=null;
    if(next)commit(next);
   };
-  const cancel=()=>{if(drag){drag=null;apply(saved);announce();}};
+  const cancel=()=>{if(drag){drag=null;apply(saved);}};
   handle.onpointercancel=cancel;handle.onlostpointercapture=cancel;
   handle.onkeydown=event=>{
    if(!desktop.matches||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
@@ -131,4 +139,5 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   };
   head.append(handle);
  }
+ apply(saved);
 }
