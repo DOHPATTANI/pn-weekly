@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { classifyChanges, chooseLane } from '../tools/ci-scope.mjs';
+import { classifyChanges, chooseLane, chooseScope, pageSpecFiles } from '../tools/ci-scope.mjs';
 
 const css = 'M\0src/reference-shell.css\0M\0styles.css\0';
 test('requires both the approved presentation source and generated stylesheet', () => {
@@ -40,4 +41,49 @@ test('checks the actual checkout and ancestor for both events; unknown and mixed
     write('app.js','void 2'); git('commit','-qam','runtime'); const mixed=git('rev-parse','HEAD');
     assert.equal(chooseLane({event:'push',base,head:mixed,cwd}),'full');
   } finally { rmSync(cwd,{recursive:true,force:true}); }
+});
+
+test('a page-only diff permits only owned bundles, trusted pins, and the affected suites', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'pn-ci-owned-'));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const write = (path, contents) => writeFileSync(join(cwd, path), contents);
+  const hash = s => createHash('sha256').update(s).digest('hex');
+  const app = (hwy, dash, source = 'const shared = true;') =>
+    `const PN_OFFLINE_ID="${hash(hwy + dash).slice(0, 16)}";\nconst PN_OFFLINE_DIGESTS=${JSON.stringify({
+      'highway-page.js': hash(hwy), 'dashboard-page.js': hash(dash), 'roadnet.js': hash('shared'),
+    })};\n${source}\n`;
+  const commit = name => { git('add', '.'); git('commit', '-qm', name); return git('rev-parse', 'HEAD'); };
+  try {
+    git('init', '-q'); git('config', 'user.email', 'ci@example.invalid'); git('config', 'user.name', 'Fixture');
+    mkdirSync(join(cwd, 'src/pages'), { recursive: true });
+    mkdirSync(join(cwd, 'tests/visual'), { recursive: true });
+    for (const p of ['src/pages/highways.js', 'highway-page.js', 'src/pages/dashboard.js', 'dashboard-page.js']) write(p, 'old');
+    write('app.js', app('old', 'old')); const base = commit('base');
+    write('src/pages/highways.js', 'new'); write('highway-page.js', 'new'); write('app.js', app('new', 'old'));
+    write('tests/visual/highway-test.spec.ts', 'test');
+    const owned = commit('highways only');
+    const scope = head => chooseScope({ event: 'pull_request', base, head, cwd });
+    assert.deepEqual(scope(owned), { lane: 'page-only', pages: ['highways'] });
+    write('tests/visual/dashboard-test.spec.ts', 'test');
+    assert.deepEqual(pageSpecFiles(['highways'], join(cwd, 'tests/visual')).map(p => p.split('/').pop()), ['highway-test.spec.ts']);
+    assert.throws(() => pageSpecFiles(['weekly'], join(cwd, 'tests/visual')), /Missing/);
+    assert.equal(scope(commit('unrelated test')).lane, 'full');
+    git('reset', '--hard', owned);
+    write('src/pages/dashboard.js', 'dash'); write('dashboard-page.js', 'dash'); write('app.js', app('new', 'dash'));
+    const two = commit('two affected pages');
+    assert.deepEqual(scope(two), { lane: 'page-only', pages: ['dashboard', 'highways'] });
+    for (const [name, path, value] of [
+      ['shared app change', 'app.js', app('new', 'dash', 'const shared = false;')],
+      ['fake pin', 'app.js', app('new', 'not the deployed bundle')],
+      ['changed other pin', 'app.js', app('new', 'dash').replace(hash('shared'), hash('changed'))],
+      ['entry point', 'src/pages/highways-entry.js', 'shared startup'],
+      ['shared code', 'src/cloud-client.js', 'changed'],
+    ]) {
+      write(path, value);
+      assert.equal(scope(commit(name)).lane, 'full', name);
+      git('reset', '--hard', two);
+    }
+    git('rm', 'highway-page.js');
+    assert.equal(scope(commit('deleted bundle')).lane, 'full');
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
 });

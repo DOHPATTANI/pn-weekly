@@ -1124,3 +1124,8 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Preserve ROW station values to a centimetre and derived distance to five decimal places in kilometres; inclusive lower/exclusive upper ranges still allow touching boundaries and reject overlap. Do not widen official control-section, pavement or contract station parsing.
 - ROW decimal writes require the database capability. Whole-metre map placement retains its existing behaviour; fractional ledger rows must not enter its integer writer. Existing IDs/geometry/audit stay intact and the data import is executed separately, not in schema migration or CI.
 - Exact-input verification uses no rounded values and checks read-back. If the feature must be paused, stop imports and preserve fractional values; do not narrow columns or round existing data as a rollback.
+
+### 2026-12-21 | CI selects independently bundled page checks
+- Compare the actual checked-out PR/push diff. An owned page source, its generated bundle, exact bundle hash pins, and that page's visual specs can take the page-only lane. Changes to shared code, entry points, config, databases, or unclassified files keep full CI.
+- The page lane retains access and bundle verification, targeted Chromium specs, a shared modal smoke, production build, and PWA/offline and deployment checks. The existing CSS lane is unchanged. No changes to deploy permissions, Supabase, application files, or database.
+- Manual workflow runs use the full lane. Revert this CI-only commit to restore the previous routing.
