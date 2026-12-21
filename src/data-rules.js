@@ -311,6 +311,13 @@ export function summarizeLaneSurfaces(seg){ensureLaneSurfaces(seg);const all=[..
 export const highwayLedgerKey=(routeNumber,controlSection)=>assetRouteKey(routeNumber,controlSection);
 export function inferSegmentDirectionSide(segments=[]){const tokens=segments.map(s=>String(s?.direction||'').trim().toUpperCase()).filter(Boolean);if(!tokens.length)return 'ยังไม่ระบุฝั่ง';const hasBoth=tokens.some(d=>d.includes('LT+RT')||d.includes('BOTH')||d.includes('ทั้งสอง'));const hasLeft=tokens.some(d=>d==='LT'||d.startsWith('LT.')||d.includes('ซ้าย'));const hasRight=tokens.some(d=>d==='RT'||d.startsWith('RT.')||d.includes('ขวา'));if(hasBoth||(hasLeft&&hasRight))return 'ทั้งสองฝั่ง';if(hasRight&&!hasLeft)return 'ขวาทาง';return hasLeft?'ซ้ายทาง':'ยังไม่ระบุฝั่ง';}
 export function resolveAssetSurfaceSegments(state,asset,rows=[]){const key=asset?highwayLedgerKey(asset.routeNumber,asset.controlSection):'';const saved=key&&state?.settings?.surfaceLedgers?.[key];if(Array.isArray(saved)&&saved.length)return saved.map(x=>ensureLaneSurfaces(clone(x)));const validNums=[];let textHint='';for(const r of rows){textHint+=' '+(r.title||'');for(const s of r.segments||[]){const a=kmMetres(s.kmStart),b=kmMetres(s.kmEnd);if(a!==null&&b!==null){validNums.push(a/1000,b/1000);}}}const minKm=validNums.length?Math.min(...validNums):0;const maxKmRaw=validNums.length?Math.max(...validNums):1;const maxKm=maxKmRaw>minKm?maxKmRaw:+(minKm+1).toFixed(3);const len=+(maxKm-minKm).toFixed(3);const surface=normalizeSurfaceToken(textHint);return [ensureLaneSurfaces({startStr:fmtKmPlus(minKm),endStr:fmtKmPlus(maxKm),startKm:minKm,endKm:maxKm,length:len,eq2Lane:+(len*2).toFixed(3),lanes:4,leftLanes:2,rightLanes:2,medianType:'เกาะกลางแบบดินถมยกขึ้น',medianWidth:'1.6',eqLeft:0,eqRight:0,mission:'ทางบำรุง',roadClass:'ทางหลัก',roadFeature:'ทางหลัก',surface,tambon:'-',amphoe:'-',province:state?.settings?.p301?.division?.replace('แขวงทางหลวง','')||'ปัตตานี',note:asset?.sectionName||''})];}
+function pavementMainlineClass(row){
+ const normalizeKind=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+ const kind=normalizeKind(row.roadType??row.road_type),form=normalizeKind(row.roadForm??row.road_form),legacyLane=normalizeKind(row.lane);
+ const separate=v=>/ทางขนาน|ทางคู่ขนาน|^frontage(?: road)?$|^parallel(?: road)?$|u[- ]?turn|ทางกลับรถ/.test(v)||['ทางอื่นๆ','ทางอื่น ๆ'].includes(v);
+ if(separate(kind)||separate(form)||(!kind&&!form&&separate(legacyLane)))return 'separate';
+ return kind&&!['ทางหลัก','main road','mainline','main'].includes(kind)?'unknown':'main';
+}
 // Projection for the existing Asset diagram. This never edits either ledger.
 export function selectAssetDiagramPavement(context, highwayState, manual = []) {
  const known = value => value != null && value !== '' && value !== '-';
@@ -326,6 +333,7 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
   : [];
  const groups = new Map();
  for (const row of canonical) {
+  if(pavementMainlineClass(row)!=='main')continue;
   const start = num(row.kmStartM ?? row.km_start_m), end = num(row.kmEndM ?? row.km_end_m);
   if (start === null || end === null || end <= start
       || (context.section?.kmStartM != null && start < context.section.kmStartM)
@@ -348,7 +356,9 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
   const leftLanes = left ?? count(old?.leftLanes);
   const rightLanes = right ?? count(old?.rightLanes);
   const combined = leftLanes !== null && rightLanes !== null ? leftLanes + rightLanes : null;
-  const matchesLaneCount = combined !== null && combined > 0 && (total === null || total === combined);
+  const occupies = (row,side) => {const value=String(row.side??'both').toLowerCase();return value==='both'||value===side;};
+  const ambiguous = ['left','right'].some(side=>rows.filter(row=>occupies(row,side)).length>1);
+  const matchesLaneCount = !ambiguous && combined !== null && combined > 0 && (total === null || total === combined);
   const roadType = read('roadType', 'road_type') ?? old?.roadClass ?? '';
   const surfaceType = read('surfaceType', 'surface_type');
   const widths = Object.fromEntries(['both','left','right'].map(side => {
@@ -369,7 +379,7 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
    withLaneCounts: matchesLaneCount,
    startKm: start / 1000, endKm: end / 1000, startStr: formatKm(start), endStr: formatKm(end),
    length: (end - start) / 1000, eq2Lane: old?.eq2Lane ?? null,
-   lanes: total ?? combined, leftLanes: matchesLaneCount ? leftLanes : null, rightLanes: matchesLaneCount ? rightLanes : null,
+   lanes: ambiguous ? null : total ?? combined, leftLanes: matchesLaneCount ? leftLanes : null, rightLanes: matchesLaneCount ? rightLanes : null,
    widthM: widths.both, widthLeftM: widths.left, widthRightM: widths.right, medianType: read('medianType', 'median_type') ?? old?.medianType ?? '',
    medianWidth: num(read('medianWidthM', 'median_width_m')) ?? num(old?.medianWidth),
    roadClass: roadType, roadFeature: read('roadForm', 'road_form') ?? old?.roadFeature ?? '',
@@ -404,11 +414,9 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
  for(const row of highwayState?.pavementForDistance??highwayState?.pavementSegments??[]){
   if(String(row.sectionId??row.section_id??'')!==String(section.id)||row.isActive===false||row.is_active===false||row.isReadOnlySample||(row.sourceSystem??row.source_system)==='synthetic_phase2_sample')continue;
   // Section KPI is mainline only. Blank legacy types follow the asset history main-road default.
-  const normalizeKind=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
-  const kind=normalizeKind(row.roadType??row.road_type),form=normalizeKind(row.roadForm??row.road_form),legacyLane=normalizeKind(row.lane);
-  const separate=v=>/ทางขนาน|ทางคู่ขนาน|^frontage(?: road)?$|^parallel(?: road)?$|u[- ]?turn|ทางกลับรถ/.test(v)||['ทางอื่นๆ','ทางอื่น ๆ'].includes(v);
-  if(separate(kind)||separate(form)||(!kind&&!form&&separate(legacyLane)))continue;
-  if(kind&&!['ทางหลัก','main road','mainline','main'].includes(kind)){result.unknownRoadType=true;result.incomplete=true;continue;}
+  const classification=pavementMainlineClass(row);
+  if(classification==='separate')continue;
+  if(classification==='unknown'){result.unknownRoadType=true;result.incomplete=true;continue;}
   const a=value(row.kmStartM??row.km_start_m),b=value(row.kmEndM??row.km_end_m);
   if(a==null||b==null||!Number.isFinite(a)||!Number.isFinite(b)||a<start||b>end||b<=a){result.incomplete=true;continue;}
   const side=String(row.side??'').toLowerCase();

@@ -54,25 +54,16 @@ test('legacy blank roads are compatible; explicit unknown type is excluded and f
  assert.equal(from([unknown]).km,null);
 });
 
-test('uses latest applicable survey per interval and preserves older uncovered portions',()=>{
- const old=row(10000,12000,'both',1,1,{survey_year:2568});
- const current=row(10000,12000,'both',2,2,{surveyYear:'2569'});
- assert.equal(from([old,current]).km,4);assert.equal(from([old,current]).overlap,false);
- const split={...current,km_start_m:10500,km_end_m:11500};
- const incremental=from([old,split]);assert.equal(incremental.km,3);assert.equal(incremental.complete,true);
- const duplicate=from([old,current,{...current,km_start_m:10500,km_end_m:11500}]);
- assert.equal(duplicate.km,2);assert.equal(duplicate.overlap,true);
- const newestOneSide=row(10500,11500,'left',2,null,{survey_year:2569});
- assert.equal(from([old,newestOneSide]).km,1);assert.equal(from([old,newestOneSide]).complete,false);
-});
-test('blank, malformed and out-of-range years cannot outrank known observations',()=>{
- const selected=row(10000,12000,'both',2,2,{survey_year:2569});
- const unknown=row(10000,12000,'both',9,9);
- for(const survey_year of ['', ' ', null, 'not a year', 9999]){
-  assert.equal(from([selected,{...unknown,survey_year}]).km,4);
-  assert.equal(from([{...unknown,survey_year}]).km,18);
+test('legacy survey labels never select a winner in a same-side overlap',()=>{
+ const whole=row(10000,12000,'both',1,1,{survey_year:2568});
+ for(const surveyYear of ['2569','',null,'not a year',9999]){
+  const competing=row(10000,12000,'both',2,2,{surveyYear});
+  for(const ordered of [[whole,competing],[competing,whole]]){
+   const full=from(ordered);assert.equal(full.km,null);assert.equal(full.overlap,true);assert.equal(full.complete,false);
+  }
+  const center={...competing,km_start_m:10500,km_end_m:11500};
+  const partial=from([whole,center]);assert.equal(partial.km,1);assert.equal(partial.overlap,true);assert.equal(partial.complete,false);
  }
- assert.equal(from([unknown,{...unknown,survey_year:' '}]).overlap,true);
 });
 test('known legacy lane road labels exclude frontage, ordinary lane positions and counts do not',()=>{
  const main=row(10000,12000,'both',2,2,{road_type:'ทางหลัก'});

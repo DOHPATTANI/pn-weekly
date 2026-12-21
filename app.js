@@ -543,6 +543,13 @@ export function summarizeLaneSurfaces(seg){ensureLaneSurfaces(seg);const all=[..
 export const highwayLedgerKey=(routeNumber,controlSection)=>assetRouteKey(routeNumber,controlSection);
 export function inferSegmentDirectionSide(segments=[]){const tokens=segments.map(s=>String(s?.direction||'').trim().toUpperCase()).filter(Boolean);if(!tokens.length)return 'ยังไม่ระบุฝั่ง';const hasBoth=tokens.some(d=>d.includes('LT+RT')||d.includes('BOTH')||d.includes('ทั้งสอง'));const hasLeft=tokens.some(d=>d==='LT'||d.startsWith('LT.')||d.includes('ซ้าย'));const hasRight=tokens.some(d=>d==='RT'||d.startsWith('RT.')||d.includes('ขวา'));if(hasBoth||(hasLeft&&hasRight))return 'ทั้งสองฝั่ง';if(hasRight&&!hasLeft)return 'ขวาทาง';return hasLeft?'ซ้ายทาง':'ยังไม่ระบุฝั่ง';}
 export function resolveAssetSurfaceSegments(state,asset,rows=[]){const key=asset?highwayLedgerKey(asset.routeNumber,asset.controlSection):'';const saved=key&&state?.settings?.surfaceLedgers?.[key];if(Array.isArray(saved)&&saved.length)return saved.map(x=>ensureLaneSurfaces(clone(x)));const validNums=[];let textHint='';for(const r of rows){textHint+=' '+(r.title||'');for(const s of r.segments||[]){const a=kmMetres(s.kmStart),b=kmMetres(s.kmEnd);if(a!==null&&b!==null){validNums.push(a/1000,b/1000);}}}const minKm=validNums.length?Math.min(...validNums):0;const maxKmRaw=validNums.length?Math.max(...validNums):1;const maxKm=maxKmRaw>minKm?maxKmRaw:+(minKm+1).toFixed(3);const len=+(maxKm-minKm).toFixed(3);const surface=normalizeSurfaceToken(textHint);return [ensureLaneSurfaces({startStr:fmtKmPlus(minKm),endStr:fmtKmPlus(maxKm),startKm:minKm,endKm:maxKm,length:len,eq2Lane:+(len*2).toFixed(3),lanes:4,leftLanes:2,rightLanes:2,medianType:'เกาะกลางแบบดินถมยกขึ้น',medianWidth:'1.6',eqLeft:0,eqRight:0,mission:'ทางบำรุง',roadClass:'ทางหลัก',roadFeature:'ทางหลัก',surface,tambon:'-',amphoe:'-',province:state?.settings?.p301?.division?.replace('แขวงทางหลวง','')||'ปัตตานี',note:asset?.sectionName||''})];}
+function pavementMainlineClass(row){
+ const normalizeKind=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+ const kind=normalizeKind(row.roadType??row.road_type),form=normalizeKind(row.roadForm??row.road_form),legacyLane=normalizeKind(row.lane);
+ const separate=v=>/ทางขนาน|ทางคู่ขนาน|^frontage(?: road)?$|^parallel(?: road)?$|u[- ]?turn|ทางกลับรถ/.test(v)||['ทางอื่นๆ','ทางอื่น ๆ'].includes(v);
+ if(separate(kind)||separate(form)||(!kind&&!form&&separate(legacyLane)))return 'separate';
+ return kind&&!['ทางหลัก','main road','mainline','main'].includes(kind)?'unknown':'main';
+}
 // Projection for the existing Asset diagram. This never edits either ledger.
 export function selectAssetDiagramPavement(context, highwayState, manual = []) {
  const known = value => value != null && value !== '' && value !== '-';
@@ -558,6 +565,7 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
   : [];
  const groups = new Map();
  for (const row of canonical) {
+  if(pavementMainlineClass(row)!=='main')continue;
   const start = num(row.kmStartM ?? row.km_start_m), end = num(row.kmEndM ?? row.km_end_m);
   if (start === null || end === null || end <= start
       || (context.section?.kmStartM != null && start < context.section.kmStartM)
@@ -580,7 +588,9 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
   const leftLanes = left ?? count(old?.leftLanes);
   const rightLanes = right ?? count(old?.rightLanes);
   const combined = leftLanes !== null && rightLanes !== null ? leftLanes + rightLanes : null;
-  const matchesLaneCount = combined !== null && combined > 0 && (total === null || total === combined);
+  const occupies = (row,side) => {const value=String(row.side??'both').toLowerCase();return value==='both'||value===side;};
+  const ambiguous = ['left','right'].some(side=>rows.filter(row=>occupies(row,side)).length>1);
+  const matchesLaneCount = !ambiguous && combined !== null && combined > 0 && (total === null || total === combined);
   const roadType = read('roadType', 'road_type') ?? old?.roadClass ?? '';
   const surfaceType = read('surfaceType', 'surface_type');
   const widths = Object.fromEntries(['both','left','right'].map(side => {
@@ -601,7 +611,7 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
    withLaneCounts: matchesLaneCount,
    startKm: start / 1000, endKm: end / 1000, startStr: formatKm(start), endStr: formatKm(end),
    length: (end - start) / 1000, eq2Lane: old?.eq2Lane ?? null,
-   lanes: total ?? combined, leftLanes: matchesLaneCount ? leftLanes : null, rightLanes: matchesLaneCount ? rightLanes : null,
+   lanes: ambiguous ? null : total ?? combined, leftLanes: matchesLaneCount ? leftLanes : null, rightLanes: matchesLaneCount ? rightLanes : null,
    widthM: widths.both, widthLeftM: widths.left, widthRightM: widths.right, medianType: read('medianType', 'median_type') ?? old?.medianType ?? '',
    medianWidth: num(read('medianWidthM', 'median_width_m')) ?? num(old?.medianWidth),
    roadClass: roadType, roadFeature: read('roadForm', 'road_form') ?? old?.roadFeature ?? '',
@@ -636,11 +646,9 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
  for(const row of highwayState?.pavementForDistance??highwayState?.pavementSegments??[]){
   if(String(row.sectionId??row.section_id??'')!==String(section.id)||row.isActive===false||row.is_active===false||row.isReadOnlySample||(row.sourceSystem??row.source_system)==='synthetic_phase2_sample')continue;
   // Section KPI is mainline only. Blank legacy types follow the asset history main-road default.
-  const normalizeKind=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
-  const kind=normalizeKind(row.roadType??row.road_type),form=normalizeKind(row.roadForm??row.road_form),legacyLane=normalizeKind(row.lane);
-  const separate=v=>/ทางขนาน|ทางคู่ขนาน|^frontage(?: road)?$|^parallel(?: road)?$|u[- ]?turn|ทางกลับรถ/.test(v)||['ทางอื่นๆ','ทางอื่น ๆ'].includes(v);
-  if(separate(kind)||separate(form)||(!kind&&!form&&separate(legacyLane)))continue;
-  if(kind&&!['ทางหลัก','main road','mainline','main'].includes(kind)){result.unknownRoadType=true;result.incomplete=true;continue;}
+  const classification=pavementMainlineClass(row);
+  if(classification==='separate')continue;
+  if(classification==='unknown'){result.unknownRoadType=true;result.incomplete=true;continue;}
   const a=value(row.kmStartM??row.km_start_m),b=value(row.kmEndM??row.km_end_m);
   if(a==null||b==null||!Number.isFinite(a)||!Number.isFinite(b)||a<start||b>end||b<=a){result.incomplete=true;continue;}
   const side=String(row.side??'').toLowerCase();
@@ -2483,7 +2491,7 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 import {createReleaseRouter,bindCoherentRefreshNotice,matchesReleaseStylesheet,releasePrintStylesheet} from './offline-release-pins.js';
-const PN_OFFLINE_ID="4a1dd88497e937aa";
+const PN_OFFLINE_ID="2074d6b2f035beb3";
 const PN_OFFLINE_DIGESTS={"styles.css":"79c7514a5c45932f434a7f2df62faf8f6d80dd129ca8749c241e5fe9f96706d1","roadnet.js":"2b52057ac96ba579bd0b5439399110d77abddd0aabdeee1622ca56165497f1be","highway-page.js":"df05de7027735754609d0e093135a706f7a63606104dea5dd058a75bd7750a41","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"feda51f69ad1aa5ef0777b0a9301cfe3926f4155a192c4ca35e7db2738508d81","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"5e785f6f6e7e962341692bc6cac55a3af0b9eb5d84d12177392cbf11665e93c2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"15b62e463c7e038f57f89643723cc47323375192d61a0eacc639c12928d179f8","row-leaflet.js":"c989dc33d4bec6d2855bf5e5b15c3115e2658bf128a271e7c74a0e3932aeaacc","row-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","row-leaflet.css":"337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303","row-map-editor-v2.js":"1de3674002a860520f319ae86b6b3ccf8d5727c6b95b5edbf14b664bf101cdd7","row-map-readback-v2.js":"a16f05a2b78877f41694e307eb5793d58295b97e1594f3c6629a4b69ac7dafa3","highway-controller.js":"28bec33d36f7e694bd2e0bf4c6a0942d1c9056b6269fceb57f5788eb4bd918d8","contract-controls-page.js":"ef43e11e1d13d5a414399854691bb327ccadf41cffb0f5c0f76b921293e28f8c","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"c6612084993e8671b641233fec5491e671df0804bd40d7d8f0c5978a2e222f53","highway-direction-session.js":"ae014102912a51bcd156afbb94b99bcb3b9dcb0c4d915bf18783ecb29687f054","highway-direction-dialog.js":"d5ce780130ce0cb9b3487b7753968641dbd4267a7e8b18ec1ae7c996396b6a11","highway-gis-codec.js":"5eb4d2f15b642d9d01e9e399d2278e100230373502116127a3421fcee24be46c","highway-direction-leaflet.js":"508895334f7bdada25946e9988150393233a90a5e42af9714c8c012a5c1c8925","pn-direction-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
