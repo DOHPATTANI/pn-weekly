@@ -360,7 +360,7 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
   await expect(page.locator('#hw-pavement-map-pane')).toBeHidden();
  }
  await page.locator('[data-highway-table-manage]').click();
- await pavementChip.getByRole('button',{name:'ดูบนแผนที่',exact:true}).click();
+ await pavementChip.getByRole('button',{name:'ดูแผนที่',exact:true}).click();
  await expect(page.locator('#hw-pavement-map-pane')).toBeVisible();
  await expect(page.locator('[data-qa-pavement-stroke="pav-first"]')).toHaveAttribute('stroke',pavColor);
  await expect(page.locator('[data-qa-pavement-stroke="pav-second"]')).toHaveAttribute('stroke',otherPavColor);
@@ -420,7 +420,7 @@ test('account maps reuse registry centreline without per-row geography and keep 
  for(const id of notMapped){
   const row=page.locator(`[data-hw-select-pavement="${id}"]`);
   await expect(row).toBeVisible();
-  await expect(row.getByRole('button',{name:'ดูบนแผนที่',exact:true})).toHaveCount(0);
+  await expect(row.getByRole('button',{name:'ดูแผนที่',exact:true})).toHaveCount(0);
   await expect(page.locator(`[data-qa-pavement-stroke="${id}"]`)).toHaveCount(0);
  }
  const parallel=page.locator('[data-hw-select-pavement="pav-parallel-same-km"]');
@@ -429,7 +429,7 @@ test('account maps reuse registry centreline without per-row geography and keep 
  await parallel.locator('td').first().click();
  await expect(parallel).toHaveAttribute('aria-selected','true');
  await expect(page.locator('#hw-pavement-map-pane [data-hw-action="focus-pavement-map"]')).toBeDisabled();
- await p.getByRole('button',{name:'ดูบนแผนที่',exact:true}).click();
+ await p.getByRole('button',{name:'ดูแผนที่',exact:true}).click();
  await expect(page.locator('[data-qa-pavement-stroke="pav-first"]')).toHaveAttribute('stroke',color);
  await expect(page.locator('[data-qa-pavement-stroke="pav-second"]')).toHaveCount(1);
  for(const id of notMapped)await expect(page.locator(`[data-qa-pavement-stroke="${id}"]`)).toHaveCount(0);
@@ -445,7 +445,7 @@ test('account maps reuse registry centreline without per-row geography and keep 
  const rgb=await left.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--hw-row-left-fg)';el.append(probe);const color=getComputedStyle(probe).color;probe.remove();return color;});
  if(width>900){await page.locator('[data-hw-map-collapse]').click();await expect(page.locator('#hw-row-map-pane')).toBeHidden();}
  await page.locator('[data-highway-table-manage]').click();
- await left.getByRole('button',{name:'ดูบนแผนที่',exact:true}).click();
+ await left.getByRole('button',{name:'ดูแผนที่',exact:true}).click();
  await expect(page.locator('#hw-row-map-pane')).toBeVisible();
  const stroke=page.locator('[data-qa-row-stroke="row-left"]');
  await expect(stroke.first()).toBeAttached();
