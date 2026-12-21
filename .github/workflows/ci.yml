@@ -41,11 +41,15 @@ jobs:
       - name: Select test scope and bind it to the checkout
         id: scope
         env:
+          GH_TOKEN: ${{ github.token }}
           CI_DIFF_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           node tools/ci-scope.mjs
           echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
           echo "base=$CI_DIFF_BASE" >> "$GITHUB_OUTPUT"
+      - name: Validate CI routing and access policy without starting the application
+        if: steps.scope.outputs.lane == 'ci-only'
+        run: node --test tests/ci-scope.test.mjs tests/ci-pr-proof.test.mjs tests/open-access-guard.test.mjs
       - name: Find a successful PR run for the identical tree and scope
         id: reuse
         env:
@@ -57,6 +61,7 @@ jobs:
         run: node tools/ci-pr-proof.mjs
 
   checks_core:
+    if: needs.scope.outputs.lane != 'ci-only'
     needs: scope
     runs-on: ubuntu-latest
     container:
@@ -191,7 +196,7 @@ jobs:
   weekly_checks:
     name: Weekly verification ${{ needs.scope.outputs.tree }} ${{ needs.scope.outputs.base }} ${{ needs.scope.outputs.lane }}
     needs: scope
-    if: needs.scope.outputs.lane != 'page-only' && needs.scope.outputs.reuse == ''
+    if: needs.scope.outputs.lane != 'ci-only' && needs.scope.outputs.lane != 'page-only' && needs.scope.outputs.reuse == ''
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
@@ -233,7 +238,7 @@ jobs:
   road_checks:
     name: Highway, pavement and ROW browser checks
     needs: scope
-    if: needs.scope.outputs.lane != 'page-only'
+    if: needs.scope.outputs.lane != 'ci-only' && needs.scope.outputs.lane != 'page-only'
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
@@ -293,7 +298,7 @@ jobs:
   contract_checks:
     name: Contract and CSV browser checks
     needs: scope
-    if: needs.scope.outputs.lane != 'page-only'
+    if: needs.scope.outputs.lane != 'ci-only' && needs.scope.outputs.lane != 'page-only'
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
@@ -366,6 +371,10 @@ jobs:
           CONTRACT: ${{ needs.contract_checks.result }}
         run: |
           test "$SCOPE" = success
+          if [ "$LANE" = ci-only ]; then
+            test "$CORE:$ROAD:$CONTRACT:$WEEKLY" = skipped:skipped:skipped:skipped
+            exit 0
+          fi
           test "$CORE" = success
           expected=success
           if [ "$LANE" = page-only ]; then expected=skipped; fi
@@ -376,6 +385,7 @@ jobs:
 
   popup_checks:
     name: Shared popup browser checks
+    if: needs.scope.outputs.lane != 'ci-only'
     needs: scope
     runs-on: ubuntu-latest
     container:

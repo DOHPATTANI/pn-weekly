@@ -58,6 +58,9 @@ test('a page-only diff permits only owned bundles, trusted pins, and the affecte
     mkdirSync(join(cwd, 'src/pages'), { recursive: true });
     mkdirSync(join(cwd, 'tests/visual'), { recursive: true });
     for (const p of ['src/pages/highways.js', 'highway-page.js', 'src/pages/dashboard.js', 'dashboard-page.js']) write(p, 'old');
+    write('src/manifest.json', JSON.stringify({'highway-page.js':['src/pages/highways.js'],
+      'dashboard-page.js':['src/pages/dashboard.js','src/pages/dashboard-widget.js']}));
+    write('src/pages/dashboard-widget.js','initial');
     write('app.js', app('old', 'old')); const base = commit('base');
     mkdirSync(join(cwd, 'docs'));
     write('docs/change.md', 'note');
@@ -74,7 +77,14 @@ test('a page-only diff permits only owned bundles, trusted pins, and the affecte
     write('tests/visual/dashboard-test.spec.ts', 'test');
     assert.deepEqual(pageSpecFiles(['highways'], join(cwd, 'tests/visual')).map(p => p.split('/').pop()), ['highway-test.spec.ts']);
     assert.throws(() => pageSpecFiles(['weekly'], join(cwd, 'tests/visual')), /Missing/);
-    assert.equal(scope(commit('unrelated test')).lane, 'full');
+    assert.deepEqual(scope(commit('another owned test')), {lane:'page-only', pages:['dashboard','highways']});
+    git('reset', '--hard', owned);
+    write('tests/visual/unknown.spec.ts','test');
+    assert.equal(scope(commit('unknown test')).lane,'full');
+    git('reset', '--hard', owned);
+    write('src/pages/dashboard-widget.js','changed'); write('dashboard-page.js','widget');
+    write('app.js',app('new','widget'));
+    assert.deepEqual(scope(commit('component in second bundle')), {lane:'page-only',pages:['dashboard','highways']});
     git('reset', '--hard', owned);
     write('src/pages/dashboard.js', 'dash'); write('dashboard-page.js', 'dash'); write('app.js', app('new', 'dash'));
     const two = commit('two affected pages');
@@ -116,4 +126,27 @@ test('format-only section cells need only value tests; alignment additionally ne
     formatted.replace('Number(value).toFixed(3)','Number(999).toFixed(3)'),
     formatted+'\n  const otherTab=renderPavement();',
   ]) assert.equal(sectionDistanceScope(formatted,altered),null);
+});
+
+test('CI-only changes, visual test ownership and unknown mixed inputs', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'pn-routing-'));
+  const git = (...args) => execFileSync('git', args, {cwd,encoding:'utf8'}).trim();
+  const commit = () => { git('add','.'); git('commit','-qm','fixture'); return git('rev-parse','HEAD'); };
+  try {
+    git('init','-q'); git('config','user.email','test@example.invalid'); git('config','user.name','Test');
+    mkdirSync(join(cwd,'tools')); mkdirSync(join(cwd,'tests/visual'),{recursive:true});
+    const write = path => writeFileSync(join(cwd,path),'changed');
+    writeFileSync(join(cwd,'tools/ci-scope.mjs'),'base');
+    const base = commit();
+    const scope = () => chooseScope({event:'pull_request',base,head:commit(),cwd});
+    write('tools/ci-scope.mjs');
+    assert.equal(scope().lane,'ci-only');
+    write('src.js');
+    assert.equal(scope().lane,'full');
+    git('reset','--hard',base);
+    write('tests/visual/sticky-identity-surface.spec.ts');
+    assert.deepEqual(scope(),{lane:'page-only',pages:['projects','weekly']});
+    write('app.js');
+    assert.equal(scope().lane,'full');
+  } finally { rmSync(cwd,{recursive:true,force:true}); }
 });
