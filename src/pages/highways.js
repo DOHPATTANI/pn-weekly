@@ -757,9 +757,10 @@ export const createHighwayPage = getBindings => ctx => {
   </section>`)}
  `;
 
+ const formatSectionDistanceKm=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?Number(value).toFixed(3):'ไม่ระบุ';
  const renderSectionTwoLane=section=>{
   const value=sectionDistances.get(section.id);
-  return '<div data-section-two-lane-distance><strong>'+(value.km===null?'ไม่ระบุ':value.km.toFixed(3))+'</strong>'
+  return '<div data-section-two-lane-distance><strong>'+formatSectionDistanceKm(value.km)+'</strong>'
    +(value.km!==null&&!value.complete?'<div class="sub">ข้อมูลไม่ครบช่วง</div>':'')+'</div>';
  };
  const renderSectionsTab = () => {
@@ -818,7 +819,7 @@ export const createHighwayPage = getBindings => ctx => {
         <td class="tabular-nums"><strong>${hwEsc(sec.sectionCode)}</strong></td>
         <td>${hwEsc(sec.sectionName)}</td>
         <td class="tabular-nums"><strong>กม. ${hwEsc(sec.kmStartLabel)} - กม. ${hwEsc(sec.kmEndLabel)}</strong></td>
-        <td class="num tabular-nums">${hwEsc(sec.lengthKm)}</td>
+        <td class="num tabular-nums">${hwEsc(formatSectionDistanceKm(sec.lengthKm))}</td>
         <td class="num tabular-nums">${renderSectionTwoLane(sec)}</td>
         <td>${hwEsc(depotNames.get(sectionDepots.get(String(sec.id))) || 'ยังไม่ระบุ')}</td>
         <td class="management-column">
