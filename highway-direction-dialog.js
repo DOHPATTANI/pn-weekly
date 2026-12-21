@@ -16,7 +16,7 @@ export function pastedPoint(value){
 }
 
 export function showDirectionalLineDialog({
- owner,pavementSegment=null,sections,read,save,assertCurrent,onReadback,onClose,
+ owner,pavementSegment=null,sections,read,save,assertCurrent,onReadback,onClose,mountNativeSmartChoice,
  osrmEndpoint=OSRM_BASE,tileUrl,onTelemetry
 }){
  const isPavement=owner.ownerType==='pavement';
@@ -139,6 +139,7 @@ export function showDirectionalLineDialog({
 
  if(sections.length>1)section.append(new Option('เลือกตอนควบคุม',''));
  for(const item of sections)section.append(new Option(item.label,item.sectionId));
+ const syncSectionChoice=sections.length>1?mountNativeSmartChoice?.(section,'hw-direction-section-choice','ตอนควบคุม'):null;
 
  const km=m=>{
   const n=m===null||m===undefined||m===''?NaN:Number(m);
@@ -445,7 +446,7 @@ export function showDirectionalLineDialog({
  };
 
  const dismiss=()=>{if(!busy&&node.open)node.close();};
- node.addEventListener('close',()=>{reset();node.remove();onClose?.();});
+ node.addEventListener('close',()=>{syncSectionChoice?.dispose?.();reset();node.remove();onClose?.();});
  node.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
  close.onclick=dismiss;
  pick('close-top').onclick=dismiss;
@@ -555,6 +556,7 @@ export function showDirectionalLineDialog({
   if(busy||osrmBusy||!token||!session)return;
   busy=true;
   for(const el of [section,side,preview,confirm,close])el.disabled=true;
+  syncSectionChoice?.();
   refreshControls();
   map?.sync();
   try{
@@ -570,6 +572,7 @@ export function showDirectionalLineDialog({
   }finally{
    busy=false;
    close.disabled=false;side.disabled=false;section.disabled=false;
+   syncSectionChoice?.();
    refreshControls();
    map?.sync();
   }

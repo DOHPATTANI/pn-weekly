@@ -16,7 +16,35 @@ function advancedFilterOptions(){const records=registryVisibleRecords(),type=ope
  personnel:unique(records.flatMap(r=>personnelNames(state,r))).map(value=>({value,label:value}))
 };}
 function advancedFilterHTML(){const options=advancedFilterOptions(),active=advancedFilterFields.filter(([key])=>operationalAdvancedFilters[key]);return `<details class="advanced-filter-menu" ${active.length?'open':''}><summary class="btn" aria-label="แสดงตัวกรองเพิ่มเติม">ตัวกรองเพิ่มเติม${active.length?` <span class="filter-count">${active.length}</span>`:''}</summary><div class="advanced-filter-panel"><div class="advanced-filter-grid">${advancedFilterFields.map(([key,label])=>`<label class="field">${label}<select data-advanced-filter="${key}"><option value="">ทั้งหมด</option>${options[key].map(option=>`<option value="${esc(option.value)}" ${operationalAdvancedFilters[key]===option.value?'selected':''}>${esc(option.label)}</option>`).join('')}</select></label>`).join('')}</div>${active.length?`<div class="active-filter-chips" aria-label="ตัวกรองที่ใช้อยู่">${active.map(([key,label])=>`<button type="button" data-clear-advanced="${key}" class="filter-chip" aria-label="ล้าง${label}"><span>${label}: ${esc(options[key].find(x=>x.value===operationalAdvancedFilters[key])?.label||operationalAdvancedFilters[key])}</span>${svgIcon('close',14)}</button>`).join('')}<button type="button" class="btn" data-clear-advanced="all">ล้างทั้งหมด</button></div>`:''}</div></details>`;}
-function mountAdvancedFilters(){if(view==='weekly'||view==='projects'){bindSharedContractTools();return;}if(view!=='p301')return;const host=view==='weekly'?$('#app .command-search-row'):view==='projects'?$('#app .registry-control-tools'):$('#app .p301-table-tools');if(!host||host.querySelector('.advanced-filter-menu'))return;host.insertAdjacentHTML('beforeend',advancedFilterHTML());host.querySelectorAll('[data-advanced-filter]').forEach(select=>select.onchange=()=>{operationalAdvancedFilters[select.dataset.advancedFilter]=select.value;if(select.dataset.advancedFilter==='workType')operationalAdvancedFilters.workCode='';page=1;render();});host.querySelectorAll('[data-clear-advanced]').forEach(button=>button.onclick=()=>{if(button.dataset.clearAdvanced==='all')for(const [key]of advancedFilterFields)operationalAdvancedFilters[key]='';else operationalAdvancedFilters[button.dataset.clearAdvanced]='';page=1;render();});}
+function mountAdvancedFilters(){
+ if(view==='weekly'||view==='projects'){bindSharedContractTools();return;}
+ if(view!=='p301')return;
+ const host=$('#app .p301-table-tools');
+ if(!host||host.querySelector('.advanced-filter-menu'))return;
+ host.insertAdjacentHTML('beforeend',advancedFilterHTML());
+ const refresh=(id,keepOpen=false)=>{
+  page=1;render();
+  const menu=$('#app .p301-table-tools .advanced-filter-menu');
+  if(keepOpen&&menu)menu.open=true;
+  (menu?.open&&id?$('#'+id):menu?.querySelector('summary'))?.focus({preventScroll:true});
+ };
+ host.querySelectorAll('[data-advanced-filter]').forEach(select=>{
+  const key=select.dataset.advancedFilter,id='p301-advanced-'+key;
+  select.onchange=()=>{
+   operationalAdvancedFilters[key]=select.value;
+   if(key==='workType')operationalAdvancedFilters.workCode='';
+   refresh(id+'-trigger',true);
+  };
+  const label=advancedFilterFields.find(([field])=>field===key)?.[1];
+  if(label)mountNativeSmartChoice(select,id,label);
+ });
+ host.querySelectorAll('[data-clear-advanced]').forEach(button=>button.onclick=()=>{
+  const key=button.dataset.clearAdvanced;
+  if(key==='all')for(const field of advancedFilterFields)operationalAdvancedFilters[field[0]]='';
+  else operationalAdvancedFilters[key]='';
+  refresh(key==='all'?null:'p301-advanced-'+key+'-trigger');
+ });
+}
 const sortHead=(label,key,scope,sort)=>`<th aria-sort="${sort.key===key?(sort.dir===1?'ascending':'descending'):'none'}"><button type="button" class="sort-head" data-sort-scope="${scope}" data-sort-key="${key}" aria-label="เรียงตาม${label}"><span>${label}</span>${svgIcon('sort',15)}<span class="sort-direction" aria-hidden="true">${sort.key===key?(sort.dir===1?svgIcon('asc',14):svgIcon('desc',14)):''}</span></button></th>`;
 const iconButton=(action,label,attribute,id)=>renderIconAction(action,attribute,id,{label,className:'icon-button pn-registry-action-icon'+(action==='delete'?' pn-registry-action-danger':'')});
 function enrichRegistryRecord(r,sortedReports){if(!r)return null;const out=registryCurrent(state,r);const p=state.projects.find(p=>p.id===r.projectId);const reports=sortedReports||state.reports.filter(x=>x.end).sort((a,b)=>b.end.localeCompare(a.end));const latest=p?reports.find(x=>x.entries?.[p.id])?.entries[p.id]:null;for(const [target,k]of [['finalPaymentDate','paymentDate'],['deliveryDate','deliveryDate'],['acceptanceDate','acceptanceDate']])if(!out[target])out[target]=latest?.[k]||(k==='paymentDate'?parsePaymentDate(latest?.note):'');out.contractorName=state.contractors.find(x=>x.id===r.contractorId)?.name||r.contractorRaw||'';return out;}

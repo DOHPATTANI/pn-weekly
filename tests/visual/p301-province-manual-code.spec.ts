@@ -136,6 +136,7 @@ test('Province depreciation defaults follow the chosen code but a manual categor
  await edit(page,'qa-province');
  await choose('31510');
  await expect(category).toHaveValue('สินทรัพย์โครงสร้างพื้นฐานอื่น');
+ await expect(form.locator('#p301-edit-category-trigger')).toContainText('สินทรัพย์โครงสร้างพื้นฐานอื่น');
  await expect(life).toHaveValue('10');
  const first=await save();
  expect(first.workCodeOverride).toBe('31510');
@@ -147,7 +148,10 @@ test('Province depreciation defaults follow the chosen code but a manual categor
  expect(second.workCodeOverride).toBe('20510');
  expect(Object.hasOwn(second,'assetCategory')).toBe(false);
  await edit(page,'qa-province');
- await category.selectOption('ถนน');
+ await form.locator('#p301-edit-category-trigger').click();
+ await form.locator('#p301-edit-category-search').fill('ถนน');
+ await form.locator('#p301-edit-category-list').getByRole('option',{name:'ถนน',exact:true}).click();
+ await expect(category).toHaveValue('ถนน');
  const manual=await save();expect(manual.assetCategory).toBe('ถนน');
  await edit(page,'qa-province');await choose('31510');
  await expect(category).toHaveValue('ถนน');

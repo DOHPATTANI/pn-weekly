@@ -147,6 +147,63 @@ test('highway registry browse pickers preserve route codes, status, pages and re
  await expect(page.locator('html')).toHaveAttribute('data-registry-browse-changes','hw-routes-status:all;hw-routes-status:inactive;hw-routes-status:all;hw-sections-route:qa-route;hw-sections-status:inactive;hw-sections-route:;hw-sections-status:active;');
  expect(reads).toHaveLength(sectionBaseline);
  await tab('search');
- await expect(native('hw-filter-status')).toBeVisible();await expect(trigger('hw-filter-status')).toHaveCount(0);
+ await expect(native('hw-filter-status')).toBeHidden();
+ const readBeforeSearchStatus=reads.length;
+ await dismissSearch('hw-filter-status','ปิดใช้งาน');
+ await expect(native('hw-filter-status')).toHaveValue('active');
+ await pick('hw-filter-status','ปิดใช้งาน','inactive');
+ await expect(table('search')).toContainText('ตอนปิดตัวอย่าง');
+ await expect(table('search')).not.toContainText('นาจวก - ดอนยาง');
+ await pick('hw-filter-status','ใช้งานเท่านั้น','active');
+ expect(reads).toHaveLength(readBeforeSearchStatus);
+ expect(unexpected).toEqual([]);
+});
+
+test('directional popup searches the multi-section route and invalidates the old side selection',async({page,hasTouch})=>{
+ test.skip(hasTouch,'directional editor intentionally remains desktop-only');
+ const second={...section,id:'qa-sec-2',section_code:'0202',section_name:'ตอนทดสอบสอง',km_start_m:90000,km_end_m:100000};
+ const reads:unknown[]=[],unexpected:string[]=[];
+ await page.route('**/*',r=>{
+  const url=new URL(r.request().url());if(['127.0.0.1','localhost'].includes(url.hostname))return r.continue();
+  if(!url.hostname.endsWith('.supabase.co'))return r.abort();
+  const rpc=url.pathname.split('/').at(-1)||'';
+  if(/^pn2_load_(screen|scope)$/.test(rpc))return r.fulfill({json:workspace});
+  if(rpc==='pn2_load_branding')return r.fulfill({json:{}});
+  if(rpc==='pn2_highway_pavement_distance_v1')return r.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
+  if(rpc==='pn2_highway_list_registry')return r.fulfill({json:{routes:[route],sections:[section,second],audit:[]}});
+  if(rpc==='pn2_highway_list_segments')return r.fulfill({json:{kind:r.request().postDataJSON().requested_kind,section_id:null,segments:[]}});
+  if(rpc==='pn2_highway_list_import_batch')return r.fulfill({json:{batch:null,rows:[]}});
+  if(rpc==='pn2_highway_read_direction_line_v2'){
+   reads.push(r.request().postDataJSON());
+   return r.fulfill({json:{status:'unsupported'}});
+  }
+  unexpected.push(rpc);return r.abort();
+ });
+ await page.goto('/highways');
+ await page.locator('[data-hw-tab=routes]').click();
+ const manage=page.locator('.hw-table-management-toolbar [data-highway-table-manage]');
+ await manage.click();
+ await page.locator('[data-hw-direction-owner=registry]').click();
+ const dialog=page.locator('dialog.pn-direction-dialog');
+ const select=dialog.locator('[data-direction-section]'), trigger=dialog.locator('#hw-direction-section-choice-trigger');
+ const side=dialog.locator('[data-direction-side]'), popup=dialog.locator('#hw-direction-section-choice-popup');
+ await expect(select).toBeHidden();await expect(select).toHaveValue('');
+ const choose=async(query:string,id:string)=>{
+  await trigger.press('ArrowDown');
+  await popup.getByRole('combobox').fill(query);
+  await popup.getByRole('option').click();
+  await expect(select).toHaveValue(id);
+  await expect(trigger).toBeFocused();
+ };
+ await choose('ดอนยาง',section.id);
+ expect(reads).toHaveLength(0);
+ await side.selectOption('left');
+ await expect.poll(()=>reads).toEqual([{owner_type:'registry',owner_id:route.id,section_id:section.id,side:'left'}]);
+ await choose('0202',second.id);
+ await expect(side).toHaveValue('');
+ await expect(dialog.locator('[data-direction-confirm]')).toBeDisabled();
+ expect(reads).toHaveLength(1);
+ await dialog.locator('[data-direction-close]').click();
+ await expect(page.locator('[data-hw-direction-owner=registry]')).toBeFocused();
  expect(unexpected).toEqual([]);
 });

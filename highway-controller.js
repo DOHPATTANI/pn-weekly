@@ -1284,6 +1284,7 @@ function openHighwaySectionDialog(sectionId=''){
   (0, host.toast)(existing?'บันทึกการแก้ไขตอนควบคุมแล้ว':'เพิ่มตอนควบคุมทางหลวงแล้ว');
  });
  (0, host.$)('#modal').style.width='920px';
+ host.mountNativeSmartChoice?.((0,host.$)('#hw-section-form select[name=routeId]'),'hw-section-form-route','สายทางอ้างอิง');
 }
 function toggleHighwayActiveRecord(entityKind,targetId,nextActive){
  ensureHighwayRegistrySeed();
@@ -1488,6 +1489,7 @@ function bindHighwayRoadManager(){
  }
  const panel=dialog.querySelector('[data-hw-manager-tools]'), mapHost=dialog.querySelector('[data-hw-manager-map]');
  const select=dialog.querySelector('#hw-manager-section'), hint=dialog.querySelector('[data-hw-manager-selection]');
+ const syncSectionChoice=host.mountNativeSmartChoice?.(select,'hw-manager-section-choice','ตอนควบคุม');
  const mapPane=(0, host.$)('#hw-longdo-map')?.closest('.hw-map-pane');
  const moved=[];
  const resize=()=>requestAnimationFrame(()=>{
@@ -1502,6 +1504,7 @@ function bindHighwayRoadManager(){
  const sync=()=>{
   const current=section();
   select.value=current?.id??'';
+  syncSectionChoice?.();
   hint.textContent=current ? (current.hasGeometry ? current.kmStartLabel+' – '+current.kmEndLabel : 'ตอนนี้ยังไม่มีแนวเส้นให้แก้') : (select.disabled ? 'ไม่พบตอนควบคุมจากตัวกรองปัจจุบัน' : 'เลือกตอนควบคุมเพื่อดูบนแผนที่');
   for(const button of dialog.querySelectorAll('[data-hw-manager-existing]')){
    const action=button.dataset.hwManagerExisting;
@@ -2248,6 +2251,7 @@ function bindDirectionalLineActions(){
     };
     assertCurrent();
     directionDismiss=showDirectionalLineDialog({owner:{ownerType,ownerId},pavementSegment,sections:linked,assertCurrent,
+     mountNativeSmartChoice:host.mountNativeSmartChoice,
      read:req=>host.cloud.readDirectionLineCloud(req),save:payload=>host.cloud.saveDirectionLineCloud(payload),
      onReadback(receipt){if(ownerType!=='pavement'){directionPlacements.set(receipt.scope.sectionId+':'+receipt.scope.side,receipt);redraw=true;}},
      onClose(){directionDismiss=null;if(redraw&&host.view==='highways'&&highwayState.tab===tab)host.render();else if(button.isConnected)button.focus();}
@@ -2508,7 +2512,8 @@ function bindHighways(){
    });
   }
  };
- syncSearchInputs('#hw-filter-status',highwayState.filters,'statusFilter','searchPage');
+ host.mountNativeSmartChoice?.((0,host.$)('#hw-filter-status'),'hw-filter-status-choice','สถานะ');
+ syncSearchInputs('#hw-filter-status',highwayState.filters,'statusFilter','searchPage',false,true);
  syncSearchInputs('#hw-search-query',highwayState.filters,'query','searchPage');
  syncSearchInputs('#hw-filter-km-from',highwayState.filters,'kmFrom','searchPage');
  syncSearchInputs('#hw-filter-km-to',highwayState.filters,'kmTo','searchPage');

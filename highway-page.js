@@ -711,11 +711,11 @@ export const createHighwayPage = getBindings => ctx => {
    </header>
    <div class="hw-road-manager-body">
     <aside class="hw-road-manager-panel" aria-label="รายการและเครื่องมือจัดการ">
-     <label class="field" for="hw-manager-section">ตอนควบคุม</label>
+     <label class="field" for="hw-manager-section">ตอนควบคุม
      <select id="hw-manager-section" ${sections.length ? '' : 'disabled'}>
       <option value="">เลือกตอนควบคุม</option>
       ${sections.map(sec => `<option value="${hwEsc(sec.id)}"${selectedSection?.id === sec.id ? ' selected' : ''}>${hwEsc(formatControlSectionOption(sec))}${sec.hasGeometry ? '' : ' (ไม่มีแนวเส้น)'}</option>`).join('')}
-     </select>
+     </select></label>
      <p class="sub" data-hw-manager-selection aria-live="polite"></p>
      ${canManageHighwayRoadManager({synthetic:isSynthetic}) ? `<div class="actions hw-road-manager-actions" role="group" aria-label="จัดการตอนควบคุม">
       <button type="button" class="btn" data-hw-manager-existing="add">เพิ่มตอนควบคุม</button>

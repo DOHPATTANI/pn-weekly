@@ -22,6 +22,12 @@ test('Dashboard budget uses shared searchable choices without touching the heade
  const native=page.locator('#dashboard-budget'),trigger=page.locator('#registry-filter-budget-trigger');
  const search=page.locator('#registry-filter-budget-search'),list=page.locator('#registry-filter-budget-list'),rows=page.locator('#dashboard-project-table tbody tr[data-id]');
  await press(page.locator('#dashboard-tools-toggle'));
+ // Every data select added to this shared drawer must retain its native value
+ // through the same picker; the separate global scope is intentionally native.
+ expect(await page.locator('#dashboard-tools-panel select').evaluateAll(fields=>fields.filter(el=>{
+  const label=el.closest('label');
+  return !label?.hidden||!label.nextElementSibling?.querySelector('.pn-smart-choice-trigger');
+ }).map(el=>el.id||el.getAttribute('name')))).toEqual([]);
  await expect(rows).toHaveCount(2);
  await press(trigger);
  await search.fill('ไม่พบแน่นอน');

@@ -40,6 +40,19 @@ for(const mode of ['light','dark'])test('catalog actions use shared pictograms a
  for(const [trigger,search] of [['#depreciation-reference','#depreciation-search'],['#work-catalog-reference','#work-catalog-search']]){
   const opener=page.locator(trigger);
   await opener.click();
+  if(trigger==='#depreciation-reference'){
+   const native=detail.locator('[name=depreciationGroup]'),group=detail.locator('#depreciation-group-trigger');
+   await expect(group).toBeVisible();
+   const before=await native.inputValue();
+   await group.click();
+   const query=detail.locator('#depreciation-group-search');
+   await query.fill('ไม่พบตัวเลือกแน่นอน');
+   await expect(detail.locator('#depreciation-group-list').getByRole('option')).toHaveCount(0);
+   await detail.locator('#depreciation-group-popup').getByRole('button',{name:'ล้างคำค้น'}).click();
+   await expect(query).toHaveValue('');
+   await expect(native).toHaveValue(before);
+   await query.press('Escape');
+  }
   await detail.locator(search).fill('100');
   await detail.locator('[data-close]').evaluate(el=>el.setAttribute('aria-busy','true'));
   await page.keyboard.press('Escape');

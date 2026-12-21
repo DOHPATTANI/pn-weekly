@@ -136,3 +136,43 @@ test('changing choice mid-read cannot exceed two preview reads or install a supe
   expect(maximum).toBeLessThanOrEqual(2);expect(f.unexpected).toEqual([]);
  }finally{release();}
 });
+
+test('P.3-01 advanced business choices search and clear without changing native scope',async({page,hasTouch})=>{
+ const f=await fixture(page,async group=>dto(group));
+ const press=(l:Locator)=>hasTouch?l.tap():l.click();
+ const menu=page.locator('.p301-table-tools .advanced-filter-menu');
+ await press(menu.locator('summary'));
+ for(const key of ['budget','workType','workCode','route','contractor','personnel']){
+  await expect(menu.locator('#p301-advanced-'+key+'-trigger')).toBeVisible();
+  await expect(menu.locator('[data-advanced-filter="'+key+'"]')).toBeHidden();
+ }
+ const trigger=menu.locator('#p301-advanced-budget-trigger');
+ const search=menu.locator('#p301-advanced-budget-search');
+ const popup=menu.locator('#p301-advanced-budget-popup');
+ const list=menu.locator('#p301-advanced-budget-list');
+ const native=menu.locator('[data-advanced-filter=budget]');
+ await press(trigger);
+ await search.fill('ไม่พบแน่นอน');
+ await expect(list.getByRole('option')).toHaveCount(0);
+ await press(popup.getByRole('button',{name:'ล้างคำค้น'}));
+ await expect(list.getByRole('option')).toContainText(['ทั้งหมด','ยังไม่ระบุ']);
+ await search.press('Escape');
+ await expect(trigger).toBeFocused();
+ await expect(native).toHaveValue('');
+ await press(trigger);
+ await search.fill('ระบุ');
+ await press(list.getByRole('option',{name:'ยังไม่ระบุ'}));
+ await expect(native).toHaveValue('ยังไม่ระบุ');
+ await expect(trigger).toBeFocused();
+ await expect(menu.locator('[data-clear-advanced=budget]')).toBeVisible();
+ await press(menu.locator('[data-clear-advanced=all]'));
+ await expect(menu.locator('summary')).toBeFocused();
+ await expect(native).toHaveValue('');
+ const header=page.locator('#institutional-scope');
+ await expect(header.locator('select#year')).toBeVisible();
+ await expect(header.locator('select#year')).toHaveValue('2569');
+ await expect(header.locator('select#funding-select')).toBeVisible();
+ await expect(header.locator('select#funding-select')).toHaveValue('DOH');
+ await expect(f.table).toContainText('QA-DOH-2569');
+ expect(f.reads).toEqual([]);expect(f.unexpected).toEqual([]);expect(f.errors).toEqual([]);
+});
