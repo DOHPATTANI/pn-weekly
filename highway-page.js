@@ -11,8 +11,9 @@ function hwMapEdgeButton(pane,collapsed,miniIcon){
  const label=collapsed?'แสดงแผนที่':'ซ่อนแผนที่';
  return `<button type="button" class="btn hw-map-edge" data-hw-map-collapse aria-controls="${pane}" aria-expanded="${!collapsed}" aria-label="${label}" title="${label}">${miniIcon('next')}</button>`;
 }
-function hwMapUtilities(miniIcon){
- return `<div class="hw-map-utilities"><button type="button" class="btn" data-hw-street-view aria-label="Google Street View" title="Google Street View">${miniIcon('street')}</button><button type="button" class="btn" data-hw-map-expand aria-pressed="false" aria-label="ขยายแผนที่" title="ขยายแผนที่">${miniIcon('expand')}</button></div>`;
+function hwMapUtilities(){
+ const svg=path=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`;
+ return `<div class="hw-map-utilities" role="group" aria-label="เครื่องมือแผนที่"><button type="button" class="btn" data-hw-street-view aria-label="Google Street View" title="Google Street View">${svg('<circle cx="12" cy="4.5" r="2"/><path d="M9.5 19.5 11 14l-1-2V9.5l-2 2m4-3 2 3.5 2 1m-4.5 1 3.5 5.5M4 20a8 3 0 0 1 4-2.6m12 2.6a8 3 0 0 0-4-2.6"/>')}</button><button type="button" class="btn" data-hw-map-expand aria-pressed="false" aria-label="ขยายแผนที่" title="ขยายแผนที่">${svg('<path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/>')}</button></div>`;
 }
 
 // Preview controls are visible but have no action selector or request handler.
@@ -271,7 +272,7 @@ export const createHighwayPage = getBindings => ctx => {
     renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles, selectControlSectionTwoLaneDistance
   } = getBindings();
  const {
-  state, highwayState, uiMode, header, miniIcon
+  state, highwayState, header, miniIcon
  } = ctx;
 
  const hs = highwayState || {
@@ -634,8 +635,8 @@ export const createHighwayPage = getBindings => ctx => {
      </button>
      </div>
     </div>
+    ${hwMapUtilities()}
     <div class="hw-map-stage">
-     ${hwMapUtilities(miniIcon)}
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
     </div>
@@ -743,8 +744,8 @@ export const createHighwayPage = getBindings => ctx => {
     ${table}
     <section class="card hw-map-pane" id="hw-browse-map-pane" aria-label="แผนที่${name}">
      <div class="hw-pane-head"><p class="sub"></p></div>
+     ${hwMapUtilities()}
      <div class="hw-map-stage">
-     ${hwMapUtilities(miniIcon)}
       <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่${name}"></div>
       <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
      </div>
@@ -1018,9 +1019,6 @@ export const createHighwayPage = getBindings => ctx => {
       <h2>แผนที่ชั้นข้อมูลผิวทาง (Pavement Layer)</h2>
       <p class="sub">เลือกแถวทางหลักเพื่อดูตำแหน่งบนแผนที่</p>
      </div>
-     <div class="actions">
-      <button type="button" class="btn hw-btn-sm" data-hw-action="focus-pavement-map" ${pavVm.mapFeatures.some(s=>s.id===selSeg?.id) ? '' : 'disabled'}>ซูมช่วงที่เลือก</button>
-     </div>
     </div>
     <div class="hw-map-legend" aria-label="คำอธิบายสีประเภทผิวทาง">
      <span class="hw-legend-chip"><i class="hw-swatch is-ac"></i>AC. / แอสฟัลต์ (${mapSurfaceCounts.ac})</span>
@@ -1028,8 +1026,8 @@ export const createHighwayPage = getBindings => ctx => {
      <span class="hw-legend-chip"><i class="hw-swatch is-dst"></i>DST. / ราดยางผิวทาง (${mapSurfaceCounts.dst})</span>
      <span class="hw-legend-chip"><i class="hw-swatch is-other"></i>อื่นๆ (${mapSurfaceCounts.other})</span>
     </div>
+    ${hwMapUtilities()}
     <div class="hw-map-stage">
-     ${hwMapUtilities(miniIcon)}
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงชั้นข้อมูลผิวทาง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
     </div>
@@ -1146,18 +1144,14 @@ export const createHighwayPage = getBindings => ctx => {
       <h2>แผนที่ชั้นข้อมูลเขตทาง (ROW Layer)</h2>
       <p class="sub">${selRow ? `ทล. ${hwEsc(selRow.routeCode)} ตอน ${hwEsc(selRow.sectionCode)} ${hwEsc(selRow.sideLabel)} (ซ้าย ${selRow.rowWidthLeftM ?? '–'} / ขวา ${selRow.rowWidthRightM ?? '–'} ม.)` : 'เลือกช่วงเขตทางเพื่อแสดงบนแผนที่'}</p>
      </div>
-     <div class="actions">
-      <span class="pill">${uiMode === 'dark' ? 'โหมดกลางคืน' : 'โหมดสว่าง'}</span>
-      <button type="button" class="btn hw-btn-sm" data-hw-action="focus-row-map" ${selRow?.hasGeometry ? '' : 'disabled'}>ซูมช่วงที่เลือก</button>
-     </div>
     </div>
     <div class="hw-map-legend" aria-label="คำอธิบายสีฝั่งเขตทาง">
      <span class="hw-legend-chip"><i class="hw-swatch is-row-both"></i>ทั้งสองฝั่ง (both)</span>
      <span class="hw-legend-chip"><i class="hw-swatch is-row-left"></i>ซ้ายทาง (left)</span>
      <span class="hw-legend-chip"><i class="hw-swatch is-row-right"></i>ขวาทาง (right)</span>
     </div>
+    ${hwMapUtilities()}
     <div class="hw-map-stage">
-     ${hwMapUtilities(miniIcon)}
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงชั้นข้อมูลเขตทาง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
     </div>
