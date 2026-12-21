@@ -1160,3 +1160,7 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 ## 2026-12-21 - Filter highway ledgers by responsible depot
 
 Use the existing control-section assignment by ID for Control Sections, Pavement and Right of Way. Reuse the searchable choice control and export the filtered dataset in highway, section and start-station order. Keep CSV schemas, existing filename rules, geometries and production data unchanged. Revert the feature commit and rebuild to roll back.
+
+## 2026-12-21 - ROW-only CSV upload and single-line review
+
+Use a dedicated ROW CSV dialog with no survey-year control. Exact identifiers in the file resolve each section; a manual section is only a legacy fallback when both routing identifiers are absent. Keep full review-cell content readable in a keyboard-scrollable table and preserve existing stage/confirm protections. No database changes. Field-level comparison and depot-scoped correction are separate. Revert this feature and rebuild to roll back.

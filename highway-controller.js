@@ -1748,7 +1748,10 @@ function hwReparseCurrentImport(){
  const defaultSectionCode=defaultSec?String(defaultSec.sectionCode??defaultSec.section_code??''):'';
  const parseOpts=defaultSecId?{defaultSectionId:defaultSecId,defaultRouteCode,defaultSectionCode}:undefined;
  const isXml=/^\s*</.test(imp.rawText)||/\.(xml|gml)$/i.test(imp.fileName||'');
- const parsed=isXml?(0, host.parsePavementGml)(imp.rawText,mapping):(0, host.parseRowCsv)(imp.rawText,mapping,parseOpts);
+ let parsed=isXml?(0, host.parsePavementGml)(imp.rawText,mapping):(0, host.parseRowCsv)(imp.rawText,mapping,parseOpts);
+ // An explicit ROW file is always self-addressed, even when an old fallback selection is retained.
+ const legacyFallback=imp.kind!=='row_csv'||!parsed.records?.some(({fields})=>String(fields?.route_code??'').trim()||String(fields?.section_code??'').trim());
+ if(imp.kind==='row_csv'&&parseOpts&&!legacyFallback)parsed=(0,host.parseRowCsv)(imp.rawText,mapping);
  const normalizedRows=(0, host.normalizeImportBatch)(parsed,{
   sections,
   routes,
@@ -1756,11 +1759,12 @@ function hwReparseCurrentImport(){
   defaultSurveyYear:imp.surveyYear||2569,
   defaultSide:imp.defaultSide||'both',
   rowCsvAggregate:imp.kind==='row_csv',
-  defaultSectionId:defaultSecId,
-  defaultRouteCode,
-  defaultSectionCode
+  defaultSectionId:legacyFallback?defaultSecId:'',
+  defaultRouteCode:legacyFallback?defaultRouteCode:'',
+  defaultSectionCode:legacyFallback?defaultSectionCode:''
  });
  const summary=(0, host.summarizeImportBatch)(normalizedRows,parsed);
+ if(imp.kind==='row_csv')summary.canStage=summary.canCommit;
  imp.parsed=parsed;
  imp.normalizedRows=normalizedRows;
  imp.summary=summary;
@@ -1880,8 +1884,8 @@ async function stageCurrentHighwayImport(){
   file_name:imp.fileName||'import.csv',
   file_sha256:imp.fileSha256,
   source_dataset_version:imp.sourceDatasetVersion||null,
-  survey_year:imp.surveyYear?Number(imp.surveyYear):null,
-  default_section_id:imp.defaultSectionId||null,
+  ...(imp.kind==='row_csv'?{}:{survey_year:imp.surveyYear?Number(imp.surveyYear):null}),
+  default_section_id:imp.kind==='row_csv'&&imp.parsed?.records?.some(({fields})=>String(fields?.route_code??'').trim()||String(fields?.section_code??'').trim())?null:imp.defaultSectionId||null,
   rows:(imp.normalizedRows||[]).map(r=>({
    row_no:r.sourceIndex,
    ...(imp.kind==='row_csv'?{}:{raw:r.raw||{}}),
@@ -2603,6 +2607,10 @@ function bindHighways(){
   try{
    const text=await file.text();
    if(!current())return;
+   if(rowCsvStudio&&(!/\.csv$/i.test(file.name)||/^\s*</.test(text))){
+    fileGuidance='กรุณาเลือกไฟล์บัญชีเขตทางนามสกุล .csv';
+    throw Error(fileGuidance);
+   }
    if((0, host.isPavementExchangeCsv)(text)){
     fileGuidance='ใช้ปุ่มนำเข้า CSV ในหน้าบัญชีผิวทางสำหรับไฟล์รูปแบบใหม่';
     throw Error(fileGuidance);

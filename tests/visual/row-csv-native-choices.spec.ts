@@ -86,17 +86,23 @@ for(const action of ['close','clear','switch'] as const)test('ROW CSV ignores a 
   await dialog.locator('[data-hw-action=clear-import]').click();
   await expect(dialog.getByText('first-fixture.csv',{exact:true})).toHaveCount(0);
  }else{
-  const kind=dialog.locator('#hw-imp-kind');
-  await kind.selectOption('pavement_xml');
-  await expect(dialog.locator('#hw-imp-default-section')).toBeVisible();
-  await expect(dialog.locator('.pn-smart-choice')).toHaveCount(0);
-  await kind.selectOption('registry_bundle');
+  // Switching datasets now requires leaving the dedicated ROW dialog.
+  await expect(dialog.locator('#hw-imp-kind')).toHaveCount(0);
+  await dialog.locator('[data-hw-close-import-dialog]').click();
+  await page.locator('[data-hw-tab=sections]').click();
+  await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า$/}).click();
+  await page.locator('[data-hw-go-import=registry_bundle]').first().click();
   await expect(dialog.locator('#hw-imp-bundle-csv')).toBeVisible();
   await expect(dialog.locator('.pn-smart-choice')).toHaveCount(0);
-  await kind.selectOption('row_csv');
  }
  await page.evaluate(()=> (window as RowCsvWindow).releaseRowCsv!());
- if(action==='close')await open();
+ if(action==='switch'){
+  await dialog.locator('[data-hw-close-import-dialog]').click();
+  await page.locator('[data-hw-tab=row]').click();
+  const table=page.locator('[data-hw-mobile-pane=table]');
+  if(await table.isVisible())await table.click();
+ }
+ if(action!=='clear')await open();
  // Observe across the asynchronous digest/render window, including reopening the same view.
  const appeared=await dialog.getByText('late-fixture.csv',{exact:true}).waitFor({state:'visible',timeout:800}).then(()=>true,()=>false);
  expect(appeared).toBe(false);
@@ -108,7 +114,7 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  const {stages,commits,stageGate,commitGate,unexpected}=await mock(page);
  const {dialog,open,upload}=await studio(page);
  await page.evaluate(()=>document.addEventListener('change',event=>{
-  if((event.target as Element).matches('#hw-imp-default-section,#hw-imp-year')){
+  if((event.target as Element).matches('#hw-imp-default-section')){
    const html=document.documentElement;html.dataset.qaRowChanges=String(Number(html.dataset.qaRowChanges||0)+1);
   }
  },true));
@@ -121,12 +127,16 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  };
  const stage=dialog.locator('[data-hw-action=stage-import]'),commit=dialog.locator('[data-hw-action=commit-import]');
  const preview=dialog.locator('[data-table-owner=highways-import-preview]');
- const sectionNative=dialog.locator('#hw-imp-default-section'),yearNative=dialog.locator('#hw-imp-year');
- await expect(dialog.locator('#hw-imp-kind')).toBeVisible();
- await expect(dialog.locator('.pn-smart-choice')).toHaveCount(2);
- await expect(sectionNative).toHaveValue('');await expect(yearNative).toHaveValue('2569');await expect(dialog.locator('#hw-imp-default-side')).toHaveCount(0);
- await choose('section',/0042.*0202/);await choose('year',/2567/);
- await expect(sectionNative).toHaveValue(otherSection.id);await expect(yearNative).toHaveValue('2567');
+ const sectionNative=dialog.locator('#hw-imp-default-section');
+ await expect(dialog).toHaveAccessibleName('นำเข้าบัญชีเขตทาง (CSV)');
+ await expect(dialog.locator('#hw-imp-kind,#hw-imp-year,#hw-imp-default-side,#hw-imp-dataset-ver')).toHaveCount(0);
+ await expect(dialog.locator('#hw-import-file')).toHaveAttribute('accept','.csv,text/csv');
+ await expect(trigger('section')).not.toBeVisible();
+ await dialog.locator('.hw-row-csv-fallback summary').click();
+ await expect(dialog.locator('.pn-smart-choice')).toHaveCount(1);
+ await expect(sectionNative).toHaveValue('');
+ await choose('section',/0042.*0202/);
+ await expect(sectionNative).toHaveValue(otherSection.id);
  await upload('explicit-fixture.csv',explicit);
  await expect(preview).toContainText('0201');await expect(preview).toContainText(/10\+100.*10\+250/);
  await expect(preview).toContainText(/ซ้าย 5.*ขวา 6/);
@@ -140,14 +150,19 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  await search.press('Escape');
  await expect(trigger('section')).toBeFocused();await expect(dialog).toBeVisible();
  await expect(stage).toHaveAttribute('data-qa-same-preview','true');
- await expect(changes).toHaveAttribute('data-qa-row-changes','2');
- await choose('year',/2567/);
- await expect(changes).toHaveAttribute('data-qa-row-changes','2');
- await expect(stage).toHaveAttribute('data-qa-same-preview','true');
- await choose('year',/2566/);
+ await expect(changes).toHaveAttribute('data-qa-row-changes','1');
+ const region=dialog.getByRole('region',{name:'ตารางตรวจสอบบัญชีเขตทาง'});
+ await expect(region).toHaveAttribute('tabindex','0');
+ expect(await region.evaluate(el=>Array.from(el.querySelectorAll('th,td')).every(cell=>getComputedStyle(cell).whiteSpace==='nowrap'&&getComputedStyle(cell).textOverflow!=='ellipsis'))).toBe(true);
+ if(page.viewportSize()!.width<=600){
+  expect(await region.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  await region.focus();await region.press('ArrowRight');
+  await expect.poll(()=>region.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+ }
+ await choose('section',/0042.*0201/);
  await expect(stage).not.toHaveAttribute('data-qa-same-preview','true');
- await choose('year',/2567/);
- await expect(changes).toHaveAttribute('data-qa-row-changes','4');
+ await choose('section',/0042.*0202/);
+ await expect(changes).toHaveAttribute('data-qa-row-changes','3');
  expect([stages,commits]).toEqual([[],[]]);
  await dialog.locator('[data-hw-close-import-dialog]').click();await open();
  await expect(sectionNative).toHaveValue(otherSection.id);
@@ -158,15 +173,16 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  expect([stages,commits]).toEqual([[],[]]);
  await act(stage);
  await expect.poll(()=>stages.length).toBe(1);
- for(const key of ['section','year'])await expect(trigger(key)).toBeDisabled();
+ await expect(trigger('section')).toBeDisabled();
  await expect(commit).toBeDisabled();
- expect(stages[0]).toMatchObject({kind:'row_csv',default_section_id:otherSection.id,survey_year:2567,rows:[{normalized:{section_id:otherSection.id,km_start_m:10300,km_end_m:10450}}]});
+ expect(stages[0]).toMatchObject({kind:'row_csv',default_section_id:otherSection.id,rows:[{normalized:{section_id:otherSection.id,km_start_m:10300,km_end_m:10450}}]});
+ expect(stages[0]).not.toHaveProperty('survey_year');
  stageGate.resolve();
  await expect(commit).toBeEnabled();
  expect(commits).toEqual([]);
  await act(commit);
  await expect.poll(()=>commits.length).toBe(1);
- for(const key of ['section','year'])await expect(trigger(key)).toBeDisabled();
+ await expect(trigger('section')).toBeDisabled();
  expect(commits).toEqual([{requested_batch_id:'synthetic-batch'}]);
  commitGate.resolve();
  await expect(trigger('section')).toBeEnabled();
@@ -229,7 +245,8 @@ test('ROW CSV blocks old Stage and Commit during replacement and explicitly stag
  ]){
   await expect(control).toBeDisabled();await control.dispatchEvent('click');
  }
- for(const input of [dialog.locator('#hw-imp-dataset-ver'),mapping.locator('[data-hw-map-source]').first()]){
+ await expect(dialog.locator('#hw-imp-dataset-ver')).toHaveCount(0);
+ for(const input of [mapping.locator('[data-hw-map-source]').first()]){
   await expect(input).toBeDisabled();
   await input.evaluate(el=>{(el as HTMLInputElement).value='FORCED-PENDING-EDIT';el.dispatchEvent(new Event('input',{bubbles:true}));});
  }
@@ -237,7 +254,7 @@ test('ROW CSV blocks old Stage and Commit during replacement and explicitly stag
  await act(dialog.locator('[data-hw-action=refresh-batches]'));
  await expect.poll(historyRefreshes).toBeGreaterThan(reads);
  await expect(pending).toBeVisible();await expect(commit).toBeDisabled();
- await expect(dialog.locator('#hw-imp-dataset-ver')).toHaveValue('');
+ await expect(dialog.locator('#hw-imp-dataset-ver')).toHaveCount(0);
  expect([commits,unexpected]).toEqual([[],[]]);
  await upload('pending-C-win.csv',explicit.replace('10+100','10+700').replace('10+250','10+950'));
  await expect(pending).toBeVisible();await expect(stage).toBeDisabled();await expect(commit).toBeDisabled();
@@ -303,4 +320,29 @@ test('checked ROW CSV keeps fractional stations and refuses staging on the old c
  await expect.poll(()=>stages.length).toBe(1);
  expect(stages[0]).toMatchObject({rows:[{normalized:{km_start_m:10100.01,km_end_m:10100.25,length_m:.24}}]});
  expect(commits).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+test('ROW CSV matches multiple explicit sections and never fills partial codes from a retained legacy default',async({page})=>{
+ const {stages,commits,unexpected}=await mock(page);
+ const {dialog,upload}=await studio(page);
+ const preview=dialog.locator('[data-table-owner=highways-import-preview]');
+ const stage=dialog.locator('[data-hw-action=stage-import]');
+ const header='route_code,section_code,km_start,km_end,row_width_left_m,row_width_right_m';
+ const rows='0042,0201,10+100,10+250,5,6\n0042,0202,10+300,10+450,7,8\n';
+ await upload('complete.csv',header+'\n'+rows);
+ await expect(preview.locator('tbody tr')).toHaveCount(2);
+ await expect(preview).toContainText('0042 / 0201');
+ await expect(preview).toContainText('0042 / 0202');
+ await expect(stage).toBeEnabled();
+ await dialog.locator('.hw-row-csv-fallback summary').click();
+ const trigger=dialog.locator('#hw-row-import-section-trigger');
+ await trigger.click();
+ await page.locator('#hw-row-import-section-popup').getByRole('option',{name:/0042.*0201/}).click();
+ await upload('partial.csv',header+'\n0042,,10+500,10+550,9,10\n');
+ await expect(preview.locator('tbody tr.hw-row-error')).toHaveCount(1);
+ await expect(stage).toBeDisabled();
+ await upload('wrong.xml','<xml/>');
+ await expect(dialog.getByRole('alert').filter({hasText:'กรุณาเลือกไฟล์บัญชีเขตทางนามสกุล .csv'})).toBeVisible();
+ await expect(dialog).toHaveAccessibleName('นำเข้าบัญชีเขตทาง (CSV)');
+ expect([stages,commits,unexpected]).toEqual([[],[],[]]);
 });

@@ -14335,6 +14335,22 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
  }
  #modal table[data-contract-dossier-personnel] .management-column .row-actions { justify-content: flex-end !important; }
 }
+
+/* Keep dedicated ROW review tabular; the focusable region owns horizontal overflow. */
+[data-hw-import-dialog] [data-hw-row-review-scroll] {
+ min-inline-size: 0;
+ max-inline-size: 100%;
+ overflow-x: auto;
+}
+[data-hw-import-dialog] [data-hw-row-review-scroll] table {
+ inline-size: max-content;
+ min-inline-size: 100%;
+}
+[data-hw-import-dialog] [data-hw-row-review-scroll] :is(th, td, .pill) {
+ white-space: nowrap;
+ text-overflow: clip;
+}
+[data-hw-import-dialog] .hw-row-csv-fallback > .field { margin-block: var(--space-2); }
 /* required styles */
 
 .leaflet-pane,
