@@ -246,7 +246,7 @@ test('pavement detail and editor agree on equivalent distance without a stored t
 });
 
 for(const theme of ['emerald','ocean','slate'])for(const mode of ['light','dark'])test('pavement detail card follows '+theme+' '+mode,async({page},info)=>{
- test.skip(info.project.name!=='mobile-390'&&info.project.name!=='webkit-390','exercise all themes at mobile width');
+ test.skip(info.project.name!=='mobile-390','exercise all themes at mobile width');
  await page.addInitScript(config=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify(config)),{theme,mode,fontSize:16,motion:false});
  const row={...existing,lanes_left:1,lanes_right:1,province_name:'ปัตตานี',amphoe_name:'โคกโพธิ์',lane_details:[{lane:'L1',surface_type:'AC.'},{lane:'R1',surface_type:'AC.'}]};
  const {writes}=await visitPavement(page,[row]);

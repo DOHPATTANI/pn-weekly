@@ -120,7 +120,7 @@ for(const mode of ['light','dark'])for(const narrow of [false,true])test('contra
 });
 
 for(const theme of ['emerald','ocean','slate'])for(const mode of ['light','dark'])test('shared registry palette and focus '+theme+' '+mode,async({page},info)=>{
- test.skip(info.project.name!=='mobile-390'&&info.project.name!=='webkit-390','Palette matrix is exercised at the target mobile width');
+ test.skip(info.project.name!=='mobile-390','Palette matrix is exercised at the target mobile width');
  await page.addInitScript(config=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify(config)),{theme,mode,fontSize:16,motion:false});
  const writes:string[]=[];
  await page.route('**/*',route=>{
@@ -165,7 +165,7 @@ for(const theme of ['emerald','ocean','slate'])for(const mode of ['light','dark'
 });
 
 for(const mode of ['light','dark'])test('contract edit has no exposed seam above its sticky section rail at 523px ('+mode+')',async({page},info)=>{
- test.skip(!['mobile-390','webkit-390'].includes(info.project.name));
+ test.skip(info.project.name!=='mobile-390');
  await page.setViewportSize({width:523,height:810});
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),mode);

@@ -171,7 +171,7 @@
    - **UI / View Model Contract Tests (`tests/dashboard-contract.mjs`):** ทดสอบโครงสร้าง View Model และองค์ประกอบสำคัญของหน้าจอ ซึ่งอนุญาตให้อัปเดตตามดีไซน์ใหม่ที่ผู้ใช้สั่งปรับปรุงได้
 
 7. **Visual Tests — Screenshot Baseline ใน CI:**
-   - ใช้การจับภาพหน้าจออัตโนมัติ (Visual Regression / Screenshot Baseline) ในระดับ Desktop (`1440px` / `2048px`), Tablet (`1024px`) และ Mobile (`375px`) เพื่อตรวจจับการเพี้ยนของ Layout, การซ้อนทับของข้อความ หรือตารางล้นขอบ
+   - ใช้การจับภาพหน้าจออัตโนมัติ (Visual Regression / Screenshot Baseline) ในระดับ เฉพาะ Chromium: Desktop (`1440px` / `2048px`) และ Mobile (`375px` / `390px`); ไม่กำหนด Safari/WebKit หรือโครงการเทสต์ Tablet แยกใน PN Weekly เพื่อตรวจจับการเพี้ยนของ Layout, การซ้อนทับของข้อความ หรือตารางล้นขอบ
    - เมื่อมีการเปลี่ยนดีไซน์ตามคำสั่งผู้ใช้ ให้ตรวจสอบผลภาพจริงและอัปเดต Screenshot Baseline พร้อมบันทึกหลักฐานในรายงานส่งมอบ
 
 8. **Audit / Decision Log (`docs/decision-log.md`):**

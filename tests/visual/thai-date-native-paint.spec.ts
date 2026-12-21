@@ -1,4 +1,4 @@
-import { expect, test, devices } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
 
 const workspace=applyWorkCodeCatalog(normalizeState({
@@ -6,19 +6,15 @@ const workspace=applyWorkCodeCatalog(normalizeState({
 }));
 test.use({serviceWorkers:'block',locale:'th-TH',timezoneId:'Asia/Bangkok'});
 
-test('shared date displays only Thai BE text while saving ISO CE',async({browser})=>{
- const context=await browser.newContext({
-  ...(browser.browserType().name()==='webkit'?devices['iPhone 13']:devices['Pixel 7']),
-  locale:'th-TH',timezoneId:'Asia/Bangkok',serviceWorkers:'block',baseURL:process.env.PLAYWRIGHT_BASE_URL??'http://127.0.0.1:4173',
- });
- try{
-  await context.route('**/*',route=>{
+test('shared date displays only Thai BE text while saving ISO CE',async({page,hasTouch})=>{
+  // This pixel comparison has always targeted the mobile native date input.
+  test.skip(!hasTouch,'mobile native date paint');
+  await page.route('**/*',route=>{
    const url=new URL(route.request().url());
    if(['127.0.0.1','localhost'].includes(url.hostname))return route.continue();
    if(url.hostname==='iiuearxdsbilcpsfzhyp.supabase.co'&&url.pathname.endsWith('/pn2_load_screen'))return route.fulfill({json:workspace});
    return route.abort();
   });
-  const page=await context.newPage();
   await page.goto('/projects');
   await page.getByRole('button',{name:/เพิ่มสัญญา/}).filter({visible:true}).first().click();
   const dialog=page.getByRole('dialog',{name:'เพิ่มสัญญาใหม่'});
@@ -67,5 +63,4 @@ test('shared date displays only Thai BE text while saving ISO CE',async({browser
   await picker.locator('.flatpickr-day:not(.prevMonthDay):not(.nextMonthDay):not(.flatpickr-disabled)').first().click();
   await expect(date).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   await expect(display).not.toHaveText('เลือกวันที่ (พ.ศ.)');
- }finally{await context.close()}
 });

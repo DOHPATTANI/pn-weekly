@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {execFileSync} from 'node:child_process';
-import {chromium,webkit} from 'playwright';
+import {chromium} from 'playwright';
 import {expect} from '@playwright/test';
 import {chromiumLaunchOptions} from '../tools/test-runtime.mjs';
 import {applyWorkCodeCatalog,normalizeState} from '../app.js';
@@ -69,8 +69,8 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port,base=origin+'/pn-weekly';
-const engine=process.env.PN_SW_ENGINE||'chromium';
-const browser=engine==='webkit'?await webkit.launch():await chromium.launch(chromiumLaunchOptions(chromium));
+const engine=chromium.name();
+const browser=await chromium.launch(chromiumLaunchOptions(chromium));
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:7,years:[2569],projects:[],reports:[{id:'QA-REPORT',year:2569,funding:'DOH',title:'รายงานสมมุติ',start:'2026-11-17',end:'2026-11-23',reference:'2026-11-23',entries:{},locked:false}],contractors:[]}));
 const ctx=async()=>{
  const c=await browser.newContext();
@@ -188,7 +188,7 @@ try{
   console.log('preserved old cache on mixed upgrade',problem,seen.length);
  }
  fault='';let quota=false;
- if(engine==='chromium'&&process.env.PN_SW_QUOTA==='1'){
+ if(process.env.PN_SW_QUOTA==='1'){
   const devtools=await candidate.newCDPSession(a),estimate=await a.evaluate(()=>navigator.storage.estimate());
   await devtools.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:(estimate.usage||0)+1024});
   fault='quota';seen=[];await update();for(let i=0;i<35&&!seen.some(x=>x.name==='index.html');i++)await new Promise(r=>setTimeout(r,100));

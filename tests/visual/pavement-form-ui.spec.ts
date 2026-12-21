@@ -172,7 +172,7 @@ test('right-of-way edit groups fields, preserves kilometre values and previews w
 });
 
 for(const mode of ['light','dark'])test('pavement add has no exposed seam above its sticky section rail at 538px ('+mode+')',async({page},info)=>{
- test.skip(!['mobile-390','webkit-390'].includes(info.project.name));
+ test.skip(info.project.name!=='mobile-390');
  await page.setViewportSize({width:538,height:810});
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({mode,theme:'emerald',fontSize:16,motion:false})),mode);

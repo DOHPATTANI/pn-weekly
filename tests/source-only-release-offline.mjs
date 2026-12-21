@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {chromium,webkit} from 'playwright';
+import {chromium} from 'playwright';
 import {chromiumLaunchOptions} from '../tools/test-runtime.mjs';
 
 import {applyWorkCodeCatalog,normalizeState} from '../app.js';
@@ -14,7 +14,7 @@ const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css',
   '.webmanifest':'application/manifest+json','.png':'image/png','.ttf':'font/ttf'};
 
 export async function verifySourceOnlyOffline(standard,regenerated,hashes,engine){
- assert.ok(['chromium','webkit'].includes(engine));
+ assert.equal(engine,chromium.name());
  const snapshots=[];
  for(const [folder,digests] of [[standard,hashes.standard],[regenerated,hashes.regenerated]]){
   const files=Object.fromEntries(await Promise.all(Object.keys(digests).map(async name=>[name,await readFile(path.join(folder,name))])));
@@ -41,7 +41,7 @@ export async function verifySourceOnlyOffline(standard,regenerated,hashes,engine
  const origin='http://127.0.0.1:'+server.address().port;
  let browser;
  try{
-  browser=engine==='webkit'?await webkit.launch():await chromium.launch(chromiumLaunchOptions(chromium));
+  browser=await chromium.launch(chromiumLaunchOptions(chromium));
   const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   const externalWrites=[];
   const errors=[];

@@ -16,7 +16,7 @@ if(process.argv[2]==='run'){
     writeFileSync(path,read(path).replace(/from\s*['"]@playwright\/test['"]/g,"from '../../tools/impact/fixture.mjs'"));
   }
   mkdirSync('impact-out/rows',{recursive:true});
-  const result=spawnSync('node',['node_modules/@playwright/test/cli.js','test',...shard.files.map(f=>'tests/visual/'+f.replaceAll('.','\\.')+'$'),'--reporter=line,./tools/impact/reporter.mjs','--retries=0'],{stdio:'inherit',env:{...process.env,PN_FOCUS_ENGINE:'chromium'}});
+  const result=spawnSync('node',['node_modules/@playwright/test/cli.js','test',...shard.files.map(f=>'tests/visual/'+f.replaceAll('.','\\.')+'$'),'--reporter=line,./tools/impact/reporter.mjs','--retries=0'],{stdio:'inherit'});
   save('impact-out/rows/status-'+process.argv[3]+'.json',{status:result.status,files:shard.files});
   process.exitCode=result.status??1;
 }else{

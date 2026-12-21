@@ -28,7 +28,7 @@
 ## 3. Browser evidence ก่อน push ที่นำไป deploy
 
 1. รัน source generation, focused tests และเปิดเว็บจากโค้ด revision เดียวกัน
-2. ตรวจทุกหน้าที่ได้รับผลที่ desktop 1440 หรือ 1500px, tablet 768px และ mobile 320/375/390px รวม breakpoint 640px ทั้ง Light และ Dark หากเปลี่ยนตาราง เกณฑ์ viewport ของโครงการที่กว้างกว่านี้ยังคงใช้
+2. ตรวจทุกหน้าที่ได้รับผลที่ Chromium ที่ desktop 1440 หรือ 1500px และ mobile 320/375/390px รวม breakpoint 640px ทั้ง Light และ Dark หากเปลี่ยนตาราง เกณฑ์ viewport ของโครงการที่กว้างกว่านี้ยังคงใช้
 3. ถ้าแก้ shared shell/toolbar/tokens (`src/theme-tokens.css`, `src/ui-surfaces.css`, `src/reference-shell.css`) ต้องตรวจทุกหน้าหลัก ไม่สุ่มเพียงหน้าเดียว ตรวจ Sidebar ทั้งสองโหมดอย่างน้อย desktop และตรวจปุ่ม `#executiveTheme` + `#mobile-bottom-nav`
 4. เก็บภาพหลังฟอนต์/ข้อมูล/DOM mounting เสร็จและปิด toast ที่บังหน้า ตรวจซ้ำหลังสลับหน้า เปลี่ยน scope และเปิดเมนูที่เกี่ยวข้อง
 5. ตรวจภาพด้วยสายตาจริง เทียบลำดับข้อมูล ความหนาแน่น alignment spacing และ hierarchy กับแบบที่อนุมัติ พร้อมบันทึก Pass/Fail/Not run และไฟล์ภาพใน work/ ใช้ข้อมูลทดสอบที่แยกจาก production หรือปกปิดข้อมูลอ่อนไหวในหลักฐาน

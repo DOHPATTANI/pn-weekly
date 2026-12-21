@@ -173,7 +173,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.argv[2] === '--page-tests') {
     const keys = (process.env.PN_CI_PAGES || '').split(',').filter(Boolean);
     const execute = args => execFileSync('npx', ['--no-install', 'playwright', 'test', ...args], {
-      stdio: 'inherit', env: { ...process.env, PN_FOCUS_ENGINE: 'chromium' },
+      stdio: 'inherit',
     });
     if (keys.length === 1 && keys[0] === 'docs-only') {
       console.log('Markdown only: keeping source, build, popup and offline checks.');

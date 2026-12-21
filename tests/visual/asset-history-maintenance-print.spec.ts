@@ -151,9 +151,7 @@ test('maintenance print uses exact 13 columns, fiscal order, long continuation a
   expect(historyRequests.filter(x=>x==='42/202')).toHaveLength(initialAliasReads+1);
   const requestedName=await page.locator('html').getAttribute('data-workbook-request-name');
   expect(requestedName).toMatch(/^ประวัติบำรุงรักษาทางหลวง ขท\.ปัตตานี_\d{8}_\d{6}\.xlsx$/u);
-  // Headless WPE normalizes spaces in its chosen path; the app still requests the exact name.
-  if(browserName==='webkit')expect([requestedName,requestedName!.replaceAll(' ','_')]).toContain(district.suggestedFilename());
-  else expect(district.suggestedFilename()).toBe(requestedName);
+  expect(district.suggestedFilename()).toBe(requestedName);
   const districtPath=info.outputPath('asset-history-district.xlsx');
   await district.saveAs(districtPath);
   const all=spawnSync('python3',['-c',`

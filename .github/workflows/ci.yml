@@ -137,11 +137,11 @@ jobs:
       - name: Verify manual Province work codes in P.3-01
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/p301-province-manual-code.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+          npx --no-install playwright test tests/visual/p301-province-manual-code.spec.ts --project desktop-reference --project mobile-390
       - name: Verify weekly and registry frozen columns occlude scrolling rows
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/sticky-identity-surface.spec.ts --project desktop-reference
+          npx --no-install playwright test tests/visual/sticky-identity-surface.spec.ts --project desktop-reference
       - name: Verify shared table and toolbar edges without clipping wide columns
         if: needs.scope.outputs.lane != 'page-only'
         run: npx --no-install playwright test tests/visual/shared-table-frame.spec.ts --project desktop-reference --workers=1
@@ -154,18 +154,18 @@ jobs:
       - name: Deferred startup branding ownership in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/startup-branding-ownership.spec.ts --project desktop-reference --workers=1
+          npx --no-install playwright test tests/visual/startup-branding-ownership.spec.ts --project desktop-reference --workers=1
       - name: Verify archived row deletion on desktop and mobile
         if: needs.scope.outputs.lane != 'page-only'
         run: npx --no-install playwright test tests/visual/archive-row-delete.spec.ts tests/visual/archive-detail-escape.spec.ts --project desktop-reference --project mobile-390
       - name: Verify Asset History scoped choices and preview drafts in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/asset-history-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+          npx --no-install playwright test tests/visual/asset-history-choices.spec.ts --project desktop-reference --project mobile-390
       - name: Verify page-local year and funding previews in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/dashboard-local-scope-preview.spec.ts tests/visual/p301-local-scope-preview.spec.ts tests/visual/registry-local-scope-preview.spec.ts --project desktop-reference --project mobile-390
+          npx --no-install playwright test tests/visual/dashboard-local-scope-preview.spec.ts tests/visual/p301-local-scope-preview.spec.ts tests/visual/registry-local-scope-preview.spec.ts --project desktop-reference --project mobile-390
       - name: Preserve browser review evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -185,7 +185,7 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git cat-file -e '73c9a47^{commit}' || git fetch --depth=1 origin 73c9a47970a719b96f73b29cbd7026682a6f7219
           node --test tests/coherent-refresh-cache.test.mjs
-          PN_SW_ENGINE=chromium node tests/offline-app-precache.browser.mjs
+          node tests/offline-app-precache.browser.mjs
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
         with:
@@ -218,16 +218,16 @@ jobs:
       - name: Verify Weekly scoped presentation and QuickEdit in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors|weekly summary keeps|archived mobile cards keep|Weekly More tools stays'
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-mobile-archived-progress.spec.ts tests/visual/weekly-device-warning.spec.ts
+          npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors|weekly summary keeps|archived mobile cards keep|Weekly More tools stays'
+          npx --no-install playwright test tests/visual/weekly-mobile-archived-progress.spec.ts tests/visual/weekly-device-warning.spec.ts
       - name: Verify current Weekly lifecycle save outcomes
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-lifecycle-save-feedback.spec.ts --project desktop-reference --project mobile-390
+          npx --no-install playwright test tests/visual/weekly-lifecycle-save-feedback.spec.ts --project desktop-reference --project mobile-390
       - name: Verify compact payment and Catalog forms in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-payment-date-fit.spec.ts tests/visual/catalog-compact-entry.spec.ts tests/visual/weekly-paid-saved-queue.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
+          npx --no-install playwright test tests/visual/weekly-payment-date-fit.spec.ts tests/visual/catalog-compact-entry.spec.ts tests/visual/weekly-paid-saved-queue.spec.ts --project desktop-reference --project mobile-390
       - name: Verify the weekly registry sync command on desktop and mobile
         if: needs.scope.outputs.lane != 'page-only'
         run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts tests/visual/weekly-management-column.spec.ts tests/visual/weekly-unpaid-review.spec.ts --project desktop-reference --project mobile-390
@@ -265,15 +265,15 @@ jobs:
       - name: Verify fixed pavement editor choices in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/pavement-form-v2.spec.ts --grep 'fixed pavement choices|one-sided pavement|pavement section (choice|closed)|pavement lane (count|material) choices|pavement location choices|Add stays available with filtered' --project desktop-reference --project mobile-390 --project tablet-768
+          npx --no-install playwright test tests/visual/pavement-form-v2.spec.ts --grep 'fixed pavement choices|one-sided pavement|pavement section (choice|closed)|pavement lane (count|material) choices|pavement location choices|Add stays available with filtered' --project desktop-reference --project mobile-390
       - name: Verify retired registry fields stay out of live surfaces and legacy preview
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-route-retired-columns.spec.ts tests/visual/highway-route-table-controls.spec.ts --project desktop-reference --project mobile-390
+          npx --no-install playwright test tests/visual/highway-route-retired-columns.spec.ts tests/visual/highway-route-table-controls.spec.ts --project desktop-reference --project mobile-390
       - name: Verify pavement browse and ROW choices in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-row-filter-choice.spec.ts tests/visual/highway-row-editor-choices.spec.ts tests/visual/row-csv-native-choices.spec.ts tests/visual/highway-row-transfer-pointer.spec.ts tests/visual/highway-pavement-filter-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+          npx --no-install playwright test tests/visual/highway-row-filter-choice.spec.ts tests/visual/highway-row-editor-choices.spec.ts tests/visual/row-csv-native-choices.spec.ts tests/visual/highway-row-transfer-pointer.spec.ts tests/visual/highway-pavement-filter-choices.spec.ts --project desktop-reference --project mobile-390
       - name: Verify the provisional ROW draft in Chromium and disposable PostgreSQL
         if: needs.scope.outputs.lane == 'full'
         run: |
@@ -284,11 +284,11 @@ jobs:
         run: node tests/highway-record-history.browser.mjs
       - name: Verify pavement CSV preview and visible ledger exports
         if: needs.scope.outputs.lane != 'page-only'
-        run: npx --no-install playwright test tests/visual/roadnet-visible-export.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+        run: npx --no-install playwright test tests/visual/roadnet-visible-export.spec.ts --project desktop-reference --project mobile-390
       - name: Verify highway search actions and registry Browse filters
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-search-management.spec.ts
+          npx --no-install playwright test tests/visual/highway-search-management.spec.ts
       - name: Verify representative control-section table layouts and values
         if: needs.scope.outputs.lane == 'full'
         env:
@@ -323,32 +323,32 @@ jobs:
       - name: Verify native Contract editor and child picker owners
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-editor-native-choices.spec.ts tests/visual/contract-direct-section.spec.ts tests/visual/contract-save-progress.spec.ts
+          npx --no-install playwright test tests/visual/contract-editor-native-choices.spec.ts tests/visual/contract-direct-section.spec.ts tests/visual/contract-save-progress.spec.ts
       - name: Verify scope-owned Weekly and Contract read progress
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/route-owned-read-loader.spec.ts --project desktop-reference --project mobile-390
+          npx --no-install playwright test tests/visual/route-owned-read-loader.spec.ts --project desktop-reference --project mobile-390
       - name: Verify contract editor registry linkage and work-code picker in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-imported-section-hydration.spec.ts tests/visual/contract-work-code-picker.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-form-rail.spec.ts --grep 'stays pinned while navigating in (light|dark)$' --project desktop-reference --project tablet-768 --project mobile-390
+          npx --no-install playwright test tests/visual/contract-imported-section-hydration.spec.ts tests/visual/contract-work-code-picker.spec.ts --project desktop-reference --project mobile-390
+          npx --no-install playwright test tests/visual/contract-form-rail.spec.ts --grep 'stays pinned while navigating in (light|dark)$' --project desktop-reference --project mobile-390
       - name: Verify contract import previews and boundary splits in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts tests/visual/province-g3-import.spec.ts --project desktop-reference --project mobile-390
+          npx --no-install playwright test tests/visual/contract-import-split.spec.ts tests/visual/payment-month-review.spec.ts tests/visual/province-g3-import.spec.ts --project desktop-reference --project mobile-390
       - name: Verify System-format contract files without changing external formats
         if: needs.scope.outputs.lane != 'page-only'
         run: |
           node --test tests/system-registry-exchange.test.mjs tests/province-g3-import.test.mjs
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/system-registry-exchange.spec.ts --project desktop-reference --project mobile-390
+          npx --no-install playwright test tests/visual/system-registry-exchange.spec.ts --project desktop-reference --project mobile-390
       - name: Verify contractor matching in CSV and Excel imports
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contractor-import-match.spec.ts --project desktop-reference --project mobile-390
+          npx --no-install playwright test tests/visual/contractor-import-match.spec.ts --project desktop-reference --project mobile-390
       - name: Verify contract child action containment in Chromium
         if: needs.scope.outputs.lane != 'page-only'
-        run: PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/contract-child-entry-pagination.spec.ts --grep "fit the right edge|ordinal sort labels" --project desktop-reference --project tablet-768 --project mobile-390
+        run: npx --no-install playwright test tests/visual/contract-child-entry-pagination.spec.ts --grep "fit the right edge|ordinal sort labels" --project desktop-reference --project mobile-390
       - name: Run contract table management layout checks
         if: needs.scope.outputs.lane != 'page-only'
         run: npx --no-install playwright test tests/visual/contract-management-icons.spec.ts tests/visual/registry-budget-card-strip.spec.ts
@@ -407,11 +407,11 @@ jobs:
         run: npx --no-install playwright test tests/visual/modal-action.spec.ts --project desktop-reference
       - name: Verify Asset History row actions in Chromium
         if: needs.scope.outputs.lane != 'page-only'
-        run: PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/asset-history-deferred-module.spec.ts --grep "View appears in Manage|asset history preview commands" --project desktop-reference --project tablet-768 --project mobile-390
+        run: npx --no-install playwright test tests/visual/asset-history-deferred-module.spec.ts --grep "View appears in Manage|asset history preview commands" --project desktop-reference --project mobile-390
       - name: Verify shared popup actions and previews in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test \
+          npx --no-install playwright test \
             tests/visual/modal-action.spec.ts tests/visual/asset-management-icons.spec.ts tests/visual/dashboard-alert-popup-actions.spec.ts \
             tests/visual/asset-header-management-icons.spec.ts tests/visual/pavement-icon-actions.spec.ts \
             tests/visual/master-csv-modal-actions.spec.ts tests/visual/registry-csv-preview-scroll.spec.ts \
@@ -419,23 +419,17 @@ jobs:
             --project desktop-reference --project mobile-390
       - name: Verify report, dossier and Catalog popup actions in Chromium
         if: needs.scope.outputs.lane != 'page-only'
-        env:
-          PN_FOCUS_ENGINE: chromium
         run: >-
           npx --no-install playwright test tests/visual/archive-detail-escape.spec.ts
           tests/visual/contract-dossier-personnel-manage.spec.ts tests/visual/catalog-management-icons.spec.ts
           --project desktop-reference --project mobile-390
       - name: Verify deferred right-of-way detail actions in Chromium
         if: needs.scope.outputs.lane != 'page-only'
-        env:
-          PN_FOCUS_ENGINE: chromium
         run: >-
           npx --no-install playwright test tests/visual/highway-row-deferred-full-host.spec.ts
           --grep "deferred ROW default" --project desktop-reference --project mobile-390
       - name: Verify nested contract dialogs and confirmed drafts in Chromium
         if: needs.scope.outputs.lane != 'page-only'
-        env:
-          PN_FOCUS_ENGINE: chromium
         run: |
           npx --no-install playwright test tests/visual/contract-child-draft.spec.ts --project desktop-reference --project mobile-390
           npx --no-install playwright test tests/visual/contract-child-entry-pagination.spec.ts --grep "details open the exact requested draft span|extension pagination and active sorting survive a confirmed child change" --project desktop-reference --project mobile-390

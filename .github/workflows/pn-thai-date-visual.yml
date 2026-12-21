@@ -13,14 +13,8 @@ jobs:
   date-control:
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [chromium]
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
-    env:
-      PN_DATE_ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v5
         with:

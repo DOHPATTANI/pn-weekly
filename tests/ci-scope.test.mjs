@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -149,4 +149,22 @@ test('CI-only changes, visual test ownership and unknown mixed inputs', () => {
     write('app.js');
     assert.equal(scope().lane,'full');
   } finally { rmSync(cwd,{recursive:true,force:true}); }
+});
+
+
+test('browser verification uses Chromium on desktop and mobile only', () => {
+  const root = new URL('../', import.meta.url);
+  const read = path => readFileSync(new URL(path, root),'utf8');
+  const config = read('playwright.config.ts');
+  assert.match(config, /browserName:\s*['"]chromium['"]/);
+  assert.deepEqual([...config.matchAll(/\bname:\s*['"]([^'"]+)['"]/g)].map(match => match[1]), ['desktop-reference','mobile-390']);
+  const dateConfig = read('playwright.thai-date.config.ts');
+  assert.match(dateConfig, /\.\.\.base/);
+  assert.doesNotMatch(dateConfig, /\bbrowserName\s*:|\bprojects\s*:/);
+  for (const name of readdirSync(new URL('.github/workflows/', root)).filter(name => /\.ya?ml$/.test(name))) {
+    assert.doesNotMatch(read('.github/workflows/'+name), /\b(?:webkit|safari|tablet-768|PN_FOCUS_ENGINE|PN_DATE_ENGINE)\b/i, name);
+  }
+  for (const name of readdirSync(new URL('tests/', root)).filter(name => /\.browser\.mjs$/.test(name)).concat('source-only-release-offline.mjs')) {
+    assert.doesNotMatch(read('tests/'+name), /\bwebkit\b/i, name);
+  }
 });

@@ -10,7 +10,7 @@ const section={id:'qa-sec',route_id:road.id,section_code:'0201',section_name:'Fi
 const row={id:'qa-row',section_id:section.id,km_start_m:10000,km_end_m:11000,side:'both',
  row_width_left_m:20,row_width_right_m:20,legal_reference:'QA fixture',is_active:true};
 
-for(const narrow of [false,true])test('ROW transfer panel has full pointer targets'+(narrow?' at 320px':''),async({page,hasTouch,browserName})=>{
+for(const narrow of [false,true])test('ROW transfer panel has full pointer targets'+(narrow?' at 320px':''),async({page,hasTouch})=>{
  test.skip(narrow&&page.viewportSize()!.width!==390,'320px runs only in the phone project');
  const otherSection={...section,id:'qa-sec-2',section_code:'0202'};
  const unexpected:string[]=[];
@@ -60,15 +60,9 @@ for(const narrow of [false,true])test('ROW transfer panel has full pointer targe
  // Move outside the menu so this cannot scroll away any internal horizontal clipping.
  const reveal=async()=>{
   if((await facts()).every(x=>x.ownHit))return;
-  if(browserName==='webkit'&&hasTouch){
-   // Playwright mobile WebKit cannot inject a mouse wheel; use native ArrowDown scrolling.
-   await summary.focus();
-   for(let i=0;i<5;i++)await page.keyboard.press('ArrowDown');
-  }else{
-   const {width,height}=page.viewportSize()!;
-   await page.mouse.move(width-6,Math.floor(height/2));
-   await page.mouse.wheel(0,180);
-  }
+  const {width,height}=page.viewportSize()!;
+  await page.mouse.move(width-6,Math.floor(height/2));
+  await page.mouse.wheel(0,180);
  };
  await reveal();
  await expect.poll(facts).toEqual([

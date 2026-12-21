@@ -1169,3 +1169,10 @@ Use the existing control-section assignment by ID for Control Sections, Pavement
 ## 2026-12-21 - Highway route table sorting and saved desktop widths
 
 Start with Route Registry only. Sort the complete filtered routes before pagination; route codes and section counts use numeric ordering, names use Thai collation, and management actions are not sortable. Separate resize handles from sortable headers. Store desktop widths per table in the browser on completed resize, with a per-table reset in the toolbar. Existing mobile cards, database, exports and managed data are unchanged. Roll back by reverting this feature and rebuilding bundles.
+
+## 2026-12-21 — Chromium-only PN Weekly browser verification
+
+- Decision: standard browser suites run in Chromium at desktop and mobile widths only. The Thai-date suite inherits the same two projects. Remove alternative-engine switches, the separate tablet project and its CI arguments; retain existing supported test cases and production browser CSS.
+- Reason: explicit project-owner scope; use one browser engine and avoid rerunning a third viewport. Do not treat recorded results from earlier engines as release requirements.
+- Verification: CI guard checks project names and disallows alternate engine launch/configuration in tracked workflow and standalone browser entry points. Compare exact PR/run scope and timings separately from this policy change; no coverage/speedup is inferred from deleting the third project.
+- Rollback: revert this CI/configuration PR. Application bundles, database, migrations, deployment rules and production data are unchanged.

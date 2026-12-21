@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {extname} from 'node:path';
-import {chromium,webkit} from 'playwright';
+import {chromium} from 'playwright';
 import {chromiumLaunchOptions} from '../tools/test-runtime.mjs';
 import {createPGliteSupabaseFixture,installPGliteSupabaseFixture} from './pglite-supabase-fixture.mjs';
 import * as A from '../app.js';
@@ -37,8 +37,7 @@ const server=createServer(async(req,res)=>{try{
  }catch{res.statusCode=500;res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
-const engine=process.env.PN_PAID_BROWSER==='webkit'?webkit:chromium;
-const browser=await engine.launch({headless:true,...(engine===chromium?chromiumLaunchOptions(chromium):{})});
+const browser=await chromium.launch({headless:true,...chromiumLaunchOptions(chromium)});
 const schema=await readFile('supabase/schema.sql','utf8');
 try{
  for(const [locked,width,gate,oldDrafts] of [[false,375,false,false],[false,375,true,false],[true,1440,true,false],[false,375,false,true]]){
@@ -174,7 +173,7 @@ try{
     assert.ok(probeRevisions.includes(initial.revision)&&probeRevisions.includes(stored.revision));
    }else assert.deepEqual(probeRevisions,[]);
    assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
-   console.log(JSON.stringify({engine:engine.name(),width,locked,noOpenPrompt:true,noOpNoPrompt:true,cancelNoWrite:true,editsInvalidatePrompt:true,sameItemCalls:saves.length,readBack:true,otherItemUnchanged:true,gate,probeRevisions,oldDrafts,noRemoteWrites:true}));
+   console.log(JSON.stringify({engine:chromium.name(),width,locked,noOpenPrompt:true,noOpNoPrompt:true,cancelNoWrite:true,editsInvalidatePrompt:true,sameItemCalls:saves.length,readBack:true,otherItemUnchanged:true,gate,probeRevisions,oldDrafts,noRemoteWrites:true}));
    await c.close();
   }finally{await db.close();}
  }
