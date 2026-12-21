@@ -494,8 +494,11 @@ export const createHighwayPage = getBindings => ctx => {
  `;
 
  const transferMenu=(label,content,{anchored=false}={})=>`<details class="file-menu hw-transfer-menu${anchored?" hw-transfer-menu--anchored":""}"><summary class="btn">${label}</summary><div class="file-menu-items">${content}</div></details>`;
+ const sectionDepotName = hs.tab === 'sections' && hs.sectionDepotId
+  ? (hs.sectionDepotId === 'unassigned' ? 'ยังไม่ระบุหมวด' : depotOptions.find(depot => String(depot.id) === hs.sectionDepotId)?.name)
+  : '';
  const registryTransfer=()=>transferMenu('นำเข้า','<button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>')
-  +transferMenu('ส่งออก',`<button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>${hs.tab==='sections' && hs.sectionDepotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>`);
+  +transferMenu('ส่งออก',`${sectionDepotName ? `<p class="sub" data-hw-export-scope>${hwEsc(sectionDepotName)} · ${rawSections.length} ตอนตามตัวกรอง</p>` : ''}<button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>${hs.tab==='sections' && hs.sectionDepotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>`);
 
  const renderSearchTab = () => {
   const mobilePane = hs.mobilePane === 'map' ? 'map' : 'table';

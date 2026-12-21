@@ -311,6 +311,10 @@ test('depot filter and CSV respect assignments and highway then station order', 
   const button=page.locator('[data-hw-export="'+target+'-csv"]');
   await button.locator('xpath=ancestor::details').locator('summary').click();
   await expect(button).toHaveText('ส่งออก CSV ตามตัวกรอง');
+  const scope=page.locator('[data-hw-export-scope]');
+  if(tab==='sections')await expect(scope).toHaveText('หมวดสมมุติ · 3 ตอนตามตัวกรอง');
+  else await expect(scope).toHaveCount(0);
+
   const [download]=await Promise.all([page.waitForEvent('download'),button.click()]);
   const lines=(await readFile(await download.path(),'utf8')).trim().split(/\r?\n/).slice(1);
   expect(lines.map(line=>line.split(',')[0].replace(/"/g,''))).toEqual(
