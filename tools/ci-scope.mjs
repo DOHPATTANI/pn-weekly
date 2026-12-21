@@ -97,6 +97,11 @@ export function chooseScope({ event, base, head, cwd = process.cwd() }) {
       if (files.has(parts[i + 1])) return full;
       files.set(parts[i + 1], parts[i]);
     }
+    // Only ordinary Markdown notes. Keep deletes, renames and unknown inputs conservative.
+    for (const [path, status] of files) {
+      if (['A', 'M'].includes(status) && /^docs\/([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.md$/.test(path)) files.delete(path);
+    }
+    if (parts.length && !files.size) return { lane: 'page-only', pages: ['docs-only'] };
     const selected = [...files].filter(([path, status]) => status === 'M' && Object.hasOwn(pages, pageSource(path)))
       .map(([path]) => pageSource(path)).sort();
     if (!selected.length) return full;
@@ -137,7 +142,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const execute = args => execFileSync('npx', ['--no-install', 'playwright', 'test', ...args], {
       stdio: 'inherit', env: { ...process.env, PN_FOCUS_ENGINE: 'chromium' },
     });
-    if (keys.length === 1 && (keys[0] === sectionText || keys[0] === sectionLayout)) {
+    if (keys.length === 1 && keys[0] === 'docs-only') {
+      console.log('Markdown only: keeping source, build, popup and offline checks.');
+    } else if (keys.length === 1 && (keys[0] === sectionText || keys[0] === sectionLayout)) {
       if (keys[0] === sectionText) {
         execute([sectionDistanceSpec, '--project=desktop-reference', '--grep', 'section distance cell values']);
       } else {
@@ -152,5 +159,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const output = `lane=${scope.lane}\npages=${scope.pages.join(',')}\n`;
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
     process.stdout.write(output);
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      `CI scope: ${scope.lane} — ${scope.pages.join(', ') || (scope.lane === 'ui-css' ? 'paired stylesheets' : 'shared, mixed or unverified inputs')}\n`);
   }
 }

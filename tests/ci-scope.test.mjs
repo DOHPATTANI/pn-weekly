@@ -59,6 +59,13 @@ test('a page-only diff permits only owned bundles, trusted pins, and the affecte
     mkdirSync(join(cwd, 'tests/visual'), { recursive: true });
     for (const p of ['src/pages/highways.js', 'highway-page.js', 'src/pages/dashboard.js', 'dashboard-page.js']) write(p, 'old');
     write('app.js', app('old', 'old')); const base = commit('base');
+    mkdirSync(join(cwd, 'docs'));
+    write('docs/change.md', 'note');
+    const notes = commit('docs');
+    assert.deepEqual(chooseScope({event:'push',base,head:notes,cwd}), {lane:'page-only',pages:['docs-only']});
+    write('docs/config.js', 'shared');
+    assert.equal(chooseLane({event:'push',base,head:commit('mixed'),cwd}), 'full');
+    git('reset','--hard',notes);
     write('src/pages/highways.js', 'new'); write('highway-page.js', 'new'); write('app.js', app('new', 'old'));
     write('tests/visual/highway-test.spec.ts', 'test');
     const owned = commit('highways only');

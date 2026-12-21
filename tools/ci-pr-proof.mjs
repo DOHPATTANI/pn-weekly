@@ -5,10 +5,12 @@ import { pathToFileURL } from 'node:url';
 const isSha = s => /^[0-9a-f]{40}$/.test(s || '');
 export const proofName = ({tree, base, pages}) => `Page verification ${tree} ${base} ${pages}`;
 
-export function findPageProof({repo, commit, base, tree, pages, api}) {
+export function findPageProof({repo, commit, base, tree, pages, lane = 'page-only', api}) {
+  const weekly = lane === 'full' || lane === 'ui-css';
+  if (!weekly && lane !== 'page-only') return null;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '') || ![commit, base, tree].every(isSha) ||
-      !/^[a-z0-9-]+(?:,[a-z0-9-]+)*$/.test(pages || '')) return null;
-  const root = `repos/${repo}`, name = proofName({tree, base, pages});
+      (weekly ? pages !== '' : !/^[a-z0-9-]+(?:,[a-z0-9-]+)*$/.test(pages || ''))) return null;
+  const root = `repos/${repo}`, name = weekly ? `Weekly verification ${tree} ${base} ${lane}` : proofName({tree, base, pages});
   const prs = api(`${root}/commits/${commit}/pulls?per_page=10`);
   for (const pr of prs) {
     if (!Number.isSafeInteger(pr.number) || !pr.merged_at || pr.merge_commit_sha !== commit ||
@@ -32,16 +34,16 @@ export function findPageProof({repo, commit, base, tree, pages, api}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let receipt = null;
   if (process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF === 'refs/heads/main' &&
-      process.env.PN_LANE === 'page-only') {
+      ['page-only', 'full', 'ui-css'].includes(process.env.PN_LANE)) {
     try {
       receipt = findPageProof({
         repo: process.env.GITHUB_REPOSITORY, commit: process.env.GITHUB_SHA, base: process.env.CI_DIFF_BASE,
-        tree: process.env.PN_CI_TREE, pages: process.env.PN_CI_PAGES,
+        lane: process.env.PN_LANE, tree: process.env.PN_CI_TREE, pages: process.env.PN_CI_PAGES,
         api: path => JSON.parse(execFileSync('gh', ['api', path], {
           encoding: 'utf8', timeout: 10_000, maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
         })),
       });
-    } catch { console.log('Prior page verification unavailable; run the normal checks.'); }
+    } catch { console.log('Prior verification unavailable; run the normal checks.'); }
   }
   appendFileSync(process.env.GITHUB_OUTPUT, `reuse=${receipt || ''}\n`);
   console.log(receipt ? `Using successful exact-tree PR workflow ${receipt}` : 'No exact-tree reuse');

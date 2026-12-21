@@ -45,3 +45,16 @@ test('missing, failed, wrong-PR or cross-repo jobs cannot be reused', () => {
     const f=fixture(); alter(f); assert.equal(use(f),null);
   }
 });
+
+test('weekly reuse requires the same lane, tree, base and successful job', () => {
+  const f = fixture();
+  const options = {lane:'full', pages:''};
+  assert.equal(use(f, options), null);
+  f.jobs[0].name = `Weekly verification ${config.tree} ${config.base} full`;
+  assert.equal(use(f, options), 23);
+  for (const change of [{lane:'ui-css'}, {lane:'unknown'}, {tree:head}, {base:head}, {pages:'weekly'}]) {
+    assert.equal(use(f, {...options,...change}), null);
+  }
+  f.jobs[0].conclusion = 'skipped';
+  assert.equal(use(f, options), null);
+});
