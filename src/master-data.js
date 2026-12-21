@@ -21,12 +21,13 @@ const ACTION_GLYPHS=Object.freeze({
  select:'<rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor" fill-opacity=".13"/><path d="m8 12 3 3 5-6"/>',
  confirm:'<path d="m4 12 5 5L20 6"/>',
  save:'<path d="M4 3h13l4 4v14H3V3h1Zm3 0v6h9V3M7 21v-8h10v8"/>',
+ history:'<path d="M3 11a9 9 0 1 1 2.6 6.8M3 4v7h7m2-4v5l3 2"/>',
  close:'<path d="m6 6 12 12M18 6 6 18"/>',
  print:'<rect x="6" y="3" width="12" height="5"/><path d="M6 17H3V8h18v9h-3M6 14h12v7H6zM6 11h.01"/>',retry:'<path d="M20 10a8 8 0 1 0-2 8m2-13v5h-5"/>',
  tools:'<path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 });
 export const miniIcon=name=>Object.hasOwn(ACTION_GLYPHS,name)?'<svg class="pn-action-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACTION_GLYPHS[name]+'</svg>':'';
-const ICON_ACTIONS=Object.freeze({date:['calendar','บันทึกวันที่'],map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"],preview:["archive","ดูตัวอย่างรายงาน"],open:["open","เปิดข้อมูลรายสัปดาห์"]});
+const ICON_ACTIONS=Object.freeze({date:['calendar','บันทึกวันที่'],map:["map","ดูบนแผนที่"],detail:["eye","ดูรายละเอียด"],history:['history','ดูประวัติ'],edit:["edit","แก้ไข"],delete:["delete","ลบ"],close:["close","ปิด"],preview:["archive","ดูตัวอย่างรายงาน"],open:["open","เปิดข้อมูลรายสัปดาห์"]});
 export function renderIconAction(action,attribute,value,options={}){
  const [icon,defaultLabel]=ICON_ACTIONS[action];
  const label=esc(options.label??defaultLabel),extra=options.className?' '+esc(options.className):'';

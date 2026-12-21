@@ -70,7 +70,9 @@ for(const mode of ['light','dark'])test('pavement action icons stay centered and
   await expect(row).toBeVisible();
   expect(pavementScopes).toContain(null);
   await page.locator('[data-highway-table-manage]').click();
-  await expect(row.locator('.hw-pav-actions [data-pn-icon-action]')).toHaveCount(4);
+  const icons=row.locator('.hw-pav-actions [data-pn-icon-action]');
+  await expect(icons).toHaveCount(5);
+  expect(await icons.evaluateAll(buttons=>buttons.map(button=>button.getAttribute('data-pn-icon-action')))).toEqual(['map','history','detail','edit','delete']);
  }catch(error){
   const html=await page.locator('[data-pavement-table] tbody').textContent({timeout:1500}).catch(()=>null);
   await test.info().attach('pavement synthetic data readiness',{body:JSON.stringify({rpcReads,pavementScopes,pageErrors,unexpected,rows:await row.count(),firstTableText:html?.trim().slice(0,350)}),contentType:'application/json'});

@@ -18,6 +18,12 @@ async function openSections(page:Page){
   const method=url.pathname.split('/').at(-1)!;
   if(/^pn2_load_(screen|scope)$/.test(method))return r.fulfill({json:workspace});
   if(method==='pn2_load_branding')return r.fulfill({json:{}});
+  if(method==='pn2_highway_record_history_v1'){
+   const body=req.postDataJSON();
+   expect(body.record_kind).toBe('section');
+   expect(body.record_id).toBe(section.id);
+   return r.fulfill({json:{supportsHighwayRecordHistoryV1:true,kind:'section',id:section.id,entries:[],snapshotAt:new Date().toISOString(),nextOffset:null}});
+  }
   if(method==='pn2_highway_read_control_section_delete_v1')return r.fulfill({status:404,json:{code:'PGRST202'}});
   if(method==='pn2_highway_list_registry')return r.fulfill({json:{routes:[route],sections:[section,missing],audit:[],depot_assignment_v1:true,depots:[depot]}});
   if(method==='pn2_highway_pavement_distance_v1')return r.fulfill({json:{kind:'pavement-distance-v1',segments:thin}});
@@ -156,14 +162,12 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  await expect(table.locator('[data-row-details]')).toHaveCount(0);
  await page.locator('#app [data-highway-table-manage]').filter({visible:true}).first().click();
  const actions=cells.nth(7);
- await expect(actions.locator('button')).toHaveCount(5);
- await expect(actions.locator('button[data-hw-direction-owner=control]')).toHaveText('แนวเส้นซ้าย–ขวา');
- const buttons=actions.locator('button[data-pn-icon-action]');
- await expect(buttons).toHaveCount(4);
+ const buttons=cells.nth(7).locator('button');
+ await expect(buttons).toHaveCount(6);
  await expect(cells.nth(7).locator('[data-hw-toggle-active]')).toHaveCount(0);
- await expect(cells.nth(7).locator('button[data-pn-icon-action] svg.pn-action-glyph')).toHaveCount(4);
- await expect(cells.nth(7).locator('button[data-pn-icon-action]')).toHaveCount(4);
- expect(await buttons.evaluateAll(els=>els.map(x=>x.getAttribute('aria-label')||x.textContent))).toEqual(['แสดงแนวเส้น','ดู','แก้ไข','ลบ']);
+ await expect(cells.nth(7).locator('button[data-pn-icon-action] svg.pn-action-glyph')).toHaveCount(5);
+ await expect(cells.nth(7).locator('button[data-pn-icon-action]')).toHaveCount(5);
+ expect(await buttons.evaluateAll(els=>els.map(x=>x.getAttribute('aria-label')||x.textContent))).toEqual(['แนวเส้น','ดูแผนที่','ดูประวัติ','ดู','แก้ไข','ลบ']);
  const geometry=await row.evaluate(tr=>{
   const cells=[...tr.querySelectorAll(':scope > td')].map(cell=>cell.getBoundingClientRect().width);
   const buttons=[...tr.querySelectorAll('td:last-child button')].map(button=>button.getBoundingClientRect());

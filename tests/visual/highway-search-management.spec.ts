@@ -32,7 +32,7 @@ test('highway registry has one management column with ordered shared actions',as
  await manage.click();
  await expect(manage).toHaveAttribute('aria-pressed','true');
  const kinds=await row.locator('.hw-search-row-actions button').evaluateAll(buttons=>buttons.map(b=>b.getAttribute('data-pn-icon-action')||b.textContent?.trim()));
- expect(kinds).toEqual(['ดูประวัติ','map','detail','edit','delete']);
+ expect(kinds).toEqual(['history','map','detail','edit','delete']);
  for(const k of ['detail','edit','delete'])await expect(row.locator('[data-pn-icon-action='+k+'] svg')).toHaveAttribute('aria-hidden','true');
  const dialog=page.locator('#modal[open]');
  await row.locator('[data-hw-search-view]').click();

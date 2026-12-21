@@ -14019,3 +14019,245 @@ $x$||a);
 end $map$;
 notify pgrst,'reload schema';
 commit;
+
+begin;
+
+-- Independent persisted versions: no UPDATE to the source, ledger, neighbour or other side.
+-- Deliberately no cascading deletion of retained edit history.
+create table if not exists public.doh_pavement_direction_segment_versions_v1 (
+ pavement_id text not null,
+ side text not null check(side in ('left','right')),
+ revision bigint not null check(revision between 2 and 9007199254740991),
+ scope jsonb not null,
+ geometry jsonb not null check(public.pn2_highway_direction_line_valid_v2(geometry)),
+ saved_at timestamptz not null default clock_timestamp(),
+ primary key(pavement_id,side,revision)
+);
+alter table public.doh_pavement_direction_segment_versions_v1 enable row level security;
+revoke all on public.doh_pavement_direction_segment_versions_v1 from public,anon,authenticated,service_role;
+
+-- Length-weighted interpolation is an initial map position, not an official surveyed KM anchor.
+-- Preserve the original traversal order (right-hand source is B to A).
+create or replace function public.pn2_pavement_clip_direction_v1(line jsonb, first_fraction float8, last_fraction float8)
+returns jsonb language sql immutable strict set search_path=pg_catalog as $$
+ with pts as (
+  select k, (xy->>0)::float8 x, (xy->>1)::float8 y
+  from jsonb_array_elements(line->'coordinates') with ordinality t(xy,k)
+ ), hops as (
+  select k,x,y,lead(x) over(order by k) x2,lead(y) over(order by k) y2 from pts
+ ), lengths as (
+  select *,sqrt(power((x2-x)*cos(radians((y+y2)/2)),2)+power(y2-y,2)) len from hops where x2 is not null
+ ), station as (
+  select *,sum(len) over(order by k)-len a,sum(len) over(order by k) b,sum(len) over() total from lengths
+ ), hits as (
+  select k,x,y,x2,y2,(greatest(a,total*first_fraction)-a)/len t0,(least(b,total*last_fraction)-a)/len t1
+  from station where len>0 and a<total*last_fraction and b>total*first_fraction and first_fraction between 0 and 1 and last_fraction between 0 and 1 and first_fraction<last_fraction
+ ), ends as (
+  select k,0 ord,jsonb_build_array(round((x+(x2-x)*t0)::numeric,8),round((y+(y2-y)*t0)::numeric,8)) pt from hits
+  union all
+  select k,1,jsonb_build_array(round((x+(x2-x)*t1)::numeric,8),round((y+(y2-y)*t1)::numeric,8)) from (select * from hits order by k desc limit 1) tail
+ ), cleaned as (
+  select *,lag(pt) over(order by k,ord) prev from ends
+ )
+ select jsonb_build_object('type','LineString','coordinates',coalesce(jsonb_agg(pt order by k,ord),'[]'::jsonb)) from cleaned where pt is distinct from prev
+$$;
+
+create or replace function public.pn2_highway_read_pavement_direction_v1(pavement_id text, section_id text, side text)
+returns jsonb language sql stable security definer set search_path=pg_catalog as $$
+ with owned as (
+  select p.id,p.km_start_m,p.km_end_m,p.lane,p.survey_year,p.geometry_revision,g.section_id,g.route_id,g.side,g.source_id,g.source_geometry,g.activation_revision,
+   g.km_start_m section_start,g.km_end_m section_end,g.west,g.south,g.east,g.north,g.write_enabled
+  from public.doh_highway_pavement_segments p
+  join public.doh_highway_control_sections s on s.id=p.section_id and s.workspace_id=p.workspace_id and s.is_active
+  join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id and r.is_active
+  join public.doh_highway_direction_scope_v2 g on g.section_id=s.id and g.route_id=r.id and g.workspace_id=s.workspace_id and g.side=$3
+   and (g.km_start_m,g.km_end_m,g.km_direction_status)=(s.km_start_m,s.km_end_m,s.km_direction_status)
+  where p.id=$1 and s.id=$2 and p.workspace_id='00000000-0000-0000-0000-000000000001'
+   and p.is_active and g.read_enabled and p.km_start_m>=s.km_start_m and p.km_end_m<=s.km_end_m
+   and coalesce(case $3 when 'left' then coalesce(p.details->>'lanes_left',p.details->>'lanesLeft') when 'right' then coalesce(p.details->>'lanes_right',p.details->>'lanesRight') end,'') !~ '^0+$'
+ ), based as (
+  select o.*, jsonb_build_object('ownerType','pavement','ownerId',o.id,'routeId',o.route_id,'sectionId',o.section_id,'side',o.side,
+   'sourceId',jsonb_build_array(o.source_id,o.geometry_revision,o.survey_year,o.lane,o.km_start_m,o.km_end_m)::text,'activationRevision',o.activation_revision) scope,
+   case o.side when 'left' then
+    public.pn2_pavement_clip_direction_v1(source_geometry,(o.km_start_m-o.section_start)::float8/(o.section_end-o.section_start),(o.km_end_m-o.section_start)::float8/(o.section_end-o.section_start))
+   else public.pn2_pavement_clip_direction_v1(source_geometry,(o.section_end-o.km_end_m)::float8/(o.section_end-o.section_start),(o.section_end-o.km_start_m)::float8/(o.section_end-o.section_start))
+   end initial_line
+  from owned o
+ ), visible as (
+  select b.*,v.geometry saved,v.scope saved_scope,v.revision
+  from based b left join lateral (
+   select v.scope,v.geometry,v.revision from public.doh_pavement_direction_segment_versions_v1 v
+   where v.pavement_id=b.id and v.side=b.side order by v.revision desc limit 1
+  ) v on true
+  where public.pn2_highway_direction_line_valid_v2(b.initial_line)
+ )
+ select coalesce((select jsonb_build_object('supportsDirectionalLinesV2',true,'supportsPavementDirectionSegmentsV1',true,'status','ready',
+  'canWrite',v.write_enabled,
+  'scope',v.scope,'revision',coalesce(v.revision,1),'hasStoredGeometry',coalesce(v.saved_scope=v.scope,false),'geometry',case when v.saved_scope=v.scope then v.saved else v.initial_line end,
+  'bounds', jsonb_build_object('west',v.west,'east',v.east,'south',v.south,'north',v.north),
+  'stationFrame', (
+   select jsonb_build_object('dx',a.dx,'dy',a.dy,'min',min((p->>0)::numeric*a.dx+(p->>1)::numeric*a.dy),
+    'max',max((p->>0)::numeric*a.dx+(p->>1)::numeric*a.dy))
+   from (select (v.initial_line#>>'{coordinates,-1,0}')::numeric-(v.initial_line#>>'{coordinates,0,0}')::numeric dx,
+                (v.initial_line#>>'{coordinates,-1,1}')::numeric-(v.initial_line#>>'{coordinates,0,1}')::numeric dy) a
+    cross join jsonb_array_elements(v.initial_line->'coordinates') p group by a.dx,a.dy)
+ ) from visible v),jsonb_build_object('supportsDirectionalLinesV2',true,'supportsPavementDirectionSegmentsV1',true,'status','unavailable','canWrite',false));
+$$;
+
+create or replace function public.pn2_highway_save_pavement_direction_v1(scope jsonb, expected_revision bigint, geometry jsonb, confirmed boolean)
+returns jsonb language plpgsql security definer set search_path=pg_catalog set statement_timeout='25s' as $$
+declare current_row jsonb; frame jsonb; station_frame jsonb; rev bigint; dx numeric; dy numeric;
+begin
+ if confirmed is distinct from true or scope->>'ownerType' is distinct from 'pavement'
+   or public.pn2_highway_direction_line_valid_v2(geometry) is distinct from true
+ then raise exception 'กรุณาตรวจแนวช่วงผิวทางและยืนยันก่อนบันทึก' using errcode='22023'; end if;
+ perform 1 from public.doh_highway_pavement_segments p
+ where p.id=scope->>'ownerId' and p.section_id=scope->>'sectionId' and p.is_active
+  and p.workspace_id='00000000-0000-0000-0000-000000000001' for update;
+ if not found then raise exception 'ช่วงผิวทางเปลี่ยน กรุณาเปิดใหม่' using errcode='40001'; end if;
+ perform 1 from public.doh_highway_routes r where r.id=scope->>'routeId' and r.is_active for share;
+ perform 1 from public.doh_highway_control_sections s where s.id=scope->>'sectionId' and s.is_active for share;
+ perform 1 from public.doh_highway_direction_scope_v2 g where g.section_id=scope->>'sectionId' and g.side=scope->>'side' for share;
+ current_row:=public.pn2_highway_read_pavement_direction_v1(scope->>'ownerId',scope->>'sectionId',scope->>'side');
+ rev:=(current_row->>'revision')::bigint;
+ if current_row->'canWrite' is distinct from 'true'::jsonb or current_row->'scope' is distinct from scope or rev is distinct from expected_revision
+ then raise exception 'ช่วง ฝั่ง หรือแนวอ้างอิงเปลี่ยน กรุณาเปิดใหม่' using errcode='40001'; end if;
+ frame:=current_row->'bounds';
+ if public.pn2_highway_direction_inside_v2(geometry,(frame->>'west')::numeric,(frame->>'south')::numeric,(frame->>'east')::numeric,(frame->>'north')::numeric) is distinct from true
+ then raise exception 'แนวที่แก้ออกนอกกรอบช่วงผิวทางที่เลือก' using errcode='22023'; end if;
+ -- Preserve the selected span along the original within its approved lateral frame.
+ -- The affine projection check holds between vertices, not only at the ends.
+ station_frame:=current_row->'stationFrame';
+ dx:=(station_frame->>'dx')::numeric;dy:=(station_frame->>'dy')::numeric;
+ if coalesce(abs(dx)+abs(dy),0)=0 or exists(
+  select 1 from jsonb_array_elements(geometry->'coordinates') p
+  where (p->>0)::numeric*dx+(p->>1)::numeric*dy not between (station_frame->>'min')::numeric and (station_frame->>'max')::numeric
+ ) then raise exception 'แนวที่แก้ออกนอกกรอบช่วงผิวทางที่เลือก' using errcode='22023'; end if;
+ if current_row->'geometry'=geometry then return current_row; end if;
+ insert into public.doh_pavement_direction_segment_versions_v1 values(scope->>'ownerId',scope->>'side',rev+1,scope,geometry,clock_timestamp());
+ return public.pn2_highway_read_pavement_direction_v1(scope->>'ownerId',scope->>'sectionId',scope->>'side');
+end $$;
+
+revoke all on function public.pn2_pavement_clip_direction_v1(jsonb,float8,float8),
+ public.pn2_highway_read_pavement_direction_v1(text,text,text),public.pn2_highway_save_pavement_direction_v1(jsonb,bigint,jsonb,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.pn2_highway_read_pavement_direction_v1(text,text,text),
+ public.pn2_highway_save_pavement_direction_v1(jsonb,bigint,jsonb,boolean) to anon,authenticated;
+notify pgrst,'reload schema';
+commit;
+
+begin;
+
+-- Limit both fields and geometry shared through this on-demand read.
+create or replace function public.pn2_highway_history_fields_v1(doc jsonb)
+returns jsonb language sql immutable set search_path=pg_catalog as $$
+ select case when doc is null then null else coalesce(jsonb_object_agg(k,v),'{}'::jsonb) end
+ from jsonb_each(case when jsonb_typeof(doc)='object' then doc else '{}'::jsonb end) as t(k,v)
+ where k=any(array['route_code','routeCode','official_name','officialName','highway_class','highwayClass','section_code','sectionCode',
+ 'section_name','sectionName','origin_name','originName','destination_name','destinationName','km_start_m','kmStartM',
+ 'km_end_m','kmEndM','is_active','isActive','province_name','provinceName','amphoe_name','amphoeName','tambon_name','tambonName',
+ 'depot_id','depotId','depot_code','depotCode','depot_name','depotName','geometry_revision','geometryRevision','km_direction_status','kmDirectionStatus',
+ 'survey_year','surveyYear','lane','side','surface_type','surfaceType','width_m','widthM','distance_km','distanceKm',
+ 'row_width_m','rowWidthM','row_width_left_m','rowWidthLeftM','row_width_right_m','rowWidthRightM','lanes_total','lanesTotal',
+ 'lanes_left','lanesLeft','lanes_right','lanesRight','road_type','roadType','road_form','roadForm','median_type','medianType',
+ 'median_width_m','medianWidthM','mission','eq','eq1','eq2'])
+ and (jsonb_typeof(v) in ('number','boolean','null') or (jsonb_typeof(v)='string' and length(v#>>'{}')<=400));
+$$;
+
+create or replace function public.pn2_highway_history_document_v1(doc jsonb, uid uuid)
+returns jsonb language sql stable set search_path=pg_catalog as $$
+ with flat as (
+  select case when jsonb_typeof(doc->'details')='object' then (doc-'details')||(doc->'details') else doc end doc
+ ), depot as (
+  select d.depot_name from public.doh_highway_maintenance_depots d,flat f
+  where d.workspace_id=uid and d.id::text=coalesce(f.doc->>'depot_id',f.doc->>'depotId') limit 1
+ ), lanes as (
+  select string_agg(lane||': '||concat_ws(' / ',surface,shoulder),', ' order by lane) summary
+  from (select left(b->>'lane',4) lane,left(coalesce(b->>'surface_type',b->>'surfaceType'),40) surface,
+        left(coalesce(b->>'shoulder_type',b->>'shoulderType'),40) shoulder
+        from flat f cross join lateral jsonb_array_elements(case when jsonb_typeof(coalesce(f.doc->'lane_details',f.doc->'laneDetails'))='array'
+           then coalesce(f.doc->'lane_details',f.doc->'laneDetails') else '[]'::jsonb end) b
+        where b->>'lane' ~ '^[LR][1-9][0-9]?$' order by b->>'lane' limit 12) t
+ )
+ select case when f.doc is null then null else
+ (public.pn2_highway_history_fields_v1(f.doc)-'depot_id'-'depotId')||
+ jsonb_strip_nulls(jsonb_build_object('depot_name',(select depot_name from depot),'lane_detail_summary',(select summary from lanes)))
+ end from flat f
+$$;
+
+create or replace function public.pn2_highway_history_line_v1(geom jsonb, rev bigint, direction text)
+returns jsonb language sql immutable set search_path=pg_catalog as $$
+ select case when jsonb_typeof(geom->'coordinates')='array' then
+ jsonb_strip_nulls(jsonb_build_object('side',direction,'geometry_revision',rev,'point_count',jsonb_array_length(geom->'coordinates'),
+  'point_start',geom#>'{coordinates,0}','point_end',geom#>'{coordinates,-1}')) end
+$$;
+
+create index if not exists doh_highway_audit_ledger_record_v1_idx
+ on public.doh_highway_audit_log (workspace_id,(coalesce(after_doc->>'id',before_doc->>'id')),changed_at desc,id desc)
+ where action in ('pavement_create','pavement_update','import_pavement_create','import_pavement_update','pavement_deactivate','pavement_reactivate',
+ 'row_create','row_update','import_row_create','import_row_update','row_deactivate','row_reactivate');
+
+create or replace function public.pn2_highway_record_history_v1(record_kind text, record_id text, page_offset integer default 0, snapshot_at timestamptz default null)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog set statement_timeout='12s' as $$
+declare
+ uid constant uuid:='00000000-0000-0000-0000-000000000001';
+ cutoff timestamptz:=least(coalesce(snapshot_at,statement_timestamp()),statement_timestamp());
+ entries jsonb; next_page boolean;
+begin
+ if record_kind is null or record_kind not in ('route','section','pavement','row') or nullif(btrim(record_id),'') is null
+   or length(record_id)>200 or page_offset is null or page_offset not between 0 and 100000
+ then raise exception 'ระบุรายการประวัติไม่ถูกต้อง' using errcode='22023';end if;
+ with audit as (
+  select 'a:'||l.id as k,l.changed_at,l.action,
+   public.pn2_highway_history_document_v1(l.before_doc,uid) before_doc,
+   public.pn2_highway_history_document_v1(l.after_doc,uid) after_doc
+  from public.doh_highway_audit_log l where l.workspace_id=uid and l.changed_at<=cutoff and
+   ((record_kind in ('route','section') and l.entity_kind=record_kind and l.entity_id=record_id and
+      l.action in ('create','update','deactivate','reactivate','delete','update_depot')) or
+    (record_kind in ('pavement','row') and l.entity_kind='section' and
+     coalesce(l.after_doc->>'id',l.before_doc->>'id')=record_id and
+     (l.after_doc->>'id' is null or l.after_doc->>'id'=record_id) and
+     (l.before_doc->>'id' is null or l.before_doc->>'id'=record_id) and
+     ((record_kind='pavement' and l.action in ('pavement_create','pavement_update','import_pavement_create','import_pavement_update','pavement_deactivate','pavement_reactivate')) or
+      (record_kind='row' and l.action in ('row_create','row_update','import_row_create','import_row_update','row_deactivate','row_reactivate')))))
+ ), direction_lines as (
+  select 'd:'||v.section_id||':'||v.side||':'||v.revision k,v.saved_at changed_at,'direction_line_update' action,
+   public.pn2_highway_history_line_v1(coalesce(prev.geometry,g.source_geometry),v.revision-1,v.side)
+     ||jsonb_build_object('section_code',s.section_code) before_doc,
+   public.pn2_highway_history_line_v1(v.geometry,v.revision,v.side)||jsonb_build_object('section_code',s.section_code) after_doc
+  from public.doh_highway_direction_scope_v2 g join public.doh_highway_control_sections s on s.id=g.section_id and s.workspace_id=uid
+  join public.doh_highway_direction_versions_v2 v on v.section_id=g.section_id and v.side=g.side
+  left join public.doh_highway_direction_versions_v2 prev on prev.section_id=v.section_id and prev.side=v.side and prev.revision=v.revision-1
+  where v.saved_at<=cutoff and g.workspace_id=uid and
+    ((record_kind='route' and g.route_id=record_id) or (record_kind='section' and g.section_id=record_id))
+ ), row_lines as (
+  select 'r:'||v.revision k,v.placed_at changed_at,'direction_line_update' action,
+   public.pn2_highway_history_line_v1(prev.geometry,prev.revision,null) before_doc,
+   public.pn2_highway_history_line_v1(v.geometry,v.revision,null) after_doc
+  from public.doh_highway_row_map_placements_v2 v
+  left join public.doh_highway_row_map_placements_v2 prev on prev.workspace_id=uid and prev.row_id=v.row_id and prev.revision=v.revision-1
+  where record_kind='row' and v.workspace_id=uid and v.row_id=record_id and v.placed_at<=cutoff
+ ), pavement_lines as (
+  select 'p:'||v.side||':'||v.revision k,v.saved_at changed_at,'direction_line_update' action,
+   public.pn2_highway_history_line_v1(prev.geometry,prev.revision,v.side) before_doc,
+   public.pn2_highway_history_line_v1(v.geometry,v.revision,v.side) after_doc
+  from public.doh_pavement_direction_segment_versions_v1 v
+  join public.doh_highway_pavement_segments p on p.id=v.pavement_id and p.workspace_id=uid
+  left join public.doh_pavement_direction_segment_versions_v1 prev on prev.pavement_id=v.pavement_id and prev.side=v.side and prev.revision=v.revision-1
+  where record_kind='pavement' and v.pavement_id=record_id and v.saved_at<=cutoff
+ ), page as (
+  select * from (select * from audit union all select * from direction_lines union all select * from row_lines union all select * from pavement_lines) as events
+  order by changed_at desc,k desc offset page_offset limit 41
+ ), numbered as (
+  select *,row_number() over(order by changed_at desc,k desc) as n from page
+ )
+ select coalesce(jsonb_agg(jsonb_build_object('id',k,'action',action,'changedAt',changed_at,'beforeDoc',before_doc,'afterDoc',after_doc) order by n)
+  filter(where n<=40),'[]'::jsonb), count(*)>40 into entries,next_page from numbered;
+ return jsonb_build_object('supportsHighwayRecordHistoryV1',true,'kind',record_kind,'id',record_id,'entries',entries,
+  'snapshotAt',cutoff,'nextOffset',case when next_page then page_offset+40 end);
+end $$;
+
+revoke all on function public.pn2_highway_history_fields_v1(jsonb),public.pn2_highway_history_document_v1(jsonb,uuid),public.pn2_highway_history_line_v1(jsonb,bigint,text),
+ public.pn2_highway_record_history_v1(text,text,integer,timestamptz) from public,anon,authenticated,service_role;
+grant execute on function public.pn2_highway_record_history_v1(text,text,integer,timestamptz) to anon,authenticated;
+notify pgrst,'reload schema';
+commit;

@@ -16,15 +16,14 @@ export function pastedPoint(value){
 }
 
 export function showDirectionalLineDialog({
- owner,pavementSegment=null,sections,read,save,assertCurrent,mountReadOnly,onReadback,onClose,
+ owner,pavementSegment=null,sections,read,save,assertCurrent,onReadback,onClose,
  osrmEndpoint=OSRM_BASE,tileUrl,onTelemetry
 }){
  const isPavement=owner.ownerType==='pavement';
  const node=document.createElement('dialog');
  node.className='pn-direction-dialog';
- if(isPavement)node.dataset.directionReadonly='true';
- node.setAttribute('aria-label',isPavement?'ดูแนวอ้างอิงเต็มตอนควบคุม':'จัดการแนวเส้น');
- node.innerHTML=`<header class="dialog-head pn-direction-head"><div><h2>${isPavement?'แนวอ้างอิงเต็มตอนควบคุม (อ่านอย่างเดียว)':'จัดการแนวเส้น'}</h2><p class="sub" data-direction-role></p></div><button type="button" class="btn pn-direction-close-top" data-direction-close-top aria-label="ปิดหน้าต่าง">×</button></header>
+ node.setAttribute('aria-label',isPavement?'จัดการแนวเส้นบัญชีผิวทาง':'จัดการแนวเส้น');
+ node.innerHTML=`<header class="dialog-head pn-direction-head"><div><h2>${isPavement?'จัดการแนวเส้นบัญชีผิวทาง':'จัดการแนวเส้น'}</h2><p class="sub" data-direction-role></p></div><button type="button" class="btn pn-direction-close-top" data-direction-close-top aria-label="ปิดหน้าต่าง">×</button></header>
 <div class="pn-direction-body">
  <div class="pn-direction-top">
   <div class="pn-direction-selectors">
@@ -82,7 +81,7 @@ export function showDirectionalLineDialog({
     <button type="button" class="btn hw-btn-sm" data-direction-fit="draft">ซูมช่วง A–B</button>
     <button type="button" class="btn hw-btn-sm" data-direction-fit="full">ดูแนวอ้างอิง</button>
    </div>
-   <strong class="pn-direction-group-heading">ประวัติการแก้ไขร่าง</strong>
+   <strong class="pn-direction-group-heading">ประวัติการแก้ไข</strong>
    <div class="pn-direction-inline-actions">
     <button type="button" class="btn hw-btn-sm" data-direction-undo>ย้อนกลับ</button>
     <button type="button" class="btn hw-btn-sm" data-direction-redo>ทำซ้ำ</button>
@@ -116,7 +115,7 @@ export function showDirectionalLineDialog({
  <p role="status" data-direction-status></p>
  <div class="dialog-actions">
   <button type="button" class="btn" data-direction-close>ยกเลิก</button>
-  <button type="button" class="btn" data-direction-preview disabled>ดูตัวอย่าง</button>
+  <button type="button" class="btn" data-direction-preview disabled>ตรวจแนว</button>
   <button type="button" class="btn primary" data-direction-confirm disabled>บันทึก</button>
  </div>
 </footer>`;
@@ -135,7 +134,7 @@ export function showDirectionalLineDialog({
  const modeRadios=[...node.querySelectorAll('[data-direction-mode]')];
 
  role.textContent=isPavement
-  ?'แนวอ้างอิงเต็มตอนควบคุมสำหรับดูเท่านั้น ไม่ใช่แนวช่วงผิวทาง'
+  ?'บันทึกเฉพาะช่วง กม. และฝั่งของแถวที่เลือก ไม่เปลี่ยนแนวทะเบียนหรือแนวอีกฝั่ง'
   :'จัดการแนวเฉพาะตอนและด้านที่เลือก ไม่เปลี่ยนเลข กม. ทางการ';
 
  if(sections.length>1)section.append(new Option('เลือกตอนควบคุม',''));
@@ -170,20 +169,20 @@ export function showDirectionalLineDialog({
 
  function showSelectedHeader(item,sideValue,loadedSession=null,missingMessage=''){
   routeSection.textContent=routeSectionLabel(item);
-  station.textContent=item?`กม. ทางการ (อ่านอย่างเดียว): ${km(item.kmStartM)} ถึง ${km(item.kmEndM)}`:'';
+  station.textContent=item?isPavement?`ช่วงบัญชี: ${km(pavementSegment?.kmStartM)} ถึง ${km(pavementSegment?.kmEndM)}`:`กม. ทางการ (อ่านอย่างเดียว): ${km(item.kmStartM)} ถึง ${km(item.kmEndM)}`:'';
   if(!sideValue){
    selectedSide.textContent='ด้านที่เลือก: ยังไม่ได้เลือก (จะอ่านเฉพาะด้านที่ยืนยันจากฐานข้อมูล ไม่ดึงอีกด้านมาแทน)';
   }else{
    const sideName=sideValue==='left'?'ซ้าย':'ขวา';
    if(missingMessage)selectedSide.textContent=`ด้านที่เลือก: ${sideName} (${missingMessage})`;
    else if(loadedSession){
-    selectedSide.textContent=`ด้านที่เลือก: ${sideName}${loadedSession.revision===1?' · แนวอ้างอิงเริ่มต้น (ยังไม่บันทึกแนวด้านนี้)':` · รุ่นบันทึกที่ ${loadedSession.revision}`}`;
+    selectedSide.textContent=`ด้านที่เลือก: ${sideName}${!loadedSession.hasStoredGeometry?' · แนวอ้างอิงเริ่มต้น (ยังไม่บันทึกแนวด้านนี้)':` · รุ่นบันทึกที่ ${loadedSession.revision}`}`;
    }else selectedSide.textContent=`ด้านที่เลือก: ${sideName}`;
   }
   if(isPavement&&pavementSegment){
    pavNote.hidden=false;
    const lanePart=pavementSegment.lane&&pavementSegment.lane!=='all'?` · ช่อง ${pavementSegment.lane}`:'';
-   pavNote.textContent=`ช่วงผิวทางที่เปิดดู (${pavementSegment.id}): กม. ${km(pavementSegment.kmStartM)} ถึง ${km(pavementSegment.kmEndM)}${lanePart} — แยกจากแนวอ้างอิงเต็มตอนและปิดการบันทึกแบบเขียนทับทั้งตอน`;
+   pavNote.textContent=`ช่วงผิวทางที่เลือก: กม. ${km(pavementSegment.kmStartM)} ถึง ${km(pavementSegment.kmEndM)}${lanePart} · ตำแหน่งเริ่มต้นอิงระยะตามแนวอ้างอิง ไม่ใช่หมุดรังวัด`;
   }else{
    pavNote.hidden=true;
    pavNote.textContent='';
@@ -199,22 +198,20 @@ export function showDirectionalLineDialog({
 
  function refreshControls(){
   node.dataset.directionMode=routeMode;
-  pick('mode-choice').hidden=isPavement||!session;
+  pick('mode-choice').hidden=!session;
   const pts=session?session.geometry().coordinates:[];
   const mapState=stage.dataset.state||'';
   const mapReady=mapState==='ready';
   const osmUnavailable=mapState==='osm-unavailable';
-  const startLabel=session?.revision===1?'สร้างแนวใหม่':'แก้ไขแนวเดิม';
+  const startLabel=!session?.hasStoredGeometry?'สร้างแนวใหม่':'แก้ไขแนวเดิม';
   const needStartReason=`ต้องกด "${startLabel}" ก่อนจึงจะแก้ไขแนวเส้นได้`;
   const blockReason=!session?'ยังไม่ได้โหลดแนวเส้น':!session.canEdit?'ดูแนวอ้างอิงเท่านั้น ฐานข้อมูลยังไม่เปิดสิทธิ์บันทึกด้านนี้':osmUnavailable?'โหลดพื้นแผนที่ OpenStreetMap ไม่ได้ ยังเปิดแก้ไขบนแผนที่ฐานไม่ได้':!mapReady?'กำลังโหลดแผนที่ฐาน OpenStreetMap':'';
 
-  if(!isPavement){
+  {
    start.textContent=startLabel;
    start.hidden=!session||editing;
    start.disabled=!session?.canEdit||busy||osrmBusy||editing||!mapReady;
    start.title=start.disabled?(blockReason||(editing?'กำลังแก้ไขแนวเส้นอยู่':'')):`คลิกเพื่อ${startLabel}จากพิกัด A/B เดิม`;
-  }else{
-   start.hidden=true;start.disabled=true;start.title='ช่วงผิวทางเปิดดูแนวอ้างอิงเต็มตอนเท่านั้น';
   }
 
   for(const btn of fitButtons){
@@ -265,12 +262,11 @@ export function showDirectionalLineDialog({
   osrmBtn.title=!editActive?(blockReason||needStartReason):routeMode!=='osrm'?'เลือกโหมด "ตามถนน" ก่อนจึงจะหาแนวถนนได้':'คำนวณแนวตามถนนจริงจากบริการ OSRM';
 
   preview.disabled=!editActive||!hasPendingChanges||!mapReady;
-  preview.title=!editing?(blockReason||needStartReason):!mapReady?'แผนที่ OpenStreetMap ยังไม่พร้อม':!hasPendingChanges?'ยังไม่มีการเปลี่ยนแปลงแนวเส้น':'ดูตัวอย่างแนวที่แก้บนแผนที่ก่อนบันทึก';
-  confirm.disabled=busy||osrmBusy||!token||!mapReady||isPavement;
-  confirm.title=isPavement?'ช่วงผิวทางปิดการบันทึกแบบเขียนทับทั้งตอน':!token?'กรุณากด "ดูตัวอย่าง" เพื่อตรวจแนวก่อนบันทึก':'บันทึกแนวเส้นลงฐานข้อมูล';
+  preview.title=!editing?(blockReason||needStartReason):!mapReady?'แผนที่ OpenStreetMap ยังไม่พร้อม':!hasPendingChanges?'ยังไม่มีการเปลี่ยนแปลงแนวเส้น':'ตรวจแนวแนวที่แก้บนแผนที่ก่อนบันทึก';
+  confirm.disabled=busy||osrmBusy||!token||!mapReady;
+  confirm.title=!token?'กรุณากด "ตรวจแนว" เพื่อตรวจแนวก่อนบันทึก':'บันทึกแนวเส้นลงฐานข้อมูล';
 
   if(!session)modeHint.textContent='';
-  else if(isPavement)modeHint.textContent='โหมดดูอย่างเดียวสำหรับช่วงผิวทาง (Longdo Map) ไม่สามารถบันทึกทับทั้งตอนได้';
   else if(!session.canEdit)modeHint.textContent='ฐานข้อมูลยังไม่เปิดสิทธิ์แก้ไขด้านนี้ · ดูแนวอ้างอิงได้อย่างเดียว';
   else if(osmUnavailable)modeHint.textContent='โหลดพื้นแผนที่ OpenStreetMap ไม่ได้ (ชุดออฟไลน์/เครือข่ายขัดข้อง) ยังไม่สามารถแก้ไขแนวบนแผนที่ฐานได้';
   else if(!mapReady)modeHint.textContent='กำลังโหลดพื้นแผนที่ OpenStreetMap…';
@@ -301,7 +297,7 @@ export function showDirectionalLineDialog({
   if(next.coordinates.length<=2&&(activeTool==='remove'||activeTool==='cut'))activeTool='move';
   refreshControls();
   map?.sync();
-  status.textContent='แก้แนวแล้ว กรุณากด "ดูตัวอย่าง" เพื่อตรวจแนวก่อนบันทึก';
+  status.textContent='แก้แนวแล้ว กรุณากด "ตรวจแนว" เพื่อตรวจแนวก่อนบันทึก';
   return true;
  }
 
@@ -420,7 +416,7 @@ export function showDirectionalLineDialog({
    change({type:'LineString',coordinates:cleaned});
    recordTelemetry('osrm-success',{status:'ready',pointCount:cleaned.length,distanceM:data.routes[0].distance??null});
    osrmStatus.textContent=`คำนวณตามแนวถนน (OSRM) สำเร็จ (${cleaned.length} จุด) กรุณาตรวจบนแผนที่`;
-   status.textContent='คำนวณตามแนวถนน (OSRM) แล้ว กรุณากด "ดูตัวอย่าง" ก่อนบันทึก';
+   status.textContent='คำนวณตามแนวถนน (OSRM) แล้ว กรุณากด "ตรวจแนว" ก่อนบันทึก';
   }catch(err){
    if(version!==generation||!node.open)return;
    osrmBusy=false;
@@ -470,20 +466,12 @@ export function showDirectionalLineDialog({
    session=next;
    showSelectedHeader(selected,side.value,next);
    coords.hidden=false;
-   pasteRow.hidden=isPavement;
+   pasteRow.hidden=false;
    refreshCoordinates();
    stage.hidden=false;
-   if(isPavement){
-    toolbar.hidden=true;tools.hidden=true;
-    map=mountReadOnly(stage,{scope:next.scope,geometry:next.geometry(),revision:next.revision});
-    stage.dataset.state='ready';
-    status.textContent='ดูแนวอ้างอิงเต็มตอนควบคุมเท่านั้น (ช่วงผิวทางปิดการบันทึกทับทั้งตอน)';
-    refreshControls();
-    return;
-   }
    toolbar.hidden=false;
    tools.hidden=false;
-   if(next.revision>1)onReadback({scope:next.scope,geometry:next.geometry(),revision:next.revision});
+   if(next.hasStoredGeometry)onReadback({scope:next.scope,geometry:next.geometry(),revision:next.revision});
    const points=()=>session?.geometry().coordinates??[];
    map=mountPnDirectionalLeafletEditor(stage,{
     line:points(),
@@ -504,7 +492,7 @@ export function showDirectionalLineDialog({
       status.textContent='โหลดพื้นแผนที่ OpenStreetMap ไม่ได้ ยังเปิดแก้ไขแนวเส้นบนแผนที่ฐานไม่ได้';
      }else if(value==='ready'&&!editing){
       status.textContent=next.canEdit
-       ?(next.revision===1?'มีแนวอ้างอิงสำหรับเริ่มต้น ยังไม่มีแนวที่บันทึกด้านนี้ — กด "สร้างแนวใหม่" เพื่อเริ่มแก้ไข':'พบแนวที่บันทึกด้านนี้แล้ว — กด "แก้ไขแนวเดิม" เพื่อปรับแนว')
+       ?(!next.hasStoredGeometry?'มีแนวอ้างอิงสำหรับเริ่มต้น ยังไม่มีแนวที่บันทึกด้านนี้ — กด "สร้างแนวใหม่" เพื่อเริ่มแก้ไข':'พบแนวที่บันทึกด้านนี้แล้ว — กด "แก้ไขแนวเดิม" เพื่อปรับแนว')
        :'ดูแนวอ้างอิงเท่านั้น (ยังไม่เปิดสิทธิ์บันทึกในฐานข้อมูล)';
      }
      refreshControls();
@@ -548,7 +536,7 @@ export function showDirectionalLineDialog({
   }catch{
    if(version===generation&&node.open){
     showSelectedHeader(selected,side.value,null,'ยังไม่พบแนวเส้นด้านนี้ที่พร้อมใช้ ไม่ดึงอีกด้านแทน');
-    status.textContent='ยังไม่พบแนวเส้นด้านนี้ที่พร้อมใช้ ไม่ใช้แนวอีกด้านแทน';
+    status.textContent=isPavement?'ยังไม่พบแนวอ้างอิงที่ใช้ได้สำหรับช่วงและฝั่งนี้ ระบบไม่ใช้แนวเต็มตอนแทน':'ยังไม่พบแนวเส้นด้านนี้ที่พร้อมใช้ ไม่ใช้แนวอีกด้านแทน';
     refreshControls();
    }
   }
@@ -564,7 +552,7 @@ export function showDirectionalLineDialog({
  };
 
  confirm.onclick=async()=>{
-  if(busy||osrmBusy||!token||!session||isPavement)return;
+  if(busy||osrmBusy||!token||!session)return;
   busy=true;
   for(const el of [section,side,preview,confirm,close])el.disabled=true;
   refreshControls();

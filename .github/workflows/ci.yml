@@ -254,6 +254,9 @@ jobs:
         run: |
           node --test tests/row-endpoint-draft/postgres.test.mjs
           node tests/row-endpoint-draft/chromium.browser.mjs
+      - name: Verify per-row highway history and the route status switch
+        if: needs.scope.outputs.lane == 'full'
+        run: node tests/highway-record-history.browser.mjs
       - name: Verify pavement CSV preview and visible ledger exports
         if: needs.scope.outputs.lane != 'page-only'
         run: npx --no-install playwright test tests/visual/roadnet-visible-export.spec.ts --project desktop-reference --project mobile-390 --project tablet-768

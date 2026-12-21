@@ -824,3 +824,8 @@ dialog.hw-row-map-dialog[open] { display:grid; }
 
 .hw-row-map-feedback { margin:0; padding:.3rem 1rem; }
 .hw-row-map-feedback:empty { display:none; }
+
+.hw-status-switch { display:inline-flex; align-items:center; gap:.4rem; white-space:nowrap; }
+.hw-status-track { inline-size:1.85rem; block-size:1rem; border:1px solid var(--border); border-radius:1rem; background:var(--bg-elevated); display:inline-flex; align-items:center; padding:1px; }
+.hw-status-track::before { content:""; inline-size:.7rem; block-size:.7rem; border-radius:50%; background:currentColor; }
+.hw-status-switch[aria-checked="true"] .hw-status-track { color:white; background:#107568; justify-content:flex-end; }
