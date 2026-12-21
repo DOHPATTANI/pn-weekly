@@ -4,7 +4,9 @@ on:
     paths:
       - 'tests/visual/roadnet-visible-export.spec.ts'
       - 'tests/visual/row-csv-overlap-review.spec.ts'
+      - 'tests/visual/row-csv-native-choices.spec.ts'
       - 'tests/visual/pavement-csv-review.spec.ts'
+      - 'tests/visual/pavement-depot-roundtrip.spec.ts'
       - 'tests/row-overlap-error.test.mjs'
       - 'src/cloud-client.js'
       - 'src/highway-controller.js'
@@ -28,8 +30,8 @@ jobs:
       - run: npm run test:visual -- roadnet-visible-export.spec.ts --retries=0
       - run: node --test tests/row-overlap-error.test.mjs
       - run: npm run test:visual -- highway-row-deferred-full-host.spec.ts --project desktop-reference --project mobile-390 --retries=0
-      - run: npm run test:visual -- row-csv-overlap-review.spec.ts --project desktop-reference --project mobile-390 --retries=0
-      - run: npm run test:visual -- pavement-csv-review.spec.ts --project desktop-reference --project mobile-390 --grep 'long.*light|same-km-types.*light' --retries=0
+      - run: npm run test:visual -- 'row-csv-(overlap-review|native-choices)\.spec\.ts' --project desktop-reference --project mobile-390 --retries=0
+      - run: npm run test:visual -- 'pavement-(csv-review|depot-roundtrip)\.spec\.ts' --project desktop-reference --project mobile-390 --grep 'long.*light|same-km-types.*light|CSV review auto-matches' --retries=0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

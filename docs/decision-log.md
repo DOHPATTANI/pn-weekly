@@ -1,5 +1,10 @@
 # Decision log
 
+## 2026-12-21 - Return a reviewed pavement CSV across control sections
+
+- Default to uploading the returned file and matching existing rows by route, section code and official station bounds. The selected depot is an optional boundary, not an identity key. Keep explicit single-section Add/Edit and legacy file modes rather than silently inserting unmatched rows in the default review.
+- Keep blanks and unchanged rows as no-ops. After preview, recheck a fresh full registry and pavement ledger before staging changed rows in one existing batch. The database already checks exact record ID and revision at commit. A web rollback restores the previous import dialog and generated assets; there is no migration.
+
 ## 2026-12-21 - Unify pavement editor, derived lanes_total, and CSV column order (28.36)
 
 - Combine the six-group pavement Add/Edit editor (ช่วงทาง → ช่องจราจร → เกาะกลาง → ประเภททาง → ตำแหน่ง → หมายเหตุ, with EQ1/EQ2 at the end of road type), the derived `lanes_total` display/export, and consistent area ordering on top of 28.35 (#376).
@@ -1160,6 +1165,11 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 ## 2026-12-21 - Filter highway ledgers by responsible depot
 
 Use the existing control-section assignment by ID for Control Sections, Pavement and Right of Way. Reuse the searchable choice control and export the filtered dataset in highway, section and start-station order. Keep CSV schemas, existing filename rules, geometries and production data unchanged. Revert the feature commit and rebuild to roll back.
+
+### 2026-12-21 · Shared highway map controls and per-side ROW widths
+- Keep the existing ROW centreline and official kilometre stations. Display only the recorded left/right widths as offsets from the direction-verified centreline; these map bands are not surveyed limits. Unknown widths/direction receive no invented side measurements.
+- Place Street View and expand above the map with a single shared toolbar. Remove the app's numeric zoom badge and redundant ROW/pavement headers without disabling underlying map navigation. Add high-contrast Longdo layer options.
+- Keep ROW orientation display metadata outside the ordered geometry tail of the shared pavement/ROW ledger contract. Rollback is a web-only patch reversal; no data, RPC or migration changes.
 
 ## 2026-12-21 - ROW-only CSV upload and single-line review
 

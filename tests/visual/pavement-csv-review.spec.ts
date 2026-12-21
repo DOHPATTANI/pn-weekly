@@ -38,6 +38,7 @@ for(const testCase of ['long','eight-edits','save-fails','same-km-types'] as con
  await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า$/}).click();
  await page.locator('[data-hw-import-csv]').click();
  const form=page.locator('#pn-csv-form');
+ await form.locator('[name=importMode]').selectOption('add');
  await form.locator('[name=routeId]').selectOption(road.id);
  await form.locator('[name=sectionId]').selectOption(section.id);
  await form.locator('[name=file]').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from(buildPavementExchangeCsv(source))});

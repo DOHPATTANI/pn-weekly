@@ -598,3 +598,16 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
  text-overflow: clip;
 }
 [data-hw-import-dialog] .hw-row-csv-fallback > .field { margin-block: var(--space-2); }
+
+/* Keep each pavement CSV comparison on one line; only the review region scrolls. */
+#modal #pn-csv-form[data-pavement-upload] .pn-csv-review-scroll {
+ inline-size: 100%;
+ min-inline-size: 0;
+ max-inline-size: 100%;
+}
+#modal #pn-csv-form[data-pavement-upload] .pn-csv-review-scroll table {
+ inline-size: max-content !important;
+ min-inline-size: max(100%, 450px) !important;
+ max-inline-size: none !important;
+}
+#modal #pn-csv-form[data-pavement-upload] .pn-csv-review-scroll :is(th, td) { white-space: nowrap !important; overflow-wrap: normal; }
