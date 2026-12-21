@@ -1,5 +1,10 @@
 # Decision log
 
+## 2026-12-21 - Return a reviewed pavement CSV across control sections
+
+- Default to uploading the returned file and matching existing rows by route, section code and official station bounds. The selected depot is an optional boundary, not an identity key. Keep explicit single-section Add/Edit and legacy file modes rather than silently inserting unmatched rows in the default review.
+- Keep blanks and unchanged rows as no-ops. After preview, recheck a fresh full registry and pavement ledger before staging changed rows in one existing batch. The database already checks exact record ID and revision at commit. A web rollback restores the previous import dialog and generated assets; there is no migration.
+
 ## 2026-12-21 - Unify pavement editor, derived lanes_total, and CSV column order (28.36)
 
 - Combine the six-group pavement Add/Edit editor (ช่วงทาง → ช่องจราจร → เกาะกลาง → ประเภททาง → ตำแหน่ง → หมายเหตุ, with EQ1/EQ2 at the end of road type), the derived `lanes_total` display/export, and consistent area ordering on top of 28.35 (#376).
@@ -1169,3 +1174,17 @@ Use the existing control-section assignment by ID for Control Sections, Pavement
 ## 2026-12-21 - Highway route table sorting and saved desktop widths
 
 Start with Route Registry only. Sort the complete filtered routes before pagination; route codes and section counts use numeric ordering, names use Thai collation, and management actions are not sortable. Separate resize handles from sortable headers. Store desktop widths per table in the browser on completed resize, with a per-table reset in the toolbar. Existing mobile cards, database, exports and managed data are unchanged. Roll back by reverting this feature and rebuilding bundles.
+
+## 2026-12-21 - ROW-only CSV upload and single-line review
+
+Use a dedicated ROW CSV dialog with no survey-year control. Exact identifiers in the file resolve each section; a manual section is only a legacy fallback when both routing identifiers are absent. Keep full review-cell content readable in a keyboard-scrollable table and preserve existing stage/confirm protections. No database changes. Field-level comparison and depot-scoped correction are separate. Revert this feature and rebuild to roll back.
+
+## 2026-12-21 - Return a reviewed Control Section CSV without replacing records
+
+- Match the existing public export to exact active route, section and official station interval. Scope by the selected depot when filtered. Blank or unchanged Description is a no-op; other columns identify the row or validate calculated Length, not editable data.
+- Confirm only name changes in one versioned transaction, with exact ID, depot, previous name and updated revision checks; ordinary edits and the Route Registry importer remain separate. The additive read capability keeps writes disabled on older databases. Roll back the web path independently; no storage backfill is introduced.
+
+## 2026-12-21 - Review returned ROW CSV separately from initial intake
+
+- Modern ROW exports update only width fields on exact existing rows within the selected depot. A frozen preview is confirmed by an exact conditional transaction, with unchanged rows skipped and no automatic fallback. Ordinary manual actions, legacy/template CSV staging and existing map geometry are unchanged.
+- Apply the two additive migration files in timestamp order before web release. Reverting the web candidate does not require deleting historical audit events or rolling back data.

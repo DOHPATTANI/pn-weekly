@@ -521,7 +521,7 @@ export const createHighwayPage = getBindings => ctx => {
  const sectionDepotName = hs.tab === 'sections' && hs.sectionDepotId
   ? (hs.sectionDepotId === 'unassigned' ? 'ยังไม่ระบุหมวด' : depotOptions.find(depot => String(depot.id) === hs.sectionDepotId)?.name)
   : '';
- const registryTransfer=()=>transferMenu('นำเข้า','<button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>')
+ const registryTransfer=()=>transferMenu('นำเข้า',`<button type="button" class="btn" ${hs.tab==='sections'?'data-hw-control-csv-review':'data-hw-go-import="registry_bundle"'}>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>`)
   +transferMenu('ส่งออก',`${sectionDepotName ? `<p class="sub" data-hw-export-scope>${hwEsc(sectionDepotName)} · ${rawSections.length} ตอนตามตัวกรอง</p>` : ''}<button type="button" class="btn${sectionDepotName ? ' hw-depot-export' : ''}" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>${hs.tab==='sections' && hs.sectionDepotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>`,{wideOnPhone:!!sectionDepotName});
 
  const renderSearchTab = () => {
@@ -1181,12 +1181,48 @@ export const createHighwayPage = getBindings => ctx => {
   const kind = imp.kind || 'pavement_xml';
   const rowCsvReading=kind==='row_csv'&&imp.rowCsvReading;
   const isBundle = kind === 'registry_bundle';
+  const isRowCsv = kind === 'row_csv';
+  if(isRowCsv&&!imp.rowTemplateMode){
+   const review=imp.rowDepotReview,receipt=imp.rowDepotReceipt;
+   const rows=review?.reviewRows??[];
+   const changed=rows.filter(r=>r.status==='changed').length,unchanged=rows.filter(r=>r.status==='unchanged').length;
+   const depotId=String(hs.rowFilters?.depotId??'');
+   const depot=depotId==='unassigned'?'ยังไม่ระบุหมวด':hs.registryData?.depots?.find(d=>String(d.id)===depotId)?.name;
+   const width=value=>value==null?'ไม่ระบุ':String(value)+' ม.';
+   const km=value=>value==null?'–':pnRowChainage.format(value);
+   const loading=imp.busy||rowCsvReading;
+   return `<section class="card hw-import-card" aria-label="ตรวจไฟล์บัญชีเขตทาง">
+    <p class="sub">${depotId?'ขอบเขต: '+hwEsc(depot||'หมวดที่เลือก'):'ขอบเขต: ทุกหมวดทางหลวง'} · จับคู่จากเลขทางหลวง รหัสตอน และช่วง กม. ในไฟล์</p>
+    <p class="sub">อัปเดตเฉพาะความกว้างซ้าย–ขวาของรายการเดิม ช่องว่างไม่ทับค่าเดิม และเลข 0 จะบันทึกเป็นศูนย์</p>
+    <label class="field" for="hw-import-file">ไฟล์บัญชีเขตทาง CSV</label>
+    <input type="file" id="hw-import-file" accept=".csv,text/csv" ${imp.busy?'disabled':''}>
+    ${imp.fileName?'<p class="sub">'+hwEsc(imp.fileName)+'</p>':''}
+    ${loading?'<p role="status">กำลังตรวจไฟล์เขตทาง…</p>':''}
+    ${imp.error?'<p role="alert">'+hwEsc(imp.error)+'</p>':''}
+    ${receipt?'<p role="status">บันทึกแล้ว '+hwEsc(receipt.updated)+' รายการ · ข้าม '+hwEsc(receipt.skipped)+' รายการ</p>':''}
+    <div class="actions">
+     <button type="button" class="btn primary" data-hw-action="row-csv-preview" ${loading||!imp.rawText?'disabled':''}>ตรวจเทียบกับข้อมูลเดิม</button>
+     <button type="button" class="btn" data-hw-action="row-csv-template" ${loading||depotId?'disabled':''}>นำเข้าแบบฟอร์มเก่า / เพิ่มรายการ</button>
+     ${depotId?'<p class="sub">หากต้องการเพิ่มรายการจากแบบฟอร์มเก่า ให้ล้างตัวกรองหมวดก่อน</p>':''}
+    </div>
+    ${review?`<p role="status">เปลี่ยน ${changed} · เหมือนเดิม ${unchanged} · ข้าม ${rows.length-changed-unchanged}</p>
+    <p class="sub" id="hw-row-review-scroll-hint">เลื่อนซ้าย–ขวาเพื่อดูข้อมูลครบทุกช่อง</p>
+    <div class="table-scroll" data-hw-row-review-scroll tabindex="0" role="region" aria-label="ตารางตรวจสอบบัญชีเขตทาง" aria-describedby="hw-row-review-scroll-hint">
+    <table class="tbl operational-table hw-table" data-table-owner="highways-row-update-review" data-own-mobile-layout data-own-row-details>
+     <thead><tr><th>แถว</th><th>ทางหลวง / ตอน</th><th>ช่วง กม.</th><th>สถานะ</th><th>รายละเอียด</th></tr></thead>
+     <tbody>${rows.map(r=>`<tr><td>${hwEsc(r.row_no)}</td><td>${hwEsc([r.record?.route_code,r.record?.section_code].filter(Boolean).join(' / ')||'–')}</td><td>${hwEsc(r.record?km(r.record.km_start_m)+' – '+km(r.record.km_end_m):'–')}</td>
+      <td>${r.status==='changed'?'เปลี่ยน':r.status==='unchanged'?'เหมือนเดิม':'ข้าม'}</td>
+      <td>${r.status==='changed'?hwEsc((r.changes??[]).map(c=>(c.field==='row_width_left_m'?'ซ้าย':'ขวา')+': '+width(c.before)+' → '+width(c.after)).join(' · ')):r.status==='unchanged'?'ไม่บันทึกซ้ำ':hwEsc(r.reason||'ไม่พบรายการเดิม')}</td></tr>`).join('')}</tbody></table></div>
+    <div class="actions"><button type="button" class="btn" data-hw-action="row-csv-cancel">ยกเลิกผลตรวจ</button>
+    <button type="button" class="btn primary" data-hw-action="row-csv-confirm" ${!changed||loading||review.capable!==true?'disabled':''}>ยืนยันบันทึก ${changed} รายการ</button></div>`:''}</section>`;
+  }
+
   const parsed = imp.parsed || null;
   const normalizedRows = imp.normalizedRows || [];
   const summary = imp.summary || null;
   const activeBatch = imp.activeBatch || null;
   const activeBatchRows = imp.activeBatchRows || [];
-  const batches = imp.batches || [];
+  const batches = isRowCsv ? (imp.batches || []).filter(batch=>batch.kind==='row_csv') : (imp.batches || []);
   const previewFilter = imp.previewFilter || 'all';
   const bundleMerged = imp.bundleMerged || null;
   const sectionOptions = (pavVm.sectionOptions && pavVm.sectionOptions.length) ? pavVm.sectionOptions : (rowVm.sectionOptions || []);
@@ -1227,9 +1263,10 @@ export const createHighwayPage = getBindings => ctx => {
    <section class="card hw-import-card" aria-label="ขั้นตอนที่ 1 เลือกไฟล์และตั้งค่า Mapping">
     <div class="hw-pane-head">
      <div>
-      <h2>1. เลือกไฟล์นำเข้า (${isBundle ? 'Roadnet CSV / Shapefile .zip' : 'CSV / GML / XML'})</h2>
+      <h2>1. เลือกไฟล์นำเข้า (${isRowCsv ? 'บัญชีเขตทาง CSV' : isBundle ? 'Roadnet CSV / Shapefile .zip' : 'CSV / GML / XML'})</h2>
       <p class="sub">${isBundle
        ? 'นำเข้าทะเบียนสายทางและตอนควบคุมพร้อมแนวเส้น GeoJSON (WGS84) และรองรับตอนไม่ต่อเนื่อง เช่น ทล.4157 ตอน 0101'
+       : isRowCsv ? 'ระบบจับคู่ทุกแถวด้วยเลขทางหลวง รหัสตอนควบคุม และช่วง กม. ในไฟล์ ตรวจผลก่อนยืนยันนำเข้า'
        : 'คำนวณ SHA-256 และตรวจสอบคอลัมน์บังคับแบบเข้มงวด เลือกตอนควบคุมเป้าหมายได้เมื่อไฟล์ตอนเดียวไม่มีคอลัมน์สายทาง/ตอน'}</p>
      </div>
      <div class="actions">
@@ -1238,7 +1275,7 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
     </div>
 
-    <div class="hw-import-controls ${isBundle ? 'is-bundle' : 'is-segment'}">
+    ${isRowCsv ? '' : `<div class="hw-import-controls ${isBundle ? 'is-bundle' : 'is-segment'}">
      <label class="field">ประเภทชุดข้อมูลนำเข้า
       <select id="hw-imp-kind">
        <option value="registry_bundle" ${kind === 'registry_bundle' ? 'selected' : ''}>ทะเบียนสายทางและตอนควบคุม — Roadnet CSV / Shapefile .zip</option>
@@ -1273,7 +1310,7 @@ export const createHighwayPage = getBindings => ctx => {
        <input type="text" id="hw-imp-dataset-ver" ${rowCsvReading ? 'disabled' : ''} placeholder="เช่น 2569-Q1" value="${hwEsc(imp.sourceDatasetVersion || '')}">
       </label>
      `}
-    </div>
+    </div>`}
 
     ${isBundle ? `
      <div class="hw-bundle-pickers">
@@ -1297,13 +1334,25 @@ export const createHighwayPage = getBindings => ctx => {
     ` : `
      <div class="hw-file-drop">
       <label class="hw-file-label" for="hw-import-file">
-       <strong>เลือกไฟล์นำเข้า (.csv, .xml, .gml)</strong>
-       <span class="sub">รองรับ UTF-8 BOM ภาษาไทย ตัวคั่น , ; Tab และ GML/XML สูงสุด ${hwEsc(mapValidation.mapping?.maxFeatures || 25000)} รายการ</span>
+       <strong>${isRowCsv ? 'เลือกไฟล์บัญชีเขตทาง (.csv)' : 'เลือกไฟล์นำเข้า (.csv, .xml, .gml)'}</strong>
+       <span class="sub">${isRowCsv ? 'ใช้ CSV ที่ส่งออกจากบัญชีเขตทางได้เลย รองรับหลายตอนในไฟล์เดียว' : `รองรับ UTF-8 BOM ภาษาไทย ตัวคั่น , ; Tab และ GML/XML สูงสุด ${hwEsc(mapValidation.mapping?.maxFeatures || 25000)} รายการ`}</span>
       </label>
-      <input type="file" id="hw-import-file" accept=".csv,.xml,.gml,text/csv,application/xml,text/xml">
+      <input type="file" id="hw-import-file" accept="${isRowCsv ? '.csv,text/csv' : '.csv,.xml,.gml,text/csv,application/xml,text/xml'}">
       ${imp.fileName ? `<div class="hw-file-meta"><span>ไฟล์: <strong>${hwEsc(imp.fileName)}</strong></span><span class="tabular-nums">SHA-256: <code title="${hwEsc(imp.fileSha256 || '')}">${hwEsc((imp.fileSha256 || '').slice(0, 16))}…</code></span></div>` : ''}
      </div>
     `}
+
+    ${isRowCsv ? `
+     <details class="hw-row-csv-fallback" ${imp.defaultSectionId ? 'open' : ''}>
+      <summary>ไฟล์เก่าที่ไม่มีเลขทางหลวงและรหัสตอนควบคุม</summary>
+      <label class="field">ตอนควบคุมเป้าหมาย
+       <select id="hw-imp-default-section">
+        <option value="">จับคู่จากรหัสในไฟล์</option>
+        ${sectionOptions.map(o => `<option value="${hwEsc(o.id)}" ${String(imp.defaultSectionId || '') === String(o.id) ? 'selected' : ''}>${hwEsc(o.label)}</option>`).join('')}
+       </select>
+      </label>
+      <p class="sub">เลือกเมื่อไฟล์มีเพียงตอนเดียวและไม่ได้ระบุเลขทางหลวงหรือรหัสตอนทั้งคู่ ระบบไม่เปลี่ยนรหัสที่ระบุไว้ในไฟล์</p>
+     </details>` : ''}
 
     ${rowCsvReading ? '<div class="notice" role="status">กำลังอ่านไฟล์เขตทางใหม่ กรุณารอก่อนพักหรือยืนยันข้อมูล</div>' : ''}
     ${imp.error ? `<div class="notice" role="alert">${hwEsc(imp.error)}</div>` : ''}
@@ -1470,7 +1519,7 @@ export const createHighwayPage = getBindings => ctx => {
       </div>
       <div class="actions">
        <button type="button" class="btn hw-btn-sm" data-hw-export="import-csv" ${validExportRows.length ? '' : 'disabled'}>ส่งออก CSV (ที่ผ่าน)</button>
-       <button type="button" class="btn hw-btn-sm" data-hw-export="import-geojson" ${validExportRows.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>
+       ${isRowCsv ? '' : `<button type="button" class="btn hw-btn-sm" data-hw-export="import-geojson" ${validExportRows.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`}
       </div>
      </div>
 
@@ -1479,7 +1528,7 @@ export const createHighwayPage = getBindings => ctx => {
        <span class="pill">ทั้งหมด ${summary.total} แถว</span>
        <span class="pill">ผ่านเกณฑ์ ${summary.valid} แถว</span>
        <span class="pill ${summary.invalid ? 'danger' : ''}">พบข้อผิดพลาด ${summary.invalid} แถว</span>
-       <span class="pill">มีแนวเส้น GeoJSON ${summary.withGeometry} แถว</span>
+       ${isRowCsv ? '' : `<span class="pill">มีแนวเส้น GeoJSON ${summary.withGeometry} แถว</span>`}
        <span class="pill tabular-nums">ระยะทางที่ผ่าน ${kind==='row_csv'?pnRowChainage.distanceKm(summary.totalLengthM):(summary.totalLengthM/1000).toFixed(3)} กม.</span>
       </div>
      ` : ''}
@@ -1505,16 +1554,16 @@ export const createHighwayPage = getBindings => ctx => {
       <button type="button" class="btn hw-btn-sm ${previewFilter === 'valid' ? 'primary' : ''}" data-hw-imp-filter="valid">พร้อมนำเข้า (${displayRows.filter(r => r.normalized && !(r.errors || []).length).length})</button>
      </div>
 
-     <div class="table-scroll">
-      <table class="tbl operational-table hw-table" data-table-owner="highways-import-preview">
+     ${isRowCsv ? '<p class="sub" id="hw-row-review-scroll-hint">เลื่อนซ้าย–ขวาเพื่อดูข้อมูลครบทุกช่อง หรือโฟกัสกรอบตารางแล้วกดลูกศร</p>' : ''}
+     <div class="table-scroll" ${isRowCsv ? 'data-hw-row-review-scroll tabindex="0" role="region" aria-label="ตารางตรวจสอบบัญชีเขตทาง" aria-describedby="hw-row-review-scroll-hint"' : ''}>
+      <table class="tbl operational-table hw-table" data-table-owner="highways-import-preview" ${isRowCsv ? 'data-own-mobile-layout data-own-row-details' : ''}>
        <thead>
         <tr>
          <th class="num">แถว</th>
          <th>สายทาง / ตอน</th>
          <th>ช่วง กม.</th>
-         <th>รายละเอียด</th>
-         <th>ประเภททาง / ช่องจราจร / สถานะต้นทาง</th>
-         <th>แนวเส้น GeoJSON</th>
+         <th>${isRowCsv ? 'ความกว้างเขตทาง' : 'รายละเอียด'}</th>
+         ${isRowCsv ? '' : '<th>ประเภททาง / ช่องจราจร / สถานะต้นทาง</th><th>แนวเส้น GeoJSON</th>'}
          <th>ผลตรวจสอบ (Errors / Warnings)</th>
         </tr>
        </thead>
@@ -1532,6 +1581,14 @@ export const createHighwayPage = getBindings => ctx => {
              ? `ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม. (รวม ${n.row_width_left_m!=null&&n.row_width_right_m!=null ? +(Number(n.row_width_left_m)+Number(n.row_width_right_m)).toFixed(2) : '–'} ม.)`
              : `ปี ${n.survey_year ?? '–'}, ${n.surface_type || '–'}, กว้างรวม ${n.width_m != null ? `${n.width_m} ม.` : '–'}`)
           : '–';
+         if (isRowCsv) return `<tr class="${errs.length ? 'hw-row-error' : ''}">
+          <td class="num tabular-nums">${hwEsc(r.sourceIndex)}</td>
+          <td><strong>${hwEsc(rawRoute)}</strong> / ${hwEsc(rawSec)}</td>
+          <td class="tabular-nums">${hwEsc(kmStr)}</td>
+          <td>${hwEsc(detailText)}</td>
+          <td>${errs.length ? errs.map(e => `<span class="pill danger">${hwEsc(hwIssueLabel(e))}</span>`).join(' ') : '<span class="pill">ผ่านเกณฑ์</span>'}
+           ${warns.map(w => `<span class="pill warn">${hwEsc(hwIssueLabel(w))}</span>`).join(' ')}</td>
+         </tr>`;
          const extraColHtml = n
           ? (kind === 'row_csv'
              ? `<div>${n.source_status ? `<span class="pill">${hwEsc(n.source_status)}</span>` : '<span class="sub">–</span>'}</div><div class="sub">${hwEsc(n.legal_reference || n.note || '–')}</div>`
@@ -1549,7 +1606,7 @@ export const createHighwayPage = getBindings => ctx => {
            ${warns.length ? `<div class="hw-issue-list">${warns.map(w => `<span class="pill warn">${hwEsc(hwIssueLabel(w))}</span>`).join('')}</div>` : ''}
           </td>
          </tr>`;
-        }).join('') || '<tr><td colspan="7" class="empty">ไม่มีแถวตามตัวกรองที่เลือก</td></tr>'}
+        }).join('') || `<tr><td colspan="${isRowCsv ? 5 : 7}" class="empty">ไม่มีแถวตามตัวกรองที่เลือก</td></tr>`}
        </tbody>
       </table>
      </div>
@@ -1559,7 +1616,7 @@ export const createHighwayPage = getBindings => ctx => {
       <div class="hw-stage-status">
        ${activeBatch
         ? `<span class="pill ${hwBatchStatusMeta(activeBatch.status).cls}">${hwEsc(hwBatchStatusMeta(activeBatch.status).label)}</span> <span class="sub">นำเข้าสำเร็จ ${activeBatch.committed_count ?? 0}, ข้าม ${activeBatch.skipped_count ?? 0}, ข้อผิดพลาด ${activeBatch.error_count ?? 0}</span>`
-        : `<span class="sub">${summary?.canStage ? 'พร้อมส่งเข้าพื้นที่พักข้อมูล (Stage) เพื่อตรวจสอบซ้ำและยืนยันนำเข้า' : 'ไม่สามารถ Stage ได้จนกว่าจะแก้ไขข้อผิดพลาดระดับไฟล์'}</span>`}
+        : `<span class="sub">${summary?.canStage ? 'พร้อมส่งเข้าพื้นที่พักข้อมูล (Stage) เพื่อตรวจสอบซ้ำและยืนยันนำเข้า' : (isRowCsv ? 'แก้ไขรายการที่ตรวจไม่ผ่านก่อนพักข้อมูล' : 'ไม่สามารถ Stage ได้จนกว่าจะแก้ไขข้อผิดพลาดระดับไฟล์')}</span>`}
       </div>
       <div class="actions">
        <button type="button" class="btn primary" data-hw-action="stage-import" ${(!summary?.canStage || imp.busy || rowCsvReading || activeBatch?.status === 'staged') ? 'disabled' : ''}>1. พักข้อมูล (Stage)</button>
@@ -1614,7 +1671,7 @@ export const createHighwayPage = getBindings => ctx => {
    </section>
   `;
 
-  return step1Html + step2Html + step3Html;
+  return (isRowCsv?'<button type="button" class="btn" data-hw-action="row-csv-existing" '+(imp.busy||rowCsvReading?'disabled':'')+'>กลับไปตรวจเทียบรายการเดิม</button>':'') + step1Html + step2Html + step3Html;
  };
 
  const renderAuditDrawer = () => {
@@ -1670,7 +1727,7 @@ export const createHighwayPage = getBindings => ctx => {
   + sourceNoticeHTML
   + emptyReadyCardHTML
   + bodyHTML
-  + (hs.importDialogOpen?`<dialog class="hw-dataset-import-dialog" data-hw-import-dialog aria-labelledby="hw-dataset-import-title"><div class="dialog-head"><h2 id="hw-dataset-import-title">นำเข้าข้อมูลทะเบียนทางหลวง</h2><button type="button" class="btn pn-icon-action" data-hw-close-import-dialog aria-label="ปิดหน้าต่าง">${miniIcon('close')}</button></div><div class="dialog-body">${renderImportReview()}</div></dialog>`:'')
+  + (hs.importDialogOpen?`<dialog class="hw-dataset-import-dialog" data-hw-import-dialog aria-labelledby="hw-dataset-import-title"><div class="dialog-head"><h2 id="hw-dataset-import-title">${hs.importState?.kind === 'row_csv' ? 'นำเข้าบัญชีเขตทาง (CSV)' : 'นำเข้าข้อมูลทะเบียนทางหลวง'}</h2><button type="button" class="btn pn-icon-action" data-hw-close-import-dialog aria-label="ปิดหน้าต่าง">${miniIcon('close')}</button></div><div class="dialog-body">${renderImportReview()}</div></dialog>`:'')
   + renderAuditDrawer();
 };
 

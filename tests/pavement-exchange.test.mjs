@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildPavementExchangeCsv,readPavementExchangeCsv,planPavementExchangeCsv,isPavementExchangeCsv} from '../src/highway-import.js';
+import {buildPavementExchangeCsv,readPavementExchangeCsv,planPavementExchangeCsv,planPavementDepotReviewCsv,isPavementExchangeCsv} from '../src/highway-import.js';
 
 test('pavement CSV round-trips geography, lanes and a multi-line note',()=>{
  const csv=buildPavementExchangeCsv([{routeCode:'0042',sectionCode:'0201',kmStartM:20000,kmEndM:21000,
@@ -212,4 +212,61 @@ test('legacy column order and absent total work; explicit total validates but ne
  }
  const unknown=values.map((v,i)=>i===fields.indexOf('lanes_right')?'':v);
  assert.equal(planPavementExchangeCsv(candidate(fields,unknown),section,route,[],2569).rows.length,0);
+});
+
+test('depot review targets existing rows across discontinuous control sections; preserves source lines, revisions and blanks',()=>{
+ const routes=[{id:'r1',route_code:'4157'},{id:'r2',routeCode:'0042'}];
+ const sections=[
+  {id:'a',route_id:'r1',section_code:'0101',km_start_m:0,km_end_m:2185,depot_id:'K'},
+  {id:'b',route_id:'r1',section_code:'0101',km_start_m:5385,km_end_m:10500,depot_id:'K'},
+  {id:'c',routeId:'r2',sectionCode:'0201',kmStartM:10000,kmEndM:30000,depotId:'N'}
+ ];
+ const rev='2026-12-21T00:00:00+00:00';
+ const record=(id,section_id,km_start_m,km_end_m,note)=>({...old,id,section_id,km_start_m,km_end_m,note:'internal',pavement_csv_note:note,updated_at:rev,lanes_left:1,lanes_right:1,road_type:'ทางหลัก'});
+ const segments=[record('a1','a',0,1100,'เดิม'),record('b1','b',6000,8000,'เดิม B'),record('c1','c',11000,12000,'เดิม C'),record('a2','a',1200,2100,'เดิม A2')];
+ const input='route_code,section_code,km_start,km_end,road_type,lanes_left,province_name,note\r\n'+
+  '4157,101,0+000,1+100,ทางหลัก,1,,เดิม\r\n\r\n'+
+  '4157,0101,6+000,8+000,ทางหลัก,1,,"แก้\r\nสองบรรทัด"\r\n'+
+  '42,0201,11+000,12+000,ทางหลัก,1,,ห้ามข้ามหมวด\r\n'+
+  '4157,0101,1+200,2+100,ทางหลัก,1,,ซ้ำ 1\r\n'+
+  '4157,0101,1+200,2+100,ทางหลัก,1,,ซ้ำ 2\r\n'+
+  '4157,0101,2+000,6+000,ทางหลัก,1,,ข้ามช่วง\r\n'+
+  '4157,,0+000,1+100,ทางหลัก,1,,รหัสไม่ครบ\r\n'+
+  '4157,0101,8+010,9+000,ทางหลัก,1,,ไม่พบรายการเดิม\r\n';
+ const context={routes,sections,segments,fallbackYear:2569,depotId:'K',manualSectionId:'c'};
+ const before=structuredClone(context);
+ const {rows,reviewRows}=planPavementDepotReviewCsv(input,context);
+ assert.deepEqual(context,before);
+ assert.deepEqual(reviewRows.map(r=>[r.row_no,r.status]),[[2,'unchanged'],[4,'changed'],[6,'conflict'],[7,'conflict'],[8,'conflict'],[9,'conflict'],[10,'conflict'],[11,'conflict']]);
+ assert.match(reviewRows[2].reason,/นอกหมวด/);
+ assert.match(reviewRows[3].reason,/ซ้ำ/);
+ assert.match(reviewRows[4].reason,/ซ้ำ/);
+ assert.match(reviewRows[5].reason,/ไม่พบตอน/);
+ assert.match(reviewRows[6].reason,/ต้องระบุทั้ง/);
+ assert.match(reviewRows[7].reason,/ไม่นำเข้าเป็นรายการใหม่/);
+ assert.deepEqual(reviewRows[1].changes,[{field:'note',before:'เดิม B',after:'แก้\r\nสองบรรทัด'}]);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].row_no,4);
+ assert.equal(rows[0].normalized.section_id,'b');
+ assert.equal(rows[0].normalized.pavement_expected_id,'b1');
+ assert.equal(rows[0].normalized.pavement_expected_updated_at,rev);
+ assert.deepEqual(rows[0].normalized.pavement_details_v2,{note:'แก้\r\nสองบรรทัด'});
+});
+
+test('depot review manual fallback only supplies both missing identifiers, never fixes explicit or ambiguous identity',()=>{
+ const routes=[{id:'r',route_code:'0042'}];
+ const primary={id:'s1',route_id:'r',section_code:'0201',km_start_m:10000,km_end_m:30000,depot_id:'K'};
+ const segment={...old,note:'old',lanes_left:1,lanes_right:1};
+ const context={routes,sections:[primary],segments:[segment],fallbackYear:2569};
+ const oldFile='km_start,km_end,note\n10+000,12+000,ใหม่\n';
+ assert.throws(()=>planPavementDepotReviewCsv(oldFile,context),/หัวตาราง CSV/);
+ const plan=planPavementDepotReviewCsv(oldFile,{...context,manualSectionId:'s1'});
+ assert.equal(plan.rows[0].normalized.pavement_expected_id,segment.id);
+ assert.deepEqual(plan.rows[0].normalized.pavement_details_v2,{note:'ใหม่'});
+ const wrong=planPavementDepotReviewCsv('route_code,section_code,km_start,km_end,note\n0042,0101,10+000,12+000,ใหม่',{...context,manualSectionId:'s1'});
+ assert.equal(wrong.rows.length,0);
+ const ambiguous=planPavementDepotReviewCsv('route_code,section_code,km_start,km_end,note\n42,201,10+000,12+000,ใหม่',
+  {...context,depotId:'K',sections:[primary,{...primary,id:'other',depot_id:'N'}]});
+ assert.equal(ambiguous.rows.length,0);
+ assert.match(ambiguous.reviewRows[0].reason,/มากกว่าหนึ่ง/);
 });
