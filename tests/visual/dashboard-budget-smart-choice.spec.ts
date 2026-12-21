@@ -29,6 +29,7 @@ test('Dashboard budget uses shared searchable choices without touching the heade
   return !label?.hidden||!label.nextElementSibling?.querySelector('.pn-smart-choice-trigger');
  }).map(el=>el.id||el.getAttribute('name')))).toEqual([]);
  await expect(rows).toHaveCount(2);
+ await expect(page.locator('#category-filter:visible')).toHaveCount(0);
  await press(trigger);
  await search.fill('ไม่พบแน่นอน');
  await expect(list.getByRole('option')).toHaveCount(0);

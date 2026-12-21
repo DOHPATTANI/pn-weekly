@@ -115,6 +115,9 @@ test('paid proof removes only verified work from active queue and keeps show-all
  const paidOption=page.locator('#registry-filter-stage-list').getByRole('option',{name:'เบิกจ่ายแล้ว',exact:true});
  if(hasTouch)await paidOption.tap();else await paidOption.click();
  await expect(page.locator('#dashboard-stage')).toHaveValue('paid');
+ await expect(page.locator('#weekly-status:visible, #category-filter:visible')).toHaveCount(0);
+ await expect(page.locator('#registry-filter-budget-trigger')).toHaveCount(1);
+ await expect(page.locator('#registry-filter-category-trigger')).toHaveCount(1);
  await expect(paidSearch).toHaveValue('QA-PAID-NOW');
  await expect(row('QA-PAID-NOW')).toHaveCount(1);await expect(row('QA-PAID-BEFORE')).toHaveCount(0);
  await allCard.click();await expect(row('QA-PAID-NOW')).toHaveCount(0);

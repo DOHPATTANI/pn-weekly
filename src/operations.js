@@ -923,6 +923,8 @@ function p301EditDialog(id){
  const form=$('#p301-form'),featureInput=form.elements.featureLabel,lifeInput=form.elements.usefulLifeYears,rateInput=form.elements.depreciationRate;
  const syncVariant=mountNativeSmartChoice(form.elements.variant,'p301-edit-variant','ตัวเลือกต้นแบบ');
  const syncCategory=mountNativeSmartChoice(form.elements.assetCategory,'p301-edit-category','ประเภทสินทรัพย์');
+ mountNativeSmartChoice(form.elements.fundType,'p301-edit-fund','ประเภทเงิน');
+ mountNativeSmartChoice(form.elements.procurementMethod,'p301-edit-method','วิธีการได้มา');
  let current=d;const rules=()=>{lifeInput.readOnly=Boolean(depreciationSourceRule(current.depreciationCode));};rules();if(province)bindP301ProvinceCode(form,workCodeOptions({}),()=>{const next=p301Record(state,{...r,p301:{...r.p301,workCodeOverride:form.elements.workCodeOverride.value}});refreshP301ManualCode(form,current,next);current=next;syncVariant?.();syncCategory?.();rules();});featureInput.oninput=()=>{const rule=depreciationSourceRule(current.depreciationCode,featureInput.value);if(rule){lifeInput.value=rule.usefulLifeYears;rateInput.value=rule.depreciationRate;}};lifeInput.oninput=()=>{rateInput.value=Number(lifeInput.value)>0?+(100/Number(lifeInput.value)).toFixed(2):0;};form.elements.variant.onchange=e=>{const v=current.variants[Number(e.target.value)];if(e.target.value===''||!v)return;for(const [key,value]of Object.entries({featureLabel:v.label&&v.feature==='-'?v.label:v.feature,assetCategory:v.assetCategory||'',usefulLifeYears:v.usefulLifeYears,depreciationRate:v.rate,recognitionOverride:v.recognitionType||'asset'}))form.elements[key].value=value;syncCategory?.();};
 }
 function p301CurrentLayout(){return p301LayoutConfig(state.settings.p301.layouts?.[funding]||{});}

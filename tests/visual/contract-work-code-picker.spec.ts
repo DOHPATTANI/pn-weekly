@@ -214,8 +214,9 @@ test('phone sheet grows with choices on open and retains its position while filt
 
 
 test('dropdown releases open listeners on replacement and survives a nested modal round trip',async({page})=>{
- await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
- await page.goto('/projects');
+ // Observe only the picker, not unrelated listeners installed during app startup.
+ await page.route('**/smart-choice-lifecycle-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><dialog id="modal"><div id="modal-content"></div></dialog>'}));
+ await page.goto('/smart-choice-lifecycle-fixture');
  const result=await page.evaluate(async()=>{
   const file='/contract-controls-page.js',{mountNativeSmartChoice}=await import(file);
   const dialog=document.querySelector<HTMLDialogElement>('#modal')!,content=dialog.querySelector('#modal-content')!;

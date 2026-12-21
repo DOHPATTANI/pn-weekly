@@ -12,9 +12,9 @@
 | หน้าอื่น ตัวเลือกใน shell และ modal | 111 |
 | รวมรายการบัญชี | 191 |
 | สอดคล้องอยู่แล้วจากซอร์ส | 81 |
-| ปรับในชุดนี้ (รวมคืน native สำหรับแถบหัว) | 36 |
-| ข้อยกเว้น/คนละชนิด รวม hidden และ alias | 63 |
-| ยังต้องตัดสินหรือทดสอบเพิ่ม | 11 |
+| ปรับในชุดนี้ (รวมคืน native สำหรับแถบหัว) | 38 |
+| ข้อยกเว้น/คนละชนิด รวม hidden และ alias | 66 |
+| ยังต้องตัดสินหรือทดสอบเพิ่ม | 6 |
 
 ## กติกาและการเลือกวิธี
 - Mandatory preflight: `Rules.md`, `AGENTS.md` ที่ราก (ตรวจรายการไฟล์แล้วไม่พบ `AGENTS.md` เฉพาะใต้ source/test ที่ตรวจ), `DESIGN.md`, `docs/DEVELOPMENT-WORKFLOW.md`, `docs/ARCHITECTURE-DECISIONS-v26.md`, `docs/AI-ENTRY-MAP.md`, `docs/UI-RELEASE-GATE.md`, `src/manifest.json`, และ `.github/workflows/ci.yml`. ใช้ Ponytail, PN Swarm, Understand Repository, Implement Feature, Design and Run Tests และ pn-impeccable-review เป็นคู่มือเฉพาะจุด.
@@ -24,6 +24,12 @@
 - ข้อยกเว้นที่มีหลักฐาน: แถบหัวปีงบ/กลุ่มงบคง native ตามคำสั่งเดิม; รายการ Archive ที่ซ่อนอยู่และเขียน global scope ไม่ใช่ตัวกรองแยก; คำสั่ง/ตัวเลือกขนาดหน้า/format, เวลา/วันที่/ไฟล์, ค่าควบคุมเรขาคณิตสั้นและค่าที่ล็อกอยู่ต้องไม่ถูกบังคับให้เป็นช่องค้นหา.
 - Guard อยู่ในชุดจำลอง Dashboard, Weekly และ Contract Registry เดิม: ตรวจว่า select ใน drawer ถูกผูกกับตัวเลือกกลางทุกรายการ และแถบบนยัง native. ไม่ตั้ง CI workflow ใหม่หรือ merge/deploy. เก็บชื่อไฟล์และข้อมูลทดสอบจำลอง ไม่แตะฐานจริง.
 - ติดตามการแก้โมดูลกลาง (ไม่เปลี่ยนจำนวนรายการในบัญชี): DD-L01 Tab/Shift+Tab ไปกลับระหว่างคำค้นกับปุ่มล้างและไม่เปลี่ยนค่าที่เลือก; DD-L02 แทนที่หน้าแล้วคืนตัวดัก viewport/scroll/pointer ที่ติดตั้งตอนเปิด; DD-L03 ถอดและคืนฟอร์มแม่แล้ว draft, native select และ handler ยังอยู่. โค้ดอยู่ใน `src/contract-work-code-picker.js`; Regression อยู่ใน `tests/visual/contract-work-code-picker.spec.ts`. Safari บนอุปกรณ์จริงต่างจาก WebKit WPE จำลอง.
+
+### ติดตาม 11 รายการจาก Draft #397
+- DD-F01/02: แบบฟอร์ม พ.3-01 ใช้ตัวเลือกกลางสำหรับประเภทเงินและวิธีได้มา; เทสต์ค้นหา เลือก ปิดโดยไม่เขียน เปิดใหม่ แล้วบันทึกใน fixture ยืนยัน scope และรหัสงานเดิม. ไม่เปลี่ยนข้อมูลในฐานจริง.
+- DD-F03–05: Dashboard/Weekly มี 3 ตัวเลือกเดิมที่ซ่อนอยู่. เพิ่ม guard ตรวจ DOM ทั้งสองหน้าและยืนยันว่า Weekly มีเฉพาะตัวกรองกลางที่ทำหน้าที่เดียวกัน.
+- DD-F06–11: การกู้คืน workspace และงานนำเข้า GIS/CSV 5 รายการยังพัก; ไม่เปลี่ยน preview/confirm หรือออกนอกขอบเขต #394. ไม่อ้างว่าตรวจครบทุกเงื่อนไข runtime.
+- DD-L02: แยก fixture วัดตัวดักเหตุการณ์จาก app startup ที่ติดตั้งตัวดักของหน้าอื่น. ยังคงตรวจ 5 ตัวเดิมและตรวจสถานะปิด/ค่า draft/การเลือกหลัง reattach ครบ.
 
 ## ผังหลักฐานก่อน–หลัง
 
@@ -52,7 +58,7 @@
 | dashboard.work-code | Dashboard filters | src/operations.js:1191,1218 | shared tools; native | gap | ปรับในชุดนี้ | ใช้โมดูลกลางผ่าน native bridge; คงค่าและ handler เดิม |
 | dashboard.contractor | Dashboard filters | src/operations.js:1193,1218 | shared tools; native | gap | ปรับในชุดนี้ | ใช้โมดูลกลางผ่าน native bridge; คงค่าและ handler เดิม |
 | dashboard.supervisor | Dashboard filters | src/operations.js:1194,1218 | shared tools; native | gap | ปรับในชุดนี้ | ใช้โมดูลกลางผ่าน native bridge; คงค่าและ handler เดิม |
-| dashboard.category-filter | Dashboard work type | src/pages/dashboard.js:106; operations.js:869,1226 | page native or alternate layout branch | review | ยังค้าง | เงื่อนไขสาขาหน้า Dashboard แบบสำรองยังไม่ได้ยืนยันกับ fixture ที่เข้าได้จริง |
+| dashboard.category-filter | Dashboard work type | src/pages/dashboard.js:106; src/operations.js:863–874 | CSS-hidden legacy alias | exclude | ข้อยกเว้น/คนละชนิด | ไม่แสดงใน Dashboard ปัจจุบันตาม src/contract-filters.css:3; renderer ปัจจุบันข้ามสาขาสำรอง; ไม่ mount ซ้ำ |
 | dashboard.browse.year | Dashboard read-only browse | src/pages/dashboard.js:150–159 | mountNativeSmartChoice | smart | สอดคล้องอยู่แล้ว | Independent page-local scope |
 | dashboard.browse.funding | Dashboard read-only browse | src/pages/dashboard.js:150–159 | mountNativeSmartChoice | smart | สอดคล้องอยู่แล้ว | Independent page-local scope |
 | weekly.budget | Weekly filters | src/operations.js:1186,1218 | shared tools; native | gap | ปรับในชุดนี้ | ใช้โมดูลกลางผ่าน native bridge; คงค่าและ handler เดิม |
@@ -63,8 +69,8 @@
 | weekly.work-code | Weekly filters | src/operations.js:1191,1218 | shared tools; native | gap | ปรับในชุดนี้ | ใช้โมดูลกลางผ่าน native bridge; คงค่าและ handler เดิม |
 | weekly.contractor | Weekly filters | src/operations.js:1193,1218 | shared tools; native | gap | ปรับในชุดนี้ | ใช้โมดูลกลางผ่าน native bridge; คงค่าและ handler เดิม |
 | weekly.supervisor | Weekly filters | src/operations.js:1194,1218 | shared tools; native | gap | ปรับในชุดนี้ | ใช้โมดูลกลางผ่าน native bridge; คงค่าและ handler เดิม |
-| weekly.weekly-status | Weekly table alternate | src/pages/weekly-table.js:16 | renderWeeklyTable native | review | ยังค้าง | ตรวจสาขา render ทางเลือกและการทำงานร่วมกับตัวกรองหลักก่อนเปลี่ยน |
-| weekly.category-filter | Weekly table alternate | src/pages/weekly-table.js:16 | renderWeeklyTable native | review | ยังค้าง | ตรวจสาขา render ทางเลือก; ห้าม mount ซ้ำกับ drawer |
+| weekly.weekly-status | Weekly legacy budget selector | src/pages/weekly-table.js:16; src/operations.js:884 | CSS-hidden legacy alias | exclude | ข้อยกเว้น/คนละชนิด | drawer หลักใช้ registry-filter-budget; ซ่อน disclosure เดิมตาม src/compact-filter-layout.css:273–275 ไม่ mount ซ้ำ |
+| weekly.category-filter | Weekly legacy work-type selector | src/pages/weekly-table.js:16; src/operations.js:884 | CSS-hidden legacy alias | exclude | ข้อยกเว้น/คนละชนิด | drawer หลักใช้ registry-filter-category; ซ่อน disclosure เดิมตาม src/compact-filter-layout.css:273–275 ไม่ mount ซ้ำ |
 | weekly.amend.contractId | Weekly amendment | src/operations.js:2020 | selectField native | gap-conditional | ปรับในชุดนี้ | ใช้โมดูลกลางผ่าน native bridge; คงค่าและ handler เดิม |
 | weekly.amend.payment | Weekly amendment | src/operations.js:2025 | selectField native | review | ปรับในชุดนี้ | ใช้โมดูลกลางผ่าน native bridge; คงค่าและ handler เดิม |
 | contracts.budget | Contract Registry filters | src/operations.js:1186,1218 | shared tools + mountNativeSmartChoice | smart | สอดคล้องอยู่แล้ว | No rework |
@@ -119,8 +125,8 @@
 | p301.override.recognitionOverride | P.3-01 asset form | src/operations.js:920 | selectField native | review | ข้อยกเว้น/คนละชนิด | ตัวเลือกค่าคงที่ของวิธีคำนวณ/รายงาน/การแสดงผล ไม่ใช่ค้นหารายการธุรกิจ; คงผลเดิม |
 | p301.override.assetCategory | P.3-01 asset form | src/operations.js:920 | selectField native | gap-candidate | ปรับในชุดนี้ | ใช้โมดูลกลางผ่าน native bridge; คงค่าและ handler เดิม |
 | p301.override.dayCountMethod | P.3-01 asset form | src/operations.js:920 | selectField native | review | ข้อยกเว้น/คนละชนิด | ตัวเลือกค่าคงที่ของวิธีคำนวณ/รายงาน/การแสดงผล ไม่ใช่ค้นหารายการธุรกิจ; คงผลเดิม |
-| p301.override.fundType | P.3-01 asset form | src/operations.js:920 | selectField native | review | ยังค้าง | รายการข้อมูลราชการ ไม่ใช่ header; ยังไม่ได้ทดสอบเงื่อนไขในฟอร์มนี้ |
-| p301.override.procurementMethod | P.3-01 asset form | src/operations.js:920 | selectField native | review | ยังค้าง | รายการข้อมูลราชการ; ยังไม่ได้ทดสอบเงื่อนไขในฟอร์มนี้ |
+| p301.override.fundType | P.3-01 asset form | src/operations.js:920,926 | mountNativeSmartChoice | smart | ปรับแล้ว | เก็บค่า select เดิมและไม่เปลี่ยนกลุ่มงบของสัญญา |
+| p301.override.procurementMethod | P.3-01 asset form | src/operations.js:920,927 | mountNativeSmartChoice | smart | ปรับแล้ว | เก็บค่า select เดิมและกติกาละเว้นค่าเริ่มต้นในผลบันทึก |
 | p301.override.partyRole | P.3-01 asset form | src/operations.js:920 | selectField native | review | ข้อยกเว้น/คนละชนิด | ตัวเลือกค่าคงที่ของวิธีคำนวณ/รายงาน/การแสดงผล ไม่ใช่ค้นหารายการธุรกิจ; คงผลเดิม |
 | p301.override.unit | P.3-01 asset form | src/operations.js:920 | datalist | mixed | ข้อยกเว้น/คนละชนิด | Free text suggestions |
 | p301.defaults.defaultFundType | P.3-01 form layout | src/operations.js:931 | selectField native | review | ข้อยกเว้น/คนละชนิด | ตัวเลือกค่าคงที่ของวิธีคำนวณ/รายงาน/การแสดงผล ไม่ใช่ค้นหารายการธุรกิจ; คงผลเดิม |
