@@ -7,9 +7,9 @@ import {dirname} from 'node:path';
 const workflow=readFileSync(new URL('../../.github/workflows/impact-shadow.yml',import.meta.url),'utf8');
 const step=workflow.split('      - name: Confirm exact checkout for pinned Shadow')[1]?.split('\n      - ')[0];
 const guard=step?.split('        run: |')[1]?.trim();
-const head=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'});
-const good=head.stdout?.trim(), other='f'.repeat(40);
 const path=process.cwd().replaceAll(String.fromCharCode(92),'/');
+const head=spawnSync('git',['-c','safe.directory='+path,'-C',path,'rev-parse','HEAD'],{encoding:'utf8'});
+const good=head.stdout?.trim(), other='f'.repeat(40);
 for(const [name,pin,runner,ok,workspace=path] of [
   ['exact pin',good,good,true], ['empty','',good,false], ['short',good?.slice(1),good,false],
   ['uppercase','A'.repeat(40),good,false], ['non-hex','x'.repeat(40),good,false],
