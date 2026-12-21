@@ -27,7 +27,7 @@ function closestSegmentInsertIndex(points,point){
 }
 
 export function mountPnDirectionalLeafletEditor(container,{
- line,getFocusPath,getEndpoints,getEditPath,getDraftPath,
+ line,getFocusPath,getEndpoints,getEditPath,getDraftPath,isComparing=()=>false,
  getTool=()=>'move',getSelectedCutIndex=()=>null,tileUrl=DEFAULT_OSM_TILES,
  onEndpoint,onEndpointMotion,onVertex,onState
 }){
@@ -47,6 +47,7 @@ export function mountPnDirectionalLeafletEditor(container,{
   if(!map||destroyed)return;
   handles.clearLayers();
   const edit=getEditPath(),active=getDraftPath()??edit,points=(active??[]).map(asLatLng);
+  reference.setStyle({dashArray:isComparing()?'6 5':null});
   draft.setLatLngs(points);
   const vertices=(edit??getEndpoints()).map(asLatLng),last=vertices.length-1;
   if(last<1)return;

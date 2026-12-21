@@ -596,7 +596,11 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
     const openRowEditor = async (targetPage, rowId) => {
       const btn = targetPage.locator(`[data-row-map-edit="${rowId}"]`);
       assert.equal(await btn.textContent(), "แนวเส้น");
-      assert.equal(await btn.evaluate(node=>node.nextElementSibling?.hasAttribute("data-hw-map-row")),true);
+      assert.equal(await btn.evaluate(node=>{
+        const next=node.nextElementSibling;
+        const map=next?.hasAttribute('data-hw-gis-export')?next.nextElementSibling:next;
+        return map?.hasAttribute('data-hw-map-row');
+      }),true);
       if (!(await btn.isVisible())) {
         const manage = targetPage.locator('[data-highway-table-manage]');
         if ((await manage.count()) === 1) await manage.click();
@@ -616,6 +620,62 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
     await dialog.locator('[data-row-review="compare"]').click();
     await basemap.locator('path.pn-row-area-old-right').waitFor();
     assert.equal(await oldLayer.getAttribute('aria-pressed'), 'true');
+
+    // Round-trip the selected saved ROW placement through all four file formats without writing.
+    const gisInput=dialog.locator('[data-row-gis-import]'),gisExport=dialog.locator('[data-row-gis-export]');
+    const uploadGis=(name,buffer)=>gisInput.setInputFiles({name,mimeType:'application/octet-stream',buffer});
+    const oldAttempts=saveAttempts;
+    let exportedGeoJson;
+    for(const [format,extension] of [['geojson','geojson'],['kml','kml'],['kmz','kmz'],['shapefile','zip']]){
+      await dialog.locator('[data-row-gis-format]').selectOption(format);
+      const [download]=await Promise.all([page.waitForEvent('download'),gisExport.click()]);
+      assert.match(download.suggestedFilename(),new RegExp('^บัญชีเขตทาง_0042-0201-10\\+000-11\\+000_\\d{4}-\\d{2}-\\d{2}_\\d{6}\\.'+extension+'$'));
+      const bytes=await readFile(await download.path());
+      if(format==='geojson')exportedGeoJson=JSON.parse(bytes.toString('utf8'));
+      await uploadGis('roundtrip.'+extension,bytes);
+      await page.waitForFunction(()=>document.querySelector('[data-row-gis-status]')?.textContent.includes('แนวจากไฟล์ตรงกับแนวเดิม'));
+      await dialog.getByRole('button',{name:'ตรวจพื้นที่',exact:true}).click();
+      assert.equal(await dialog.locator('[data-save]').isDisabled(),true);
+      assert.equal(saveAttempts,oldAttempts);
+    }
+    assert.deepEqual(exportedGeoJson.features[0].geometry,dbPlacement[0].geometry);
+    const wrong=structuredClone(exportedGeoJson);
+    wrong.features[0].properties.km_end_m++;
+    await uploadGis('wrong.geojson',Buffer.from(JSON.stringify(wrong)));
+    await page.waitForFunction(()=>document.querySelector('dialog.hw-row-map-dialog [role="alert"]')?.textContent.includes('ช่วง กม.'));
+    assert.equal(saveAttempts,oldAttempts);
+    const changed=structuredClone(exportedGeoJson);
+    changed.features[0].geometry.coordinates[1][1]=+(changed.features[0].geometry.coordinates[1][1]+.000001).toFixed(8);
+    const editBytes=Buffer.from(JSON.stringify(changed));
+    await uploadGis('edited.geojson',editBytes);
+    // Horizontal SVG paths have zero bounding box height; assert the rendered dashed stroke.
+    const originalStroke=basemap.locator('path.pn-row-area-gis-previous');
+    await originalStroke.waitFor({state:'attached'});
+    assert.equal(await originalStroke.getAttribute('stroke-dasharray'),'6 5');
+    await dialog.locator('[data-cancel]').click();
+    await dialog.waitFor({state:'detached'});
+    assert.equal(saveAttempts,oldAttempts,'Cancelling a staged file must not write');
+    await openRowEditor(page,savedRowId);
+    await dialog.waitFor();
+    await page.waitForFunction(()=>document.querySelector('[data-row-gis-import]')?.disabled===false);
+    await uploadGis('edited.geojson',editBytes);
+    await page.waitForFunction(()=>document.querySelector('[data-row-gis-status]')?.textContent.includes('เส้นม่วง'));
+    await dialog.getByRole('button',{name:'ตรวจพื้นที่',exact:true}).click();
+    await page.waitForFunction(()=>!document.querySelector('[data-save]')?.disabled);
+    await dialog.locator('[data-save]').click();
+    assert.equal(saveAttempts,oldAttempts);
+    await dialog.locator('[data-confirm-save]').click();
+    await page.waitForFunction(()=>[...document.querySelectorAll('dialog.hw-row-map-dialog [role=status]')].some(el=>el.textContent.includes('บันทึกบัญชีเขตทางแล้วและเปิดอ่านกลับได้')));
+    assert.equal(saveAttempts,oldAttempts+1);
+    const roundTripRows=(await db.query('select revision::int as revision,placement_method,geometry from public.doh_highway_row_map_placements_v2 where row_id=$1 order by revision',[savedRowId])).rows;
+    assert.deepEqual(roundTripRows,[dbPlacement[0],{revision:2,placement_method:'manual-within-row-width-approximate',geometry:changed.features[0].geometry}]
+      .map(({revision,placement_method,geometry})=>({revision,placement_method,geometry})));
+    // Continue existing multi-tab stale test with a fresh opened editor and DB revision.
+    await dialog.locator('[data-cancel]').click();
+    await dialog.waitFor({state:'detached'});
+    await openRowEditor(page,savedRowId);
+    await dialog.waitFor();
+    await page.waitForFunction(()=>document.querySelector('[data-row-gis-import]')?.disabled===false);
 
     // (4) Stale CAS from second tab must be rejected without overwriting
     const tab2 = await context.newPage();
@@ -641,7 +701,7 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
     });
     await tab2.close();
 
-    // Now Tab 1 tries to save with its stale revision=1 expected proof
+    // Now Tab 1 tries to save with its stale expected proof
     await dialog.locator('[data-row-form="left"]').fill('16');
     await dialog.getByRole('button', { name: 'ตรวจพื้นที่', exact: true }).click();
     await page.waitForFunction(() => !document.querySelector('[data-save]')?.disabled);
@@ -651,7 +711,7 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
       const alertText = document.querySelector('dialog[aria-labelledby="row-area-title"] [role="alert"]')?.textContent || '';
       return /ข้อมูลหรือหลักฐานอ้างอิงเปลี่ยน|ยังยืนยันการบันทึกไม่ได้/.test(alertText);
     });
-    assert.equal(saveSuccesses, 2, 'Stale CAS write from Tab 1 must be rejected');
+    assert.equal(saveSuccesses, oldAttempts+2, 'Stale CAS write from Tab 1 must be rejected');
     const finalDbRow = (await db.query('select row_width_left_m::float8 as l from public.doh_highway_row_segments where id=$1', [savedRowId])).rows[0];
     assert.equal(finalDbRow.l, 18, 'Tab 2 value must remain intact without stale overwrite');
 

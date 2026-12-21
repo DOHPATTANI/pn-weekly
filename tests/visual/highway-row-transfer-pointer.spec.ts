@@ -8,7 +8,7 @@ const road={id:'qa-road',route_code:'0042',official_name:'Fixture',is_active:tru
 const section={id:'qa-sec',route_id:road.id,section_code:'0201',section_name:'Fixture',km_start_m:10000,km_end_m:12000,
  km_direction_status:'ascending',reference_geom:{type:'LineString',coordinates:[[101,6.8],[101.018,6.8]]},is_active:true};
 const row={id:'qa-row',section_id:section.id,km_start_m:10000,km_end_m:11000,side:'both',
- row_width_left_m:20,row_width_right_m:20,legal_reference:'QA fixture',is_active:true};
+ row_width_left_m:20,row_width_right_m:20,legal_reference:'QA fixture',geometry:{type:'LineString',coordinates:[[101.14,6.8],[101.145,6.801]]},is_active:true};
 
 for(const narrow of [false,true])test('ROW transfer panel has full pointer targets'+(narrow?' at 320px':''),async({page,hasTouch,browserName})=>{
  test.skip(narrow&&page.viewportSize()!.width!==390,'320px runs only in the phone project');
@@ -52,7 +52,7 @@ for(const narrow of [false,true])test('ROW transfer panel has full pointer targe
  await expect(items).toHaveCount(3);
  const facts=async()=>items.evaluateAll(elements=>elements.map(e=>{
   const r=e.getBoundingClientRect(),p=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-  return {kind:e.getAttribute('data-hw-go-import')??e.getAttribute('data-hw-export'),
+  return {kind:e.getAttribute('data-hw-go-import')??e.getAttribute('data-hw-export')??e.getAttribute('data-hw-gis-export'),
    ownHit:p===e||e.contains(p),hit:p?.className};
  }));
  const panel=menu.locator('.file-menu-items');
@@ -74,7 +74,7 @@ for(const narrow of [false,true])test('ROW transfer panel has full pointer targe
  await expect.poll(facts).toEqual([
   expect.objectContaining({kind:'row_csv',ownHit:true}),
   expect.objectContaining({kind:'row-csv',ownHit:true}),
-  expect.objectContaining({kind:'row-geojson',ownHit:true})
+  expect.objectContaining({kind:'row',ownHit:true})
  ]);
  const bounds=await panel.evaluate(x=>{
   const b=x.getBoundingClientRect();
@@ -91,14 +91,23 @@ for(const narrow of [false,true])test('ROW transfer panel has full pointer targe
  const dialog=page.locator('[data-hw-import-dialog][open]');
  await expect(dialog.locator('#hw-import-file')).toBeVisible();
  await act(dialog.locator('[data-hw-close-import-dialog]'));
- for(const [kind,extension] of [['row-csv',/\.csv$/i],['row-geojson',/\.geojson$/i]] as const){
-  await act(summary);await reveal();
-  await expect.poll(async()=> (await facts()).find(x=>x.kind===kind)?.ownHit).toBe(true);
-  const [download]=await Promise.all([page.waitForEvent('download'),act(menu.locator('[data-hw-export='+kind+']'))]);
-  expect(download.suggestedFilename()).toMatch(extension);
-  await download.delete();
-  await expect(menu).not.toHaveAttribute('open','');
- }
+ await act(summary);await reveal();
+ await expect.poll(async()=> (await facts()).find(x=>x.kind==='row-csv')?.ownHit).toBe(true);
+ const [csv]=await Promise.all([page.waitForEvent('download'),act(menu.locator('[data-hw-export=row-csv]'))]);
+ expect(csv.suggestedFilename()).toMatch(/\.csv$/i);
+ await csv.delete();
+ await expect(menu).not.toHaveAttribute('open','');
+ await act(summary);await reveal();
+ await expect.poll(async()=> (await facts()).find(x=>x.kind==='row')?.ownHit).toBe(true);
+ await act(menu.locator('[data-hw-gis-export=row]'));
+ const gis=page.locator('[data-hw-gis-preview]');
+ await expect(gis).toBeVisible();
+ await expect(gis.locator('[data-hw-gis-format]')).toHaveValue('geojson');
+ const [geojson]=await Promise.all([page.waitForEvent('download'),act(gis.locator('[data-hw-gis-download]'))]);
+ expect(geojson.suggestedFilename()).toMatch(/\.geojson$/i);
+ await geojson.delete();
+ await act(gis.locator('[data-modal-cancel]'));
+ await expect(menu).not.toHaveAttribute('open','');
  await summary.press('Enter');
  await menu.locator('[data-hw-go-import=row_csv]').press('Enter');
  await expect(dialog.locator('#hw-import-file')).toBeVisible();

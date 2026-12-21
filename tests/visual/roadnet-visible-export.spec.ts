@@ -85,7 +85,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
    for(const key of ['x','y','width','height'] as const)expect(Math.abs(before![key]-after![key])).toBeLessThan(1);
    await add.click({trial:true});
    // The export panel must not clip inside the table header on touch widths.
-   await bar.getByRole('button',{name:'ส่งออก GeoJSON',exact:true}).click({trial:true});
+   await bar.getByRole('button',{name:'ส่งออกแนวเส้น GIS',exact:true}).click({trial:true});
    const panel=await bar.locator('.file-menu-items').boundingBox();
    expect(panel!.x).toBeGreaterThanOrEqual(0);
    expect(panel!.x+panel!.width).toBeLessThanOrEqual(width+1);
@@ -96,7 +96,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   await transfer.click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
-  await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();
+  await expect(bar.locator('[data-hw-gis-export="'+kind+'"]:not([data-hw-gis-row-id])')).toBeEnabled();
   await button.scrollIntoViewIfNeeded();
   await page.evaluate(()=>document.fonts.ready);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
@@ -233,10 +233,21 @@ test('five highway tabs use separate dataset file menus and no standalone import
    await use.click();
    await expect(csv).toBeVisible();
    await expect(groups.getByRole('button',{name:'ส่งออก CSV',exact:true})).toBeVisible();
-   await expect(groups.getByRole('button',{name:'ส่งออก GeoJSON',exact:true})).toBeVisible();
+   const gis=groups.getByRole('button',{name:'ส่งออกแนวเส้น GIS',exact:true});
+   await expect(gis).toBeEnabled();
+   await expect(gis).toBeVisible();
    expect(await relativeAddBox()).toEqual(before);
    await add.click({trial:true});
    if((page.viewportSize()?.width??0)<=640)expect((await csv.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+   await gis.click();
+   const preview=page.locator('dialog[open] [data-hw-gis-preview]');
+   await expect(preview).toBeVisible();
+   const formats=preview.getByLabel('รูปแบบไฟล์');
+   await expect(formats).toHaveValue('geojson');
+   await expect(formats.locator('option')).toHaveText(['GeoJSON','KML','KMZ','Shapefile (.zip)']);
+   await preview.getByRole('button',{name:'ปิด',exact:true}).click();
+   await expect(preview).toBeHidden();
+   if(!await csv.isVisible())await use.click();
    await csv.click();
    const dialog=page.locator('[data-hw-import-dialog]');
    await expect(dialog).toBeVisible();

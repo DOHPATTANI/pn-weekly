@@ -130,6 +130,7 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  const provisional=true;
  let latestReadback=null,savedSinceOpen=false,key=sectionOnly?null:id,recordedWidths=null,verifiedBasis=null;
  let mode='road',activeTool='move',cutAnchor=null,mapState='loading',hasSavedGeometry=false,savedPath=null;
+ let gisReview=false;
  let draftLine=null,history=[],future=[],confirming=false,endpoints=structuredClone(record.draft.endpoints),preview=null,baseline=null,expected=null,busy=false,touched=false;
  const focused=document.activeElement, dialog=document.createElement('dialog');
  dialog.setAttribute('aria-labelledby','row-area-title');
@@ -171,6 +172,13 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
    <button type="button" class="btn" data-row-edit="redo">ทำซ้ำ</button>
    <button type="button" class="btn" data-row-reset>คืนแนวเดิม</button>
   </div>
+  ${sectionOnly?'':`<fieldset data-row-gis-tools>
+   <legend>ไฟล์แนวเขตทางของรายการนี้</legend>
+   <label>นำเข้าแนวเส้น <input type="file" accept=".geojson,.kml,.kmz,.zip" data-row-gis-import disabled></label>
+   <label>รูปแบบส่งออก <select data-row-gis-format><option value="geojson">GeoJSON</option><option value="kml">KML</option><option value="kmz">KMZ</option><option value="shapefile">Shapefile ZIP</option></select></label>
+   <button type="button" class="btn" data-row-gis-export disabled>ส่งออกแนวที่บันทึกแล้ว</button>
+   <p class="sub" data-row-gis-status aria-live="polite">ต้องมีแนวเขตทางที่บันทึกแล้วในรายการนี้</p>
+  </fieldset>`}
   <p class="sub" data-row-toolbar-reason style="margin:0;min-height:2.8em"></p>
  </section>
  <h3>พิกัดหัว–ท้าย A/B</h3>
@@ -226,6 +234,17 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  <p class="hw-row-map-feedback" role="status" aria-live="polite"></p><p class="hw-row-map-feedback" role="alert"></p>
  <div data-row-area-footer role="group" aria-label="คำสั่งบัญชีเขตทาง" style="display:flex;justify-content:flex-end;gap:.4rem;flex-wrap:wrap"><button class="btn" data-cancel>ยกเลิก</button><button class="btn" data-preview>ตรวจพื้นที่</button><button class="btn primary" data-save disabled>ยังไม่เปิดบันทึกบัญชี</button><button class="btn primary" data-confirm-save hidden>ยืนยันบันทึกบัญชีเขตทาง</button></div>`;
  const q=s=>dialog.querySelector(s),svg=q('svg'),alert=q('[role=alert]'),status=q('p[role=status]:not([data-row-map-status])'),save=q('[data-save]');
+ const gisInput=q('[data-row-gis-import]'),gisExport=q('[data-row-gis-export]'),gisStatus=q('[data-row-gis-status]');
+ const gisAvailable=()=>Boolean(gisInput&&expected&&savedPath&&recordedWidths&&key);
+ const gisScope=()=>({dataset:'row',route_code:record.axis.routeCode,section_code:record.axis.sectionCode,
+  km_start_m:recordedWidths.start,km_end_m:recordedWidths.end,side:'both'});
+ function sameGisLedger(row){
+  return recordedWidths&&['start','end','left','right','side'].every(k=>row[k]===recordedWidths[k]);
+ }
+ function syncGis(){
+  if(!gisInput)return;
+  gisInput.disabled=gisExport.disabled=busy||!gisAvailable();
+ }
  const startBtn=q('[data-row-start]'),toolbarReason=q('[data-row-toolbar-reason]'),mapTools=q('[data-row-map-tools]'),resetBtn=q('[data-row-reset]'),reviewResult=q('[data-row-review-result]');
  const toolButtons=[...dialog.querySelectorAll('[data-row-tool]')],fitButtons=[...mapTools.querySelectorAll('[data-row-fit]')];
  const undoBtn=q('[data-row-edit="undo"]'),redoBtn=q('[data-row-edit="redo"]');
@@ -264,6 +283,7 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
   }
  }
  function syncToolbar(){
+  syncGis();
   const startLabel=hasSavedGeometry?'แก้ไขแนวเดิม':'สร้างแนวใหม่';
   startBtn.textContent=startLabel;
   startBtn.disabled=busy;
@@ -418,6 +438,7 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  }
  function showMode(next){
   if(next==='free'){enterFreeMode();return;}
+  gisReview=false;
   mode='road';q('[name=row-mode][value=road]').checked=true;q('[data-row-free]').hidden=true;
   cutAnchor=null;draftLine=null;history=[];future=[];
   clear();syncToolbar();syncMapStatus();basemap?.sync();
@@ -427,6 +448,7 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
   if(busy||mode!=='free')return;
   try{
    const sameRange=recordedWidths?.start===record.row.start&&recordedWidths?.end===record.row.end;
+   gisReview=false;
    updateLine(sameRange&&savedPath?structuredClone(savedPath):record.draft.nominal());
    basemap?.focus(false);
   }
@@ -481,6 +503,7 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  function prepare(){
   alert.textContent='';verifyRef.hidden=true;
   try{
+   if(gisReview&&!sameGisLedger(ledgerValues()))throw Error('การนำเข้าแนวเส้นไม่แก้ช่วง กม. หรือความกว้าง กรุณาคืนค่าบัญชีเดิมก่อนตรวจ');
    if(installLedger(ledgerValues())){clear();status.textContent='โหลดแนวตามช่วง กม. ใหม่แล้ว ตรวจจุด A/B และกดตรวจพื้นที่อีกครั้ง';return;}
    if([...dialog.querySelectorAll('[data-coordinate]')].some(el=>el.dataset.changed)){
     endpoints=endpoints.map((p,i)=>{const el=q('[data-coordinate="'+i+'"]');return el.dataset.changed?pastedPoint(el.value):p;});
@@ -497,6 +520,7 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
    resetConfirm();touched=true;preview={results,affected};
    const r=record.row, path=roundedPath(activeLine()),nominal=record.draft.nominal();
    if(path.length<2||path.length>20000||!path.every(valid)||path.some((p,i)=>i&&same(p,path[i-1])))throw Error('แนวเขตทางไม่สมบูรณ์');
+   if(gisReview&&same(path,roundedPath(savedPath))){clear();status.textContent='แนวจากไฟล์ตรงกับแนวเดิม ไม่ต้องบันทึกซ้ำ';return;}
    const edited=!same(path,nominal);
    if(!certifyManual(edited))return;
    const match=showWidth(r), manual=edited&&match.proof?rowWidthWitness(nominal,path,boundsFor(r,match.proof)):null;
@@ -534,10 +558,11 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
   const cur=activeLine(),row=record.row;
   let previous=savedPath,old=recordedWidths;
   if(old&&!previous)previous=rowAreaDraft(record.axis,old).nominal();
-  return ['left','right'].flatMap(side=>[
+  const strips=['left','right'].flatMap(side=>[
    {key:side,side,path:layerVisibility[side]?sideStrip(cur,row[side],side):null},
    {key:'old-'+side,side,previous:true,path:layerVisibility.previous&&previous?sideStrip(previous,old?.[side],side):null}
   ]);
+  return gisReview&&layerVisibility.previous&&savedPath?[...strips,{key:'gis-previous',kind:'line',path:savedPath,previous:true}]:strips;
  }
  let index=null,oldPoint=null;
  svg.onpointerdown=e=>{if(busy||!e.target.hasAttribute('data-point'))return;index=Number(e.target.dataset.point);oldPoint=endpoints[index];svg.setPointerCapture(e.pointerId);};
@@ -585,6 +610,54 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  };
  const controls=[cancel,close,...layerButtons,...reviewButtons,resetBtn,previewButton,confirm,widthRefresh,widthHelp,startBtn,...dialog.querySelectorAll('[data-coordinate], [name=row-mode], [data-row-form], [data-row-apply-stations], [data-row-tool], [data-row-fit], [data-row-free] input, [data-row-edit]')];
  const setBusy=value=>{busy=value;dialog.toggleAttribute('aria-busy',value);controls.forEach(el=>el.disabled=value);changeSideFields();save.disabled=value||!canSave();syncToolbar();};
+ if(gisInput)gisInput.onchange=async()=>{
+  const file=gisInput.files?.[0];
+  gisInput.value='';
+  if(!file||busy||!gisAvailable())return;
+  alert.textContent='';clear();
+  gisStatus.textContent='กำลังอ่านไฟล์แนวเส้น…';
+  setBusy(true);
+  try{
+   const extension=file.name.split('.').at(-1)?.toLowerCase(),format=extension==='zip'?'shapefile':extension;
+   if(!['geojson','kml','kmz','shapefile'].includes(format)||file.size>24*1024*1024)throw Error('เลือก GeoJSON, KML, KMZ หรือ Shapefile ZIP ขนาดไม่เกิน 24 MB');
+   const {importHighwayGis}=await import('./highway-gis-codec.js');
+   const collection=await importHighwayGis(format,await file.arrayBuffer());
+   if(!dialog.open||!gisAvailable())return;
+   if(!sameGisLedger(ledgerValues()))throw Error('กรุณาคืนช่วง กม. และความกว้างเดิมก่อนนำเข้าแนวเส้น');
+   const feature=collection.features[0],scope=gisScope();
+   if(collection.features.length!==1||feature.geometry.type!=='LineString'||
+      Object.entries(scope).some(([k,v])=>feature.properties[k]!==v))
+    throw Error('ไฟล์ต้องมีแนวเดียวและอ้างอิงบัญชีเขตทาง สายทาง ตอน ช่วง กม. และฝั่งของรายการนี้ตรงกัน');
+   const line=roundedPath(feature.geometry.coordinates);
+   if(line.length>20000||line.some((point,i)=>i&&same(point,line[i-1])))throw Error('แนวที่นำเข้าเกินจำนวนจุดที่รองรับหรือมีจุดต่อกันซ้ำ ระบบไม่ตัดแนวให้เอง');
+   const unchanged=same(line,roundedPath(savedPath));
+   enterFreeMode();updateLine(line);gisReview=true;
+   layerVisibility.previous=true;
+   layerButtons.find(btn=>btn.dataset.rowLayer==='previous')?.setAttribute('aria-pressed','true');
+   gisStatus.textContent=unchanged?'แนวจากไฟล์ตรงกับแนวเดิม ไม่ต้องบันทึกซ้ำ':
+    'เส้นประสีเทา: แนวที่บันทึกเดิม · เส้นม่วง: แนวจากไฟล์ · กดตรวจพื้นที่ก่อนยืนยัน';
+   basemap?.sync();
+  }catch(error){if(dialog.open){gisStatus.textContent='ไม่ได้ใช้แนวจากไฟล์นี้';alert.textContent=error.message;}}
+  finally{if(dialog.open)setBusy(false);}
+ };
+ if(gisExport)gisExport.onclick=async()=>{
+  if(busy||!gisAvailable())return;
+  alert.textContent='';setBusy(true);
+  try{
+   const {exportHighwayGis}=await import('./highway-gis-codec.js');
+   if(!dialog.open||!gisAvailable())return;
+   const scope=gisScope(),format=q('[data-row-gis-format]').value;
+   const {bytes,mimeType,extension}=exportHighwayGis(format,{type:'FeatureCollection',features:[{
+    type:'Feature',properties:scope,geometry:{type:'LineString',coordinates:savedPath}
+   }]});
+   const stamp=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','_').replaceAll(':','');
+   const url=URL.createObjectURL(new Blob([bytes],{type:mimeType})),link=document.createElement('a');
+   link.href=url;link.download='บัญชีเขตทาง_'+[scope.route_code,scope.section_code,station(scope.km_start_m),station(scope.km_end_m)].join('-')+'_'+stamp+'.'+extension;
+   link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(error){if(dialog.open)alert.textContent=error.message;}
+  finally{if(dialog.open)setBusy(false);}
+ };
  const basisMatches=proof=>{
   const b=proof?.expected?.basis;
   const registry=record.axis.registryDirection==='reversed'?record.axis.line.slice().reverse():record.axis.line;
@@ -657,7 +730,8 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
       (row.placement.widthBasisId??null)!==widthBasisId||row.placement.widthBasisId!==receipt.row?.placement?.widthBasisId||
       row.kmStartM!==proposed.km_start_m||row.kmEndM!==proposed.km_end_m||
       row.leftWidthM!==proposed.row_width_left_m||row.rightWidthM!==proposed.row_width_right_m)throw Error('ยังตรวจยืนยันรายการไม่ได้');
-   latestReadback=reopened;savedSinceOpen=true;key=newId;preview=null;cancel.textContent='ปิด';
+   if(gisReview)gisStatus.textContent='บันทึกและอ่านแนวจากไฟล์กลับมาแล้ว';
+   latestReadback=reopened;savedSinceOpen=true;key=newId;preview=null;gisReview=false;cancel.textContent='ปิด';
    baseline={results:Object.fromEntries(['left','right'].map(side=>[side,record.draft.measure(endpoints,side)]))};
    applyProof(reopened);compare();status.textContent='บันทึกบัญชีเขตทางแล้วและเปิดอ่านกลับได้ แนวทะเบียนเดิมไม่ถูกแก้ · ดูบน Longdo หน้าทะเบียนได้';
    void onSaved?.()?.catch?.(()=>{});

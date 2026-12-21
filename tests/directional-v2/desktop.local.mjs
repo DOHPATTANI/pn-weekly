@@ -119,23 +119,15 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
    const attr={control:'section',registry:'route',pavement:'pavement'}[owner];
    const edit=p.locator('[data-hw-edit-'+attr+'="'+id+'"]');
    const button=edit.locator('..').locator('[data-hw-direction-owner="'+owner+'"]');
-   if(owner!=='registry'){
-    const nextId=owner==='control'?'data-hw-section-view':'data-hw-detail-pavement';
-    const mapId=owner==='control'?'data-hw-show-section-map':'data-hw-map-pavement';
-    assert.equal(await button.evaluate((node,[attr,mapAttr])=>{
-     const next=node.nextElementSibling;
-     return next?.hasAttribute(mapAttr)
-      ?next.getAttribute('aria-label')==='ดูแผนที่'&&!next.textContent.trim()&&next.nextElementSibling?.hasAttribute(attr)
-      :next?.hasAttribute(attr);
-    },[nextId,mapId]),true);
-   }else{
-    assert.equal(await button.textContent(),'แนวเส้น');
-    assert.equal(await button.evaluate(node=>{
-     const history=node.nextElementSibling,look=history?.nextElementSibling,edit=look?.nextElementSibling;
-     return history?.hasAttribute('data-hw-audit-entity')&&look?.hasAttribute('data-row-details')&&
-      edit?.hasAttribute('data-hw-edit-route')&&edit.nextElementSibling?.hasAttribute('data-hw-toggle-active');
-    }),true);
-   }
+   assert.equal(await button.textContent(),'แนวเส้น');
+   assert.equal(await button.evaluate((node,kind)=>{
+    const actions=[...node.parentElement.children];
+    const i=actions.indexOf(node);
+    const map=actions.findIndex(el=>el.hasAttribute(kind==='control'?'data-hw-show-section-map':'data-hw-map-pavement'));
+    const history=actions.findIndex(el=>el.hasAttribute('data-hw-audit-entity'));
+    const edit=actions.findIndex(el=>el.hasAttribute('data-hw-edit-'+({control:'section',registry:'route',pavement:'pavement'})[kind]));
+    return i>=0&&history>=0&&i<edit&&history<edit&&(map<0||i<map);
+   },owner),true);
    await button.waitFor({state:'attached'});
    const toggle=p.locator('.hw-table-management-toolbar [data-highway-table-manage]');
    if(await toggle.isVisible()&&await toggle.getAttribute('aria-pressed')==='false')await toggle.click();
@@ -145,6 +137,14 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
    try{await p.locator(`[data-direction-map][data-state="${expectedState}"]`).waitFor();}catch(e){console.error({owner,id,expectedState,reads,errors,status:await p.locator('dialog[open] [role=status]').textContent()});throw e;}
   };
 
+  await p.addInitScript(()=>{
+   window.__qaDirectionalDashCount=0;
+   const original=CanvasRenderingContext2D.prototype.setLineDash;
+   CanvasRenderingContext2D.prototype.setLineDash=function(values){
+    if(values.length===2&&values[0]===6&&values[1]===5)window.__qaDirectionalDashCount++;
+    return original.call(this,values);
+   };
+  });
   await p.goto(origin+'/pn-weekly/dashboard');
   await p.locator('[data-view=highways]:visible').first().click();
 
@@ -365,6 +365,49 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
   await open('pavement','pavement','p1','ready');
   assert.equal(await p.locator('[data-direction-start]').textContent(),'แก้ไขแนวเดิม');
   assert.match(await p.locator('[data-direction-coordinate-a]').inputValue(),new RegExp((lat+0.000001).toFixed(8)));
+  const gisInput=p.locator('[data-direction-gis-input]');
+  const waitGis=text=>p.waitForFunction(value=>document.querySelector('dialog[open] [data-direction-gis-status]')?.textContent.includes(value),text,{timeout:5000});
+  const downloadGis=async format=>{
+   await p.locator('[data-direction-gis-format]').selectOption(format);
+   const [download]=await Promise.all([p.waitForEvent('download'),p.locator('[data-direction-gis-export]').click()]);
+   assert.match(download.suggestedFilename(),/\d{4}-\d{2}-\d{2}_\d{6}\./);
+   return {name:download.suggestedFilename(),mimeType:'application/octet-stream',buffer:await readFile(await download.path())};
+  };
+  for(const format of ['geojson','kml','kmz','shapefile']){
+   await gisInput.setInputFiles(await downloadGis(format));
+   await waitGis('ตรงกับแนวเดิม');
+   assert.equal(await p.locator('[data-direction-confirm]').isDisabled(),true);
+  }
+  const fileData=JSON.parse((await downloadGis('geojson')).buffer);
+  assert.deepEqual(fileData.features[0].geometry,newPav.geometry);
+  assert.equal(fileData.features[0].properties.survey_year,2569);
+  assert.equal(fileData.features[0].properties.lane,'L1');
+  const importJson=body=>gisInput.setInputFiles({name:'edited.geojson',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(body))});
+  const wrongSide=structuredClone(fileData);wrongSide.features[0].properties.side='right';
+  await importJson(wrongSide);
+  await waitGis('ตรงกับรายการที่เลือก');
+  assert.equal(savedPav.length,1);
+  const edited=structuredClone(fileData);edited.features[0].geometry.coordinates[0][1]=+(lat+0.000002).toFixed(8);
+  await importJson(edited);
+  await waitGis('เส้นประสีเข้ม');
+  await p.waitForFunction(()=>window.__qaDirectionalDashCount>0);
+  await p.locator('[data-direction-close]').click();
+  assert.equal(savedPav.length,1);
+  await open('pavement','pavement','p1','ready');
+  await importJson(edited);
+  await waitGis('เส้นประสีเข้ม');
+  assert.equal(await p.locator('[data-direction-confirm]').isDisabled(),true);
+  await p.locator('[data-direction-preview]:enabled').click();
+  assert.equal(savedPav.length,1);
+  await p.locator('[data-direction-confirm]:enabled').click();
+  await p.getByText('บันทึกและตรวจแนวจากฐานแล้ว').waitFor();
+  assert.equal(savedPav.length,2);
+  const gisUpdated=await readPav('p1','left');
+  assert.equal(gisUpdated.revision,newPav.revision+1);
+  assert.deepEqual(gisUpdated.geometry,edited.features[0].geometry);
+  assert.deepEqual(await readPav('p1','right'),pavRight);
+  assert.deepEqual(await readPav('p2','left'),adjacent);
+  assert.deepEqual(await rline('control','s1','s1','left'),afterStale);
   await p.locator('[data-direction-close]').click();
   await db.exec("update public.doh_highway_pavement_segments set km_end_m=19,updated_at=clock_timestamp() where id='p1'");
   const afterLedgerChange=await readPav('p1','left');
@@ -373,6 +416,30 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
   assert.notDeepEqual(afterLedgerChange.scope,newPav.scope);
   assert.notDeepEqual(afterLedgerChange.geometry,newPav.geometry,'Never reuse prior geometry from another mileage span');
   await assert.rejects(savePav({...savedPav[0],scope:newPav.scope,expected_revision:2}),/แนวอ้างอิงเปลี่ยน/);
+  await open('routes','registry','r1','ready');
+  const routeFile=JSON.parse((await downloadGis('geojson')).buffer);
+  assert.equal(routeFile.features[0].properties.dataset,'routes');
+  assert.equal(routeFile.features[0].properties.section_code,'0100');
+  const bulk=structuredClone(routeFile);bulk.features.push(structuredClone(bulk.features[0]));
+  await importJson(bulk);
+  await waitGis('ไฟล์ต้องมีแนวเดียว');
+  assert.equal(await p.locator('[data-direction-confirm]').isDisabled(),true);
+  await p.locator('[data-direction-close]').click();
+  await open('sections','control','s1','ready');
+  const controlFile=JSON.parse((await downloadGis('geojson')).buffer);
+  assert.equal(controlFile.features[0].properties.dataset,'sections');
+  controlFile.features[0].geometry.coordinates[0][1]=6.701001;
+  await importJson(controlFile);
+  await waitGis('เส้นประสีเข้ม');
+  const savesBeforeControl=saved.length;
+  await p.locator('[data-direction-preview]:enabled').click();
+  assert.equal(saved.length,savesBeforeControl);
+  await p.locator('[data-direction-confirm]:enabled').click();
+  await p.getByText('บันทึกและตรวจแนวจากฐานแล้ว').waitFor();
+  assert.equal(saved.length,savesBeforeControl+1);
+  assert.deepEqual((await rline('control','s1','s1','left')).geometry,controlFile.features[0].geometry);
+  assert.deepEqual(await rline('control','s1','s1','right'),beforeRight);
+  assert.deepEqual(await rline('control','s2','s2','left'),beforeOther);
   assert.ok(reads.filter(r=>r.owner_type==='control'&&r.section_id==='s1').length>=3);
   assert.ok(vendor.includes('osm')&&vendor.includes('longdo-sdk-stub'));
   assert.deepEqual(unexpected,[]);

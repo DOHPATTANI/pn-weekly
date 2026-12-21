@@ -110,6 +110,7 @@
   "row-leaflet.css": ["vendor/row-leaflet/leaflet.css"],
   "row-map-editor-v2.js": ["src/row-map-editor-v2.js"],
   "row-map-readback-v2.js": ["src/row-map-readback-v2.js"],
+  "highway-gis-codec.js": ["src/highway-gis-codec.js", "src/highway-gis-export.js"],
   "highway-controller.js": [
     "src/highway-controller.js"
   ],
