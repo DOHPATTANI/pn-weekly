@@ -359,7 +359,7 @@ input[data-pn-calendar-anchor] { display: none !important; }
  color: var(--text-secondary);
 }
 
-#modal :is(#pn-manual-form, #hw-route-form, #hw-section-form) .pn-manual-card {
+#modal :is(#pn-manual-form, #pn-csv-form[data-row-entry], #hw-route-form, #hw-section-form) .pn-manual-card {
  min-inline-size: 0;
  margin: 0 0 var(--space-3);
  padding: var(--space-3);
@@ -367,25 +367,26 @@ input[data-pn-calendar-anchor] { display: none !important; }
  border-radius: var(--radius-md);
  background: var(--pn-ui-surface, var(--bg-surface));
 }
-#modal :is(#pn-manual-form, #hw-route-form, #hw-section-form) .pn-manual-card legend {
+#modal :is(#pn-manual-form, #pn-csv-form[data-row-entry], #hw-route-form, #hw-section-form) .pn-manual-card legend {
  padding-inline: var(--space-2);
  color: var(--text-primary);
  font-weight: 700;
 }
-#modal :is(#pn-manual-form, #hw-route-form, #hw-section-form) .pn-manual-card .field {
+#modal :is(#pn-manual-form, #pn-csv-form[data-row-entry], #hw-route-form, #hw-section-form) .pn-manual-card .field {
  min-inline-size: 0;
  margin: 0;
 }
-#modal #pn-manual-form .pn-manual-widths {
+#modal :is(#pn-manual-form, #pn-csv-form[data-row-entry]) .pn-manual-widths {
  grid-template-columns: repeat(3, minmax(0, 1fr));
+ align-items: end;
  gap: var(--space-2);
 }
-#modal #pn-manual-form > .actions {
+#modal :is(#pn-manual-form, #pn-csv-form[data-row-entry]) > .actions {
  justify-content: flex-end;
  margin-block-start: var(--space-3);
 }
-#modal #pn-manual-form [hidden] { display: none; }
-#modal #pn-manual-form .pn-manual-stations { margin-block-start: var(--space-3); }
+#modal :is(#pn-manual-form, #pn-csv-form[data-row-entry]) [hidden] { display: none; }
+#modal :is(#pn-manual-form, #pn-csv-form[data-row-entry]) .pn-manual-stations { margin-block-start: var(--space-3); }
 
 #modal :is(#contract-form, #pn-roadnet-pavement-form, #pn-manual-form) .ledger-edit-actions {
  display: flex;

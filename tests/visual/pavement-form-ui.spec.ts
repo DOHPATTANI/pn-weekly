@@ -159,7 +159,8 @@ test('right-of-way edit groups fields, preserves kilometre values and previews w
  await expect(total).toHaveValue('45');
  await form.locator('[data-manual-prepare]').click();
  await expect(form.locator('[data-manual-review]')).toContainText('69+812');
- await expect(form.locator('[data-manual-review]')).toContainText('45');
+ await expect(form.locator('[data-manual-review]')).toContainText('25');
+ await expect(form.locator('[data-manual-review]')).not.toContainText('row_width_m');
  await expect(form.locator('[data-hw-action=confirm-csv-review]')).toBeVisible();
  await expect(form.getByRole('button',{name:'บันทึก',exact:true})).toBeVisible();
  await form.getByRole('button',{name:'ลบ',exact:true}).click();

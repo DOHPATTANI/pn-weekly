@@ -127,8 +127,8 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
    const row=Object.fromEntries(headers.map((key,index)=>[key,values[index]]));
    expect(row).toMatchObject({lanes_total:'',lanes_left:'1',lanes_right:'',note:'CSV-ALLOWED',l1_surface_type:'AC',l1_shoulder_type:'Conc',r1_surface_type:'',r1_shoulder_type:''});
   } else {
-   expect(headers).toEqual(['route_code','section_code','km_start','km_end','length_m','side','row_width_left_m','row_width_right_m','legal_reference','row_width_m']);
-   expect(values).toEqual(['0042','0201','10+000','12+000','2000','both','17.5','22.5','DOH-QA','40']);
+   expect(headers).toEqual(['route_code','section_code','km_start','km_end','distance_km','row_width_m','row_width_left_m','row_width_right_m']);
+   expect(values).toEqual(['0042','0201','10+000','12+000','2.000','40','17.5','22.5']);
   }
   expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);
  }

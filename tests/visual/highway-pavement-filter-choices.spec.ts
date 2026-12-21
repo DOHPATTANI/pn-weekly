@@ -97,7 +97,7 @@ test('pavement Browse choices retain independent filters, current native values 
  await page.locator('[data-hw-tab=row]').click();
  await expect(trigger('section')).toHaveCount(0);
  await expect(page.locator('#hw-row-section-choice-trigger')).toHaveCount(1);
- await expect(page.locator('#hw-row-side')).toHaveCount(1);
+ await expect(page.locator('#hw-row-side')).toHaveCount(0);
  await open();await show();
  await expect(native('year')).toHaveValue('2568');await expect(native('surface')).toHaveValue('ไม่ระบุ');
  await expectRows('qa-missing');

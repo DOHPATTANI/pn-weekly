@@ -804,7 +804,7 @@ export function selectRowViewModel({
    const minRowWidthM = widthCandidates.length ? Math.min(...widthCandidates) : rowWidthM;
    const totalRowWidthM = (rowWidthLeftM !== null && rowWidthRightM !== null)
     ? +(rowWidthLeftM + rowWidthRightM).toFixed(2)
-    : (rowWidthM ?? maxRowWidthM);
+    : rowWidthM;
    const legalReference = rules.normalizeHighwayCodeInput(seg.legalReference ?? seg.legal_reference);
    const colorTokenVar = side === 'left' ? '--hw-row-left-fg' : side === 'right' ? '--hw-row-right-fg' : '--hw-row-both-fg';
    return {
@@ -832,7 +832,6 @@ export function selectRowViewModel({
 
  const f = filters && typeof filters === 'object' ? filters : {};
  const fSectionId = rules.normalizeHighwayCodeInput(f.sectionId);
- const fSide = rules.normalizeHighwayCodeInput(f.side).toLowerCase();
  const wMinRaw = String(f.widthMin ?? '').trim();
  const wMaxRaw = String(f.widthMax ?? '').trim();
  const wMin = wMinRaw !== '' && Number.isFinite(Number(wMinRaw)) ? Number(wMinRaw) : null;
@@ -844,7 +843,6 @@ export function selectRowViewModel({
  const filteredSegments = normalizedSegments
   .filter(s => {
    if (fSectionId && f.sectionId !== 'all' && s.sectionId !== fSectionId) return false;
-   if (fSide && fSide !== 'all' && s.side !== fSide) return false;
    if (wMin !== null) {
     if (s.maxRowWidthM === null || s.maxRowWidthM < wMin) return false;
    }
@@ -855,7 +853,7 @@ export function selectRowViewModel({
     if (codeToken && (rules.highwayCodeMatches(s.routeCode, codeToken) || rules.highwayCodeMatches(s.sectionCode, codeToken))) {
      return true;
     }
-    const hay = [s.routeCode, s.sectionCode, s.sectionName, s.sideLabel, s.legalReference]
+    const hay = [s.routeCode, s.sectionCode, s.sectionName]
      .join(' ')
      .toLocaleLowerCase('th');
     if (!hay.includes(queryLower)) return false;

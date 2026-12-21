@@ -377,7 +377,7 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  expect(errors).toEqual([]);expect(unapproved).toEqual([]);
 });
 
-test('account maps reuse registry centreline without per-row geography and keep the matching table colors',async({page},info)=>{
+test('account maps reuse registry centreline without per-row geography and keep the configured ROW map colors',async({page},info)=>{
  const width={'desktop-reference':1440,'tablet-768':768,'mobile-390':375}[info.project.name];
  await page.setViewportSize({width,height:900});
  const focus={...section,km_end_m:10220};
@@ -441,7 +441,8 @@ test('account maps reuse registry centreline without per-row geography and keep 
  if(width<=900)await switchTable.click();
  await expect(left).toBeVisible();
  await expect(left.getByText(/แนวทะเบียน · ช่วง กม. โดยประมาณ/)).toHaveCount(0);
- const rgb=await left.locator('.hw-row-side-pill').evaluate(el=>getComputedStyle(el).color);
+ await expect(left.locator('.hw-row-side-pill')).toHaveCount(0);
+ const rgb=await left.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--hw-row-left-fg)';el.append(probe);const color=getComputedStyle(probe).color;probe.remove();return color;});
  if(width>900){await page.locator('[data-hw-map-collapse]').click();await expect(page.locator('#hw-row-map-pane')).toBeHidden();}
  await page.locator('[data-highway-table-manage]').click();
  await left.getByRole('button',{name:'ดูบนแผนที่',exact:true}).click();

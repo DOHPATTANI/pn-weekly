@@ -28,7 +28,7 @@ for(const kind of ['pavement','row']){
    assert.equal(out.filteredSegments[0].lanesLeft,1);
    assert.equal(out.filteredSegments[0].lanesRight,0);
   }else{
-   assert.equal(select(kind,[cur,next],[account],{side:'right'}).mapFeatures.length,0);
+   assert.equal(select(kind,[cur,next],[account],{side:'right'}).mapFeatures.length,1);
   }
   assert.equal(account.geometry,undefined);
  });
