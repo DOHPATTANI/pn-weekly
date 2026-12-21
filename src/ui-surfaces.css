@@ -371,6 +371,18 @@ html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-tab
  #app .hw-transfer-menu > .file-menu-items > .btn { min-height: 44px; }
 }
 
+#app .hw-transfer-menu .hw-depot-export { white-space: nowrap; }
+
+/* Let the longer filtered-export menu take a full row on narrow screens. */
+@media (max-width: 640px) {
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(> .hw-transfer-menu--wide-phone[open]) {
+  flex-wrap: wrap;
+  overflow: visible;
+ }
+ #app .hw-transfer-menu--wide-phone[open] { flex: 1 0 100%; order: 1; }
+ #app .hw-transfer-menu--wide-phone[open] > .file-menu-items { inline-size: 100%; }
+}
+
 /* Opt-in anchored transfer panel: keep adjacent actions in place and uncovered. */
 #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(> .hw-transfer-menu--anchored) {
  align-items: flex-start;
