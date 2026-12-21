@@ -2162,7 +2162,95 @@ function exportHighwaySegments(target){
   (0, host.toast)(`ส่งออก ${baseName}.geojson แล้ว (${rows.length} ฟีเจอร์)`);
  }
 }
+let directionDismiss=null, directionScope=null, directionOpening=false, directionOpenToken=0;
+const directionPlacements=new Map();
+const toIntOrNull=v=>{if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isSafeInteger(n)?n:null;};
+function bindDirectionalLineActions(){
+ const connection=rowConnection(),tab=highwayState.tab,stamp=highwayLoadToken;
+ const ready=host.view==='highways'&&host.cloudMode&&host.online&&connection&&highwayState.loaded&&!highwayState.isSyntheticFallback&&
+   ['routes','sections','pavement'].includes(tab)&&window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches;
+ if(!ready||directionScope?.connection!==connection||directionScope?.stamp!==stamp){
+   directionOpenToken++;directionOpening=false;directionDismiss?.();directionPlacements.clear();directionScope=ready?{connection,stamp}:null;
+ }
+ if(!ready)return;
+ const [ownerType,attr]={
+  routes:['registry','data-hw-edit-route'],sections:['control','data-hw-edit-section'],pavement:['pavement','data-hw-edit-pavement']
+ }[tab];
+ const hwVm=hwViewModel();
+ const sections=hwVm.sections??highwayState.registryData?.sections??[];
+ const routeCodeById=new Map((hwVm.routes??highwayState.registryData?.routes??[]).map(r=>[String(r.id??''),r.routeCode??r.route_code??'']));
+ const pavList=ownerType==='pavement'?(hwPavementViewModel().filteredSegments??[]):[];
+ for(const item of document.querySelectorAll('['+attr+']')){
+  if(item.nextElementSibling?.hasAttribute('data-hw-direction-owner'))continue;
+  const ownerId=item.getAttribute(attr);
+  const pav=ownerType==='pavement'?pavList.find(seg=>String(seg.id)===ownerId):null;
+  const linked=sections.flatMap(sec=>{
+    const sectionId=String(sec.id??''),routeId=String(sec.routeId??sec.route_id??'');
+    const active=sec.isActive??sec.is_active;
+    const mine=ownerType==='registry'?routeId===ownerId:ownerType==='control'?sectionId===ownerId:sectionId===String(pav?.sectionId??pav?.section_id??'');
+    if(active===false||!mine||!routeId||!sectionId)return [];
+    const routeCode=sec.routeCode??sec.route_code??routeCodeById.get(routeId)??'';
+    const sectionCode=sec.sectionCode??sec.section_code??'';
+    const sectionName=sec.sectionName??sec.section_name??'';
+    return [{sectionId,routeId,routeCode,sectionCode,sectionName,label:(sectionCode+' '+sectionName).trim(),
+      kmStartM:toIntOrNull(sec.kmStartM??sec.km_start_m),kmEndM:toIntOrNull(sec.kmEndM??sec.km_end_m)}];
+  });
+  if(!linked.length)continue;
+  const pavementSegment=ownerType==='pavement'&&pav?{
+   id:String(pav.id??ownerId??''),
+   kmStartM:toIntOrNull(pav.kmStartM??pav.km_start_m),
+   kmEndM:toIntOrNull(pav.kmEndM??pav.km_end_m),
+   lane:String(pav.lane??'')
+  }:null;
+  const button=document.createElement('button');button.type='button';button.className='btn hw-btn-sm';
+  button.dataset.hwDirectionOwner=ownerType;button.textContent=ownerType==='pavement'?'ดูแนวเต็มตอน':'แนวเส้นซ้าย–ขวา';
+  button.onclick=async event=>{
+   event.stopPropagation();
+   if(directionDismiss||directionOpening)return;
+   directionOpening=true;
+   const openToken=++directionOpenToken;
+   try{
+    const {showDirectionalLineDialog}=await import('./highway-direction-dialog.js');
+    if(openToken!==directionOpenToken||directionDismiss||!button.isConnected)return;
+    let redraw=false;
+    const assertCurrent=()=>{
+     if(host.view!=='highways'||!host.online||highwayState.tab!==tab||rowConnection()!==connection||highwayLoadToken!==stamp)
+      throw Error('ตอนหรือแหล่งข้อมูลเปลี่ยน กรุณาเปิดใหม่');
+    };
+    assertCurrent();
+    directionDismiss=showDirectionalLineDialog({owner:{ownerType,ownerId},pavementSegment,sections:linked,assertCurrent,
+     read:req=>host.cloud.readDirectionLineCloud(req),save:payload=>host.cloud.saveDirectionLineCloud(payload),
+     mountReadOnly(stage,receipt){
+      const config=hwPavementViewModel().config;
+      const handle=host.mountHighwayMap(stage,{apiKey:config.features?.longdoMap===false?'':config.longdoApiKey,
+       center:config.mapCenter,zoom:config.mapZoom,layerMode:'sections',registryMapView:'sections',
+       features:[{id:receipt.scope.sectionId,geometry:receipt.geometry,referenceGeom:receipt.geometry,
+        sectionName:'แนวอ้างอิงเต็มตอน · '+(receipt.scope.side==='left'?'ซ้าย':'ขวา')}],selectedSectionId:receipt.scope.sectionId});
+      return {destroy(){host.destroyHighwayMap(handle);stage.replaceChildren();}};
+     },
+     onReadback(receipt){directionPlacements.set(receipt.scope.sectionId+':'+receipt.scope.side,receipt);redraw=true;},
+     onClose(){directionDismiss=null;if(redraw&&host.view==='highways'&&highwayState.tab===tab)host.render();else if(button.isConnected)button.focus();}
+    });
+   }catch(error){
+    if(openToken===directionOpenToken)(0, host.toast)(error?.message||'ไม่สามารถเปิดหน้าต่างจัดการแนวเส้นได้',true);
+   }finally{
+    if(openToken===directionOpenToken)directionOpening=false;
+   }
+  };
+  item.after(button);
+ }
+}
+function confirmedDirectionalMapFeatures(features,layerMode){
+ if(layerMode!=='sections'||!['routes','sections'].includes(highwayState.tab)||!directionPlacements.size)return features;
+ return features.flatMap(feature=>{
+  const selected=['left','right'].map(side=>directionPlacements.get(String(feature.id)+':'+side)).filter(Boolean);
+  // Keep the original reference separate; never fabricate the excluded side.
+  return [feature,...selected.map(row=>({...feature,geometry:row.geometry,referenceGeom:row.geometry,
+   sectionName:(feature.sectionName??'')+' · แนวที่บันทึก '+(row.scope.side==='left'?'ซ้าย':'ขวา')}))];
+ });
+}
 function bindHighways(){
+ bindDirectionalLineActions();
  if(host.view==='highways'&&!host.PN_PAGES.highways){
   const retry=(0, host.$)('[data-retry-highway-page]');
   if(retry)retry.onclick=()=>location.reload();
@@ -2745,7 +2833,7 @@ function bindHighways(){
    center:mapCfg.mapCenter,
    zoom:mapCfg.mapZoom,
    layerMode,
-   features,
+   features:confirmedDirectionalMapFeatures(features,layerMode),
    selectedSectionId:selectedId,
    referencePanel:layerMode==='sections'&&host.cloudMode&&host.online&&highwayState.loaded&&!highwayState.isSyntheticFallback?(0, host.$)('#hw-reference-preview'):null,
    editorPanel:layerMode==='sections'&&host.cloudMode&&host.online&&highwayState.loaded&&!highwayState.isSyntheticFallback?(0, host.$)('#hw-reference-editor'):null,

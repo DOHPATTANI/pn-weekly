@@ -66,15 +66,18 @@ test('section distance table fits the narrow pane',async({page},info)=>{
    const numeric=td.querySelector('strong')??td;
    const range=document.createRange();range.selectNodeContents(numeric);
    const glyphs=range.getBoundingClientRect();
-   const tops=[...range.getClientRects()].filter(r=>r.width>0).map(r=>r.top);
+   // Font fallback can split one line into fragments with different ascenders.
+   const fragments=[...range.getClientRects()].filter(r=>r.width>0);
+   const sameLine=fragments.length>0&&Math.max(...fragments.map(r=>r.top))<Math.min(...fragments.map(r=>r.bottom))
+    &&fragments.every((r,i)=>i===0||r.left>=fragments[i-1].left);
    return { viewport:innerWidth, overflow:document.documentElement.scrollWidth-innerWidth,
      visible:glyphs.left>=Math.max(cell.left,pane.left)-2&&glyphs.right<=Math.min(cell.right,pane.right)+2,
-     lineSpread:tops.length?Math.max(...tops)-Math.min(...tops):Infinity };
+     sameLine };
   });
   expect(layout.viewport).toBe(390);
   expect(layout.overflow).toBeLessThanOrEqual(1);
   expect(layout.visible).toBe(true);
-  expect(layout.lineSpread).toBeLessThan(3);
+  expect(layout.sameLine).toBe(true);
  }
  expect(unexpected).toEqual([]);
 });
