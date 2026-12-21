@@ -298,7 +298,7 @@ export const createHighwayPage = getBindings => ctx => {
   ? selectHighwayWorkspaceViewModel({
      state,
      registryData: hs.registryData,
-     filters: hs.filters,
+     filters: hs.tab === 'sections' ? { ...hs.filters, depotId: hs.sectionDepotId } : hs.filters,
      selectedSectionId: hs.selectedSectionId,
      selectedRouteId: hs.selectedRouteId,
      config: state?.settings?.highwayConfig,
@@ -354,6 +354,18 @@ export const createHighwayPage = getBindings => ctx => {
      mapFeatures: []
     };
 
+ const depotRegistry = hs.registryData?.depot_assignment_v1 === true ? hs.registryData : null;
+ const depotOptions = (Array.isArray(depotRegistry?.depots) ? depotRegistry.depots : [])
+  .filter(depot => depot?.id && depot.name)
+  .sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
+ const depotFilter = (id, value) => !depotRegistry ? '' : `
+  <label class="field">หมวดทางหลวง
+   <select id="${id}">
+    <option value="">ทุกหมวดทางหลวง</option>
+    ${depotOptions.map(depot => `<option value="${hwEsc(depot.id)}" ${String(value ?? '') === String(depot.id) ? 'selected' : ''}>${hwEsc(depot.name)}</option>`).join('')}
+    <option value="unassigned" ${value === 'unassigned' ? 'selected' : ''}>ยังไม่ระบุหมวด</option>
+   </select>
+  </label>`;
  const cfg = vm.config || {};
  const pageSize = Math.max(5, Number(cfg.pageSize) || 25);
 
@@ -483,7 +495,7 @@ export const createHighwayPage = getBindings => ctx => {
 
  const transferMenu=(label,content,{anchored=false}={})=>`<details class="file-menu hw-transfer-menu${anchored?" hw-transfer-menu--anchored":""}"><summary class="btn">${label}</summary><div class="file-menu-items">${content}</div></details>`;
  const registryTransfer=()=>transferMenu('นำเข้า','<button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>')
-  +transferMenu('ส่งออก',`<button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>ส่งออก CSV</button>`);
+  +transferMenu('ส่งออก',`<button type="button" class="btn" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>${hs.tab==='sections' && hs.sectionDepotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>`);
 
  const renderSearchTab = () => {
   const mobilePane = hs.mobilePane === 'map' ? 'map' : 'table';
@@ -785,7 +797,6 @@ export const createHighwayPage = getBindings => ctx => {
    +(value.km!==null&&!value.complete?'<div class="sub">ข้อมูลไม่ครบช่วง</div>':'')+'</div>';
  };
  const renderSectionsTab = () => {
-  const depotRegistry = hs.registryData?.depot_assignment_v1 === true ? hs.registryData : null;
   const depotNames = new Map((Array.isArray(depotRegistry?.depots) ? depotRegistry.depots : []).map(depot => [depot.id, depot.name]));
   const sectionDepots = new Map((depotRegistry?.sections || []).map(section => [String(section.id), section.depot_id]));
   const routeOpts = vm.routeOptions || routes.map(r => ({ value: r.id, label: `ทล. ${r.routeCode} · ${r.officialName}` }));
@@ -805,6 +816,7 @@ export const createHighwayPage = getBindings => ctx => {
        }).join('')}
       </select>
      </label>
+     ${depotFilter('hw-sections-depot', hs.sectionDepotId)}
      <label class="field">สถานะ
       <select id="hw-sections-status">
        <option value="active" ${(f.statusFilter || 'active') === 'active' ? 'selected' : ''}>ใช้งานเท่านั้น</option>
@@ -892,6 +904,7 @@ export const createHighwayPage = getBindings => ctx => {
        ${(pavVm.sectionOptions || []).map(o => `<option value="${hwEsc(o.id)}" ${String(pf.sectionId || '') === String(o.id) ? 'selected' : ''}>${hwEsc(o.label)}</option>`).join('')}
       </select>
      </label>
+     ${depotFilter('hw-pav-depot', pf.depotId)}
      <label class="field">ปีสำรวจ (พ.ศ.)
       <select id="hw-pav-year">
        <option value="">ทุกปีสำรวจ</option>
@@ -929,7 +942,7 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลบัญชีผิวทาง">
       ${transferMenu('นำเข้า', `<button type="button" class="btn" data-hw-import-csv>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="pavement_xml">นำเข้า XML/GML</button>`)}
-      ${transferMenu('ส่งออก', `<button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>ส่งออก CSV (เพื่อดูข้อมูล)</button><button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`)}
+      ${transferMenu('ส่งออก', `<button type="button" class="btn" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>${pf.depotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV (เพื่อดูข้อมูล)'}</button><button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`)}
       ${PN_PAVEMENT_FORM_ENABLED&&!isSynthetic?'<button type="button" class="btn primary" data-hw-add-pavement-entry>เพิ่มบัญชีผิวทาง</button>':''}
      </div>
     </div>
@@ -1024,6 +1037,7 @@ export const createHighwayPage = getBindings => ctx => {
        ${(rowVm.sectionOptions || []).map(o => `<option value="${hwEsc(o.id)}" ${String(rf.sectionId || '') === String(o.id) ? 'selected' : ''}>${hwEsc(o.label)}</option>`).join('')}
       </select>
      </label>
+     ${depotFilter('hw-row-depot', rf.depotId)}
      <label class="field">ความกว้างขั้นต่ำ (ม.)
       <input type="number" id="hw-row-width-min" min="0" step="0.5" placeholder="เช่น 20" value="${hwEsc(rf.widthMin || '')}">
      </label>
@@ -1054,7 +1068,7 @@ export const createHighwayPage = getBindings => ctx => {
       <p class="sub">${rowSegs.length} ช่วง (สีเส้นตามฝั่งทาง คลิกแถวเพื่อดูแนวทะเบียน)</p>
      </div>
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลเขตทาง">
-      ${transferMenu('นำเข้า/ส่งออก', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button><button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>ส่งออก CSV</button><button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`, {anchored:true})}
+      ${transferMenu('นำเข้า/ส่งออก', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button><button type="button" class="btn" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>${rf.depotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button><button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`, {anchored:true})}
       ${!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มบัญชีเขตทาง</button>':''}
      </div>
     </div>

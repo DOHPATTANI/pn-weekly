@@ -59,6 +59,20 @@ const _resolveHwRules = () => {
  };
 };
 
+// Depot membership always comes from the registered control-section ID.
+function _hwSelDepotMatches(registry, depotId) {
+ if (!depotId || registry?.depot_assignment_v1 !== true) return () => true;
+ const ids = new Set((registry.depots ?? []).filter(Boolean).map(depot => String(depot.id)));
+ const sections = new Map((registry.sections ?? []).filter(Boolean).map(section => [
+  String(section.id), String(section.depot_id ?? '')
+ ]));
+ return id => {
+  if (!sections.has(String(id))) return false;
+  const assigned = sections.get(String(id));
+  return depotId === 'unassigned' ? !ids.has(assigned) : ids.has(assigned) && assigned === depotId;
+ };
+}
+
 /** Build read-only Highway Registry workspace view model from live or synthetic data.
  * Never mutates input state, registryData, filters, or config.
  * @param {object} [params]
@@ -215,6 +229,7 @@ export function selectHighwayWorkspaceViewModel({
  const kmFromM = rules.parseKmMetresStrict(filterObj.kmFrom);
  const kmToM = rules.parseKmMetresStrict(filterObj.kmTo);
 
+ const matchesDepot = _hwSelDepotMatches(registryData, filterObj.depotId);
  const sectionMatchesStatus = item =>
   statusFilter === 'all' ? true : statusFilter === 'active' ? item.isActive : !item.isActive;
 
@@ -245,7 +260,7 @@ export function selectHighwayWorkspaceViewModel({
 
  const filteredSections = normalizedSections
   .filter(s =>
-   sectionMatchesStatus(s) &&
+   sectionMatchesStatus(s) && matchesDepot(s.id) &&
    (!routeIdFilter || s.routeId === routeIdFilter) &&
    sectionMatchesKm(s) &&
    sectionMatchesQuery(s)
@@ -257,7 +272,7 @@ export function selectHighwayWorkspaceViewModel({
   );
 
  const filteredSectionRouteIds = new Set(filteredSections.map(s => s.routeId));
- const hasSectionOnlyFilter = Boolean(kmFromM !== null || kmToM !== null);
+ const hasSectionOnlyFilter = Boolean(kmFromM !== null || kmToM !== null || (filterObj.depotId && registryData?.depot_assignment_v1 === true));
 
  const routeMatchesQuery = r => {
   if (!rawQuery) return true;
@@ -703,6 +718,7 @@ export function selectPavementViewModel({
   .sort((a, b) => a.localeCompare(b, 'th'));
 
  const f = filters && typeof filters === 'object' ? filters : {};
+ const matchesDepot = _hwSelDepotMatches(registryData, f.depotId);
  const fSectionId = rules.normalizeHighwayCodeInput(f.sectionId);
  const fYear = f.surveyYear !== undefined && f.surveyYear !== null && String(f.surveyYear).trim() !== '' ? Number(f.surveyYear) : null;
  const fSurface = rules.normalizeHighwayCodeInput(f.surfaceType);
@@ -712,6 +728,7 @@ export function selectPavementViewModel({
 
  const filteredSegments = normalizedSegments
   .filter(s => {
+   if (!matchesDepot(s.sectionId)) return false;
    if (fSectionId && f.sectionId !== 'all' && s.sectionId !== fSectionId) return false;
    if (fYear !== null && Number.isFinite(fYear) && s.surveyYear !== fYear) return false;
    if (fSurface && fSurface !== 'all' && s.surfaceType.toLowerCase() !== fSurface.toLowerCase()) return false;
@@ -833,6 +850,7 @@ export function selectRowViewModel({
   .filter(s => s.isActive);
 
  const f = filters && typeof filters === 'object' ? filters : {};
+ const matchesDepot = _hwSelDepotMatches(registryData, f.depotId);
  const fSectionId = rules.normalizeHighwayCodeInput(f.sectionId);
  const wMinRaw = String(f.widthMin ?? '').trim();
  const wMaxRaw = String(f.widthMax ?? '').trim();
@@ -844,6 +862,7 @@ export function selectRowViewModel({
 
  const filteredSegments = normalizedSegments
   .filter(s => {
+   if (!matchesDepot(s.sectionId)) return false;
    if (fSectionId && f.sectionId !== 'all' && s.sectionId !== fSectionId) return false;
    if (wMin !== null) {
     if (s.maxRowWidthM === null || s.maxRowWidthM < wMin) return false;
