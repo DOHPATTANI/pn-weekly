@@ -138,10 +138,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       stdio: 'inherit', env: { ...process.env, PN_FOCUS_ENGINE: 'chromium' },
     });
     if (keys.length === 1 && (keys[0] === sectionText || keys[0] === sectionLayout)) {
-      execute([sectionDistanceSpec, '--project=desktop-reference', '--grep',
-        keys[0] === sectionText ? 'section distance cell values' : 'control sections table format and shared actions']);
-      if (keys[0] === sectionLayout) {
-        execute([sectionDistanceSpec, '--project=mobile-390', '--grep', 'section distance table fits the narrow pane']);
+      if (keys[0] === sectionText) {
+        execute([sectionDistanceSpec, '--project=desktop-reference', '--grep', 'section distance cell values']);
+      } else {
+        execute([sectionDistanceSpec, '--project=desktop-reference', '--project=mobile-390', '--grep',
+          'section distance table fits the current pane']);
       }
     } else {
       execute(pageSpecFiles(keys));
