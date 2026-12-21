@@ -1,0 +1,94 @@
+name: PN test impact shadow
+on:
+  pull_request:
+    paths: ['tools/impact/**', '.github/workflows/impact-shadow.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline
+      - run: npm install --prefix tools/impact --ignore-scripts --no-save --no-audit acorn@8.15.0
+      - run: node --test tools/impact/*.test.mjs
+      - run: npx --no-install playwright test --config tools/impact/probe.config.mjs
+      - name: Verify real Chromium coverage of the Weekly renderer
+        run: grep -F 'weekly-page.js#weeklyDetailDialog' impact-out/rows/*.json
+  shadow:
+    if: github.event_name == 'workflow_dispatch'
+    needs: probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache/restore@v4
+        with:
+          path: impact-history
+          key: pn-impact-v1-${{ github.run_id }}
+          restore-keys: pn-impact-v1-
+      - run: npm ci --prefer-offline
+      - run: npm install --prefix tools/impact --ignore-scripts --no-save --no-audit acorn@8.15.0
+      - name: Full Chromium comparison in disposable offline container
+        run: |
+          docker run --rm --network none --ipc=host -v "$PWD:/work" -w /work -e CI=true mcr.microsoft.com/playwright:v1.64.0-noble node tools/impact/shadow.mjs run ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shadow-${{ matrix.shard }}
+          path: impact-out/rows
+          retention-days: 3
+  compare:
+    needs: shadow
+    if: always() && github.event_name == 'workflow_dispatch' && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/cache/restore@v4
+        with:
+          path: impact-history
+          key: pn-impact-v1-${{ github.run_id }}
+          restore-keys: pn-impact-v1-
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shadow-*
+          path: impact-out/rows
+          merge-multiple: true
+      - run: npm install --prefix tools/impact --ignore-scripts --no-save --no-audit acorn@8.15.0
+      - run: node tools/impact/shadow.mjs compare
+      - uses: actions/cache/save@v4
+        if: success() && needs.shadow.result == 'success'
+        with:
+          path: impact-history
+          key: pn-impact-v1-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: impact-report
+          path: impact-out/*.json
+          retention-days: 14

@@ -103,7 +103,11 @@ export function chooseScope({ event, base, head, cwd = process.cwd() }) {
     if (parts.length && !files.size) return { lane: 'page-only', pages: ['docs-only'] };
     const ciFiles = new Set(['.github/workflows/ci.yml', 'tools/ci-scope.mjs', 'tools/ci-pr-proof.mjs',
       'tests/ci-scope.test.mjs', 'tests/ci-pr-proof.test.mjs']);
-    if (files.size && [...files].every(([path, status]) => status === 'M' && ciFiles.has(path))) {
+    const shadowFiles = new Set(['.github/workflows/impact-shadow.yml', ...[
+      'fixture.mjs','graph.mjs','graph.test.mjs','mutation.test.mjs','probe.config.mjs','probe.spec.mjs','reporter.mjs','shadow.mjs'
+    ].map(name => 'tools/impact/' + name)]);
+    if (files.size && [...files].every(([path, status]) =>
+      (status === 'M' && ciFiles.has(path)) || (['A','M'].includes(status) && shadowFiles.has(path)))) {
       return { lane: 'ci-only', pages: [] };
     }
     if (files.size === 2 && [...files].every(([p, status]) => cssOnly.has(p) && status === 'M')) {
