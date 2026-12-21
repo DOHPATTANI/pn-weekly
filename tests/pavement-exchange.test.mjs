@@ -47,7 +47,7 @@ test('joins only matching scope and preserves exact old keys and blank detail fi
  const {rows,reviewRows}=planPavementExchangeCsv(exchange(),section,route,[old],2569);
  assert.equal(reviewRows[0].status,'changed');
  const n=rows[0].normalized;
- assert.equal(n.survey_year,2557);
+ assert.equal(Object.hasOwn(n,'survey_year'),false);
  assert.equal(n.surface_type,'Old');
  assert.equal(n.width_m,7);
  assert.equal(n.pavement_expected_id,'historical');
@@ -103,7 +103,7 @@ test('rejects no positive lane, out-of-range counts and lane attributes on zero 
 
 test('explicit parallel never updates a main row and does not count as the same file key',()=>{
  const main={...old,route_code:'0042',section_code:'0201',road_type:'ทางหลัก',lanes_left:1,lanes_right:1};
- const next={...main,note:'ใหม่'},parallel={...next,road_type:'ทางขนาน'};
+ const next={...main,lane:null,note:'ใหม่'},parallel={...next,road_type:'ทางขนาน'};
  for(const existing of [main,{...main,road_type:null}]){
   const only=planPavementExchangeCsv(buildPavementExchangeCsv([parallel]),section,route,[existing],2569);
   assert.deepEqual(only.rows,[]);
@@ -135,10 +135,10 @@ test('pavement side-free CSV preserves legacy both/blank but refuses separate si
   'l1_surface_type','l1_shoulder_type','l2_surface_type','l2_shoulder_type',
   'l3_surface_type','l3_shoulder_type','l4_surface_type','l4_shoulder_type',
   'r1_surface_type','r1_shoulder_type','r2_surface_type','r2_shoulder_type',
-  'r3_surface_type','r3_shoulder_type','r4_surface_type','r4_shoulder_type'
+  'r3_surface_type','r3_shoulder_type','r4_surface_type','r4_shoulder_type','lane'
  ];
  const [header,record]=modern.trim().split(/\r\n/);
- assert.equal(expectedHeaders.length,35);
+ assert.equal(expectedHeaders.length,36);
  assert.deepEqual(header.split(','),expectedHeaders);
  assert.ok(!header.split(',').includes('side'));
  const {side:_,...rowWithoutSide}=old;
@@ -170,11 +170,12 @@ test('CSV retirement rejects explicit/malformed legacy side aliases before norma
   }
  }
 });
-test('legacy partial overlaps are blocked only in the same active pavement section/year/lane',()=>{
+test('legacy partial overlaps are blocked only in the same active pavement section/lane across legacy years',()=>{
  const split={...old,km_start_m:10001,km_end_m:11000,survey_year:2569,side:'left'};
- const [yes,...no]=[split,{...split,survey_year:2568},{...split,lane:'L1'},{...split,section_id:'other'},{...split,km_start_m:12000,km_end_m:13000},{...split,is_active:false}];
+ const [yes,otherYear,...no]=[split,{...split,survey_year:2568},{...split,lane:'L1'},{...split,section_id:'other'},{...split,km_start_m:12000,km_end_m:13000},{...split,is_active:false}];
  const plan=row=>planPavementExchangeCsv(exchange(),section,route,[row],2569);
  assert.match(plan(yes).reviewRows[0].reason,/ข้อมูลผิวทางเดิมแยกฝั่ง/);
+ assert.equal(plan(otherYear).reviewRows[0].status,'conflict');
  for(const row of no)assert.equal(plan(row).rows.length,1);
 });
 test('public exchange exporter fails closed for non-aggregate rows',()=>{
@@ -212,4 +213,18 @@ test('legacy column order and absent total work; explicit total validates but ne
  }
  const unknown=values.map((v,i)=>i===fields.indexOf('lanes_right')?'':v);
  assert.equal(planPavementExchangeCsv(candidate(fields,unknown),section,route,[],2569).rows.length,0);
+});
+
+test('legacy survey years are ignored; exact lane selects just one active natural key',()=>{
+ const [head,line]=exchange({lane:'L1'}).trimEnd().split(/\r?\n/);
+ const legacy=head+',survey_year\r\n'+line+',not-a-year\r\n';
+ assert.equal(Object.hasOwn(readPavementExchangeCsv(legacy)[0],'survey_year'),false);
+ const prior={...old,id:'left',lane:'L1'},other={...old,id:'right',lane:'R1',survey_year:2568};
+ const {rows,reviewRows}=planPavementExchangeCsv(legacy,section,route,[prior,other]);
+ assert.equal(reviewRows[0].status,'changed');
+ assert.equal(rows[0].normalized.lane,'L1');
+ assert.equal(rows[0].normalized.pavement_expected_id,'left');
+ assert.equal(Object.hasOwn(rows[0].normalized,'survey_year'),false);
+ assert.equal(Object.hasOwn(rows[0].raw,'survey_year'),false);
+ assert.equal(planPavementExchangeCsv(exchange(),section,route,[prior,other]).reviewRows[0].status,'conflict');
 });
