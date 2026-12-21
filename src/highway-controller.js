@@ -2203,7 +2203,7 @@ function bindDirectionalLineActions(){
    lane:String(pav.lane??'')
   }:null;
   const button=document.createElement('button');button.type='button';button.className='btn hw-btn-sm';
-  button.dataset.hwDirectionOwner=ownerType;button.textContent=ownerType==='pavement'?'ดูแนวเต็มตอน':'แนวเส้นซ้าย–ขวา';
+  button.dataset.hwDirectionOwner=ownerType;button.textContent=ownerType==='pavement'?'ดูแนวเต็มตอน':ownerType==='control'?'แนวเส้น':'แนวเส้นซ้าย–ขวา';
   button.onclick=async event=>{
    event.stopPropagation();
    if(directionDismiss||directionOpening)return;

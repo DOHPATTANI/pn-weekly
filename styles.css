@@ -5506,6 +5506,39 @@ dialog.pn-direction-dialog { width: min(83rem, calc(100% - var(--space-6))); }
  .pn-direction-map-area, .pn-direction-map { height: 100%; min-height: 0; }
  .pn-direction-map-placeholder { height: 100%; }
 }
+
+/* Account mapping: independently scrollable tools beside the full-height map. */
+dialog.hw-row-map-dialog {
+ width:min(91rem,calc(100% - 2rem)); max-width:none; max-height:94dvh; padding:0;
+ grid-template-rows:auto auto minmax(0,1fr) auto auto auto; overflow:hidden;
+}
+dialog.hw-row-map-dialog[open] { display:grid; }
+.hw-row-map-header,.hw-row-map-scope,.hw-row-map-dialog [data-row-area-footer] { padding:.7rem 1rem; }
+.hw-row-map-header { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.hw-row-map-header h2,.hw-row-map-scope p,.hw-row-map-surface p { margin:0; }
+.hw-row-map-scope { border-block:1px solid var(--border); background:var(--bg-elevated); }
+.hw-row-map-scope [data-station] { font-weight:600; }
+.hw-row-map-scope [data-axis-notice] { font-size:var(--text-xs); }
+.hw-row-map-body { display:grid; grid-template-columns:minmax(19rem,30%) minmax(0,1fr); min-width:0; min-height:0; height:min(65dvh,48rem); }
+.hw-row-map-rail { overflow:auto; min-width:0; padding:.7rem; overscroll-behavior:contain; border-inline-end:1px solid var(--border); }
+.hw-row-map-rail fieldset { min-inline-size:0; }
+.hw-row-map-rail h3 { margin:.55rem 0 .35rem; }
+.hw-row-map-rail [role="alert"]:empty { display:none; }
+.hw-row-map-surface { min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto auto; background:var(--bg-elevated); }
+.hw-row-map-surface [data-row-basemap] { position:relative; min-width:0; min-height:0; width:100%; height:100%; }
+.hw-row-map-layers { display:flex; flex-wrap:wrap; gap:.35rem; padding:.5rem; }
+.hw-row-map-layers [aria-pressed="true"] { border-color:var(--primary,#0f766e); font-weight:600; }
+.hw-row-map-surface p { padding:.35rem .6rem; font-size:var(--text-xs); }
+.hw-row-map-note { border-top:1px solid var(--border); }
+.hw-row-map-dialog [data-row-area-footer] { border-top:1px solid var(--border); }
+@media (max-width:850px) {
+ .hw-row-map-body { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(12rem,42%) minmax(0,1fr); }
+ .hw-row-map-surface { grid-row:1; }
+ .hw-row-map-rail { grid-row:2; border-inline-end:0; border-top:1px solid var(--border); }
+}
+
+.hw-row-map-feedback { margin:0; padding:.3rem 1rem; }
+.hw-row-map-feedback:empty { display:none; }
 /* Hallmark · shape: app screen · genre: modern-minimal · redesign: full · brand: DESIGN.md · v2.0.0 */
 /* Hallmark · pre-emit critique: P5 H4 E5 S4 R4 V4 · weakest: R, legacy cascades repeated raw hex literals and glass blurs; centralized all colors, fonts, spacing, shadows and motion into semantic theme tokens */
 
