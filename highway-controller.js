@@ -110,8 +110,8 @@ async function pnPublicCsvRequest(action,payload,rowEditSnapshot=null){
   const list=dataset==='row'?(highwayState.rowSegments??[]):(highwayState.pavementSegments??[]);
   let seg=payload?.segmentId?list.find(x=>String(x.id)===String(payload.segmentId)):null;
   const editingRow=dataset==='row'&&Boolean(payload?.segmentId);
-  const loadForm=payload?.action==='form-load'||payload?.action==='load';
-  if(editingRow&&loadForm){
+  const loadEdit=payload?.action==='load';
+  if(editingRow&&loadEdit&&rowEditCasSupported()){
    const connection=rowConnection(),result=await host.cloud.loadHighwaySegmentsCloud({kind:'row',sectionId:String(sec.id)});
    if(connection!==rowConnection()||!host.online||result?.kind!=='row'||result.section_id!==String(sec.id)||
       !Array.isArray(result.segments)||result.segments.some(r=>String(r.section_id??r.sectionId)!==String(sec.id)))
@@ -121,6 +121,8 @@ async function pnPublicCsvRequest(action,payload,rowEditSnapshot=null){
    const version=result.row_ledger_edit_cas_v1===true?(seg.row_edit_version_v1??null):null;
    if(version!==null&&(typeof version!=='string'||!/^[a-f0-9]{64}$/.test(version)))throw Error('ตรวจรุ่นบัญชีเขตทางไม่ได้ กรุณาเปิดแก้ไขใหม่');
    rowEditSnapshot={id:String(seg.id),sectionId:String(sec.id),connection,version,segment:seg};
+  }else if(editingRow&&loadEdit&&seg){
+   rowEditSnapshot={id:String(seg.id),sectionId:String(sec.id),connection:rowConnection(),version:null,segment:seg};
   }else if(editingRow&&payload?.action==='review'){
    if(!rowEditSnapshot||rowEditSnapshot.id!==String(payload.segmentId)||rowEditSnapshot.sectionId!==String(sec.id)||rowEditSnapshot.connection!==rowConnection())
     throw Error('รายการเขตทางเปลี่ยนหรือยังไม่ได้โหลดรุ่นล่าสุด กรุณาเปิดแก้ไขใหม่');
@@ -826,7 +828,7 @@ function ensureHighwayRegistrySeed(){
 }
 // Keep deferred receipts local to the current registry connection.
 const deferredRowReads=()=>deferRowReads===true;
-let pendingDeferredRow=null,rowReceipt=null,rowRegistryConnection=null,rowRegistryToken=null;
+let pendingDeferredRow=null,rowReceipt=null,eagerRowReceipt=null,rowRegistryConnection=null,rowRegistryToken=null;
 let observedRowConfig=undefined,rowConnectionEpoch=null;
 function rowConnection(){
  const config=host.cloudMode&&typeof host.cloud.config==='function'?host.cloud.config():null;
@@ -838,6 +840,9 @@ function rowScope(){
  return key==null||key!==rowRegistryConnection||rowRegistryToken!==highwayLoadToken?null:{key,token:highwayLoadToken,excluded:highwayState.excludedSampleIds};
 }
 const sameRowScope=(a,b)=>!!a&&!!b&&a.key===b.key&&a.token===b.token&&a.excluded===b.excluded;
+const rowEditCasSupported=()=>deferredRowReads()
+ ?(sameRowScope(rowReceipt?.scope,rowScope())&&rowReceipt.status==='ready'&&rowReceipt.editCas===true)
+ :(eagerRowReceipt?.key===rowConnection()&&eagerRowReceipt.editCas===true);
 function rowStatus(){
  if(!deferredRowReads())return null;
  const now=rowScope();
@@ -953,7 +958,7 @@ async function loadHighwayPhase2Cloud(){
  ]);
  if(token!==highwayLoadToken||excluded!==highwayState.excludedSampleIds)return;
  if(!pavScope&&pavRes.status==='fulfilled'&&Array.isArray(pavRes.value?.segments)){highwayState.pavementSegments=stripSynthetic(pavRes.value.segments);highwayState.stalePavementSections?.clear();}
- if(!useDeferred&&rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments))highwayState.rowSegments=stripSynthetic(rowRes.value.segments);
+ if(!useDeferred&&rowRes.status==='fulfilled'&&Array.isArray(rowRes.value?.segments)){highwayState.rowSegments=stripSynthetic(rowRes.value.segments);eagerRowReceipt={key:rowConnection(),editCas:rowRes.value.row_ledger_edit_cas_v1===true};}
  if(batchRes.status==='fulfilled'&&Array.isArray(batchRes.value?.batches))highwayState.importState.batches=batchRes.value.batches;
  return {pavement:pavRes.status==='fulfilled'&&(pavScope?pavRes.value===true:Array.isArray(pavRes.value?.segments)),row:rowRes.status==='fulfilled'&&(useDeferred?rowRes.value===true:Array.isArray(rowRes.value?.segments))};
 }
@@ -1160,7 +1165,7 @@ function highways(){
    : '<div class="notice" role="status">กำลังโหลดทะเบียนทางหลวง…</div>';
  }
  ensureHighwayRegistrySeed();
- return host.PN_PAGES.highways({...(0, host.getPageContext)(),rowAreaPreviewSectionId:null,rowMapDesktop:rowMapDesktop()});
+ return host.PN_PAGES.highways({...(0, host.getPageContext)(),rowAreaPreviewSectionId:rowAreaReference()?.sectionId,rowMapDesktop:rowMapDesktop()});
 }
 function hwViewModel(){
  ensureHighwayRegistrySeed();
@@ -2180,6 +2185,24 @@ function bindHighways(){
   return;
  }
  ensureHighwayRegistrySeed();
+ for(const trigger of (0,host.$$)('[data-row-area-preview]'))trigger.onclick=async event=>{
+  event.stopPropagation();
+  const source=rowAreaReference(),id=trigger.dataset.rowAreaPreview;
+  if(!source||!rowAreaRecords(source.sectionId).some(r=>r.id===id))return;
+  try{
+   const {openRowProvisionalPreview}=await import('./row-area-preview.js');
+   if(!trigger.isConnected||host.view!=='highways'||rowAreaReference()?.sectionId!==source.sectionId)return;
+   const connection=host.cloud?.config?.();
+   const stillCurrent=()=>host.view==='highways'&&rowAreaReference()?.sectionId===source.sectionId&&host.cloud?.config?.()===connection;
+   openRowProvisionalPreview({id,opener:trigger,getRows:()=>stillCurrent()?rowAreaRecords(source.sectionId):[],
+    getAxis:sectionId=>stillCurrent()&&sectionId===source.sectionId?rowAreaReference():null,
+    readDraft:connection&&host.cloudMode&&host.online ? ()=>host.cloud.loadRowEndpointDraftCloud(id) : null,
+    saveDraft:connection&&host.cloudMode&&host.online ? (expected,coordinates)=>{
+     if(!stillCurrent()||!host.online)throw Error('หน้าหรือการเชื่อมต่อเปลี่ยน กรุณาเปิดร่างใหม่');
+     return host.cloud.saveRowEndpointDraftCloud(id,expected,coordinates);
+    }:null});
+  }catch(e){if(trigger.isConnected)(0,host.toast)(e.message,true);}
+ };
  for(const trigger of (0,host.$$)('[data-row-map-edit]'))trigger.onclick=event=>{
   event.stopPropagation();void openRowMapOnDesktop(trigger.dataset.rowMapSection,trigger.dataset.rowMapEdit,trigger);
  };

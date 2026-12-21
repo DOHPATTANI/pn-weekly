@@ -1054,6 +1054,7 @@ export const createHighwayPage = getBindings => ctx => {
          <td class="management-column">
           <div class="row-actions hw-pav-actions">
            ${renderIconAction('map','data-hw-map-row',seg.id)}
+           ${ctx.rowAreaPreviewSectionId && seg.sectionId===ctx.rowAreaPreviewSectionId && !seg.isReadOnlySample ? `<button type="button" class="btn" data-row-area-preview="${hwEsc(seg.id)}">ดูร่างพื้นที่เขตทาง</button>` : ''}
            ${ctx.rowMapDesktop && !seg.isReadOnlySample ? `<button type="button" class="btn" data-row-map-edit="${hwEsc(seg.id)}" data-row-map-section="${hwEsc(seg.sectionId)}">จัดการแผนที่เขตทาง</button>` : ''}
 
            ${!isSynthetic && !seg.isReadOnlySample ? renderIconAction('edit','data-hw-edit-row',seg.id)+renderIconAction('delete','data-hw-remove-row',seg.id) : ''}
