@@ -51,7 +51,7 @@ for(const scenario of ['loaded','unavailable','off'] as const){
       section_lines:[{section_id:section.id,km_start_m:0,km_end_m:1000,side:'left',geometry:line(6.9)},
        {section_id:section.id,km_start_m:0,km_end_m:1000,side:'right',geometry:line(7)},
        {section_id:held.id,km_start_m:1001,km_end_m:2000,side:'both',geometry:line(7.2)}],
-      pavement_lines:[{segment_id:pavement.id,section_id:section.id,km_start_m:0,km_end_m:1000,side:'left',geometry:line(7.1)}]
+      pavement_lines:[]
     }}});
    }
    unexpected.push(name??'unknown');return r.abort();
@@ -83,8 +83,10 @@ for(const scenario of ['loaded','unavailable','off'] as const){
    }
   }
   await active('pavement');await expect(layer).toBeAttached();
-  if(scenario==='loaded') await expect(layer.locator('[data-fixture-line="pav-001"][data-start-lat="7.1"]')).not.toHaveCount(0);
-  else if(scenario==='unavailable') await expect(stroke('pav-001')).toHaveCount(0);
+  if(scenario!=='off'){
+   await expect(stroke('pav-001')).toHaveCount(0);
+   await expect(page.locator('[data-hw-operational-empty]')).toContainText('จึงไม่แสดงเส้นประมาณ');
+  }
   else await expect(layer.locator('[data-fixture-line="pav-001"][data-start-lat="6.8"]')).not.toHaveCount(0);
   await active('row');await expect(layer.locator('[data-fixture-line="row-001"][data-start-lat="6.8"]')).not.toHaveCount(0);
   expect(requested).toBe(scenario==='off'?0:1);

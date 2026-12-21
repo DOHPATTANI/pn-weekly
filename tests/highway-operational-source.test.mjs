@@ -78,8 +78,11 @@ test('operational source requires exact route, station and approvals and never r
   await db.query("insert into public.doh_pavement_direction_segment_versions_v1(pavement_id,side,revision,scope,geometry) values ('qa-pavement','left',2,$1::jsonb,$2::jsonb)",[json(paving.scope),json(paving.geometry)]);
   await db.query("insert into public.doh_highway_direction_versions_v2(section_id,side,revision,activation_revision,geometry,saved_from,saved_owner_id) values ('qa-pair','left',2,1,$1::jsonb,'control','qa-pair')",[json(latest)]);
   output=await read();
-  assert.deepEqual(output.section_lines.find(x=>x.side==='left').geometry,latest);
-  assert.deepEqual(output.pavement_lines.map(x=>[x.segment_id,x.section_id,x.km_start_m,x.km_end_m,x.side]),[['qa-pavement','qa-pair',1200,1350,'left']]);
+  assert.deepEqual(output.section_lines.find(x=>x.side==='left').geometry,left,'map cannot label edited geometry as uploaded source');
+  const edit=await scalar("select public.pn2_highway_read_direction_line_v2('control','qa-pair','qa-pair','left')");
+  assert.equal(edit.revision,2);
+  assert.deepEqual(edit.geometry,latest,'the ordinary editor still reads its latest saved edit');
+  assert.deepEqual(output.pavement_lines,[],'stored pavement edits are not proof of original upload');
   await db.exec('set role anon');
   assert.equal((await read()).section_lines.length,3);
   await assert.rejects(preview(batch),/permission denied/);

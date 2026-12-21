@@ -716,8 +716,9 @@ export const createHighwayPage = getBindings => ctx => {
   return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-search-layout>${tablePane}${mapPane}${hwMapEdgeButton('hw-search-map-pane',mapCollapsed,miniIcon)}</div>` + roadManager;
  };
 
- const operationalMapStatus = (features, total) => {
+ const operationalMapStatus = (features, total, pavement = false) => {
   if (operationalMapSource === undefined) return '';
+  if (pavement && !features.length) return '<p class="notice" role="status" data-hw-operational-empty>ยังไม่มีแนวเส้น GeoJSON ที่ยืนยันตรงช่วง กม. ของบัญชีผิวทาง จึงไม่แสดงเส้นประมาณ · ข้อมูลในตารางยังแสดงตามปกติ</p>';
   if (!features.length) return '<p class="notice" role="status" data-hw-operational-empty>ยังไม่มีแนวเส้น GeoJSON ที่ยืนยันสำหรับรายการนี้ · แสดงข้อมูลในตารางตามปกติ</p>';
   const missing = total - features.length;
   return missing > 0 ? `<p class="sub" role="status" data-hw-operational-partial>แสดงแนวเส้น GeoJSON ที่ยืนยันแล้ว ${features.length} จาก ${total} รายการ</p>` : '';
@@ -1020,7 +1021,7 @@ export const createHighwayPage = getBindings => ctx => {
      <span class="hw-legend-chip"><i class="hw-swatch is-other"></i>อื่นๆ (${mapSurfaceCounts.other})</span>
     </div>
     ${hwMapUtilities()}
-    ${operationalMapStatus(pavVm.mapFeatures, pavSegments.length)}
+    ${operationalMapStatus(pavVm.mapFeatures, pavSegments.length, true)}
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงชั้นข้อมูลผิวทาง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>

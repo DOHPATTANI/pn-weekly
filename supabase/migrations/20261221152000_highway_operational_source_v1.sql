@@ -19,41 +19,34 @@ revoke all on public.doh_highway_operational_sources_v1 from public,anon,authent
 
 create or replace function public.pn2_highway_read_operational_source_v1()
 returns jsonb language sql stable security definer set search_path=pg_catalog as $$
- with eligible as materialized (
-  select o.section_id,o.route_id,o.km_start_m,o.km_end_m,o.shared_geometry
+ with registry as materialized (
+  select o.section_id,o.route_id,o.km_start_m,o.km_end_m,o.shared_geometry,
+   o.source_file_sha256,o.left_source_id,o.right_source_id,s.workspace_id,s.km_direction_status
   from public.doh_highway_operational_sources_v1 o
   join public.doh_highway_control_sections s
    on s.id=o.section_id and s.route_id=o.route_id and (s.km_start_m,s.km_end_m)=(o.km_start_m,o.km_end_m)
    and s.workspace_id='00000000-0000-0000-0000-000000000001'::uuid and s.is_active
   join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id and r.is_active
-  where o.shared_geometry is not null or 2=(
-   select count(*) from public.doh_highway_direction_scope_v2 g
-   where g.section_id=s.id and g.route_id=s.route_id and g.workspace_id=s.workspace_id and g.read_enabled
-    and (g.km_start_m,g.km_end_m,g.km_direction_status,g.source_file_sha256)=(o.km_start_m,o.km_end_m,s.km_direction_status,o.source_file_sha256)
-    and g.source_id=case g.side when 'left' then o.left_source_id else o.right_source_id end)
+ ), source_sides as materialized (
+  select e.section_id,e.km_start_m,e.km_end_m,g.side,g.source_geometry geometry
+  from registry e join public.doh_highway_direction_scope_v2 g
+   on g.section_id=e.section_id and g.route_id=e.route_id and g.workspace_id=e.workspace_id and g.read_enabled
+   and (g.km_start_m,g.km_end_m,g.km_direction_status,g.source_file_sha256)=(e.km_start_m,e.km_end_m,e.km_direction_status,e.source_file_sha256)
+   and ((g.side='left' and g.source_id=e.left_source_id) or (g.side='right' and g.source_id=e.right_source_id))
+  where e.shared_geometry is null
+ ), ready_pairs as (
+  select section_id from source_sides group by section_id having count(*)=2 and count(distinct side)=2
  ), section_lines as (
   select e.section_id,e.km_start_m,e.km_end_m,'both'::text side,e.shared_geometry geometry
-  from eligible e where e.shared_geometry is not null
+  from registry e where e.shared_geometry is not null
   union all
-  select e.section_id,e.km_start_m,e.km_end_m,d.side,get.payload->'geometry'
-  from eligible e cross join (values ('left'),('right')) d(side)
-  cross join lateral (select public.pn2_highway_read_direction_line_v2('control',e.section_id,e.section_id,d.side) payload) get
-  where e.shared_geometry is null and get.payload->>'status'='ready'
- ), pavement_lines as (
-  select p.id segment_id,p.section_id,p.km_start_m,p.km_end_m,d.side,get.payload->'geometry' geometry
-  from public.doh_highway_pavement_segments p join eligible e on e.section_id=p.section_id
-  -- The source reader also checks that the saved overlay receipt still matches
-  -- the exact ledger row and current approved directional scope.
-  cross join (values ('left'),('right')) d(side)
-  cross join lateral (select public.pn2_highway_read_pavement_direction_v1(p.id,p.section_id,d.side) payload) get
-  where p.workspace_id='00000000-0000-0000-0000-000000000001'::uuid and p.is_active
-   and e.shared_geometry is null and p.km_start_m>=e.km_start_m and p.km_end_m<=e.km_end_m
-   and exists(select 1 from public.doh_pavement_direction_segment_versions_v1 v where v.pavement_id=p.id and v.side=d.side)
-   and get.payload->>'status'='ready' and get.payload->>'hasStoredGeometry'='true'
+  select s.section_id,s.km_start_m,s.km_end_m,s.side,s.geometry from source_sides s join ready_pairs p using(section_id)
  )
+ -- Direction editor revisions and stored pavement edits have no upload provenance.
+ -- No verified pavement station anchors or exact per-segment source are available.
  select jsonb_build_object('operational_source_v1',jsonb_build_object(
    'section_lines',coalesce((select jsonb_agg(to_jsonb(l) order by l.section_id,l.side) from section_lines l),'[]'::jsonb),
-   'pavement_lines',coalesce((select jsonb_agg(to_jsonb(l) order by l.segment_id,l.side) from pavement_lines l),'[]'::jsonb)))
+   'pavement_lines','[]'::jsonb))
 $$;
 revoke all on function public.pn2_highway_read_operational_source_v1() from public,anon,authenticated,service_role;
 grant execute on function public.pn2_highway_read_operational_source_v1() to anon,authenticated;
