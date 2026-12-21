@@ -108,7 +108,7 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  const {stages,commits,stageGate,commitGate,unexpected}=await mock(page);
  const {dialog,open,upload}=await studio(page);
  await page.evaluate(()=>document.addEventListener('change',event=>{
-  if((event.target as Element).matches('#hw-imp-default-section,#hw-imp-year')){
+  if((event.target as Element).matches('#hw-imp-default-section')){
    const html=document.documentElement;html.dataset.qaRowChanges=String(Number(html.dataset.qaRowChanges||0)+1);
   }
  },true));
@@ -121,12 +121,12 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  };
  const stage=dialog.locator('[data-hw-action=stage-import]'),commit=dialog.locator('[data-hw-action=commit-import]');
  const preview=dialog.locator('[data-table-owner=highways-import-preview]');
- const sectionNative=dialog.locator('#hw-imp-default-section'),yearNative=dialog.locator('#hw-imp-year');
+ const sectionNative=dialog.locator('#hw-imp-default-section');
  await expect(dialog.locator('#hw-imp-kind')).toBeVisible();
- await expect(dialog.locator('.pn-smart-choice')).toHaveCount(2);
- await expect(sectionNative).toHaveValue('');await expect(yearNative).toHaveValue('2569');await expect(dialog.locator('#hw-imp-default-side')).toHaveCount(0);
- await choose('section',/0042.*0202/);await choose('year',/2567/);
- await expect(sectionNative).toHaveValue(otherSection.id);await expect(yearNative).toHaveValue('2567');
+ await expect(dialog.locator('.pn-smart-choice')).toHaveCount(1);
+ await expect(sectionNative).toHaveValue('');await expect(dialog.locator('#hw-imp-year,#hw-row-import-year-trigger')).toHaveCount(0);await expect(dialog.locator('#hw-imp-default-side')).toHaveCount(0);
+ await choose('section',/0042.*0202/);
+ await expect(sectionNative).toHaveValue(otherSection.id);
  await upload('explicit-fixture.csv',explicit);
  await expect(preview).toContainText('0201');await expect(preview).toContainText(/10\+100.*10\+250/);
  await expect(preview).toContainText(/ซ้าย 5.*ขวา 6/);
@@ -140,14 +140,14 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  await search.press('Escape');
  await expect(trigger('section')).toBeFocused();await expect(dialog).toBeVisible();
  await expect(stage).toHaveAttribute('data-qa-same-preview','true');
- await expect(changes).toHaveAttribute('data-qa-row-changes','2');
- await choose('year',/2567/);
- await expect(changes).toHaveAttribute('data-qa-row-changes','2');
+ await expect(changes).toHaveAttribute('data-qa-row-changes','1');
+ await choose('section',/0042.*0202/);
+ await expect(changes).toHaveAttribute('data-qa-row-changes','1');
  await expect(stage).toHaveAttribute('data-qa-same-preview','true');
- await choose('year',/2566/);
+ await choose('section',/0042.*0201/);
  await expect(stage).not.toHaveAttribute('data-qa-same-preview','true');
- await choose('year',/2567/);
- await expect(changes).toHaveAttribute('data-qa-row-changes','4');
+ await choose('section',/0042.*0202/);
+ await expect(changes).toHaveAttribute('data-qa-row-changes','3');
  expect([stages,commits]).toEqual([[],[]]);
  await dialog.locator('[data-hw-close-import-dialog]').click();await open();
  await expect(sectionNative).toHaveValue(otherSection.id);
@@ -158,15 +158,16 @@ test('ROW CSV choices preserve canonical preview, scope and explicit write bound
  expect([stages,commits]).toEqual([[],[]]);
  await act(stage);
  await expect.poll(()=>stages.length).toBe(1);
- for(const key of ['section','year'])await expect(trigger(key)).toBeDisabled();
+ await expect(trigger('section')).toBeDisabled();
  await expect(commit).toBeDisabled();
- expect(stages[0]).toMatchObject({kind:'row_csv',default_section_id:otherSection.id,survey_year:2567,rows:[{normalized:{section_id:otherSection.id,km_start_m:10300,km_end_m:10450}}]});
+ expect(stages[0]).toMatchObject({kind:'row_csv',default_section_id:otherSection.id,rows:[{normalized:{section_id:otherSection.id,km_start_m:10300,km_end_m:10450}}]});
+ expect(stages[0]).not.toHaveProperty('survey_year');
  stageGate.resolve();
  await expect(commit).toBeEnabled();
  expect(commits).toEqual([]);
  await act(commit);
  await expect.poll(()=>commits.length).toBe(1);
- for(const key of ['section','year'])await expect(trigger(key)).toBeDisabled();
+ await expect(trigger('section')).toBeDisabled();
  expect(commits).toEqual([{requested_batch_id:'synthetic-batch'}]);
  commitGate.resolve();
  await expect(trigger('section')).toBeEnabled();
