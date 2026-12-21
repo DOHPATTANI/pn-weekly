@@ -5,9 +5,9 @@ const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projec
 const route={id:'qa-route',route_code:'0042',official_name:'ทางหลวงสมมุติ',is_active:true};
 const depot={id:'qa-depot',code:'001',name:'หมวดสมมุติ 1'};
 const section={depot_id:depot.id,id:'qa-section',route_id:route.id,section_code:'0201',section_name:'ตอนสมมุติ มีแนว',origin_name:'ไม่แสดงต้นทาง',destination_name:'ไม่แสดงปลายทาง',
- km_start_m:69759,km_end_m:90000,km_direction_status:'ascending',reference_geom:{type:'LineString',coordinates:[[101,6.8],[101.16,6.9]]},is_active:true};
+ km_start_m:69760,km_end_m:90000,km_direction_status:'ascending',reference_geom:{type:'LineString',coordinates:[[101,6.8],[101.16,6.9]]},is_active:true};
 const missing={...section,depot_id:null,id:'qa-section-missing',section_code:'0202',section_name:'ตอนสมมุติ ไม่มีแนว',km_start_m:90000,km_end_m:92000,reference_geom:null};
-const thin=[{id:'qa-distance',section_id:section.id,side:'both',km_start_m:69759,km_end_m:90000,survey_year:2569,is_active:true,road_type:'ทางหลัก',lanes_left:1,lanes_right:3}];
+const thin=[{id:'qa-distance',section_id:section.id,side:'both',km_start_m:69760,km_end_m:90000,survey_year:2569,is_active:true,road_type:'ทางหลัก',lanes_left:1,lanes_right:3}];
 
 for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'dark'}])test('control sections table format and shared actions '+theme+' '+mode,async({page})=>{
  await page.addInitScript(({theme,mode})=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme,mode})),{theme,mode});
@@ -32,7 +32,7 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  const kpi=page.locator('.hw-kpi-grid article').filter({has:page.getByText('ระยะทางต่อ 2 ช่องจราจร (กม.)',{exact:true})});
  await expect(page.locator('html')).toHaveAttribute('data-ui-theme',theme);
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
- await expect(kpi.locator('.v')).toHaveText('40.482');
+ await expect(kpi.locator('.v')).toHaveText('40.480');
  const summary=page.locator('[data-hw-section-summary]');
  await expect(summary.locator('article')).toHaveCount(4);
  const readSummary=()=>summary.evaluate(el=>{
@@ -83,11 +83,12 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  await expect(cells.nth(0).locator('.hw-route-swatch')).toHaveAttribute('style',/--hw-route-color:./);
  await expect(cells.nth(1)).toHaveText('0201');
  await expect(cells.nth(2)).toHaveText(section.section_name);
- await expect(cells.nth(3)).toHaveText('กม. 69+759 - กม. 90+000');
- await expect(cells.nth(4)).toHaveText('20.241');
- await expect(cells.nth(5).locator('strong')).toHaveText('40.482');
- await expect(cells.nth(5)).toHaveText('40.482');
+ await expect(cells.nth(3)).toHaveText('กม. 69+760 - กม. 90+000');
+ await expect(cells.nth(4)).toHaveText('20.240');
+ await expect(cells.nth(5).locator('strong')).toHaveText('40.480');
+ await expect(cells.nth(5)).toHaveText('40.480');
  await expect(cells.nth(6)).toHaveText(depot.name);
+ await expect(second.locator('td').nth(4)).toHaveText('2.000');
  await expect(second.locator('td').nth(6)).toHaveText('ยังไม่ระบุ');
  await expect(second.locator('.hw-route-swatch')).toHaveCount(0);
  await expect(second.locator('[data-section-two-lane-distance]')).toHaveText('ไม่ระบุ');
