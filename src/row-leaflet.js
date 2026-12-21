@@ -62,6 +62,11 @@ export function mountRowLeafletEditor(container,{line,getFocusPath,getEndpoints,
   areas.clearLayers();
   for(const area of getAreaLayers?.()??[]){
    if(!area.path)continue;
+   if(area.kind==='line'){
+    L.polyline(area.path.map(asLatLng),{interactive:false,renderer:areaRenderer,className:'pn-row-area-'+area.key,
+     color:'#475569',weight:3,dashArray:'6 5'}).addTo(areas);
+    continue;
+   }
    const color=area.side==='left'?'#117363':'#a14e0a';
    L.polygon(area.path.map(asLatLng),{interactive:false,renderer:areaRenderer,className:'pn-row-area-'+area.key,color,
     fillOpacity:area.previous?0:.27,weight:2,dashArray:area.previous?'6 5':null}).addTo(areas).bringToBack();

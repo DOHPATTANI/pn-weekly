@@ -260,6 +260,11 @@ jobs:
       - name: Verify pavement CSV preview and visible ledger exports
         if: needs.scope.outputs.lane != 'page-only'
         run: npx --no-install playwright test tests/visual/roadnet-visible-export.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+      - name: Verify scoped GIS and the existing ROW save round trip
+        if: needs.scope.outputs.lane != 'page-only'
+        run: |
+          node --test tests/highway-gis-codec.test.mjs tests/row-map-v2/desktop.local.mjs
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-gis-scoped-export.spec.ts --project desktop-reference --project mobile-390
       - name: Verify highway search actions and registry Browse filters
         if: needs.scope.outputs.lane != 'page-only'
         run: |

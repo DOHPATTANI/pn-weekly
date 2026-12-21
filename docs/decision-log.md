@@ -1160,3 +1160,7 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 ## 2026-12-21 - Filter highway ledgers by responsible depot
 
 Use the existing control-section assignment by ID for Control Sections, Pavement and Right of Way. Reuse the searchable choice control and export the filtered dataset in highway, section and start-station order. Keep CSV schemas, existing filename rules, geometries and production data unchanged. Revert the feature commit and rebuild to roll back.
+
+## 2026-12-21 - Scoped GIS export and first canonical ROW reimport
+
+Use the same four GIS formats in each highway table, with exact single-item/filtered-all scope and no fallback to the old road axis. ROW GIS reimport supports an existing single-line placement with exact ledger identity; it goes through existing preview, validity proof, confirmation, CAS and readback. Other import lanes and full operational coverage are not enabled here; deployments depend on the approved operational data source. Ordinary CSV contracts are unchanged. Roll back by reverting the application change; production data was not altered to verify it.

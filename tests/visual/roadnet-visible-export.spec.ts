@@ -85,7 +85,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
    for(const key of ['x','y','width','height'] as const)expect(Math.abs(before![key]-after![key])).toBeLessThan(1);
    await add.click({trial:true});
    // The export panel must not clip inside the table header on touch widths.
-   await bar.getByRole('button',{name:'ส่งออก GeoJSON',exact:true}).click({trial:true});
+   await bar.getByRole('button',{name:'ส่งออกแนวเส้น GIS',exact:true}).click({trial:true});
    const panel=await bar.locator('.file-menu-items').boundingBox();
    expect(panel!.x).toBeGreaterThanOrEqual(0);
    expect(panel!.x+panel!.width).toBeLessThanOrEqual(width+1);
@@ -96,7 +96,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   await transfer.click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
-  await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();
+  await expect(bar.locator('[data-hw-gis-export="'+kind+'"]:not([data-hw-gis-row-id])')).toBeEnabled();
   await button.scrollIntoViewIfNeeded();
   await page.evaluate(()=>document.fonts.ready);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);

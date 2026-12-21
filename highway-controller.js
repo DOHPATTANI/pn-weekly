@@ -2138,6 +2138,52 @@ async function openHighwayImportBatch(batchId){
   (0, host.render)();
  }
 }
+async function openHighwayGisExport(opener){
+ const dataset=opener.dataset.hwGisExport,selectedId=opener.dataset.hwGisRowId;
+ if(!['routes','sections','pavement','row'].includes(dataset)||dataset!==highwayState.tab)return;
+ if(highwayState.isSyntheticFallback)return host.toast('ไม่มีข้อมูลจริงสำหรับส่งออกแนวเส้น',true);
+ const token=highwayLoadToken,connection=rowConnection();
+ const current=()=>host.view==='highways'&&highwayState.tab===dataset&&highwayLoadToken===token&&rowConnection()===connection;
+ const depotId=dataset==='sections'?highwayState.sectionDepotId:dataset==='pavement'?highwayState.pavementFilters.depotId:dataset==='row'?highwayState.rowFilters.depotId:undefined;
+ const model=dataset==='pavement'?hwPavementViewModel():dataset==='row'?hwRowViewModel():hwViewModel();
+ const rows=dataset==='routes'?model.filteredRoutes:dataset==='sections'?model.filteredSections:model.filteredSegments;
+ let sourceUnavailable=false;
+ const source=async()=>{
+  if(dataset==='row')return null;
+  try{
+   const value=(await host.cloud.loadHighwayOperationalSourceCloud()).operational_source_v1;
+   if(!value||!Array.isArray(value.section_lines)||!Array.isArray(value.pavement_lines))sourceUnavailable=true;
+   return value;
+  }catch{
+   sourceUnavailable=true;
+   return null;
+  }
+ };
+ const [gis,operationalSource]=await Promise.all([import('./highway-gis-codec.js'),source()]);
+ if(!current()||!opener.isConnected)return;
+ const preview=gis.buildHighwayGisExport({dataset,rows,registry:highwayState.registryData,operationalSource,depotId,selectedId});
+ const counts=`ตรงขอบเขต ${preview.matched} รายการ · ส่งออกได้ ${preview.exportable} · ไม่มีแนวเส้น ${preview.missing}`;
+ const partial=preview.partial?`<p role="status">แนวไม่ครบ ${preview.partial} สาย · ขาด ${preview.missingSections} ตอนในชุดที่เลือก ไฟล์จะมีเฉพาะแนวที่ตรวจสอบได้</p>`:'';
+ host.modal('ส่งออกแนวเส้น · '+preview.label,`<section data-hw-gis-preview>
+  <p>${host.esc(preview.name)}</p><p role="status" data-hw-gis-counts>${counts}</p>${partial}
+  ${sourceUnavailable?'<p role="status">ยังไม่พบชุดแนวเส้นที่อนุมัติสำหรับตารางนี้ จึงไม่ใช้แนวอ้างอิงเดิมแทน</p>':''}
+  <label class="field">รูปแบบไฟล์<select data-hw-gis-format>
+   <option value="geojson">GeoJSON</option><option value="kml">KML</option><option value="kmz">KMZ</option><option value="shapefile">Shapefile (.zip)</option>
+  </select></label>
+  <div class="dialog-actions"><button type="button" class="btn" data-modal-cancel>ปิด</button><button type="button" class="btn primary" data-hw-gis-download ${preview.exportable?'':'disabled'}>ดาวน์โหลด</button></div>
+ </section>`);
+ const button=host.$('[data-hw-gis-download]');
+ if(button)button.onclick=()=>{
+  try{
+   if(!current())throw Error('ข้อมูลหรือตารางเปลี่ยน กรุณาเปิดหน้าตรวจอีกครั้ง');
+   const format=host.$('[data-hw-gis-format]')?.value;
+   const {bytes,extension,mimeType}=gis.exportHighwayGis(format,preview.collection);
+   const name=gis.highwayGisFilename(preview.label,preview.partial?preview.name+' บางช่วง':preview.name,extension);
+   (0,host.download)(bytes,name,mimeType,{timestamp:false});
+  }catch(error){host.toast(error.message||'เตรียมไฟล์ส่งออกไม่สำเร็จ',true);}
+ };
+}
+
 function exportHighwaySegments(target){
  if(target==='registry-csv'){
   if(highwayState.isSyntheticFallback)return (0, host.toast)('ไม่มีข้อมูลทะเบียนจริงสำหรับส่งออก',true);
@@ -2368,6 +2414,12 @@ function bindHighways(){
   menu.onkeydown=e=>{if(e.key==='Escape'&&menu.open){e.stopPropagation();menu.open=false;menu.querySelector('summary').focus({preventScroll:true});}};
   menu.ontoggle=()=>{if(menu.open)for(const other of (0, host.$$)('.hw-transfer-menu[open]'))if(other!==menu)other.open=false;};
  }
+ (0, host.$$)('[data-hw-gis-export]').forEach(btn=>btn.onclick=event=>{
+  event.stopPropagation();
+  const menu=btn.closest('.hw-transfer-menu');
+  if(menu)closeTransfer(btn);
+  void host.withButtonLock(btn,()=>openHighwayGisExport(btn),error=>host.toast(error.message||'ยังเปิดหน้าตรวจรายการไม่ได้',true));
+ });
  (0, host.$$)('[data-hw-export]').forEach(btn=>btn.onclick=()=>{closeTransfer(btn);exportHighwaySegments(btn.dataset.hwExport);});
  (0, host.$$)('[data-hw-go-import]').forEach(btn=>btn.onclick=()=>{
   const kind=btn.dataset.hwGoImport||'registry_bundle',imp=highwayState.importState;

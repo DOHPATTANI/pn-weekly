@@ -497,8 +497,11 @@ export const createHighwayPage = getBindings => ctx => {
  const sectionDepotName = hs.tab === 'sections' && hs.sectionDepotId
   ? (hs.sectionDepotId === 'unassigned' ? 'ยังไม่ระบุหมวด' : depotOptions.find(depot => String(depot.id) === hs.sectionDepotId)?.name)
   : '';
- const registryTransfer=()=>transferMenu('นำเข้า','<button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>')
-  +transferMenu('ส่งออก',`${sectionDepotName ? `<p class="sub" data-hw-export-scope>${hwEsc(sectionDepotName)} · ${rawSections.length} ตอนตามตัวกรอง</p>` : ''}<button type="button" class="btn${sectionDepotName ? ' hw-depot-export' : ''}" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>${hs.tab==='sections' && hs.sectionDepotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>`,{wideOnPhone:!!sectionDepotName});
+ const gisTableExport=kind=>!isSynthetic?`<button type="button" class="btn" data-hw-gis-export="${kind}">ส่งออกแนวเส้น GIS</button>`:'';
+ const gisRowExport=(kind,id,label,allowed=true)=>!isSynthetic&&allowed
+  ?`<button type="button" class="btn hw-btn-sm" data-hw-gis-export="${kind}" data-hw-gis-row-id="${hwEsc(id)}" aria-label="ส่งออกแนวเส้น GIS ${hwEsc(label)}">GIS</button>`:'';
+ const registryTransfer=(kind='')=>transferMenu('นำเข้า','<button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>')
+  +transferMenu('ส่งออก',`${sectionDepotName ? `<p class="sub" data-hw-export-scope>${hwEsc(sectionDepotName)} · ${rawSections.length} ตอนตามตัวกรอง</p>` : ''}<button type="button" class="btn${sectionDepotName ? ' hw-depot-export' : ''}" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}> ${hs.tab==='sections' && hs.sectionDepotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>${kind?gisTableExport(kind):''}`,{wideOnPhone:!!sectionDepotName});
 
  const renderSearchTab = () => {
   const mobilePane = hs.mobilePane === 'map' ? 'map' : 'table';
@@ -753,7 +756,7 @@ export const createHighwayPage = getBindings => ctx => {
    ${browseMap("routes", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนสายทาง">
     <div class="hw-pane-head"><div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการรายการทะเบียนสายทาง">
      
-      ${registryTransfer()}
+      ${registryTransfer('routes')}
      ${`<button type="button" class="btn primary" data-hw-action="add-route">เพิ่มสายทาง</button>`}
     </div></div>
     <div class="table-scroll">
@@ -775,6 +778,7 @@ export const createHighwayPage = getBindings => ctx => {
        <td><button type="button" role="switch" aria-checked="${rt.isActive?'true':'false'}" aria-label="สถานะสายทาง ${hwEsc(rt.routeCode)}" class="btn hw-status-switch" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive?'false':'true'}"><span class="hw-status-track" aria-hidden="true"></span><span>${rt.isActive?'ใช้งาน':'ปิดใช้งาน'}</span></button></td>
        <td>
         <div class="row-actions">
+         ${gisRowExport('routes',rt.id,rt.routeCode)}
          ${renderIconAction('history','data-hw-audit-entity','route:'+rt.id)}
          ${renderIconAction('edit','data-hw-edit-route',rt.id)}
         </div>
@@ -832,7 +836,7 @@ export const createHighwayPage = getBindings => ctx => {
     ${kpiHTML}
     ${browseMap("sections", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนตอนควบคุม">
      <div class="hw-pane-head"><div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลตอนควบคุม">
-      ${registryTransfer()}
+      ${registryTransfer('sections')}
       ${`<button type="button" class="btn primary" data-hw-action="add-section">เพิ่มตอนควบคุม</button>`}
      </div></div>
    <div class="table-scroll">
@@ -860,6 +864,7 @@ export const createHighwayPage = getBindings => ctx => {
         <td>${hwEsc(depotNames.get(sectionDepots.get(String(sec.id))) || 'ยังไม่ระบุ')}</td>
         <td class="management-column">
          <div class="row-actions hw-pav-actions">
+          ${gisRowExport('sections',sec.id,sec.routeCode+' '+sec.sectionCode)}
           ${renderIconAction('map','data-hw-show-section-map',sec.id,{label:'ดูแผนที่'})}
           ${renderIconAction('history','data-hw-audit-entity','section:'+sec.id)}
           ${renderIconAction('detail','data-hw-section-view',sec.id,{label:'ดู'})}
@@ -945,7 +950,7 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลบัญชีผิวทาง">
       ${transferMenu('นำเข้า', `<button type="button" class="btn" data-hw-import-csv>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="pavement_xml">นำเข้า XML/GML</button>`)}
-      ${transferMenu('ส่งออก', `<button type="button" class="btn${pf.depotId ? ' hw-depot-export' : ''}" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>${pf.depotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV (เพื่อดูข้อมูล)'}</button><button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`,{wideOnPhone:!!pf.depotId})}
+      ${transferMenu('ส่งออก', `<button type="button" class="btn${pf.depotId ? ' hw-depot-export' : ''}" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>${pf.depotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV (เพื่อดูข้อมูล)'}</button>${gisTableExport('pavement')}`,{wideOnPhone:!!pf.depotId})}
       ${PN_PAVEMENT_FORM_ENABLED&&!isSynthetic?'<button type="button" class="btn primary" data-hw-add-pavement-entry>เพิ่มบัญชีผิวทาง</button>':''}
      </div>
     </div>
@@ -967,6 +972,7 @@ export const createHighwayPage = getBindings => ctx => {
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-pavement="${hwEsc(seg.id)}"${colorAttr} tabindex="0" aria-selected="${isSel}">
          ${pavementTablePresentation.cells(seg,hwEsc)}
          <td class="hw-pav-commands"><div class="row-actions hw-pav-actions">
+          ${gisRowExport('pavement',seg.id,seg.routeCode+' '+seg.sectionCode,canEditRow)}
           ${canMap ? renderIconAction('map','data-hw-map-pavement',seg.id,{label:'ดูแผนที่'}) : ''}
           ${renderIconAction('history','data-hw-audit-entity','pavement:'+seg.id)}
           ${renderIconAction('detail','data-hw-detail-pavement',seg.id)}
@@ -1071,7 +1077,7 @@ export const createHighwayPage = getBindings => ctx => {
       <p class="sub">${rowSegs.length} ช่วง (สีเส้นตามฝั่งทาง คลิกแถวเพื่อดูแนวทะเบียน)</p>
      </div>
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลเขตทาง">
-      ${transferMenu('นำเข้า/ส่งออก', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button><button type="button" class="btn${rf.depotId ? ' hw-depot-export' : ''}" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>${rf.depotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button><button type="button" class="btn" data-hw-export="row-geojson" ${rowSegs.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`, {anchored:true})}
+      ${transferMenu('นำเข้า/ส่งออก', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button><button type="button" class="btn${rf.depotId ? ' hw-depot-export' : ''}" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>${rf.depotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>${gisTableExport('row')}`, {anchored:true})}
       ${!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มบัญชีเขตทาง</button>':''}
      </div>
     </div>
@@ -1095,6 +1101,7 @@ export const createHighwayPage = getBindings => ctx => {
          <td class="management-column">
           <div class="row-actions hw-pav-actions">
            ${ctx.rowMapDesktop && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-row-map-edit="${hwEsc(seg.id)}" data-row-map-section="${hwEsc(seg.sectionId)}">แนวเส้น</button>` : ''}
+           ${gisRowExport('row',seg.id,seg.routeCode+' '+seg.sectionCode,!seg.isReadOnlySample)}
            ${renderIconAction('map','data-hw-map-row',seg.id,{label:'ดูแผนที่'})}
           ${renderIconAction('history','data-hw-audit-entity','row:'+seg.id)}
 
