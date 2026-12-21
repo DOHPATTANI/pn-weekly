@@ -137,10 +137,14 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
   const stationText=await p.locator('[data-direction-station]').textContent();
   assert.equal(stationText,'กม. ทางการ (อ่านอย่างเดียว): 0+000 ถึง 5+000');
 
-  // Verify toolbar sits physically above map container
+  // The approved desktop layout places tools to the left of the map.
   const toolbarBox=await p.locator('[data-direction-toolbar]').boundingBox();
   const mapBox=await p.locator('[data-direction-map]').boundingBox();
-  assert.ok(toolbarBox&&mapBox&&toolbarBox.y+toolbarBox.height<=mapBox.y+1,'Toolbar must be above map');
+  assert.ok(toolbarBox&&mapBox&&toolbarBox.x+toolbarBox.width<=mapBox.x+1,'Toolbar must be to the left of the map');
+  assert.equal(await p.locator('.pn-direction-head h2').textContent(),'จัดการแนวเส้น');
+  assert.equal(await p.locator('[data-direction-tool="move"]').textContent(),'ลากจุด');
+  assert.equal(await p.locator('[data-direction-confirm]').textContent(),'บันทึก');
+  assert.equal(await p.locator('[data-direction-close]').textContent(),'ยกเลิก');
 
   // View mode before pressing สร้างแนวใหม่: disabled tools must explain reason
   assert.equal(await p.locator('[data-direction-start]').textContent(),'สร้างแนวใหม่');

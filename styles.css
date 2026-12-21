@@ -5454,6 +5454,58 @@ dialog.pn-direction-dialog::backdrop {
  font-weight: 500;
  flex: 1 1 240px;
 }
+
+/* Confirmed line-manager shell: source and scope on top; editing tools beside the map. */
+dialog.pn-direction-dialog { width: min(83rem, calc(100% - var(--space-6))); }
+.pn-direction-dialog [hidden] { display: none !important; }
+.pn-direction-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.pn-direction-close-top { min-inline-size: 2rem; min-block-size: 2rem; font-size: 1.25rem; }
+.pn-direction-top {
+ padding: var(--space-2) var(--space-3);
+ background: var(--pn-ui-elevated);
+ border: 1px solid var(--pn-ui-line);
+ border-radius: var(--radius-sm);
+}
+.pn-direction-top .pn-direction-group-heading { grid-column: 1 / -1; }
+.pn-direction-top .pn-direction-meta { padding: 0; border: 0; }
+.pn-direction-group-heading { display: block; color: var(--pn-ui-ink); font-size: var(--text-sm); }
+.pn-direction-workspace { display: grid; grid-template-areas: "map" "tools"; gap: var(--space-3); align-items: start; }
+.pn-direction-editor-tools { grid-area: tools; min-width: 0; display: grid; gap: var(--space-2); align-content: start; }
+.pn-direction-map-area { grid-area: map; min-width: 0; }
+.pn-direction-map { height: clamp(240px, 48dvh, 570px); }
+.pn-direction-map-placeholder {
+ display: grid; place-items: center; min-height: 13rem; margin: 0; padding: var(--space-3);
+ text-align: center; color: var(--pn-ui-hint); background: var(--pn-ui-elevated);
+ border: 1px solid var(--pn-ui-line); border-radius: var(--radius-sm);
+}
+.pn-direction-map:not([hidden]) + .pn-direction-map-placeholder { display: none; }
+.pn-direction-mode-choice { padding: var(--space-2) var(--space-3); }
+.pn-direction-mode-choice .pn-direction-radio {
+ padding-inline: var(--space-2); border: 1px solid var(--pn-ui-line); border-radius: var(--radius-sm);
+}
+.pn-direction-mode-choice .pn-direction-radio:has(input:checked) { background: var(--pn-ui-elevated); color: var(--pn-ui-ink); }
+.pn-direction-editor-tools .pn-direction-panels,
+.pn-direction-editor-tools .pn-direction-coord-grid { grid-template-columns: minmax(0, 1fr); }
+.pn-direction-toolbar-actions > .pn-direction-group-heading { flex: 1 0 100%; }
+.pn-direction-tool-group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: var(--space-1); }
+.pn-direction-tool-group button { min-width: 0; padding-inline: var(--space-1); }
+.pn-direction-tool-group button::before { display: block; line-height: 1; text-align: center; }
+.pn-direction-tool-group [data-direction-tool="move"]::before { content: "↕" / ""; }
+.pn-direction-tool-group [data-direction-tool="add"]::before { content: "+" / ""; }
+.pn-direction-tool-group [data-direction-tool="remove"]::before { content: "−" / ""; }
+.pn-direction-tool-group [data-direction-tool="cut"]::before { content: "✂" / ""; }
+.pn-direction-dialog[data-direction-mode="free"] [data-direction-osrm-box],
+.pn-direction-dialog[data-direction-mode="osrm"] [data-direction-free-tools],
+.pn-direction-dialog[data-direction-readonly="true"] .pn-direction-foot :is([data-direction-preview],[data-direction-confirm]) { display: none; }
+@media (min-width: 1024px) {
+ .pn-direction-workspace { grid-template-areas: "tools map"; grid-template-columns: minmax(19rem, 0.38fr) minmax(0, 1fr); }
+}
+@media (min-width: 1024px) {
+ .pn-direction-workspace { height: clamp(280px, 56dvh, 580px); align-items: stretch; }
+ .pn-direction-editor-tools { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+ .pn-direction-map-area, .pn-direction-map { height: 100%; min-height: 0; }
+ .pn-direction-map-placeholder { height: 100%; }
+}
 /* Hallmark · shape: app screen · genre: modern-minimal · redesign: full · brand: DESIGN.md · v2.0.0 */
 /* Hallmark · pre-emit critique: P5 H4 E5 S4 R4 V4 · weakest: R, legacy cascades repeated raw hex literals and glass blurs; centralized all colors, fonts, spacing, shadows and motion into semantic theme tokens */
 

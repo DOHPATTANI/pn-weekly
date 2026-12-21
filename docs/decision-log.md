@@ -1131,3 +1131,7 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Manual workflow runs use the full lane. Revert this CI-only commit to restore the previous routing.
 - Full checks keep the required aggregate job and original test commands; independent Roadnet/ROW and contract/CSV jobs run parallel with core. An unexpected skip or failure blocks the aggregate.
 - For a same-repository page-only PR, a successful GitHub Actions job records the checked-out tree, base, and affected pages. On the matching main push, CI queries that workflow's latest completed jobs, accepts only the merged PR and exact tree/base/pages, and otherwise runs the selected browser suites normally. The production build, open access and source guards, offline/PWA verification, and release gates always run. Direct pushes, fork PRs, missing evidence and full scope do not reuse checks.
+
+### 2026-12-21 | Align directional editor shell with the approved preview
+- Reuse the existing selected-side editor and database gates. Align title, footer actions, map placement, mode/paste/geometry groups, and actual labels to the approved preview; keep the registry and official KM read-only and pavement in read-only mode.
+- Keep actual Leaflet, OSM, OSRM, revision and save behavior. This presentation change does not claim a provider fix or add mock-only commands; do not present unimplemented join/export or routing actions as available.
