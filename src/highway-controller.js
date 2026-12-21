@@ -1364,7 +1364,8 @@ async function previewControlSectionDelete(opener){
   });
  }catch{if(displayed())status.textContent=unavailable;}
 }
-function openHighwayAuditDrawer(entityKind,entityId){
+function openHighwayAuditDrawer(entityKind,entityId,opener=null){
+ if(!['route','section','pavement','row'].includes(entityKind)||!entityId)return;
  ensureHighwayRegistrySeed();
  const vm=hwViewModel();
  let title='ประวัติการแก้ไขทะเบียนทางหลวง';
@@ -1374,9 +1375,50 @@ function openHighwayAuditDrawer(entityKind,entityId){
  }else if(entityKind==='section'){
   const s=vm.filteredSections.find(x=>x.id===entityId)||highwayState.registryData.sections.find(x=>x.id===entityId);
   if(s)title=`ประวัติตอนควบคุม · ${s.sectionCode??s.section_code??''} ${s.sectionName??s.section_name??''}`;
+ }else{
+  const vm=entityKind==='pavement'?hwPavementViewModel():hwRowViewModel();
+  const rows=vm.filteredSegments;
+  const r=(rows??[]).find(item=>String(item.id)===entityId);
+  title=entityKind==='pavement'?'ประวัติบัญชีผิวทาง':'ประวัติบัญชีเขตทาง';
+  if(r)title+=` · ทล. ${r.routeCode} ตอน ${r.sectionCode} · ${r.kmStartLabel}–${r.kmEndLabel}`;
  }
- highwayState.auditDrawer={open:true,entityKind,entityId,title};
- (0, host.render)();
+ const drawer={open:true,entityKind,entityId,title,trigger:opener?.dataset.hwAuditEntity,items:[],loading:false,nextOffset:null,
+  requestOffset:0,snapshotAt:null,error:null,connection:host.cloud?.config?.(),tab:highwayState.tab};
+ highwayState.auditDrawer=drawer;
+ void loadHighwayAuditPage(drawer,0);
+}
+function closeHighwayAuditDrawer(){
+ const drawer=highwayState.auditDrawer;
+ drawer.open=false;(0,host.render)();
+ if(drawer.trigger){
+  const target=[...(0,host.$$)('[data-hw-audit-entity]')].find(el=>el.dataset.hwAuditEntity===drawer.trigger);
+  target?.focus();
+ }
+}
+async function loadHighwayAuditPage(drawer,offset){
+ if(!drawer?.open||drawer.loading)return;
+ drawer.loading=true;drawer.error=null;drawer.requestOffset=offset;
+ const current=()=>host.view==='highways'&&drawer===highwayState.auditDrawer&&drawer.open&&
+  drawer.tab===highwayState.tab&&drawer.connection===host.cloud?.config?.();
+ const render=()=>{
+  if(!current())return;
+  (0,host.render)();
+  (0,host.$)('.hw-audit-drawer button[data-hw-close-audit]')?.focus();
+ };
+ render();
+ try{
+  if(!host.cloudMode||!host.online)throw Error('ต้องเชื่อมต่อฐานข้อมูลเพื่อดูประวัติของรายการนี้');
+  const dto=await host.cloud.loadHighwayRecordHistoryCloud(drawer.entityKind,drawer.entityId,offset,drawer.snapshotAt);
+  if(!current())return;
+  if(dto?.supportsHighwayRecordHistoryV1!==true||dto.kind!==drawer.entityKind||dto.id!==drawer.entityId||
+    !Array.isArray(dto.entries)||dto.entries.length>40||typeof dto.snapshotAt!=='string'||
+    (dto.nextOffset!=null&&dto.nextOffset!==offset+40))throw Error('ยังเปิดประวัติของรายการนี้ไม่ได้');
+  drawer.items=offset?drawer.items.concat(dto.entries):dto.entries;drawer.nextOffset=dto.nextOffset;drawer.snapshotAt=dto.snapshotAt;
+ }catch{
+  if(current())drawer.error=host.online?'โหลดประวัติไม่สำเร็จ กรุณาลองใหม่':'ต้องเชื่อมต่อฐานข้อมูลเพื่อดูประวัติของรายการนี้';
+ }finally{
+  if(current()){drawer.loading=false;render();}
+ }
 }
 function syncHighwayLineStylePanel(section){
  const panel = (0, host.$)('[data-hw-line-style-panel]');
@@ -2693,30 +2735,29 @@ function bindHighways(){
  (0, host.$$)('[data-hw-section-delete-preview]').forEach(button=>button.onclick=()=>void previewControlSectionDelete(button));
  (0, host.$$)('[data-hw-edit-route]').forEach(btn=>btn.onclick=()=>openHighwayRouteDialog(btn.dataset.hwEditRoute));
  (0, host.$$)('[data-hw-edit-section]').forEach(btn=>btn.onclick=()=>openHighwaySectionDialog(btn.dataset.hwEditSection));
- (0, host.$$)('[data-hw-toggle-active]').forEach(btn=>btn.onclick=()=>{
+ (0, host.$$)('[data-hw-toggle-active]').forEach(btn=>btn.onclick=event=>{
+  event.stopPropagation();
   const [kind,id,nextStr]=btn.dataset.hwToggleActive.split(':');
   toggleHighwayActiveRecord(kind,id,nextStr==='true');
  });
  (0, host.$$)('[data-hw-audit-entity]').forEach(btn=>btn.onclick=e=>{
   e.stopPropagation();
   const [kind,id]=btn.dataset.hwAuditEntity.split(':');
-  openHighwayAuditDrawer(kind,id);
+  openHighwayAuditDrawer(kind,id,btn);
  });
- (0, host.$$)('[data-hw-close-audit]').forEach(el=>el.onclick=()=>{
-  highwayState.auditDrawer.open=false;
-  (0, host.render)();
- });
- if(highwayState.auditDrawer.open){
-  const onEsc=e=>{
-   if(e.key==='Escape'&&highwayState.auditDrawer.open&&!(0, host.$)('#modal')?.open&&!(0, host.$)('#hw-road-manager')?.open){
-    e.preventDefault();
-    highwayState.auditDrawer.open=false;
-    document.removeEventListener('keydown',onEsc);
-    (0, host.render)();
-   }
-  };
-  document.addEventListener('keydown',onEsc);
- }
+ (0,host.$$)('[data-hw-close-audit]').forEach(el=>el.onclick=closeHighwayAuditDrawer);
+ const historyMore=(0,host.$)('[data-hw-audit-more]'),historyRetry=(0,host.$)('[data-hw-audit-retry]');
+ if(historyMore)historyMore.onclick=()=>void loadHighwayAuditPage(highwayState.auditDrawer,highwayState.auditDrawer.nextOffset);
+ if(historyRetry)historyRetry.onclick=()=>void loadHighwayAuditPage(highwayState.auditDrawer,highwayState.auditDrawer.requestOffset);
+ const auditDialog=(0,host.$)('.hw-audit-drawer');
+ if(auditDialog)auditDialog.onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();closeHighwayAuditDrawer();return;}
+  if(e.key!=='Tab')return;
+  const items=[...auditDialog.querySelectorAll('button:not([disabled])')];
+  if(!items.length)return;
+  if(e.shiftKey&&document.activeElement===items[0]){e.preventDefault();items.at(-1).focus();}
+  else if(!e.shiftKey&&document.activeElement===items.at(-1)){e.preventDefault();items[0].focus();}
+ };
 
  const styleForm = (0, host.$)('form[data-hw-line-style-preview]');
  if (styleForm) styleForm.onsubmit = event => {
