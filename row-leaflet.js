@@ -36,8 +36,8 @@ export function editRowLeafletPath(line,{type,index,point,end=index}){
  return next;
 }
 
-export function mountRowLeafletEditor(container,{line,getFocusPath,getEndpoints,getEditPath,getDraftPath,getActiveTool,activeTool='move',getSelectedIndex,onEndpoint,onEndpointMotion,onVertex,onMapClick,onState,tileUrl=OSM_TILES}){
- let L,map,reference,draft,handles,destroyed=false,renderTimer=null,tilesReady=false,tileFailures=0,dragging=false;
+export function mountRowLeafletEditor(container,{line,getFocusPath,getEndpoints,getAreaLayers,getShowLine,getEditPath,getDraftPath,getActiveTool,activeTool='move',getSelectedIndex,onEndpoint,onEndpointMotion,onVertex,onMapClick,onState,tileUrl=OSM_TILES}){
+ let L,map,reference,draft,handles,areas,areaRenderer,destroyed=false,renderTimer=null,tilesReady=false,tileFailures=0,dragging=false;
  const state=value=>{if(!destroyed)onState(value);};
  const readTool=()=>(typeof getActiveTool==='function'?getActiveTool():activeTool)||'move';
  const resolvedTileUrl=typeof tileUrl==='string'&&tileUrl.trim()?tileUrl.trim():OSM_TILES;
@@ -55,8 +55,17 @@ export function mountRowLeafletEditor(container,{line,getFocusPath,getEndpoints,
   handles.clearLayers();
   const edit=getEditPath(),active=getDraftPath()??edit,points=(active??[]).map(asLatLng);
   const tool=readTool(),selectedIdx=typeof getSelectedIndex==='function'?getSelectedIndex():null;
-  container.style.cursor=edit&&tool==='add'?'crosshair':'';
+  container.style.cursor=edit&&['add','extend'].includes(tool)?'crosshair':'';
+  const showLine=getShowLine?.()!==false;
+  reference.setStyle({opacity:showLine?1:0});draft.setStyle({opacity:showLine?1:0});
   draft.setLatLngs(points);
+  areas.clearLayers();
+  for(const area of getAreaLayers?.()??[]){
+   if(!area.path)continue;
+   const color=area.side==='left'?'#117363':'#a14e0a';
+   L.polygon(area.path.map(asLatLng),{interactive:false,renderer:areaRenderer,className:'pn-row-area-'+area.key,color,
+    fillOpacity:area.previous?0:.27,weight:2,dashArray:area.previous?'6 5':null}).addTo(areas).bringToBack();
+  }
   const vertices=(edit??getEndpoints()).map(asLatLng),last=vertices.length-1;
   if(last<1)return;
   const view=map.getBounds().pad(.15);
@@ -139,11 +148,13 @@ export function mountRowLeafletEditor(container,{line,getFocusPath,getEndpoints,
   osm.on('tileerror',()=>{tileFailures++;tilesReady=false;state('osm-unavailable');});
   osm.on('load',()=>{tilesReady=tileFailures===0&&container.isConnected;state(tilesReady?'ready':'osm-unavailable');});
   osm.addTo(map);
+  areaRenderer=L.svg({padding:.5});
+  areas=L.layerGroup().addTo(map);
   reference=L.polyline(line.map(asLatLng),{color:'#155e75',weight:6,interactive:false}).addTo(map);
   draft=L.polyline([],{color:'#a855f7',weight:4,interactive:false}).addTo(map);
   handles=L.layerGroup().addTo(map);
   map.on('click',event=>{
-   if(!tilesReady||destroyed||!getEditPath()||readTool()!=='add')return;
+   if(!tilesReady||destroyed||!getEditPath()||!['add','extend'].includes(readTool()))return;
    const point=asLonLat(event.latlng);
    if(validPair(point))onMapClick?.(point);
   });

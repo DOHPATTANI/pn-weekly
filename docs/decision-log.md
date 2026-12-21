@@ -1135,3 +1135,10 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 ### 2026-12-21 | Align directional editor shell with the approved preview
 - Reuse the existing selected-side editor and database gates. Align title, footer actions, map placement, mode/paste/geometry groups, and actual labels to the approved preview; keep the registry and official KM read-only and pavement in read-only mode.
 - Keep actual Leaflet, OSM, OSRM, revision and save behavior. This presentation change does not claim a provider fix or add mock-only commands; do not present unimplemented join/export or routing actions as available.
+
+### 2026-12-21 · ROW mapping: functional two-pane area editor
+- Adopted the updated desktop reference for the ROW dialog, not the directional-data model: actual ledger values and A/B controls on the left, OpenStreetMap and switchable centre/left/right/previous layers on the right. The left/right strips are visual estimates based on ledger widths only, never surveyed boundaries and never saved as polygons.
+- Compare, check width/junction, extend the selected line at B, reset, undo and layer switches are real actions. A shared kilometre is reported without changing the adjoining ledger row. Confirmation, exact readback and all existing RPC/width/station guards remain authoritative; no production data/schema change.
+- Kept the existing single centreline instead of copying route-direction storage. Existing fractional-station map editor hold is unchanged. Rollback: revert this commit; persisted ledger and placements are compatible.
+
+- Removed the former single-section preview window and its browser RPC bindings. Kept the historical SQL and stored data unchanged. In affected rows, «แนวเส้น» appears before map display; View/Edit/Delete remain contiguous.
