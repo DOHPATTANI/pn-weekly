@@ -13,12 +13,12 @@ function normalize(geometry) {
 function exactScope(a, b) { return scopeKeys.every(key => a?.[key] === b?.[key]); }
 function readCurrent(dto, requested) {
   const s = dto?.scope;
-  if (dto?.supportsDirectionalLinesV2 !== true || dto.status !== 'ready' ||
+  if (dto?.supportsDirectionalLinesV2 !== true || dto.status !== 'ready' || (requested.ownerType === 'pavement' && dto.supportsPavementDirectionSegmentsV1 !== true) ||
       !scopeKeys.slice(0, 5).every(key => typeof s?.[key] === 'string' && s[key] === requested[key]) ||
       !s.sourceId || typeof s.sourceId !== 'string' ||
       !Number.isSafeInteger(s.activationRevision) || s.activationRevision < 0 ||
       !Number.isSafeInteger(dto.revision) || dto.revision < 0) throw Error('ตอน ด้าน หรือรุ่นข้อมูลไม่ตรง กรุณาเปิดใหม่');
-  return {scope:Object.freeze(Object.fromEntries(scopeKeys.map(key => [key, s[key]]))),revision:dto.revision,canWrite:dto.canWrite === true,geometry:normalize(dto.geometry)};
+  return {scope:Object.freeze(Object.fromEntries(scopeKeys.map(key => [key, s[key]]))),revision:dto.revision,hasStoredGeometry:requested.ownerType==='pavement'?dto.hasStoredGeometry===true:dto.revision>1,canWrite:dto.canWrite === true,geometry:normalize(dto.geometry)};
 }
 export async function openDirectionalLineSession(requested, {read, save, assertCurrent = () => {}}) {
   if (!owners.has(requested?.ownerType) || !sides.has(requested?.side) ||
@@ -29,10 +29,10 @@ export async function openDirectionalLineSession(requested, {read, save, assertC
   assertCurrent();
   const before = readCurrent(await read(request), request);
   assertCurrent();
-  const canEdit = request.ownerType !== 'pavement' && before.canWrite;
+  const canEdit = before.canWrite;
   let pending = before.geometry, previewToken = null, busy = false, needsReopen = false;
   return Object.freeze({
-    scope:before.scope, revision:before.revision, canEdit,
+    scope:before.scope, revision:before.revision, hasStoredGeometry:before.hasStoredGeometry, canEdit,
     geometry:() => normalize(pending),
     edit(geometry) {
       if (!canEdit || busy || needsReopen) return false;

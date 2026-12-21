@@ -2190,7 +2190,7 @@ function bindDirectionalLineActions(){
    lane:String(pav.lane??'')
   }:null;
   const button=document.createElement('button');button.type='button';button.className='btn hw-btn-sm';
-  button.dataset.hwDirectionOwner=ownerType;button.textContent=ownerType==='pavement'?'ดูแนวเต็มตอน':ownerType==='control'?'แนวเส้น':'แนวเส้นซ้าย–ขวา';
+  button.dataset.hwDirectionOwner=ownerType;button.textContent='แนวเส้น';
   button.onclick=async event=>{
    event.stopPropagation();
    if(directionDismiss||directionOpening)return;
@@ -2207,15 +2207,7 @@ function bindDirectionalLineActions(){
     assertCurrent();
     directionDismiss=showDirectionalLineDialog({owner:{ownerType,ownerId},pavementSegment,sections:linked,assertCurrent,
      read:req=>host.cloud.readDirectionLineCloud(req),save:payload=>host.cloud.saveDirectionLineCloud(payload),
-     mountReadOnly(stage,receipt){
-      const config=hwPavementViewModel().config;
-      const handle=host.mountHighwayMap(stage,{apiKey:config.features?.longdoMap===false?'':config.longdoApiKey,
-       center:config.mapCenter,zoom:config.mapZoom,layerMode:'sections',registryMapView:'sections',
-       features:[{id:receipt.scope.sectionId,geometry:receipt.geometry,referenceGeom:receipt.geometry,
-        sectionName:'แนวอ้างอิงเต็มตอน · '+(receipt.scope.side==='left'?'ซ้าย':'ขวา')}],selectedSectionId:receipt.scope.sectionId});
-      return {destroy(){host.destroyHighwayMap(handle);stage.replaceChildren();}};
-     },
-     onReadback(receipt){directionPlacements.set(receipt.scope.sectionId+':'+receipt.scope.side,receipt);redraw=true;},
+     onReadback(receipt){if(ownerType!=='pavement'){directionPlacements.set(receipt.scope.sectionId+':'+receipt.scope.side,receipt);redraw=true;}},
      onClose(){directionDismiss=null;if(redraw&&host.view==='highways'&&highwayState.tab===tab)host.render();else if(button.isConnected)button.focus();}
     });
    }catch(error){
@@ -2230,7 +2222,7 @@ function bindDirectionalLineActions(){
    const container=item.parentElement;
    (container?.querySelector(mapAction)??container?.querySelector(details)??item).before(button);
   }
-  else item.after(button);
+  else (item.parentElement?.querySelector('[data-hw-audit-entity]')??item).before(button);
  }
 }
 function confirmedDirectionalMapFeatures(features,layerMode){

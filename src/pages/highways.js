@@ -738,9 +738,9 @@ export const createHighwayPage = getBindings => ctx => {
        <td><span class="pill ${rt.isActive ? '' : 'danger'}">${rt.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</span></td>
        <td>
         <div class="row-actions">
+         <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="route:${hwEsc(rt.id)}">ดูประวัติ</button>
          ${renderIconAction('edit','data-hw-edit-route',rt.id)}
          ${`<button type="button" class="btn hw-btn-sm ${rt.isActive ? 'danger' : ''}" data-hw-toggle-active="route:${hwEsc(rt.id)}:${rt.isActive ? 'false' : 'true'}">${rt.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>`}
-         <button type="button" class="btn hw-btn-sm" data-hw-audit-entity="route:${hwEsc(rt.id)}">ดูประวัติ</button>
         </div>
        </td>
       </tr>`).join('') || '<tr><td colspan="5" class="empty">ไม่พบสายทางตามเงื่อนไข</td></tr>'}
@@ -824,7 +824,7 @@ export const createHighwayPage = getBindings => ctx => {
         <td>${hwEsc(depotNames.get(sectionDepots.get(String(sec.id))) || 'ยังไม่ระบุ')}</td>
         <td class="management-column">
          <div class="row-actions hw-pav-actions">
-          ${renderIconAction('map','data-hw-show-section-map',sec.id,{label:'แสดงแนวเส้น',text:'แสดงแนวเส้น'})}
+          ${renderIconAction('map','data-hw-show-section-map',sec.id,{label:'ดูแผนที่'})}
           ${renderIconAction('detail','data-hw-section-view',sec.id,{label:'ดู'})}
           ${renderIconAction('edit','data-hw-edit-section',sec.id)}
           ${renderIconAction('delete','data-hw-section-delete-preview',sec.id)}
@@ -929,7 +929,7 @@ export const createHighwayPage = getBindings => ctx => {
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-pavement="${hwEsc(seg.id)}"${colorAttr} tabindex="0" aria-selected="${isSel}">
          ${pavementTablePresentation.cells(seg,hwEsc)}
          <td class="hw-pav-commands"><div class="row-actions hw-pav-actions">
-          ${canMap ? renderIconAction('map','data-hw-map-pavement',seg.id) : ''}
+          ${canMap ? renderIconAction('map','data-hw-map-pavement',seg.id,{label:'ดูแผนที่'}) : ''}
           ${renderIconAction('detail','data-hw-detail-pavement',seg.id)}
           ${canEditRow ? renderIconAction('edit','data-hw-edit-pavement',seg.id) : ''}
           ${canEditRow&&PN_PAVEMENT_FORM_ENABLED ? renderIconAction('delete','data-hw-remove-pavement',seg.id) : ''}
@@ -1054,8 +1054,8 @@ export const createHighwayPage = getBindings => ctx => {
          <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(pnRowChainage.distanceKm(seg.lengthM))} กม.</div></td>
          <td class="management-column">
           <div class="row-actions hw-pav-actions">
-           ${ctx.rowMapDesktop && !seg.isReadOnlySample ? `<button type="button" class="btn" data-row-map-edit="${hwEsc(seg.id)}" data-row-map-section="${hwEsc(seg.sectionId)}">แนวเส้น</button>` : ''}
-           ${renderIconAction('map','data-hw-map-row',seg.id)}
+           ${ctx.rowMapDesktop && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-row-map-edit="${hwEsc(seg.id)}" data-row-map-section="${hwEsc(seg.sectionId)}">แนวเส้น</button>` : ''}
+           ${renderIconAction('map','data-hw-map-row',seg.id,{label:'ดูแผนที่'})}
 
            ${!isSynthetic && !seg.isReadOnlySample ? renderIconAction('edit','data-hw-edit-row',seg.id)+renderIconAction('delete','data-hw-remove-row',seg.id) : ''}
           </div>
