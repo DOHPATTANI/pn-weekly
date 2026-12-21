@@ -263,6 +263,7 @@ jobs:
       - name: Verify scoped GIS and existing ROW/directional save round trips
         if: needs.scope.outputs.lane != 'page-only'
         run: |
+          npm run build
           node --test tests/highway-gis-codec.test.mjs tests/row-map-v2/desktop.local.mjs tests/directional-v2/desktop.local.mjs
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-gis-scoped-export.spec.ts --project desktop-reference --project mobile-390
       - name: Verify highway search actions and registry Browse filters
