@@ -50,13 +50,15 @@ async function verifyPnLegacyPavementOverlap(sectionId,rows){
  if(!Array.isArray(latest?.segments))throw Error('ตรวจสอบบัญชีผิวทางล่าสุดไม่ได้ จึงยังไม่นำเข้า');
  for(const entry of rows)(0,host.pavementCsv.assertNoLegacyPavementOverlap)(entry.normalized,latest.segments);
 }
-async function requireRowLedgerShape(insertOnly=false){
+const needsRowDecimal=record=>[record?.km_start_m,record?.km_end_m].some(value=>value!=null&&!Number.isInteger(Number(value)));
+async function requireRowLedgerShape(insertOnly=false,decimal=false){
  if(!host.cloudMode||!host.online||highwayState.isSyntheticFallback||typeof host.cloud.loadHighwaySegmentsCloud!=='function')
   throw Error('กรุณาเชื่อมต่อฐานข้อมูลก่อนบันทึกบัญชีเขตทาง');
  const connection=rowConnection(), result=await host.cloud.loadHighwaySegmentsCloud({kind:'row'});
  if(connection!==rowConnection()||result?.kind!=='row'||result.section_id!==null||!Array.isArray(result.segments)||
     result.row_ledger_columns_v2!==true||(insertOnly&&result.row_ledger_insert_only_v1!==true))
   throw Error('ฐานข้อมูลบัญชีเขตทางยังไม่รองรับรุ่นนี้ กรุณาโหลดใหม่ก่อนบันทึก');
+ if(decimal&&result.row_decimal_station_v1!==true)throw Error('ฐานข้อมูลบัญชีเขตทางยังไม่รองรับทศนิยมของหลัก กม. จึงยังไม่บันทึก');
  return result;
 }
 async function pnPublicCsvRequest(action,payload){
@@ -149,7 +151,7 @@ async function pnPublicCsvRequest(action,payload){
   const insertOnly=dataset==='row'&&payload.insertOnly===true;
   if(insertOnly){
    const a=Number(nextVals.km_start_m),b=Number(nextVals.km_end_m);
-   if(!(Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>=bounds.km_start_m&&b<=bounds.km_end_m&&a<b))
+   if(!(host.pnRowChainage.parse(a)!==null&&host.pnRowChainage.parse(b)!==null&&a>=bounds.km_start_m&&b<=bounds.km_end_m&&a<b))
     throw Error('ช่วง กม. ไม่ถูกต้องหรืออยู่นอกตอนควบคุมที่เลือก');
   }
   const changes=[];
@@ -220,7 +222,7 @@ async function pnPublicCsvRequest(action,payload){
    note:pick('note')
   };
   if(entry.mode==='manual'&&entry.dataset==='row'){
-   await requireRowLedgerShape(entry.insertOnly);
+   await requireRowLedgerShape(entry.insertOnly,needsRowDecimal(manualNorm));
    if(typeof host.cloud.upsertHighwayRowCloud!=='function')throw Error('ระบบบันทึกบัญชีเขตทางยังไม่พร้อม');
   }
   const rows=entry.mode==='csv'?entry.rows:[{row_no:1,raw:entry.values,normalized:manualNorm,errors:[],warnings:[]}];
@@ -229,8 +231,8 @@ async function pnPublicCsvRequest(action,payload){
    if(entry.mode==='manual'&&entry.dataset==='row'&&typeof host.cloud.upsertHighwayRowCloud==='function'){
     const result=await host.cloud.upsertHighwayRowCloud(manualNorm);
     const saved=result?.segment;
-    if(!saved?.id||saved.section_id!==manualNorm.section_id||saved.km_start_m!==manualNorm.km_start_m||
-       saved.km_end_m!==manualNorm.km_end_m||(entry.insertOnly?result.updated!==false:saved.id!==entry.segmentId||result.updated!==true))
+    if(!saved?.id||saved.section_id!==manualNorm.section_id||host.pnRowChainage.parse(saved.km_start_m)!==manualNorm.km_start_m||
+       host.pnRowChainage.parse(saved.km_end_m)!==manualNorm.km_end_m||(entry.insertOnly?result.updated!==false:saved.id!==entry.segmentId||result.updated!==true))
      throw Error('ยังยืนยันผลบันทึกเขตทางไม่ได้ กรุณาโหลดบัญชีล่าสุดก่อนลองใหม่');
    }else if(entry.mode==='manual'&&entry.dataset!=='row'&&typeof host.cloud.upsertHighwayPavementCloud==='function'){
     await host.cloud.upsertHighwayPavementCloud(manualNorm);
@@ -381,7 +383,7 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
  function syncSegment(){
   const {dataset,sectionId}=ownScope(),list=dataset==='row'?state.rowSegments:state.pavementSegments;
   const matches=(list??[]).filter(x=>String(x.sectionId??x.section_id)===sectionId&&x.is_active!==false&&x.isActive!==false);
-  const km=x=>Number.isSafeInteger(Number(x))?Math.floor(Number(x)/1000)+'+'+String(Number(x)%1000).padStart(3,'0'):'–';
+  const km=host.pnRowChainage.format;
   els.segmentId.innerHTML='<option value="">เลือกช่วงทาง</option>'+matches.map(x=>'<option value="'+(0, host.esc)(x.id)+'">'+
    (0, host.esc)(km(x.kmStartM??x.km_start_m)+' – '+km(x.kmEndM??x.km_end_m)+' · '+({left:'ซ้าย',right:'ขวา',both:'ทั้งสองฝั่ง'}[x.side]??'')+
    (dataset==='pavement'?' · '+noValue(x.surveyYear??x.survey_year):''))+'</option>').join('');
@@ -389,14 +391,14 @@ async function openPnPublicManualDialog(selectedSegment=null, selectedDataset=nu
   return matches.length;
  }
  const stationField=key=>key==='km_start_m'||key==='km_end_m';
- const stationMetres=value=>(0, host.parseKmMetresStrict)(typeof value==='string'&&/^\d+$/.test(value)?Number(value):value);
+ const stationMetres=value=>rowEdit?host.pnRowChainage.parse(value):(0,host.parseKmMetresStrict)(typeof value==='string'&&/^\d+$/.test(value)?Number(value):value);
  function renderFields(record){
   const data=record.values;
   const field=key=>{
    const row=data[key];
    const label=stationField(key)?row.label.replace(/\s*\(ม\.\)$/,''):key==='side'?'ฝั่งทาง':row.label;
    const attr=' data-manual-field="'+(0, host.esc)(key)+'"'+(key==='row_width_m'?' readonly aria-describedby="pn-row-width-note"':'');
-   const value=stationField(key)&&row.value!=null?(0, host.formatKmPlusFromMetres)(row.value):noValue(row.value);
+   const value=stationField(key)&&row.value!=null?(rowEdit?host.pnRowChainage.format:(0,host.formatKmPlusFromMetres))(row.value):noValue(row.value);
    const control=key==='side'
     ? '<select'+attr+'><option value="">ไม่เปลี่ยนฝั่งทาง</option>'+Object.entries({both:'ทั้งสองฝั่ง',left:'ซ้ายทาง',right:'ขวาทาง'}).map(([v,title])=>'<option value="'+v+'"'+(v===value?' selected':'')+'>'+title+'</option>').join('')+'</select>'
     : '<input'+attr+' value="'+(0, host.esc)(value)+'" '+(stationField(key)?'placeholder="เช่น 69+759"':['num','int','positive'].includes(row.kind)?'inputmode="decimal"':'')+'>';
@@ -690,7 +692,7 @@ function openPnPublicCsvDialog({rowEntry=false,sectionId:initialSectionId=''}={}
   let csv,fileName;
   if(rowEntry){
    if(!form.reportValidity())return;
-   const a=(0,host.parseKmMetresStrict)(els.kmStart.value),b=(0,host.parseKmMetresStrict)(els.kmEnd.value);
+   const a=host.pnRowChainage.parse(els.kmStart.value),b=host.pnRowChainage.parse(els.kmEnd.value);
    const width=el=>el.value.trim()===''?null:el.valueAsNumber;
    if(a===null||b===null)throw Error('กรุณากรอกช่วง กม. ให้ถูกต้อง');
    show(await session.preview({kind,dataset:'row',action:'review',insertOnly:true,sectionId,
@@ -1753,7 +1755,7 @@ async function stageCurrentHighwayImport(){
   const useCloud=host.cloudMode&&host.online&&!highwayState.isSyntheticFallback&&typeof host.cloud.stageHighwayImportCloud==='function';
   if(payload.kind==='row_csv'){
    if(!useCloud)throw Error('กรุณาเชื่อมต่อก่อนตรวจ CSV เขตทาง');
-   const result=await requireRowLedgerShape();
+   const result=await requireRowLedgerShape(false,payload.rows.some(row=>needsRowDecimal(row.normalized)));
    if(highwayState.importState!==imp)
     throw Error('ยังตรวจบัญชีเขตทางล่าสุดไม่ได้ กรุณาลองใหม่');
    const split=result.segments.filter(seg=>(seg.is_active??seg.isActive)!==false&&seg.side&&seg.side!=='both');
@@ -1921,7 +1923,7 @@ async function commitHighwayImportBatch(batchId){
   const batch=imp.activeBatch?.id===batchId?imp.activeBatch:imp.batches.find(item=>item.id===batchId);
   const guarded=batch?.kind==='row_csv';
   if(!batch||(guarded&&!useCloud))throw Error('กรุณาโหลดชุดนำเข้าและเชื่อมต่อใหม่');
-  if(guarded)await requireRowLedgerShape();
+  if(guarded)await requireRowLedgerShape(false,imp.activeBatchRows.some(row=>needsRowDecimal(row.normalized)));
   const res=useCloud?await host.cloud.commitHighwayImportCloud(batchId,guarded):hwLocalCommitBatch(batchId);
   imp.activeBatch=res.batch||null;
   if(useCloud){
@@ -2044,7 +2046,7 @@ function exportHighwaySegments(target){
   (0, host.toast)(`ส่งออก ${baseName}.csv แล้ว (${rows.length} รายการ)`);
  }else if(target.endsWith('-geojson')){
   const fc=(0, host.buildSegmentsGeoJson)(rows.map(row=>Object.hasOwn(row,'recordedGeometry')
-   ? {...row,geometry:row.recordedGeometry,referenceGeom:row.recordedGeometry} : row));
+   ? {...row,geometry:row.recordedGeometry,referenceGeom:row.recordedGeometry} : row),{rowDecimal:target==='row-geojson'});
   (0, host.download)(JSON.stringify(fc,null,2),`${baseName}.geojson`,'application/geo+json;charset=utf-8');
   (0, host.toast)(`ส่งออก ${baseName}.geojson แล้ว (${rows.length} ฟีเจอร์)`);
  }

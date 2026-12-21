@@ -577,9 +577,11 @@ function _hwSelLedgerSegment(seg, idx, prefix, sectionById, registrySlice, rules
  const routeCode = sec?.routeCode || rules.normalizeHighwayCodeInput(seg.routeCode ?? seg.route_code);
  const sectionCode = sec?.sectionCode || rules.normalizeHighwayCodeInput(seg.sectionCode ?? seg.section_code);
  const sectionName = sec?.sectionName ?? rules.normalizeHighwayCodeInput(seg.sectionName ?? seg.section_name);
- const kmStartM = rules.parseKmMetresStrict(seg.kmStartM ?? seg.km_start_m);
- const kmEndM = rules.parseKmMetresStrict(seg.kmEndM ?? seg.km_end_m);
- const lengthM = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM ? kmEndM - kmStartM : (Number(seg.length_m ?? seg.lengthM) || 0);
+ const rowChainage=prefix==='ROW'?globalThis.__PN_HIGHWAY_IMPORT__?.pnRowChainage:null;
+ const parseStation=rowChainage?.parse??rules.parseKmMetresStrict;
+ const kmStartM = parseStation(seg.kmStartM ?? seg.km_start_m);
+ const kmEndM = parseStation(seg.kmEndM ?? seg.km_end_m);
+ const lengthM = kmStartM !== null && kmEndM !== null && kmEndM > kmStartM ? (rowChainage?.metres(kmStartM,kmEndM)??kmEndM-kmStartM) : (Number(seg.length_m ?? seg.lengthM) || 0);
  const side = rules.normalizeHighwayCodeInput(seg.side).toLowerCase() || 'both';
  const sourceStatus = rules.normalizeHighwayCodeInput(seg.sourceStatus ?? seg.source_status);
  const note = rules.normalizeHighwayCodeInput(seg.note);
@@ -609,11 +611,11 @@ function _hwSelLedgerSegment(seg, idx, prefix, sectionById, registrySlice, rules
    km_start_m: kmStartM,
    kmEndM,
    km_end_m: kmEndM,
-   kmStartLabel: rules.formatKmPlusFromMetres(kmStartM),
-   kmEndLabel: rules.formatKmPlusFromMetres(kmEndM),
+   kmStartLabel: (rowChainage?.format??rules.formatKmPlusFromMetres)(kmStartM),
+   kmEndLabel: (rowChainage?.format??rules.formatKmPlusFromMetres)(kmEndM),
    lengthM,
    length_m: lengthM,
-   lengthKm: +(lengthM / 1000).toFixed(3),
+   lengthKm: +(lengthM / 1000).toFixed(rowChainage?5:3),
    geometry: geom,
    referenceGeom: geom,
    geometrySource: reference?.source ?? (hasGeometry ? 'segment' : null),

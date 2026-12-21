@@ -28,7 +28,7 @@ for(const variant of ['add','edit'] as const)test('ROW '+variant+' keeps canonic
   if(rpc==='pn2_highway_pavement_distance_v1')return route.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_registry')return route.fulfill({json:{routes:[road,otherRoad],sections:[section,otherSection],audit:[]}});
   if(rpc==='pn2_highway_list_import_batch')return route.fulfill({json:{batch:null,rows:[]}});
-  if(rpc==='pn2_highway_list_segments'&&req.postDataJSON().requested_kind==='row')return route.fulfill({json:{kind:'row',section_id:null,row_ledger_columns_v2:true,row_ledger_insert_only_v1:insertOnlyReady,segments:[{...row,row_width_m:40}]}});
+  if(rpc==='pn2_highway_list_segments'&&req.postDataJSON().requested_kind==='row')return route.fulfill({json:{kind:'row',section_id:null,row_ledger_columns_v2:true,row_ledger_insert_only_v1:insertOnlyReady,row_decimal_station_v1:insertOnlyReady,segments:[{...row,row_width_m:40}]}});
   if(rpc==='pn2_highway_list_segments')return route.fulfill({json:{segments:[]}});
   if(rpc==='pn2_highway_upsert_row_segment'){
    writes.push(req.postDataJSON().payload);
@@ -93,7 +93,7 @@ for(const variant of ['add','edit'] as const)test('ROW '+variant+' keeps canonic
   await choose('section',/0202/);
   await expect(sectionNative).toHaveValue('qa-sec-2');
   await expect(form.locator('[name=side],[name=legalReference]')).toHaveCount(0);
-  await form.locator('[name=kmStart]').fill('10+000');await form.locator('[name=kmEnd]').fill('10+100');
+  await form.locator('[name=kmStart]').fill('10+000.25');await form.locator('[name=kmEnd]').fill('10+100.75');
   await form.locator('[name=leftWidth]').fill('0');await form.locator('[name=rightWidth]').fill('20');
   await press(form.locator('[data-csv-prepare]'));
   const preview=form.locator('[data-hw-action="confirm-csv-review"]');
@@ -110,7 +110,7 @@ for(const variant of ['add','edit'] as const)test('ROW '+variant+' keeps canonic
   await press(form.locator('[data-csv-prepare]'));await expect(preview).toBeVisible();
   await press(preview);
   await expect.poll(()=>writes.length).toBe(1);
-  expect(writes[0]).toEqual({insert_only:true,section_id:otherSection.id,km_start_m:10000,km_end_m:10100,row_width_left_m:0,row_width_right_m:20});
+  expect(writes[0]).toEqual({insert_only:true,section_id:otherSection.id,km_start_m:10000.25,km_end_m:10100.75,row_width_left_m:0,row_width_right_m:20});
   await expect(modal).toBeHidden();
   expect(unexpected).toEqual([]);
   return;
@@ -128,11 +128,11 @@ for(const variant of ['add','edit'] as const)test('ROW '+variant+' keeps canonic
   await expect(form.locator('[name=segmentId]')).toBeHidden();
   await expect(form.locator('[data-manual-field=side],[data-manual-field=legal_reference]')).toHaveCount(0);
   await expect(form.locator('.pn-smart-choice')).toHaveCount(0);
-  await form.locator('[data-manual-field=km_end_m]').fill('11+001');
+  await form.locator('[data-manual-field=km_end_m]').fill('11+001.25');
   const preview=form.locator('[data-hw-action="confirm-csv-review"]');
   await press(form.locator('[data-manual-prepare]'));
   await expect(preview).toBeVisible();
-  await form.locator('[data-manual-field=km_end_m]').fill('11+002');
+  await form.locator('[data-manual-field=km_end_m]').fill('11+002.50');
   await expect(preview).toHaveCount(0);
   await expect(page.locator('html')).not.toHaveAttribute('data-row-side-changes');
  }

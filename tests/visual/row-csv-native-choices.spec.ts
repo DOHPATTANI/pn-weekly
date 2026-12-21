@@ -11,6 +11,7 @@ const fallback='km_start,km_end,row_width_left_m,row_width_right_m\n10+300,10+45
 type RowCsvWindow=Window&{releaseRowCsv?:()=>Promise<void>;qaFinishRowRead?:Record<string,(ok:boolean)=>Promise<void>>;qaRejectRowDigest?:()=>void};
 const deferred=()=>{let resolve!:()=>void;const promise=new Promise<void>(f=>{resolve=f;});return {promise,resolve};};
 async function mock(page:Page,withHistory=false){
+ let decimalStations=false;
  const stages:unknown[]=[],commits:unknown[]=[],unexpected:string[]=[];
  const stageGate=deferred(),commitGate=deferred();
  let historyRefreshes=0;
@@ -23,7 +24,7 @@ async function mock(page:Page,withHistory=false){
   if(rpc==='pn2_load_branding')return req.fulfill({json:{}});
   if(rpc==='pn2_highway_list_registry')return req.fulfill({json:{routes:[route],sections:[section,otherSection],audit:[]}});
   if(rpc==='pn2_highway_pavement_distance_v1')return req.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
-  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{kind:req.request().postDataJSON().requested_kind,section_id:null,row_ledger_columns_v2:true,segments:[]}});
+  if(rpc==='pn2_highway_list_segments')return req.fulfill({json:{kind:req.request().postDataJSON().requested_kind,section_id:null,row_ledger_columns_v2:true,row_decimal_station_v1:decimalStations,segments:[]}});
   if(rpc==='pn2_highway_list_import_batch'){
    const id=req.request().postDataJSON().requested_batch_id;
    if(withHistory&&id){
@@ -48,7 +49,7 @@ async function mock(page:Page,withHistory=false){
   }
   unexpected.push(rpc??'');return req.abort();
  });
- return {stages,commits,unexpected,stageGate,commitGate,historyRefreshes:()=>historyRefreshes};
+ return {stages,commits,unexpected,stageGate,commitGate,enableDecimal:()=>{decimalStations=true;},historyRefreshes:()=>historyRefreshes};
 }
 async function studio(page:Page){
  await page.goto('/highways');
@@ -284,4 +285,22 @@ test('ROW CSV digest failure unlocks only the original draft',async({page})=>{
  await expect(dialog.getByText('pending-digest.csv',{exact:true})).toHaveCount(0);
  await expect(dialog.locator('[data-hw-action=stage-import]')).toBeEnabled();
  expect([stages,commits,unexpected]).toEqual([[],[],[]]);
+});
+
+test('checked ROW CSV keeps fractional stations and refuses staging on the old capability',async({page})=>{
+ const {stages,commits,unexpected,stageGate,enableDecimal}=await mock(page);
+ const {dialog,upload}=await studio(page);
+ const csv='route_code,section_code,km_start,km_end,distance_km,row_width_left_m,row_width_right_m\n0042,0201,10+100.01,10+100.25,0.00024,8,9\n';
+ await upload('synthetic-decimal.csv',csv);
+ await expect(dialog.locator('[data-table-owner=highways-import-preview]')).toContainText('10+100.01 – 10+100.25');
+ await expect(dialog.getByText(/ระยะทางที่ผ่าน 0\.00024 กม\./)).toBeVisible();
+ const stage=dialog.locator('[data-hw-action=stage-import]');
+ await stage.click();
+ await expect(dialog.getByText(/ฐานข้อมูลบัญชีเขตทางยังไม่รองรับทศนิยมของหลัก กม\./).first()).toBeVisible();
+ expect(stages).toEqual([]);
+ enableDecimal();stageGate.resolve();
+ await stage.click();
+ await expect.poll(()=>stages.length).toBe(1);
+ expect(stages[0]).toMatchObject({rows:[{normalized:{km_start_m:10100.01,km_end_m:10100.25,length_m:.24}}]});
+ expect(commits).toEqual([]);expect(unexpected).toEqual([]);
 });

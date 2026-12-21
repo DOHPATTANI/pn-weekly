@@ -1097,7 +1097,7 @@ const {
  get normalizeImportBatch(){return normalizeImportBatch;},
  get operationFeedback(){return operationFeedback;},
  get parseHighwayLineStyle(){return parseHighwayLineStyle;},
- get parseKmMetresStrict(){return parseKmMetresStrict;},
+ get parseKmMetresStrict(){return parseKmMetresStrict;}, get pnRowChainage(){return pnRowChainage;},
  get parsePavementGml(){return parsePavementGml;},
  get parseRegistryCsv(){return parseRegistryCsv;},
  get parseRowCsv(){return parseRowCsv;},

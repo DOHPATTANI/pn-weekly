@@ -27,6 +27,29 @@ const _hwiNullDash = v => {
  return !t || t === '-' ? null : t;
 };
 
+// ROW alone accepts hundredths of a metre. Keep exact scaled integers until final conversion.
+export const pnRowChainage = (()=>{
+ const scaled=value=>{
+  if(typeof value!=='number'&&typeof value!=='string')return null;
+  const text=String(value).normalize('NFKC').trim();
+  const match=/^(?:(\d+)\+(\d{1,3})|(\d+))(?:\.(\d{1,2}))?$/.exec(text);
+  if(!match)return null;
+  const whole=match[1]===undefined?Number(match[3]):Number(match[1])*1000+Number(match[2]);
+  const cents=whole*100+Number((match[4]||'').padEnd(2,'0'));
+  return Number.isSafeInteger(cents)?cents:null;
+ };
+ const parse=value=>{const n=scaled(value);return n===null?null:n/100;};
+ const format=value=>{
+  const n=scaled(value);if(n===null)return '–';
+  const whole=Math.floor(n/100),fraction=n%100;
+  return Math.floor(whole/1000)+'+'+String(whole%1000).padStart(3,'0')+
+   (fraction?'.'+String(fraction).padStart(2,'0').replace(/0$/,''):'');
+ };
+ const metres=(start,end)=>{const a=scaled(start),b=scaled(end);return a===null||b===null||b<a?null:(b-a)/100;};
+ const distanceKm=length=>(length/1000).toFixed(5).replace(/0{1,2}$/,'');
+ return Object.freeze({parse,format,metres,distanceKm});
+})();
+
 function _hwiParseKm(value) {
  if (value === null || value === undefined || typeof value === 'boolean') return null;
  if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -555,8 +578,9 @@ export function normalizeImportRow(record, context = {}) {
 
  const kmStartRaw = _hwiNorm(f.km_start);
  const kmEndRaw = _hwiNorm(f.km_end);
- const kmStart = _hwiParseKm(kmStartRaw);
- const kmEnd = _hwiParseKm(kmEndRaw);
+ const parseStation = context.rowCsvAggregate ? pnRowChainage.parse : _hwiParseKm;
+ const kmStart = parseStation(kmStartRaw);
+ const kmEnd = parseStation(kmEndRaw);
  if (!kmStartRaw) errors.push('km_start_blank'); else if (kmStart === null) errors.push('km_start_invalid');
  if (!kmEndRaw) errors.push('km_end_blank'); else if (kmEnd === null) errors.push('km_end_invalid');
  if (kmStart !== null && kmEnd !== null && kmEnd <= kmStart) errors.push('km_range_invalid');
@@ -720,7 +744,7 @@ export function normalizeImportRow(record, context = {}) {
    survey_year: surveyYear,
    km_start_m: kmStart,
    km_end_m: kmEnd,
-   length_m: kmEnd - kmStart,
+   length_m: context.rowCsvAggregate ? pnRowChainage.metres(kmStart,kmEnd) : kmEnd - kmStart,
    side: sideRes.value,
    direction: _hwiNullDash(f.direction),
    lane: derivedLane,
@@ -771,8 +795,8 @@ export function normalizeImportBatch(parsed, context = {}) {
     const n=r.normalized,left=n.row_width_left_m,right=n.row_width_right_m;
     const km=_hwiNullDash(f.distance_km);
     const metres=_hwiNullDash(Object.entries(rec.raw??{}).find(([key])=>_hwiNorm(key).toLowerCase()==='length_m')?.[1]);
-    if((km!=null&&Math.abs(Number(km)*1000-n.length_m)>1e-6)||
-       (metres!=null&&(!/^[0-9]+$/.test(metres)||Number(metres)!==n.length_m)))r.errors.push('row_csv_distance_conflict');
+    if((km!=null&&(!/^\d+(?:\.\d{1,5})?$/.test(km)||Math.round(Number(km)*100000)!==Math.round(n.length_m*100)))||
+       (metres!=null&&(!/^\d+(?:\.\d{1,2})?$/.test(metres)||pnRowChainage.parse(metres)!==n.length_m)))r.errors.push('row_csv_distance_conflict');
     if(left!=null&&right!=null&&n.row_width_m!=null&&Math.abs(left+right-n.row_width_m)>1e-6)r.errors.push('row_csv_total_conflict');
     r.normalized={section_id:n.section_id,route_code:n.route_code,section_code:n.section_code,km_start_m:n.km_start_m,
      km_end_m:n.km_end_m,length_m:n.length_m,row_width_left_m:left,row_width_right_m:right};
@@ -1590,8 +1614,10 @@ export function buildVisibleHighwaySegmentsCsv(rows, kind) {
   for(const row of rows||[]){
    if(row?.side&&_hwiNormalizeSide(row.side,null).value!=='both')throw Error('พบข้อมูลเขตทางเดิมแยกฝั่ง กรุณาตรวจทะเบียนก่อนส่งออก CSV แบบรวม');
    const rec=_hwiRowToExportRecord(row);
-   const a=_hwiParseKm(rec.km_start_m),b=_hwiParseKm(rec.km_end_m);
-   rec.distance_km=a!=null&&b!=null&&b>a?((b-a)/1000).toFixed(3):null;
+   const length=pnRowChainage.metres(rec.km_start_m,rec.km_end_m);
+   if(!(length>0))throw Error('ส่งออกบัญชีเขตทางไม่ได้: ช่วง กม. ไม่ถูกต้อง');
+   rec.km_start=pnRowChainage.format(rec.km_start_m);rec.km_end=pnRowChainage.format(rec.km_end_m);
+   rec.distance_km=pnRowChainage.distanceKm(length);
    if(rec.row_width_left_m!=null&&rec.row_width_left_m!==''&&rec.row_width_right_m!=null&&rec.row_width_right_m!=='')
     rec.row_width_m=+(Number(rec.row_width_left_m)+Number(rec.row_width_right_m)).toFixed(2);
    lines.push(columns.map(key=>_hwiCsvCell(rec[key])).join(','));
@@ -1785,11 +1811,15 @@ export function buildPavementPublicExportCsv(rows){
  return buildPavementExchangeCsv((rows||[]).map(row=>row?{...row,note:row.pavement_csv_note??null}:row));
 }
 
-export function buildSegmentsGeoJson(rows) {
+export function buildSegmentsGeoJson(rows, { rowDecimal = false } = {}) {
  return {
   type: 'FeatureCollection',
   features: (rows || []).map(r => {
    const rec = _hwiRowToExportRecord(r);
+   if(rowDecimal){
+    rec.km_start=pnRowChainage.format(rec.km_start_m);rec.km_end=pnRowChainage.format(rec.km_end_m);
+    rec.length_m=pnRowChainage.metres(rec.km_start_m,rec.km_end_m);
+   }
    const properties = {};
    for (const c of SEGMENT_EXPORT_COLUMNS) properties[c] = rec[c] ?? null;
    properties.km_start_m = rec.km_start_m ?? null;
@@ -1806,6 +1836,7 @@ export function buildSegmentsGeoJson(rows) {
 globalThis.__PN_HIGHWAY_IMPORT__ = Object.freeze({
  HIGHWAY_IMPORT_TH_BOUNDS,
  HIGHWAY_IMPORT_MAX_FEATURES,
+ pnRowChainage,
  DEFAULT_IMPORT_MAPPING,
  validateImportMapping,
  resolveImportColumns,
