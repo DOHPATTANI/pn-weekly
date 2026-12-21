@@ -22,14 +22,16 @@ const coverage = base.extend({
         }
         complete = true;
       }
-      mkdirSync('impact-out/rows',{recursive:true});
-      writeFileSync('impact-out/rows/'+randomUUID()+'.json',JSON.stringify({
-        file:info.file.split('/').pop(), id:info.project.name+':'+info.testId,
-        ms:Date.now()-started, hits:[...hits],complete,failed:info.status!==info.expectedStatus
-      }));
       if (process.env.PN_CANARY_MODE === 'coverage') {
+        // Preflight evidence belongs to the job log, not the full coverage baseline.
         console.log(JSON.stringify({ coveredFunctions: hits.size, coverageComplete: complete }));
         if (!complete || !hits.size) throw new Error('Canary captured no app coverage');
+      } else {
+        mkdirSync('impact-out/rows',{recursive:true});
+        writeFileSync('impact-out/rows/'+randomUUID()+'.json',JSON.stringify({
+          file:info.file.split('/').pop(), id:info.project.name+':'+info.testId,
+          ms:Date.now()-started, hits:[...hits],complete,failed:info.status!==info.expectedStatus
+        }));
       }
     }
   }

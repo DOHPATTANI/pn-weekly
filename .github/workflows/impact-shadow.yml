@@ -3,6 +3,12 @@ on:
   pull_request:
     paths: ['tools/impact/**', '.github/workflows/impact-shadow.yml']
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Run only shard startup by default; full is an explicit Shadow baseline
+        type: choice
+        options: [startup-only, full, diagnostic]
+        default: startup-only
 permissions:
   contents: read
 jobs:
@@ -25,7 +31,7 @@ jobs:
       - name: Verify real Chromium coverage of the Weekly renderer
         run: grep -F 'weekly-page.js#weeklyDetailDialog' impact-out/rows/*.json
   shadow:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || inputs.mode != 'diagnostic'
     needs: probe
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -42,24 +48,39 @@ jobs:
           node-version: 22
           cache: npm
       - uses: actions/cache/restore@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
         with:
           path: impact-history
           key: pn-impact-v1-${{ github.run_id }}
           restore-keys: pn-impact-v1-
       - run: npm ci --prefer-offline
-      - run: npm install --prefix tools/impact --ignore-scripts --no-save --no-audit acorn@8.15.0
-      - name: Full Chromium comparison in disposable offline container
+      - if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
+        run: npm install --prefix tools/impact --ignore-scripts --no-save --no-audit acorn@8.15.0
+      - name: Verify synthetic startup before the full Chromium shard
+        env:
+          SHADOW_SHARD: ${{ matrix.shard }}
+          SHADOW_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'startup-only' }}
         run: |
-          docker run --rm --network none --ipc=host -v "$PWD:/work" -w /work -e CI=true mcr.microsoft.com/playwright:v1.64.0-noble node tools/impact/shadow.mjs run ${{ matrix.shard }}
+          set -euo pipefail
+          network="pn-impact-full-${GITHUB_RUN_ID}-${SHADOW_SHARD}"
+          docker network create --internal "$network"
+          trap 'docker network rm "$network" >/dev/null' EXIT
+          test "$(docker network inspect "$network" --format '{{.Internal}}')" = true
+          image=mcr.microsoft.com/playwright:v1.64.0-noble
+          container=(docker run --rm --network "$network" --ipc=host -v "$PWD:/work" -w /work -e CI=true)
+          "${container[@]}" -e PN_CANARY_ISOLATION=internal "$image" node tools/impact/shadow.mjs canary
+          if [[ "$SHADOW_MODE" == full ]]; then
+            "${container[@]}" "$image" node tools/impact/shadow.mjs run "$SHADOW_SHARD"
+          fi
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
         with:
           name: shadow-${{ matrix.shard }}
           path: impact-out/rows
           retention-days: 3
   compare:
     needs: shadow
-    if: always() && github.event_name == 'workflow_dispatch' && !cancelled()
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.mode == 'full' && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -93,7 +114,7 @@ jobs:
           path: impact-out/*.json
           retention-days: 14
   startup_canary:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     strategy:
