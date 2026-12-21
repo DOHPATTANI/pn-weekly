@@ -2486,8 +2486,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 import {createReleaseRouter,bindCoherentRefreshNotice,matchesReleaseStylesheet,releasePrintStylesheet} from './offline-release-pins.js';
-const PN_OFFLINE_ID="6ed92975ed29c05b";
-const PN_OFFLINE_DIGESTS={"styles.css":"41fe7653b21a0c9ae63bbfad2078ceb2e90f289ddfdb30a6bbe39af64e4e5376","roadnet.js":"252ec33dd01d214bb2b9904fc7373bbe5edde8c9cdcc37e5edd55ce956212ae1","highway-page.js":"ea41a5c82b5cd4212aed3106385fbcc5d73588f31ef8e4f3ff3754c05aaf7dc5","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"feda51f69ad1aa5ef0777b0a9301cfe3926f4155a192c4ca35e7db2738508d81","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"5e785f6f6e7e962341692bc6cac55a3af0b9eb5d84d12177392cbf11665e93c2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"5d73cbf2966f431d269724e8edc13a907dd865156b11a849edf9076fecf8dc29","row-leaflet.js":"3163d2bfbd8f41aec631ee3c0e961ddea0f10283be8e63d3fd673474544b3ea9","row-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","row-leaflet.css":"337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303","row-map-editor-v2.js":"310e8e2620b306ad2f63256922bde0090cc8f09bf76e365c33b805ca4fcc6706","row-map-readback-v2.js":"733eb9d4eeb87a9d0152b554ad3d438537ae6268dc5168fae87d4b798e0d922b","highway-controller.js":"3f50dc17e714d5ebf4d3686e05900f77868a27de7ffe0b610367a4c4fa9fb673","contract-controls-page.js":"ef43e11e1d13d5a414399854691bb327ccadf41cffb0f5c0f76b921293e28f8c","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"c6612084993e8671b641233fec5491e671df0804bd40d7d8f0c5978a2e222f53","highway-direction-session.js":"6a0c9bf6535f83748c144a964db511338607ef0d4de8bae8ed440695cbff8251","highway-direction-dialog.js":"f1712ce701f319e6f33f0da7928d5dba24a25f982baebf1f895fbef5bebbdfc5","highway-direction-leaflet.js":"543480d5f898d345ebb85b44ec0962821352dd9ce174dd58d9b8733e27ebdfc2","pn-direction-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
+const PN_OFFLINE_ID="ebe289775478fa15";
+const PN_OFFLINE_DIGESTS={"styles.css":"6f9e80b96a77382f1f7a8fcd042a3364354c002b3c2150113e6a7d64213b00bc","roadnet.js":"252ec33dd01d214bb2b9904fc7373bbe5edde8c9cdcc37e5edd55ce956212ae1","highway-page.js":"53c4c4aec26cfefb55a2c9b57585117a8c2af8a3e4a6223f45d0cfa5ffbadbbf","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"feda51f69ad1aa5ef0777b0a9301cfe3926f4155a192c4ca35e7db2738508d81","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"5e785f6f6e7e962341692bc6cac55a3af0b9eb5d84d12177392cbf11665e93c2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"5d73cbf2966f431d269724e8edc13a907dd865156b11a849edf9076fecf8dc29","row-leaflet.js":"3163d2bfbd8f41aec631ee3c0e961ddea0f10283be8e63d3fd673474544b3ea9","row-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","row-leaflet.css":"337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303","row-map-editor-v2.js":"310e8e2620b306ad2f63256922bde0090cc8f09bf76e365c33b805ca4fcc6706","row-map-readback-v2.js":"733eb9d4eeb87a9d0152b554ad3d438537ae6268dc5168fae87d4b798e0d922b","highway-controller.js":"e0e593983cacb0895c038ff21167e75ab46a64ee01ff5f36ca5a46ed54a83e9d","contract-controls-page.js":"ef43e11e1d13d5a414399854691bb327ccadf41cffb0f5c0f76b921293e28f8c","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"c6612084993e8671b641233fec5491e671df0804bd40d7d8f0c5978a2e222f53","highway-direction-session.js":"6a0c9bf6535f83748c144a964db511338607ef0d4de8bae8ed440695cbff8251","highway-direction-dialog.js":"f1712ce701f319e6f33f0da7928d5dba24a25f982baebf1f895fbef5bebbdfc5","highway-direction-leaflet.js":"543480d5f898d345ebb85b44ec0962821352dd9ce174dd58d9b8733e27ebdfc2","pn-direction-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -2621,6 +2621,93 @@ export function mountStandaloneTableManagement(root){
   };
   button.onclick=()=>paint(!table.classList.contains('standalone-management-open'));
   bar.append(button);paint(false);
+ }
+}
+
+// The table owner and named headers are stable across filtering and pagination.
+const pnColumnWidthPresets = new Map();
+export function mountDesktopTableColumnWidths(table, toolbar) {
+ const heads=[...table.querySelectorAll('thead th[data-pn-sort-column]')];
+ if(!heads.length)return;
+ const storageKey='pn-weekly-column-widths-v1:'+table.dataset.tableOwner;
+ const desktop=matchMedia('(min-width: 901px) and (hover: hover) and (pointer: fine)');
+ const minWidth=head=>head.classList.contains('num')?132:head.dataset.pnSortColumn==='status'?124:96;
+ const maxWidth=1200;
+ const widths=pnColumnWidthPresets.has(storageKey)?pnColumnWidthPresets.get(storageKey):(()=>{
+  try{
+   const value=JSON.parse(localStorage.getItem(storageKey));
+   return value&&heads.every(head=>Number.isInteger(value[head.dataset.pnSortColumn])&&value[head.dataset.pnSortColumn]>=minWidth(head)&&value[head.dataset.pnSortColumn]<=maxWidth)?value:null;
+  }catch{return null;}
+ })();
+ let saved=widths;
+ const apply=value=>{
+  table.toggleAttribute('data-pn-width-locked',Boolean(value));
+  for(const head of heads){
+   const width=value?.[head.dataset.pnSortColumn];
+   if(width)head.style.setProperty('--pn-column-width',width+'px');
+   else head.style.removeProperty('--pn-column-width');
+  }
+  if(value)table.style.setProperty('--pn-table-column-width',heads.reduce((sum,head)=>sum+value[head.dataset.pnSortColumn],0)+'px');
+  else table.style.removeProperty('--pn-table-column-width');
+ };
+ const persist=value=>{
+  saved=value;
+  pnColumnWidthPresets.set(storageKey,value);
+  try{
+   if(value)localStorage.setItem(storageKey,JSON.stringify(value));
+   else localStorage.removeItem(storageKey);
+  }catch{/* The current browser session can still retain the preference in memory. */}
+ };
+ const measure=()=>Object.fromEntries(heads.map(head=>[head.dataset.pnSortColumn,Math.max(minWidth(head),Math.min(maxWidth,Math.round(head.getBoundingClientRect().width)))]));
+ const menu=document.createElement('details');
+ menu.dataset.pnColumnMenu='';
+ menu.innerHTML='<summary class="btn">คอลัมน์</summary><button class="btn" type="button" data-pn-column-reset>คืนขนาดอัตโนมัติ</button>';
+ toolbar.insertBefore(menu,toolbar.querySelector('[data-highway-table-manage]'));
+ const reset=menu.querySelector('button');
+ reset.onclick=()=>{
+  persist(null);apply(null);reset.disabled=true;menu.open=false;menu.querySelector('summary').focus();
+ };
+ reset.disabled=!saved;
+ apply(saved);
+ for(const head of heads){
+  const key=head.dataset.pnSortColumn,min=minWidth(head);
+  const handle=document.createElement('span');
+  handle.dataset.pnColumnResize=key;
+  handle.tabIndex=0;handle.setAttribute('role','separator');handle.setAttribute('aria-orientation','vertical');
+  handle.setAttribute('aria-label','ปรับความกว้าง '+head.querySelector('button').textContent.trim());
+  handle.setAttribute('aria-valuemin',String(min));handle.setAttribute('aria-valuemax',String(maxWidth));
+  const announce=()=>handle.setAttribute('aria-valuenow',String(saved?.[key]??measure()[key]));
+  announce();
+  handle.onfocus=announce;
+  const adjusted=(base,width)=>({...base,[key]:Math.max(min,Math.min(maxWidth,Math.round(width)))});
+  const commit=value=>{persist(value);apply(value);announce();reset.disabled=false;};
+  let drag;
+  handle.onpointerdown=event=>{
+   if(event.button!==0||!desktop.matches)return;
+   event.preventDefault();handle.focus({preventScroll:true});handle.setPointerCapture(event.pointerId);
+   drag={id:event.pointerId,startX:event.clientX,base:saved??measure(),next:null};
+  };
+  handle.onpointermove=event=>{
+   if(drag?.id!==event.pointerId)return;
+   const delta=event.clientX-drag.startX;
+   if(!delta&&!drag.next)return;
+   drag.next=adjusted(drag.base,drag.base[key]+delta);
+   apply(drag.next);handle.setAttribute('aria-valuenow',String(drag.next[key]));
+  };
+  handle.onpointerup=event=>{
+   if(drag?.id!==event.pointerId)return;
+   const next=drag.next;drag=null;
+   if(next)commit(next);
+  };
+  const cancel=()=>{if(drag){drag=null;apply(saved);announce();}};
+  handle.onpointercancel=cancel;handle.onlostpointercapture=cancel;
+  handle.onkeydown=event=>{
+   if(!desktop.matches||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+   event.preventDefault();const base=saved??measure();
+   const next=event.key==='Home'?min:event.key==='End'?maxWidth:base[key]+(event.key==='ArrowRight'?1:-1)*(event.shiftKey?32:8);
+   commit(adjusted(base,next));
+  };
+  head.append(handle);
  }
 }
 // ==================== 10. MASTER CSV / STABLE SIX-DIGIT CODES ====================
@@ -3418,6 +3505,7 @@ function mountHighwayManagementToolbar(table,bar,owner){
  }
  button.dataset.highwayTableManage='';
  bar.append(button);
+ if(owner==='highways-routes')mountDesktopTableColumnWidths(table,bar);
 }
 function mountTablePresentation(){
  for(const table of $$('#app table')){

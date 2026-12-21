@@ -45,3 +45,90 @@ export function mountStandaloneTableManagement(root){
   bar.append(button);paint(false);
  }
 }
+
+// The table owner and named headers are stable across filtering and pagination.
+const pnColumnWidthPresets = new Map();
+export function mountDesktopTableColumnWidths(table, toolbar) {
+ const heads=[...table.querySelectorAll('thead th[data-pn-sort-column]')];
+ if(!heads.length)return;
+ const storageKey='pn-weekly-column-widths-v1:'+table.dataset.tableOwner;
+ const desktop=matchMedia('(min-width: 901px) and (hover: hover) and (pointer: fine)');
+ const minWidth=head=>head.classList.contains('num')?132:head.dataset.pnSortColumn==='status'?124:96;
+ const maxWidth=1200;
+ const widths=pnColumnWidthPresets.has(storageKey)?pnColumnWidthPresets.get(storageKey):(()=>{
+  try{
+   const value=JSON.parse(localStorage.getItem(storageKey));
+   return value&&heads.every(head=>Number.isInteger(value[head.dataset.pnSortColumn])&&value[head.dataset.pnSortColumn]>=minWidth(head)&&value[head.dataset.pnSortColumn]<=maxWidth)?value:null;
+  }catch{return null;}
+ })();
+ let saved=widths;
+ const apply=value=>{
+  table.toggleAttribute('data-pn-width-locked',Boolean(value));
+  for(const head of heads){
+   const width=value?.[head.dataset.pnSortColumn];
+   if(width)head.style.setProperty('--pn-column-width',width+'px');
+   else head.style.removeProperty('--pn-column-width');
+  }
+  if(value)table.style.setProperty('--pn-table-column-width',heads.reduce((sum,head)=>sum+value[head.dataset.pnSortColumn],0)+'px');
+  else table.style.removeProperty('--pn-table-column-width');
+ };
+ const persist=value=>{
+  saved=value;
+  pnColumnWidthPresets.set(storageKey,value);
+  try{
+   if(value)localStorage.setItem(storageKey,JSON.stringify(value));
+   else localStorage.removeItem(storageKey);
+  }catch{/* The current browser session can still retain the preference in memory. */}
+ };
+ const measure=()=>Object.fromEntries(heads.map(head=>[head.dataset.pnSortColumn,Math.max(minWidth(head),Math.min(maxWidth,Math.round(head.getBoundingClientRect().width)))]));
+ const menu=document.createElement('details');
+ menu.dataset.pnColumnMenu='';
+ menu.innerHTML='<summary class="btn">คอลัมน์</summary><button class="btn" type="button" data-pn-column-reset>คืนขนาดอัตโนมัติ</button>';
+ toolbar.insertBefore(menu,toolbar.querySelector('[data-highway-table-manage]'));
+ const reset=menu.querySelector('button');
+ reset.onclick=()=>{
+  persist(null);apply(null);reset.disabled=true;menu.open=false;menu.querySelector('summary').focus();
+ };
+ reset.disabled=!saved;
+ apply(saved);
+ for(const head of heads){
+  const key=head.dataset.pnSortColumn,min=minWidth(head);
+  const handle=document.createElement('span');
+  handle.dataset.pnColumnResize=key;
+  handle.tabIndex=0;handle.setAttribute('role','separator');handle.setAttribute('aria-orientation','vertical');
+  handle.setAttribute('aria-label','ปรับความกว้าง '+head.querySelector('button').textContent.trim());
+  handle.setAttribute('aria-valuemin',String(min));handle.setAttribute('aria-valuemax',String(maxWidth));
+  const announce=()=>handle.setAttribute('aria-valuenow',String(saved?.[key]??measure()[key]));
+  announce();
+  handle.onfocus=announce;
+  const adjusted=(base,width)=>({...base,[key]:Math.max(min,Math.min(maxWidth,Math.round(width)))});
+  const commit=value=>{persist(value);apply(value);announce();reset.disabled=false;};
+  let drag;
+  handle.onpointerdown=event=>{
+   if(event.button!==0||!desktop.matches)return;
+   event.preventDefault();handle.focus({preventScroll:true});handle.setPointerCapture(event.pointerId);
+   drag={id:event.pointerId,startX:event.clientX,base:saved??measure(),next:null};
+  };
+  handle.onpointermove=event=>{
+   if(drag?.id!==event.pointerId)return;
+   const delta=event.clientX-drag.startX;
+   if(!delta&&!drag.next)return;
+   drag.next=adjusted(drag.base,drag.base[key]+delta);
+   apply(drag.next);handle.setAttribute('aria-valuenow',String(drag.next[key]));
+  };
+  handle.onpointerup=event=>{
+   if(drag?.id!==event.pointerId)return;
+   const next=drag.next;drag=null;
+   if(next)commit(next);
+  };
+  const cancel=()=>{if(drag){drag=null;apply(saved);announce();}};
+  handle.onpointercancel=cancel;handle.onlostpointercapture=cancel;
+  handle.onkeydown=event=>{
+   if(!desktop.matches||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+   event.preventDefault();const base=saved??measure();
+   const next=event.key==='Home'?min:event.key==='End'?maxWidth:base[key]+(event.key==='ArrowRight'?1:-1)*(event.shiftKey?32:8);
+   commit(adjusted(base,next));
+  };
+  head.append(handle);
+ }
+}

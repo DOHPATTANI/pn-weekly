@@ -244,7 +244,7 @@ jobs:
       - name: Verify retired registry fields stay out of live surfaces and legacy preview
         if: needs.scope.outputs.lane != 'page-only'
         run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-route-retired-columns.spec.ts --project desktop-reference --project mobile-390
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-route-retired-columns.spec.ts tests/visual/highway-route-table-controls.spec.ts --project desktop-reference --project mobile-390
       - name: Verify pavement browse and ROW choices in Chromium
         if: needs.scope.outputs.lane != 'page-only'
         run: |

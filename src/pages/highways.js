@@ -57,6 +57,29 @@ function hwNormalizeRouteRow(r, sectionCountByRoute) {
  return { ...r, id, networkOwnerCode, routeCode, officialName, highwayClass, isActive, sourceSystem, sectionCount };
 }
 
+const hwRouteColumns = [
+ ['routeCode', 'รหัสสายทาง'],
+ ['officialName', 'ชื่อสายทางทางการ'],
+ ['sectionCount', 'จำนวนตอนควบคุม'],
+ ['status', 'สถานะ']
+];
+const hwRouteCollator = new Intl.Collator('th', { numeric: true, sensitivity: 'base' });
+
+function hwSortRoutes(routes, sort) {
+ const key = sort?.key;
+ if (!hwRouteColumns.some(([column]) => column === key)) return routes;
+ const direction = sort.direction === 'descending' ? -1 : 1;
+ const value = route => key === 'status' ? Number(!route.isActive) : route[key];
+ return [...routes].sort((a, b) => {
+  const left = value(a), right = value(b);
+  const missing = item => item == null || item === '' || (key === 'sectionCount' && !Number.isFinite(Number(item)));
+  if (missing(left) || missing(right)) return Number(missing(left)) - Number(missing(right));
+  return direction * (key === 'sectionCount' || key === 'status'
+   ? Number(left) - Number(right)
+   : hwRouteCollator.compare(left, right));
+ });
+}
+
 function hwNormalizeSectionRow(s, routeById) {
  const routeId = s.routeId ?? s.route_id ?? '';
  const route = routeById.get(routeId);
@@ -398,7 +421,7 @@ export const createHighwayPage = getBindings => ctx => {
  const routesPages = Math.max(1, Math.ceil(routes.length / pageSize));
  const routesPage = Math.max(1, Math.min(Number(hs.routesPage) || 1, routesPages));
  hs.routesPage = routesPage;
- const pagedRoutes = routes.slice((routesPage - 1) * pageSize, routesPage * pageSize);
+ const pagedRoutes = hwSortRoutes(routes, hs.routeTableSort).slice((routesPage - 1) * pageSize, routesPage * pageSize);
 
  const sectionsPages = Math.max(1, Math.ceil(sections.length / pageSize));
  const sectionsPage = Math.max(1, Math.min(Number(hs.sectionsPage) || 1, sectionsPages));
@@ -760,10 +783,10 @@ export const createHighwayPage = getBindings => ctx => {
     <table class="tbl operational-table hw-table" data-table-owner="highways-routes">
      <thead>
       <tr>
-       <th>รหัสสายทาง</th>
-       <th>ชื่อสายทางทางการ</th>
-       <th class="num">จำนวนตอนควบคุม</th>
-       <th>สถานะ</th>
+       ${hwRouteColumns.map(([key, label]) => {
+        const direction = hs.routeTableSort?.key === key ? hs.routeTableSort.direction : 'none';
+        return `<th scope="col" data-pn-sort-column="${key}" aria-sort="${direction}"${key === 'sectionCount' ? ' class="num"' : ''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
+       }).join('')}
        <th>จัดการ</th>
       </tr>
      </thead>
