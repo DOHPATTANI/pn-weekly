@@ -1054,9 +1054,8 @@ export const createHighwayPage = getBindings => ctx => {
          <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(pnRowChainage.distanceKm(seg.lengthM))} กม.</div></td>
          <td class="management-column">
           <div class="row-actions hw-pav-actions">
+           ${ctx.rowMapDesktop && !seg.isReadOnlySample ? `<button type="button" class="btn" data-row-map-edit="${hwEsc(seg.id)}" data-row-map-section="${hwEsc(seg.sectionId)}">แนวเส้น</button>` : ''}
            ${renderIconAction('map','data-hw-map-row',seg.id)}
-           ${ctx.rowAreaPreviewSectionId && seg.sectionId===ctx.rowAreaPreviewSectionId && !seg.isReadOnlySample ? `<button type="button" class="btn" data-row-area-preview="${hwEsc(seg.id)}">ดูร่างพื้นที่เขตทาง</button>` : ''}
-           ${ctx.rowMapDesktop && !seg.isReadOnlySample ? `<button type="button" class="btn" data-row-map-edit="${hwEsc(seg.id)}" data-row-map-section="${hwEsc(seg.sectionId)}">จัดการแผนที่เขตทาง</button>` : ''}
 
            ${!isSynthetic && !seg.isReadOnlySample ? renderIconAction('edit','data-hw-edit-row',seg.id)+renderIconAction('delete','data-hw-remove-row',seg.id) : ''}
           </div>

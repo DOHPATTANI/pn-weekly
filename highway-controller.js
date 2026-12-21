@@ -1054,20 +1054,7 @@ async function loadHighwayRegistry(optionsOrForce=false){
  })();
  return highwayLoadPromise;
 }
-// Restricted pilot: the verified one-line PN Weekly source for 0042/0201 only.
-function rowAreaReference(){
- if(highwayState.tab!=='row'||highwayState.isSyntheticFallback||highwayState.deferredRowStatus!=='ready')return null;
- const section=highwayState.registryData?.sections?.find(s=>s.id==='HWY-S-6E46A27FF8F8');
- const read=(camel,snake)=>section?.[camel]??section?.[snake];
- const geometry=read('referenceGeom','reference_geom'),revision=Number(read('geometryRevision','geometry_revision'));
- const start=Number(read('kmStartM','km_start_m')),end=Number(read('kmEndM','km_end_m'));
- if(!section||(section.isActive??section.is_active)===false||read('sectionCode','section_code')!=='0201'||
-    read('sourceSystem','source_system')!=='doh_roadnet'||read('kmDirectionStatus','km_direction_status')!=='ascending'||
-    revision!==1||start!==69759||end!==90000||geometry?.type!=='LineString'||geometry.coordinates?.length!==1508)return null;
- return {sectionId:section.id,mode:'provisional-registry',direction:'ascending',revision,line:geometry.coordinates,
-   anchors:[{km:start,index:0},{km:end,index:geometry.coordinates.length-1}]};
-}
-// Product map is desktop-only; the existing table editor and legacy view are independent.
+// Product map is desktop-only; ordinary ledger editing is independent.
 const rowMapDesktop=()=>globalThis.matchMedia?.('(min-width:1024px) and (pointer:fine)')?.matches===true;
 let rowMapReadback;
 function rowMapAxis(sectionId){
@@ -1167,7 +1154,7 @@ function highways(){
    : '<div class="notice" role="status">กำลังโหลดทะเบียนทางหลวง…</div>';
  }
  ensureHighwayRegistrySeed();
- return host.PN_PAGES.highways({...(0, host.getPageContext)(),rowAreaPreviewSectionId:rowAreaReference()?.sectionId,rowMapDesktop:rowMapDesktop()});
+ return host.PN_PAGES.highways({...(0, host.getPageContext)(),rowMapDesktop:rowMapDesktop()});
 }
 function hwViewModel(){
  ensureHighwayRegistrySeed();
@@ -2181,7 +2168,7 @@ function bindDirectionalLineActions(){
  const routeCodeById=new Map((hwVm.routes??highwayState.registryData?.routes??[]).map(r=>[String(r.id??''),r.routeCode??r.route_code??'']));
  const pavList=ownerType==='pavement'?(hwPavementViewModel().filteredSegments??[]):[];
  for(const item of document.querySelectorAll('['+attr+']')){
-  if(item.nextElementSibling?.hasAttribute('data-hw-direction-owner'))continue;
+  if(item.parentElement?.querySelector('[data-hw-direction-owner]'))continue;
   const ownerId=item.getAttribute(attr);
   const pav=ownerType==='pavement'?pavList.find(seg=>String(seg.id)===ownerId):null;
   const linked=sections.flatMap(sec=>{
@@ -2203,7 +2190,7 @@ function bindDirectionalLineActions(){
    lane:String(pav.lane??'')
   }:null;
   const button=document.createElement('button');button.type='button';button.className='btn hw-btn-sm';
-  button.dataset.hwDirectionOwner=ownerType;button.textContent=ownerType==='pavement'?'ดูแนวเต็มตอน':'แนวเส้นซ้าย–ขวา';
+  button.dataset.hwDirectionOwner=ownerType;button.textContent=ownerType==='pavement'?'ดูแนวเต็มตอน':ownerType==='control'?'แนวเส้น':'แนวเส้นซ้าย–ขวา';
   button.onclick=async event=>{
    event.stopPropagation();
    if(directionDismiss||directionOpening)return;
@@ -2237,7 +2224,13 @@ function bindDirectionalLineActions(){
     if(openToken===directionOpenToken)directionOpening=false;
    }
   };
-  item.after(button);
+  const details=ownerType==='control'?'[data-hw-section-view]':ownerType==='pavement'?'[data-hw-detail-pavement]':null;
+  const mapAction=ownerType==='control'?'[data-hw-show-section-map]':ownerType==='pavement'?'[data-hw-map-pavement]':null;
+  if(details){
+   const container=item.parentElement;
+   (container?.querySelector(mapAction)??container?.querySelector(details)??item).before(button);
+  }
+  else item.after(button);
  }
 }
 function confirmedDirectionalMapFeatures(features,layerMode){
@@ -2275,24 +2268,6 @@ function bindHighways(){
   return;
  }
  ensureHighwayRegistrySeed();
- for(const trigger of (0,host.$$)('[data-row-area-preview]'))trigger.onclick=async event=>{
-  event.stopPropagation();
-  const source=rowAreaReference(),id=trigger.dataset.rowAreaPreview;
-  if(!source||!rowAreaRecords(source.sectionId).some(r=>r.id===id))return;
-  try{
-   const {openRowProvisionalPreview}=await import('./row-area-preview.js');
-   if(!trigger.isConnected||host.view!=='highways'||rowAreaReference()?.sectionId!==source.sectionId)return;
-   const connection=host.cloud?.config?.();
-   const stillCurrent=()=>host.view==='highways'&&rowAreaReference()?.sectionId===source.sectionId&&host.cloud?.config?.()===connection;
-   openRowProvisionalPreview({id,opener:trigger,getRows:()=>stillCurrent()?rowAreaRecords(source.sectionId):[],
-    getAxis:sectionId=>stillCurrent()&&sectionId===source.sectionId?rowAreaReference():null,
-    readDraft:connection&&host.cloudMode&&host.online ? ()=>host.cloud.loadRowEndpointDraftCloud(id) : null,
-    saveDraft:connection&&host.cloudMode&&host.online ? (expected,coordinates)=>{
-     if(!stillCurrent()||!host.online)throw Error('หน้าหรือการเชื่อมต่อเปลี่ยน กรุณาเปิดร่างใหม่');
-     return host.cloud.saveRowEndpointDraftCloud(id,expected,coordinates);
-    }:null});
-  }catch(e){if(trigger.isConnected)(0,host.toast)(e.message,true);}
- };
  for(const trigger of (0,host.$$)('[data-row-map-edit]'))trigger.onclick=event=>{
   event.stopPropagation();void openRowMapOnDesktop(trigger.dataset.rowMapSection,trigger.dataset.rowMapEdit,trigger);
  };

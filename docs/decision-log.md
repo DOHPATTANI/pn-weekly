@@ -1132,6 +1132,17 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Full checks keep the required aggregate job and original test commands; independent Roadnet/ROW and contract/CSV jobs run parallel with core. An unexpected skip or failure blocks the aggregate.
 - For a same-repository page-only PR, a successful GitHub Actions job records the checked-out tree, base, and affected pages. On the matching main push, CI queries that workflow's latest completed jobs, accepts only the merged PR and exact tree/base/pages, and otherwise runs the selected browser suites normally. The production build, open access and source guards, offline/PWA verification, and release gates always run. Direct pushes, fork PRs, missing evidence and full scope do not reuse checks.
 
+### 2026-12-21 | Align directional editor shell with the approved preview
+- Reuse the existing selected-side editor and database gates. Align title, footer actions, map placement, mode/paste/geometry groups, and actual labels to the approved preview; keep the registry and official KM read-only and pavement in read-only mode.
+- Keep actual Leaflet, OSM, OSRM, revision and save behavior. This presentation change does not claim a provider fix or add mock-only commands; do not present unimplemented join/export or routing actions as available.
+
+### 2026-12-21 · ROW mapping: functional two-pane area editor
+- Adopted the updated desktop reference for the ROW dialog, not the directional-data model: actual ledger values and A/B controls on the left, OpenStreetMap and switchable centre/left/right/previous layers on the right. The left/right strips are visual estimates based on ledger widths only, never surveyed boundaries and never saved as polygons.
+- Compare, check width/junction, extend the selected line at B, reset, undo and layer switches are real actions. A shared kilometre is reported without changing the adjoining ledger row. Confirmation, exact readback and all existing RPC/width/station guards remain authoritative; no production data/schema change.
+- Kept the existing single centreline instead of copying route-direction storage. Existing fractional-station map editor hold is unchanged. Rollback: revert this commit; persisted ledger and placements are compatible.
+
+- Removed the former single-section preview window and its browser RPC bindings. Kept the historical SQL and stored data unchanged. In affected rows, «แนวเส้น» appears before map display; View/Edit/Delete remain contiguous.
+
 ### 2026-12-21 | Narrow test profile for the control-section distance cells
 - If the diff is confined to the known pure formatter or the two distance cells, text-only changes use exact value/empty assertions on desktop Chromium; an allowlisted alignment or whitespace class change also uses the focused 390 px table layout check.
 - Changes to data, map/table interactions, or another panel retain the ordinary page/full gates appropriate to the diff. Shared table styles still use broader coverage; only add representative layout profiles if their affected owners are mapped explicitly. The release checks are unchanged.

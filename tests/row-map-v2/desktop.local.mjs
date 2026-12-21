@@ -375,7 +375,9 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
     const toolbarBox = await toolbar.boundingBox();
     const basemapBox = await basemap.boundingBox();
     assert.ok(toolbarBox && basemapBox);
-    assert.ok(toolbarBox.y + toolbarBox.height <= basemapBox.y + 2, 'Toolbar must be positioned above basemap');
+    assert.ok(toolbarBox.x + toolbarBox.width <= basemapBox.x, 'Tool rail is left of the map');
+    assert.ok(basemapBox.width > toolbarBox.width * 1.5 && basemapBox.height >= 330, 'Map is the dominant panel');
+    assert.doesNotMatch(await dialog.textContent(), /ร่าง|ตัวอย่าง/, 'No draft or sample wording in UI');
 
     const startBtn = dialog.locator('[data-row-start]');
     assert.equal(await startBtn.textContent(), 'สร้างแนวใหม่');
@@ -403,6 +405,20 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
     await dialog.locator('[data-row-form="right"]').fill('19');
     await dialog.locator('[data-row-apply-stations]').click();
 
+    await basemap.locator('path.pn-row-area-left').waitFor();
+    await basemap.locator('path.pn-row-area-right').waitFor();
+    const rightLayer = dialog.locator('[data-row-layer="right"]');
+    await rightLayer.click();
+    await basemap.locator('path.pn-row-area-right').waitFor({ state: 'detached' });
+    assert.equal(await rightLayer.getAttribute('aria-pressed'), 'false');
+    assert.equal(await basemap.locator('path.pn-row-area-left').count(), 1);
+    await rightLayer.click();
+    await basemap.locator('path.pn-row-area-right').waitFor();
+    await dialog.locator('[data-row-review="width"]').click();
+    assert.match(await dialog.locator('[data-row-review-result]').textContent(), /ซ้าย 17.*ขวา 19.*รวม 36/);
+    await dialog.locator('[data-row-review="junction"]').click();
+    assert.match(await dialog.locator('[data-row-review-result]').textContent(), /รอยต่อ/);
+
     // (2) Click "สร้างแนวใหม่" -> tools enable -> drag A/B updates numeric coords during drag without panning map or changing KM
     await startBtn.click();
     assert.equal(await dialog.locator('[name="row-mode"][value="free"]').isChecked(), true);
@@ -419,6 +435,20 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
     const kmStartInput = dialog.locator('[data-row-form="start"]');
     const kmEndInput = dialog.locator('[data-row-form="end"]');
     const paneTransform = () => basemap.locator('.leaflet-map-pane').evaluate(el => getComputedStyle(el).transform);
+
+    const initialB = await coordB.inputValue();
+    await toolbar.getByRole('button', { name: 'ต่อเส้น', exact: true }).click();
+    await basemap.click({ position: { x: 100, y: 100 } });
+    assert.notEqual(await coordB.inputValue(), initialB);
+    assert.equal(await kmEndInput.inputValue(), '11+000');
+    await undoBtn.click();
+    assert.equal(await coordB.inputValue(), initialB);
+    await redoBtn.click();
+    assert.notEqual(await coordB.inputValue(), initialB);
+    await dialog.locator('[data-row-reset]').click();
+    assert.equal(await coordB.inputValue(), initialB);
+    await moveBtn.click();
+    await page.waitForFunction(() => document.querySelector('[data-row-map-status]')?.textContent.includes('แผนที่ OpenStreetMap พร้อมใช้งาน'));
 
     const handleBBox = await basemap.locator('[data-row-leaflet-handle="b"]').boundingBox();
     assert.ok(handleBBox);
@@ -516,7 +546,7 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
 
     // (3) Preview (0 DB writes) -> Save -> Confirm (1 DB write) -> Close & Reopen -> Verify Longdo & PGlite
     const writesBeforePreview = saveAttempts;
-    await dialog.getByRole('button', { name: 'ดูตัวอย่าง', exact: true }).click();
+    await dialog.getByRole('button', { name: 'ตรวจพื้นที่', exact: true }).click();
     const saveBtn = dialog.locator('[data-save]');
     await page.waitForFunction(() => !document.querySelector('[data-save]')?.disabled);
     assert.equal(saveAttempts, writesBeforePreview, 'Preview must perform 0 DB writes');
@@ -565,6 +595,8 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
     // Reopen saved row in Tab 1 -> confirm readback from PGlite & "แก้ไขแนวเดิม" button
     const openRowEditor = async (targetPage, rowId) => {
       const btn = targetPage.locator(`[data-row-map-edit="${rowId}"]`);
+      assert.equal(await btn.textContent(), "แนวเส้น");
+      assert.equal(await btn.evaluate(node=>node.nextElementSibling?.hasAttribute("data-hw-map-row")),true);
       if (!(await btn.isVisible())) {
         const manage = targetPage.locator('[data-highway-table-manage]');
         if ((await manage.count()) === 1) await manage.click();
@@ -577,6 +609,13 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
     assert.equal(await kmStartInput.inputValue(), '10+000');
     assert.equal(await kmEndInput.inputValue(), '11+000');
     assert.equal(await basemap.locator('[data-row-leaflet-handle="vertex"]').count(), verticesBeforeAdd + 1);
+    await basemap.locator('path.pn-row-area-old-right').waitFor();
+    const oldLayer = dialog.locator('[data-row-layer="previous"]');
+    await oldLayer.click();
+    await basemap.locator('path.pn-row-area-old-right').waitFor({ state: 'detached' });
+    await dialog.locator('[data-row-review="compare"]').click();
+    await basemap.locator('path.pn-row-area-old-right').waitFor();
+    assert.equal(await oldLayer.getAttribute('aria-pressed'), 'true');
 
     // (4) Stale CAS from second tab must be rejected without overwriting
     const tab2 = await context.newPage();
@@ -589,7 +628,7 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
     await dialog2.waitFor();
     await tab2.waitForFunction(() => document.querySelector('[data-row-map-status]')?.textContent.includes('แผนที่ OpenStreetMap พร้อมใช้งาน'));
     await dialog2.locator('[data-row-form="left"]').fill('18');
-    await dialog2.getByRole('button', { name: 'ดูตัวอย่าง', exact: true }).click();
+    await dialog2.getByRole('button', { name: 'ตรวจพื้นที่', exact: true }).click();
     await tab2.waitForFunction(() => !document.querySelector('[data-save]')?.disabled);
     await dialog2.locator('[data-save]').click();
     await dialog2.locator('[data-confirm-save]').click();
@@ -604,7 +643,7 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
 
     // Now Tab 1 tries to save with its stale revision=1 expected proof
     await dialog.locator('[data-row-form="left"]').fill('16');
-    await dialog.getByRole('button', { name: 'ดูตัวอย่าง', exact: true }).click();
+    await dialog.getByRole('button', { name: 'ตรวจพื้นที่', exact: true }).click();
     await page.waitForFunction(() => !document.querySelector('[data-save]')?.disabled);
     await dialog.locator('[data-save]').click();
     await dialog.locator('[data-confirm-save]').click();

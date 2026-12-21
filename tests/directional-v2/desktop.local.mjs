@@ -105,7 +105,16 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
   const open=async(tab,owner,id,expectedState='ready')=>{
    await p.locator('[data-hw-tab='+tab+']').click();
    const attr={control:'section',registry:'route',pavement:'pavement'}[owner];
-   const button=p.locator('[data-hw-edit-'+attr+'="'+id+'"]+[data-hw-direction-owner="'+owner+'"]');
+   const edit=p.locator('[data-hw-edit-'+attr+'="'+id+'"]');
+   const button=edit.locator('..').locator('[data-hw-direction-owner="'+owner+'"]');
+   if(owner!=='registry'){
+    const nextId=owner==='control'?'data-hw-section-view':'data-hw-detail-pavement';
+    const mapId=owner==='control'?'data-hw-show-section-map':'data-hw-map-pavement';
+    assert.equal(await button.evaluate((node,[attr,mapAttr])=>{
+     const next=node.nextElementSibling;
+     return next?.hasAttribute(mapAttr)?next.nextElementSibling?.hasAttribute(attr):next?.hasAttribute(attr);
+    },[nextId,mapId]),true);
+   }
    await button.waitFor({state:'attached'});
    const toggle=p.locator('.hw-table-management-toolbar [data-highway-table-manage]');
    if(await toggle.isVisible()&&await toggle.getAttribute('aria-pressed')==='false')await toggle.click();
@@ -137,10 +146,14 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
   const stationText=await p.locator('[data-direction-station]').textContent();
   assert.equal(stationText,'กม. ทางการ (อ่านอย่างเดียว): 0+000 ถึง 5+000');
 
-  // Verify toolbar sits physically above map container
+  // The approved desktop layout places tools to the left of the map.
   const toolbarBox=await p.locator('[data-direction-toolbar]').boundingBox();
   const mapBox=await p.locator('[data-direction-map]').boundingBox();
-  assert.ok(toolbarBox&&mapBox&&toolbarBox.y+toolbarBox.height<=mapBox.y+1,'Toolbar must be above map');
+  assert.ok(toolbarBox&&mapBox&&toolbarBox.x+toolbarBox.width<=mapBox.x+1,'Toolbar must be to the left of the map');
+  assert.equal(await p.locator('.pn-direction-head h2').textContent(),'จัดการแนวเส้น');
+  assert.equal(await p.locator('[data-direction-tool="move"]').textContent(),'ลากจุด');
+  assert.equal(await p.locator('[data-direction-confirm]').textContent(),'บันทึก');
+  assert.equal(await p.locator('[data-direction-close]').textContent(),'ยกเลิก');
 
   // View mode before pressing สร้างแนวใหม่: disabled tools must explain reason
   assert.equal(await p.locator('[data-direction-start]').textContent(),'สร้างแนวใหม่');
