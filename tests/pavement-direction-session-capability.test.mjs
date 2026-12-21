@@ -40,4 +40,4 @@ test('preview and confirmed readback are scoped to the exact pavement row and th
  assert.deepEqual(receipt.geometry,g(.0001));
  assert.equal(seen.length,1);
  assert.deepEqual(db.get(b.ownerId),beforeOther);
-});\n
+});
