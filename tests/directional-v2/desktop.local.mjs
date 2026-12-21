@@ -124,8 +124,17 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
     const mapId=owner==='control'?'data-hw-show-section-map':'data-hw-map-pavement';
     assert.equal(await button.evaluate((node,[attr,mapAttr])=>{
      const next=node.nextElementSibling;
-     return next?.hasAttribute(mapAttr)?next.nextElementSibling?.hasAttribute(attr):next?.hasAttribute(attr);
+     return next?.hasAttribute(mapAttr)
+      ?next.getAttribute('aria-label')==='ดูแผนที่'&&!next.textContent.trim()&&next.nextElementSibling?.hasAttribute(attr)
+      :next?.hasAttribute(attr);
     },[nextId,mapId]),true);
+   }else{
+    assert.equal(await button.textContent(),'แนวเส้น');
+    assert.equal(await button.evaluate(node=>{
+     const history=node.nextElementSibling,look=history?.nextElementSibling,edit=look?.nextElementSibling;
+     return history?.hasAttribute('data-hw-audit-entity')&&look?.hasAttribute('data-row-details')&&
+      edit?.hasAttribute('data-hw-edit-route')&&edit.nextElementSibling?.hasAttribute('data-hw-toggle-active');
+    }),true);
    }
    await button.waitFor({state:'attached'});
    const toggle=p.locator('.hw-table-management-toolbar [data-highway-table-manage]');

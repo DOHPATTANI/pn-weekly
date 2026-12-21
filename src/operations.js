@@ -612,7 +612,7 @@ function mountRowDetails(root=document){
   }
   const owner=table.dataset.tableOwner,actions=['highways-routes','highways-sections','highways-row'].includes(owner)?row.querySelector('.row-actions'):null;
   const management=row.querySelector('.management-column')||row.cells[findTableManagementHeading(table)?.cellIndex];
-  if(actions){actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]');if(mapButton)mapButton.after(button);else actions.prepend(button);}
+  if(actions){actions.classList.add('hw-pav-actions');const mapButton=actions.querySelector('[data-hw-map-row],[data-hw-map-section]'),routeEdit=owner==='highways-routes'?actions.querySelector('[data-hw-edit-route]'):null;if(mapButton)mapButton.after(button);else if(routeEdit)routeEdit.before(button);else actions.prepend(button);}
   else if(management){
    const group=management.querySelector('.row-actions,.actions')||management.querySelector('.mobile-cell-value')||management;
    group.prepend(button);

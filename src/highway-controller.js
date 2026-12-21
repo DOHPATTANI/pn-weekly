@@ -2190,7 +2190,7 @@ function bindDirectionalLineActions(){
    lane:String(pav.lane??'')
   }:null;
   const button=document.createElement('button');button.type='button';button.className='btn hw-btn-sm';
-  button.dataset.hwDirectionOwner=ownerType;button.textContent=ownerType==='registry'?'แนวเส้นซ้าย–ขวา':'แนวเส้น';
+  button.dataset.hwDirectionOwner=ownerType;button.textContent='แนวเส้น';
   button.onclick=async event=>{
    event.stopPropagation();
    if(directionDismiss||directionOpening)return;
@@ -2222,7 +2222,7 @@ function bindDirectionalLineActions(){
    const container=item.parentElement;
    (container?.querySelector(mapAction)??container?.querySelector(details)??item).before(button);
   }
-  else item.before(button);
+  else (item.parentElement?.querySelector('[data-hw-audit-entity]')??item).before(button);
  }
 }
 function confirmedDirectionalMapFeatures(features,layerMode){
