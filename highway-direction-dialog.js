@@ -22,46 +22,40 @@ export function showDirectionalLineDialog({
  const isPavement=owner.ownerType==='pavement';
  const node=document.createElement('dialog');
  node.className='pn-direction-dialog';
- node.setAttribute('aria-label',isPavement?'ดูแนวอ้างอิงเต็มตอนควบคุม':'จัดการแนวเส้นซ้าย–ขวา');
- node.innerHTML=`<header class="dialog-head pn-direction-head"><div><h2>${isPavement?'แนวอ้างอิงเต็มตอนควบคุม (อ่านอย่างเดียว)':'แนวเส้นซ้าย–ขวา'}</h2><p class="sub" data-direction-role></p></div></header>
+ if(isPavement)node.dataset.directionReadonly='true';
+ node.setAttribute('aria-label',isPavement?'ดูแนวอ้างอิงเต็มตอนควบคุม':'จัดการแนวเส้น');
+ node.innerHTML=`<header class="dialog-head pn-direction-head"><div><h2>${isPavement?'แนวอ้างอิงเต็มตอนควบคุม (อ่านอย่างเดียว)':'จัดการแนวเส้น'}</h2><p class="sub" data-direction-role></p></div><button type="button" class="btn pn-direction-close-top" data-direction-close-top aria-label="ปิดหน้าต่าง">×</button></header>
 <div class="pn-direction-body">
  <div class="pn-direction-top">
   <div class="pn-direction-selectors">
+   <strong class="pn-direction-group-heading">ข้อมูลจากทะเบียน</strong>
    <label class="field">ตอนควบคุม <select data-direction-section></select></label>
-   <label class="field">ด้าน <select data-direction-side><option value="">เลือกด้าน</option><option value="left">ซ้าย</option><option value="right">ขวา</option></select></label>
+   <label class="field">ฝั่งและทิศ <select data-direction-side><option value="">เลือกซ้ายหรือขวา</option><option value="left">ซ้ายทาง · A → B</option><option value="right">ขวาทาง · B → A</option></select></label>
   </div>
-  <section class="pn-direction-meta" aria-label="ข้อมูลขอบเขตที่เลือก">
+  <section class="pn-direction-meta" aria-label="ขอบเขตของแนวที่กำลังแก้">
+   <strong class="pn-direction-group-heading">ขอบเขตของแนวที่กำลังแก้</strong>
    <p data-direction-route-section></p>
    <p><strong data-direction-selected-side></strong></p>
    <p data-direction-station></p>
    <p class="pn-direction-pavement-note" data-direction-pavement-note hidden></p>
   </section>
  </div>
- <div class="pn-direction-toolbar-bar" data-direction-toolbar hidden>
-  <div class="pn-direction-toolbar-actions">
-   <button type="button" class="btn primary" data-direction-start></button>
-   <div class="pn-direction-tool-group" role="group" aria-label="เครื่องมือแก้ไขแนวเส้น">
-    <button type="button" class="btn hw-btn-sm" data-direction-tool="move" aria-pressed="false">ย้ายจุด</button>
-    <button type="button" class="btn hw-btn-sm" data-direction-tool="add" aria-pressed="false">เพิ่มจุด</button>
-    <button type="button" class="btn hw-btn-sm" data-direction-tool="remove" aria-pressed="false">ลบจุด</button>
-    <button type="button" class="btn hw-btn-sm" data-direction-tool="cut" aria-pressed="false">ตัดเส้น</button>
-    <button type="button" class="btn hw-btn-sm" data-direction-undo>ย้อนกลับ</button>
-    <button type="button" class="btn hw-btn-sm" data-direction-redo>ทำซ้ำ</button>
+ <div class="pn-direction-workspace">
+  <aside class="pn-direction-editor-tools" aria-label="เครื่องมือจัดการแนวเส้น">
+   <div class="pn-direction-mode-choice" data-direction-mode-choice hidden>
+    <strong class="pn-direction-group-heading">โหมดแก้เส้น</strong>
+    <div class="pn-direction-mode-switch" role="radiogroup" aria-label="โหมดการแก้ไขแนวเส้น">
+     <label class="pn-direction-radio"><input type="radio" name="direction-route-mode" value="free" data-direction-mode="free" checked> วาด / แก้ไขอิสระ</label>
+     <label class="pn-direction-radio"><input type="radio" name="direction-route-mode" value="osrm" data-direction-mode="osrm"> ตามถนน</label>
+    </div>
    </div>
-   <div class="pn-direction-fit-group" role="group" aria-label="มุมมองแผนที่">
-    <button type="button" class="btn hw-btn-sm" data-direction-fit="draft">ซูมช่วง A–B</button>
-    <button type="button" class="btn hw-btn-sm" data-direction-fit="full">ดูแนวเดิมทั้งตอน</button>
-   </div>
-  </div>
-  <p class="sub pn-direction-mode-hint" data-direction-mode-hint></p>
- </div>
- <div class="pn-direction-map" data-direction-map hidden></div>
+
  <div class="pn-direction-panels">
   <fieldset class="pn-manual-card pn-direction-card" data-direction-coords hidden>
-   <legend>พิกัด A / พิกัด B (แยกจาก กม. ทางการ)</legend>
+   <legend>พิกัดหัว–ท้าย</legend>
    <div class="pn-direction-coord-grid">
-    <label class="field">พิกัด A <input data-direction-coordinate-a readonly></label>
-    <label class="field">พิกัด B <input data-direction-coordinate-b readonly></label>
+    <label class="field">จุดเริ่มต้น A <input data-direction-coordinate-a readonly></label>
+    <label class="field">จุดสิ้นสุด B <input data-direction-coordinate-b readonly></label>
    </div>
    <div class="pn-direction-paste-row" data-direction-paste-row>
     <label class="field">วางพิกัด Google Maps <input data-direction-paste placeholder="เช่น 6.700000, 101.100000 หรือลิงก์ Google Maps"></label>
@@ -71,30 +65,59 @@ export function showDirectionalLineDialog({
     </div>
    </div>
   </fieldset>
+</div>
+ <div class="pn-direction-toolbar-bar" data-direction-toolbar hidden>
+  <div class="pn-direction-toolbar-actions">
+   <button type="button" class="btn primary" data-direction-start></button>
+   <strong class="pn-direction-group-heading" data-direction-free-tools>แก้ไขรูปทรง</strong>
+   <div class="pn-direction-tool-group" data-direction-free-tools role="group" aria-label="เครื่องมือแก้ไขแนวเส้น">
+    <button type="button" class="btn hw-btn-sm" data-direction-tool="move" aria-pressed="false">ลากจุด</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-tool="add" aria-pressed="false">เพิ่มจุด</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-tool="remove" aria-pressed="false">ลบจุด</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-tool="cut" aria-pressed="false">ตัดเส้น</button>
+
+   </div>
+   <strong class="pn-direction-group-heading">แผนที่และแนวอ้างอิง</strong>
+   <div class="pn-direction-fit-group" role="group" aria-label="มุมมองแผนที่">
+    <button type="button" class="btn hw-btn-sm" data-direction-fit="draft">ซูมช่วง A–B</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-fit="full">ดูแนวอ้างอิง</button>
+   </div>
+   <strong class="pn-direction-group-heading">ประวัติการแก้ไขร่าง</strong>
+   <div class="pn-direction-inline-actions">
+    <button type="button" class="btn hw-btn-sm" data-direction-undo>ย้อนกลับ</button>
+    <button type="button" class="btn hw-btn-sm" data-direction-redo>ทำซ้ำ</button>
+   </div>
+  </div>
+  <p class="sub pn-direction-mode-hint" data-direction-mode-hint></p>
+ </div>
+<div class="pn-direction-panels">
   <fieldset class="pn-manual-card pn-direction-card" data-direction-tools hidden>
-   <legend>ตัดช่วงจุดด้านใน และโหมดเส้นทาง</legend>
-   <div class="pn-direction-cut-row">
+   <legend>เครื่องมือตามโหมด</legend>
+   <div class="pn-direction-cut-row" data-direction-free-tools>
     <label class="field">ตำแหน่งจุดเริ่มตัด (นับจาก 1) <input type="number" min="2" step="1" data-direction-cut-a></label>
     <label class="field">ตำแหน่งจุดสุดท้ายที่ตัด <input type="number" min="2" step="1" data-direction-cut-b></label>
     <button type="button" class="btn hw-btn-sm" data-direction-cut>ตัดช่วงจุดด้านใน</button>
    </div>
    <div class="pn-direction-osrm-box" data-direction-osrm-box>
-    <div class="pn-direction-mode-switch" role="radiogroup" aria-label="โหมดการแก้ไขแนวเส้น">
-     <label class="pn-direction-radio"><input type="radio" name="direction-route-mode" value="free" data-direction-mode="free" checked> วาด/แก้ไขอิสระ</label>
-     <label class="pn-direction-radio"><input type="radio" name="direction-route-mode" value="osrm" data-direction-mode="osrm"> ตามแนวถนน (OSRM)</label>
-     <button type="button" class="btn hw-btn-sm" data-direction-osrm>คำนวณตามแนวถนน (OSRM)</button>
-    </div>
+     <button type="button" class="btn hw-btn-sm" data-direction-osrm>หาแนวถนน</button>
     <p class="sub" data-direction-osrm-status></p>
    </div>
   </fieldset>
+ </div>
+  </aside>
+  <section class="pn-direction-map-area" aria-label="แผนที่แนวเส้น">
+ <div class="pn-direction-map" data-direction-map hidden></div>
+
+   <p class="pn-direction-map-placeholder">เลือกตอนควบคุมและฝั่ง เพื่อดูแผนที่และแนวเส้น</p>
+  </section>
  </div>
 </div>
 <footer class="dialog-footer pn-direction-foot">
  <p role="status" data-direction-status></p>
  <div class="dialog-actions">
+  <button type="button" class="btn" data-direction-close>ยกเลิก</button>
   <button type="button" class="btn" data-direction-preview disabled>ดูตัวอย่าง</button>
-  <button type="button" class="btn primary" data-direction-confirm disabled>ยืนยันบันทึก</button>
-  <button type="button" class="btn" data-direction-close>ปิด</button>
+  <button type="button" class="btn primary" data-direction-confirm disabled>บันทึก</button>
  </div>
 </footer>`;
  document.body.append(node);
@@ -175,6 +198,8 @@ export function showDirectionalLineDialog({
  }
 
  function refreshControls(){
+  node.dataset.directionMode=routeMode;
+  pick('mode-choice').hidden=isPavement||!session;
   const pts=session?session.geometry().coordinates:[];
   const mapState=stage.dataset.state||'';
   const mapReady=mapState==='ready';
@@ -237,12 +262,12 @@ export function showDirectionalLineDialog({
    radio.parentElement.title=editActive?'':(blockReason||needStartReason);
   }
   osrmBtn.disabled=!editActive||routeMode!=='osrm';
-  osrmBtn.title=!editActive?(blockReason||needStartReason):routeMode!=='osrm'?'เลือกโหมด "ตามแนวถนน (OSRM)" ก่อนจึงจะคำนวณตามแนวถนนได้':'คำนวณแนวตามถนนจริงจากบริการ OSRM';
+  osrmBtn.title=!editActive?(blockReason||needStartReason):routeMode!=='osrm'?'เลือกโหมด "ตามถนน" ก่อนจึงจะหาแนวถนนได้':'คำนวณแนวตามถนนจริงจากบริการ OSRM';
 
   preview.disabled=!editActive||!hasPendingChanges||!mapReady;
-  preview.title=!editing?(blockReason||needStartReason):!mapReady?'แผนที่ OpenStreetMap ยังไม่พร้อม':!hasPendingChanges?'ยังไม่มีการเปลี่ยนแปลงแนวเส้น':'ดูตัวอย่างแนวที่แก้บนแผนที่ก่อนยืนยันบันทึก';
+  preview.title=!editing?(blockReason||needStartReason):!mapReady?'แผนที่ OpenStreetMap ยังไม่พร้อม':!hasPendingChanges?'ยังไม่มีการเปลี่ยนแปลงแนวเส้น':'ดูตัวอย่างแนวที่แก้บนแผนที่ก่อนบันทึก';
   confirm.disabled=busy||osrmBusy||!token||!mapReady||isPavement;
-  confirm.title=isPavement?'ช่วงผิวทางปิดการบันทึกแบบเขียนทับทั้งตอน':!token?'กรุณากด "ดูตัวอย่าง" เพื่อตรวจแนวก่อนยืนยันบันทึก':'ยืนยันบันทึกแนวเส้นลงฐานข้อมูล';
+  confirm.title=isPavement?'ช่วงผิวทางปิดการบันทึกแบบเขียนทับทั้งตอน':!token?'กรุณากด "ดูตัวอย่าง" เพื่อตรวจแนวก่อนบันทึก':'บันทึกแนวเส้นลงฐานข้อมูล';
 
   if(!session)modeHint.textContent='';
   else if(isPavement)modeHint.textContent='โหมดดูอย่างเดียวสำหรับช่วงผิวทาง (Longdo Map) ไม่สามารถบันทึกทับทั้งตอนได้';
@@ -316,7 +341,7 @@ export function showDirectionalLineDialog({
   try{
    const g=session.geometry(),p=pastedPoint(pasteInput.value);
    g.coordinates[end==='a'?0:g.coordinates.length-1]=p;
-   change(g);
+   if(change(g))map?.focus(false);
   }catch(e){status.textContent=e.message;}
  };
 
@@ -353,7 +378,7 @@ export function showDirectionalLineDialog({
   if(!radio.checked)return;
   routeMode=radio.value;
   osrmStatus.textContent=routeMode==='osrm'
-   ?'เลือกโหมดตามแนวถนนแล้ว กด "คำนวณตามแนวถนน (OSRM)" เพื่อเรียกเส้นทางจริง (ไม่สร้างเส้นจำลองอัตโนมัติ)'
+   ?'เลือกโหมดตามแนวถนนแล้ว กด "หาแนวถนน" เพื่อเรียกเส้นทางจริง (ไม่สร้างเส้นจำลองอัตโนมัติ)'
    :'โหมดวาด/แก้ไขอิสระ: ลากหมุดหรือเพิ่ม/ลบ/ตัดจุดได้โดยตรง';
   refreshControls();
  };
@@ -427,6 +452,7 @@ export function showDirectionalLineDialog({
  node.addEventListener('close',()=>{reset();node.remove();onClose?.();});
  node.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
  close.onclick=dismiss;
+ pick('close-top').onclick=dismiss;
 
  section.onchange=()=>{side.value='';reset();};
  side.onchange=async()=>{
@@ -532,7 +558,7 @@ export function showDirectionalLineDialog({
   try{
    const which=session?.preview();
    token=which?.token??null;
-   status.textContent=token?'ตรวจแนวที่แก้บนแผนที่ก่อนยืนยันบันทึก':'ยังไม่มีการเปลี่ยนแนวเส้น';
+   status.textContent=token?'ตรวจแนวที่แก้บนแผนที่ก่อนบันทึก':'ยังไม่มีการเปลี่ยนแนวเส้น';
   }catch(e){token=null;status.textContent=e.message;}
   refreshControls();
  };
