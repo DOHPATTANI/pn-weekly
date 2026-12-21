@@ -77,9 +77,17 @@ begin
   ((new.read_enabled,new.write_enabled) is distinct from (old.read_enabled,old.write_enabled))::integer;
  return new;
 end $$;
-drop trigger if exists pn2_highway_direction_gate_update_v2 on public.doh_highway_direction_scope_v2;
-create trigger pn2_highway_direction_gate_update_v2 before update on public.doh_highway_direction_scope_v2
-for each row execute function public.pn2_highway_direction_gate_update_v2();
+do $trg$
+begin
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'pn2_highway_direction_gate_update_v2'
+      and tgrelid = 'public.doh_highway_direction_scope_v2'::regclass
+  ) then
+    create trigger pn2_highway_direction_gate_update_v2 before update on public.doh_highway_direction_scope_v2
+    for each row execute function public.pn2_highway_direction_gate_update_v2();
+  end if;
+end $trg$;
 
 create or replace function public.pn2_highway_read_direction_line_v2(owner_type text,owner_id text,section_id text,side text)
 returns jsonb language sql stable security definer set search_path=pg_catalog as $$
