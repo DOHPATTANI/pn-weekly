@@ -21,3 +21,5 @@ Shadow reads synthetic browser fixtures and produces recommendations. Required P
 ## 3. Activation decision
 
 No activation while baseline is partial, any real failing test is silently excluded, or evidence is missing for the proposed class. Candidate activation requires all required gates green, zero missed failures across the paired set including a known failing revision, an explicit fail-closed full fallback for uncertainty, reviewed holdout and useful repeatable latency benefit. Propose any activation and rollback as a separate decision; never relax required GitHub checks from this draft.
+
+A full branch dispatch also requires `expected_sha`. A valid comparison receipt binds both shards to the exact checkout, tree, lockfile, image and planned spec list, and requires a unique timing outcome for every enumerated test ID. Unknown or mismatched evidence retains the full-testing fallback; baseline cache is saved only when structural evidence is complete.
