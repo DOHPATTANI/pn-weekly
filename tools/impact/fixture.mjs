@@ -6,16 +6,24 @@ const coverage = base.extend({
   page: async ({page},use,info) => {
     const started = Date.now(), hits = new Set();
     let complete = false;
-    const canaryOrigin = process.env.PN_CANARY_MODE && process.env.PLAYWRIGHT_BASE_URL
-      ? new URL(process.env.PLAYWRIGHT_BASE_URL).origin : null;
+    const origins = new Set();
+    const recordOrigin = frame => {
+      if (frame !== page.mainFrame()) return;
+      const url = new URL(frame.url());
+      if (url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) origins.add(url.origin);
+    };
+    page.on('framenavigated', recordOrigin);
+    recordOrigin(page.mainFrame());
     await page.coverage.startJSCoverage({resetOnNavigation:false});
     try { await use(page); }
     finally {
       if (!page.isClosed()) {
         const entries = await page.coverage.stopJSCoverage();
         for (const entry of entries) {
-          if (canaryOrigin ? !entry.url.startsWith(canaryOrigin + '/') : !/^http:\/\/(127\.0\.0\.1|localhost):4173\//.test(entry.url)) continue;
-          const file = new URL(entry.url).pathname.split('/').pop();
+          if (!URL.canParse(entry.url)) continue;
+          const url = new URL(entry.url);
+          if (!origins.has(url.origin)) continue;
+          const file = url.pathname.split('/').pop();
           for (const fn of entry.functions) {
             if (fn.functionName && fn.ranges[0]?.count>0) hits.add(file+'#'+fn.functionName);
           }
