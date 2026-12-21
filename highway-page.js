@@ -1098,8 +1098,8 @@ export const createHighwayPage = getBindings => ctx => {
          <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(pnRowChainage.distanceKm(seg.lengthM))} กม.</div></td>
          <td class="management-column">
           <div class="row-actions hw-pav-actions">
-           ${ctx.rowMapDesktop && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-row-map-edit="${hwEsc(seg.id)}" data-row-map-section="${hwEsc(seg.sectionId)}">แนวเส้น</button>` : ''}
            ${gisRowExport('row',seg.id,seg.routeCode+' '+seg.sectionCode,!seg.isReadOnlySample)}
+           ${ctx.rowMapDesktop && !seg.isReadOnlySample ? `<button type="button" class="btn hw-btn-sm" data-row-map-edit="${hwEsc(seg.id)}" data-row-map-section="${hwEsc(seg.sectionId)}">แนวเส้น</button>` : ''}
            ${renderIconAction('map','data-hw-map-row',seg.id,{label:'ดูแผนที่'})}
           ${renderIconAction('history','data-hw-audit-entity','row:'+seg.id)}
 
