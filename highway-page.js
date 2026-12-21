@@ -618,10 +618,18 @@ export const createHighwayPage = getBindings => ctx => {
 
   const mapPane = `
    <section id="hw-search-map-pane" class="card hw-map-pane" aria-label="แผนที่แนวเส้นทางหลวง">
-        <div class="hw-pane-head">
+    <div class="hw-pane-head hw-map-head">
      <div>
       <h2>แผนที่แนวเส้นทางหลวง</h2>
       ${selectedSection ? '<p class="sub">ทล. '+hwEsc(selectedSection.routeCode)+' ตอน '+hwEsc(selectedSection.sectionCode)+' '+hwEsc(selectedSection.sectionName)+' ('+hwEsc(selectedSection.kmStartLabel)+' – '+hwEsc(selectedSection.kmEndLabel)+')</p>' : ''}
+     </div>
+     <div class="hw-map-header-actions">
+      <button type="button" class="btn hw-map-focus-icon" data-hw-open-road-manager aria-haspopup="dialog" aria-controls="hw-road-manager" aria-label="จัดการเส้นถนนและพื้นที่ก่อสร้าง" title="จัดการเส้นถนนและพื้นที่ก่อสร้าง"${hs.loading && !hs.loaded ? ' disabled' : ''}>
+       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 18 4-8 5 3m-1 5 1-4L19 8l3 3-6 6zM18 9l3 3"/><circle cx="4" cy="18" r="1"/><circle cx="8" cy="10" r="1"/></svg>
+      </button>
+     <button type="button" class="btn hw-map-focus-icon" data-hw-action="focus-map" aria-label="ซูมแนวเส้น" title="ซูมแนวเส้น" ${sections.length ? '' : 'disabled'}>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/><circle cx="12" cy="12" r="2.5"/></svg>
+     </button>
      </div>
     </div>
 ${hwMapUtilities()}

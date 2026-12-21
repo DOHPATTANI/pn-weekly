@@ -1176,3 +1176,8 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 - The pavement row baseline uses the dedicated read/save RPCs when available. Unsupported legacy sides are not offered as writable; no geometry is copied into a different record.
 - This frontend-only branch does not replay production migrations. Reconcile the deployed baseline SQL and server history independently before any migration dispatch.
 - Rollback: revert this frontend commit; the existing registry, ROW and pavement records remain in the database.
+
+### 2026-12-22 ICT · Retain the overview map controls with the Noona editors
+
+- Keep the existing map-local zoom and road/construction manager available on the overview, including the in-memory map preview tools. Do not restore the three removed dashboard toolbar commands. The desktop per-record line editor is separate and still operates on its selected owner.
+- Test overview controls, close/focus at 320/390px, and current ROW centerline and zoom-gated side-width labels using synthetic records. Revert this web-only patch and regenerate bundles to roll back; no RPC, geometry or database changes.
