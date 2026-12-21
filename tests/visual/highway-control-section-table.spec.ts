@@ -1,4 +1,4 @@
-import {expect,test,type Page} from '@playwright/test';
+import {expect,test,type Locator,type Page} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 test.use({serviceWorkers:'block'});
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projects:[],contractors:[],years:[2569],reports:[],settings:{highwayConfig:{features:{longdoMap:false}}}}));
@@ -30,6 +30,14 @@ async function openSections(page:Page){
  return unexpected;
 }
 
+async function expectDistanceLayout(cell:Locator){
+ const classes=(await cell.getAttribute('class')??'').split(/\s+/);
+ const alignments=classes.filter(c=>['text-left','text-right','text-center'].includes(c));
+ expect(alignments.length).toBeLessThanOrEqual(1);
+ expect(await cell.evaluate(td=>getComputedStyle(td).textAlign)).toBe(alignments[0]?.slice(5)??'left');
+ expect(await cell.evaluate(td=>getComputedStyle(td).whiteSpace)).toBe(classes.includes('whitespace-nowrap')?'nowrap':'normal');
+}
+
 test('section distance cell values',async({page})=>{
  const unexpected=await openSections(page);
  const table=page.locator('[data-table-owner=highways-sections]');
@@ -46,18 +54,28 @@ test('section distance table fits the narrow pane',async({page},info)=>{
  test.skip(info.project.name!=='mobile-390','This case checks the real narrow viewport');
  const unexpected=await openSections(page);
  const table=page.locator('[data-table-owner=highways-sections]');
- const distance=table.locator('tr').filter({has:page.locator('[data-hw-section-view=qa-section]')}).locator('td').nth(4);
- await expect(distance).toHaveText('20.240');
- await distance.scrollIntoViewIfNeeded();
- const layout=await distance.evaluate(td=>{
-  const scroll=td.closest('.table-scroll')!;
-  const t=td.getBoundingClientRect(),r=scroll.getBoundingClientRect();
-  return { viewport:innerWidth, overflow:document.documentElement.scrollWidth-innerWidth,
-    cellVisible:t.left>=r.left-2&&t.right<=r.right+2 };
- });
- expect(layout.viewport).toBe(390);
- expect(layout.overflow).toBeLessThanOrEqual(1);
- expect(layout.cellVisible).toBe(true);
+ const row=table.locator('tr').filter({has:page.locator('[data-hw-section-view=qa-section]')});
+ for(const [index,value] of [[4,'20.240'],[5,'40.480']] as const){
+  const distance=row.locator('td').nth(index);
+  await expect(distance).toHaveText(value);
+  await distance.scrollIntoViewIfNeeded();
+  await expectDistanceLayout(distance);
+  const layout=await distance.evaluate(td=>{
+   const scroll=td.closest('.table-scroll')!;
+   const cell=td.getBoundingClientRect(),pane=scroll.getBoundingClientRect();
+   const numeric=td.querySelector('strong')??td;
+   const range=document.createRange();range.selectNodeContents(numeric);
+   const glyphs=range.getBoundingClientRect();
+   const tops=[...range.getClientRects()].filter(r=>r.width>0).map(r=>r.top);
+   return { viewport:innerWidth, overflow:document.documentElement.scrollWidth-innerWidth,
+     visible:glyphs.left>=Math.max(cell.left,pane.left)-2&&glyphs.right<=Math.min(cell.right,pane.right)+2,
+     lineSpread:tops.length?Math.max(...tops)-Math.min(...tops):Infinity };
+  });
+  expect(layout.viewport).toBe(390);
+  expect(layout.overflow).toBeLessThanOrEqual(1);
+  expect(layout.visible).toBe(true);
+  expect(layout.lineSpread).toBeLessThan(3);
+ }
  expect(unexpected).toEqual([]);
 });
 
@@ -123,6 +141,8 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  await expect(cells.nth(4)).toHaveText('20.240');
  await expect(cells.nth(5).locator('strong')).toHaveText('40.480');
  await expect(cells.nth(5)).toHaveText('40.480');
+ await expectDistanceLayout(cells.nth(4));
+ await expectDistanceLayout(cells.nth(5));
  await expect(cells.nth(6)).toHaveText(depot.name);
  await expect(second.locator('td').nth(4)).toHaveText('2.000');
  await expect(second.locator('td').nth(6)).toHaveText('ยังไม่ระบุ');
