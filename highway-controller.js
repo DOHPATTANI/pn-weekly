@@ -1161,7 +1161,7 @@ function hwViewModel(){
  return (0, host.selectHighwayWorkspaceViewModel)({
   state: host.state,
   registryData:highwayState.registryData,
-  filters:highwayState.filters,
+  filters:highwayState.tab==='sections'?{...highwayState.filters,depotId:highwayState.sectionDepotId}:highwayState.filters,
   selectedSectionId:highwayState.selectedSectionId,
   selectedRouteId:highwayState.selectedRouteId,
   config:host.state?.settings?.highwayConfig,
@@ -2530,6 +2530,18 @@ function bindHighways(){
  syncSearchInputs('#hw-row-section',highwayState.rowFilters,'sectionId','rowPage');
  syncSearchInputs('#hw-row-width-min',highwayState.rowFilters,'widthMin','rowPage',true);
  syncSearchInputs('#hw-row-width-max',highwayState.rowFilters,'widthMax','rowPage',true);
+ for(const [id,target,key,pageKey,selected] of [
+  ['hw-sections-depot',highwayState,'sectionDepotId','sectionsPage','selectedSectionId'],
+  ['hw-pav-depot',highwayState.pavementFilters,'depotId','pavementPage','selectedPavementId'],
+  ['hw-row-depot',highwayState.rowFilters,'depotId','rowPage','selectedRowId']
+ ]){
+  const el=(0,host.$)('#'+id);
+  if(!el)continue;
+  host.mountNativeSmartChoice?.(el,id+'-choice','หมวดทางหลวง');
+  el.addEventListener('change',()=>{highwayState[selected]='';});
+  syncSearchInputs('#'+id,target,key,pageKey,false,true);
+ }
+
 
  const impKindEl=(0, host.$)('#hw-imp-kind');
  const impNow=highwayState.importState;

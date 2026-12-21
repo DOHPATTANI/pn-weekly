@@ -1156,3 +1156,7 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 ### 2026-12-21 | Narrow test profile for the control-section distance cells
 - If the diff is confined to the known pure formatter or the two distance cells, text-only changes use exact value/empty assertions on desktop Chromium; an allowlisted alignment or whitespace class change also uses the focused 390 px table layout check.
 - Changes to data, map/table interactions, or another panel retain the ordinary page/full gates appropriate to the diff. Shared table styles still use broader coverage; only add representative layout profiles if their affected owners are mapped explicitly. The release checks are unchanged.
+
+## 2026-12-21 - Filter highway ledgers by responsible depot
+
+Use the existing control-section assignment by ID for Control Sections, Pavement and Right of Way. Reuse the searchable choice control and export the filtered dataset in highway, section and start-station order. Keep CSV schemas, existing filename rules, geometries and production data unchanged. Revert the feature commit and rebuild to roll back.

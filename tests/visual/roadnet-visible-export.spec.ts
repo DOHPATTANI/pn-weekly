@@ -262,3 +262,78 @@ test('five highway tabs use separate dataset file menus and no standalone import
  }
  expect(unexpected).toEqual([]);
 });
+
+test('depot filter and CSV respect assignments and highway then station order', async ({page}) => {
+ const depot={id:'qa-depot',name:'หมวดสมมุติ'};
+ const routes=['0409','0043','0042','0499'].map(code=>({...route,id:'route-'+code,route_code:code}));
+ const sections=routes.map((r,i)=>({...section,id:'section-'+r.route_code,route_id:r.id,
+  section_code:i===0?'0100':i===1?'0301':i===2?'0201':'0999',depot_id:i===3?null:depot.id,
+  km_start_m:i===0?0:10000,km_end_m:i===0?2000:12000}));
+ const sampleSegments=sections.flatMap(s=>[1,0].map(n=>({...record,
+  id:s.id+'-'+n,section_id:s.id,km_start_m:s.km_start_m+n*1000,km_end_m:s.km_start_m+(n+1)*1000,
+  survey_year:2569,surface_type:'AC',road_type:'ทางหลัก',row_width_left_m:15,row_width_right_m:25})));
+ const unexpected:string[]=[];
+ await page.route('**/*', intercepted=>{
+  const req=intercepted.request(),url=new URL(req.url());
+  if(['localhost','127.0.0.1'].includes(url.hostname))return intercepted.continue();
+  if(!url.hostname.endsWith('.supabase.co'))return intercepted.abort();
+  const rpc=url.pathname.split('/').at(-1);
+  if(rpc==='pn2_load_screen'||rpc==='pn2_load_scope')return intercepted.fulfill({json:workspace});
+  if(rpc==='pn2_load_branding')return intercepted.fulfill({json:{}});
+  if(rpc==='pn2_highway_list_registry')return intercepted.fulfill({json:{routes,sections,audit:[],depot_assignment_v1:true,depots:[depot]}});
+  if(rpc==='pn2_highway_pavement_distance_v1')return intercepted.fulfill({json:distanceFixture});
+  if(rpc==='pn2_highway_list_segments')return intercepted.fulfill({json:segmentFixture(req.postDataJSON(),{pavement:sampleSegments,row:sampleSegments})});
+  if(rpc==='pn2_highway_list_import_batch')return intercepted.fulfill({json:{batches:[]}});
+  unexpected.push(rpc||'');return intercepted.abort();
+ });
+ await page.goto('/highways');
+ const pick=async(prefix:string,label:string)=>{
+  const trigger=page.locator('#hw-'+prefix+'-depot-choice-trigger');
+  if(!await trigger.isVisible())await page.getByRole('button',{name:'ตัวกรอง',exact:true}).click();
+  await trigger.click();
+  if(label===depot.name){
+   const query=page.getByRole('combobox',{name:'ค้นหาหมวดทางหลวง'});
+   await query.fill('สมมุติ');
+   await expect(page.getByRole('listbox',{name:'หมวดทางหลวง'}).getByRole('option')).toHaveText([depot.name]);
+   await page.getByRole('button',{name:'ล้างคำค้น'}).click();
+   await expect(query).toHaveValue('');
+   await expect(page.getByRole('option',{name:'ยังไม่ระบุหมวด'})).toBeVisible();
+  }
+  await page.getByRole('option',{name:label,exact:true}).click({timeout:5000});
+ };
+ for(const [tab,prefix,target] of [['sections','sections','registry'],['pavement','pav','pavement'],['row','row','row']]){
+  await page.locator('[data-hw-tab="'+tab+'"]').click();
+  const body=page.locator('[data-table-owner="highways-'+tab+'"] tbody');
+  await expect(body).toContainText('0999');
+  await pick(prefix,depot.name);
+  await expect(body).toContainText('0201');
+  await expect(body).not.toContainText('0999');
+  const button=page.locator('[data-hw-export="'+target+'-csv"]');
+  await button.locator('xpath=ancestor::details').locator('summary').click();
+  await expect(button).toHaveText('ส่งออก CSV ตามตัวกรอง');
+  expect(await button.evaluate(el=>{
+   const range=document.createRange();
+   range.selectNodeContents(el);
+   const boxes=[...range.getClientRects()].filter(rect=>rect.width>0);
+   const buttonRect=el.getBoundingClientRect();
+   return boxes.length===1&&boxes[0].left>=buttonRect.left&&boxes[0].right<=buttonRect.right;
+  })).toBe(true);
+
+  const scope=page.locator('[data-hw-export-scope]');
+  if(tab==='sections')await expect(scope).toHaveText('หมวดสมมุติ · 3 ตอนตามตัวกรอง');
+  else await expect(scope).toHaveCount(0);
+
+  const [download]=await Promise.all([page.waitForEvent('download'),button.click()]);
+  const lines=(await readFile(await download.path(),'utf8')).trim().split(/\r?\n/).slice(1);
+  expect(lines.map(line=>line.split(',')[0].replace(/"/g,''))).toEqual(
+   tab==='sections'?['0042','0043','0409']:['0042','0042','0043','0043','0409','0409']);
+  if(tab!=='sections')expect(lines.slice(0,2).map(line=>line.split(',')[2].replace(/"/g,''))).toEqual(['10+000','11+000']);
+  await pick(prefix,'ยังไม่ระบุหมวด');
+  await expect(body).toContainText('0999');
+  await expect(body).not.toContainText('0201');
+  await pick(prefix,'หมวดทางหลวง (ทั้งหมด)');
+  await expect(body).toContainText('0201');
+  await expect(body).toContainText('0999');
+ }
+ expect(unexpected).toEqual([]);
+});
