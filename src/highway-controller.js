@@ -2275,7 +2275,8 @@ function bindDirectionalLineActions(){
    id:String(pav.id??ownerId??''),
    kmStartM:toIntOrNull(pav.kmStartM??pav.km_start_m),
    kmEndM:toIntOrNull(pav.kmEndM??pav.km_end_m),
-   lane:String(pav.lane??'')
+   lane:String(pav.lane??''),
+   surveyYear:toIntOrNull(pav.surveyYear??pav.survey_year)
   }:null;
   const button=document.createElement('button');button.type='button';button.className='btn hw-btn-sm';
   button.dataset.hwDirectionOwner=ownerType;button.textContent='แนวเส้น';

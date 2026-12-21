@@ -33,7 +33,7 @@ export function withConfirmedRowMapFeature(features,selected,reference,proof){
  // The controller passes selected only from filteredSegments. A new persisted
  // row can be visible in the table without any older approximate map feature.
  const mapped={...(found??selected),selected:true,layerKind:'row',geometry:shapeCopy,referenceGeom:shapeCopy,
-  geometrySource:'confirmed-row-placement',hasGeometry:true,placementStatus:'confirmed-approximate'};
+  geometrySource:'confirmed-row-placement',rowAxisReverse:false,hasGeometry:true,placementStatus:'confirmed-approximate'};
  // Keep source records and recorded geometry intact; only the selected visible map feature is replaced.
  return {status:'confirmed-approximate',features:found?features.map(f=>f===found?mapped:f):[...features,mapped]};
 }

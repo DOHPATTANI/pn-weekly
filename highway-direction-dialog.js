@@ -1,6 +1,9 @@
 import {openDirectionalLineSession} from './highway-direction-session.js';
 import {mountPnDirectionalLeafletEditor} from './highway-direction-leaflet.js';
 
+const GIS_FORMATS=new Set(['geojson','kml','kmz','shapefile']);
+const GIS_DATASETS={registry:'routes',control:'sections',pavement:'pavement'};
+
 const OSRM_BASE='https://router.project-osrm.org/route/v1/driving';
 const OSRM_UNAVAILABLE_MSG='ชุดออฟไลน์/เครือข่ายยังเรียก OSRM ไม่ได้ ยังไม่ได้ตรวจ/คำนวณตามแนวถนน กรุณาใช้โหมดวาด/แก้ไขอิสระ';
 const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90;
@@ -103,6 +106,13 @@ export function showDirectionalLineDialog({
    </div>
   </fieldset>
  </div>
+   <fieldset class="pn-manual-card pn-direction-card" data-direction-gis hidden>
+    <legend>ไฟล์แนวเส้นเฉพาะตอนและฝั่งที่เลือก</legend>
+    <label class="field">นำเข้าแนวเส้น <input type="file" accept=".geojson,.kml,.kmz,.zip" data-direction-gis-input disabled></label>
+    <label class="field">รูปแบบส่งออก <select data-direction-gis-format><option value="geojson">GeoJSON</option><option value="kml">KML</option><option value="kmz">KMZ</option><option value="shapefile">Shapefile ZIP</option></select></label>
+    <button type="button" class="btn hw-btn-sm" data-direction-gis-export disabled>ส่งออกแนวที่บันทึกแล้ว</button>
+    <p class="sub" aria-live="polite" data-direction-gis-status></p>
+   </fieldset>
   </aside>
   <section class="pn-direction-map-area" aria-label="แผนที่แนวเส้น">
  <div class="pn-direction-map" data-direction-map hidden></div>
@@ -150,6 +160,17 @@ export function showDirectionalLineDialog({
   return `สาย/ตอนที่เลือก: ${rc}${item.label||item.sectionId}`;
  };
 
+ const gisInput=pick('gis-input'),gisExport=pick('gis-export'),gisStatus=pick('gis-status');
+ let gisBusy=false,gisReview=false,gisReopen=false,storedGeometry=null;
+ const gisScope=()=>{
+  const item=selectedItem(),range=isPavement?pavementSegment:item;
+  const start=range?.kmStartM,end=range?.kmEndM;
+  if(!item?.routeCode||!item?.sectionCode||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||
+      (isPavement&&(!range.lane||!Number.isSafeInteger(range.surveyYear))))return null;
+  return {dataset:GIS_DATASETS[owner.ownerType],route_code:item.routeCode,section_code:item.sectionCode,
+   km_start_m:start,km_end_m:end,side:session?.scope?.side,
+   ...(isPavement?{lane:range.lane,survey_year:range.surveyYear}:{})};
+ };
  const telemetry=[];
  let map=null,session=null,generation=0,token=null,busy=false,editing=false;
  let activeTool='move',routeMode='free',osrmBusy=false,osrmAbort=null,selectedCutIndex=null,hasPendingChanges=false;
@@ -203,6 +224,12 @@ export function showDirectionalLineDialog({
   const mapState=stage.dataset.state||'';
   const mapReady=mapState==='ready';
   const osmUnavailable=mapState==='osm-unavailable';
+  const gisAvailable=Boolean(session?.hasStoredGeometry&&storedGeometry&&gisScope()&&!gisReopen);
+  pick('gis').hidden=!session;
+  gisInput.disabled=!gisAvailable||!session?.canEdit||!mapReady||editing||busy||gisBusy;
+  gisExport.disabled=!gisAvailable||busy||gisBusy;
+  if(!gisStatus.textContent&&session&&!gisAvailable)
+   gisStatus.textContent='ต้องมีแนวที่บันทึกแล้วพร้อมรหัสและช่วง กม. ครบ จึงนำเข้า–ส่งออกได้';
   const startLabel=!session?.hasStoredGeometry?'สร้างแนวใหม่':'แก้ไขแนวเดิม';
   const needStartReason=`ต้องกด "${startLabel}" ก่อนจึงจะแก้ไขแนวเส้นได้`;
   const blockReason=!session?'ยังไม่ได้โหลดแนวเส้น':!session.canEdit?'ดูแนวอ้างอิงเท่านั้น ฐานข้อมูลยังไม่เปิดสิทธิ์บันทึกด้านนี้':osmUnavailable?'โหลดพื้นแผนที่ OpenStreetMap ไม่ได้ ยังเปิดแก้ไขบนแผนที่ฐานไม่ได้':!mapReady?'กำลังโหลดแผนที่ฐาน OpenStreetMap':'';
@@ -210,7 +237,7 @@ export function showDirectionalLineDialog({
   {
    start.textContent=startLabel;
    start.hidden=!session||editing;
-   start.disabled=!session?.canEdit||busy||osrmBusy||editing||!mapReady;
+   start.disabled=!session?.canEdit||busy||osrmBusy||editing||gisBusy||!mapReady;
    start.title=start.disabled?(blockReason||(editing?'กำลังแก้ไขแนวเส้นอยู่':'')):`คลิกเพื่อ${startLabel}จากพิกัด A/B เดิม`;
   }
 
@@ -433,6 +460,7 @@ export function showDirectionalLineDialog({
 
  const reset=()=>{
   generation++;osrmAbort?.abort();osrmAbort=null;osrmBusy=false;
+  gisBusy=false;gisReview=false;gisReopen=false;storedGeometry=null;gisStatus.textContent='';
   token=null;session=null;editing=false;activeTool='move';routeMode='free';selectedCutIndex=null;hasPendingChanges=false;
   history.length=0;future.length=0;
   start.hidden=true;toolbar.hidden=true;coords.hidden=true;tools.hidden=true;
@@ -464,6 +492,7 @@ export function showDirectionalLineDialog({
    const initialPts=next.geometry()?.coordinates??[];
    if(initialPts.length<2||!initialPts.every(valid))throw Error('ไม่พบพิกัดต้นทางที่ยืนยันได้ ระบบไม่ดึงอีกด้านมาแทน');
    session=next;
+   storedGeometry=next.hasStoredGeometry?next.geometry():null;
    showSelectedHeader(selected,side.value,next);
    coords.hidden=false;
    pasteRow.hidden=false;
@@ -479,6 +508,7 @@ export function showDirectionalLineDialog({
     getEndpoints:()=>[points()[0],points().at(-1)].filter(Boolean),
     getEditPath:()=>session?.canEdit&&editing&&!busy&&!osrmBusy?points():null,
     getDraftPath:points,
+    isComparing:()=>gisReview,
     getTool:()=>activeTool,
     getSelectedCutIndex:()=>selectedCutIndex,
     tileUrl,
@@ -542,6 +572,59 @@ export function showDirectionalLineDialog({
   }
  };
 
+ gisInput.onchange=async()=>{
+  const file=gisInput.files?.[0];gisInput.value='';
+  if(!file||gisInput.disabled)return;
+  const version=generation,scope=gisScope(),initial=storedGeometry;
+  const current=()=>node.open&&version===generation&&session?.canEdit&&stage.dataset.state==='ready'&&!editing&&!busy;
+  gisStatus.textContent='กำลังอ่านไฟล์แนวเส้น…';
+  gisBusy=true;refreshControls();
+  try{
+   const extension=file.name.split('.').at(-1)?.toLowerCase(),format=extension==='zip'?'shapefile':extension;
+   if(!GIS_FORMATS.has(format)||file.size>24*1024*1024)throw Error('เลือก GeoJSON, KML, KMZ หรือ Shapefile ZIP ขนาดไม่เกิน 24 MB');
+   const {importHighwayGis}=await import('./highway-gis-codec.js');
+   const data=await importHighwayGis(format,await file.arrayBuffer());
+   if(!current())return;
+   assertCurrent();
+   const piece=data.features[0];
+   if(data.features.length!==1||piece.geometry.type!=='LineString'||
+      Object.entries(scope).some(([key,value])=>piece.properties[key]!==value&&!(typeof value==='number'&&piece.properties[key]===String(value))))
+    throw Error('ไฟล์ต้องมีแนวเดียว และระบุประเภทบัญชี สายทาง ตอน ช่วง กม. และฝั่งตรงกับรายการที่เลือก');
+   const points=piece.geometry.coordinates.map(roundPt),original=initial.coordinates.map(roundPt);
+   if(points.length>10000||points.some((p,i)=>i&&samePt(p,points[i-1])))
+    throw Error('ไฟล์มีจุดเกินจำนวนที่รองรับหรือมีจุดติดกันซ้ำ ระบบไม่ตัดแนวให้อัตโนมัติ');
+   if(JSON.stringify(points)===JSON.stringify(original)){
+    gisStatus.textContent='แนวจากไฟล์ตรงกับแนวเดิม ไม่ต้องบันทึกซ้ำ';return;
+   }
+   // Preserve the selected side's traversal, not the reverse order an external editor may produce.
+   const d=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2;
+   const first=points[0],last=points.at(-1),a=original[0],b=original.at(-1);
+   if(d(first,b)+d(last,a)<=d(first,a)+d(last,b))throw Error('ทิศหัว–ท้ายจากไฟล์ไม่ตรงกับแนวที่บันทึกไว้');
+   editing=true;
+   if(!change({type:'LineString',coordinates:points})){editing=false;return;}
+   gisReview=true;
+   gisStatus.textContent='เส้นประสีเข้ม: แนวเดิม · เส้นม่วง: แนวจากไฟล์ · กดตรวจแนวก่อนบันทึก';
+   map?.sync();
+  }catch(error){if(node.open&&version===generation)gisStatus.textContent=error.message;}
+  finally{if(node.open&&version===generation){gisBusy=false;refreshControls();}}
+ };
+ gisExport.onclick=async()=>{
+  if(gisExport.disabled)return;
+  const version=generation,scope=gisScope(),geometry=storedGeometry,format=pick('gis-format').value;
+  gisBusy=true;refreshControls();
+  try{
+   const {exportHighwayGis,highwayGisFilename}=await import('./highway-gis-codec.js');
+   if(!node.open||version!==generation)return;
+   assertCurrent();
+   const {bytes,mimeType,extension}=exportHighwayGis(format,{type:'FeatureCollection',features:[{type:'Feature',properties:scope,geometry}]});
+   const label={registry:'ทะเบียนสายทาง',control:'ตอนควบคุม',pavement:'บัญชีผิวทาง'}[owner.ownerType];
+   const url=URL.createObjectURL(new Blob([bytes],{type:mimeType})),link=document.createElement('a');
+   link.href=url;link.download=highwayGisFilename(label,[scope.route_code,selectedItem().label,scope.side==='left'?'ซ้ายทาง':'ขวาทาง',km(scope.km_start_m),km(scope.km_end_m)].join(' '),extension);
+   link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(error){if(node.open&&version===generation)gisStatus.textContent=error.message;}
+  finally{if(node.open&&version===generation){gisBusy=false;refreshControls();}}
+ };
+
  preview.onclick=()=>{
   try{
    const which=session?.preview();
@@ -558,11 +641,13 @@ export function showDirectionalLineDialog({
   refreshControls();
   map?.sync();
   try{
+   gisReopen=true;
    const receipt=await session.confirm(token);
    if(!receipt)throw Error('ไม่มีแนวที่ยืนยัน กรุณาเปิดใหม่');
    editing=false;hasPendingChanges=false;token=null;
    onReadback(receipt);
    showSelectedHeader(selectedItem(),side.value,receipt);
+   gisStatus.textContent='เปิดหน้าต่างใหม่เพื่อใช้ไฟล์กับแนวล่าสุด';
    status.textContent='บันทึกและตรวจแนวจากฐานแล้ว';
   }catch(e){
    editing=false;token=null;

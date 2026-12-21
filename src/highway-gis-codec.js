@@ -5,7 +5,7 @@ const FORMATS={
  geojson:['geojson','application/geo+json'], kml:['kml','application/vnd.google-earth.kml+xml'],
  kmz:['kmz','application/vnd.google-earth.kmz'], shapefile:['zip','application/zip']
 };
-const ESRI_KEYS={dataset:'DATASET',route_code:'ROUTE_CODE',section_code:'CS_CODE',km_start_m:'KM_START_M',km_end_m:'KM_END_M',side:'SIDE',section_name:'SEC_NAME',road_name:'ROAD_NAME',depot_name:'DEPOT_NAME'};
+const ESRI_KEYS={dataset:'DATASET',route_code:'ROUTE_CODE',section_code:'CS_CODE',km_start_m:'KM_START_M',km_end_m:'KM_END_M',side:'SIDE',lane:'LANE',survey_year:'SURV_YEAR',section_name:'SEC_NAME',road_name:'ROAD_NAME',depot_name:'DEPOT_NAME'};
 const idKeys=Object.entries(ESRI_KEYS);
 const text=new TextEncoder(), utf8=new TextDecoder('utf-8',{fatal:true});
 const validKey=k=>typeof k==='string'&&/^[a-z][a-z0-9_]{0,63}$/i.test(k)&&!['__proto__','constructor','prototype'].includes(k);

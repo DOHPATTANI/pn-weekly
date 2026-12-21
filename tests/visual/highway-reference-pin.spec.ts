@@ -27,7 +27,7 @@ const pavement = [
 ];
 const mockLongdo = `
  class Overlay {constructor(points, options){this.points=points;this.options=options;}location(){return this.points;}}
- window.longdo={Layers:{NORMAL:'normal',LIGHT:'light',NIGHT:'night'},Polyline:Overlay,Marker:Overlay,Map:class{
+ window.longdo={Layers:{NORMAL:'normal',LIGHT:'light',NIGHT:'night'},Polyline:Overlay,Polygon:Overlay,Marker:Overlay,Map:class{
   constructor({placeholder, layer}){
    this.center={lon:101.25,lat:6.8691};
    const pad=document.createElement('div');
@@ -37,6 +37,10 @@ const mockLongdo = `
    this.Layers={setBase:value=>{pad.dataset.qaBasemap=value;}};
    pad.innerHTML='<svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="แนวอ้างอิง"><path d="M 5 70 H 90 V 15" fill="none" stroke="#899a99" stroke-width="2"/></svg>';
    placeholder.append(pad);
+   const layerTools=document.createElement('div');
+   layerTools.style.cssText='position:absolute;right:8px;top:8px;color:#eef2f5';
+   layerTools.innerHTML='<button type="button" aria-pressed="true">แผนที่</button><button type="button" aria-pressed="false">ดาวเทียม</button><button type="button" aria-pressed="false">จราจร</button><button type="button" aria-pressed="false">อื่นๆ</button>';
+   pad.append(layerTools);
    pad.addEventListener('click', ev=>{
     const box=pad.getBoundingClientRect();
     this.center=(ev.clientX-box.left<box.width/2)?{lon:101.25,lat:6.8691}:{lon:101.251,lat:6.8701};
@@ -57,6 +61,9 @@ const mockLongdo = `
    };
    this.Overlays={
     add:(overlay)=>{
+     if(overlay.options?.icon?.html?.includes('data-hw-row-width')){
+      const marker=document.createElement('span');marker.innerHTML=overlay.options.icon.html;pad.append(marker);overlay.el=marker;return;
+     }
      if(overlay.options?.icon?.html?.includes('data-hw-line-label')){
       const marker=document.createElement('span');
       const left=overlay.points.lon>101.252?'75%':'30%';
@@ -383,7 +390,8 @@ test('account maps reuse registry centreline without per-row geography and keep 
  const focus={...section,km_end_m:10220};
  const roadRows=[
   {id:'row-left',section_id:focus.id,km_start_m:10000,km_end_m:10110,side:'left',row_width_left_m:20},
-  {id:'row-right',section_id:focus.id,km_start_m:10110,km_end_m:10220,side:'right',row_width_right_m:20}
+  {id:'row-right',section_id:focus.id,km_start_m:10110,km_end_m:10220,side:'right',row_width_right_m:20},
+  {id:'row-both',section_id:focus.id,km_start_m:10000,km_end_m:10220,side:'both',row_width_left_m:15,row_width_right_m:25}
  ];
  const pav=pavement.map((x,i)=>({...x,km_start_m:10000+i*110,km_end_m:10110+i*110,geometry:null}));
  pav.push(
@@ -428,7 +436,7 @@ test('account maps reuse registry centreline without per-row geography and keep 
  await expect(parallel).toContainText('10+000');
  await parallel.locator('td').first().click();
  await expect(parallel).toHaveAttribute('aria-selected','true');
- await expect(page.locator('#hw-pavement-map-pane [data-hw-action="focus-pavement-map"]')).toBeDisabled();
+ await expect(page.locator('#hw-pavement-map-pane [data-hw-action="focus-pavement-map"]')).toHaveCount(0);
  await p.getByRole('button',{name:'ดูแผนที่',exact:true}).click();
  await expect(page.locator('[data-qa-pavement-stroke="pav-first"]')).toHaveAttribute('stroke',color);
  await expect(page.locator('[data-qa-pavement-stroke="pav-second"]')).toHaveCount(1);
@@ -449,8 +457,18 @@ test('account maps reuse registry centreline without per-row geography and keep 
  await expect(page.locator('#hw-row-map-pane')).toBeVisible();
  const stroke=page.locator('[data-qa-row-stroke="row-left"]');
  await expect(stroke.first()).toBeAttached();
+ if(width>900){
+  await expect(page.locator('[data-hw-row-width="left"]')).toHaveText('ซ้าย 20 ม.');
+  await expect(page.locator('[data-hw-row-width="right"]')).toHaveCount(0);
+ }
  expect(await stroke.evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke))).toContain(rgb);
  await expect(page.locator('[data-qa-row-stroke="row-right"]')).toHaveCount(1);
+ if(width>900){
+  const both=page.locator('[data-hw-select-row="row-both"]');
+  await both.getByRole('button',{name:'ดูแผนที่',exact:true}).click();
+  await expect(page.locator('[data-hw-row-width="left"]')).toHaveText('ซ้าย 15 ม.');
+  await expect(page.locator('[data-hw-row-width="right"]')).toHaveText('ขวา 25 ม.');
+ }
  expect(unexpected).toEqual([]);
 });
 
@@ -543,11 +561,16 @@ test('four highway maps keep the edge toggle and map utilities', async ({page}, 
    if(await map.isVisible())await map.click();
    const edge=page.locator('[data-hw-map-collapse]');
    await expect(edge).toHaveAttribute('title','ซ่อนแผนที่');
-   await expect(page.locator('[data-hw-map-zoom-level]')).toBeVisible();
+   await expect(page.locator('[data-hw-map-zoom-level]')).toHaveCount(0);
    // The toolbar renders before the asynchronous Longdo mock constructs its map.
    await expect(page.locator('.hw-map-pane [data-qa-map]:visible')).toHaveCount(1);
    await page.evaluate(()=>{(window as any).qaSetMapZoom(13); window.open=((value:any)=>{(window as any).qaStreet=value;return null;}) as typeof window.open;});
-   await expect(page.locator('[data-hw-map-zoom-level]')).toHaveText('13');
+   const toolbar=page.getByRole('group',{name:'เครื่องมือแผนที่'});
+   const toolBounds=await toolbar.boundingBox(),mapBounds=await page.locator('.hw-map-pane .hw-map-stage').boundingBox();
+   expect(toolBounds!.y+toolBounds!.height).toBeLessThanOrEqual(mapBounds!.y);
+   const unselected=page.locator('.hw-map-frame').getByRole('button',{name:'ดาวเทียม',exact:true});
+   await expect(unselected).toHaveCSS('color','rgb(23, 44, 67)');
+   await expect(unselected).toHaveCSS('background-color','rgb(248, 251, 255)');
    await page.getByRole('button',{name:'Google Street View'}).click();
    const street=await page.evaluate(()=>(window as any).qaStreet);
    expect(new URL(street).searchParams.get('map_action')).toBe('pano');
