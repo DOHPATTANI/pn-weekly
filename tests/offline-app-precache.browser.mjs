@@ -55,7 +55,7 @@ const server=createServer(async(req,res)=>{
   }else if(name&&!name.includes('.')){
    raw=notFound;res.statusCode=404;res.setHeader('Content-Type','text/html');
   }else{
-   if(!/^(?:[a-z0-9-]+\.js|styles\.css|THSarabun\.ttf|manifest\.webmanifest|icons\/[a-z-0-9]+\.png)$/.test(pathname.slice(1)))throw Error('unexpected asset');
+   if(!/^(?:[a-z0-9-]+\.js|styles\.css|row-leaflet\.css|THSarabun\.ttf|manifest\.webmanifest|icons\/[a-z-0-9]+\.png)$/.test(pathname.slice(1)))throw Error('unexpected asset');
    raw=await readFile('dist/'+pathname.slice(1));
    res.setHeader('Content-Type',name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'application/octet-stream');
   }
