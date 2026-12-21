@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { classifyChanges, chooseLane, chooseScope, pageSpecFiles } from '../tools/ci-scope.mjs';
+import { classifyChanges, chooseLane, chooseScope, pageSpecFiles, sectionDistanceScope } from '../tools/ci-scope.mjs';
 
 const css = 'M\0src/reference-shell.css\0M\0styles.css\0';
 test('requires both the approved presentation source and generated stylesheet', () => {
@@ -86,4 +86,27 @@ test('a page-only diff permits only owned bundles, trusted pins, and the affecte
     git('rm', 'highway-page.js');
     assert.equal(scope(commit('deleted bundle')).lane, 'full');
   } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('format-only section cells need only value tests; alignment additionally needs narrow layout', () => {
+  const src = [
+    "  return '<div data-section-two-lane-distance><strong>'+(value.km===null?'ไม่ระบุ':value.km.toFixed(3))+'</strong>'",
+    '        <td class="num tabular-nums">${hwEsc(sec.lengthKm)}</td>',
+    '        <td class="num tabular-nums">${renderSectionTwoLane(sec)}</td>',
+    "  const total=calculateSectionDistance(sections);",
+  ].join('\n');
+  const formatted =
+    " const formatSectionDistanceKm=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?Number(value).toFixed(3):'ไม่ระบุ';\n"+
+    src.replace("(value.km===null?'ไม่ระบุ':value.km.toFixed(3))","formatSectionDistanceKm(value.km)")
+      .replace("hwEsc(sec.lengthKm)","hwEsc(formatSectionDistanceKm(sec.lengthKm))");
+  assert.equal(sectionDistanceScope(src,formatted),'control-section-table-text');
+  assert.equal(sectionDistanceScope(formatted,formatted.replace('num tabular-nums','num tabular-nums text-right')),'control-section-table-layout');
+  for(const altered of [
+    formatted,
+    formatted.replace('calculateSectionDistance(sections)','calculateSectionDistance([])'),
+    formatted.replace('formatSectionDistanceKm(value.km)','saveDistance(value.km)'),
+    formatted.replace('num tabular-nums','num tabular-nums hidden'),
+    formatted.replace('Number(value).toFixed(3)','Number(999).toFixed(3)'),
+    formatted+'\n  const otherTab=renderPavement();',
+  ]) assert.equal(sectionDistanceScope(formatted,altered),null);
 });

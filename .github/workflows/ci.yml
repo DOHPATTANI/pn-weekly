@@ -264,6 +264,11 @@ jobs:
         if: needs.scope.outputs.lane != 'page-only'
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-search-management.spec.ts
+      - name: Verify representative control-section table layouts and values
+        if: needs.scope.outputs.lane == 'full'
+        env:
+          PN_CI_PAGES: control-section-table-layout
+        run: node tools/ci-scope.mjs --page-tests
 
   contract_checks:
     name: Contract and CSV browser checks
