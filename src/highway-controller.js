@@ -2325,6 +2325,14 @@ function bindHighways(){
   highwayState.browseMapFocusSectionId=null;
   (0, host.render)();
  });
+ (0, host.$$)('[data-table-owner="highways-routes"] [data-pn-column-sort]').forEach(button=>button.onclick=()=>{
+  const key=button.dataset.pnColumnSort;
+  const current=highwayState.routeTableSort;
+  highwayState.routeTableSort={key,direction:current?.key===key&&current.direction==='ascending'?'descending':'ascending'};
+  highwayState.routesPage=1;
+  (0, host.render)();
+  (0, host.$)(`[data-table-owner="highways-routes"] [data-pn-column-sort="${key}"]`)?.focus({preventScroll:true});
+ });
  (0, host.$$)('[data-hw-page]').forEach(btn=>btn.onclick=()=>{
   const [tabName,p]=btn.dataset.hwPage.split(':');
   const nextPage=Math.max(1,Number(p)||1);
