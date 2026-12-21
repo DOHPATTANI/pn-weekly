@@ -950,12 +950,13 @@ test('pavement map keeps confirmed main lines while retaining every active ledge
 });
 
 test('retired route and section metadata cannot hide registry records or match search',()=>{
- const registryData={routes:[{id:'r',route_code:'0042',official_name:'Official route',aliases:['Official alias'],network_owner_code:'Retired Owner Fixture',highway_class:'Retired Class Fixture'}],sections:[{id:'s',route_id:'r',section_code:'0201',section_name:'Official section',km_start_m:100,km_end_m:200,province_name:'Retired Province Fixture',bureau_code:'Retired Bureau Fixture',district_code:'Retired District Fixture',subdistrict_code:'Retired Depot Fixture',amphoe_name:'Retired Amphoe Fixture',tambon_name:'Retired Tambon Fixture',valid_from:'2026-01-01'}]};
+ const registryData={routes:[{id:'r',route_code:'0042',official_name:'Official route',aliases:['Official alias'],network_owner_code:'Retired Owner Fixture',highway_class:'Retired Class Fixture'}],sections:[{id:'s',route_id:'r',section_code:'0201',section_name:'Official section',km_start_m:100,km_end_m:200,province_name:'Retired Province Fixture',bureau_code:'Retired Bureau Fixture',district_code:'Retired District Fixture',subdistrict_code:'Retired Depot Fixture',amphoe_name:'Retired Amphoe Fixture',tambon_name:'Retired Tambon Fixture',valid_from:'2026-01-01',valid_to:'2026-12-31'}]};
  const view=filters=>Selectors.selectHighwayWorkspaceViewModel({registryData,filters});
  assert.equal(view({province:'legacy scope',bureauCode:'legacy scope'}).filteredSections[0].id,'s');
- assert.equal(view({}).filteredSections[0].validFrom,'2026-01-01');
+ assert.ok(!('validFrom' in view({}).filteredSections[0]));
+ assert.ok(!('validTo' in view({}).filteredSections[0]));
  assert.equal(view({}).routeOptions[0].label,'ทล.0042 · Official route');
- for(const query of ['Retired Owner Fixture','Retired Class Fixture','Retired Province Fixture','Retired Bureau Fixture','Retired District Fixture','Retired Depot Fixture','Retired Amphoe Fixture','Retired Tambon Fixture']){
+ for(const query of ['Retired Owner Fixture','Retired Class Fixture','Retired Province Fixture','Retired Bureau Fixture','Retired District Fixture','Retired Depot Fixture','Retired Amphoe Fixture','Retired Tambon Fixture','2026-01-01','2026-12-31']){
   assert.equal(view({query}).filteredRoutes.length,0,query);assert.equal(view({query}).filteredSections.length,0,query);
  }
  for(const query of ['0042','0201','Official route','Official section'])assert.equal(view({query}).filteredSections.length,1,query);
