@@ -2,17 +2,19 @@ import {test as base} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 export * from '@playwright/test';
-export const test = base.extend({
+const coverage = base.extend({
   page: async ({page},use,info) => {
     const started = Date.now(), hits = new Set();
     let complete = false;
+    const canaryOrigin = process.env.PN_CANARY_MODE && process.env.PLAYWRIGHT_BASE_URL
+      ? new URL(process.env.PLAYWRIGHT_BASE_URL).origin : null;
     await page.coverage.startJSCoverage({resetOnNavigation:false});
     try { await use(page); }
     finally {
       if (!page.isClosed()) {
         const entries = await page.coverage.stopJSCoverage();
         for (const entry of entries) {
-          if (!/^http:\/\/(127\.0\.0\.1|localhost):4173\//.test(entry.url)) continue;
+          if (canaryOrigin ? !entry.url.startsWith(canaryOrigin + '/') : !/^http:\/\/(127\.0\.0\.1|localhost):4173\//.test(entry.url)) continue;
           const file = new URL(entry.url).pathname.split('/').pop();
           for (const fn of entry.functions) {
             if (fn.functionName && fn.ranges[0]?.count>0) hits.add(file+'#'+fn.functionName);
@@ -25,6 +27,35 @@ export const test = base.extend({
         file:info.file.split('/').pop(), id:info.project.name+':'+info.testId,
         ms:Date.now()-started, hits:[...hits],complete,failed:info.status!==info.expectedStatus
       }));
+      if (process.env.PN_CANARY_MODE === 'coverage') {
+        console.log(JSON.stringify({ coveredFunctions: hits.size, coverageComplete: complete }));
+        if (!complete || !hits.size) throw new Error('Canary captured no app coverage');
+      }
     }
   }
 });
+
+const startupCanary = engine => engine.extend({
+  page: async ({ page }, use) => {
+    let loadRequests = 0;
+    let loadResponses = 0;
+    let bootOnline = null;
+    const isScreen = item => new URL(item.url()).pathname.endsWith('/rpc/pn2_load_screen');
+    page.on('request', request => { if (isScreen(request)) loadRequests++; });
+    page.on('response', response => { if (isScreen(response) && response.ok()) loadResponses++; });
+    page.once('domcontentloaded', async () => {
+      bootOnline = await page.evaluate(() => navigator.onLine).catch(() => null);
+    });
+    try { await use(page); }
+    finally {
+      const state = await page.evaluate(() => ({
+        online: navigator.onLine,
+        hasFixtureReport: Boolean(document.querySelector('#report-select option[value="archive-delete-closed"]')),
+      })).catch(() => null);
+      console.log(JSON.stringify({ mode, bootOnline, loadRequests, loadResponses, state }));
+    }
+  },
+});
+
+const mode = process.env.PN_CANARY_MODE;
+export const test = mode ? startupCanary(mode === 'coverage' ? coverage : base) : coverage;

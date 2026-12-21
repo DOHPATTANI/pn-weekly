@@ -92,3 +92,35 @@ jobs:
           name: impact-report
           path: impact-out/*.json
           retention-days: 14
+  startup_canary:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        isolation: [none, internal]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline
+      - name: Compare normal and instrumented Chromium app boot
+        env:
+          ISOLATION: ${{ matrix.isolation }}
+        run: |
+          set -euo pipefail
+          network=none
+          if [[ "$ISOLATION" == internal ]]; then
+            network="pn-shadow-canary-$GITHUB_RUN_ID"
+            docker network create --internal "$network"
+            trap 'docker network rm "$network" >/dev/null' EXIT
+            test "$(docker network inspect "$network" --format '{{.Internal}}')" = true
+          fi
+          docker run --rm --network "$network" --ipc=host -v "$PWD:/work" -w /work \
+            -e CI=true -e PN_FOCUS_ENGINE=chromium -e PN_CANARY_ISOLATION="$ISOLATION" \
+            mcr.microsoft.com/playwright:v1.64.0-noble node tools/impact/shadow.mjs canary

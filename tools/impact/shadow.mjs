@@ -1,6 +1,32 @@
-import {readFileSync,readdirSync,writeFileSync,mkdirSync,existsSync,appendFileSync} from 'node:fs';
+import {readFileSync,readdirSync,writeFileSync,mkdirSync,existsSync,appendFileSync,unlinkSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
-import {balance,graph,assess} from './graph.mjs';
+if(process.argv[2]==='canary'){
+const isolation = process.env.PN_CANARY_ISOLATION;
+if (!['none', 'internal', 'local-mocked'].includes(isolation)) throw new Error('Expected an isolated canary container');
+const source = 'tests/visual/archive-row-delete.spec.ts';
+const temporary = 'tests/visual/shadow-startup-canary-archive.spec.ts';
+const original = readFileSync(source, 'utf8');
+const testImport = /from\s*['"]@playwright\/test['"]/;
+if (!testImport.test(original)) throw new Error('Cannot instrument the archive test import');
+writeFileSync(temporary, original.replace(testImport, "from '../../tools/impact/fixture.mjs'"), { flag: 'wx' });
+try {
+  let failed = false;
+  for (const mode of ['plain', 'coverage']) {
+    const result = spawnSync(process.execPath, [
+      'node_modules/@playwright/test/cli.js', 'test', temporary,
+      '--project=desktop-reference', '--grep', 'locked archive single row removal: supported$',
+      '--retries=0', '--workers=1', '--max-failures=1', '--reporter=line', '--timeout=30000',
+    ], { env: { ...process.env, PN_CANARY_MODE: mode }, stdio: 'inherit', timeout: 95000 });
+    console.log(JSON.stringify({ isolation, mode, status: result.status, signal: result.signal, spawnError: result.error?.code }));
+    failed ||= result.status !== 0;
+  }
+  // Loopback-only is a measured control, never a successful baseline.
+  if (failed && isolation !== 'none') process.exitCode = 1;
+} finally {
+  unlinkSync(temporary);
+}
+}else{
+const {balance,graph,assess}=await import('./graph.mjs');
 const read=p=>readFileSync(p,'utf8');
 const json=p=>JSON.parse(read(p));
 const save=(p,data)=>writeFileSync(p,JSON.stringify(data));
@@ -62,4 +88,6 @@ if(process.argv[2]==='run'){
   if(!ok||!rows.length||report.missedFailures.length) throw Error('Incomplete or missed failure; see report');
   mkdirSync('impact-history',{recursive:true});
   save('impact-history/state.json',{rows,times,hashes});
+}
+
 }
