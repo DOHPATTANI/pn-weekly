@@ -1,6 +1,6 @@
 // Runtime upgrade caches are independent of native install/activate caches.
 const MAX_BUILDS=3, MAX_MEMBERS=48, MAX_BYTES=8_000_000, MAX_RELEASE_BYTES=20_000_000, MAX_PINS=256, RETAIN_MS=15*60*1000;
-const hash16=/^[a-f0-9]{16}$/, hash64=/^[a-f0-9]{64}$/, memberName=/^(?:[a-z0-9-]+\.js|styles\.css)$/;
+const hash16=/^[a-f0-9]{16}$/, hash64=/^[a-f0-9]{64}$/, memberName=/^(?:[a-z0-9-]+\.js|styles\.css|row-leaflet\.css)$/;
 const extras=['THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 
 export function matchesReleaseStylesheet(html,digest){

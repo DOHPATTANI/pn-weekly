@@ -723,12 +723,12 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  }console.log(JSON.stringify({status:'passed',results}));}finally{await browser.close();await new Promise(r=>server.close(r));await db.close();}
 
 }else if(mode==='build'){
- await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css',...(await runtimeJsFiles()),'THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}} // Fingerprint the bytes that actually ship.
+ await sourceBundles();const dist=path.join(root,'dist');await fs.mkdir(dist,{recursive:true});for(const file of ['index.html','404.html','manifest.webmanifest','styles.css','row-leaflet.css',...(await runtimeJsFiles()),'THSarabun.ttf']){try{await fs.copyFile(path.join(root,file),path.join(dist,file));}catch(e){throw Error('ไฟล์ GitHub ไม่ครบ: '+file,{cause:e});}} // Fingerprint the bytes that actually ship.
  const {createHash}=await import('node:crypto');
  const deployedApp=await fs.readFile(path.join(dist,'app.js'));
  const installedDigests=JSON.parse(deployedApp.toString('utf8').match(/const PN_OFFLINE_DIGESTS=(\{[^\r\n]*\});/)?.[1]||'null');
  await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});
- const memberNames=(await runtimeJsFiles()).filter(name=>name!=='app.js').concat('styles.css',offlineShellExtras).sort();
+ const memberNames=(await runtimeJsFiles()).filter(name=>name!=='app.js').concat('styles.css','row-leaflet.css',offlineShellExtras).sort();
  if(!installedDigests||JSON.stringify(Object.keys(installedDigests).sort())!==JSON.stringify(memberNames))throw Error('Offline build dependency manifest differs from published runtime files');
  for(const name of memberNames){
   const actual=createHash('sha256').update(await fs.readFile(path.join(dist,name))).digest('hex');
@@ -744,6 +744,6 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  await fs.rm(path.join(dist,'design-preview'),{recursive:true,force:true});console.log('Built dist: app, highway, and report JavaScript modules, PWA manifest/icons, 404 fallback; no real contract data');
 }else if(mode==='serve'){
  const{default:http}=await import('node:http');const port=Number(process.env.PORT||4173);const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'};
- const allowed=new Set(['/index.html','/404.html','/manifest.webmanifest',...(await runtimeJsFiles()).map(f=>'/'+f),'/styles.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);
+ const allowed=new Set(['/index.html','/404.html','/manifest.webmanifest',...(await runtimeJsFiles()).map(f=>'/'+f),'/styles.css','/row-leaflet.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);
  http.createServer(async(req,res)=>{try{let rel=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(rel==='/pn-weekly')rel='/';else if(rel.startsWith('/pn-weekly/'))rel=rel.slice('/pn-weekly'.length);if(!rel||rel==='/'||!path.extname(rel))rel='/index.html';if(!allowed.has(rel)){res.writeHead(404);return res.end('Not found');}const data=await fs.readFile(path.join(root,rel));res.writeHead(200,{'Content-Type':mime[path.extname(rel)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(data);}catch{res.writeHead(404);res.end('Not found');}}).listen(port,'127.0.0.1',()=>console.log('PLANNET DOH: http://127.0.0.1:'+port));
 }else throw Error('Use: node tools.mjs test | build | serve');
