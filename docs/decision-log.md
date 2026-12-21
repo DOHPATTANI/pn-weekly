@@ -1156,3 +1156,8 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 ### 2026-12-21 | Narrow test profile for the control-section distance cells
 - If the diff is confined to the known pure formatter or the two distance cells, text-only changes use exact value/empty assertions on desktop Chromium; an allowlisted alignment or whitespace class change also uses the focused 390 px table layout check.
 - Changes to data, map/table interactions, or another panel retain the ordinary page/full gates appropriate to the diff. Shared table styles still use broader coverage; only add representative layout profiles if their affected owners are mapped explicitly. The release checks are unchanged.
+
+### 2026-12-21 · Shared highway map controls and per-side ROW widths
+- Keep the existing ROW centreline and official kilometre stations. Display only the recorded left/right widths as offsets from the direction-verified centreline; these map bands are not surveyed limits. Unknown widths/direction receive no invented side measurements.
+- Place Street View and expand above the map with a single shared toolbar. Remove the app's numeric zoom badge and redundant ROW/pavement headers without disabling underlying map navigation. Add high-contrast Longdo layer options.
+- Rollback is a web-only patch reversal; no data, RPC or migration changes.

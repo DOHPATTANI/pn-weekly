@@ -538,7 +538,7 @@ function _hwSelRegistrySlices(sectionById, rules, segments) {
   const {sec,points,stations,metres}=entry;
   if(kmStartM<sec.kmStartM||kmEndM>sec.kmEndM)return null;
   if(kmStartM===sec.kmStartM&&kmEndM===sec.kmEndM)
-   return {geom:{type:'LineString',coordinates:points},source:'registry'};
+   return {geom:{type:'LineString',coordinates:points},source:'registry',axisReverse:reverseBySection.get(id)};
   if(!reverseBySection.has(id))return null;
   const officialLength=sec.kmEndM-sec.kmStartM;
   // Avoid slicing a simplified, truncated or otherwise incompatible reference line.
@@ -553,7 +553,7 @@ function _hwSelRegistrySlices(sectionById, rules, segments) {
    return [p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f];
   };
   const coordinates=[at(a),...points.filter((_,i)=>stations[i]>a&&stations[i]<b),at(b)];
-  return {geom:{type:'LineString',coordinates},source:'registry-estimate'};
+  return {geom:{type:'LineString',coordinates},source:'registry-estimate',axisReverse:reverseBySection.get(id)};
  };
 }
 
@@ -619,6 +619,7 @@ function _hwSelLedgerSegment(seg, idx, prefix, sectionById, registrySlice, rules
    geometry: geom,
    referenceGeom: geom,
    geometrySource: reference?.source ?? (hasGeometry ? 'segment' : null),
+   ...(prefix==='ROW'?{rowAxisReverse:reference?.axisReverse ?? null}:{}),
    recordedGeometry: geomCheck.valid && geomCheck.hasGeometry ? geomCheck.geom : null,
    hasGeometry,
    bounds,
