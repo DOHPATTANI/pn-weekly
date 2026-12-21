@@ -50,17 +50,17 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   await page.locator('[data-hw-tab="'+kind+'"]').click();
   const bar=page.locator('.hw-ledger-csv-toolbar');
   const importMenu=bar.locator('summary').filter({hasText:/^นำเข้า$/});
-  const csv=bar.locator('[data-hw-go-import="registry_bundle"]').first();
+  const csv=bar.locator(kind==='sections'?'[data-hw-control-csv-review]':'[data-hw-go-import="registry_bundle"]').first();
   await expect(csv).toBeHidden();
   await importMenu.click();
   await expect(csv).toHaveText('นำเข้า CSV');
   await expect(bar.locator('[data-hw-export="registry-csv"]')).toBeEnabled();
   if(add){await expect(page.locator('[data-hw-action="'+add+'"]')).toHaveCount(1);await expect(bar.locator('[data-hw-action="'+add+'"]')).toBeVisible();}
   await csv.click();
-  const review=page.locator('[data-hw-import-dialog][open]');
+  const review=page.locator(kind==='sections'?'#modal[open]:has(#pn-control-csv-form)':'[data-hw-import-dialog][open]');
   await expect(review).toBeVisible();
   await expect(page.locator('[data-hw-tab='+kind+']')).toHaveAttribute('aria-selected','true');
-  await review.locator('[data-hw-close-import-dialog]').click();
+  await review.locator(kind==='sections'?'[data-modal-cancel]':'[data-hw-close-import-dialog]').click();
   await expect(review).toBeHidden();
   await expect(importMenu).toBeFocused();
  }
@@ -167,14 +167,13 @@ test('modern pavement CSV requires server support and preview before any staging
  await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า$/}).click();
  await page.locator('[data-hw-import-csv]').click();
  const form=page.locator('#pn-csv-form');
- await form.locator('select[name=routeId]').selectOption(route.id);
- await form.locator('select[name=sectionId]').selectOption(section.id);
+ await expect(form.locator('select[name=sectionId]')).toBeHidden();
  await expect(form.locator('[name=surveyYear]')).toHaveCount(0);
  const csv='route_code,section_code,km_start,km_end,lanes_left,province_name,l1_surface_type,l1_shoulder_type\r\n0042,0201,10+000,12+000,1,ปัตตานี,AC,Conc\r\n';
  await form.locator('input[type=file]').setInputFiles({name:'pavement-v2.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
  const prepare=form.locator('[data-csv-prepare]');
  await prepare.click();
- await expect(form.locator('[data-csv-message]')).toContainText('ฐานข้อมูลยังไม่รองรับ');
+ await expect(form.locator('[data-csv-message]')).toContainText('ยังไม่มีการบันทึก');
  expect(stages).toBe(0);
  v2=true;
  await prepare.click();
@@ -183,11 +182,12 @@ test('modern pavement CSV requires server support and preview before any staging
  expect(stages).toBe(0);
  old.updated_at='2026-01-02T00:00:00+00:00';
  await confirm.click();
- await expect(form.locator('[data-csv-message]')).toContainText('ข้อมูลเปลี่ยนหลังตรวจไฟล์');
+ const refreshed=form.locator('[data-csv-refreshed]');
+ await expect(refreshed.getByRole('alert')).toContainText('ข้อมูลในทะเบียนเปลี่ยนตั้งแต่รอบก่อน');
  expect(stages).toBe(0);
- await prepare.click();
- await expect(confirm).toBeEnabled();
- await confirm.click();
+ const reconfirm=refreshed.getByRole('button',{name:'ยืนยันและบันทึก'});
+ await expect(reconfirm).toBeEnabled();
+ await reconfirm.click();
  await expect.poll(()=>commits).toBe(1);
  expect(stages).toBe(1);
  expect(normalized).toMatchObject({pavement_expected_id:record.id,pavement_expected_updated_at:old.updated_at,

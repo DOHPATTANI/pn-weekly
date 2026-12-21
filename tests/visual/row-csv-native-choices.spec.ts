@@ -57,7 +57,7 @@ async function studio(page:Page){
  const table=page.locator('[data-hw-mobile-pane=table]');
  if(await table.isVisible())await table.click();
  const menu=page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า\/ส่งออก$/});
- const open=async()=>{await menu.click();await page.locator('[data-hw-go-import=row_csv]').click();};
+ const open=async()=>{await menu.click();await page.locator('[data-hw-go-import=row_csv]').click();const legacy=page.locator('[data-hw-action=row-csv-template]');if(await legacy.isVisible())await legacy.click();};
  const dialog=page.locator('[data-hw-import-dialog]');
  await open();
  const upload=(name:string,csv:string)=>dialog.locator('#hw-import-file').setInputFiles({name,mimeType:'text/csv',buffer:Buffer.from(csv)});

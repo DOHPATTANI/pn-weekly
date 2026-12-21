@@ -50,6 +50,7 @@
   "roadnet.js": [
     "src/highway-rules.js",
     "src/highway-import.js",
+    "src/highway-registry-csv-review.js",
     "src/highway-selectors.js",
     "src/highway-pavement-table.js",
     "src/highway-reference-draft.js",

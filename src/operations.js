@@ -1054,6 +1054,7 @@ const {
  get PN_PAVEMENT_FORM_ENABLED(){return PN_PAVEMENT_FORM_ENABLED;},
  get PN_PAVEMENT_FORM_FIELDS(){return PN_PAVEMENT_FORM_FIELDS;},
  get askActionConfirmation(){return askActionConfirmation;},
+ get planControlSectionCsvReview(){return planControlSectionCsvReview;},
  get pavementCsv(){return {buildPavementPublicExportCsv,planPavementExchangeCsv,planPavementDepotReviewCsv,inspectPavementCsvScope,assertAggregatePavementCsvSide,assertNoLegacyPavementOverlap};},
  get buildSegmentsCsv(){return buildSegmentsCsv;},
  get buildSegmentsGeoJson(){return buildSegmentsGeoJson;},

@@ -130,22 +130,22 @@
  gap: var(--space-2);
  flex-wrap: wrap;
 }
-#pn-csv-form .pn-csv-review-scroll {
+:is(#pn-csv-form, #pn-control-csv-form) .pn-csv-review-scroll {
  max-block-size: min(34dvh, 340px);
  overflow: auto;
  overscroll-behavior: contain;
  border: 1px solid var(--pn-ui-line);
  border-radius: var(--radius-sm, 8px);
 }
-#pn-csv-form .pn-csv-review-scroll table { min-inline-size: 450px; }
-#pn-csv-form .pn-csv-review-scroll th {
+:is(#pn-csv-form, #pn-control-csv-form) .pn-csv-review-scroll table { min-inline-size: 450px; }
+:is(#pn-csv-form, #pn-control-csv-form) .pn-csv-review-scroll th {
  position: sticky;
  inset-block-start: 0;
  background: var(--pn-ui-elevated);
  z-index: 1;
  text-align: start;
 }
-#pn-csv-form .pn-csv-review-scroll td {
+:is(#pn-csv-form, #pn-control-csv-form) .pn-csv-review-scroll td {
  white-space: normal;
  overflow-wrap: anywhere;
 }
@@ -153,7 +153,7 @@
 
 /* Center ordinary column headers on screen, without altering data-cell or print alignment. */
 @media screen {
- #pn-csv-form .pn-csv-review-scroll > table > thead > tr > th { text-align: center; }
+ :is(#pn-csv-form, #pn-control-csv-form) .pn-csv-review-scroll > table > thead > tr > th { text-align: center; }
 }
 
 /* Pavement detail follows the active dialog palette instead of legacy white cards. */
@@ -600,14 +600,14 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
 [data-hw-import-dialog] .hw-row-csv-fallback > .field { margin-block: var(--space-2); }
 
 /* Keep each pavement CSV comparison on one line; only the review region scrolls. */
-#modal #pn-csv-form[data-pavement-upload] .pn-csv-review-scroll {
+#modal :is(#pn-csv-form[data-pavement-upload], #pn-control-csv-form) .pn-csv-review-scroll {
  inline-size: 100%;
  min-inline-size: 0;
  max-inline-size: 100%;
 }
-#modal #pn-csv-form[data-pavement-upload] .pn-csv-review-scroll table {
+#modal :is(#pn-csv-form[data-pavement-upload], #pn-control-csv-form) .pn-csv-review-scroll table {
  inline-size: max-content !important;
  min-inline-size: max(100%, 450px) !important;
  max-inline-size: none !important;
 }
-#modal #pn-csv-form[data-pavement-upload] .pn-csv-review-scroll :is(th, td) { white-space: nowrap !important; overflow-wrap: normal; }
+#modal :is(#pn-csv-form[data-pavement-upload], #pn-control-csv-form) .pn-csv-review-scroll :is(th, td) { white-space: nowrap !important; overflow-wrap: normal; }

@@ -498,7 +498,7 @@ export const createHighwayPage = getBindings => ctx => {
  const sectionDepotName = hs.tab === 'sections' && hs.sectionDepotId
   ? (hs.sectionDepotId === 'unassigned' ? 'ยังไม่ระบุหมวด' : depotOptions.find(depot => String(depot.id) === hs.sectionDepotId)?.name)
   : '';
- const registryTransfer=()=>transferMenu('นำเข้า','<button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>')
+ const registryTransfer=()=>transferMenu('นำเข้า',`<button type="button" class="btn" ${hs.tab==='sections'?'data-hw-control-csv-review':'data-hw-go-import="registry_bundle"'}>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>`)
   +transferMenu('ส่งออก',`${sectionDepotName ? `<p class="sub" data-hw-export-scope>${hwEsc(sectionDepotName)} · ${rawSections.length} ตอนตามตัวกรอง</p>` : ''}<button type="button" class="btn${sectionDepotName ? ' hw-depot-export' : ''}" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>${hs.tab==='sections' && hs.sectionDepotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>`,{wideOnPhone:!!sectionDepotName});
 
  const renderSearchTab = () => {
@@ -1159,6 +1159,41 @@ export const createHighwayPage = getBindings => ctx => {
   const rowCsvReading=kind==='row_csv'&&imp.rowCsvReading;
   const isBundle = kind === 'registry_bundle';
   const isRowCsv = kind === 'row_csv';
+  if(isRowCsv&&!imp.rowTemplateMode){
+   const review=imp.rowDepotReview,receipt=imp.rowDepotReceipt;
+   const rows=review?.reviewRows??[];
+   const changed=rows.filter(r=>r.status==='changed').length,unchanged=rows.filter(r=>r.status==='unchanged').length;
+   const depotId=String(hs.rowFilters?.depotId??'');
+   const depot=depotId==='unassigned'?'ยังไม่ระบุหมวด':hs.registryData?.depots?.find(d=>String(d.id)===depotId)?.name;
+   const width=value=>value==null?'ไม่ระบุ':String(value)+' ม.';
+   const km=value=>value==null?'–':pnRowChainage.format(value);
+   const loading=imp.busy||rowCsvReading;
+   return `<section class="card hw-import-card" aria-label="ตรวจไฟล์บัญชีเขตทาง">
+    <p class="sub">${depotId?'ขอบเขต: '+hwEsc(depot||'หมวดที่เลือก'):'ขอบเขต: ทุกหมวดทางหลวง'} · จับคู่จากเลขทางหลวง รหัสตอน และช่วง กม. ในไฟล์</p>
+    <p class="sub">อัปเดตเฉพาะความกว้างซ้าย–ขวาของรายการเดิม ช่องว่างไม่ทับค่าเดิม และเลข 0 จะบันทึกเป็นศูนย์</p>
+    <label class="field" for="hw-import-file">ไฟล์บัญชีเขตทาง CSV</label>
+    <input type="file" id="hw-import-file" accept=".csv,text/csv" ${imp.busy?'disabled':''}>
+    ${imp.fileName?'<p class="sub">'+hwEsc(imp.fileName)+'</p>':''}
+    ${loading?'<p role="status">กำลังตรวจไฟล์เขตทาง…</p>':''}
+    ${imp.error?'<p role="alert">'+hwEsc(imp.error)+'</p>':''}
+    ${receipt?'<p role="status">บันทึกแล้ว '+hwEsc(receipt.updated)+' รายการ · ข้าม '+hwEsc(receipt.skipped)+' รายการ</p>':''}
+    <div class="actions">
+     <button type="button" class="btn primary" data-hw-action="row-csv-preview" ${loading||!imp.rawText?'disabled':''}>ตรวจเทียบกับข้อมูลเดิม</button>
+     <button type="button" class="btn" data-hw-action="row-csv-template" ${loading||depotId?'disabled':''}>นำเข้าแบบฟอร์มเก่า / เพิ่มรายการ</button>
+     ${depotId?'<p class="sub">หากต้องการเพิ่มรายการจากแบบฟอร์มเก่า ให้ล้างตัวกรองหมวดก่อน</p>':''}
+    </div>
+    ${review?`<p role="status">เปลี่ยน ${changed} · เหมือนเดิม ${unchanged} · ข้าม ${rows.length-changed-unchanged}</p>
+    <p class="sub" id="hw-row-review-scroll-hint">เลื่อนซ้าย–ขวาเพื่อดูข้อมูลครบทุกช่อง</p>
+    <div class="table-scroll" data-hw-row-review-scroll tabindex="0" role="region" aria-label="ตารางตรวจสอบบัญชีเขตทาง" aria-describedby="hw-row-review-scroll-hint">
+    <table class="tbl operational-table hw-table" data-table-owner="highways-row-update-review" data-own-mobile-layout data-own-row-details>
+     <thead><tr><th>แถว</th><th>ทางหลวง / ตอน</th><th>ช่วง กม.</th><th>สถานะ</th><th>รายละเอียด</th></tr></thead>
+     <tbody>${rows.map(r=>`<tr><td>${hwEsc(r.row_no)}</td><td>${hwEsc([r.record?.route_code,r.record?.section_code].filter(Boolean).join(' / ')||'–')}</td><td>${hwEsc(r.record?km(r.record.km_start_m)+' – '+km(r.record.km_end_m):'–')}</td>
+      <td>${r.status==='changed'?'เปลี่ยน':r.status==='unchanged'?'เหมือนเดิม':'ข้าม'}</td>
+      <td>${r.status==='changed'?hwEsc((r.changes??[]).map(c=>(c.field==='row_width_left_m'?'ซ้าย':'ขวา')+': '+width(c.before)+' → '+width(c.after)).join(' · ')):r.status==='unchanged'?'ไม่บันทึกซ้ำ':hwEsc(r.reason||'ไม่พบรายการเดิม')}</td></tr>`).join('')}</tbody></table></div>
+    <div class="actions"><button type="button" class="btn" data-hw-action="row-csv-cancel">ยกเลิกผลตรวจ</button>
+    <button type="button" class="btn primary" data-hw-action="row-csv-confirm" ${!changed||loading||review.capable!==true?'disabled':''}>ยืนยันบันทึก ${changed} รายการ</button></div>`:''}</section>`;
+  }
+
   const parsed = imp.parsed || null;
   const normalizedRows = imp.normalizedRows || [];
   const summary = imp.summary || null;
@@ -1613,7 +1648,7 @@ export const createHighwayPage = getBindings => ctx => {
    </section>
   `;
 
-  return step1Html + step2Html + step3Html;
+  return (isRowCsv?'<button type="button" class="btn" data-hw-action="row-csv-existing" '+(imp.busy||rowCsvReading?'disabled':'')+'>กลับไปตรวจเทียบรายการเดิม</button>':'') + step1Html + step2Html + step3Html;
  };
 
  const renderAuditDrawer = () => {

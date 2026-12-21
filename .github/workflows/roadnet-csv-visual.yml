@@ -5,8 +5,18 @@ on:
       - 'tests/visual/roadnet-visible-export.spec.ts'
       - 'tests/visual/row-csv-overlap-review.spec.ts'
       - 'tests/visual/row-csv-native-choices.spec.ts'
+      - 'tests/visual/row-depot-update-roundtrip.spec.ts'
+      - 'tests/row-csv-confirm-updates-postgres.mjs'
+      - 'tests/row-depot-review.test.mjs'
+      - 'tests/pavement-csv-depot-postgres.test.mjs'
+      - 'supabase/migrations/20261221170900_highway_row_csv_confirm_updates_v1.sql'
       - 'tests/visual/pavement-csv-review.spec.ts'
       - 'tests/visual/pavement-depot-roundtrip.spec.ts'
+      - 'tests/visual/highway-control-csv-roundtrip.spec.ts'
+      - 'tests/highway-control-section-csv-review-postgres.test.mjs'
+      - 'tests/highway-registry-csv-review.test.mjs'
+      - 'src/highway-registry-csv-review.js'
+      - 'supabase/migrations/20261221153000_highway_control_section_csv_review_v1.sql'
       - 'tests/row-overlap-error.test.mjs'
       - 'src/cloud-client.js'
       - 'src/highway-controller.js'
@@ -28,9 +38,10 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline
       - run: npm run test:visual -- roadnet-visible-export.spec.ts --retries=0
-      - run: node --test tests/row-overlap-error.test.mjs
+      - run: node --test --test-concurrency=1 tests/row-overlap-error.test.mjs tests/highway-control-section-csv-review-postgres.test.mjs tests/highway-registry-csv-review.test.mjs tests/row-csv-confirm-updates-postgres.mjs tests/row-depot-review.test.mjs tests/pavement-csv-depot-postgres.test.mjs
+      - run: npm run test:visual -- highway-control-csv-roundtrip.spec.ts --project desktop-reference --project mobile-390 --workers=1 --retries=0
       - run: npm run test:visual -- highway-row-deferred-full-host.spec.ts --project desktop-reference --project mobile-390 --retries=0
-      - run: npm run test:visual -- 'row-csv-(overlap-review|native-choices)\.spec\.ts' --project desktop-reference --project mobile-390 --retries=0
+      - run: npm run test:visual -- 'row-(csv-(overlap-review|native-choices)|depot-update-roundtrip)\.spec\.ts' --project desktop-reference --project mobile-390 --workers=1 --retries=0
       - run: npm run test:visual -- 'pavement-(csv-review|depot-roundtrip)\.spec\.ts' --project desktop-reference --project mobile-390 --grep 'long.*light|same-km-types.*light|CSV review auto-matches' --retries=0
       - uses: actions/upload-artifact@v4
         if: always()

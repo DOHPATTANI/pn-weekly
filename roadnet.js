@@ -2824,6 +2824,118 @@ export function buildSegmentsGeoJson(rows, { rowDecimal = false } = {}) {
  };
 }
 
+// PostgreSQL numeric(8,2) rounds half up for nonnegative widths; compare scaled metres.
+const _hwiRowWidthCents=value=>{
+ const text=_hwiNullDash(value);
+ if(text===null)return null;
+ const bits=/^(?:(\d+)(?:\.(\d*))?|\.(\d+))$/.exec(text);
+ if(!bits)return NaN;
+ const whole=Number(bits[1]??0), fraction=bits[2]??bits[3]??'';
+ const cents=whole*100+Number(fraction.slice(0,2).padEnd(2,'0'))+(Number(fraction[2])>=5?1:0);
+ return Number.isSafeInteger(cents)&&cents<=99999999?cents:NaN;
+};
+
+/** Review normalized ROW CSV rows against complete, authoritative registry and ledger snapshots.
+ * Returns changed updates only, with expected persisted identity kept separately from the patch.
+ * A caller must prove an atomic update-only CAS that checks this expected identity before writing.
+ */
+export function planRowDepotReviewCsv(normalizedRows,{routes=[],sections=[],segments=[],depotId=''}={}){
+ if(!Array.isArray(normalizedRows)||normalizedRows.length>2000)throw Error('ไฟล์เขตทางรองรับไม่เกิน 2,000 แถว');
+ const val=_hwiPavField, parse=pnRowChainage.parse;
+ const active=x=>x&&!x.isReadOnlySample&&(x.is_active??x.isActive)!==false;
+ const liveRoutes=new Map(routes.filter(active).map(r=>[String(r.id),r]));
+ const official=new Map(), bySegment=new Map(), incoming=new Map(), duplicates=new Set();
+ const station=(a,b)=>a!==null&&b!==null&&a>=0&&a<b&&b<=2147483647;
+ const intersects=(x,y)=>x.start<y.end&&y.start<x.end;
+ const add=(map,key,item)=>{const list=map.get(key)??[];list.push(item);map.set(key,list);};
+ for(const row of sections.filter(active)){
+  const route=liveRoutes.get(String(val(row,'route_id')));
+  const routeCode=val(route,'route_code'),sectionCode=val(row,'section_code');
+  const id=String(row.id??''),start=parse(val(row,'km_start_m')),end=parse(val(row,'km_end_m'));
+  if(id&&routeCode&&sectionCode&&station(start,end))
+   add(official,_hwiCodeKey(routeCode)+'|'+_hwiCodeKey(sectionCode),{id,row,start,end});
+ }
+ for(const row of segments.filter(active)){
+  const start=parse(val(row,'km_start_m')),end=parse(val(row,'km_end_m')),id=String(val(row,'section_id')??'');
+  if(id)add(bySegment,id,{row,start,end,valid:station(start,end)});
+ }
+ const records=normalizedRows.map((entry,index)=>{
+  const rowNo=entry?.row_no??entry?.sourceIndex??index+1;
+  const source=entry?.normalized, id=String(val(source,'section_id')??'');
+  const start=parse(val(source,'km_start_m')),end=parse(val(source,'km_end_m'));
+  const boundsOk=Boolean(id)&&station(start,end);
+  const item={entry,rowNo,source,id,start,end,boundsOk};
+  if(boundsOk)add(incoming,id,item);
+  for(const error of entry?.errors??[]){
+   const original=/^duplicate_row:(\d+)$/.exec(String(error));
+   if(original)duplicates.add(Number(original[1]));
+  }
+  return item;
+ });
+ const rows=[],reviewRows=[];
+ for(const item of records){
+  const {rowNo,entry,source,id,start,end,boundsOk}=item;
+  const warnings=[...(entry?.warnings??[])];
+  const line={row_no:rowNo,label:'แถว '+rowNo,...(id?{section_id:id}:{})};
+  const conflict=(reason,errors=[])=>reviewRows.push({status:'conflict',...line,reason,errors,warnings});
+  if(duplicates.has(Number(rowNo))){conflict('พบรายการเขตทางซ้ำในไฟล์');continue;}
+  if(entry?.errors?.length){conflict('แถวนี้ไม่ผ่านการตรวจข้อมูลในไฟล์',[...entry.errors]);continue;}
+  if(!boundsOk){conflict('ไม่พบช่วง กม. เขตทางที่ถูกต้อง');continue;}
+  const routeCode=val(source,'route_code'),sectionCode=val(source,'section_code');
+  const covered=(official.get(_hwiCodeKey(routeCode)+'|'+_hwiCodeKey(sectionCode))??[])
+   .filter(row=>row.start<=start&&end<=row.end);
+  if(covered.length!==1||covered[0].id!==id){
+   conflict(covered.length>1?'พบตอนควบคุมที่ตรงกันมากกว่าหนึ่งตอน':'ไม่พบตอนควบคุมที่ตรงกับสายทาง รหัสตอน และช่วง กม.');
+   continue;
+  }
+  const assigned=String(val(covered[0].row,'depot_id')??'');
+  if(depotId&&(depotId==='unassigned'?Boolean(assigned):assigned!==String(depotId))){
+   conflict('แถวนี้อยู่นอกหมวดทางหลวงที่เลือก');continue;
+  }
+  const sameFile=(incoming.get(id)??[]).filter(other=>other!==item&&intersects(item,other));
+  if(sameFile.length){
+   conflict(sameFile.some(row=>row.start===start&&row.end===end)?'พบรายการเขตทางซ้ำในไฟล์':'ช่วง กม. ทับซ้อนกับแถวอื่นในไฟล์');
+   continue;
+  }
+  const stored=bySegment.get(id)??[];
+  if(stored.some(row=>!row.valid)){
+   conflict('ช่วง กม. ของข้อมูลเขตทางเดิมในตอนนี้ไม่สมบูรณ์');continue;
+  }
+  const hits=stored.filter(row=>intersects(item,row));
+  if(hits.some(({row})=>[row.side,row.direction].some(value=>_hwiNullDash(value)&&_hwiNormalizeSide(value,null).value!=='both'))){
+   conflict('พบข้อมูลเขตทางเดิมแบบแยกฝั่ง ระบบจะไม่เขียนทับ');continue;
+  }
+  if(hits.length!==1||hits[0].start!==start||hits[0].end!==end){
+   conflict(hits.length?'ช่วง กม. ทับซ้อนหรือมีรายการเขตทางเดิมซ้ำ':'ไม่พบรายการเขตทางเดิมที่ตรงช่วงนี้ ระบบจะไม่นำเข้าเป็นรายการใหม่');
+   continue;
+  }
+  const old=hits[0].row;
+  const persistedId=String(old.id??'');
+  if(!persistedId){conflict('ตรวจสอบรหัสรายการเขตทางเดิมไม่ได้');continue;}
+  const fields=['row_width_left_m','row_width_right_m'],changes=[];
+  let invalid=false;
+  for(const field of fields){
+   const provided=_hwiRowWidthCents(val(source,field));
+   if(provided===null)continue;
+   const incumbent=_hwiRowWidthCents(val(old,field));
+   if(Number.isNaN(provided)||Number.isNaN(incumbent)){invalid=true;break;}
+   if(provided!==incumbent)changes.push({field,before:incumbent===null?null:incumbent/100,after:provided/100});
+  }
+  if(invalid){conflict('ความกว้างเขตทางไม่ถูกต้องหรือเกินช่วงที่จัดเก็บได้');continue;}
+  if(!changes.length){reviewRows.push({status:'unchanged',...line,warnings});continue;}
+  const updated=val(old,'updated_at'), version=val(old,'row_edit_version_v1');
+  if((version!=null&&(typeof version!=='string'||!(/^[a-f0-9]{64}$/.test(version))))||
+    !(typeof updated==='string'&&Number.isFinite(Date.parse(updated)))){
+   conflict('ตรวจสอบรุ่นข้อมูลเขตทางเดิมไม่ได้');continue;
+  }
+  const patch=Object.fromEntries(changes.map(({field,after})=>[field,after]));
+  rows.push({row_no:rowNo,normalized:{section_id:id,km_start_m:start,km_end_m:end,...patch},
+   expected:{id:persistedId,updated_at:updated,...(version?{row_edit_version_v1:version}:{})},errors:[],warnings});
+  reviewRows.push({status:'changed',...line,changes,warnings});
+ }
+ return {rows,reviewRows};
+}
+
 // Share Phase 2 import helpers across concatenated app.js and direct ES module imports without duplicate symbols.
 globalThis.__PN_HIGHWAY_IMPORT__ = Object.freeze({
  HIGHWAY_IMPORT_TH_BOUNDS,
@@ -2837,6 +2949,7 @@ globalThis.__PN_HIGHWAY_IMPORT__ = Object.freeze({
  parseRegistryCsv,
  parseShapefileZip,
  mergeRegistrySources,
+ planRowDepotReviewCsv,
  classifyGmlSrs,
  parsePavementGml,
  validateImportGeometry,
@@ -2848,6 +2961,136 @@ globalThis.__PN_HIGHWAY_IMPORT__ = Object.freeze({
  buildSegmentsCsv,
  buildSegmentsGeoJson
 });
+// Preview only: do not pass these plans into the full registry upsert writer.
+
+const fields=['road no.','cs no.','description','start','end','length'];
+const codeKey=value=>highwayCodeSearchKey(value).toLowerCase();
+const nameForExport=value=>String(value??'').normalize('NFKC').trim().normalize('NFC');
+const active=row=>row?.id&&(row.is_active??row.isActive)===true
+ && !row.isReadOnlySample && (row.source_system??row.sourceSystem)!=='synthetic_phase1_sample';
+const add=(index,key,value)=>{
+ if(!index.has(key))index.set(key,[]);
+ index.get(key).push(value);
+};
+const matchKey=(route,section,start,end)=>JSON.stringify([route,section,start,end]);
+
+/**
+ * Review the visible control-section exchange CSV against the complete current registry.
+ * Only Description is editable. Route code, control code and both bounds together
+ * identify the existing row; Length is a consistency check and is never a patch.
+ */
+export function planControlSectionCsvReview(text, registry, {depotId=''}={}) {
+ const result={fileErrors:[],reviewRows:[],rows:[]};
+ const fail=(code,message)=>{
+  result.fileErrors.push({code,message});
+  return result;
+ };
+ if(typeof text!=='string'||text.length>2_000_000)return fail('file_size','ไฟล์ CSV ไม่ถูกต้องหรือใหญ่เกินกำหนด');
+ const {rows,unterminatedQuote}=tokenizeCsv(text);
+ if(unterminatedQuote)return fail('invalid_csv','ไฟล์ CSV มีเครื่องหมายคำพูดไม่ครบ');
+ if(rows.length<2)return fail('empty_csv','ไม่พบแถวข้อมูลในไฟล์ CSV');
+ if(rows.length>25001)return fail('too_many_rows','ไฟล์ CSV มีข้อมูลเกิน 25,000 แถว');
+ const headers=rows[0].map(h=>h.normalize('NFKC').trim().toLowerCase());
+ if(headers.length!==fields.length||new Set(headers).size!==fields.length||!fields.every(h=>headers.includes(h))) {
+  return fail('unexpected_headers','ต้องใช้ CSV ตอนควบคุมที่มี Road No., CS No., Description, Start, End และ Length เท่านั้น');
+ }
+ if(!Array.isArray(registry?.routes)||!Array.isArray(registry?.sections)){
+  return fail('registry_unavailable','ยังไม่มีทะเบียนล่าสุดสำหรับตรวจไฟล์');
+ }
+ const wantedDepot=typeof depotId==='string'?depotId.trim():'';
+ const knownDepots=new Set(Array.isArray(registry.depots)?registry.depots.map(x=>x?.id).filter(Boolean):[]);
+ if((depotId&&!wantedDepot)||wantedDepot&&(registry.depot_assignment_v1!==true||!Array.isArray(registry.depots)
+     ||wantedDepot!=='unassigned'&&!knownDepots.has(wantedDepot))){
+  return fail('depot_unavailable','ตรวจสอบหมวดทางหลวงที่เลือกไม่ได้ กรุณาโหลดทะเบียนใหม่');
+ }
+ const routes=new Map(), sections=new Map(), spans=new Map();
+ for(const route of registry.routes.filter(active)){
+  const code=codeKey(route.route_code??route.routeCode);
+  if(code)add(routes,code,route);
+ }
+ for(const section of registry.sections.filter(active)){
+  const routeId=section.route_id??section.routeId;
+  const code=codeKey(section.section_code??section.sectionCode);
+  const start=parseKmMetresStrict(section.km_start_m??section.kmStartM);
+  const end=parseKmMetresStrict(section.km_end_m??section.kmEndM);
+  if(!routeId||!code||start===null||end===null||end<=start)continue;
+  const entry={section,start,end};
+  add(sections,JSON.stringify([routeId,code]),entry);
+  add(spans,matchKey(routeId,code,start,end),entry);
+ }
+ const [routeCol,sectionCol,nameCol,startCol,endCol,lengthCol]=fields.map(h=>headers.indexOf(h));
+ const keys=new Map();
+ const records=rows.slice(1).map((cells,i)=>{
+  const routeCode=(cells[routeCol]??'').trim(),sectionCode=(cells[sectionCol]??'').trim();
+  const start=parseKmMetresStrict(cells[startCol]),end=parseKmMetresStrict(cells[endCol]);
+  const validKey=routeCode&&sectionCode&&start!==null&&end!==null&&end>start;
+  const key=validKey?matchKey(codeKey(routeCode),codeKey(sectionCode),start,end):null;
+  if(key)keys.set(key,(keys.get(key)??0)+1);
+  return { cells,number:i+2,routeCode,sectionCode,start,end,key };
+ });
+ for(const {cells,number,routeCode,sectionCode,start,end,key} of records){
+  const row={row_no:number,label:'แถว '+number,route_code:routeCode,section_code:sectionCode,km_start_m:start,km_end_m:end};
+  const conflict=(code,reason)=>result.reviewRows.push({...row,status:'conflict',code,reason});
+  if(cells.length!==fields.length){conflict('invalid_column_count','จำนวนคอลัมน์ในแถวไม่ตรงกับหัวตาราง');continue;}
+  if(!key){conflict('missing_identity','ต้องระบุสายทาง ตอนควบคุม และช่วง กม. ที่ถูกต้อง');continue;}
+  if(keys.get(key)!==1){conflict('duplicate_identity','พบช่วงสายทางและตอนควบคุมซ้ำในไฟล์');continue;}
+  const routeMatches=routes.get(codeKey(routeCode))??[];
+  if(routeMatches.length!==1){
+   conflict('route_not_unique',routeMatches.length?'พบสายทางใช้งานรหัสเดียวกันหลายรายการ':'ไม่พบสายทางที่ใช้งาน');
+   continue;
+  }
+  const route=routeMatches[0],sectionKey=codeKey(sectionCode);
+  const exact=spans.get(matchKey(route.id,sectionKey,start,end))??[];
+  if(exact.length!==1){
+   const hasSection=sections.has(JSON.stringify([route.id,sectionKey]));
+   if(exact.length)conflict('section_ambiguous','พบหลายตอนที่รหัสและช่วง กม. ตรงกัน');
+   else if(hasSection)conflict('station_mismatch','ช่วง กม. ไม่ตรงกับทะเบียนเดิม ระบบจะไม่ย้ายช่วงหรือสร้างตอนใหม่');
+   else conflict('section_not_found','ไม่พบตอนควบคุมที่ใช้งาน');
+   continue;
+  }
+  const {section}=exact[0];
+  const depot=section.depot_id??section.depotId??null;
+  if(wantedDepot&&(wantedDepot==='unassigned'?depot!==null:depot!==wantedDepot)){
+   conflict('wrong_depot','ตอนควบคุมไม่อยู่ในหมวดที่เลือก');
+   continue;
+  }
+  const length=cells[lengthCol].normalize('NFKC').trim();
+  if(length){
+   const parts=/^(\d+)(?:\.(\d{1,3}))?$/.exec(length);
+   const metres=parts?Number(parts[1])*1000+Number((parts[2]??'').padEnd(3,'0')):NaN;
+   if(metres!==end-start){conflict('length_mismatch','ระยะทางไม่ตรงกับช่วง กม. ระบบจะไม่แก้ค่าคำนวณ');continue;}
+  }
+  const before=section.section_name??section.sectionName;
+  if(typeof before!=='string'||!before.trim()){
+   conflict('missing_current_name','ตรวจชื่อเดิมไม่ได้ กรุณาโหลดทะเบียนใหม่');
+   continue;
+  }
+  const after=cells[nameCol].trim(),exported=nameForExport(before);
+  const sheetQuoted=/^[=+@-]/.test(exported)&&exported!=='-'?"'"+exported:exported;
+  row.route_code=route.route_code??route.routeCode;
+  row.section_code=section.section_code??section.sectionCode;
+  row.section_id=section.id;
+  row.depot_id=depot;
+  if(!after||after===before||after===exported||after===sheetQuoted){
+   result.reviewRows.push({...row,status:'unchanged'});continue;
+  }
+  if(after.length>300||/[\u0000-\u001f\u007f]/.test(after)){
+   conflict('invalid_name','ชื่อตอนต้องอยู่บรรทัดเดียวและไม่เกิน 300 ตัวอักษร');
+   continue;
+  }
+  const updatedAt=section.updated_at??section.updatedAt;
+  if(typeof updatedAt!=='string'||!Number.isFinite(Date.parse(updatedAt))){
+   conflict('missing_revision','ตรวจรุ่นข้อมูลเดิมไม่ได้ กรุณาโหลดทะเบียนใหม่');
+   continue;
+  }
+  result.reviewRows.push({...row,status:'changed',changes:[{field:'section_name',label:'ชื่อตอนควบคุม',before,after}]});
+  result.rows.push({row_no:number,
+   expected:{section_id:section.id,route_id:route.id,route_code:row.route_code,section_code:row.section_code,
+    km_start_m:start,km_end_m:end,depot_id:depot,updated_at:updatedAt,section_name:before},
+   patch:{section_name:after}});
+ }
+ return result;
+}
 // Pure Phase 1 Highway Registry View Model selectors.
 // Decouples UI rendering from business rules and supports both snake_case (Postgres) and camelCase (JS) inputs.
 // Zero DOM access, zero network calls, zero parameter mutation.

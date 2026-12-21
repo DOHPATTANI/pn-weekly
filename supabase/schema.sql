@@ -10656,7 +10656,152 @@ grant execute on function public.pn2_highway_save_row_endpoint_draft_v1(text,jso
 notify pgrst, 'reload schema';
 commit;
 
--- Source: 20261221003600_pavement_side_compatibility.sql
+-- Source: 20261221015308_pavement_lane_total.sql
+-- Keep recorded zero distinct from a missing lane count. Preserve the original details.
+begin;
+set local lock_timeout = '5s';
+alter table public.doh_highway_pavement_segments
+  add column if not exists lanes_total integer generated always as (
+    case
+      when coalesce(details->>'lanes_left', details->>'lanesLeft') ~ '^[0-9]{1,4}$'
+       and coalesce(details->>'lanes_right', details->>'lanesRight') ~ '^[0-9]{1,4}$'
+      then coalesce(details->>'lanes_left', details->>'lanesLeft')::integer
+         + coalesce(details->>'lanes_right', details->>'lanesRight')::integer
+    end
+  ) stored;
+do $$
+begin
+  if not exists (select 1 from pg_attribute
+                where attrelid='public.doh_highway_pavement_segments'::regclass
+                  and attname='lanes_total' and not attisdropped
+                  and atttypid='integer'::regtype and attgenerated='s') then
+    raise exception 'คอลัมน์จำนวนช่องจราจรรวมไม่ตรงกับโครงสร้างที่กำหนด';
+  end if;
+end $$;
+notify pgrst, 'reload schema';
+commit;
+
+-- Source: 20261221015320_highway_maintenance_depot_registry.sql
+-- Add the canonical depot catalog; no real seed or existing assignment changes.
+begin;
+
+create table if not exists public.doh_highway_maintenance_depots (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null default '00000000-0000-0000-0000-000000000001'::uuid,
+  depot_code text not null check (depot_code <> '' and depot_code = btrim(depot_code)),
+  depot_name text not null check (depot_name <> '' and depot_name = btrim(depot_name)),
+  unique (workspace_id, id),
+  unique (workspace_id, depot_code),
+  unique (workspace_id, depot_name)
+);
+alter table public.doh_highway_maintenance_depots enable row level security;
+revoke all on table public.doh_highway_maintenance_depots from public, anon, authenticated;
+
+alter table public.doh_highway_control_sections add column if not exists depot_id uuid;
+do $$
+begin
+  if not exists (select from pg_constraint where conrelid = 'public.doh_highway_control_sections'::regclass and conname = 'doh_highway_sections_depot_fk') then
+    alter table public.doh_highway_control_sections
+      add constraint doh_highway_sections_depot_fk foreign key (workspace_id, depot_id)
+      references public.doh_highway_maintenance_depots(workspace_id, id);
+  end if;
+end;
+$$;
+create index if not exists doh_highway_sections_depot_idx
+  on public.doh_highway_control_sections (workspace_id, depot_id) where depot_id is not null;
+
+-- Keep current registry matching intact; enrich only the exact sections it returned.
+create schema if not exists pn_highway_depot_private;
+revoke all on schema pn_highway_depot_private from public, anon, authenticated;
+
+do $$
+begin
+  if to_regprocedure('pn_highway_depot_private.pn2_highway_list_registry(text,text,boolean)') is null then
+    alter function public.pn2_highway_list_registry(text,text,boolean) set schema pn_highway_depot_private;
+  end if;
+end;
+$$;
+revoke all on function pn_highway_depot_private.pn2_highway_list_registry(text,text,boolean) from public, anon, authenticated;
+
+create or replace function public.pn2_highway_list_registry(
+  requested_province text default null,
+  requested_query text default null,
+  requested_include_inactive boolean default false
+) returns jsonb
+language plpgsql stable security definer
+set search_path = pg_catalog, pg_temp
+set statement_timeout = '15s'
+as $$
+declare
+  v_workspace constant uuid := '00000000-0000-0000-0000-000000000001';
+  v_registry jsonb := pn_highway_depot_private.pn2_highway_list_registry(
+    requested_province, requested_query, requested_include_inactive);
+begin
+  return v_registry || jsonb_build_object(
+    'depot_assignment_v1', true,
+    'depots', (select coalesce(jsonb_agg(jsonb_build_object(
+      'id', d.id, 'code', d.depot_code, 'name', d.depot_name
+    ) order by d.depot_code, d.id), '[]'::jsonb)
+    from public.doh_highway_maintenance_depots d where d.workspace_id = v_workspace),
+    'sections', (select coalesce(jsonb_agg(item.doc || jsonb_build_object(
+      'depot_id', s.depot_id) order by item.ordinal), '[]'::jsonb)
+    from jsonb_array_elements(v_registry->'sections') with ordinality as item(doc, ordinal)
+    join public.doh_highway_control_sections s on s.workspace_id = v_workspace and s.id = item.doc->>'id')
+  );
+end;
+$$;
+revoke all on function public.pn2_highway_list_registry(text,text,boolean) from public;
+grant execute on function public.pn2_highway_list_registry(text,text,boolean) to anon, authenticated;
+
+-- Old clients keep the original writer. A changed depot must go through this
+-- versioned RPC; invoking it against an old schema cannot silently save without the depot.
+create or replace function public.pn2_highway_save_section_depot_v1(
+  payload jsonb, requested_depot uuid, expected_depot uuid
+) returns jsonb
+language plpgsql security definer
+set search_path = pg_catalog, pg_temp
+set statement_timeout = '15s'
+as $$
+declare
+  v_workspace constant uuid := '00000000-0000-0000-0000-000000000001';
+  v_id text := nullif(btrim(payload->>'id'), '');
+  v_prior uuid;
+  v_result jsonb;
+begin
+  if requested_depot is not null and not exists (
+    select from public.doh_highway_maintenance_depots where workspace_id = v_workspace and id = requested_depot
+  ) then
+    raise exception 'ไม่พบหมวดทางหลวงในทะเบียน';
+  end if;
+  -- Follow the original registry writer's lock order before locking a section.
+  perform pg_advisory_xact_lock(hashtextextended(v_workspace::text || ':highway', 0));
+  if v_id is not null then
+    select depot_id into v_prior from public.doh_highway_control_sections
+      where workspace_id = v_workspace and id = v_id for update;
+    if not found or v_prior is distinct from expected_depot then
+      raise exception 'หมวดทางหลวงเปลี่ยนแล้ว กรุณาโหลดตอนควบคุมใหม่';
+    end if;
+  end if;
+  v_result := public.pn2_highway_upsert_control_section(payload);
+  v_id := v_result #>> '{section,id}';
+  if requested_depot is distinct from v_prior then
+    update public.doh_highway_control_sections set depot_id = requested_depot
+      where workspace_id = v_workspace and id = v_id;
+    if not found then raise exception 'ไม่พบตอนควบคุมหลังบันทึก'; end if;
+    insert into public.doh_highway_audit_log (workspace_id, entity_kind, entity_id, action, before_doc, after_doc)
+      values (v_workspace, 'section', v_id, 'update_depot',
+      jsonb_build_object('depot_id', v_prior), jsonb_build_object('depot_id', requested_depot));
+  end if;
+  return jsonb_set(v_result, '{section,depot_id}', coalesce(to_jsonb(requested_depot),'null'::jsonb));
+end;
+$$;
+revoke all on function public.pn2_highway_save_section_depot_v1(jsonb,uuid,uuid) from public;
+grant execute on function public.pn2_highway_save_section_depot_v1(jsonb,uuid,uuid) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Source: 20261221020735_pavement_side_compatibility.sql
 begin;
 -- Phase 1: readers/writers no longer depend on the physical pavement side field.
 -- ROW keeps its side rules. Earlier clients still receive a constant both value.
@@ -12349,7 +12494,7 @@ notify pgrst, 'reload schema';
 
 commit;
 
--- Source: 20261221003700_pavement_drop_side.sql
+-- Source: 20261221020909_pavement_drop_side.sql
 begin;
 -- Phase 2: physically retire the pavement side after phase-1 functions are installed.
 -- Rollback: restore side with default both before reverting the old app/RPC contract.
@@ -12394,152 +12539,7 @@ notify pgrst, 'reload schema';
 
 commit;
 
--- Source: 20261221013200_pavement_lane_total.sql
--- Keep recorded zero distinct from a missing lane count. Preserve the original details.
-begin;
-set local lock_timeout = '5s';
-alter table public.doh_highway_pavement_segments
-  add column if not exists lanes_total integer generated always as (
-    case
-      when coalesce(details->>'lanes_left', details->>'lanesLeft') ~ '^[0-9]{1,4}$'
-       and coalesce(details->>'lanes_right', details->>'lanesRight') ~ '^[0-9]{1,4}$'
-      then coalesce(details->>'lanes_left', details->>'lanesLeft')::integer
-         + coalesce(details->>'lanes_right', details->>'lanesRight')::integer
-    end
-  ) stored;
-do $$
-begin
-  if not exists (select 1 from pg_attribute
-                where attrelid='public.doh_highway_pavement_segments'::regclass
-                  and attname='lanes_total' and not attisdropped
-                  and atttypid='integer'::regtype and attgenerated='s') then
-    raise exception 'คอลัมน์จำนวนช่องจราจรรวมไม่ตรงกับโครงสร้างที่กำหนด';
-  end if;
-end $$;
-notify pgrst, 'reload schema';
-commit;
-
--- Source: 20261221073000_highway_maintenance_depot_registry.sql
--- Add the canonical depot catalog; no real seed or existing assignment changes.
-begin;
-
-create table if not exists public.doh_highway_maintenance_depots (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null default '00000000-0000-0000-0000-000000000001'::uuid,
-  depot_code text not null check (depot_code <> '' and depot_code = btrim(depot_code)),
-  depot_name text not null check (depot_name <> '' and depot_name = btrim(depot_name)),
-  unique (workspace_id, id),
-  unique (workspace_id, depot_code),
-  unique (workspace_id, depot_name)
-);
-alter table public.doh_highway_maintenance_depots enable row level security;
-revoke all on table public.doh_highway_maintenance_depots from public, anon, authenticated;
-
-alter table public.doh_highway_control_sections add column if not exists depot_id uuid;
-do $$
-begin
-  if not exists (select from pg_constraint where conrelid = 'public.doh_highway_control_sections'::regclass and conname = 'doh_highway_sections_depot_fk') then
-    alter table public.doh_highway_control_sections
-      add constraint doh_highway_sections_depot_fk foreign key (workspace_id, depot_id)
-      references public.doh_highway_maintenance_depots(workspace_id, id);
-  end if;
-end;
-$$;
-create index if not exists doh_highway_sections_depot_idx
-  on public.doh_highway_control_sections (workspace_id, depot_id) where depot_id is not null;
-
--- Keep current registry matching intact; enrich only the exact sections it returned.
-create schema if not exists pn_highway_depot_private;
-revoke all on schema pn_highway_depot_private from public, anon, authenticated;
-
-do $$
-begin
-  if to_regprocedure('pn_highway_depot_private.pn2_highway_list_registry(text,text,boolean)') is null then
-    alter function public.pn2_highway_list_registry(text,text,boolean) set schema pn_highway_depot_private;
-  end if;
-end;
-$$;
-revoke all on function pn_highway_depot_private.pn2_highway_list_registry(text,text,boolean) from public, anon, authenticated;
-
-create or replace function public.pn2_highway_list_registry(
-  requested_province text default null,
-  requested_query text default null,
-  requested_include_inactive boolean default false
-) returns jsonb
-language plpgsql stable security definer
-set search_path = pg_catalog, pg_temp
-set statement_timeout = '15s'
-as $$
-declare
-  v_workspace constant uuid := '00000000-0000-0000-0000-000000000001';
-  v_registry jsonb := pn_highway_depot_private.pn2_highway_list_registry(
-    requested_province, requested_query, requested_include_inactive);
-begin
-  return v_registry || jsonb_build_object(
-    'depot_assignment_v1', true,
-    'depots', (select coalesce(jsonb_agg(jsonb_build_object(
-      'id', d.id, 'code', d.depot_code, 'name', d.depot_name
-    ) order by d.depot_code, d.id), '[]'::jsonb)
-    from public.doh_highway_maintenance_depots d where d.workspace_id = v_workspace),
-    'sections', (select coalesce(jsonb_agg(item.doc || jsonb_build_object(
-      'depot_id', s.depot_id) order by item.ordinal), '[]'::jsonb)
-    from jsonb_array_elements(v_registry->'sections') with ordinality as item(doc, ordinal)
-    join public.doh_highway_control_sections s on s.workspace_id = v_workspace and s.id = item.doc->>'id')
-  );
-end;
-$$;
-revoke all on function public.pn2_highway_list_registry(text,text,boolean) from public;
-grant execute on function public.pn2_highway_list_registry(text,text,boolean) to anon, authenticated;
-
--- Old clients keep the original writer. A changed depot must go through this
--- versioned RPC; invoking it against an old schema cannot silently save without the depot.
-create or replace function public.pn2_highway_save_section_depot_v1(
-  payload jsonb, requested_depot uuid, expected_depot uuid
-) returns jsonb
-language plpgsql security definer
-set search_path = pg_catalog, pg_temp
-set statement_timeout = '15s'
-as $$
-declare
-  v_workspace constant uuid := '00000000-0000-0000-0000-000000000001';
-  v_id text := nullif(btrim(payload->>'id'), '');
-  v_prior uuid;
-  v_result jsonb;
-begin
-  if requested_depot is not null and not exists (
-    select from public.doh_highway_maintenance_depots where workspace_id = v_workspace and id = requested_depot
-  ) then
-    raise exception 'ไม่พบหมวดทางหลวงในทะเบียน';
-  end if;
-  -- Follow the original registry writer's lock order before locking a section.
-  perform pg_advisory_xact_lock(hashtextextended(v_workspace::text || ':highway', 0));
-  if v_id is not null then
-    select depot_id into v_prior from public.doh_highway_control_sections
-      where workspace_id = v_workspace and id = v_id for update;
-    if not found or v_prior is distinct from expected_depot then
-      raise exception 'หมวดทางหลวงเปลี่ยนแล้ว กรุณาโหลดตอนควบคุมใหม่';
-    end if;
-  end if;
-  v_result := public.pn2_highway_upsert_control_section(payload);
-  v_id := v_result #>> '{section,id}';
-  if requested_depot is distinct from v_prior then
-    update public.doh_highway_control_sections set depot_id = requested_depot
-      where workspace_id = v_workspace and id = v_id;
-    if not found then raise exception 'ไม่พบตอนควบคุมหลังบันทึก'; end if;
-    insert into public.doh_highway_audit_log (workspace_id, entity_kind, entity_id, action, before_doc, after_doc)
-      values (v_workspace, 'section', v_id, 'update_depot',
-      jsonb_build_object('depot_id', v_prior), jsonb_build_object('depot_id', requested_depot));
-  end if;
-  return jsonb_set(v_result, '{section,depot_id}', coalesce(to_jsonb(requested_depot),'null'::jsonb));
-end;
-$$;
-revoke all on function public.pn2_highway_save_section_depot_v1(jsonb,uuid,uuid) from public;
-grant execute on function public.pn2_highway_save_section_depot_v1(jsonb,uuid,uuid) to anon, authenticated;
-
-notify pgrst, 'reload schema';
-commit;
-
--- Source: 20261221120000_row_retire_side_legal_reference.sql
+-- Source: 20261221021118_row_retire_side_legal_reference.sql
 -- ROW-only physical side/legal ref retirement; apply after pavement compatibility.
 begin;
 set local lock_timeout='3s';
@@ -12830,126 +12830,7 @@ $retire$;
 notify pgrst, 'reload schema';
 commit;
 
--- Source: 20261221123000_highway_control_section_delete_v1.sql
--- Control Section hard-delete guard; no records are changed by installation.
-begin;
-set local lock_timeout='2s';
-set local statement_timeout='12s';
-
-create or replace function public.pn2_highway_read_control_section_delete_v1(target_section_id text)
-returns jsonb language plpgsql stable security definer set search_path='' set statement_timeout='4s' as $body$
-declare
- uid constant uuid:='00000000-0000-0000-0000-000000000001'::uuid;
- authority record; links jsonb; schema_supported boolean; revision text;
- road_key text; control_key text; has_links boolean;
-begin
- if target_section_id is null or length(target_section_id) not between 1 and 128 or btrim(target_section_id)<>target_section_id then
-  raise exception using errcode='22023', message='กรุณาระบุตอนควบคุมที่ต้องการตรวจ';
- end if;
- select s.id,s.route_id,r.route_code,s.section_code,s.section_name,s.is_active,
-  encode(sha256(convert_to(jsonb_build_array(to_jsonb(s),r.id,r.route_code,r.is_active)::text,'UTF8')),'hex') as digest
- into authority
- from public.doh_highway_control_sections s
- join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id
- where s.workspace_id=uid and s.id=target_section_id;
- if not found then
-  return jsonb_build_object('supportsControlSectionDeleteV1',true,'status','not-found','section',null,'expected',null);
- end if;
- revision:=authority.digest;
- road_key:=case when authority.route_code~'^[0-9]{1,4}$' then lpad(authority.route_code,4,'0') else null end;
- control_key:=case when authority.section_code~'^[0-9]{1,4}$' then lpad(authority.section_code,4,'0') else null end;
-
- -- Future FKs fail closed, including CASCADE/SET NULL even if currently empty.
- select not exists(select from pg_constraint c where c.contype='f'
-  and c.confrelid='public.doh_highway_control_sections'::regclass and (
-   c.confdeltype not in ('a','r') or c.condeferrable or not (
-    (c.conrelid='public.doh_highway_pavement_segments'::regclass and c.conname='doh_highway_pavement_segments_section_id_fkey')
-    or (c.conrelid='public.doh_highway_row_segments'::regclass and c.conname='doh_highway_row_segments_section_id_fkey')
-    or (c.conrelid='public.pn2_registry_segments'::regclass and c.conname='pn2_registry_segments_highway_section_fk')
-   )))
-  and (select count(*) from pg_constraint c where c.contype='f'
-    and c.confrelid='public.doh_highway_control_sections'::regclass)=3 into schema_supported;
-
- select jsonb_build_object(
-  'contracts',(select count(distinct c.registry_id) from public.pn2_registry_segments c
-    where c.workspace_id=uid and c.highway_section_id=target_section_id),
-  'pavement',(select count(*) from public.doh_highway_pavement_segments p where p.section_id=target_section_id),
-  'row',(select count(*) from public.doh_highway_row_segments w where w.section_id=target_section_id),
-  'provisionalDrafts',(select count(*) from public.doh_highway_row_endpoint_drafts_v1 d where d.section_id=target_section_id),
-  'imports',(select count(distinct b.id) from public.doh_highway_import_batches b
-    join public.doh_highway_import_rows ir on ir.batch_id=b.id and ir.workspace_id=b.workspace_id
-    where b.workspace_id=uid and b.status in ('staged','committed')
-      and (ir.normalized->>'section_id'=target_section_id or ir.normalized->>'sectionId'=target_section_id)),
-  'legacyContracts',(select count(distinct c.registry_id) from public.pn2_registry_segments c
-    where c.workspace_id=uid and c.highway_section_id is null and road_key is not null and control_key is not null
-     and btrim(c.road_no)~'^[0-9]{1,4}$' and lpad(btrim(c.road_no),4,'0')=road_key
-     and btrim(c.control_section)~'^[0-9]{1,4}$' and lpad(btrim(c.control_section),4,'0')=control_key),
-  'assetHistory',(select count(*) from public.pn2_asset_locations a
-    where a.workspace_id=uid and road_key is not null and control_key is not null
-     and btrim(a.road_no)~'^[0-9]{1,4}$' and lpad(btrim(a.road_no),4,'0')=road_key
-     and btrim(a.control_section)~'^[0-9]{1,4}$' and lpad(btrim(a.control_section),4,'0')=control_key)
- ) into links;
- select exists(select from jsonb_each_text(links) where value::bigint>0) into has_links;
- return jsonb_build_object('supportsControlSectionDeleteV1',true,
-  'status',case when schema_supported and not has_links then 'ready' else 'blocked' end,
-  'schemaSupported',schema_supported,'links',links,
-  'section',jsonb_build_object('id',authority.id,'routeCode',authority.route_code,'sectionCode',authority.section_code,
-   'name',authority.section_name,'isActive',authority.is_active),
-  'expected',case when schema_supported and not has_links then jsonb_build_object('sectionId',authority.id,'revision',revision) else null end);
-end;
-$body$;
-
-create or replace function public.pn2_highway_delete_control_section_v1(target_section_id text,expected jsonb)
-returns jsonb language plpgsql security definer set search_path='' set statement_timeout='6s' set lock_timeout='2s' as $body$
-declare
- uid constant uuid:='00000000-0000-0000-0000-000000000001'::uuid;
- before_section jsonb; current_preview jsonb; deleted_id text;
-begin
- if target_section_id is null or length(target_section_id) not between 1 and 128 or btrim(target_section_id)<>target_section_id
-   or jsonb_typeof(expected) is distinct from 'object' or pg_column_size(expected)>1024
-   or expected->>'sectionId' is distinct from target_section_id
-   or coalesce(expected->>'revision','')!~'^[a-f0-9]{64}$' then
-  raise exception using errcode='22023', message='กรุณาเปิดตรวจรายการและยืนยันตอนควบคุมเดิมก่อนลบ';
- end if;
- -- Serialize with existing registry and ledger/import writers, in their established order.
- if not pg_try_advisory_xact_lock(hashtextextended(uid::text||':highway',0))
-  or not pg_try_advisory_xact_lock(hashtextextended(uid::text||':highway_p2',0)) then
-  raise exception using errcode='40001', message='ทะเบียนกำลังเปลี่ยน กรุณาเปิดตรวจอีกครั้ง';
- end if;
- -- Legacy natural-code links have no FK to this exact row; close the check/write race.
- lock table public.pn2_registry_segments,public.pn2_asset_locations in share mode;
- select to_jsonb(s) into before_section from public.doh_highway_control_sections s
-  where s.workspace_id=uid and s.id=target_section_id for update;
- if not found then raise exception using errcode='40001',message='ไม่พบตอนควบคุมเดิม กรุณาโหลดรายการใหม่'; end if;
- current_preview:=public.pn2_highway_read_control_section_delete_v1(target_section_id);
- if current_preview->>'status'='blocked' then
-  raise exception using errcode='23503',message='ยังมีรายการอ้างอิงหรือตรวจความเชื่อมโยงไม่ครบ จึงไม่ได้ลบตอนควบคุม';
- end if;
- if current_preview->>'status' is distinct from 'ready' or current_preview->'expected' is distinct from expected then
-  raise exception using errcode='40001',message='ข้อมูลตอนควบคุมเปลี่ยน กรุณาตรวจและยืนยันใหม่';
- end if;
- delete from public.doh_highway_control_sections s where s.workspace_id=uid and s.id=target_section_id returning id into deleted_id;
- if deleted_id is distinct from target_section_id then
-  raise exception using errcode='40001',message='ยืนยันรายการที่ลบไม่ได้ จึงยกเลิกการบันทึก';
- end if;
- -- Retain the timeline and complete removed record as historical evidence; no old audit entry is changed.
- insert into public.doh_highway_audit_log(workspace_id,entity_kind,entity_id,action,before_doc,after_doc)
- values(uid,'section',deleted_id,'section_delete',before_section,
-  jsonb_build_object('id',deleted_id,'route_code',current_preview->'section'->>'routeCode',
-   'section_code',before_section->>'section_code','deleted',true,'confirmed_revision',expected->>'revision'));
- return jsonb_build_object('supportsControlSectionDeleteV1',true,'status','deleted',
-  'sectionId',deleted_id,'revision',expected->>'revision');
-end;
-$body$;
-
-revoke all on function public.pn2_highway_read_control_section_delete_v1(text),
- public.pn2_highway_delete_control_section_v1(text,jsonb) from public,anon,authenticated;
-grant execute on function public.pn2_highway_read_control_section_delete_v1(text),
- public.pn2_highway_delete_control_section_v1(text,jsonb) to anon,authenticated;
-notify pgrst, 'reload schema';
-commit;
-
--- Source: 20261221130000_row_map_scoped_read_save_v2.sql
+-- Source: 20261221021222_row_map_scoped_read_save_v2.sql
 -- PN Weekly ROW map v2: scoped read/save without default enable or adoption.
 begin;
 set local lock_timeout='2s';
@@ -13588,7 +13469,7 @@ grant execute on function public.pn2_highway_read_row_map_editor_v2(text,text),
 notify pgrst, 'reload schema';
 commit;
 
--- Source: 20261221133000_row_ordinary_edit_map_cas_v1.sql
+-- Source: 20261221021234_row_ordinary_edit_map_cas_v1.sql
 -- Preserve ordinary ROW paths unless the exact record has map placement history.
 begin;
 set local lock_timeout='2s';
@@ -13679,7 +13560,126 @@ $patch$;
 notify pgrst,'reload schema';
 commit;
 
--- Source: 20261221144500_highway_direction_lines_scoped_v2.sql
+-- Source: 20261221022028_highway_control_section_delete_v1.sql
+-- Control Section hard-delete guard; no records are changed by installation.
+begin;
+set local lock_timeout='2s';
+set local statement_timeout='12s';
+
+create or replace function public.pn2_highway_read_control_section_delete_v1(target_section_id text)
+returns jsonb language plpgsql stable security definer set search_path='' set statement_timeout='4s' as $body$
+declare
+ uid constant uuid:='00000000-0000-0000-0000-000000000001'::uuid;
+ authority record; links jsonb; schema_supported boolean; revision text;
+ road_key text; control_key text; has_links boolean;
+begin
+ if target_section_id is null or length(target_section_id) not between 1 and 128 or btrim(target_section_id)<>target_section_id then
+  raise exception using errcode='22023', message='กรุณาระบุตอนควบคุมที่ต้องการตรวจ';
+ end if;
+ select s.id,s.route_id,r.route_code,s.section_code,s.section_name,s.is_active,
+  encode(sha256(convert_to(jsonb_build_array(to_jsonb(s),r.id,r.route_code,r.is_active)::text,'UTF8')),'hex') as digest
+ into authority
+ from public.doh_highway_control_sections s
+ join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id
+ where s.workspace_id=uid and s.id=target_section_id;
+ if not found then
+  return jsonb_build_object('supportsControlSectionDeleteV1',true,'status','not-found','section',null,'expected',null);
+ end if;
+ revision:=authority.digest;
+ road_key:=case when authority.route_code~'^[0-9]{1,4}$' then lpad(authority.route_code,4,'0') else null end;
+ control_key:=case when authority.section_code~'^[0-9]{1,4}$' then lpad(authority.section_code,4,'0') else null end;
+
+ -- Future FKs fail closed, including CASCADE/SET NULL even if currently empty.
+ select not exists(select from pg_constraint c where c.contype='f'
+  and c.confrelid='public.doh_highway_control_sections'::regclass and (
+   c.confdeltype not in ('a','r') or c.condeferrable or not (
+    (c.conrelid='public.doh_highway_pavement_segments'::regclass and c.conname='doh_highway_pavement_segments_section_id_fkey')
+    or (c.conrelid='public.doh_highway_row_segments'::regclass and c.conname='doh_highway_row_segments_section_id_fkey')
+    or (c.conrelid='public.pn2_registry_segments'::regclass and c.conname='pn2_registry_segments_highway_section_fk')
+   )))
+  and (select count(*) from pg_constraint c where c.contype='f'
+    and c.confrelid='public.doh_highway_control_sections'::regclass)=3 into schema_supported;
+
+ select jsonb_build_object(
+  'contracts',(select count(distinct c.registry_id) from public.pn2_registry_segments c
+    where c.workspace_id=uid and c.highway_section_id=target_section_id),
+  'pavement',(select count(*) from public.doh_highway_pavement_segments p where p.section_id=target_section_id),
+  'row',(select count(*) from public.doh_highway_row_segments w where w.section_id=target_section_id),
+  'provisionalDrafts',(select count(*) from public.doh_highway_row_endpoint_drafts_v1 d where d.section_id=target_section_id),
+  'imports',(select count(distinct b.id) from public.doh_highway_import_batches b
+    join public.doh_highway_import_rows ir on ir.batch_id=b.id and ir.workspace_id=b.workspace_id
+    where b.workspace_id=uid and b.status in ('staged','committed')
+      and (ir.normalized->>'section_id'=target_section_id or ir.normalized->>'sectionId'=target_section_id)),
+  'legacyContracts',(select count(distinct c.registry_id) from public.pn2_registry_segments c
+    where c.workspace_id=uid and c.highway_section_id is null and road_key is not null and control_key is not null
+     and btrim(c.road_no)~'^[0-9]{1,4}$' and lpad(btrim(c.road_no),4,'0')=road_key
+     and btrim(c.control_section)~'^[0-9]{1,4}$' and lpad(btrim(c.control_section),4,'0')=control_key),
+  'assetHistory',(select count(*) from public.pn2_asset_locations a
+    where a.workspace_id=uid and road_key is not null and control_key is not null
+     and btrim(a.road_no)~'^[0-9]{1,4}$' and lpad(btrim(a.road_no),4,'0')=road_key
+     and btrim(a.control_section)~'^[0-9]{1,4}$' and lpad(btrim(a.control_section),4,'0')=control_key)
+ ) into links;
+ select exists(select from jsonb_each_text(links) where value::bigint>0) into has_links;
+ return jsonb_build_object('supportsControlSectionDeleteV1',true,
+  'status',case when schema_supported and not has_links then 'ready' else 'blocked' end,
+  'schemaSupported',schema_supported,'links',links,
+  'section',jsonb_build_object('id',authority.id,'routeCode',authority.route_code,'sectionCode',authority.section_code,
+   'name',authority.section_name,'isActive',authority.is_active),
+  'expected',case when schema_supported and not has_links then jsonb_build_object('sectionId',authority.id,'revision',revision) else null end);
+end;
+$body$;
+
+create or replace function public.pn2_highway_delete_control_section_v1(target_section_id text,expected jsonb)
+returns jsonb language plpgsql security definer set search_path='' set statement_timeout='6s' set lock_timeout='2s' as $body$
+declare
+ uid constant uuid:='00000000-0000-0000-0000-000000000001'::uuid;
+ before_section jsonb; current_preview jsonb; deleted_id text;
+begin
+ if target_section_id is null or length(target_section_id) not between 1 and 128 or btrim(target_section_id)<>target_section_id
+   or jsonb_typeof(expected) is distinct from 'object' or pg_column_size(expected)>1024
+   or expected->>'sectionId' is distinct from target_section_id
+   or coalesce(expected->>'revision','')!~'^[a-f0-9]{64}$' then
+  raise exception using errcode='22023', message='กรุณาเปิดตรวจรายการและยืนยันตอนควบคุมเดิมก่อนลบ';
+ end if;
+ -- Serialize with existing registry and ledger/import writers, in their established order.
+ if not pg_try_advisory_xact_lock(hashtextextended(uid::text||':highway',0))
+  or not pg_try_advisory_xact_lock(hashtextextended(uid::text||':highway_p2',0)) then
+  raise exception using errcode='40001', message='ทะเบียนกำลังเปลี่ยน กรุณาเปิดตรวจอีกครั้ง';
+ end if;
+ -- Legacy natural-code links have no FK to this exact row; close the check/write race.
+ lock table public.pn2_registry_segments,public.pn2_asset_locations in share mode;
+ select to_jsonb(s) into before_section from public.doh_highway_control_sections s
+  where s.workspace_id=uid and s.id=target_section_id for update;
+ if not found then raise exception using errcode='40001',message='ไม่พบตอนควบคุมเดิม กรุณาโหลดรายการใหม่'; end if;
+ current_preview:=public.pn2_highway_read_control_section_delete_v1(target_section_id);
+ if current_preview->>'status'='blocked' then
+  raise exception using errcode='23503',message='ยังมีรายการอ้างอิงหรือตรวจความเชื่อมโยงไม่ครบ จึงไม่ได้ลบตอนควบคุม';
+ end if;
+ if current_preview->>'status' is distinct from 'ready' or current_preview->'expected' is distinct from expected then
+  raise exception using errcode='40001',message='ข้อมูลตอนควบคุมเปลี่ยน กรุณาตรวจและยืนยันใหม่';
+ end if;
+ delete from public.doh_highway_control_sections s where s.workspace_id=uid and s.id=target_section_id returning id into deleted_id;
+ if deleted_id is distinct from target_section_id then
+  raise exception using errcode='40001',message='ยืนยันรายการที่ลบไม่ได้ จึงยกเลิกการบันทึก';
+ end if;
+ -- Retain the timeline and complete removed record as historical evidence; no old audit entry is changed.
+ insert into public.doh_highway_audit_log(workspace_id,entity_kind,entity_id,action,before_doc,after_doc)
+ values(uid,'section',deleted_id,'section_delete',before_section,
+  jsonb_build_object('id',deleted_id,'route_code',current_preview->'section'->>'routeCode',
+   'section_code',before_section->>'section_code','deleted',true,'confirmed_revision',expected->>'revision'));
+ return jsonb_build_object('supportsControlSectionDeleteV1',true,'status','deleted',
+  'sectionId',deleted_id,'revision',expected->>'revision');
+end;
+$body$;
+
+revoke all on function public.pn2_highway_read_control_section_delete_v1(text),
+ public.pn2_highway_delete_control_section_v1(text,jsonb) from public,anon,authenticated;
+grant execute on function public.pn2_highway_read_control_section_delete_v1(text),
+ public.pn2_highway_delete_control_section_v1(text,jsonb) to anon,authenticated;
+notify pgrst, 'reload schema';
+commit;
+
+-- Source: 20261221022405_highway_direction_lines_scoped_v2.sql
 begin;
 create or replace function public.pn2_highway_direction_line_valid_v2(input_geom jsonb)
 returns boolean language plpgsql immutable strict set search_path = pg_catalog as $$
@@ -13759,9 +13759,17 @@ begin
   ((new.read_enabled,new.write_enabled) is distinct from (old.read_enabled,old.write_enabled))::integer;
  return new;
 end $$;
-drop trigger if exists pn2_highway_direction_gate_update_v2 on public.doh_highway_direction_scope_v2;
-create trigger pn2_highway_direction_gate_update_v2 before update on public.doh_highway_direction_scope_v2
-for each row execute function public.pn2_highway_direction_gate_update_v2();
+do $trg$
+begin
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'pn2_highway_direction_gate_update_v2'
+      and tgrelid = 'public.doh_highway_direction_scope_v2'::regclass
+  ) then
+    create trigger pn2_highway_direction_gate_update_v2 before update on public.doh_highway_direction_scope_v2
+    for each row execute function public.pn2_highway_direction_gate_update_v2();
+  end if;
+end $trg$;
 
 create or replace function public.pn2_highway_read_direction_line_v2(owner_type text,owner_id text,section_id text,side text)
 returns jsonb language sql stable security definer set search_path=pg_catalog as $$
@@ -13830,7 +13838,7 @@ grant execute on function public.pn2_highway_read_direction_line_v2(text,text,te
 notify pgrst,'reload schema';
 commit;
 
--- Source: 20261221150000_control_section_delete_fk_v2.sql
+-- Source: 20261221022416_control_section_delete_fk_v2.sql
 -- Control Section hard-delete guard v2: recognize WS5/WS6 incoming RESTRICT FKs
 -- and count references in those 4 tables so linked rows safely block deletion.
 -- Also adds the missing single-workspace CHECK on doh_highway_direction_scope_v2.
@@ -13929,97 +13937,7 @@ grant execute on function public.pn2_highway_read_control_section_delete_v1(text
 notify pgrst, 'reload schema';
 commit;
 
--- Source: 20261221150100_row_decimal_station.sql
-begin;
-set local lock_timeout = '2s';
-set local statement_timeout = '30s';
--- No data import. Keep numeric exact and reject fractions smaller than 1 cm, rather than rounding.
-do $ddl$
-declare ext text; typ regtype;
-begin
- select atttypid::regtype into typ from pg_attribute where attrelid='public.doh_highway_row_segments'::regclass and attname='km_start_m' and not attisdropped;
- if typ='numeric'::regtype then
-  if not exists(select 1 from pg_constraint where conrelid='public.doh_highway_row_segments'::regclass and conname='doh_highway_row_station_decimal_chk') then raise exception 'Unexpected ROW numeric schema'; end if;
-  return;
- end if;
- if typ is distinct from 'integer'::regtype or exists(select 1 from pg_attribute where attrelid='public.doh_highway_row_segments'::regclass and attname='side' and not attisdropped) then raise exception 'ROW side retirement required'; end if;
- alter table public.doh_highway_row_segments drop constraint doh_highway_row_active_interval_excl,
-   drop column distance_km restrict,
-   alter column km_start_m type numeric using km_start_m::numeric,
-   alter column km_end_m type numeric using km_end_m::numeric;
- alter table public.doh_highway_row_segments
-   add column distance_km numeric(12,5) generated always as ((km_end_m-km_start_m)/1000::numeric) stored,
-   add constraint doh_highway_row_station_decimal_chk check(km_start_m between 0 and 2147483647 and km_end_m between 0 and 2147483647 and km_start_m=trunc(km_start_m,2) and km_end_m=trunc(km_end_m,2));
- select n.nspname into strict ext from pg_extension e join pg_namespace n on n.oid=e.extnamespace where e.extname='btree_gist';
- perform set_config('search_path',format('pg_catalog,public,%I',ext),true);
- alter table public.doh_highway_row_segments add constraint doh_highway_row_active_interval_excl
-  exclude using gist(workspace_id with =,section_id with =,numrange(km_start_m,km_end_m,'[)') with &&) where(is_active);
-end $ddl$;
-
--- Surgical transformations preserve deployed ordinary/CAS logic and every pavement branch.
-do $rpc$
-declare s text; d text; body text; branch int; start_marker text; finish_marker text; old text; new text; x text; n int;
-begin
- foreach s in array array[
- 'pn2_row_shape_input_error_v2(jsonb)','pn2_highway_upsert_row_segment(jsonb)',
- 'pn2_highway_stage_import_internal_row_v1(jsonb)','pn2_highway_commit_import_internal_row_v1(text)',
- 'pn2_highway_list_segments(text,text,integer)','pn2_highway_commit_row_csv_v1(text)'] loop
-  d:=pg_get_functiondef(('public.'||s)::regprocedure);
-  if position('-- row decimal v1' in d)>0 then continue; end if;
-  body:=d;
-  if s like 'pn2_row_shape%' then
-   body:=replace(body,' if distance is not null then', $x$ if (start_m is not null and start_m !~ '^[0-9]{1,10}(\.[0-9]{1,2})?$')
- or (end_m is not null and end_m !~ '^[0-9]{1,10}(\.[0-9]{1,2})?$') then return 'ช่วง กม. รองรับทศนิยมไม่เกิน 2 ตำแหน่ง'; end if;
- if distance is not null then$x$);
-   body:=replace(body,'{1,3})?$','{1,5})?$');
-   body:=replace(body,$x$!~'^[0-9]{1,10}$'$x$,$x$!~'^[0-9]{1,10}(\.[0-9]{1,2})?$'$x$);
-  elsif s like 'pn2_highway_upsert%' then
-   body:=regexp_replace(body,'(v_km_(start|end)_m) integer (:= [^;]+)::integer;', '\1 numeric \3::numeric;', 'g');
-   if position('v_km_start_m numeric' in body)=0 or position('v_km_end_m numeric' in body)=0 then raise exception 'Unexpected ROW upsert declaration'; end if;
-  elsif s like 'pn2_highway_stage_import%' then
-   foreach x in array array['start','end'] loop
-    old:=format($x$when ex.km_%s_raw ~ '^-?[0-9]+$' then ex.km_%s_raw::integer$x$,x,x);
-    new:=format($x$when v_kind='row_csv' and ex.km_%s_raw ~ '^[0-9]{1,10}(\.[0-9]{1,2})?$' then ex.km_%s_raw::numeric
-        when v_kind<>'row_csv' and ex.km_%s_raw ~ '^-?[0-9]+$' then ex.km_%s_raw::integer$x$,x,x,x,x);
-    if position(old in body)=0 then raise exception 'Unexpected shared stage kilometer parse'; end if;
-    body:=replace(body,old,new);
-   end loop;
-  elsif s like 'pn2_highway_commit_import%' then
-   branch:=position('-- kind = ''row_csv''' in body);
-   if branch=0 then raise exception 'Unexpected shared commit ROW branch'; end if;
-   x:=substr(body,branch);
-   new:=regexp_replace(x,$x$(r.normalized->>'km_(start|end)_m'\))::integer$x$,'\1::numeric','g');
-   if new=x then raise exception 'Missing ROW commit integer casts'; end if;
-   body:=left(body,branch-1)||new;
-  elsif s like 'pn2_highway_commit_row_csv%' then
-   body:=regexp_replace(body,$x$(r.normalized->>'km_(start|end)_m'\))::integer$x$,'\1::numeric','g');
-  else
-   body:=replace(body,'''row_ledger_columns_v2'',true','''row_decimal_station_v1'',true,''row_ledger_columns_v2'',true');
-  end if;
-  if body=d then raise exception 'Unexpected deployed ROW function: %',s; end if;
-  execute '-- row decimal v1'||chr(10)||replace(body,'AS $function$','AS $function$'||chr(10)||'-- row decimal v1');
- end loop;
-end $rpc$;
--- Existing map math is whole-metre only. Never offer a fractional ROW to its integer writer.
-do $map$
-declare d text; a text:='  -- Full exact row identity catches legacy width/detail-only writes and any ABA within a timestamp.';
-begin
- if to_regprocedure('public.pn2_highway_read_row_map_editor_v2(text,text)') is null then
-  raise exception 'Expected live-shaped ROW v2 reader missing';
- end if;
- d:=pg_get_functiondef('public.pn2_highway_read_row_map_editor_v2(text,text)'::regprocedure);
- if position('ROW fractional map hold' in d)>0 then return; end if;
- if position(a in d)=0 then raise exception 'Unexpected ROW map reader body'; end if;
- execute replace(d,a,$x$  -- ROW fractional map hold
-  if rw.km_start_m<>trunc(rw.km_start_m) or rw.km_end_m<>trunc(rw.km_end_m) then
-   return jsonb_build_object('supportsRowMapEditorV2',true,'status','unsupported',
-     'reason','fractional_station','maySave',false);
-  end if;
-$x$||a);
-end $map$;
-notify pgrst,'reload schema';
-commit;
-
+-- Source: 20261221074400_pavement_direction_segments_v1.sql
 begin;
 
 -- Independent persisted versions: no UPDATE to the source, ledger, neighbour or other side.
@@ -14145,6 +14063,7 @@ grant execute on function public.pn2_highway_read_pavement_direction_v1(text,tex
 notify pgrst,'reload schema';
 commit;
 
+-- Source: 20261221080000_highway_record_history_v1.sql
 begin;
 
 -- Limit both fields and geometry shared through this on-demand read.
@@ -14259,5 +14178,307 @@ end $$;
 revoke all on function public.pn2_highway_history_fields_v1(jsonb),public.pn2_highway_history_document_v1(jsonb,uuid),public.pn2_highway_history_line_v1(jsonb,bigint,text),
  public.pn2_highway_record_history_v1(text,text,integer,timestamptz) from public,anon,authenticated,service_role;
 grant execute on function public.pn2_highway_record_history_v1(text,text,integer,timestamptz) to anon,authenticated;
+notify pgrst,'reload schema';
+commit;
+
+-- Source: 20261221150100_row_decimal_station.sql
+begin;
+set local lock_timeout = '2s';
+set local statement_timeout = '30s';
+-- No data import. Keep numeric exact and reject fractions smaller than 1 cm, rather than rounding.
+do $ddl$
+declare ext text; typ regtype;
+begin
+ select atttypid::regtype into typ from pg_attribute where attrelid='public.doh_highway_row_segments'::regclass and attname='km_start_m' and not attisdropped;
+ if typ='numeric'::regtype then
+  if not exists(select 1 from pg_constraint where conrelid='public.doh_highway_row_segments'::regclass and conname='doh_highway_row_station_decimal_chk') then raise exception 'Unexpected ROW numeric schema'; end if;
+  return;
+ end if;
+ if typ is distinct from 'integer'::regtype or exists(select 1 from pg_attribute where attrelid='public.doh_highway_row_segments'::regclass and attname='side' and not attisdropped) then raise exception 'ROW side retirement required'; end if;
+ alter table public.doh_highway_row_segments drop constraint doh_highway_row_active_interval_excl,
+   drop column distance_km restrict,
+   alter column km_start_m type numeric using km_start_m::numeric,
+   alter column km_end_m type numeric using km_end_m::numeric;
+ alter table public.doh_highway_row_segments
+   add column distance_km numeric(12,5) generated always as ((km_end_m-km_start_m)/1000::numeric) stored,
+   add constraint doh_highway_row_station_decimal_chk check(km_start_m between 0 and 2147483647 and km_end_m between 0 and 2147483647 and km_start_m=trunc(km_start_m,2) and km_end_m=trunc(km_end_m,2));
+ select n.nspname into strict ext from pg_extension e join pg_namespace n on n.oid=e.extnamespace where e.extname='btree_gist';
+ perform set_config('search_path',format('pg_catalog,public,%I',ext),true);
+ alter table public.doh_highway_row_segments add constraint doh_highway_row_active_interval_excl
+  exclude using gist(workspace_id with =,section_id with =,numrange(km_start_m,km_end_m,'[)') with &&) where(is_active);
+end $ddl$;
+
+-- Surgical transformations preserve deployed ordinary/CAS logic and every pavement branch.
+do $rpc$
+declare s text; d text; body text; branch int; start_marker text; finish_marker text; old text; new text; x text; n int;
+begin
+ foreach s in array array[
+ 'pn2_row_shape_input_error_v2(jsonb)','pn2_highway_upsert_row_segment(jsonb)',
+ 'pn2_highway_stage_import_internal_row_v1(jsonb)','pn2_highway_commit_import_internal_row_v1(text)',
+ 'pn2_highway_list_segments(text,text,integer)','pn2_highway_commit_row_csv_v1(text)'] loop
+  d:=pg_get_functiondef(('public.'||s)::regprocedure);
+  if position('-- row decimal v1' in d)>0 then continue; end if;
+  body:=d;
+  if s like 'pn2_row_shape%' then
+   body:=replace(body,' if distance is not null then', $x$ if (start_m is not null and start_m !~ '^[0-9]{1,10}(\.[0-9]{1,2})?$')
+ or (end_m is not null and end_m !~ '^[0-9]{1,10}(\.[0-9]{1,2})?$') then return 'ช่วง กม. รองรับทศนิยมไม่เกิน 2 ตำแหน่ง'; end if;
+ if distance is not null then$x$);
+   body:=replace(body,'{1,3})?$','{1,5})?$');
+   body:=replace(body,$x$!~'^[0-9]{1,10}$'$x$,$x$!~'^[0-9]{1,10}(\.[0-9]{1,2})?$'$x$);
+  elsif s like 'pn2_highway_upsert%' then
+   body:=regexp_replace(body,'(v_km_(start|end)_m) integer (:= [^;]+)::integer;', '\1 numeric \3::numeric;', 'g');
+   if position('v_km_start_m numeric' in body)=0 or position('v_km_end_m numeric' in body)=0 then raise exception 'Unexpected ROW upsert declaration'; end if;
+  elsif s like 'pn2_highway_stage_import%' then
+   foreach x in array array['start','end'] loop
+    old:=format($x$when ex.km_%s_raw ~ '^-?[0-9]+$' then ex.km_%s_raw::integer$x$,x,x);
+    new:=format($x$when v_kind='row_csv' and ex.km_%s_raw ~ '^[0-9]{1,10}(\.[0-9]{1,2})?$' then ex.km_%s_raw::numeric
+        when v_kind<>'row_csv' and ex.km_%s_raw ~ '^-?[0-9]+$' then ex.km_%s_raw::integer$x$,x,x,x,x);
+    if position(old in body)=0 then raise exception 'Unexpected shared stage kilometer parse'; end if;
+    body:=replace(body,old,new);
+   end loop;
+  elsif s like 'pn2_highway_commit_import%' then
+   branch:=position('-- kind = ''row_csv''' in body);
+   if branch=0 then raise exception 'Unexpected shared commit ROW branch'; end if;
+   x:=substr(body,branch);
+   new:=regexp_replace(x,$x$(r.normalized->>'km_(start|end)_m'\))::integer$x$,'\1::numeric','g');
+   if new=x then raise exception 'Missing ROW commit integer casts'; end if;
+   body:=left(body,branch-1)||new;
+  elsif s like 'pn2_highway_commit_row_csv%' then
+   body:=regexp_replace(body,$x$(r.normalized->>'km_(start|end)_m'\))::integer$x$,'\1::numeric','g');
+  else
+   body:=replace(body,'''row_ledger_columns_v2'',true','''row_decimal_station_v1'',true,''row_ledger_columns_v2'',true');
+  end if;
+  if body=d then raise exception 'Unexpected deployed ROW function: %',s; end if;
+  execute '-- row decimal v1'||chr(10)||replace(body,'AS $function$','AS $function$'||chr(10)||'-- row decimal v1');
+ end loop;
+end $rpc$;
+-- Existing map math is whole-metre only. Never offer a fractional ROW to its integer writer.
+do $map$
+declare d text; a text:='  -- Full exact row identity catches legacy width/detail-only writes and any ABA within a timestamp.';
+begin
+ if to_regprocedure('public.pn2_highway_read_row_map_editor_v2(text,text)') is null then
+  raise exception 'Expected live-shaped ROW v2 reader missing';
+ end if;
+ d:=pg_get_functiondef('public.pn2_highway_read_row_map_editor_v2(text,text)'::regprocedure);
+ if position('ROW fractional map hold' in d)>0 then return; end if;
+ if position(a in d)=0 then raise exception 'Unexpected ROW map reader body'; end if;
+ execute replace(d,a,$x$  -- ROW fractional map hold
+  if rw.km_start_m<>trunc(rw.km_start_m) or rw.km_end_m<>trunc(rw.km_end_m) then
+   return jsonb_build_object('supportsRowMapEditorV2',true,'status','unsupported',
+     'reason','fractional_station','maySave',false);
+  end if;
+$x$||a);
+end $map$;
+notify pgrst,'reload schema';
+commit;
+
+-- Source: 20261221153000_highway_control_section_csv_review_v1.sql
+begin;
+
+-- Returned public registry CSV can amend Description only. Never use the
+-- general section upsert here: an absent/replaced ID must not create a row.
+create or replace function public.pn2_highway_commit_control_section_csv_review_v1(rows jsonb, confirmed boolean)
+returns jsonb language plpgsql security definer
+set search_path=pg_catalog set statement_timeout='15s' set lock_timeout='2s' as $fn$
+declare
+ uid constant uuid:='00000000-0000-0000-0000-000000000001';
+ item jsonb; scope jsonb; patch jsonb; new_name text;
+ prior public.doh_highway_control_sections%rowtype;
+ saved public.doh_highway_control_sections%rowtype;
+ receipt jsonb:='[]'::jsonb;
+ unchanged integer:=0;
+begin
+ if confirmed is distinct from true or jsonb_typeof(rows) is distinct from 'array' or pg_column_size(rows)>2000000 then
+  raise exception using errcode='22023',message='กรุณาตรวจไฟล์และยืนยันเฉพาะรายการแก้ไขก่อนบันทึก';
+ end if;
+ if jsonb_array_length(rows)>500 then
+  raise exception using errcode='22023',message='รองรับการยืนยันครั้งละไม่เกิน 500 รายการ';
+ end if;
+ if exists(select 1 from jsonb_array_elements(rows) v where jsonb_typeof(v) is distinct from 'object') then
+  raise exception using errcode='22023',message='รูปแบบรายการแก้ไขตอนควบคุมไม่ถูกต้อง';
+ end if;
+ for item in select value from jsonb_array_elements(rows) loop
+  scope:=item->'expected';patch:=item->'patch';new_name:=patch->>'section_name';
+  if item-array['row_no','expected','patch']<>'{}'::jsonb
+    or jsonb_typeof(item->'row_no') is distinct from 'number'
+    or coalesce(item->>'row_no','')!~'^[1-9][0-9]{0,5}$'
+    or jsonb_typeof(scope) is distinct from 'object'
+    or scope-array['section_id','route_id','route_code','section_code','km_start_m','km_end_m','depot_id','updated_at','section_name']<>'{}'::jsonb
+    or not scope?&array['section_id','route_id','route_code','section_code','km_start_m','km_end_m','depot_id','updated_at','section_name']
+    or exists(select 1 from unnest(array['section_id','route_id','route_code','section_code','updated_at','section_name']) key
+          where jsonb_typeof(scope->key) is distinct from 'string' or btrim(scope->>key)='')
+    or length(scope->>'section_id')>128 or length(scope->>'route_id')>128
+    or length(scope->>'route_code')>128 or length(scope->>'section_code')>128
+    or length(scope->>'updated_at')>64
+    or jsonb_typeof(scope->'km_start_m') is distinct from 'number'
+    or jsonb_typeof(scope->'km_end_m') is distinct from 'number'
+    or coalesce(scope->>'km_start_m','')!~'^[0-9]{1,10}$'
+    or coalesce(scope->>'km_end_m','')!~'^[0-9]{1,10}$'
+    or (scope->'depot_id'<>'null'::jsonb and (
+         jsonb_typeof(scope->'depot_id') is distinct from 'string'
+         or coalesce(scope->>'depot_id','')!~*'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))
+    or jsonb_typeof(patch) is distinct from 'object' or patch-'section_name'<>'{}'::jsonb
+    or jsonb_typeof(patch->'section_name') is distinct from 'string'
+    or length(new_name) not between 1 and 300 or new_name<>btrim(new_name) or new_name~'[[:cntrl:]]'
+  then raise exception using errcode='22023',message='อนุญาตให้แก้เฉพาะชื่อตอนที่จับคู่กับทะเบียนเดิมได้'; end if;
+ end loop;
+ if exists(select 1 from jsonb_array_elements(rows) v group by v->'expected'->>'section_id' having count(*)>1) then
+  raise exception using errcode='22023',message='พบตอนเดิมซ้ำในรายการยืนยัน';
+ end if;
+
+ -- Match the registry and depot writers' lock order, even for a multi-row batch.
+ if jsonb_array_length(rows)>0 and not pg_try_advisory_xact_lock(hashtextextended(uid::text||':highway',0)) then
+  raise exception using errcode='40001',message='ทะเบียนกำลังเปลี่ยน กรุณาตรวจไฟล์อีกครั้ง';
+ end if;
+ for item in select value from jsonb_array_elements(rows) loop
+  scope:=item->'expected';new_name:=item->'patch'->>'section_name';
+  select s.* into prior from public.doh_highway_control_sections s
+   join public.doh_highway_routes r on r.workspace_id=s.workspace_id and r.id=s.route_id and r.is_active
+   where s.workspace_id=uid and s.is_active and s.id=scope->>'section_id'
+    and s.route_id=scope->>'route_id' and r.route_code=scope->>'route_code' and s.section_code=scope->>'section_code'
+    and s.km_start_m=(scope->>'km_start_m')::integer and s.km_end_m=(scope->>'km_end_m')::integer
+    and s.depot_id is not distinct from (scope->>'depot_id')::uuid
+    and s.updated_at=(scope->>'updated_at')::timestamptz and s.section_name=scope->>'section_name'
+   for update of s,r;
+  if not found then
+   raise exception using errcode='40001',message='ข้อมูลตอนควบคุมหรือหมวดเปลี่ยน กรุณาตรวจไฟล์อีกครั้ง';
+  end if;
+  if prior.section_name=new_name then unchanged:=unchanged+1;continue;end if;
+
+  update public.doh_highway_control_sections s set section_name=new_name,updated_at=clock_timestamp()
+   where s.workspace_id=uid and s.id=prior.id returning s.* into saved;
+  if not found or saved.section_name<>new_name or
+     to_jsonb(saved)-array['section_name','updated_at'] is distinct from to_jsonb(prior)-array['section_name','updated_at'] then
+   raise exception using errcode='40001',message='ตรวจผลบันทึกชื่อตอนเดิมไม่ได้ จึงยกเลิกการบันทึกทั้งชุด';
+  end if;
+  insert into public.doh_highway_audit_log(workspace_id,entity_kind,entity_id,action,before_doc,after_doc)
+   values(uid,'section',prior.id,'update',
+     jsonb_build_object('id',prior.id,'section_name',prior.section_name),
+     jsonb_build_object('id',saved.id,'section_name',saved.section_name));
+  receipt:=receipt||jsonb_build_array(jsonb_build_object('row_no',item->'row_no','section_id',saved.id,
+     'section_name',saved.section_name,'updated_at',saved.updated_at));
+ end loop;
+ return jsonb_build_object('supportsControlSectionCsvReviewV1',true,'status','saved',
+    'changed_count',jsonb_array_length(receipt),'unchanged_count',unchanged,'updated_rows',receipt);
+end;
+$fn$;
+
+revoke all on function public.pn2_highway_commit_control_section_csv_review_v1(jsonb,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.pn2_highway_commit_control_section_csv_review_v1(jsonb,boolean) to anon,authenticated;
+create or replace function public.pn2_highway_control_section_csv_capability_v1()
+returns jsonb language sql stable set search_path=pg_catalog as $fn$
+ select jsonb_build_object('supportsControlSectionCsvReviewV1',true)
+$fn$;
+revoke all on function public.pn2_highway_control_section_csv_capability_v1() from public,anon,authenticated,service_role;
+grant execute on function public.pn2_highway_control_section_csv_capability_v1() to anon,authenticated;
+commit;
+notify pgrst, 'reload schema';
+
+-- Source: 20261221170900_highway_row_csv_confirm_updates_v1.sql
+-- Confirm reviewed width corrections only. The ordinary ROW create/import APIs are unchanged.
+begin;
+create or replace function public.pn2_highway_confirm_row_csv_updates_v1(
+  reviewed_rows jsonb, selected_depot_id uuid default null
+) returns jsonb
+language plpgsql security definer set search_path=''
+as $body$
+declare
+  uid constant uuid := '00000000-0000-0000-0000-000000000001';
+  entry jsonb; patch jsonb; expected jsonb;
+  prior public.doh_highway_row_segments;
+  saved public.doh_highway_row_segments;
+  left_m numeric(8,2); right_m numeric(8,2);
+  updated int := 0; skipped int := 0;
+begin
+  if jsonb_typeof(reviewed_rows) is distinct from 'array' then
+    raise exception using errcode='22023',message='รูปแบบรายการตรวจเขตทางไม่ถูกต้อง';
+  end if;
+  if jsonb_array_length(reviewed_rows)>5000 then
+    raise exception using errcode='22023',message='ยืนยันรายการเขตทางได้ไม่เกิน 5,000 แถวต่อครั้ง';
+  end if;
+  if jsonb_array_length(reviewed_rows)=0 then
+    return jsonb_build_object('updated',0,'skipped',0);
+  end if;
+
+  -- Same order as ROW map and exact CSV writers. Row locks also protect against ordinary deletion.
+  if not pg_try_advisory_xact_lock_shared(hashtextextended(uid::text||':highway',0))
+    or not pg_try_advisory_xact_lock(hashtextextended(uid::text||':highway_p2',0)) then
+    raise exception using errcode='40001',message='ข้อมูลเขตทางกำลังเปลี่ยน กรุณาตรวจไฟล์อีกครั้ง';
+  end if;
+  if exists(select 1 from jsonb_array_elements(reviewed_rows) as x(e)
+            group by e#>>'{expected,id}' having count(*)>1) then
+    raise exception using errcode='22023',message='ไฟล์มีรายการเขตทางซ้ำ';
+  end if;
+
+  for entry in select e from jsonb_array_elements(reviewed_rows) as x(e) order by e#>>'{expected,id}' loop
+    patch := entry->'normalized';
+    expected := entry->'expected';
+    if jsonb_typeof(patch) is distinct from 'object' or jsonb_typeof(expected) is distinct from 'object' then
+      raise exception using errcode='22023',message='รูปแบบรายการตรวจเขตทางไม่ถูกต้อง';
+    end if;
+    if (patch - array['section_id','km_start_m','km_end_m','row_width_left_m','row_width_right_m']) <> '{}'::jsonb
+      or (expected - array['id','updated_at','row_edit_version_v1']) <> '{}'::jsonb
+      or jsonb_typeof(expected->'id') is distinct from 'string'
+      or coalesce(length(btrim(expected->>'id')),0) not between 1 and 128
+      or jsonb_typeof(expected->'updated_at') is distinct from 'string'
+      or coalesce(expected->>'updated_at','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?(Z|[+-][0-9]{2}(:?[0-9]{2})?)$'
+      or jsonb_typeof(patch->'section_id') is distinct from 'string'
+      or coalesce(length(btrim(patch->>'section_id')),0) not between 1 and 128
+      or coalesce(patch->>'km_start_m','') !~ '^[0-9]{1,10}(\.[0-9]{1,2})?$'
+      or coalesce(patch->>'km_end_m','') !~ '^[0-9]{1,10}(\.[0-9]{1,2})?$'
+      or coalesce(patch->>'row_width_left_m','') !~ '^([0-9]{1,6}(\.[0-9]{1,2})?)?$'
+      or coalesce(patch->>'row_width_right_m','') !~ '^([0-9]{1,6}(\.[0-9]{1,2})?)?$'
+      or ((expected ? 'row_edit_version_v1') and coalesce(expected->>'row_edit_version_v1','') !~ '^[0-9a-f]{64}$')
+    then
+      raise exception using errcode='22023',message='ข้อมูลยืนยันรายการเขตทางไม่ถูกต้อง';
+    end if;
+
+    select rw.* into prior
+    from public.doh_highway_row_segments rw
+    join public.doh_highway_control_sections cs on cs.workspace_id=uid and cs.id=rw.section_id
+    join public.doh_highway_routes r on r.workspace_id=uid and r.id=cs.route_id
+    where rw.workspace_id=uid and rw.id=expected->>'id' and rw.is_active
+      and rw.section_id=patch->>'section_id' and cs.is_active and r.is_active
+      and rw.km_start_m=(patch->>'km_start_m')::numeric
+      and rw.km_end_m=(patch->>'km_end_m')::numeric
+      and rw.km_start_m>=cs.km_start_m and rw.km_end_m<=cs.km_end_m
+      and (selected_depot_id is null or cs.depot_id=selected_depot_id)
+    for update of rw for share of cs,r;
+    if not found or prior.updated_at is distinct from (expected->>'updated_at')::timestamptz then
+      raise exception using errcode='40001',message='รายการเขตทางไม่ตรงกับผลตรวจเดิม กรุณาตรวจไฟล์อีกครั้ง';
+    end if;
+    if (expected ? 'row_edit_version_v1' or exists (
+      select 1 from public.doh_highway_row_map_placements_v2 m where m.workspace_id=uid and m.row_id=prior.id
+    )) and public.pn2_row_ordinary_edit_version_v1(prior) is distinct from (expected->>'row_edit_version_v1') then
+      raise exception using errcode='40001',message='ข้อมูลแผนที่เขตทางไม่ตรงกับผลตรวจเดิม กรุณาตรวจไฟล์อีกครั้ง';
+    end if;
+
+    left_m := coalesce(nullif(patch->>'row_width_left_m','')::numeric,prior.row_width_left_m);
+    right_m := coalesce(nullif(patch->>'row_width_right_m','')::numeric,prior.row_width_right_m);
+    if left_m is not distinct from prior.row_width_left_m and right_m is not distinct from prior.row_width_right_m then
+      skipped := skipped+1;
+      continue;
+    end if;
+    update public.doh_highway_row_segments rw
+      set row_width_left_m=left_m,row_width_right_m=right_m,
+          updated_at=greatest(clock_timestamp(),prior.updated_at+interval '1 microsecond')
+      where rw.workspace_id=uid and rw.id=prior.id returning * into strict saved;
+    insert into public.doh_highway_audit_log(workspace_id,entity_kind,entity_id,action,before_doc,after_doc)
+      values(uid,'section',prior.section_id,'import_row_update',
+        jsonb_build_object('id',prior.id,'row_width_left_m',prior.row_width_left_m,'row_width_right_m',prior.row_width_right_m),
+        jsonb_build_object('id',saved.id,'row_width_left_m',saved.row_width_left_m,'row_width_right_m',saved.row_width_right_m));
+    updated := updated+1;
+  end loop;
+  return jsonb_build_object('updated',updated,'skipped',skipped);
+end;
+$body$;
+revoke all on function public.pn2_highway_confirm_row_csv_updates_v1(jsonb,uuid) from public,anon,authenticated;
+grant execute on function public.pn2_highway_confirm_row_csv_updates_v1(jsonb,uuid) to anon,authenticated;
+create or replace function public.pn2_highway_row_csv_update_capability_v1()
+returns jsonb language sql stable set search_path=pg_catalog as $fn$
+ select jsonb_build_object('supportsRowCsvUpdatesV1',true)
+$fn$;
+revoke all on function public.pn2_highway_row_csv_update_capability_v1() from public,anon,authenticated,service_role;
+grant execute on function public.pn2_highway_row_csv_update_capability_v1() to anon,authenticated;
 notify pgrst,'reload schema';
 commit;

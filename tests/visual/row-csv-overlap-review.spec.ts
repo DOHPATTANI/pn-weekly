@@ -47,7 +47,7 @@ for(const stale of [false,true])test('ROW CSV '+(stale?'rejects a stale review w
  await expect(panel).toBeVisible();
  await menu.press('Escape');await expect(panel).toBeHidden();await expect(menu).toBeFocused();
  await menu.click();
- const open=()=>page.locator('[data-hw-go-import=row_csv]').click();
+ const open=async()=>{await page.locator('[data-hw-go-import=row_csv]').click();const legacy=page.locator('[data-hw-action=row-csv-template]');if(await legacy.isVisible())await legacy.click();};
  await open();
  const dialog=page.locator('[data-hw-import-dialog]');
  const chooseFile=async()=>dialog.locator('#hw-import-file').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from('route_code,section_code,km_start,km_end,row_width_left_m,row_width_right_m\n0042,0201,10+100,10+250,5,6\n')});
