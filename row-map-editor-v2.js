@@ -120,7 +120,7 @@ export function rowAreaDraft(axis,row,shared={}){
  const nominal=()=>roundedPath([defaults[0],...line.filter((_,i)=>cum[i]>from&&cum[i]<to),defaults[1]]);
  return {endpoints,defaults,project,unproject,pathFor,measure,nominal};
 }
-export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRecord,sectionOnly=false,onSaved,onClose,onVerifyReference}){
+export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRecord,sectionOnly=false,onSaved,onClose,onVerifyReference,tileUrl}){
  const row=getRows().find(item=>item.id===id),axis=row&&getAxis(row.section);
  if(!axis)throw Error('ไม่พบแนวทะเบียนของตอนควบคุม');
  let record={row,axis,draft:rowAreaDraft(axis,row),needsReview:false};
@@ -128,46 +128,67 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  const published=record.row;
  const stationStart=record.axis.anchors[0].km,stationEnd=record.axis.anchors.at(-1).km;
  const provisional=true;
- let latestReadback=null,savedSinceOpen=false,key=sectionOnly?null:id, recordedWidths=null, verifiedBasis=null, mode='road', draftLine=null, history=[], future=[], confirming=false, endpoints=structuredClone(record.draft.endpoints), preview=null, baseline=null, expected=null, busy=false, touched=false;
+ let latestReadback=null,savedSinceOpen=false,key=sectionOnly?null:id,recordedWidths=null,verifiedBasis=null;
+ let mode='road',activeTool='move',cutAnchor=null,mapState='loading',hasSavedGeometry=false,savedPath=null;
+ let draftLine=null,history=[],future=[],confirming=false,endpoints=structuredClone(record.draft.endpoints),preview=null,baseline=null,expected=null,busy=false,touched=false;
  const focused=document.activeElement, dialog=document.createElement('dialog');
  dialog.setAttribute('aria-labelledby','row-area-title');
- dialog.style.cssText='width:min(45rem, calc(100% - 1.25rem));max-height:90vh;padding:1rem;box-sizing:border-box';
- dialog.innerHTML=`<h2 id="row-area-title">${sectionOnly?'เพิ่มช่วงเขตทาง':'จัดการแผนที่เขตทาง'}</h2>
- <p data-station></p><p data-axis-notice></p>
- <fieldset data-row-ledger-fields style="margin:.6rem 0"><legend>ข้อมูลที่จะบันทึกลงบัญชีเขตทาง</legend>
- <div style="display:grid;gap:.45rem;grid-template-columns:repeat(2,minmax(0,1fr))">
- <label>กม.ต้น <input data-row-form="start" inputmode="decimal" required></label>
- <label>กม.ปลาย <input data-row-form="end" inputmode="decimal" required></label>
- <label>ความกว้างซ้าย (ม.) <input data-row-form="left" type="number" min="0" max="10000" step=".01"></label>
- <label>ความกว้างขวา (ม.) <input data-row-form="right" type="number" min="0" max="10000" step=".01"></label>
+ dialog.style.cssText='width:min(58rem, calc(100% - 1.5rem));max-height:94vh;padding:.85rem 1rem;box-sizing:border-box';
+ dialog.innerHTML=`<h2 id="row-area-title" style="margin:0 0 .25rem">${sectionOnly?'เพิ่มช่วงเขตทาง':'จัดการแผนที่เขตทาง'}</h2>
+ <p data-station style="margin:.15rem 0;font-weight:600"></p><p data-axis-notice class="sub" style="margin:.15rem 0 .4rem;font-size:var(--text-xs)"></p>
+ <fieldset data-row-ledger-fields style="margin:.35rem 0;padding:.45rem .65rem"><legend>ข้อมูลที่จะบันทึกลงบัญชีเขตทาง</legend>
+ <div style="display:grid;gap:.45rem;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end">
+ <label>กม.ต้น <input data-row-form="start" inputmode="decimal" style="width:100%;box-sizing:border-box" required></label>
+ <label>กม.ปลาย <input data-row-form="end" inputmode="decimal" style="width:100%;box-sizing:border-box" required></label>
+ <label>ความกว้างซ้าย (ม.) <input data-row-form="left" type="number" min="0" max="10000" step=".01" style="width:100%;box-sizing:border-box"></label>
+ <label>ความกว้างขวา (ม.) <input data-row-form="right" type="number" min="0" max="10000" step=".01" style="width:100%;box-sizing:border-box"></label>
+ <button type="button" class="btn" data-row-apply-stations style="white-space:nowrap">โหลดแนวตามช่วง กม.</button>
  </div>
- <button type="button" class="btn" data-row-apply-stations>โหลดแนวตามช่วง กม.</button>
  </fieldset>
- <div data-row-basemap aria-label="แผนที่ถนนและแนวอ้างอิงเดิม" style="position:relative;width:100%;height:clamp(240px,42vh,390px)" hidden></div>
- <p data-row-map-status role="status" aria-live="polite"></p>
- <div data-row-map-tools style="display:flex;gap:.4rem;flex-wrap:wrap;margin:.4rem 0" hidden>
- <button type="button" class="btn" data-row-fit="draft">ซูมช่วง A–B</button><button type="button" class="btn" data-row-fit="full">ดูแนวเดิมทั้งตอน</button></div>
+ <section data-row-map-toolbar aria-label="แถบเครื่องมือจัดการแนวบนแผนที่" style="display:grid;gap:var(--space-2);margin:var(--space-2) 0;padding:var(--space-2) var(--space-3);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-elevated)">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)">
+   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)">
+    <button type="button" class="btn primary" data-row-start aria-pressed="false">สร้างแนวใหม่</button>
+    <div role="radiogroup" aria-label="โหมดจัดการแนว" style="display:inline-flex;flex-wrap:wrap;gap:var(--space-3);align-items:center">
+     <label style="display:inline-flex;align-items:center;gap:var(--space-1)"><input type="radio" name="row-mode" value="road" checked> ตามแนวทะเบียน</label>
+     <label style="display:inline-flex;align-items:center;gap:var(--space-1)"><input type="radio" name="row-mode" value="free"> วาด/แก้ไขอิสระ</label>
+    </div>
+   </div>
+   <div data-row-map-tools style="display:flex;flex-wrap:wrap;gap:var(--space-2)">
+    <button type="button" class="btn" data-row-fit="draft">ซูมช่วง A–B</button>
+    <button type="button" class="btn" data-row-fit="full">ดูแนวเดิมทั้งตอน</button>
+   </div>
+  </div>
+  <div role="group" aria-label="เครื่องมือปรับแนวเส้น" style="display:flex;flex-wrap:wrap;gap:var(--space-2)">
+   <button type="button" class="btn" data-row-tool="move" aria-pressed="false">ย้ายจุด</button>
+   <button type="button" class="btn" data-row-tool="add" aria-pressed="false">เพิ่มจุด</button>
+   <button type="button" class="btn" data-row-tool="remove" aria-pressed="false">ลบจุด</button>
+   <button type="button" class="btn" data-row-tool="cut" aria-pressed="false">ตัดเส้น</button>
+   <button type="button" class="btn" data-row-edit="undo">ย้อนกลับ</button>
+   <button type="button" class="btn" data-row-edit="redo">ทำซ้ำ</button>
+  </div>
+  <p class="sub" data-row-toolbar-reason style="margin:0;min-height:2.8em"></p>
+ </section>
+ <div data-row-basemap aria-label="แผนที่ถนนและแนวอ้างอิงเดิม" style="position:relative;width:100%;height:clamp(220px,33vh,310px);border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden" hidden></div>
+ <p data-row-map-status role="status" aria-live="polite" style="margin:.3rem 0;font-size:var(--text-xs)"></p>
  <svg role="group" aria-label="จุดร่างแนวกึ่งกลาง" viewBox="0 0 320 110" style="width:100%;touch-action:none;background:#edf4f7">
  <polyline fill="none" stroke="#365776" stroke-width="3"/><circle data-point="0" cx="0" cy="0" r="11" fill="#105d66"/><circle data-point="1" cx="0" cy="0" r="11" fill="#703988"/>
  </svg>
- <div style="display:grid;gap:.45rem;grid-template-columns:repeat(2,minmax(0,1fr))">
+ <div style="display:grid;gap:.45rem;grid-template-columns:repeat(2,minmax(0,1fr));margin:.4rem 0">
  <label>จุด A <input style="width:100%;box-sizing:border-box" data-coordinate="0" aria-label="พิกัดจุด A" placeholder="ละติจูด, ลองจิจูด"></label>
  <label>จุด B <input style="width:100%;box-sizing:border-box" data-coordinate="1" aria-label="พิกัดจุด B" placeholder="ละติจูด, ลองจิจูด"></label>
  </div>
- <fieldset style="margin:.6rem 0"><legend>เครื่องมือปรับแนวเขตทาง (ไม่แก้แนวทะเบียน)</legend>
- <label><input type="radio" name="row-mode" value="road" checked> ตามแนวทะเบียน</label>
- <label><input type="radio" name="row-mode" value="free"> วาด/แก้ไขอิสระ</label>
- <p>โหมดตามแนวทะเบียนใช้เส้นของตอนนี้ ไม่ใช่ระบบนำทาง</p>
- <div data-row-free hidden>
- <label>ลำดับจุดภายใน <input type="number" min="2" step="1" value="2" data-row-vertex></label>
- <label>พิกัดจุดดัด <input data-row-bend placeholder="ละติจูด, ลองจิจูด หรือใช้จุดกึ่งกลางแผนที่"></label>
+ <fieldset data-row-free hidden style="margin:.6rem 0;border:1px solid var(--border);border-radius:var(--radius-sm);padding:var(--space-2) var(--space-3);background:var(--bg-elevated)"><legend>ปรับพิกัดและลำดับจุดด้วยตัวเลข (ไม่แก้เลข กม. ทางการ)</legend>
+ <div style="display:grid;gap:.45rem;grid-template-columns:repeat(3,minmax(0,1fr))">
+ <label>ลำดับจุดภายใน <input type="number" min="2" step="1" value="2" data-row-vertex style="width:100%;box-sizing:border-box"></label>
+ <label>พิกัดจุดดัด <input data-row-bend placeholder="ละติจูด, ลองจิจูด หรือใช้จุดกึ่งกลางแผนที่" style="width:100%;box-sizing:border-box"></label>
+ <label>ลำดับสุดท้ายที่จะตัด <input type="number" min="2" step="1" data-row-cut-end placeholder="เว้นว่าง = ตัดเฉพาะจุดที่เลือก" style="width:100%;box-sizing:border-box"></label>
+ </div>
+ <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.45rem">
  <button type="button" class="btn" data-row-edit="insert">เพิ่มก่อนจุดที่เลือก</button>
- <button type="button" class="btn" data-row-edit="move">ย้ายจุด</button>
- <button type="button" class="btn" data-row-edit="remove">ลบจุด</button>
- <label>ลำดับสุดท้ายที่จะตัด <input type="number" min="2" step="1" data-row-cut-end placeholder="ถ้าเว้นว่าง ให้ตัดเฉพาะจุดที่เลือก"></label>
+ <button type="button" class="btn" data-row-edit="move">ย้ายจุดตามพิกัด</button>
+ <button type="button" class="btn" data-row-edit="remove">ลบจุดตามลำดับ</button>
  <button type="button" class="btn" data-row-edit="cut">ตัดช่วงจุดดัด</button>
- <button type="button" class="btn" data-row-edit="undo">ย้อนการแก้แนว</button>
- <button type="button" class="btn" data-row-edit="redo">ทำการแก้แนวซ้ำ</button>
  </div>
  </fieldset>
  ${sectionOnly?'<p>หากยังไม่มีข้อมูลความกว้างเขตทาง กรุณากรอกจากข้อมูลจริงก่อนบันทึก</p>':''}
@@ -181,15 +202,78 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  <section><h3>ซ้ายทาง</h3><p data-side="left"></p></section><section><h3>ขวาทาง</h3><p data-side="right"></p></section></div>
  <div data-row-area-footer role="group" aria-label="คำสั่งบัญชีเขตทาง" style="display:flex;justify-content:flex-end;gap:.4rem;flex-wrap:wrap"><button class="btn" data-cancel>ยกเลิก</button><button class="btn" data-preview>ดูตัวอย่าง</button><button class="btn primary" data-save disabled>ยังไม่เปิดบันทึกบัญชี</button><button class="btn primary" data-confirm-save hidden>ยืนยันบันทึกบัญชีเขตทาง</button></div>`;
  const q=s=>dialog.querySelector(s),svg=q('svg'),alert=q('[role=alert]'),status=q('p[role=status]:not([data-row-map-status])'),save=q('[data-save]');
+ const startBtn=q('[data-row-start]'),toolbarReason=q('[data-row-toolbar-reason]'),mapTools=q('[data-row-map-tools]');
+ const toolButtons=[...dialog.querySelectorAll('[data-row-tool]')],fitButtons=[...mapTools.querySelectorAll('[data-row-fit]')];
+ const undoBtn=q('[data-row-edit="undo"]'),redoBtn=q('[data-row-edit="redo"]');
  q('[data-axis-notice]').textContent=provisional
-  ? 'แนววางตำแหน่งเป็นค่าประมาณ · ใช้แนวเส้นเดียวจากทะเบียน PN Weekly รุ่น '+record.axis.revision+' จุด A/B วางตามสัดส่วนระหว่างต้น–ปลาย ไม่ใช่ตำแหน่งหลัก กม. ที่รังวัด · ไม่ใช้เป็นแนวเขตตามกฎหมาย · เมื่อยืนยันจะบันทึกเส้นและข้อมูลช่วงในบัญชีเขตทาง ไม่แก้แนวทะเบียน'
+  ? 'แนววางตำแหน่งเป็นค่าประมาณ · ใช้แนวเส้นเดียวจากทะเบียน PN Weekly รุ่น '+record.axis.revision+' · แก้แนวบนแผนที่ OpenStreetMap · โหมดตามแนวทะเบียนใช้แนวทะเบียนเดิมของตอนนี้ (ไม่ได้ใช้ OSRM นำทาง) · ยืนยันบันทึกแล้วเปิดดูบน Longdo หน้าทะเบียน · ไม่แก้เลข กม. ทางการโดยอัตโนมัติจากการลากหมุด A/B · ไม่ใช้เป็นแนวเขตตามกฎหมาย'
   : 'ประมาณการพื้นที่จากแนวอ้างอิงและความกว้างในบัญชี ไม่ใช่ผลรังวัด';
  const formField=k=>q('[data-row-form="'+k+'"]');
+ function updateStationText(){
+  q('[data-station]').textContent='ทล. '+record.axis.routeCode+' ตอน '+record.axis.sectionCode+' · กม. ทางการของตอน '+station(stationStart)+' – '+station(stationEnd)+' · ช่วงเขตทาง '+station(record.row.start)+' – '+station(record.row.end)+' (ลากหมุด A/B ไม่แก้เลข กม. ทางการ และไม่แก้แนวทะเบียน)';
+ }
  function fillLedger(row){
   for(const k of ['start','end','left','right'])formField(k).value=(k==='start'||k==='end'?station(row[k]):row[k])??'';
-  q('[data-station]').textContent='ทล. '+record.axis.routeCode+' ตอน '+record.axis.sectionCode+' · กม. '+station(stationStart)+' – '+station(stationEnd)+' · แนวทะเบียนไม่ถูกแก้';
+  updateStationText();
  }
  fillLedger(record.row);
+ const toolHints={
+  move:'โหมดย้ายจุด: ลากหมุด A/B หรือจุดดัดบนแผนที่ และคลิก + เพื่อแทรกจุด',
+  add:'โหมดเพิ่มจุด: คลิกบนแผนที่เพื่อเพิ่มจุดดัดเข้าช่วงที่ใกล้ที่สุด หรือคลิก + บนเส้น',
+  remove:'โหมดลบจุด: คลิกจุดดัดภายในเส้น (หรือคลิกขวา) เพื่อลบจุด',
+  cut:'โหมดตัดเส้น: คลิกจุดดัดเริ่มต้นและจุดสิ้นสุดบนแผนที่เพื่อตัดช่วงออก'
+ };
+ const toolNames={move:'ย้ายจุด',add:'เพิ่มจุด',remove:'ลบจุด',cut:'ตัดเส้น'};
+ function syncMapStatus(){
+  const statusEl=q('[data-row-map-status]');
+  if(mapState==='ready'){
+   statusEl.textContent=mode==='free'
+    ?'แผนที่ OpenStreetMap พร้อมใช้งาน · โหมดวาด/แก้ไขอิสระ ('+(toolNames[activeTool]||'ย้ายจุด')+') · ลากหมุด A/B ไม่แก้เลข กม. ทางการ · ยืนยันบันทึกแล้วเปิดดูบน Longdo หน้าทะเบียน'
+    :'แผนที่ OpenStreetMap พร้อมใช้งาน · โหมดตามแนวทะเบียนใช้แนวทะเบียนเดิมของตอนนี้ (ไม่ได้ใช้ OSRM นำทาง) · กด "'+(hasSavedGeometry?'แก้ไขแนวเดิม':'สร้างแนวใหม่')+'" เหนือแผนที่ เพื่อเริ่มปรับแนว · ยืนยันบันทึกแล้วเปิดดูบน Longdo หน้าทะเบียน';
+  }else if(mapState==='loading'){
+   statusEl.textContent='กำลังเปิดแผนที่ OpenStreetMap…';
+  }else if(mapState==='osm-unavailable'){
+   statusEl.textContent='โหลดแผนที่ OpenStreetMap ไม่ครบ · ยังบันทึกแนวที่แก้ไม่ได้';
+  }else{
+   statusEl.textContent='เปิดตัวแสดงแผนที่ไม่ได้ ใช้แผนผังประมาณการและช่องพิกัดด้านล่างได้';
+  }
+ }
+ function syncToolbar(){
+  const startLabel=hasSavedGeometry?'แก้ไขแนวเดิม':'สร้างแนวใหม่';
+  startBtn.textContent=startLabel;
+  startBtn.disabled=busy;
+  startBtn.setAttribute('aria-pressed',String(mode==='free'));
+  startBtn.classList.toggle('primary',mode!=='free');
+  startBtn.title=mode==='free'
+   ?'กำลังอยู่ในโหมด'+startLabel+' (วาด/แก้ไขอิสระบน OpenStreetMap)'
+   :'กดเพื่อ'+startLabel+' และเปิดใช้งานเครื่องมือปรับแนวบนแผนที่';
+  const startReason='กด "สร้างแนวใหม่" หรือ "แก้ไขแนวเดิม" เหนือแผนที่ เพื่อเริ่มปรับแนว';
+  for(const btn of toolButtons){
+   const t=btn.dataset.rowTool,enabled=!busy&&mode==='free';
+   btn.disabled=!enabled;
+   btn.setAttribute('aria-pressed',String(enabled&&activeTool===t));
+   btn.classList.toggle('primary',enabled&&activeTool===t);
+   btn.title=busy?'กำลังดำเนินการ…':mode!=='free'?startReason:toolHints[t];
+  }
+  undoBtn.disabled=busy||mode!=='free'||history.length===0;
+  undoBtn.title=busy?'กำลังดำเนินการ…':mode!=='free'?startReason:history.length?'ย้อนกลับการแก้แนวล่าสุด ('+history.length+' ขั้น)':'ยังไม่มีประวัติการแก้แนวให้ย้อนกลับ';
+  redoBtn.disabled=busy||mode!=='free'||future.length===0;
+  redoBtn.title=busy?'กำลังดำเนินการ…':mode!=='free'?startReason:future.length?'ทำซ้ำการแก้แนวที่ย้อนไว้ ('+future.length+' ขั้น)':'ยังไม่มีรายการที่ย้อนกลับไว้ให้ทำซ้ำ';
+  for(const btn of fitButtons){
+   btn.disabled=busy||mapState!=='ready';
+   btn.title=busy?'กำลังดำเนินการ…':mapState==='ready'?(btn.dataset.rowFit==='draft'?'ซูมแผนที่ไปยังช่วง A–B':'ซูมแผนที่ให้เห็นแนวทะเบียนเดิมทั้งตอน'):'รอแผนที่ OpenStreetMap พร้อมใช้งาน';
+  }
+  if(mode!=='free'){
+   toolbarReason.textContent='ปุ่ม ย้ายจุด / เพิ่มจุด / ลบจุด / ตัดเส้น / ย้อนกลับ / ทำซ้ำ ปิดอยู่: กด "'+startLabel+'" เหนือแผนที่ เพื่อเริ่มปรับแนว (โหมดตามแนวทะเบียนใช้แนวทะเบียนเดิม ไม่ได้ใช้ OSRM นำทาง)';
+  }else if(activeTool==='cut'&&cutAnchor!=null){
+   toolbarReason.textContent='โหมดตัดเส้น: เลือกจุดเริ่มตัดที่จุด '+(cutAnchor+1)+' แล้ว — คลิกจุดสิ้นสุดบนแผนที่ (หรือคลิกจุดเดิมเพื่อตัดเฉพาะจุดนี้)';
+  }else{
+   const histMsg=history.length===0&&future.length===0?' · ย้อนกลับ/ทำซ้ำปิดอยู่: ยังไม่มีประวัติการแก้แนว'
+    :history.length===0?' · ย้อนกลับปิดอยู่: ยังไม่มีประวัติการแก้แนว'
+    :future.length===0?' · ทำซ้ำปิดอยู่: ยังไม่มีรายการที่ย้อนกลับไว้':'';
+   toolbarReason.textContent=(toolHints[activeTool]||toolHints.move)+histMsg;
+  }
+ }
  const readKm=value=>{
   const match=value.trim().match(/^(\d+)\+(\d{1,3})$/);
   return match?Number(match[1])*1000+Number(match[2]):/^\d+$/.test(value.trim())?Number(value):NaN;
@@ -205,7 +289,8 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  function installLedger(next,{resetGeometry=false}={}){
   const changed=next.start!==record.row.start||next.end!==record.row.end;
   record={...record,row:next,draft:rowAreaDraft(record.axis,next)};
-  if(changed||resetGeometry){draftLine=null;history=[];future=[];endpoints=structuredClone(record.draft.defaults);inputs();paint();basemap?.sync();}
+  if(changed||resetGeometry){cutAnchor=null;draftLine=null;history=[];future=[];endpoints=structuredClone(record.draft.defaults);inputs();paint();syncToolbar();basemap?.sync();}
+  updateStationText();
   return changed;
  }
  function changeSideFields(){
@@ -221,7 +306,7 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
   endpoints.forEach((p,i)=>{const [x,y]=screen(record.draft.project(p));const el=q('[data-point="'+i+'"]');el.setAttribute('cx',x);el.setAttribute('cy',y);});
  }
  function inputs(){
-  endpoints.forEach((p,i)=>q('[data-coordinate="'+i+'"]').value=[p[1],p[0]].map(n=>Number(n.toFixed(8))).join(', '));
+  endpoints.forEach((p,i)=>{const el=q('[data-coordinate="'+i+'"]');el.value=[p[1],p[0]].map(n=>Number(n.toFixed(8))).join(', ');delete el.dataset.changed;});
  }
  const confirm=q('[data-confirm-save]'),verifyRef=q('[data-row-verify-reference]');
  verifyRef.onclick=()=>{if(!busy&&onVerifyReference){dialog.close();setTimeout(onVerifyReference,0);}};
@@ -278,20 +363,55 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  function updateLine(next){
   if(next.length<2||next.length>20000||!next.every(valid)||next.some((p,i)=>i&&same(p,next[i-1])))throw Error('แนวร่างต้องมีอย่างน้อยสองจุดที่ไม่ซ้ำกัน');
   history.push({line:structuredClone(draftLine),points:structuredClone(endpoints)});if(history.length>30)history.shift();future=[];
-  draftLine=next;endpoints=[next[0],next.at(-1)];inputs();clear();paint();basemap?.sync();
+  draftLine=next;endpoints=[next[0],next.at(-1)];inputs();clear();paint();syncToolbar();syncMapStatus();basemap?.sync();
+ }
+ function nearestSegmentInsertIndex(pts,point){
+  const qPt=record.draft.project(point);
+  let bestIdx=1,bestDist=Infinity;
+  for(let i=0;i<pts.length-1;i++){
+   const a=record.draft.project(pts[i]),b=record.draft.project(pts[i+1]);
+   const dx=b[0]-a[0],dy=b[1]-a[1],len2=dx*dx+dy*dy;
+   const t=len2>0?Math.max(0,Math.min(1,((qPt[0]-a[0])*dx+(qPt[1]-a[1])*dy)/len2)):0;
+   const d=Math.hypot(qPt[0]-(a[0]+t*dx),qPt[1]-(a[1]+t*dy));
+   if(d<bestDist){bestDist=d;bestIdx=i+1;}
+  }
+  return bestIdx;
+ }
+ function enterFreeMode(){
+  if(mode==='free'){
+   if(!activeTool)activeTool='move';
+   syncToolbar();syncMapStatus();basemap?.sync();return;
+  }
+  mode='free';q('[name=row-mode][value=free]').checked=true;q('[data-row-free]').hidden=false;
+  activeTool='move';cutAnchor=null;
+  if(!draftLine&&savedPath){
+   draftLine=structuredClone(savedPath);endpoints=[draftLine[0],draftLine.at(-1)];
+   inputs();paint();
+  }
+  clear();syncToolbar();syncMapStatus();basemap?.sync();
  }
  function showMode(next){
-  mode=next;q('[data-row-free]').hidden=mode!=='free';draftLine=null;history=[];future=[];clear();basemap?.sync();
+  if(next==='free'){enterFreeMode();return;}
+  mode='road';q('[name=row-mode][value=road]').checked=true;q('[data-row-free]').hidden=true;
+  cutAnchor=null;draftLine=null;history=[];future=[];
+  clear();syncToolbar();syncMapStatus();basemap?.sync();
  }
- for(const setting of dialog.querySelectorAll('[name=row-mode]'))setting.onchange=()=>showMode(setting.value);
+ startBtn.onclick=()=>{if(!busy)enterFreeMode();};
+ for(const setting of dialog.querySelectorAll('[name=row-mode]'))setting.onchange=()=>{if(!busy)showMode(setting.value);};
+ for(const btn of toolButtons)btn.onclick=()=>{
+  if(busy||mode!=='free')return;
+  activeTool=btn.dataset.rowTool;cutAnchor=null;alert.textContent='';
+  syncToolbar();syncMapStatus();basemap?.sync();
+ };
  for(const b of dialog.querySelectorAll('[data-row-edit]'))b.onclick=()=>{
-  alert.textContent='';
+  if(busy||mode!=='free')return;
+  alert.textContent='';cutAnchor=null;
   try{
    if(b.dataset.rowEdit==='undo'||b.dataset.rowEdit==='redo'){
     const undo=b.dataset.rowEdit==='undo',from=undo?history:future,to=undo?future:history;
     const prev=from.pop();if(!prev)return;
     to.push({line:structuredClone(draftLine),points:structuredClone(endpoints)});
-    draftLine=prev.line;endpoints=prev.points;inputs();clear();paint();basemap?.sync();return;
+    draftLine=prev.line;endpoints=prev.points;inputs();clear();paint();syncToolbar();syncMapStatus();basemap?.sync();return;
    }
    const pts=activeLine().map(p=>p.slice()),i=selectedVertex(),op=b.dataset.rowEdit;
    if(!Number.isInteger(i)||i<1||i>=pts.length-(op==='insert'?0:1))throw Error('เลือกลำดับภายในแนวร่าง ห้ามลบจุดต้นหรือจุดปลาย');
@@ -309,7 +429,7 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
    updateLine(pts);
   }catch(e){alert.textContent=e.message;}
  };
- q('[data-row-vertex]').oninput=()=>basemap?.sync();
+ q('[data-row-vertex]').oninput=()=>{cutAnchor=null;syncToolbar();basemap?.sync();};
  for(const input of dialog.querySelectorAll('[data-row-form]'))input.oninput=()=>{
   changeSideFields();clear();
   try{showWidth(ledgerValues());}catch{widthStatus.textContent='กรอกช่วง กม. และเลือกฝั่งก่อนตรวจหลักฐานความกว้าง';}
@@ -380,8 +500,8 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  svg.onpointercancel=()=>{if(index!=null){endpoints[index]=oldPoint;inputs();paint();clear();}index=null;oldPoint=null;};
  for(const el of dialog.querySelectorAll('[data-coordinate]'))el.oninput=()=>{el.dataset.changed='1';clear();};
  const cancel=q('[data-cancel]'),previewButton=q('[data-preview]');
- const controls=[cancel,previewButton,confirm,widthRefresh,widthHelp,...dialog.querySelectorAll('[data-coordinate], [name=row-mode], [data-row-form], [data-row-apply-stations], [data-row-free] input, [data-row-edit]')];
- const setBusy=value=>{busy=value;dialog.toggleAttribute('aria-busy',value);controls.forEach(el=>el.disabled=value);changeSideFields();save.disabled=value||!canSave();};
+ const controls=[cancel,previewButton,confirm,widthRefresh,widthHelp,startBtn,...dialog.querySelectorAll('[data-coordinate], [name=row-mode], [data-row-form], [data-row-apply-stations], [data-row-tool], [data-row-fit], [data-row-free] input, [data-row-edit]')];
+ const setBusy=value=>{busy=value;dialog.toggleAttribute('aria-busy',value);controls.forEach(el=>el.disabled=value);changeSideFields();save.disabled=value||!canSave();syncToolbar();};
  const basisMatches=proof=>{
   const b=proof?.expected?.basis;
   const registry=record.axis.registryDirection==='reversed'?record.axis.line.slice().reverse():record.axis.line;
@@ -398,8 +518,9 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
  }
  function applyProof(proof){
   expected=proof.maySave===true?proof.expected:null;verifiedBasis=proof.manualWidthBasis;save.textContent=expected?'บันทึกบัญชีเขตทาง':'ยังไม่เปิดบันทึกตอนนี้';save.disabled=!canSave();
-  if(!proof.row){showWidth(record.row);return;}
+  if(!proof.row){hasSavedGeometry=false;savedPath=null;showWidth(record.row);syncToolbar();syncMapStatus();return;}
   const prior=fromResponse(proof.row),path=storedGeometry(proof.row);recordedWidths=prior;
+  hasSavedGeometry=Boolean(path);savedPath=path?structuredClone(path):null;
   const calibrated=rowAreaDraft(record.axis,prior);
   const priorEnds=path?[path[0],path.at(-1)]:calibrated.defaults;
   baseline={results:Object.fromEntries(['left','right'].map(side=>{
@@ -409,7 +530,11 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
   if(!touched){
    installLedger(prior,{resetGeometry:true});fillLedger(prior);changeSideFields();
    if(path){
-    mode='free';q('[name=row-mode][value=free]').checked=true;q('[data-row-free]').hidden=false;
+    const manualSaved=!same(roundedPath(path),calibrated.nominal());
+    mode=manualSaved?'free':'road';
+    q('[name=row-mode][value='+mode+']').checked=true;
+    q('[data-row-free]').hidden=mode!=='free';
+    if(mode==='free')activeTool='move';
     draftLine=structuredClone(path);endpoints=[draftLine[0],draftLine.at(-1)];
     inputs();paint();basemap?.sync();
    }
@@ -417,7 +542,7 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
     proof.row.placement?.status==='stale'?'แนวทะเบียนหรือหลักฐานความกว้างเปลี่ยน ไม่แสดงแนวที่บันทึกไว้เดิม กรุณาตรวจใหม่':
     proof.row.geometry?'คงข้อมูลรูปทรงเดิมไว้ แสดงแนวทะเบียนสำหรับจัดการตำแหน่งแยกต่างหาก':'ยังไม่มีแนวที่บันทึก ใช้แนวทะเบียนเป็นจุดเริ่มต้น';
   }
-  showWidth(record.row);compare();
+  showWidth(record.row);compare();syncToolbar();syncMapStatus();
  }
  async function restore(){
   if(!readRecord||!saveRecord)return;
@@ -449,8 +574,9 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
       (row.placement.widthBasisId??null)!==widthBasisId||row.placement.widthBasisId!==receipt.row?.placement?.widthBasisId||
       row.kmStartM!==proposed.km_start_m||row.kmEndM!==proposed.km_end_m||
       row.leftWidthM!==proposed.row_width_left_m||row.rightWidthM!==proposed.row_width_right_m)throw Error('ยังตรวจยืนยันรายการไม่ได้');
-   latestReadback=reopened;savedSinceOpen=true;key=newId;preview=null;baseline={results:Object.fromEntries(['left','right'].map(side=>[side,record.draft.measure(endpoints,side)]))};
-   applyProof(reopened);compare();status.textContent='บันทึกบัญชีเขตทางแล้วและเปิดอ่านกลับได้ แนวทะเบียนเดิมไม่ถูกแก้';
+   latestReadback=reopened;savedSinceOpen=true;key=newId;preview=null;cancel.textContent='ปิด';
+   baseline={results:Object.fromEntries(['left','right'].map(side=>[side,record.draft.measure(endpoints,side)]))};
+   applyProof(reopened);compare();status.textContent='บันทึกบัญชีเขตทางแล้วและเปิดอ่านกลับได้ แนวทะเบียนเดิมไม่ถูกแก้ · ดูบน Longdo หน้าทะเบียนได้';
    void onSaved?.()?.catch?.(()=>{});
   }catch(error){
    const message=String(error?.message||'');
@@ -470,15 +596,52 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
   }finally{if(dialog.open)setBusy(false);}
  }
  dialog.addEventListener('close',()=>{basemap?.destroy();dialog.remove();(opener??focused)?.focus();onClose?.(latestReadback,savedSinceOpen);},{once:true});
- inputs();paint();clear();changeSideFields();showWidth(record.row);touched=false;document.body.append(dialog);dialog.showModal();
- const mapContainer=q('[data-row-basemap]'), mapTools=q('[data-row-map-tools]');
- basemap=mountRowLeafletEditor(mapContainer,{line:record.axis.line,
+ inputs();paint();clear();changeSideFields();showWidth(record.row);syncToolbar();syncMapStatus();touched=false;document.body.append(dialog);dialog.showModal();
+ const mapContainer=q('[data-row-basemap]');
+ basemap=mountRowLeafletEditor(mapContainer,{line:record.axis.line,tileUrl,
   getEndpoints:()=>endpoints,getFocusPath:()=>[...activeLine(),...endpoints],
   getDraftPath:()=>draftLine||preview?activeLine():null,getEditPath:()=>mode==='free'?activeLine():null,
+  getActiveTool:()=>activeTool,
+  getSelectedIndex:()=>mode==='free'?(cutAnchor??selectedVertex()):null,
+  onMapClick:point=>{
+   if(busy||mode!=='free'||activeTool!=='add')return;
+   alert.textContent='';
+   try{
+    const pts=activeLine().map(p=>p.slice()),insertIdx=nearestSegmentInsertIndex(pts,point);
+    const changed=editRowLeafletPath(pts,{type:'insert',index:insertIdx,point});
+    if(changed){q('[data-row-vertex]').value=insertIdx+1;updateLine(changed);}
+   }catch(e){alert.textContent=e.message;}
+  },
   onVertex:event=>{
    if(busy||mode!=='free')return;
-   if(event.type==='select'){q('[data-row-vertex]').value=event.index+1;return;}
-   try{const changed=editRowLeafletPath(activeLine(),event);if(changed)updateLine(changed);}catch(e){alert.textContent=e.message;}
+   alert.textContent='';
+   if(event.type==='select'){q('[data-row-vertex]').value=event.index+1;syncToolbar();basemap?.sync();return;}
+   if(event.type==='cut-pick'){
+    const pts=activeLine();
+    if(event.index<1||event.index>=pts.length-1){alert.textContent='ช่วงที่ตัดต้องอยู่ภายในแนว และไม่รวมจุด A หรือ B';return;}
+    if(cutAnchor==null){
+     cutAnchor=event.index;q('[data-row-vertex]').value=cutAnchor+1;q('[data-row-cut-end]').value='';
+     syncToolbar();basemap?.sync();return;
+    }
+    const start=Math.min(cutAnchor,event.index),end=Math.max(cutAnchor,event.index);
+    cutAnchor=null;q('[data-row-vertex]').value=start+1;q('[data-row-cut-end]').value=end+1;
+    try{const changed=editRowLeafletPath(pts,{type:'cut',index:start,end});if(changed)updateLine(changed);}catch(e){alert.textContent=e.message;}
+    return;
+   }
+   try{
+    const pts=activeLine();
+    if(event.type==='remove'&&(event.index<1||event.index>=pts.length-1))throw Error('เลือกลำดับภายในแนวร่าง ห้ามลบจุดต้นหรือจุดปลาย');
+    const changed=editRowLeafletPath(pts,event);
+    if(changed){
+     if(event.index>=1&&event.index<changed.length-1)q('[data-row-vertex]').value=event.index+1;
+     updateLine(changed);
+    }
+   }catch(e){alert.textContent=e.message;}
+  },
+  onEndpointMotion:(i,next)=>{
+   if(busy||!valid(next))return;
+   const field=q('[data-coordinate="'+i+'"]');
+   if(field){field.value=[next[1],next[0]].map(n=>+n.toFixed(8)).join(', ');delete field.dataset.changed;}
   },
   onEndpoint:(i,next)=>{
    if(busy||!valid(next))return;
@@ -489,16 +652,13 @@ export function openRowMapEditorV2({getRows,getAxis,id,opener,readRecord,saveRec
    delete field.dataset.changed;clear();
   },
   onState:state=>{
-   mapContainer.hidden=state==='fallback';mapTools.hidden=state!=='ready';
+   mapState=state;
+   mapContainer.hidden=state==='fallback';
    if(state!=='ready'&&preview?.payload?.path_witness){clear();alert.textContent=osmNotice;}
    svg.style.display=state==='ready'?'none':'';
-   q('[data-row-map-status]').textContent=state==='ready'
-    ?'แผนที่ OpenStreetMap สำหรับแก้ไข · เส้นสีฟ้าคือแนวทะเบียนเดิม'
-    :state==='loading'?'กำลังเปิดแผนที่ OpenStreetMap…'
-    :state==='osm-unavailable'?'โหลดแผนที่ OpenStreetMap ไม่ครบ · ยังบันทึกแนวที่แก้ไม่ได้'
-    :'เปิดตัวแสดงแผนที่ไม่ได้ ใช้แผนผังประมาณการและช่องพิกัดด้านล่างได้';
+   syncToolbar();syncMapStatus();
   }
  });
- for(const button of mapTools.querySelectorAll('button'))button.onclick=()=>basemap?.focus(button.dataset.rowFit==='full');
+ for(const button of fitButtons)button.onclick=()=>basemap?.focus(button.dataset.rowFit==='full');
  void restore();
 }
