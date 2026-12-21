@@ -468,7 +468,7 @@ test('archive uses the header scope and a compact working search without duplica
  await page.goto('/reports');
  const toolbar = page.locator('#app[data-screen="reports"] .archive-period.pn-filter-host');
  const panel = toolbar.locator('[data-pn-fold-panel]');
- const search = toolbar.getByRole('textbox', { name: 'ค้นหารายงาน' });
+ const search = toolbar.getByRole('searchbox', { name: 'ค้นหารายงาน' });
  await expect(panel).toHaveCSS('display', 'none');
  await expect(toolbar.getByRole('button', { name: 'ตัวกรอง', exact: true })).toHaveCount(0);
  await expect(page.locator('#year')).toBeVisible();
@@ -664,6 +664,8 @@ test('completed weekly row shows one touch-sized handover action', async ({page}
  await page.goto('/weekly');
  await page.locator('#report-select').selectOption(draft.id);
  const row=page.locator('.weekly-table.mobile-records tbody tr[data-id="'+p.id+'"]');
+ await expect(row.locator('[data-contract-dates]')).toBeHidden();
+ await page.locator('.weekly-table-panel [data-selection-mode]').click();
  const dates=row.getByRole('button',{name:'บันทึกส่งมอบ–ตรวจรับ',exact:true});
  await expect(dates).toHaveCount(1);
  await expect(dates.locator('span')).toBeVisible();
