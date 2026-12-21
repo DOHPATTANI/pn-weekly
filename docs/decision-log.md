@@ -1171,6 +1171,10 @@ Use the existing control-section assignment by ID for Control Sections, Pavement
 - Place Street View and expand above the map with a single shared toolbar. Remove the app's numeric zoom badge and redundant ROW/pavement headers without disabling underlying map navigation. Add high-contrast Longdo layer options.
 - Keep ROW orientation display metadata outside the ordered geometry tail of the shared pavement/ROW ledger contract. Rollback is a web-only patch reversal; no data, RPC or migration changes.
 
+## 2026-12-21 - Highway route table sorting and saved desktop widths
+
+Start with Route Registry only. Sort the complete filtered routes before pagination; route codes and section counts use numeric ordering, names use Thai collation, and management actions are not sortable. Separate resize handles from sortable headers. Store desktop widths per table in the browser on completed resize, with a per-table reset in the toolbar. Existing mobile cards, database, exports and managed data are unchanged. Roll back by reverting this feature and rebuilding bundles.
+
 ## 2026-12-21 - ROW-only CSV upload and single-line review
 
 Use a dedicated ROW CSV dialog with no survey-year control. Exact identifiers in the file resolve each section; a manual section is only a legacy fallback when both routing identifiers are absent. Keep full review-cell content readable in a keyboard-scrollable table and preserve existing stage/confirm protections. No database changes. Field-level comparison and depot-scoped correction are separate. Revert this feature and rebuild to roll back.

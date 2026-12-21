@@ -583,6 +583,49 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
  #modal table[data-contract-dossier-personnel] .management-column .row-actions { justify-content: flex-end !important; }
 }
 
+[data-pn-column-menu], [data-pn-column-resize] { display: none; }
+[data-pn-sort-column] .sort-direction::before { content: "↕"; }
+[data-pn-sort-column][aria-sort="ascending"] .sort-direction::before { content: "↑"; }
+[data-pn-sort-column][aria-sort="descending"] .sort-direction::before { content: "↓"; }
+
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+ #app [data-pn-column-menu] { display: block; flex: none; position: relative; }
+ #app [data-pn-column-menu] > [data-pn-column-reset] {
+  position: absolute;
+  z-index: var(--z-dropdown);
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-end: 0;
+  white-space: nowrap;
+ }
+ #app table.operational-table th[data-pn-sort-column] { position: relative; padding-inline-end: 16px; }
+ #app table.operational-table [data-pn-column-resize] {
+  display: block;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 12px;
+  cursor: col-resize;
+  touch-action: none;
+ }
+ #app table.operational-table [data-pn-column-resize]:is(:hover,:focus-visible) {
+  box-shadow: inset -3px 0 var(--focus-ring);
+  outline: none;
+ }
+ #app table.operational-table[data-pn-width-locked] {
+  table-layout: fixed;
+  width: calc(var(--pn-table-column-width) + var(--pn-action-column-width, 0px)) !important;
+  min-width: 0 !important;
+ }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing { --pn-action-column-width: 126px; }
+ #app table.operational-table[data-pn-width-locked] th[data-pn-sort-column] {
+  box-sizing: border-box;
+  width: var(--pn-column-width) !important;
+  min-width: var(--pn-column-width) !important;
+ }
+ #app table.operational-table[data-pn-width-locked] th.management-column { width: var(--pn-action-column-width); }
+ #app table.operational-table[data-pn-width-locked] td { overflow-wrap: anywhere; }
+}
+
 /* Keep dedicated ROW review tabular; the focusable region owns horizontal overflow. */
 [data-hw-import-dialog] [data-hw-row-review-scroll] {
  min-inline-size: 0;
