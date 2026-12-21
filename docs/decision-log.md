@@ -1165,3 +1165,7 @@ Use the existing control-section assignment by ID for Control Sections, Pavement
 - Keep the existing ROW centreline and official kilometre stations. Display only the recorded left/right widths as offsets from the direction-verified centreline; these map bands are not surveyed limits. Unknown widths/direction receive no invented side measurements.
 - Place Street View and expand above the map with a single shared toolbar. Remove the app's numeric zoom badge and redundant ROW/pavement headers without disabling underlying map navigation. Add high-contrast Longdo layer options.
 - Keep ROW orientation display metadata outside the ordered geometry tail of the shared pavement/ROW ledger contract. Rollback is a web-only patch reversal; no data, RPC or migration changes.
+
+## 2026-12-21 - Independent operational alignment and map read projection
+
+Stage exact approved source on an independent contract with matched active section/station identity. Gate the map projection off by default until the trusted nonempty receipt and approved rollout. Operational route/control/pavement maps, when active, do not substitute the old geometry on a missing response. ROW retains its official axis, widths and revision. Hold mismatched 0042/0201 plus three unapproved pairs; pavement uses exact recorded geometries, not ratio-estimated cuts. No migration or data is applied by this PR-review action. Roll back map activation before considering removal of the additive reader; leave ROW untouched.

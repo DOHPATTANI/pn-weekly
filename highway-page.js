@@ -249,7 +249,7 @@ export const createHighwayPage = getBindings => ctx => {
     renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles, selectControlSectionTwoLaneDistance
   } = getBindings();
  const {
-  state, highwayState, header, miniIcon
+  state, highwayState, header, miniIcon, operationalMapSource
  } = ctx;
 
  const hs = highwayState || {
@@ -303,7 +303,8 @@ export const createHighwayPage = getBindings => ctx => {
      selectedSectionId: hs.selectedSectionId,
      selectedRouteId: hs.selectedRouteId,
      config: state?.settings?.highwayConfig,
-     isSyntheticFallback: hs.isSyntheticFallback
+     isSyntheticFallback: hs.isSyntheticFallback,
+     operationalMapSource
     })
   : {
      config: { defaultProvince: 'ปัตตานี', pageSize: 25, features: {} },
@@ -324,7 +325,8 @@ export const createHighwayPage = getBindings => ctx => {
      pavementSegments: hs.pavementSegments || [],
      filters: hs.pavementFilters,
      selectedSegmentId: hs.selectedPavementId,
-     config: state?.settings?.highwayConfig
+     config: state?.settings?.highwayConfig,
+     operationalMapSource
     })
   : {
      sectionOptions: [],
@@ -379,8 +381,13 @@ export const createHighwayPage = getBindings => ctx => {
  }
  const routes = rawRoutes.map(r => hwNormalizeRouteRow(r, sectionCountByRoute));
  const routeById = new Map(routes.map(r => [r.id, r]));
- const sections = rawSections.map(s => hwNormalizeSectionRow(s, routeById));
- const selectedSection = vm.selectedSection ? hwNormalizeSectionRow(vm.selectedSection, routeById) : null;
+ const sectionSourceIds = new Set(vm.mapFeatures?.map(feature=>feature.id) ?? []);
+ const sectionForPage = s => {
+  const row = hwNormalizeSectionRow(s, routeById);
+  return operationalMapSource === undefined ? row : {...row,hasGeometry:sectionSourceIds.has(row.id)};
+ };
+ const sections = rawSections.map(sectionForPage);
+ const selectedSection = vm.selectedSection ? sectionForPage(vm.selectedSection) : null;
  const mapFeatures = (vm.mapFeatures || sections).map(s => hwNormalizeSectionRow(s, routeById));
  const geomCount = mapFeatures.filter(s => s.hasGeometry).length;
 
@@ -613,6 +620,7 @@ export const createHighwayPage = getBindings => ctx => {
      </div>
     </div>
     ${hwMapUtilities()}
+    ${operationalMapStatus(vm.mapFeatures, sections.length)}
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงแนวเส้นทางหลวง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
@@ -708,6 +716,14 @@ export const createHighwayPage = getBindings => ctx => {
   return filterBar + kpiHTML + mobileToggle + `<div class="hw-split-layout ${mobilePane === 'map' ? 'is-mobile-map' : 'is-mobile-table'} ${mapCollapsed ? 'is-map-collapsed' : ''}" data-hw-search-layout>${tablePane}${mapPane}${hwMapEdgeButton('hw-search-map-pane',mapCollapsed,miniIcon)}</div>` + roadManager;
  };
 
+ const operationalMapStatus = (features, total, pavement = false) => {
+  if (operationalMapSource === undefined) return '';
+  if (pavement && !features.length) return '<p class="notice" role="status" data-hw-operational-empty>ยังไม่มีแนวเส้น GeoJSON ที่ยืนยันตรงช่วง กม. ของบัญชีผิวทาง จึงไม่แสดงเส้นประมาณ · ข้อมูลในตารางยังแสดงตามปกติ</p>';
+  if (!features.length) return '<p class="notice" role="status" data-hw-operational-empty>ยังไม่มีแนวเส้น GeoJSON ที่ยืนยันสำหรับรายการนี้ · แสดงข้อมูลในตารางตามปกติ</p>';
+  const missing = total - features.length;
+  return missing > 0 ? `<p class="sub" role="status" data-hw-operational-partial>แสดงแนวเส้น GeoJSON ที่ยืนยันแล้ว ${features.length} จาก ${total} รายการ</p>` : '';
+ };
+
  const browseMap = (tab, table) => {
   const name = tab === 'routes' ? 'ทะเบียนสายทาง' : 'ตอนควบคุม';
   const mapCollapsed = Boolean(hs[tab + 'MapCollapsed']);
@@ -722,6 +738,7 @@ export const createHighwayPage = getBindings => ctx => {
     <section class="card hw-map-pane" id="hw-browse-map-pane" aria-label="แผนที่${name}">
      <div class="hw-pane-head"><p class="sub"></p></div>
      ${hwMapUtilities()}
+     ${operationalMapStatus(vm.mapFeatures, sections.length)}
      <div class="hw-map-stage">
       <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่${name}"></div>
       <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>
@@ -1004,6 +1021,7 @@ export const createHighwayPage = getBindings => ctx => {
      <span class="hw-legend-chip"><i class="hw-swatch is-other"></i>อื่นๆ (${mapSurfaceCounts.other})</span>
     </div>
     ${hwMapUtilities()}
+    ${operationalMapStatus(pavVm.mapFeatures, pavSegments.length, true)}
     <div class="hw-map-stage">
      <div id="hw-longdo-map" class="hw-map-frame" aria-label="แผนที่ Longdo Map แสดงชั้นข้อมูลผิวทาง"></div>
      <div id="hw-longdo-fallback" class="hw-map-fallback" hidden></div>

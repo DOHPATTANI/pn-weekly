@@ -91,6 +91,12 @@ jobs:
         run: node --test tests/dashboard-contract.mjs
       - if: needs.scope.outputs.lane == 'full'
         run: node --test tests/agent-workflow.mjs
+      - name: Verify operational source SQL contract and map selection
+        if: needs.scope.outputs.lane == 'full'
+        run: node --test tests/highway-operational-source.test.mjs tests/highway-operational-map-source.test.mjs
+      - name: Verify operational alignment maps and isolated ROW axis
+        if: needs.scope.outputs.lane == 'full'
+        run: npx --no-install playwright test tests/visual/highway-operational-map-source.spec.ts --project desktop-reference
       - name: Verify report archive action labels and targeting
         if: needs.scope.outputs.lane != 'page-only'
         run: node --test tests/reports-action-icons.test.mjs
