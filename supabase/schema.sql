@@ -10655,3 +10655,3276 @@ grant execute on function public.pn2_highway_read_row_endpoint_draft_v1(text) to
 grant execute on function public.pn2_highway_save_row_endpoint_draft_v1(text,jsonb,jsonb) to anon,authenticated;
 notify pgrst, 'reload schema';
 commit;
+
+-- Source: 20261221003600_pavement_side_compatibility.sql
+begin;
+-- Phase 1: readers/writers no longer depend on the physical pavement side field.
+-- ROW keeps its side rules. Earlier clients still receive a constant both value.
+set local lock_timeout = '5s';
+select pg_advisory_xact_lock(hashtextextended('00000000-0000-0000-0000-000000000001:highway', 0));
+select pg_advisory_xact_lock(hashtextextended('00000000-0000-0000-0000-000000000001:highway_p2', 0));
+lock table public.doh_highway_pavement_segments in access exclusive mode;
+do $$
+begin
+  if exists (
+    select 1 from pg_attribute where attrelid='public.doh_highway_pavement_segments'::regclass
+      and attname='side' and not attisdropped
+  ) then
+    if exists (select 1 from public.doh_highway_pavement_segments where side is distinct from 'both') then
+      raise exception 'พบบัญชีผิวทางที่ยังแยกฝั่ง กรุณาตรวจข้อมูลก่อนถอด side';
+    end if;
+  end if;
+end $$;
+do $$
+begin
+  if exists (
+    select 1 from pg_attribute where attrelid='public.doh_highway_pavement_segments'::regclass
+      and attname='side' and not attisdropped
+  ) and not exists (
+    select 1 from pg_constraint where conrelid='public.doh_highway_pavement_segments'::regclass
+      and conname='doh_highway_pavement_unified_side_chk'
+  ) then
+    alter table public.doh_highway_pavement_segments
+      add constraint doh_highway_pavement_unified_side_chk check (side='both');
+  end if;
+end $$;
+
+-- Preserve either verified pavement CSV response contract; never enable an extra field on a tracked-only install.
+do $pavement_list$
+declare
+  current_def text := replace(pg_get_functiondef('public.pn2_highway_list_segments(text,text,integer)'::regprocedure), E'\r\n', E'\n');
+begin
+  if strpos(current_def,'pavement-side-compat-v1')>0 then return; end if;
+  if md5(current_def)='04aa14486eccf33a584102718b964a77' then
+    execute $active$
+CREATE OR REPLACE FUNCTION public.pn2_highway_list_segments(requested_section_id text DEFAULT NULL::text, requested_kind text DEFAULT 'pavement'::text, requested_survey_year integer DEFAULT NULL::integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+ SET statement_timeout TO '15s'
+AS $function$
+-- pavement-side-compat-v1
+declare
+  v_uid uuid := '00000000-0000-0000-0000-000000000001'::uuid;
+  v_section_id text := nullif(btrim(coalesce(requested_section_id, '')), '');
+  v_kind text := lower(btrim(coalesce(requested_kind, 'pavement')));
+  v_segments jsonb := '[]'::jsonb;
+begin
+  if v_section_id in ('all', 'ทั้งหมด') then
+    v_section_id := null;
+  end if;
+
+  if v_kind not in ('pavement', 'row') then
+    raise exception 'ชนิดข้อมูลต้องเป็น pavement หรือ row';
+  end if;
+
+  if v_kind = 'pavement' then
+    select coalesce((
+      select jsonb_agg(
+        coalesce(p.details, '{}'::jsonb) || jsonb_build_object(
+          'id', p.id,
+          'pavement_csv_note', p.details->>'note',
+          'workspace_id', p.workspace_id,
+          'section_id', p.section_id,
+          'route_code', r.route_code,
+          'section_code', cs.section_code,
+          'section_name', cs.section_name,
+          'survey_year', p.survey_year,
+          'side', 'both', -- compatibility for earlier clients
+          'lane', p.lane,
+          'surface_type', p.surface_type,
+          'width_m', p.width_m,
+          'km_start_m', p.km_start_m,
+          'km_end_m', p.km_end_m,
+          'length_m', p.km_end_m - p.km_start_m,
+          'geometry', p.geometry,
+          'source_batch_id', p.source_batch_id,
+          'is_active', p.is_active,
+          'geometry_revision', p.geometry_revision,
+          'created_at', p.created_at,
+          'updated_at', p.updated_at
+        )
+        order by r.route_code, cs.section_code, p.km_start_m, p.survey_year, p.lane, p.id
+      )
+      from public.doh_highway_pavement_segments p
+      join public.doh_highway_control_sections cs
+        on cs.workspace_id = p.workspace_id and cs.id = p.section_id
+      join public.doh_highway_routes r
+        on r.workspace_id = cs.workspace_id and r.id = cs.route_id
+      where p.workspace_id = v_uid
+        and p.is_active
+        and (v_section_id is null or p.section_id = v_section_id)
+        and (requested_survey_year is null or p.survey_year = requested_survey_year)
+    ), '[]'::jsonb) into v_segments;
+  else
+    select coalesce((
+      select jsonb_agg(
+        coalesce(rw.details, '{}'::jsonb) || jsonb_build_object(
+          'id', rw.id,
+          'workspace_id', rw.workspace_id,
+          'section_id', rw.section_id,
+          'route_code', r.route_code,
+          'section_code', cs.section_code,
+          'section_name', cs.section_name,
+          'km_start_m', rw.km_start_m,
+          'km_end_m', rw.km_end_m,
+          'length_m', rw.km_end_m - rw.km_start_m,
+          'side', rw.side,
+          'row_width_left_m', rw.row_width_left_m,
+          'row_width_right_m', rw.row_width_right_m,
+          'legal_reference', rw.legal_reference,
+          'geometry', rw.geometry,
+          'source_batch_id', rw.source_batch_id,
+          'is_active', rw.is_active,
+          'geometry_revision', rw.geometry_revision,
+          'created_at', rw.created_at,
+          'updated_at', rw.updated_at
+        )
+        order by r.route_code, cs.section_code, rw.km_start_m, rw.side, rw.id
+      )
+      from public.doh_highway_row_segments rw
+      join public.doh_highway_control_sections cs
+        on cs.workspace_id = rw.workspace_id and cs.id = rw.section_id
+      join public.doh_highway_routes r
+        on r.workspace_id = cs.workspace_id and r.id = cs.route_id
+      where rw.workspace_id = v_uid
+        and rw.is_active
+        and (v_section_id is null or rw.section_id = v_section_id)
+    ), '[]'::jsonb) into v_segments;
+  end if;
+
+  return jsonb_build_object(
+    'kind', v_kind,
+    'section_id', v_section_id,
+    'segments', v_segments
+  ) || case when v_kind='pavement' then jsonb_build_object('pavement_details_csv_v2',true) else '{}'::jsonb end;
+end;
+$function$;
+$active$;
+  elsif md5(current_def)='2e5220b0fc8924d21beb8c8ed96b3a38' then
+    execute $tracked$
+CREATE OR REPLACE FUNCTION public.pn2_highway_list_segments(requested_section_id text DEFAULT NULL::text, requested_kind text DEFAULT 'pavement'::text, requested_survey_year integer DEFAULT NULL::integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+ SET statement_timeout TO '15s'
+AS $function$
+-- pavement-side-compat-v1
+declare
+  v_uid uuid := '00000000-0000-0000-0000-000000000001'::uuid;
+  v_section_id text := nullif(btrim(coalesce(requested_section_id, '')), '');
+  v_kind text := lower(btrim(coalesce(requested_kind, 'pavement')));
+  v_segments jsonb := '[]'::jsonb;
+begin
+  if v_section_id in ('all', 'ทั้งหมด') then
+    v_section_id := null;
+  end if;
+
+  if v_kind not in ('pavement', 'row') then
+    raise exception 'ชนิดข้อมูลต้องเป็น pavement หรือ row';
+  end if;
+
+  if v_kind = 'pavement' then
+    select coalesce((
+      select jsonb_agg(
+        coalesce(p.details, '{}'::jsonb) || jsonb_build_object(
+          'id', p.id,
+          'workspace_id', p.workspace_id,
+          'section_id', p.section_id,
+          'route_code', r.route_code,
+          'section_code', cs.section_code,
+          'section_name', cs.section_name,
+          'survey_year', p.survey_year,
+          'side', 'both', -- compatibility for earlier clients
+          'lane', p.lane,
+          'surface_type', p.surface_type,
+          'width_m', p.width_m,
+          'km_start_m', p.km_start_m,
+          'km_end_m', p.km_end_m,
+          'length_m', p.km_end_m - p.km_start_m,
+          'geometry', p.geometry,
+          'source_batch_id', p.source_batch_id,
+          'is_active', p.is_active,
+          'geometry_revision', p.geometry_revision,
+          'created_at', p.created_at,
+          'updated_at', p.updated_at
+        )
+        order by r.route_code, cs.section_code, p.km_start_m, p.survey_year, p.lane, p.id
+      )
+      from public.doh_highway_pavement_segments p
+      join public.doh_highway_control_sections cs
+        on cs.workspace_id = p.workspace_id and cs.id = p.section_id
+      join public.doh_highway_routes r
+        on r.workspace_id = cs.workspace_id and r.id = cs.route_id
+      where p.workspace_id = v_uid
+        and p.is_active
+        and (v_section_id is null or p.section_id = v_section_id)
+        and (requested_survey_year is null or p.survey_year = requested_survey_year)
+    ), '[]'::jsonb) into v_segments;
+  else
+    select coalesce((
+      select jsonb_agg(
+        coalesce(rw.details, '{}'::jsonb) || jsonb_build_object(
+          'id', rw.id,
+          'workspace_id', rw.workspace_id,
+          'section_id', rw.section_id,
+          'route_code', r.route_code,
+          'section_code', cs.section_code,
+          'section_name', cs.section_name,
+          'km_start_m', rw.km_start_m,
+          'km_end_m', rw.km_end_m,
+          'length_m', rw.km_end_m - rw.km_start_m,
+          'side', rw.side,
+          'row_width_left_m', rw.row_width_left_m,
+          'row_width_right_m', rw.row_width_right_m,
+          'legal_reference', rw.legal_reference,
+          'geometry', rw.geometry,
+          'source_batch_id', rw.source_batch_id,
+          'is_active', rw.is_active,
+          'geometry_revision', rw.geometry_revision,
+          'created_at', rw.created_at,
+          'updated_at', rw.updated_at
+        )
+        order by r.route_code, cs.section_code, rw.km_start_m, rw.side, rw.id
+      )
+      from public.doh_highway_row_segments rw
+      join public.doh_highway_control_sections cs
+        on cs.workspace_id = rw.workspace_id and cs.id = rw.section_id
+      join public.doh_highway_routes r
+        on r.workspace_id = cs.workspace_id and r.id = cs.route_id
+      where rw.workspace_id = v_uid
+        and rw.is_active
+        and (v_section_id is null or rw.section_id = v_section_id)
+    ), '[]'::jsonb) into v_segments;
+  end if;
+
+  return jsonb_build_object(
+    'kind', v_kind,
+    'section_id', v_section_id,
+    'segments', v_segments
+  );
+end;
+$function$;
+$tracked$;
+  else
+    raise exception 'รุ่นคำสั่งอ่านบัญชีผิวทางไม่ตรงกับที่ตรวจไว้';
+  end if;
+end $pavement_list$;
+
+CREATE OR REPLACE FUNCTION public.pn2_highway_pavement_distance_v1()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+ SET statement_timeout TO '8s'
+AS $function$
+-- pavement-side-compat-v1
+ select jsonb_build_object('kind','pavement-distance-v1','segments',coalesce(jsonb_agg(
+   jsonb_build_object('id',p.id,'section_id',p.section_id,'km_start_m',p.km_start_m,
+     'km_end_m',p.km_end_m,'side','both','lane',p.lane,'survey_year',p.survey_year,'is_active',p.is_active)
+   || coalesce((select jsonb_object_agg(key,value)
+     from jsonb_each(p.details) where key in ('road_type','roadType','road_form','roadForm',
+      'lanes_left','lanesLeft','lanes_right','lanesRight','lanes_total','lanesTotal',
+      'source_system','sourceSystem','isReadOnlySample')), '{}')
+   order by r.route_code,cs.section_code,p.km_start_m,p.survey_year,p.lane,p.id),'[]'))
+ from public.doh_highway_pavement_segments p
+ join public.doh_highway_control_sections cs on cs.workspace_id=p.workspace_id and cs.id=p.section_id
+ join public.doh_highway_routes r on r.workspace_id=cs.workspace_id and r.id=cs.route_id
+ where p.workspace_id='00000000-0000-0000-0000-000000000001' and p.is_active;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.pn2_highway_toggle_active(entity_kind text, target_id text, next_active boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+ SET statement_timeout TO '15s'
+AS $function$
+-- pavement-side-compat-v1
+declare
+  v_uid uuid := '00000000-0000-0000-0000-000000000001'::uuid;
+  v_kind text := lower(btrim(coalesce(entity_kind, '')));
+  v_target_id text := btrim(coalesce(target_id, ''));
+  v_before jsonb;
+  v_after jsonb;
+  v_action text;
+  v_section_id text;
+begin
+  if v_kind not in ('route', 'section', 'pavement', 'row') then
+    raise exception 'ประเภทข้อมูลไม่ถูกต้อง (ต้องเป็น route, section, pavement หรือ row)';
+  end if;
+  if v_target_id = '' then
+    raise exception 'กรุณาระบุรหัสข้อมูล (target_id)';
+  end if;
+  if next_active is null then
+    raise exception 'กรุณาระบุสถานะการใช้งาน (next_active)';
+  end if;
+
+  v_action := case when next_active then 'reactivate' else 'deactivate' end;
+  perform pg_advisory_xact_lock(hashtextextended(v_uid::text || ':highway', 0));
+
+  if v_kind = 'route' then
+    select jsonb_build_object(
+      'id', r.id,
+      'workspace_id', r.workspace_id,
+      'route_code', r.route_code,
+      'official_name', r.official_name,
+      'aliases', r.aliases,
+      'is_active', r.is_active,
+      'source_system', r.source_system,
+      'source_dataset_version', r.source_dataset_version,
+      'source_record_id', r.source_record_id,
+      'source_updated_at', r.source_updated_at,
+      'import_batch_id', r.import_batch_id,
+      'created_at', r.created_at,
+      'updated_at', r.updated_at
+    ) into v_before
+    from public.doh_highway_routes r
+    where r.workspace_id = v_uid and r.id = v_target_id;
+
+    if v_before is null then
+      raise exception 'ไม่พบสายทาง: %', v_target_id;
+    end if;
+
+    update public.doh_highway_routes r
+    set is_active = next_active, updated_at = now()
+    where r.workspace_id = v_uid and r.id = v_target_id;
+
+    select jsonb_build_object(
+      'id', r.id,
+      'workspace_id', r.workspace_id,
+      'route_code', r.route_code,
+      'official_name', r.official_name,
+      'aliases', r.aliases,
+      'is_active', r.is_active,
+      'source_system', r.source_system,
+      'source_dataset_version', r.source_dataset_version,
+      'source_record_id', r.source_record_id,
+      'source_updated_at', r.source_updated_at,
+      'import_batch_id', r.import_batch_id,
+      'created_at', r.created_at,
+      'updated_at', r.updated_at
+    ) into v_after
+    from public.doh_highway_routes r
+    where r.workspace_id = v_uid and r.id = v_target_id;
+
+    insert into public.doh_highway_audit_log (
+      workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+    ) values (
+      v_uid, 'route', v_target_id, v_action, v_before, v_after
+    );
+
+    return jsonb_build_object(
+      'entity_kind', 'route',
+      'route', v_after,
+      'action', v_action
+    );
+  elsif v_kind = 'section' then
+    select jsonb_build_object(
+      'id', s.id,
+      'workspace_id', s.workspace_id,
+      'route_id', s.route_id,
+      'section_code', s.section_code,
+      'section_name', s.section_name,
+      'origin_name', s.origin_name,
+      'destination_name', s.destination_name,
+      'km_start_m', s.km_start_m,
+      'km_end_m', s.km_end_m,
+      'reference_geom', s.reference_geom,
+      'km_direction_status', s.km_direction_status,
+      'geometry_revision', s.geometry_revision,
+      'is_active', s.is_active,
+      'valid_from', s.valid_from,
+      'valid_to', s.valid_to,
+      'source_system', s.source_system,
+      'source_dataset_version', s.source_dataset_version,
+      'source_record_id', s.source_record_id,
+      'source_updated_at', s.source_updated_at,
+      'import_batch_id', s.import_batch_id,
+      'created_at', s.created_at,
+      'updated_at', s.updated_at
+    ) into v_before
+    from public.doh_highway_control_sections s
+    where s.workspace_id = v_uid and s.id = v_target_id;
+
+    if v_before is null then
+      raise exception 'ไม่พบตอนควบคุม: %', v_target_id;
+    end if;
+
+    update public.doh_highway_control_sections s
+    set is_active = next_active, updated_at = now()
+    where s.workspace_id = v_uid and s.id = v_target_id;
+
+    select jsonb_build_object(
+      'id', s.id,
+      'workspace_id', s.workspace_id,
+      'route_id', s.route_id,
+      'section_code', s.section_code,
+      'section_name', s.section_name,
+      'origin_name', s.origin_name,
+      'destination_name', s.destination_name,
+      'km_start_m', s.km_start_m,
+      'km_end_m', s.km_end_m,
+      'reference_geom', s.reference_geom,
+      'km_direction_status', s.km_direction_status,
+      'geometry_revision', s.geometry_revision,
+      'is_active', s.is_active,
+      'valid_from', s.valid_from,
+      'valid_to', s.valid_to,
+      'source_system', s.source_system,
+      'source_dataset_version', s.source_dataset_version,
+      'source_record_id', s.source_record_id,
+      'source_updated_at', s.source_updated_at,
+      'import_batch_id', s.import_batch_id,
+      'created_at', s.created_at,
+      'updated_at', s.updated_at
+    ) into v_after
+    from public.doh_highway_control_sections s
+    where s.workspace_id = v_uid and s.id = v_target_id;
+
+    insert into public.doh_highway_audit_log (
+      workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+    ) values (
+      v_uid, 'section', v_target_id, v_action, v_before, v_after
+    );
+
+    return jsonb_build_object(
+      'entity_kind', 'section',
+      'section', v_after,
+      'action', v_action
+    );
+  elsif v_kind = 'pavement' then
+    select
+      p.section_id,
+      jsonb_build_object(
+        'id', p.id,
+        'section_id', p.section_id,
+        'survey_year', p.survey_year,
+        'side', 'both',
+        'lane', p.lane,
+        'surface_type', p.surface_type,
+        'width_m', p.width_m,
+        'km_start_m', p.km_start_m,
+        'km_end_m', p.km_end_m,
+        'is_active', p.is_active,
+        'updated_at', p.updated_at
+      )
+    into v_section_id, v_before
+    from public.doh_highway_pavement_segments p
+    where p.workspace_id = v_uid and p.id = v_target_id;
+
+    if v_before is null then
+      raise exception 'ไม่พบช่วงผิวทาง: %', v_target_id;
+    end if;
+
+    update public.doh_highway_pavement_segments p
+    set is_active = next_active, updated_at = now()
+    where p.workspace_id = v_uid and p.id = v_target_id;
+
+    select jsonb_build_object(
+      'id', p.id,
+      'section_id', p.section_id,
+      'survey_year', p.survey_year,
+      'side', 'both',
+      'lane', p.lane,
+      'surface_type', p.surface_type,
+      'width_m', p.width_m,
+      'km_start_m', p.km_start_m,
+      'km_end_m', p.km_end_m,
+      'is_active', p.is_active,
+      'updated_at', p.updated_at
+    ) into v_after
+    from public.doh_highway_pavement_segments p
+    where p.workspace_id = v_uid and p.id = v_target_id;
+
+    insert into public.doh_highway_audit_log (
+      workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+    ) values (
+      v_uid, 'section', v_section_id, 'pavement_' || v_action, v_before, v_after
+    );
+
+    return jsonb_build_object(
+      'entity_kind', 'pavement',
+      'segment', v_after,
+      'action', v_action
+    );
+  else
+    select
+      rw.section_id,
+      jsonb_build_object(
+        'id', rw.id,
+        'section_id', rw.section_id,
+        'km_start_m', rw.km_start_m,
+        'km_end_m', rw.km_end_m,
+        'side', rw.side,
+        'row_width_left_m', rw.row_width_left_m,
+        'row_width_right_m', rw.row_width_right_m,
+        'legal_reference', rw.legal_reference,
+        'is_active', rw.is_active,
+        'updated_at', rw.updated_at
+      )
+    into v_section_id, v_before
+    from public.doh_highway_row_segments rw
+    where rw.workspace_id = v_uid and rw.id = v_target_id;
+
+    if v_before is null then
+      raise exception 'ไม่พบช่วงเขตทาง: %', v_target_id;
+    end if;
+
+    update public.doh_highway_row_segments rw
+    set is_active = next_active, updated_at = now()
+    where rw.workspace_id = v_uid and rw.id = v_target_id;
+
+    select jsonb_build_object(
+      'id', rw.id,
+      'section_id', rw.section_id,
+      'km_start_m', rw.km_start_m,
+      'km_end_m', rw.km_end_m,
+      'side', rw.side,
+      'row_width_left_m', rw.row_width_left_m,
+      'row_width_right_m', rw.row_width_right_m,
+      'legal_reference', rw.legal_reference,
+      'is_active', rw.is_active,
+      'updated_at', rw.updated_at
+    ) into v_after
+    from public.doh_highway_row_segments rw
+    where rw.workspace_id = v_uid and rw.id = v_target_id;
+
+    insert into public.doh_highway_audit_log (
+      workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+    ) values (
+      v_uid, 'section', v_section_id, 'row_' || v_action, v_before, v_after
+    );
+
+    return jsonb_build_object(
+      'entity_kind', 'row',
+      'segment', v_after,
+      'action', v_action
+    );
+  end if;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.pn2_highway_upsert_pavement_segment(payload jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+ SET statement_timeout TO '15s'
+AS $function$
+-- pavement-side-compat-v1
+declare
+  v_uid uuid := '00000000-0000-0000-0000-000000000001'::uuid;
+  v_id text := nullif(btrim(coalesce(payload->>'id', payload->>'segment_id', payload->>'segmentId', '')), '');
+  v_section_id text := nullif(btrim(coalesce(payload->>'section_id', payload->>'sectionId', '')), '');
+  v_survey_year integer := nullif(btrim(coalesce(payload->>'survey_year', payload->>'surveyYear', '')), '')::integer;
+  v_side text := lower(coalesce(nullif(btrim(coalesce(payload->>'side', '')), ''), 'both'));
+  v_lane text := coalesce(nullif(btrim(coalesce(payload->>'lane', '')), ''), 'all');
+  v_surface_type text := nullif(btrim(coalesce(payload->>'surface_type', payload->>'surfaceType', '')), '');
+  v_width_m numeric(8,2) := nullif(btrim(coalesce(payload->>'width_m', payload->>'widthM', '')), '')::numeric(8,2);
+  v_km_start_m integer := nullif(btrim(coalesce(payload->>'km_start_m', payload->>'kmStartM', '')), '')::integer;
+  v_km_end_m integer := nullif(btrim(coalesce(payload->>'km_end_m', payload->>'kmEndM', '')), '')::integer;
+  v_geom jsonb := case when payload ? 'geometry' and jsonb_typeof(payload->'geometry') = 'object' then payload->'geometry' else null end;
+  v_details jsonb;
+  v_conflict_id text;
+  v_before jsonb;
+  v_after jsonb;
+  v_is_update boolean := false;
+begin
+  if v_section_id is null then
+    raise exception 'กรุณาระบุตอนควบคุม (section_id)';
+  end if;
+  if not exists (
+    select 1 from public.doh_highway_control_sections cs
+    where cs.workspace_id = v_uid and cs.id = v_section_id and cs.is_active
+  ) then
+    raise exception 'ไม่พบตอนควบคุมที่ใช้งานอยู่: %', v_section_id;
+  end if;
+  if v_survey_year is null or v_survey_year < 1900 or v_survey_year > 2700 then
+    raise exception 'กรุณาระบุปีสำรวจให้ถูกต้อง';
+  end if;
+  if v_side <> 'both' then
+    raise exception 'บัญชีผิวทางใช้หนึ่งแถวต่อช่วงทั้งสองฝั่ง ให้แยกข้อมูลด้วยช่องจราจรซ้ายและขวา';
+  end if;
+  if v_surface_type is null then
+    raise exception 'กรุณาระบุชนิดผิวทาง';
+  end if;
+  if v_width_m is not null and v_width_m <= 0 then
+    raise exception 'ความกว้างผิวทางต้องมากกว่า 0';
+  end if;
+  if v_km_start_m is null or v_km_end_m is null or v_km_start_m < 0 or v_km_end_m <= v_km_start_m then
+    raise exception 'ช่วง กม. ไม่ถูกต้อง (กม. สิ้นสุดต้องมากกว่า กม. เริ่มต้น)';
+  end if;
+
+  v_details := jsonb_strip_nulls(jsonb_build_object(
+    'lanes_left', case when nullif(btrim(coalesce(payload->>'lanes_left', payload->>'lanesLeft', '')), '') is not null
+                       then (payload->>'lanes_left')::integer else null end,
+    'lanes_right', case when nullif(btrim(coalesce(payload->>'lanes_right', payload->>'lanesRight', '')), '') is not null
+                        then (payload->>'lanes_right')::integer else null end,
+    'lane_details', case when payload ? 'lane_details' and jsonb_typeof(payload->'lane_details') = 'array'
+                         then payload->'lane_details' else null end,
+    'median_type', nullif(btrim(coalesce(payload->>'median_type', payload->>'medianType', '')), ''),
+    'median_width_m', case when nullif(btrim(coalesce(payload->>'median_width_m', payload->>'medianWidthM', '')), '') is not null
+                           then coalesce(payload->>'median_width_m', payload->>'medianWidthM')::numeric(8,3) else null end,
+    'eq', nullif(btrim(coalesce(payload->>'eq', '')), ''),
+    'mission', nullif(btrim(coalesce(payload->>'mission', '')), ''),
+    'road_type', nullif(btrim(coalesce(payload->>'road_type', payload->>'roadType', '')), ''),
+    'road_form', nullif(btrim(coalesce(payload->>'road_form', payload->>'roadForm', '')), ''),
+    'province_name', nullif(btrim(coalesce(payload->>'province_name', payload->>'provinceName', '')), ''),
+    'amphoe_name', nullif(btrim(coalesce(payload->>'amphoe_name', payload->>'amphoeName', '')), ''),
+    'tambon_name', nullif(btrim(coalesce(payload->>'tambon_name', payload->>'tambonName', '')), ''),
+    'note', nullif(btrim(coalesce(payload->>'note', '')), '')
+  ));
+
+  perform pg_advisory_xact_lock(hashtextextended(v_uid::text || ':highway_p2', 0));
+
+  if v_id is not null then
+    select jsonb_build_object(
+      'id', p.id, 'section_id', p.section_id, 'survey_year', p.survey_year,
+      'side', 'both', 'lane', p.lane, 'surface_type', p.surface_type,
+      'width_m', p.width_m, 'km_start_m', p.km_start_m, 'km_end_m', p.km_end_m,
+      'details', p.details, 'is_active', p.is_active
+    ) into v_before
+    from public.doh_highway_pavement_segments p
+    where p.workspace_id = v_uid and p.id = v_id;
+
+    if v_before is not null then
+      v_is_update := true;
+    end if;
+  end if;
+
+  if not v_is_update then
+    select p.id, jsonb_build_object(
+      'id', p.id, 'section_id', p.section_id, 'survey_year', p.survey_year,
+      'side', 'both', 'lane', p.lane, 'surface_type', p.surface_type,
+      'width_m', p.width_m, 'km_start_m', p.km_start_m, 'km_end_m', p.km_end_m,
+      'details', p.details, 'is_active', p.is_active
+    )
+    into v_id, v_before
+    from public.doh_highway_pavement_segments p
+    where p.workspace_id = v_uid
+      and p.is_active
+      and p.section_id = v_section_id
+      and p.survey_year = v_survey_year
+      and p.lane = v_lane
+      and p.km_start_m = v_km_start_m
+      and p.km_end_m = v_km_end_m
+    limit 1;
+    if v_before is not null then
+      v_is_update := true;
+    end if;
+  end if;
+
+  select min(p.id) into v_conflict_id
+  from public.doh_highway_pavement_segments p
+  where p.workspace_id = v_uid
+    and p.is_active
+    and p.id <> coalesce(v_id, '')
+    and p.section_id = v_section_id
+    and p.survey_year = v_survey_year
+    and p.lane = v_lane
+    and p.km_start_m < v_km_end_m
+    and v_km_start_m < p.km_end_m;
+
+  if v_conflict_id is not null then
+    raise exception 'ช่วง กม. ทับซ้อนกับช่วงผิวทางที่ใช้งานอยู่ (%)', v_conflict_id;
+  end if;
+
+  if v_is_update then
+    update public.doh_highway_pavement_segments p
+    set
+      section_id = v_section_id,
+      survey_year = v_survey_year,
+      lane = v_lane,
+      surface_type = v_surface_type,
+      width_m = v_width_m,
+      km_start_m = v_km_start_m,
+      km_end_m = v_km_end_m,
+      geometry = coalesce(v_geom, p.geometry),
+      geometry_revision = case
+        when v_geom is not null and v_geom is distinct from p.geometry then p.geometry_revision + 1
+        else p.geometry_revision
+      end,
+      details = v_details,
+      is_active = true,
+      updated_at = now()
+    where p.workspace_id = v_uid and p.id = v_id;
+  else
+    v_id := coalesce(
+      v_id,
+      'HWY-PV-' || upper(substr(md5(v_uid::text || '|' || v_section_id || '|' || v_km_start_m::text || '|' || clock_timestamp()::text || '|' || txid_current()::text), 1, 12))
+    );
+    insert into public.doh_highway_pavement_segments (
+      id, workspace_id, section_id, survey_year, lane, surface_type, width_m,
+      km_start_m, km_end_m, geometry, details, is_active, geometry_revision
+    ) values (
+      v_id, v_uid, v_section_id, v_survey_year, v_lane, v_surface_type, v_width_m,
+      v_km_start_m, v_km_end_m, v_geom, v_details, true, 1
+    );
+  end if;
+
+  select jsonb_build_object(
+    'id', p.id, 'section_id', p.section_id, 'survey_year', p.survey_year,
+    'side', 'both', 'lane', p.lane, 'surface_type', p.surface_type,
+    'width_m', p.width_m, 'km_start_m', p.km_start_m, 'km_end_m', p.km_end_m,
+    'details', p.details, 'is_active', p.is_active, 'updated_at', p.updated_at
+  ) into v_after
+  from public.doh_highway_pavement_segments p
+  where p.workspace_id = v_uid and p.id = v_id;
+
+  insert into public.doh_highway_audit_log (
+    workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+  ) values (
+    v_uid, 'section', v_section_id,
+    case when v_is_update then 'pavement_update' else 'pavement_create' end,
+    v_before, v_after
+  );
+
+  return jsonb_build_object('segment', v_after, 'updated', v_is_update);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.pn2_highway_stage_import_internal_row_v1(payload jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+ SET statement_timeout TO '30s'
+AS $function$
+-- pavement-side-compat-v1
+declare
+  v_uid uuid := '00000000-0000-0000-0000-000000000001'::uuid;
+  v_kind text;
+  v_file_name text;
+  v_sha256 text;
+  v_dataset_ver text;
+  v_default_year integer := null;
+  v_default_year_raw text;
+  v_rows_json jsonb;
+  v_batch_id text;
+  v_row_count integer := 0;
+  v_error_count integer := 0;
+  v_warning_count integer := 0;
+  v_dup_row_no integer;
+  v_batch_doc jsonb;
+  v_rows_doc jsonb;
+begin
+  if payload is null or jsonb_typeof(payload) <> 'object' then
+    raise exception 'รูปแบบข้อมูลนำเข้า (payload) ไม่ถูกต้อง';
+  end if;
+
+  v_kind := btrim(coalesce(payload->>'kind', ''));
+  v_file_name := btrim(coalesce(payload->>'file_name', payload->>'fileName', ''));
+  v_sha256 := lower(btrim(coalesce(payload->>'file_sha256', payload->>'fileSha256', '')));
+  v_dataset_ver := nullif(btrim(coalesce(payload->>'source_dataset_version', payload->>'sourceDatasetVersion', '')), '');
+  v_default_year_raw := nullif(btrim(coalesce(payload->>'survey_year', payload->>'surveyYear', '')), '');
+  v_rows_json := payload->'rows';
+
+  if v_kind not in ('pavement_xml', 'row_csv') then
+    raise exception 'ชนิดชุดนำเข้า (kind) ต้องเป็น pavement_xml หรือ row_csv';
+  end if;
+  if v_file_name = '' then
+    raise exception 'กรุณาระบุชื่อไฟล์ (file_name)';
+  end if;
+  if v_sha256 !~ '^[0-9a-f]{64}$' then
+    raise exception 'ค่า file_sha256 ต้องเป็นรหัสฐานสิบหกความยาว 64 ตัวอักษร';
+  end if;
+  if v_default_year_raw is not null then
+    if v_default_year_raw ~ '^[0-9]+$' and v_default_year_raw::integer between 1900 and 2700 then
+      v_default_year := v_default_year_raw::integer;
+    else
+      raise exception 'ค่า survey_year ตั้งต้นไม่ถูกต้อง (ต้องเป็นปีระหว่าง 1900–2700)';
+    end if;
+  end if;
+  if v_rows_json is null or jsonb_typeof(v_rows_json) <> 'array' then
+    raise exception 'ฟิลด์ rows ต้องเป็น JSON array';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_uid::text || ':highway_p2', 0));
+
+  if exists (
+    select 1
+    from public.doh_highway_import_batches b
+    where b.workspace_id = v_uid
+      and b.file_sha256 = v_sha256
+      and b.status in ('staged', 'committed')
+  ) then
+    raise exception 'พบไฟล์ซ้ำ: ไฟล์นี้ (SHA-256: %) อยู่ในสถานะ staged หรือ committed แล้ว', v_sha256;
+  end if;
+
+  select dup.rno into v_dup_row_no
+  from (
+    select
+      case
+        when nullif(btrim(coalesce(e.elem->>'row_no', '')), '') ~ '^[0-9]+$'
+          and (e.elem->>'row_no')::integer >= 1
+        then (e.elem->>'row_no')::integer
+        else e.ord::integer
+      end as rno
+    from jsonb_array_elements(v_rows_json) with ordinality as e(elem, ord)
+    group by 1
+    having count(*) > 1
+    limit 1
+  ) dup;
+
+  if v_dup_row_no is not null then
+    raise exception 'พบเลขแถว (row_no) ซ้ำในชุดนำเข้า: %', v_dup_row_no;
+  end if;
+
+  v_batch_id := 'HWY-B-' || upper(substr(md5(v_uid::text || '|' || v_kind || '|' || v_sha256 || '|' || clock_timestamp()::text || '|' || txid_current()::text), 1, 12));
+
+  insert into public.doh_highway_import_batches (
+    id, workspace_id, kind, file_name, file_sha256, source_dataset_version, status
+  ) values (
+    v_batch_id, v_uid, v_kind, v_file_name, v_sha256, v_dataset_ver, 'staged'
+  );
+
+  with input_rows as (
+    select
+      case
+        when nullif(btrim(coalesce(e.elem->>'row_no', '')), '') ~ '^[0-9]+$'
+          and (e.elem->>'row_no')::integer >= 1
+        then (e.elem->>'row_no')::integer
+        else e.ord::integer
+      end as row_no,
+      case when jsonb_typeof(e.elem->'raw') = 'object' then e.elem->'raw' else '{}'::jsonb end as raw_doc,
+      case when jsonb_typeof(e.elem->'normalized') = 'object' then e.elem->'normalized' else null end as norm_doc,
+      case when jsonb_typeof(e.elem->'errors') = 'array' then e.elem->'errors' else '[]'::jsonb end as client_errors,
+      case when jsonb_typeof(e.elem->'warnings') = 'array' then e.elem->'warnings' else '[]'::jsonb end as client_warnings
+    from jsonb_array_elements(v_rows_json) with ordinality as e(elem, ord)
+  ),
+  extracted as (
+    select
+      ir.row_no,
+      ir.raw_doc,
+      ir.norm_doc,
+      ir.client_errors,
+      ir.client_warnings,
+      nullif(btrim(coalesce(ir.norm_doc->>'section_id', ir.norm_doc->>'sectionId', '')), '') as section_id,
+      nullif(btrim(coalesce(ir.norm_doc->>'survey_year', ir.norm_doc->>'surveyYear', '')), '') as year_raw,
+      coalesce(ir.norm_doc->>'side', ir.norm_doc->>'direction', '') as side_raw,
+      public.pn2_highway_normalize_side(coalesce(ir.norm_doc->>'side', ir.norm_doc->>'direction', '')) as side_val,
+      coalesce(nullif(btrim(coalesce(ir.norm_doc->>'lane', '')), ''), 'all') as lane_val,
+      nullif(btrim(coalesce(ir.norm_doc->>'surface_type', ir.norm_doc->>'surfaceType', '')), '') as surface_type,
+      nullif(btrim(coalesce(ir.norm_doc->>'width_m', ir.norm_doc->>'widthM', '')), '') as width_raw,
+      nullif(btrim(coalesce(ir.norm_doc->>'row_width_left_m', ir.norm_doc->>'rowWidthLeftM', '')), '') as row_left_raw,
+      nullif(btrim(coalesce(ir.norm_doc->>'row_width_right_m', ir.norm_doc->>'rowWidthRightM', '')), '') as row_right_raw,
+      nullif(btrim(coalesce(ir.norm_doc->>'row_width_m', ir.norm_doc->>'rowWidthM', '')), '') as row_total_raw,
+      nullif(btrim(coalesce(ir.norm_doc->>'legal_reference', ir.norm_doc->>'legalReference', '')), '') as legal_reference,
+      nullif(btrim(coalesce(ir.norm_doc->>'km_start_m', ir.norm_doc->>'kmStartM', '')), '') as km_start_raw,
+      nullif(btrim(coalesce(ir.norm_doc->>'km_end_m', ir.norm_doc->>'kmEndM', '')), '') as km_end_raw,
+      public.pn2_highway_validate_geojson(ir.norm_doc->'geometry') as geom_check,
+      cs.id as matched_section_id,
+      cs.is_active as matched_section_active,
+      cs.km_start_m as sec_km_start_m,
+      cs.km_end_m as sec_km_end_m
+    from input_rows ir
+    left join public.doh_highway_control_sections cs
+      on cs.workspace_id = v_uid
+     and cs.id = nullif(btrim(coalesce(ir.norm_doc->>'section_id', ir.norm_doc->>'sectionId', '')), '')
+  ),
+  typed as (
+    select
+      ex.*,
+      case
+        when ex.year_raw is not null and ex.year_raw ~ '^[0-9]+$' and ex.year_raw::integer between 1900 and 2700
+          then ex.year_raw::integer
+        when ex.year_raw is null and v_default_year is not null
+          then v_default_year
+        else null
+      end as survey_year,
+      case
+        when ex.km_start_raw ~ '^-?[0-9]+$' then ex.km_start_raw::integer
+        else null
+      end as km_start_m,
+      case
+        when ex.km_end_raw ~ '^-?[0-9]+$' then ex.km_end_raw::integer
+        else null
+      end as km_end_m,
+      case
+        when ex.width_raw is null then null
+        when ex.width_raw ~ '^-?[0-9]+(\.[0-9]+)?$' then ex.width_raw::numeric(8,2)
+        else null
+      end as width_m,
+      case
+        when ex.row_left_raw is not null and ex.row_left_raw ~ '^-?[0-9]+(\.[0-9]+)?$' then ex.row_left_raw::numeric(8,2)
+        when ex.row_left_raw is null and ex.row_right_raw is null and ex.row_total_raw ~ '^-?[0-9]+(\.[0-9]+)?$' then
+          case ex.side_val
+            when 'left' then ex.row_total_raw::numeric(8,2)
+            when 'both' then round((ex.row_total_raw::numeric / 2.0), 2)::numeric(8,2)
+            else null
+          end
+        else null
+      end as row_width_left_m,
+      case
+        when ex.row_right_raw is not null and ex.row_right_raw ~ '^-?[0-9]+(\.[0-9]+)?$' then ex.row_right_raw::numeric(8,2)
+        when ex.row_left_raw is null and ex.row_right_raw is null and ex.row_total_raw ~ '^-?[0-9]+(\.[0-9]+)?$' then
+          case ex.side_val
+            when 'right' then ex.row_total_raw::numeric(8,2)
+            when 'both' then round((ex.row_total_raw::numeric / 2.0), 2)::numeric(8,2)
+            else null
+          end
+        else null
+      end as row_width_right_m
+    from extracted ex
+  ),
+  row_checked as (
+    select
+      t.*,
+      (
+        t.client_errors
+        || case
+          when t.norm_doc is null then
+            case when jsonb_array_length(t.client_errors) = 0 then jsonb_build_array('ข้อมูล normalized ว่าง') else '[]'::jsonb end
+          else (
+            case when t.section_id is null then jsonb_build_array('กรุณาระบุตอนควบคุม (section_id)')
+                 when t.matched_section_id is null then jsonb_build_array('ไม่พบตอนควบคุมที่ระบุในระบบ (' || t.section_id || ')')
+                 when not t.matched_section_active then jsonb_build_array('ตอนควบคุมถูกปิดใช้งาน (' || t.section_id || ')')
+                 else '[]'::jsonb end
+            || case when t.km_start_m is null or t.km_start_m < 0 then jsonb_build_array('km_start_m ต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป') else '[]'::jsonb end
+            || case when t.km_end_m is null or (t.km_start_m is not null and t.km_end_m <= t.km_start_m) then jsonb_build_array('km_end_m ต้องเป็นจำนวนเต็มที่มากกว่า km_start_m') else '[]'::jsonb end
+            || case when v_kind = 'pavement_xml' and t.side_val is distinct from 'both'
+                 then jsonb_build_array('บัญชีผิวทางใช้หนึ่งแถวต่อช่วงทั้งสองฝั่ง ให้แยกข้อมูลด้วยช่องจราจรซ้ายและขวา')
+                 when t.side_val is null then jsonb_build_array('side ไม่ถูกต้อง (' || t.side_raw || ') ต้องเป็น left, right หรือ both')
+                 else '[]'::jsonb end
+            || case when not coalesce((t.geom_check->>'valid')::boolean, false) then jsonb_build_array(coalesce(t.geom_check->>'error', 'geometry ไม่ถูกต้อง')) else '[]'::jsonb end
+            || case when v_kind = 'pavement_xml' then (
+                 case when t.survey_year is null then jsonb_build_array('กรุณาระบุปีสำรวจ (survey_year) ที่ถูกต้อง') else '[]'::jsonb end
+                 || case when t.surface_type is null then jsonb_build_array('กรุณาระบุชนิดผิวทาง (surface_type)') else '[]'::jsonb end
+                 || case when t.width_raw is not null and (t.width_m is null or t.width_m <= 0) then jsonb_build_array('width_m ต้องเป็นตัวเลขมากกว่า 0') else '[]'::jsonb end
+               ) else (
+                 case when t.row_left_raw is not null and (t.row_left_raw !~ '^-?[0-9]+(\.[0-9]+)?$' or t.row_left_raw::numeric < 0) then jsonb_build_array('row_width_left_m ต้องเป็นตัวเลข >= 0') else '[]'::jsonb end
+                 || case when t.row_right_raw is not null and (t.row_right_raw !~ '^-?[0-9]+(\.[0-9]+)?$' or t.row_right_raw::numeric < 0) then jsonb_build_array('row_width_right_m ต้องเป็นตัวเลข >= 0') else '[]'::jsonb end
+                 || case when t.row_total_raw is not null and (t.row_total_raw !~ '^-?[0-9]+(\.[0-9]+)?$' or t.row_total_raw::numeric < 0) then jsonb_build_array('row_width_m ต้องเป็นตัวเลข >= 0') else '[]'::jsonb end
+               ) end
+          )
+        end
+      ) as base_errors,
+      (
+        t.client_warnings
+        || case
+          when t.norm_doc is not null and t.matched_section_id is not null
+               and t.km_start_m is not null and t.km_end_m is not null and t.km_end_m > t.km_start_m
+               and (t.km_start_m < t.sec_km_start_m or t.km_end_m > t.sec_km_end_m)
+          then jsonb_build_array('ช่วง กม. อยู่นอกช่วงตอนควบคุมอ้างอิง')
+          else '[]'::jsonb
+        end
+        || case
+          when t.norm_doc is not null and v_kind = 'row_csv'
+               and t.row_left_raw is null and t.row_right_raw is null
+               and t.row_total_raw is not null and t.side_val = 'both'
+               and t.row_width_left_m is not null
+          then jsonb_build_array('คำนวณความกว้างเขตทางซ้าย/ขวาจาก row_width_m รวมหารสอง')
+          else '[]'::jsonb
+        end
+      ) as all_warnings,
+      (
+        t.norm_doc is not null
+        and t.matched_section_id is not null
+        and t.matched_section_active
+        and t.km_start_m is not null and t.km_start_m >= 0
+        and t.km_end_m is not null and t.km_end_m > t.km_start_m
+        and t.side_val is not null
+        and (v_kind <> 'pavement_xml' or t.survey_year is not null)
+      ) as has_valid_interval
+    from typed t
+  ),
+  overlap_checked as (
+    select
+      rc.*,
+      (
+        select min(prev.row_no)
+        from row_checked prev
+        where prev.row_no < rc.row_no
+          and prev.has_valid_interval
+          and rc.has_valid_interval
+          and jsonb_array_length(prev.base_errors) = 0
+          and prev.section_id = rc.section_id
+          and (v_kind = 'pavement_xml' or prev.side_val = rc.side_val)
+          and (
+            v_kind <> 'pavement_xml'
+            or (prev.survey_year = rc.survey_year and prev.lane_val = rc.lane_val)
+          )
+          and prev.km_start_m < rc.km_end_m
+          and rc.km_start_m < prev.km_end_m
+      ) as overlap_row_no
+    from row_checked rc
+  ),
+  final_rows as (
+    select
+      oc.row_no,
+      oc.raw_doc,
+      case
+        when oc.norm_doc is null then null
+        else (case when v_kind = 'pavement_xml' then oc.norm_doc - 'side' else oc.norm_doc end) || jsonb_strip_nulls(jsonb_build_object(
+          'section_id', oc.section_id,
+          'survey_year', case when v_kind = 'pavement_xml' then oc.survey_year else null end,
+          'side', case when v_kind = 'row_csv' then oc.side_val else null end,
+          'lane', case when v_kind = 'pavement_xml' then oc.lane_val else null end,
+          'surface_type', case when v_kind = 'pavement_xml' then oc.surface_type else null end,
+          'width_m', case when v_kind = 'pavement_xml' then oc.width_m else null end,
+          'row_width_left_m', case when v_kind = 'row_csv' then oc.row_width_left_m else null end,
+          'row_width_right_m', case when v_kind = 'row_csv' then oc.row_width_right_m else null end,
+          'legal_reference', case when v_kind = 'row_csv' then oc.legal_reference else null end,
+          'km_start_m', oc.km_start_m,
+          'km_end_m', oc.km_end_m
+        )) || jsonb_build_object('geometry', oc.geom_check->'geom')
+      end as stored_norm,
+      (
+        oc.base_errors
+        || case
+          when oc.overlap_row_no is not null
+          then jsonb_build_array('ช่วง กม. ซ้ำซ้อนภายในชุดนำเข้ากับแถวที่ ' || oc.overlap_row_no::text)
+          else '[]'::jsonb
+        end
+      ) as final_errors,
+      oc.all_warnings as final_warnings
+    from overlap_checked oc
+  )
+  insert into public.doh_highway_import_rows (
+    workspace_id, batch_id, row_no, raw, normalized, errors, warnings
+  )
+  select
+    v_uid, v_batch_id, fr.row_no, fr.raw_doc, fr.stored_norm, fr.final_errors, fr.final_warnings
+  from final_rows fr
+  order by fr.row_no;
+
+  select
+    count(*)::integer,
+    count(*) filter (where jsonb_array_length(r.errors) > 0)::integer,
+    count(*) filter (where jsonb_array_length(r.warnings) > 0)::integer
+  into v_row_count, v_error_count, v_warning_count
+  from public.doh_highway_import_rows r
+  where r.batch_id = v_batch_id;
+
+  update public.doh_highway_import_batches b
+  set
+    row_count = coalesce(v_row_count, 0),
+    error_count = coalesce(v_error_count, 0),
+    warning_count = coalesce(v_warning_count, 0)
+  where b.id = v_batch_id;
+
+  select jsonb_build_object(
+    'id', b.id,
+    'kind', b.kind,
+    'file_name', b.file_name,
+    'file_sha256', b.file_sha256,
+    'source_dataset_version', b.source_dataset_version,
+    'status', b.status,
+    'row_count', b.row_count,
+    'error_count', b.error_count,
+    'warning_count', b.warning_count,
+    'committed_count', b.committed_count,
+    'skipped_count', b.skipped_count,
+    'created_at', b.created_at,
+    'committed_at', b.committed_at,
+    'discarded_at', b.discarded_at
+  ) into v_batch_doc
+  from public.doh_highway_import_batches b
+  where b.id = v_batch_id;
+
+  select coalesce((
+    select jsonb_agg(
+      jsonb_build_object(
+        'id', r.id,
+        'row_no', r.row_no,
+        'raw', r.raw,
+        'normalized', r.normalized,
+        'errors', r.errors,
+        'warnings', r.warnings,
+        'target_id', r.target_id
+      )
+      order by r.row_no
+    )
+    from public.doh_highway_import_rows r
+    where r.batch_id = v_batch_id
+  ), '[]'::jsonb) into v_rows_doc;
+
+  insert into public.doh_highway_audit_log (
+    workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+  ) values (
+    v_uid, 'section', v_batch_id, 'import_batch_stage', null, v_batch_doc
+  );
+
+  return jsonb_build_object(
+    'batch', v_batch_doc,
+    'rows', v_rows_doc
+  );
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.pn2_highway_commit_import_internal_row_v1(requested_batch_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+ SET statement_timeout TO '30s'
+AS $function$
+-- pavement-side-compat-v1
+declare
+  v_uid uuid := '00000000-0000-0000-0000-000000000001'::uuid;
+  v_batch_id text := btrim(coalesce(requested_batch_id, ''));
+  v_kind text;
+  v_status text;
+  v_before_batch jsonb;
+  v_after_batch jsonb;
+  v_committed integer := 0;
+  v_skipped integer := 0;
+  v_err_count integer := 0;
+begin
+  if v_batch_id = '' then
+    raise exception 'กรุณาระบุรหัสชุดนำเข้า (batch_id)';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_uid::text || ':highway_p2', 0));
+
+  select
+    b.kind,
+    b.status,
+    jsonb_build_object(
+      'id', b.id,
+      'kind', b.kind,
+      'file_name', b.file_name,
+      'file_sha256', b.file_sha256,
+      'source_dataset_version', b.source_dataset_version,
+      'status', b.status,
+      'row_count', b.row_count,
+      'error_count', b.error_count,
+      'warning_count', b.warning_count,
+      'committed_count', b.committed_count,
+      'skipped_count', b.skipped_count,
+      'created_at', b.created_at,
+      'committed_at', b.committed_at,
+      'discarded_at', b.discarded_at
+    ),
+    b.committed_count,
+    b.skipped_count
+  into v_kind, v_status, v_before_batch, v_committed, v_skipped
+  from public.doh_highway_import_batches b
+  where b.workspace_id = v_uid and b.id = v_batch_id;
+
+  if v_before_batch is null then
+    raise exception 'ไม่พบชุดนำเข้า: %', v_batch_id;
+  end if;
+
+  if v_status = 'discarded' then
+    raise exception 'ชุดนำเข้าถูกยกเลิกแล้ว ไม่สามารถยืนยันได้: %', v_batch_id;
+  end if;
+
+  if v_status = 'committed' then
+    return jsonb_build_object(
+      'batch', v_before_batch,
+      'committed', v_committed,
+      'skipped', v_skipped,
+      'already_committed', true
+    );
+  end if;
+
+  if v_kind = 'pavement_xml' then
+    -- Do not silently reinterpret older staged rows recorded for a separate side.
+    if exists (
+      select 1 from public.doh_highway_import_rows r
+      where r.workspace_id = v_uid and r.batch_id = v_batch_id
+        and jsonb_array_length(r.errors) = 0 and r.normalized is not null
+        and public.pn2_highway_normalize_side(coalesce(r.normalized->>'side', r.normalized->>'direction', '')) is distinct from 'both'
+    ) then
+      raise exception 'บัญชีผิวทางใช้หนึ่งแถวต่อช่วงทั้งสองฝั่ง ให้แยกข้อมูลด้วยช่องจราจรซ้ายและขวา กรุณาตรวจตัวอย่างใหม่';
+    end if;
+
+    -- Flag non-exact overlap against existing active pavement segments
+    with overlap_hits as (
+      select
+        r.id as import_row_id,
+        min(seg.id) as conflict_seg_id
+      from public.doh_highway_import_rows r
+      join public.doh_highway_pavement_segments seg
+        on seg.workspace_id = v_uid
+       and seg.is_active
+       and seg.section_id = r.normalized->>'section_id'
+       and seg.survey_year = (r.normalized->>'survey_year')::integer
+       and seg.lane = coalesce(nullif(btrim(coalesce(r.normalized->>'lane', '')), ''), 'all')
+       and seg.km_start_m < (r.normalized->>'km_end_m')::integer
+       and (r.normalized->>'km_start_m')::integer < seg.km_end_m
+       and not (
+         seg.km_start_m = (r.normalized->>'km_start_m')::integer
+         and seg.km_end_m = (r.normalized->>'km_end_m')::integer
+       )
+      where r.workspace_id = v_uid
+        and r.batch_id = v_batch_id
+        and jsonb_array_length(r.errors) = 0
+        and r.normalized is not null
+      group by r.id
+    )
+    update public.doh_highway_import_rows r
+    set errors = r.errors || jsonb_build_array('ช่วง กม. ทับซ้อนกับช่วงผิวทางที่ใช้งานอยู่ (' || oh.conflict_seg_id || ')')
+    from overlap_hits oh
+    where r.id = oh.import_row_id;
+
+    -- Check the preview identity/revision before any change to current pavement records.
+    if exists (
+      select 1
+      from public.doh_highway_import_rows r
+      left join public.doh_highway_pavement_segments p
+        on p.workspace_id = v_uid and p.is_active
+       and p.section_id = r.normalized->>'section_id'
+       and p.survey_year = (r.normalized->>'survey_year')::integer
+       and p.lane = coalesce(nullif(btrim(r.normalized->>'lane'),''),'all')
+       and p.km_start_m = (r.normalized->>'km_start_m')::integer
+       and p.km_end_m = (r.normalized->>'km_end_m')::integer
+      where r.workspace_id = v_uid and r.batch_id = v_batch_id
+        and jsonb_array_length(r.errors) = 0
+        and jsonb_typeof(r.normalized->'pavement_details_v2') = 'object'
+        and (
+          p.id is distinct from nullif(r.normalized->>'pavement_expected_id','')
+          or p.updated_at is distinct from nullif(r.normalized->>'pavement_expected_updated_at','')::timestamptz
+        )
+    ) then
+      raise exception 'ข้อมูลผิวทางเปลี่ยนหลังตรวจไฟล์ กรุณาตรวจข้อมูลก่อนนำเข้าอีกครั้ง';
+    end if;
+
+    -- Exact KM match -> update existing active segment (bump geometry_revision if geometry changed)
+    with exact_matches as (
+      select distinct on (seg.id)
+        r.id as import_row_id,
+        r.row_no,
+        seg.id as seg_id,
+        seg.section_id,
+        r.normalized->>'surface_type' as new_surface_type,
+        (r.normalized->>'width_m')::numeric(8,2) as new_width_m,
+        case when jsonb_typeof(r.normalized->'pavement_details_v2') = 'object' then (
+          select coalesce(jsonb_object_agg(d.key,d.value),'{}'::jsonb)
+          from jsonb_each(r.normalized->'pavement_details_v2') d
+          where case
+            when d.key in ('lanes_left','lanes_right') then jsonb_typeof(d.value) = 'number' and (d.value #>> '{}') ~ '^[0-4]$'
+            when d.key = 'median_width_m' then jsonb_typeof(d.value) = 'number' and (d.value #>> '{}') ~ '^[0-9]{1,4}(\.[0-9]{1,3})?$'
+            when d.key = 'lane_details' then case when jsonb_typeof(d.value) = 'array' then
+              jsonb_array_length(d.value) <= 8 and not exists (
+                select 1 from jsonb_array_elements(d.value) as detail_entry(value)
+                where jsonb_typeof(detail_entry.value) <> 'object' or coalesce(detail_entry.value->>'lane','') !~ '^[LR][1-4]$'
+                  or coalesce(length(detail_entry.value->>'surface_type'),0) > 60 or coalesce(length(detail_entry.value->>'shoulder_type'),0) > 60
+              ) else false end
+            when d.key in ('median_type','eq','mission','road_type','road_form','province_name','amphoe_name','tambon_name','note') then
+              jsonb_typeof(d.value) = 'string' and length(d.value #>> '{}') between 1 and (case when d.key='note' then 300 else 80 end)
+            else false
+          end
+        ) else null end as new_details,
+        case when r.normalized ? 'geometry' and jsonb_typeof(r.normalized->'geometry') = 'object'
+             then r.normalized->'geometry' else null end as new_geom,
+        jsonb_build_object(
+          'id', seg.id,
+          'section_id', seg.section_id,
+          'survey_year', seg.survey_year,
+          'side', 'both',
+          'lane', seg.lane,
+          'surface_type', seg.surface_type,
+          'width_m', seg.width_m,
+          'km_start_m', seg.km_start_m,
+          'km_end_m', seg.km_end_m,
+          'geometry_revision', seg.geometry_revision,
+          'source_batch_id', seg.source_batch_id,
+          'is_active', seg.is_active
+        ) as before_doc
+      from public.doh_highway_import_rows r
+      join public.doh_highway_pavement_segments seg
+        on seg.workspace_id = v_uid
+       and seg.is_active
+       and seg.section_id = r.normalized->>'section_id'
+       and seg.survey_year = (r.normalized->>'survey_year')::integer
+       and seg.lane = coalesce(nullif(btrim(coalesce(r.normalized->>'lane', '')), ''), 'all')
+       and seg.km_start_m = (r.normalized->>'km_start_m')::integer
+       and seg.km_end_m = (r.normalized->>'km_end_m')::integer
+      where r.workspace_id = v_uid
+        and r.batch_id = v_batch_id
+        and jsonb_array_length(r.errors) = 0
+        and r.normalized is not null
+      order by seg.id, r.row_no
+    ),
+    updated_segs as (
+      update public.doh_highway_pavement_segments seg
+      set
+        surface_type = case when em.new_details is not null then seg.surface_type else em.new_surface_type end,
+        width_m = case when em.new_details is not null then seg.width_m else em.new_width_m end,
+        details = case when em.new_details is not null then coalesce(seg.details,'{}'::jsonb) || em.new_details else seg.details end,
+        geometry = case when em.new_details is not null then seg.geometry else em.new_geom end,
+        geometry_revision = case
+          when em.new_details is null and em.new_geom is distinct from seg.geometry then seg.geometry_revision + 1
+          else seg.geometry_revision
+        end,
+        source_batch_id = v_batch_id,
+        updated_at = now()
+      from exact_matches em
+      where seg.id = em.seg_id
+      returning
+        em.import_row_id,
+        seg.id as seg_id,
+        seg.section_id,
+        em.before_doc,
+        jsonb_build_object(
+          'id', seg.id,
+          'section_id', seg.section_id,
+          'survey_year', seg.survey_year,
+          'side', 'both',
+          'lane', seg.lane,
+          'surface_type', seg.surface_type,
+          'width_m', seg.width_m,
+          'km_start_m', seg.km_start_m,
+          'km_end_m', seg.km_end_m,
+          'geometry_revision', seg.geometry_revision,
+          'source_batch_id', seg.source_batch_id,
+          'is_active', seg.is_active
+        ) as after_doc
+    ),
+    mark_updated as (
+      update public.doh_highway_import_rows r
+      set target_id = us.seg_id
+      from updated_segs us
+      where r.id = us.import_row_id
+      returning us.seg_id
+    )
+    insert into public.doh_highway_audit_log (
+      workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+    )
+    select
+      v_uid, 'section', us.section_id, 'import_pavement_update', us.before_doc, us.after_doc
+    from updated_segs us;
+
+    -- Remaining error-free rows with target_id is null -> insert new pavement segments
+    with new_candidates as (
+      select distinct on (
+        r.normalized->>'section_id',
+        (r.normalized->>'survey_year')::integer,
+        coalesce(nullif(btrim(coalesce(r.normalized->>'lane', '')), ''), 'all'),
+        (r.normalized->>'km_start_m')::integer,
+        (r.normalized->>'km_end_m')::integer
+      )
+        r.id as import_row_id,
+        'HWY-PV-' || upper(substr(md5(v_batch_id || '|' || r.row_no::text || '|' || clock_timestamp()::text || '|' || txid_current()::text), 1, 12)) as new_id,
+        r.normalized->>'section_id' as section_id,
+        (r.normalized->>'survey_year')::integer as survey_year,
+        coalesce(nullif(btrim(coalesce(r.normalized->>'lane', '')), ''), 'all') as lane,
+        r.normalized->>'surface_type' as surface_type,
+        (r.normalized->>'width_m')::numeric(8,2) as width_m,
+        (r.normalized->>'km_start_m')::integer as km_start_m,
+        (r.normalized->>'km_end_m')::integer as km_end_m,
+        case when jsonb_typeof(r.normalized->'pavement_details_v2') = 'object' then (
+          select coalesce(jsonb_object_agg(d.key,d.value),'{}'::jsonb)
+          from jsonb_each(r.normalized->'pavement_details_v2') d
+          where case
+            when d.key in ('lanes_left','lanes_right') then jsonb_typeof(d.value) = 'number' and (d.value #>> '{}') ~ '^[0-4]$'
+            when d.key = 'median_width_m' then jsonb_typeof(d.value) = 'number' and (d.value #>> '{}') ~ '^[0-9]{1,4}(\.[0-9]{1,3})?$'
+            when d.key = 'lane_details' then case when jsonb_typeof(d.value) = 'array' then
+              jsonb_array_length(d.value) <= 8 and not exists (
+                select 1 from jsonb_array_elements(d.value) as detail_entry(value)
+                where jsonb_typeof(detail_entry.value) <> 'object' or coalesce(detail_entry.value->>'lane','') !~ '^[LR][1-4]$'
+                  or coalesce(length(detail_entry.value->>'surface_type'),0) > 60 or coalesce(length(detail_entry.value->>'shoulder_type'),0) > 60
+              ) else false end
+            when d.key in ('median_type','eq','mission','road_type','road_form','province_name','amphoe_name','tambon_name','note') then
+              jsonb_typeof(d.value) = 'string' and length(d.value #>> '{}') between 1 and (case when d.key='note' then 300 else 80 end)
+            else false
+          end
+        ) else null end as new_details,
+        case when r.normalized ? 'geometry' and jsonb_typeof(r.normalized->'geometry') = 'object'
+             then r.normalized->'geometry' else null end as geometry
+      from public.doh_highway_import_rows r
+      where r.workspace_id = v_uid
+        and r.batch_id = v_batch_id
+        and r.target_id is null
+        and jsonb_array_length(r.errors) = 0
+        and r.normalized is not null
+      order by
+        r.normalized->>'section_id',
+        (r.normalized->>'survey_year')::integer,
+        coalesce(nullif(btrim(coalesce(r.normalized->>'lane', '')), ''), 'all'),
+        (r.normalized->>'km_start_m')::integer,
+        (r.normalized->>'km_end_m')::integer,
+        r.row_no
+    ),
+    inserted_segs as (
+      insert into public.doh_highway_pavement_segments (
+        id, workspace_id, section_id, survey_year, lane, surface_type, width_m,
+        km_start_m, km_end_m, geometry, source_batch_id, is_active, geometry_revision, details
+      )
+      select
+        nc.new_id, v_uid, nc.section_id, nc.survey_year, nc.lane, nc.surface_type, nc.width_m,
+        nc.km_start_m, nc.km_end_m, nc.geometry, v_batch_id, true, 1, coalesce(nc.new_details,'{}'::jsonb)
+      from new_candidates nc
+      returning
+        id, section_id, survey_year, lane, surface_type, width_m,
+        km_start_m, km_end_m, geometry_revision, source_batch_id, is_active
+    ),
+    mark_inserted as (
+      update public.doh_highway_import_rows r
+      set target_id = nc.new_id
+      from new_candidates nc
+      where r.id = nc.import_row_id
+      returning nc.new_id
+    )
+    insert into public.doh_highway_audit_log (
+      workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+    )
+    select
+      v_uid,
+      'section',
+      ins.section_id,
+      'import_pavement_create',
+      null,
+      jsonb_build_object(
+        'id', ins.id,
+        'section_id', ins.section_id,
+        'survey_year', ins.survey_year,
+        'side', 'both',
+        'lane', ins.lane,
+        'surface_type', ins.surface_type,
+        'width_m', ins.width_m,
+        'km_start_m', ins.km_start_m,
+        'km_end_m', ins.km_end_m,
+        'geometry_revision', ins.geometry_revision,
+        'source_batch_id', ins.source_batch_id,
+        'is_active', ins.is_active
+      )
+    from inserted_segs ins;
+
+  else
+    -- kind = 'row_csv'
+    with overlap_hits as (
+      select
+        r.id as import_row_id,
+        min(seg.id) as conflict_seg_id
+      from public.doh_highway_import_rows r
+      join public.doh_highway_row_segments seg
+        on seg.workspace_id = v_uid
+       and seg.is_active
+       and seg.section_id = r.normalized->>'section_id'
+       and seg.side = coalesce(r.normalized->>'side', 'both')
+       and seg.km_start_m < (r.normalized->>'km_end_m')::integer
+       and (r.normalized->>'km_start_m')::integer < seg.km_end_m
+       and not (
+         seg.km_start_m = (r.normalized->>'km_start_m')::integer
+         and seg.km_end_m = (r.normalized->>'km_end_m')::integer
+       )
+      where r.workspace_id = v_uid
+        and r.batch_id = v_batch_id
+        and jsonb_array_length(r.errors) = 0
+        and r.normalized is not null
+      group by r.id
+    )
+    update public.doh_highway_import_rows r
+    set errors = r.errors || jsonb_build_array('ช่วง กม. ทับซ้อนกับข้อมูลเขตทางที่ใช้งานอยู่ (' || oh.conflict_seg_id || ')')
+    from overlap_hits oh
+    where r.id = oh.import_row_id;
+
+    with exact_matches as (
+      select distinct on (seg.id)
+        r.id as import_row_id,
+        r.row_no,
+        seg.id as seg_id,
+        seg.section_id,
+        (r.normalized->>'row_width_left_m')::numeric(8,2) as new_left_m,
+        (r.normalized->>'row_width_right_m')::numeric(8,2) as new_right_m,
+        nullif(btrim(coalesce(r.normalized->>'legal_reference', '')), '') as new_legal_ref,
+        case when r.normalized ? 'geometry' and jsonb_typeof(r.normalized->'geometry') = 'object'
+             then r.normalized->'geometry' else null end as new_geom,
+        jsonb_build_object(
+          'id', seg.id,
+          'section_id', seg.section_id,
+          'km_start_m', seg.km_start_m,
+          'km_end_m', seg.km_end_m,
+          'side', seg.side,
+          'row_width_left_m', seg.row_width_left_m,
+          'row_width_right_m', seg.row_width_right_m,
+          'legal_reference', seg.legal_reference,
+          'geometry_revision', seg.geometry_revision,
+          'source_batch_id', seg.source_batch_id,
+          'is_active', seg.is_active
+        ) as before_doc
+      from public.doh_highway_import_rows r
+      join public.doh_highway_row_segments seg
+        on seg.workspace_id = v_uid
+       and seg.is_active
+       and seg.section_id = r.normalized->>'section_id'
+       and seg.side = coalesce(r.normalized->>'side', 'both')
+       and seg.km_start_m = (r.normalized->>'km_start_m')::integer
+       and seg.km_end_m = (r.normalized->>'km_end_m')::integer
+      where r.workspace_id = v_uid
+        and r.batch_id = v_batch_id
+        and jsonb_array_length(r.errors) = 0
+        and r.normalized is not null
+      order by seg.id, r.row_no
+    ),
+    updated_segs as (
+      update public.doh_highway_row_segments seg
+      set
+        row_width_left_m = coalesce(em.new_left_m, seg.row_width_left_m),
+        row_width_right_m = coalesce(em.new_right_m, seg.row_width_right_m),
+        legal_reference = coalesce(em.new_legal_ref, seg.legal_reference),
+        geometry = coalesce(em.new_geom, seg.geometry),
+        geometry_revision = case
+          when em.new_geom is not null and em.new_geom is distinct from seg.geometry then seg.geometry_revision + 1
+          else seg.geometry_revision
+        end,
+        source_batch_id = v_batch_id,
+        updated_at = now()
+      from exact_matches em
+      where seg.id = em.seg_id
+        and (
+          (em.new_left_m is not null and em.new_left_m is distinct from seg.row_width_left_m)
+          or (em.new_right_m is not null and em.new_right_m is distinct from seg.row_width_right_m)
+          or (em.new_legal_ref is not null and em.new_legal_ref is distinct from seg.legal_reference)
+          or (em.new_geom is not null and em.new_geom is distinct from seg.geometry)
+        )
+      returning
+        em.import_row_id,
+        seg.id as seg_id,
+        seg.section_id,
+        em.before_doc,
+        jsonb_build_object(
+          'id', seg.id,
+          'section_id', seg.section_id,
+          'km_start_m', seg.km_start_m,
+          'km_end_m', seg.km_end_m,
+          'side', seg.side,
+          'row_width_left_m', seg.row_width_left_m,
+          'row_width_right_m', seg.row_width_right_m,
+          'legal_reference', seg.legal_reference,
+          'geometry_revision', seg.geometry_revision,
+          'source_batch_id', seg.source_batch_id,
+          'is_active', seg.is_active
+        ) as after_doc
+    ),
+    mark_updated as (
+      update public.doh_highway_import_rows r
+      set target_id = us.seg_id
+      from updated_segs us
+      where r.id = us.import_row_id
+      returning us.seg_id
+    )
+    insert into public.doh_highway_audit_log (
+      workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+    )
+    select
+      v_uid, 'section', us.section_id, 'import_row_update', us.before_doc, us.after_doc
+    from updated_segs us;
+
+    with new_candidates as (
+      select distinct on (
+        r.normalized->>'section_id',
+        coalesce(r.normalized->>'side', 'both'),
+        (r.normalized->>'km_start_m')::integer,
+        (r.normalized->>'km_end_m')::integer
+      )
+        r.id as import_row_id,
+        'HWY-ROW-' || upper(substr(md5(v_batch_id || '|' || r.row_no::text || '|' || clock_timestamp()::text || '|' || txid_current()::text), 1, 12)) as new_id,
+        r.normalized->>'section_id' as section_id,
+        (r.normalized->>'km_start_m')::integer as km_start_m,
+        (r.normalized->>'km_end_m')::integer as km_end_m,
+        coalesce(r.normalized->>'side', 'both') as side,
+        (r.normalized->>'row_width_left_m')::numeric(8,2) as row_width_left_m,
+        (r.normalized->>'row_width_right_m')::numeric(8,2) as row_width_right_m,
+        nullif(btrim(coalesce(r.normalized->>'legal_reference', '')), '') as legal_reference,
+        case when r.normalized ? 'geometry' and jsonb_typeof(r.normalized->'geometry') = 'object'
+             then r.normalized->'geometry' else null end as geometry
+      from public.doh_highway_import_rows r
+      where r.workspace_id = v_uid
+        and r.batch_id = v_batch_id
+        and r.target_id is null
+        and jsonb_array_length(r.errors) = 0
+        and r.normalized is not null
+        and not exists (
+          select 1
+          from public.doh_highway_row_segments seg
+          where seg.workspace_id = v_uid and seg.is_active
+            and seg.section_id = r.normalized->>'section_id'
+            and seg.side = coalesce(r.normalized->>'side', 'both')
+            and seg.km_start_m = (r.normalized->>'km_start_m')::integer
+            and seg.km_end_m = (r.normalized->>'km_end_m')::integer
+        )
+      order by
+        r.normalized->>'section_id',
+        coalesce(r.normalized->>'side', 'both'),
+        (r.normalized->>'km_start_m')::integer,
+        (r.normalized->>'km_end_m')::integer,
+        r.row_no
+    ),
+    inserted_segs as (
+      insert into public.doh_highway_row_segments (
+        id, workspace_id, section_id, km_start_m, km_end_m, side,
+        row_width_left_m, row_width_right_m, legal_reference, geometry,
+        source_batch_id, is_active, geometry_revision
+      )
+      select
+        nc.new_id, v_uid, nc.section_id, nc.km_start_m, nc.km_end_m, nc.side,
+        nc.row_width_left_m, nc.row_width_right_m, nc.legal_reference, nc.geometry,
+        v_batch_id, true, 1
+      from new_candidates nc
+      returning
+        id, section_id, km_start_m, km_end_m, side, row_width_left_m, row_width_right_m,
+        legal_reference, geometry_revision, source_batch_id, is_active
+    ),
+    mark_inserted as (
+      update public.doh_highway_import_rows r
+      set target_id = nc.new_id
+      from new_candidates nc
+      where r.id = nc.import_row_id
+      returning nc.new_id
+    )
+    insert into public.doh_highway_audit_log (
+      workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+    )
+    select
+      v_uid,
+      'section',
+      ins.section_id,
+      'import_row_create',
+      null,
+      jsonb_build_object(
+        'id', ins.id,
+        'section_id', ins.section_id,
+        'km_start_m', ins.km_start_m,
+        'km_end_m', ins.km_end_m,
+        'side', ins.side,
+        'row_width_left_m', ins.row_width_left_m,
+        'row_width_right_m', ins.row_width_right_m,
+        'legal_reference', ins.legal_reference,
+        'geometry_revision', ins.geometry_revision,
+        'source_batch_id', ins.source_batch_id,
+        'is_active', ins.is_active
+      )
+    from inserted_segs ins;
+  end if;
+
+  select
+    count(*) filter (where r.target_id is not null)::integer,
+    count(*) filter (where r.target_id is null)::integer,
+    count(*) filter (where jsonb_array_length(r.errors) > 0)::integer
+  into v_committed, v_skipped, v_err_count
+  from public.doh_highway_import_rows r
+  where r.workspace_id = v_uid and r.batch_id = v_batch_id;
+
+  update public.doh_highway_import_batches b
+  set
+    status = 'committed',
+    committed_at = now(),
+    committed_count = coalesce(v_committed, 0),
+    skipped_count = coalesce(v_skipped, 0),
+    error_count = coalesce(v_err_count, 0)
+  where b.workspace_id = v_uid and b.id = v_batch_id;
+
+  select jsonb_build_object(
+    'id', b.id,
+    'kind', b.kind,
+    'file_name', b.file_name,
+    'file_sha256', b.file_sha256,
+    'source_dataset_version', b.source_dataset_version,
+    'status', b.status,
+    'row_count', b.row_count,
+    'error_count', b.error_count,
+    'warning_count', b.warning_count,
+    'committed_count', b.committed_count,
+    'skipped_count', b.skipped_count,
+    'created_at', b.created_at,
+    'committed_at', b.committed_at,
+    'discarded_at', b.discarded_at
+  ) into v_after_batch
+  from public.doh_highway_import_batches b
+  where b.workspace_id = v_uid and b.id = v_batch_id;
+
+  insert into public.doh_highway_audit_log (
+    workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+  ) values (
+    v_uid, 'section', v_batch_id, 'import_batch_commit', v_before_batch, v_after_batch
+  );
+
+  return jsonb_build_object(
+    'batch', v_after_batch,
+    'committed', coalesce(v_committed, 0),
+    'skipped', coalesce(v_skipped, 0),
+    'already_committed', false
+  );
+end;
+$function$;
+
+notify pgrst, 'reload schema';
+
+commit;
+
+-- Source: 20261221003700_pavement_drop_side.sql
+begin;
+-- Phase 2: physically retire the pavement side after phase-1 functions are installed.
+-- Rollback: restore side with default both before reverting the old app/RPC contract.
+set local lock_timeout = '5s';
+select pg_advisory_xact_lock(hashtextextended('00000000-0000-0000-0000-000000000001:highway', 0));
+select pg_advisory_xact_lock(hashtextextended('00000000-0000-0000-0000-000000000001:highway_p2', 0));
+lock table public.doh_highway_pavement_segments in access exclusive mode;
+do $$
+begin
+  if exists (
+    select 1 from pg_attribute where attrelid='public.doh_highway_pavement_segments'::regclass
+      and attname='side' and not attisdropped
+  ) then
+    if exists (select 1 from public.doh_highway_pavement_segments where side is distinct from 'both') then
+      raise exception 'พบบัญชีผิวทางที่ยังแยกฝั่ง กรุณาตรวจข้อมูลก่อนถอด side';
+    end if;
+  end if;
+end $$;
+do $$
+declare target text;
+begin
+  foreach target in array array[
+    'public.pn2_highway_list_segments(text,text,integer)',
+    'public.pn2_highway_pavement_distance_v1()',
+    'public.pn2_highway_toggle_active(text,text,boolean)',
+    'public.pn2_highway_upsert_pavement_segment(jsonb)',
+    'public.pn2_highway_stage_import_internal_row_v1(jsonb)',
+    'public.pn2_highway_commit_import_internal_row_v1(text)'
+  ] loop
+    if strpos(coalesce(pg_get_functiondef(to_regprocedure(target)),''), 'pavement-side-compat-v1')=0 then
+      raise exception 'ฐานข้อมูลยังไม่พร้อมถอด side ของบัญชีผิวทาง';
+    end if;
+  end loop;
+end $$;
+
+create unique index if not exists doh_highway_pavement_active_lane_key_uidx
+  on public.doh_highway_pavement_segments (workspace_id, section_id, survey_year, lane, km_start_m, km_end_m)
+  where is_active;
+
+alter table public.doh_highway_pavement_segments drop column if exists side restrict;
+notify pgrst, 'reload schema';
+
+commit;
+
+-- Source: 20261221013200_pavement_lane_total.sql
+-- Keep recorded zero distinct from a missing lane count. Preserve the original details.
+begin;
+set local lock_timeout = '5s';
+alter table public.doh_highway_pavement_segments
+  add column if not exists lanes_total integer generated always as (
+    case
+      when coalesce(details->>'lanes_left', details->>'lanesLeft') ~ '^[0-9]{1,4}$'
+       and coalesce(details->>'lanes_right', details->>'lanesRight') ~ '^[0-9]{1,4}$'
+      then coalesce(details->>'lanes_left', details->>'lanesLeft')::integer
+         + coalesce(details->>'lanes_right', details->>'lanesRight')::integer
+    end
+  ) stored;
+do $$
+begin
+  if not exists (select 1 from pg_attribute
+                where attrelid='public.doh_highway_pavement_segments'::regclass
+                  and attname='lanes_total' and not attisdropped
+                  and atttypid='integer'::regtype and attgenerated='s') then
+    raise exception 'คอลัมน์จำนวนช่องจราจรรวมไม่ตรงกับโครงสร้างที่กำหนด';
+  end if;
+end $$;
+notify pgrst, 'reload schema';
+commit;
+
+-- Source: 20261221073000_highway_maintenance_depot_registry.sql
+-- Add the canonical depot catalog; no real seed or existing assignment changes.
+begin;
+
+create table if not exists public.doh_highway_maintenance_depots (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null default '00000000-0000-0000-0000-000000000001'::uuid,
+  depot_code text not null check (depot_code <> '' and depot_code = btrim(depot_code)),
+  depot_name text not null check (depot_name <> '' and depot_name = btrim(depot_name)),
+  unique (workspace_id, id),
+  unique (workspace_id, depot_code),
+  unique (workspace_id, depot_name)
+);
+alter table public.doh_highway_maintenance_depots enable row level security;
+revoke all on table public.doh_highway_maintenance_depots from public, anon, authenticated;
+
+alter table public.doh_highway_control_sections add column if not exists depot_id uuid;
+do $$
+begin
+  if not exists (select from pg_constraint where conrelid = 'public.doh_highway_control_sections'::regclass and conname = 'doh_highway_sections_depot_fk') then
+    alter table public.doh_highway_control_sections
+      add constraint doh_highway_sections_depot_fk foreign key (workspace_id, depot_id)
+      references public.doh_highway_maintenance_depots(workspace_id, id);
+  end if;
+end;
+$$;
+create index if not exists doh_highway_sections_depot_idx
+  on public.doh_highway_control_sections (workspace_id, depot_id) where depot_id is not null;
+
+-- Keep current registry matching intact; enrich only the exact sections it returned.
+create schema if not exists pn_highway_depot_private;
+revoke all on schema pn_highway_depot_private from public, anon, authenticated;
+
+do $$
+begin
+  if to_regprocedure('pn_highway_depot_private.pn2_highway_list_registry(text,text,boolean)') is null then
+    alter function public.pn2_highway_list_registry(text,text,boolean) set schema pn_highway_depot_private;
+  end if;
+end;
+$$;
+revoke all on function pn_highway_depot_private.pn2_highway_list_registry(text,text,boolean) from public, anon, authenticated;
+
+create or replace function public.pn2_highway_list_registry(
+  requested_province text default null,
+  requested_query text default null,
+  requested_include_inactive boolean default false
+) returns jsonb
+language plpgsql stable security definer
+set search_path = pg_catalog, pg_temp
+set statement_timeout = '15s'
+as $$
+declare
+  v_workspace constant uuid := '00000000-0000-0000-0000-000000000001';
+  v_registry jsonb := pn_highway_depot_private.pn2_highway_list_registry(
+    requested_province, requested_query, requested_include_inactive);
+begin
+  return v_registry || jsonb_build_object(
+    'depot_assignment_v1', true,
+    'depots', (select coalesce(jsonb_agg(jsonb_build_object(
+      'id', d.id, 'code', d.depot_code, 'name', d.depot_name
+    ) order by d.depot_code, d.id), '[]'::jsonb)
+    from public.doh_highway_maintenance_depots d where d.workspace_id = v_workspace),
+    'sections', (select coalesce(jsonb_agg(item.doc || jsonb_build_object(
+      'depot_id', s.depot_id) order by item.ordinal), '[]'::jsonb)
+    from jsonb_array_elements(v_registry->'sections') with ordinality as item(doc, ordinal)
+    join public.doh_highway_control_sections s on s.workspace_id = v_workspace and s.id = item.doc->>'id')
+  );
+end;
+$$;
+revoke all on function public.pn2_highway_list_registry(text,text,boolean) from public;
+grant execute on function public.pn2_highway_list_registry(text,text,boolean) to anon, authenticated;
+
+-- Old clients keep the original writer. A changed depot must go through this
+-- versioned RPC; invoking it against an old schema cannot silently save without the depot.
+create or replace function public.pn2_highway_save_section_depot_v1(
+  payload jsonb, requested_depot uuid, expected_depot uuid
+) returns jsonb
+language plpgsql security definer
+set search_path = pg_catalog, pg_temp
+set statement_timeout = '15s'
+as $$
+declare
+  v_workspace constant uuid := '00000000-0000-0000-0000-000000000001';
+  v_id text := nullif(btrim(payload->>'id'), '');
+  v_prior uuid;
+  v_result jsonb;
+begin
+  if requested_depot is not null and not exists (
+    select from public.doh_highway_maintenance_depots where workspace_id = v_workspace and id = requested_depot
+  ) then
+    raise exception 'ไม่พบหมวดทางหลวงในทะเบียน';
+  end if;
+  -- Follow the original registry writer's lock order before locking a section.
+  perform pg_advisory_xact_lock(hashtextextended(v_workspace::text || ':highway', 0));
+  if v_id is not null then
+    select depot_id into v_prior from public.doh_highway_control_sections
+      where workspace_id = v_workspace and id = v_id for update;
+    if not found or v_prior is distinct from expected_depot then
+      raise exception 'หมวดทางหลวงเปลี่ยนแล้ว กรุณาโหลดตอนควบคุมใหม่';
+    end if;
+  end if;
+  v_result := public.pn2_highway_upsert_control_section(payload);
+  v_id := v_result #>> '{section,id}';
+  if requested_depot is distinct from v_prior then
+    update public.doh_highway_control_sections set depot_id = requested_depot
+      where workspace_id = v_workspace and id = v_id;
+    if not found then raise exception 'ไม่พบตอนควบคุมหลังบันทึก'; end if;
+    insert into public.doh_highway_audit_log (workspace_id, entity_kind, entity_id, action, before_doc, after_doc)
+      values (v_workspace, 'section', v_id, 'update_depot',
+      jsonb_build_object('depot_id', v_prior), jsonb_build_object('depot_id', requested_depot));
+  end if;
+  return jsonb_set(v_result, '{section,depot_id}', coalesce(to_jsonb(requested_depot),'null'::jsonb));
+end;
+$$;
+revoke all on function public.pn2_highway_save_section_depot_v1(jsonb,uuid,uuid) from public;
+grant execute on function public.pn2_highway_save_section_depot_v1(jsonb,uuid,uuid) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Source: 20261221120000_row_retire_side_legal_reference.sql
+-- ROW-only physical side/legal ref retirement; apply after pavement compatibility.
+begin;
+set local lock_timeout='3s';
+set local statement_timeout='20s';
+
+do $preflight$
+declare
+ uid constant uuid:='00000000-0000-0000-0000-000000000001'::uuid;
+ has_side boolean; has_legal boolean;
+begin
+ perform pg_advisory_xact_lock(hashtextextended(uid::text||':highway',0));
+ perform pg_advisory_xact_lock(hashtextextended(uid::text||':highway_p2',0));
+ lock table public.doh_highway_row_segments in access exclusive mode;
+ select exists(select from pg_attribute where attrelid='public.doh_highway_row_segments'::regclass and attname='side' and not attisdropped),
+  exists(select from pg_attribute where attrelid='public.doh_highway_row_segments'::regclass and attname='legal_reference' and not attisdropped)
+ into has_side,has_legal;
+ if has_side is distinct from has_legal then raise exception 'ROW phase v2 has an incomplete prior physical shape'; end if;
+ if has_side then
+  if exists(select from public.doh_highway_row_segments where side is distinct from 'both') then
+   raise exception using errcode='23514',message='พบประวัติเขตทางที่ไม่ใช่ทั้งสองฝั่ง ยังไม่ได้ตัดคอลัมน์';
+  end if;
+  if exists(select from public.doh_highway_row_segments where btrim(coalesce(legal_reference,''))<>'') then
+   raise exception using errcode='23514',message='พบข้อมูลอ้างอิงเขตทางเดิม ยังไม่ได้ตัดคอลัมน์';
+  end if;
+  if exists(select from public.doh_highway_row_segments a
+   join public.doh_highway_row_segments b on a.workspace_id=b.workspace_id and a.section_id=b.section_id and a.id<b.id
+   where a.is_active and b.is_active and a.km_start_m<b.km_end_m and b.km_start_m<a.km_end_m) then
+   raise exception using errcode='23P01',message='พบช่วงเขตทางทับซ้อนเมื่อไม่นับฝั่ง ยังไม่ได้ตัดคอลัมน์';
+  end if;
+ end if;
+ if not exists(select from pg_attribute a join pg_attrdef d on d.adrelid=a.attrelid and d.adnum=a.attnum
+ where a.attrelid='public.doh_highway_row_segments'::regclass and a.attname='distance_km' and not a.attisdropped
+  and a.attgenerated='s' and format_type(a.atttypid,a.atttypmod)='numeric(10,3)'
+  and regexp_replace(pg_get_expr(d.adbin,d.adrelid),'[[:space:]()]','','g')='km_end_m-km_start_m::numeric/1000.0') then
+   raise exception 'ROW distance_km must be the installed stored station difference';
+ end if;
+end;
+$preflight$;
+
+alter table public.doh_highway_row_segments
+ add column if not exists row_width_m numeric(9,2) generated always as (row_width_left_m+row_width_right_m) stored;
+do $width$
+begin
+ if not exists(select from pg_attribute a join pg_attrdef d on d.adrelid=a.attrelid and d.adnum=a.attnum
+ where a.attrelid='public.doh_highway_row_segments'::regclass and a.attname='row_width_m' and not a.attisdropped
+  and a.attgenerated='s' and format_type(a.atttypid,a.atttypmod)='numeric(9,2)'
+  and regexp_replace(pg_get_expr(d.adbin,d.adrelid),'[[:space:]()]','','g')='row_width_left_m+row_width_right_m') then
+  raise exception 'ROW row_width_m must be the stored sum of recorded widths';
+ end if;
+end;
+$width$;
+
+-- Calculated CSV columns are checks only, not authorities for changing dimensions.
+create or replace function public.pn2_row_shape_input_error_v2(doc jsonb)
+returns text language plpgsql immutable set search_path='' as $body$
+declare
+ total text:=nullif(btrim(coalesce(doc->>'row_width_m',doc->>'rowWidthM')),'');
+ left_m text:=nullif(btrim(coalesce(doc->>'row_width_left_m',doc->>'rowWidthLeftM')),'');
+ right_m text:=nullif(btrim(coalesce(doc->>'row_width_right_m',doc->>'rowWidthRightM')),'');
+ distance text:=nullif(btrim(coalesce(doc->>'distance_km',doc->>'distanceKm')),'');
+ start_m text:=nullif(btrim(coalesce(doc->>'km_start_m',doc->>'kmStartM')),'');
+ end_m text:=nullif(btrim(coalesce(doc->>'km_end_m',doc->>'kmEndM')),'');
+begin
+ if (nullif(btrim(doc->>'side'),'') is not null and public.pn2_highway_normalize_side(doc->>'side') is distinct from 'both')
+ or (nullif(btrim(doc->>'direction'),'') is not null and public.pn2_highway_normalize_side(doc->>'direction') is distinct from 'both') then
+  return 'บัญชีเขตทางไม่แยกเป็นรายการตามฝั่ง กรุณากรอกความกว้างซ้ายและขวาตามข้อมูลจริง';
+ end if;
+ if nullif(btrim(doc->>'legal_reference'),'') is not null or nullif(btrim(doc->>'legalReference'),'') is not null then
+  return 'รูปแบบบัญชีเขตทางนี้ไม่มีช่องอ้างอิง โปรดตรวจไฟล์ก่อนยืนยัน';
+ end if;
+ if total is not null then
+  if total!~'^[0-9]{1,7}(\.[0-9]{1,2})?$' or left_m is null or right_m is null
+     or left_m!~'^[0-9]{1,6}(\.[0-9]{1,2})?$' or right_m!~'^[0-9]{1,6}(\.[0-9]{1,2})?$' then
+   return 'กรอกความกว้างซ้ายและขวาตามข้อมูลจริง ไม่แบ่งจากความกว้างรวม';
+  end if;
+  if total::numeric<>left_m::numeric+right_m::numeric then return 'ความกว้างเขตทางทั้งหมดไม่ตรงกับผลรวมซ้ายและขวา'; end if;
+ end if;
+ if distance is not null then
+  if distance!~'^[0-9]{1,7}(\.[0-9]{1,3})?$' or start_m is null or end_m is null
+   or start_m!~'^[0-9]{1,10}$' or end_m!~'^[0-9]{1,10}$' then return 'ระยะทางต้องตรงกับช่วง กม.'; end if;
+  if distance::numeric<>(end_m::numeric-start_m::numeric)/1000 then return 'ระยะทางไม่ตรงกับช่วง กม.'; end if;
+ end if;
+ return null;
+end;
+$body$;
+revoke all on function public.pn2_row_shape_input_error_v2(jsonb) from public,anon,authenticated,service_role;
+
+create or replace function public.pn2_highway_upsert_row_segment(payload jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+set statement_timeout = '15s'
+as $fn$
+declare
+  v_uid uuid := '00000000-0000-0000-0000-000000000001'::uuid;
+  v_id text := nullif(btrim(coalesce(payload->>'id', payload->>'segment_id', payload->>'segmentId', '')), '');
+  v_section_id text := nullif(btrim(coalesce(payload->>'section_id', payload->>'sectionId', '')), '');
+  v_km_start_m integer := nullif(btrim(coalesce(payload->>'km_start_m', payload->>'kmStartM', '')), '')::integer;
+  v_km_end_m integer := nullif(btrim(coalesce(payload->>'km_end_m', payload->>'kmEndM', '')), '')::integer;
+  v_left_m numeric(8,2) := nullif(btrim(coalesce(payload->>'row_width_left_m', payload->>'rowWidthLeftM', '')), '')::numeric(8,2);
+  v_right_m numeric(8,2) := nullif(btrim(coalesce(payload->>'row_width_right_m', payload->>'rowWidthRightM', '')), '')::numeric(8,2);
+  v_geom jsonb := case when payload ? 'geometry' and jsonb_typeof(payload->'geometry') = 'object' then payload->'geometry' else null end;
+  v_conflict_id text;
+  v_bad text;
+  v_before jsonb;
+  v_after jsonb;
+  v_is_update boolean := false;
+  v_insert_only boolean := coalesce(payload->'insert_only'='true'::jsonb,false);
+begin
+  if payload ? 'insert_only' and jsonb_typeof(payload->'insert_only') is distinct from 'boolean' then
+    raise exception using errcode='22023',message='คำสั่งเพิ่มรายการเขตทางไม่ถูกต้อง';
+  end if;
+  if v_insert_only and v_id is not null then
+    raise exception using errcode='22023',message='การเพิ่มรายการเขตทางใหม่ต้องไม่ระบุรหัสรายการเดิม';
+  end if;
+  v_bad:=public.pn2_row_shape_input_error_v2(payload);
+  if v_bad is not null then raise exception using errcode='22023',message=v_bad; end if;
+  if v_section_id is null then
+    raise exception 'กรุณาระบุตอนควบคุม (section_id)';
+  end if;
+  if not exists (
+    select 1 from public.doh_highway_control_sections cs
+    where cs.workspace_id = v_uid and cs.id = v_section_id and cs.is_active
+  ) then
+    raise exception 'ไม่พบตอนควบคุมที่ใช้งานอยู่: %', v_section_id;
+  end if;
+  if v_km_start_m is null or v_km_end_m is null or v_km_start_m < 0 or v_km_end_m <= v_km_start_m then
+    raise exception 'ช่วง กม. ไม่ถูกต้อง (กม. สิ้นสุดต้องมากกว่า กม. เริ่มต้น)';
+  end if;
+  if (v_left_m is not null and v_left_m < 0) or (v_right_m is not null and v_right_m < 0) then
+    raise exception 'ความกว้างเขตทางต้องไม่ติดลบ';
+  end if;
+
+
+  perform pg_advisory_xact_lock(hashtextextended(v_uid::text || ':highway_p2', 0));
+
+  if v_id is not null then
+    select jsonb_build_object(
+      'id', rw.id, 'section_id', rw.section_id, 'km_start_m', rw.km_start_m,
+      'km_end_m', rw.km_end_m, 'side', 'both', 'row_width_left_m', rw.row_width_left_m,
+      'row_width_right_m', rw.row_width_right_m, 'legal_reference', null,
+      'is_active', rw.is_active
+    ) into v_before
+    from public.doh_highway_row_segments rw
+    where rw.workspace_id = v_uid and rw.id = v_id;
+
+    if v_before is not null then
+      v_is_update := true;
+    end if;
+  end if;
+
+  if not v_is_update and not v_insert_only then
+    select rw.id, jsonb_build_object(
+      'id', rw.id, 'section_id', rw.section_id, 'km_start_m', rw.km_start_m,
+      'km_end_m', rw.km_end_m, 'side', 'both', 'row_width_left_m', rw.row_width_left_m,
+      'row_width_right_m', rw.row_width_right_m, 'legal_reference', null,
+      'is_active', rw.is_active
+    )
+    into v_id, v_before
+    from public.doh_highway_row_segments rw
+    where rw.workspace_id = v_uid
+      and rw.is_active
+      and rw.section_id = v_section_id
+
+      and rw.km_start_m = v_km_start_m
+      and rw.km_end_m = v_km_end_m
+    limit 1;
+    if v_before is not null then
+      v_is_update := true;
+    end if;
+  end if;
+
+  select min(rw.id) into v_conflict_id
+  from public.doh_highway_row_segments rw
+  where rw.workspace_id = v_uid
+    and rw.is_active
+    and rw.id <> coalesce(v_id, '')
+    and rw.section_id = v_section_id
+
+    and rw.km_start_m < v_km_end_m
+    and v_km_start_m < rw.km_end_m;
+
+  if v_conflict_id is not null then
+    if v_insert_only then
+      raise exception using errcode='23P01',message='ช่วง กม. นี้มีรายการเขตทางอยู่แล้ว กรุณาโหลดข้อมูลล่าสุดก่อนเพิ่มรายการ';
+    end if;
+    raise exception 'ช่วง กม. ทับซ้อนกับข้อมูลเขตทางที่ใช้งานอยู่ (%)', v_conflict_id;
+  end if;
+
+  if v_is_update then
+    update public.doh_highway_row_segments rw
+    set
+      section_id = v_section_id,
+      km_start_m = v_km_start_m,
+      km_end_m = v_km_end_m,
+
+      row_width_left_m = v_left_m,
+      row_width_right_m = v_right_m,
+
+      geometry = coalesce(v_geom, rw.geometry),
+      geometry_revision = case
+        when v_geom is not null and v_geom is distinct from rw.geometry then rw.geometry_revision + 1
+        else rw.geometry_revision
+      end,
+
+      is_active = true,
+      updated_at = now()
+    where rw.workspace_id = v_uid and rw.id = v_id;
+  else
+    v_id := coalesce(
+      v_id,
+      'HWY-ROW-' || upper(substr(md5(v_uid::text || '|' || v_section_id || '|' || v_km_start_m::text || '|' || clock_timestamp()::text || '|' || txid_current()::text), 1, 12))
+    );
+    insert into public.doh_highway_row_segments (
+      id, workspace_id, section_id, km_start_m, km_end_m,
+      row_width_left_m, row_width_right_m, geometry, details, is_active, geometry_revision
+    ) values (
+      v_id, v_uid, v_section_id, v_km_start_m, v_km_end_m,
+      v_left_m, v_right_m, v_geom, '{}'::jsonb, true, 1
+    );
+  end if;
+
+  select jsonb_build_object(
+    'id', rw.id, 'section_id', rw.section_id, 'km_start_m', rw.km_start_m,
+    'km_end_m', rw.km_end_m, 'side', 'both', 'row_width_left_m', rw.row_width_left_m,
+    'row_width_right_m', rw.row_width_right_m, 'legal_reference', null,
+    'details', rw.details,'distance_km',rw.distance_km,'row_width_m',rw.row_width_m, 'is_active', rw.is_active, 'updated_at', rw.updated_at
+  ) into v_after
+  from public.doh_highway_row_segments rw
+  where rw.workspace_id = v_uid and rw.id = v_id;
+
+  insert into public.doh_highway_audit_log (
+    workspace_id, entity_kind, entity_id, action, before_doc, after_doc
+  ) values (
+    v_uid, 'section', v_section_id,
+    case when v_is_update then 'row_update' else 'row_create' end,
+    v_before, v_after
+  );
+
+  return jsonb_build_object('segment', v_after, 'updated', v_is_update);
+end;
+$fn$;
+
+
+-- Checked exact source replacements: unrelated branches remain byte-for-byte.
+do $patch$
+declare p jsonb; f text; old_fragment text; new_fragment text; actual integer;
+begin
+ if not exists(select from pg_attribute where attrelid='public.doh_highway_row_segments'::regclass
+   and attname='side' and not attisdropped) then return; end if;
+ for p in select value from jsonb_array_elements($replacements$[{"sig":"pn2_highway_stage_import_internal_row_v1(jsonb)","before":"  v_rows_json := payload->'rows';","after":"  v_rows_json := payload->'rows';\n  if v_kind='row_csv' and jsonb_typeof(v_rows_json)='array' then\n   select coalesce(jsonb_agg(\n    case when jsonb_typeof(e)='object' and jsonb_typeof(e->'normalized')='object' then\n     jsonb_set(jsonb_set(e,'{normalized}',\n       (case when bad is null then e->'normalized' else (e->'normalized') - array['row_width_m','rowWidthM'] end)\n       ||'{\"pn_row_shape_v2\":true}'::jsonb),'{errors}',case when jsonb_typeof(e->'errors')='array' then e->'errors' else '[]'::jsonb end\n       ||case when bad is null then '[]'::jsonb else jsonb_build_array(bad) end)\n    else e end order by pos),'[]'::jsonb)\n   into v_rows_json\n   from jsonb_array_elements(v_rows_json) with ordinality f(e,pos)\n   cross join lateral(select public.pn2_row_shape_input_error_v2(e->'normalized') bad) check_input;\n  end if;","count":1},{"sig":"pn2_highway_commit_import_internal_row_v1(text)","before":"  else\n    -- kind = 'row_csv'\n    with overlap_hits as (\n      select\n        r.id as import_row_id,\n        min(seg.id) as conflict_seg_id\n      from public.doh_highway_import_rows r\n      join public.doh_highway_row_segments seg\n        on seg.workspace_id = v_uid\n       and seg.is_active\n       and seg.section_id = r.normalized->>'section_id'\n       and seg.side = coalesce(r.normalized->>'side', 'both')\n       and seg.km_start_m < (r.normalized->>'km_end_m')::integer\n       and (r.normalized->>'km_start_m')::integer < seg.km_end_m\n       and not (\n         seg.km_start_m = (r.normalized->>'km_start_m')::integer\n         and seg.km_end_m = (r.normalized->>'km_end_m')::integer\n       )\n      where r.workspace_id = v_uid\n        and r.batch_id = v_batch_id\n        and jsonb_array_length(r.errors) = 0\n        and r.normalized is not null\n      group by r.id\n    )\n    update public.doh_highway_import_rows r\n    set errors = r.errors || jsonb_build_array('ช่วง กม. ทับซ้อนกับข้อมูลเขตทางที่ใช้งานอยู่ (' || oh.conflict_seg_id || ')')\n    from overlap_hits oh\n    where r.id = oh.import_row_id;\n\n    with exact_matches as (\n      select distinct on (seg.id)\n        r.id as import_row_id,\n        r.row_no,\n        seg.id as seg_id,\n        seg.section_id,\n        (r.normalized->>'row_width_left_m')::numeric(8,2) as new_left_m,\n        (r.normalized->>'row_width_right_m')::numeric(8,2) as new_right_m,\n        nullif(btrim(coalesce(r.normalized->>'legal_reference', '')), '') as new_legal_ref,\n        case when r.normalized ? 'geometry' and jsonb_typeof(r.normalized->'geometry') = 'object'\n             then r.normalized->'geometry' else null end as new_geom,\n        jsonb_build_object(\n          'id', seg.id,\n          'section_id', seg.section_id,\n          'km_start_m', seg.km_start_m,\n          'km_end_m', seg.km_end_m,\n          'side', seg.side,\n          'row_width_left_m', seg.row_width_left_m,\n          'row_width_right_m', seg.row_width_right_m,\n          'legal_reference', seg.legal_reference,\n          'geometry_revision', seg.geometry_revision,\n          'source_batch_id', seg.source_batch_id,\n          'is_active', seg.is_active\n        ) as before_doc\n      from public.doh_highway_import_rows r\n      join public.doh_highway_row_segments seg\n        on seg.workspace_id = v_uid\n       and seg.is_active\n       and seg.section_id = r.normalized->>'section_id'\n       and seg.side = coalesce(r.normalized->>'side', 'both')\n       and seg.km_start_m = (r.normalized->>'km_start_m')::integer\n       and seg.km_end_m = (r.normalized->>'km_end_m')::integer\n      where r.workspace_id = v_uid\n        and r.batch_id = v_batch_id\n        and jsonb_array_length(r.errors) = 0\n        and r.normalized is not null\n      order by seg.id, r.row_no\n    ),\n    updated_segs as (\n      update public.doh_highway_row_segments seg\n      set\n        row_width_left_m = coalesce(em.new_left_m, seg.row_width_left_m),\n        row_width_right_m = coalesce(em.new_right_m, seg.row_width_right_m),\n        legal_reference = coalesce(em.new_legal_ref, seg.legal_reference),\n        geometry = coalesce(em.new_geom, seg.geometry),\n        geometry_revision = case\n          when em.new_geom is not null and em.new_geom is distinct from seg.geometry then seg.geometry_revision + 1\n          else seg.geometry_revision\n        end,\n        source_batch_id = v_batch_id,\n        updated_at = now()\n      from exact_matches em\n      where seg.id = em.seg_id\n        and (\n          (em.new_left_m is not null and em.new_left_m is distinct from seg.row_width_left_m)\n          or (em.new_right_m is not null and em.new_right_m is distinct from seg.row_width_right_m)\n          or (em.new_legal_ref is not null and em.new_legal_ref is distinct from seg.legal_reference)\n          or (em.new_geom is not null and em.new_geom is distinct from seg.geometry)\n        )\n      returning\n        em.import_row_id,\n        seg.id as seg_id,\n        seg.section_id,\n        em.before_doc,\n        jsonb_build_object(\n          'id', seg.id,\n          'section_id', seg.section_id,\n          'km_start_m', seg.km_start_m,\n          'km_end_m', seg.km_end_m,\n          'side', seg.side,\n          'row_width_left_m', seg.row_width_left_m,\n          'row_width_right_m', seg.row_width_right_m,\n          'legal_reference', seg.legal_reference,\n          'geometry_revision', seg.geometry_revision,\n          'source_batch_id', seg.source_batch_id,\n          'is_active', seg.is_active\n        ) as after_doc\n    ),\n    mark_updated as (\n      update public.doh_highway_import_rows r\n      set target_id = us.seg_id\n      from updated_segs us\n      where r.id = us.import_row_id\n      returning us.seg_id\n    )\n    insert into public.doh_highway_audit_log (\n      workspace_id, entity_kind, entity_id, action, before_doc, after_doc\n    )\n    select\n      v_uid, 'section', us.section_id, 'import_row_update', us.before_doc, us.after_doc\n    from updated_segs us;\n\n    with new_candidates as (\n      select distinct on (\n        r.normalized->>'section_id',\n        coalesce(r.normalized->>'side', 'both'),\n        (r.normalized->>'km_start_m')::integer,\n        (r.normalized->>'km_end_m')::integer\n      )\n        r.id as import_row_id,\n        'HWY-ROW-' || upper(substr(md5(v_batch_id || '|' || r.row_no::text || '|' || clock_timestamp()::text || '|' || txid_current()::text), 1, 12)) as new_id,\n        r.normalized->>'section_id' as section_id,\n        (r.normalized->>'km_start_m')::integer as km_start_m,\n        (r.normalized->>'km_end_m')::integer as km_end_m,\n        coalesce(r.normalized->>'side', 'both') as side,\n        (r.normalized->>'row_width_left_m')::numeric(8,2) as row_width_left_m,\n        (r.normalized->>'row_width_right_m')::numeric(8,2) as row_width_right_m,\n        nullif(btrim(coalesce(r.normalized->>'legal_reference', '')), '') as legal_reference,\n        case when r.normalized ? 'geometry' and jsonb_typeof(r.normalized->'geometry') = 'object'\n             then r.normalized->'geometry' else null end as geometry\n      from public.doh_highway_import_rows r\n      where r.workspace_id = v_uid\n        and r.batch_id = v_batch_id\n        and r.target_id is null\n        and jsonb_array_length(r.errors) = 0\n        and r.normalized is not null\n        and not exists (\n          select 1\n          from public.doh_highway_row_segments seg\n          where seg.workspace_id = v_uid and seg.is_active\n            and seg.section_id = r.normalized->>'section_id'\n            and seg.side = coalesce(r.normalized->>'side', 'both')\n            and seg.km_start_m = (r.normalized->>'km_start_m')::integer\n            and seg.km_end_m = (r.normalized->>'km_end_m')::integer\n        )\n      order by\n        r.normalized->>'section_id',\n        coalesce(r.normalized->>'side', 'both'),\n        (r.normalized->>'km_start_m')::integer,\n        (r.normalized->>'km_end_m')::integer,\n        r.row_no\n    ),\n    inserted_segs as (\n      insert into public.doh_highway_row_segments (\n        id, workspace_id, section_id, km_start_m, km_end_m, side,\n        row_width_left_m, row_width_right_m, legal_reference, geometry,\n        source_batch_id, is_active, geometry_revision\n      )\n      select\n        nc.new_id, v_uid, nc.section_id, nc.km_start_m, nc.km_end_m, nc.side,\n        nc.row_width_left_m, nc.row_width_right_m, nc.legal_reference, nc.geometry,\n        v_batch_id, true, 1\n      from new_candidates nc\n      returning\n        id, section_id, km_start_m, km_end_m, side, row_width_left_m, row_width_right_m,\n        legal_reference, geometry_revision, source_batch_id, is_active\n    ),\n    mark_inserted as (\n      update public.doh_highway_import_rows r\n      set target_id = nc.new_id\n      from new_candidates nc\n      where r.id = nc.import_row_id\n      returning nc.new_id\n    )\n    insert into public.doh_highway_audit_log (\n      workspace_id, entity_kind, entity_id, action, before_doc, after_doc\n    )\n    select\n      v_uid,\n      'section',\n      ins.section_id,\n      'import_row_create',\n      null,\n      jsonb_build_object(\n        'id', ins.id,\n        'section_id', ins.section_id,\n        'km_start_m', ins.km_start_m,\n        'km_end_m', ins.km_end_m,\n        'side', ins.side,\n        'row_width_left_m', ins.row_width_left_m,\n        'row_width_right_m', ins.row_width_right_m,\n        'legal_reference', ins.legal_reference,\n        'geometry_revision', ins.geometry_revision,\n        'source_batch_id', ins.source_batch_id,\n        'is_active', ins.is_active\n      )\n    from inserted_segs ins;","after":"  else\n    -- kind = 'row_csv'\n    if exists(select from public.doh_highway_import_rows ro\n       where ro.workspace_id=v_uid and ro.batch_id=v_batch_id and ro.normalized is not null\n         and jsonb_array_length(ro.errors)=0 and ro.normalized->'pn_row_shape_v2' is distinct from 'true'::jsonb) then\n      raise exception using errcode='40001',message='ชุดตรวจเขตทางใช้รูปแบบเก่า กรุณาตรวจไฟล์ใหม่ก่อนยืนยัน';\n    end if;\n    with overlap_hits as (\n      select\n        r.id as import_row_id,\n        min(seg.id) as conflict_seg_id\n      from public.doh_highway_import_rows r\n      join public.doh_highway_row_segments seg\n        on seg.workspace_id = v_uid\n       and seg.is_active\n       and seg.section_id = r.normalized->>'section_id'\n       and seg.km_start_m < (r.normalized->>'km_end_m')::integer\n       and (r.normalized->>'km_start_m')::integer < seg.km_end_m\n       and not (\n         seg.km_start_m = (r.normalized->>'km_start_m')::integer\n         and seg.km_end_m = (r.normalized->>'km_end_m')::integer\n       )\n      where r.workspace_id = v_uid\n        and r.batch_id = v_batch_id\n        and jsonb_array_length(r.errors) = 0\n        and r.normalized is not null\n      group by r.id\n    )\n    update public.doh_highway_import_rows r\n    set errors = r.errors || jsonb_build_array('ช่วง กม. ทับซ้อนกับข้อมูลเขตทางที่ใช้งานอยู่ (' || oh.conflict_seg_id || ')')\n    from overlap_hits oh\n    where r.id = oh.import_row_id;\n\n    with exact_matches as (\n      select distinct on (seg.id)\n        r.id as import_row_id,\n        r.row_no,\n        seg.id as seg_id,\n        seg.section_id,\n        (r.normalized->>'row_width_left_m')::numeric(8,2) as new_left_m,\n        (r.normalized->>'row_width_right_m')::numeric(8,2) as new_right_m,\n        case when r.normalized ? 'geometry' and jsonb_typeof(r.normalized->'geometry') = 'object'\n             then r.normalized->'geometry' else null end as new_geom,\n        jsonb_build_object(\n          'id', seg.id,\n          'section_id', seg.section_id,\n          'km_start_m', seg.km_start_m,\n          'km_end_m', seg.km_end_m,\n          'side', 'both',\n          'row_width_left_m', seg.row_width_left_m,\n          'row_width_right_m', seg.row_width_right_m,\n          'legal_reference', null,\n          'geometry_revision', seg.geometry_revision,\n          'source_batch_id', seg.source_batch_id,\n          'is_active', seg.is_active\n        ) as before_doc\n      from public.doh_highway_import_rows r\n      join public.doh_highway_row_segments seg\n        on seg.workspace_id = v_uid\n       and seg.is_active\n       and seg.section_id = r.normalized->>'section_id'\n       and seg.km_start_m = (r.normalized->>'km_start_m')::integer\n       and seg.km_end_m = (r.normalized->>'km_end_m')::integer\n      where r.workspace_id = v_uid\n        and r.batch_id = v_batch_id\n        and jsonb_array_length(r.errors) = 0\n        and r.normalized is not null\n      order by seg.id, r.row_no\n    ),\n    updated_segs as (\n      update public.doh_highway_row_segments seg\n      set\n        row_width_left_m = coalesce(em.new_left_m, seg.row_width_left_m),\n        row_width_right_m = coalesce(em.new_right_m, seg.row_width_right_m),\n        geometry = coalesce(em.new_geom, seg.geometry),\n        geometry_revision = case\n          when em.new_geom is not null and em.new_geom is distinct from seg.geometry then seg.geometry_revision + 1\n          else seg.geometry_revision\n        end,\n        source_batch_id = v_batch_id,\n        updated_at = now()\n      from exact_matches em\n      where seg.id = em.seg_id\n        and (\n          (em.new_left_m is not null and em.new_left_m is distinct from seg.row_width_left_m)\n          or (em.new_right_m is not null and em.new_right_m is distinct from seg.row_width_right_m)\n          or (em.new_geom is not null and em.new_geom is distinct from seg.geometry)\n        )\n      returning\n        em.import_row_id,\n        seg.id as seg_id,\n        seg.section_id,\n        em.before_doc,\n        jsonb_build_object(\n          'id', seg.id,\n          'section_id', seg.section_id,\n          'km_start_m', seg.km_start_m,\n          'km_end_m', seg.km_end_m,\n          'side', 'both',\n          'row_width_left_m', seg.row_width_left_m,\n          'row_width_right_m', seg.row_width_right_m,\n          'legal_reference', null,\n          'geometry_revision', seg.geometry_revision,\n          'source_batch_id', seg.source_batch_id,\n          'is_active', seg.is_active\n        ) as after_doc\n    ),\n    mark_updated as (\n      update public.doh_highway_import_rows r\n      set target_id = us.seg_id\n      from updated_segs us\n      where r.id = us.import_row_id\n      returning us.seg_id\n    )\n    insert into public.doh_highway_audit_log (\n      workspace_id, entity_kind, entity_id, action, before_doc, after_doc\n    )\n    select\n      v_uid, 'section', us.section_id, 'import_row_update', us.before_doc, us.after_doc\n    from updated_segs us;\n\n    with new_candidates as (\n      select distinct on (\n        r.normalized->>'section_id',\n        (r.normalized->>'km_start_m')::integer,\n        (r.normalized->>'km_end_m')::integer\n      )\n        r.id as import_row_id,\n        'HWY-ROW-' || upper(substr(md5(v_batch_id || '|' || r.row_no::text || '|' || clock_timestamp()::text || '|' || txid_current()::text), 1, 12)) as new_id,\n        r.normalized->>'section_id' as section_id,\n        (r.normalized->>'km_start_m')::integer as km_start_m,\n        (r.normalized->>'km_end_m')::integer as km_end_m,\n        (r.normalized->>'row_width_left_m')::numeric(8,2) as row_width_left_m,\n        (r.normalized->>'row_width_right_m')::numeric(8,2) as row_width_right_m,\n        case when r.normalized ? 'geometry' and jsonb_typeof(r.normalized->'geometry') = 'object'\n             then r.normalized->'geometry' else null end as geometry\n      from public.doh_highway_import_rows r\n      where r.workspace_id = v_uid\n        and r.batch_id = v_batch_id\n        and r.target_id is null\n        and jsonb_array_length(r.errors) = 0\n        and r.normalized is not null\n        and not exists (\n          select 1\n          from public.doh_highway_row_segments seg\n          where seg.workspace_id = v_uid and seg.is_active\n            and seg.section_id = r.normalized->>'section_id'\n            and seg.km_start_m = (r.normalized->>'km_start_m')::integer\n            and seg.km_end_m = (r.normalized->>'km_end_m')::integer\n        )\n      order by\n        r.normalized->>'section_id',\n        (r.normalized->>'km_start_m')::integer,\n        (r.normalized->>'km_end_m')::integer,\n        r.row_no\n    ),\n    inserted_segs as (\n      insert into public.doh_highway_row_segments (\n        id, workspace_id, section_id, km_start_m, km_end_m,\n        row_width_left_m, row_width_right_m, geometry,\n        source_batch_id, is_active, geometry_revision\n      )\n      select\n        nc.new_id, v_uid, nc.section_id, nc.km_start_m, nc.km_end_m,\n        nc.row_width_left_m, nc.row_width_right_m, nc.geometry,\n        v_batch_id, true, 1\n      from new_candidates nc\n      returning\n        id, section_id, km_start_m, km_end_m, row_width_left_m, row_width_right_m,\n        geometry_revision, source_batch_id, is_active\n    ),\n    mark_inserted as (\n      update public.doh_highway_import_rows r\n      set target_id = nc.new_id\n      from new_candidates nc\n      where r.id = nc.import_row_id\n      returning nc.new_id\n    )\n    insert into public.doh_highway_audit_log (\n      workspace_id, entity_kind, entity_id, action, before_doc, after_doc\n    )\n    select\n      v_uid,\n      'section',\n      ins.section_id,\n      'import_row_create',\n      null,\n      jsonb_build_object(\n        'id', ins.id,\n        'section_id', ins.section_id,\n        'km_start_m', ins.km_start_m,\n        'km_end_m', ins.km_end_m,\n        'side', 'both',\n        'row_width_left_m', ins.row_width_left_m,\n        'row_width_right_m', ins.row_width_right_m,\n        'legal_reference', null,\n        'geometry_revision', ins.geometry_revision,\n        'source_batch_id', ins.source_batch_id,\n        'is_active', ins.is_active\n      )\n    from inserted_segs ins;","count":1},{"sig":"pn2_highway_list_segments(text,text,integer)","before":"'side', rw.side,","after":"'side', 'both',","count":1},{"sig":"pn2_highway_list_segments(text,text,integer)","before":"'legal_reference', rw.legal_reference,","after":"'legal_reference', null,\n          'distance_km', rw.distance_km,\n          'row_width_m', rw.row_width_m,","count":1},{"sig":"pn2_highway_list_segments(text,text,integer)","before":"rw.km_start_m, rw.side, rw.id","after":"rw.km_start_m, rw.id","count":1},{"sig":"pn2_highway_list_segments(text,text,integer)","before":"'segments', v_segments\n  )","after":"'segments', v_segments\n  ) || case when v_kind='row' then jsonb_build_object('row_ledger_columns_v2',true,'row_ledger_insert_only_v1',true) else '{}'::jsonb end","count":1},{"sig":"pn2_highway_toggle_active(text,text,boolean)","before":"'side', rw.side,","after":"'side', 'both',","count":2},{"sig":"pn2_highway_toggle_active(text,text,boolean)","before":"'legal_reference', rw.legal_reference,","after":"'legal_reference', null,","count":2},{"sig":"pn2_highway_stage_row_csv_v1(jsonb)","before":"'row_width_m',e->'normalized'->'row_width_m','legal_reference'","after":"'distance_km',e->'normalized'->'distance_km',\n   'row_width_m',e->'normalized'->'row_width_m','legal_reference'","count":1},{"sig":"pn2_highway_row_endpoint_draft_source_v1(text)","before":"'side',w.side,","after":"'side','both',","count":1}]$replacements$::jsonb) loop
+  select pg_get_functiondef(to_regprocedure('public.'||(p->>'sig'))) into f;
+  old_fragment:=p->>'before'; new_fragment:=p->>'after';
+  actual:=(length(f)-length(replace(f,old_fragment,'')))/length(old_fragment);
+  if f is null or actual is distinct from (p->>'count')::integer then
+   raise exception 'Unexpected ROW source signature/anchor: % (% copies)',p->>'sig',actual;
+  end if;
+  execute replace(f,old_fragment,new_fragment);
+ end loop;
+end;
+$patch$;
+
+
+do $retire$
+begin
+ if not exists(select from pg_attribute where attrelid='public.doh_highway_row_segments'::regclass
+   and attname='side' and not attisdropped) then
+  if not exists(select from pg_constraint where conrelid='public.doh_highway_row_segments'::regclass
+    and conname='doh_highway_row_active_interval_excl' and obj_description(oid,'pg_constraint')='PN Weekly ROW active interval guard v2 (no side)') then
+   raise exception 'ROW side-free interval constraint is missing';
+  end if;
+  return;
+ end if;
+ alter table public.doh_highway_row_segments drop constraint doh_highway_row_active_interval_excl;
+ drop index public.doh_highway_row_active_key_uidx;
+ alter table public.doh_highway_row_segments drop column side restrict,drop column legal_reference restrict;
+ create unique index doh_highway_row_active_key_uidx
+  on public.doh_highway_row_segments(workspace_id,section_id,km_start_m,km_end_m) where is_active;
+ execute format('set local search_path=pg_catalog,public,%I',(select n.nspname from pg_extension e
+   join pg_namespace n on n.oid=e.extnamespace where e.extname='btree_gist'));
+ alter table public.doh_highway_row_segments add constraint doh_highway_row_active_interval_excl
+  exclude using gist(workspace_id with =,section_id with =,int4range(km_start_m,km_end_m,'[)') with &&) where(is_active);
+ comment on constraint doh_highway_row_active_interval_excl on public.doh_highway_row_segments
+  is 'PN Weekly ROW active interval guard v2 (no side)';
+end;
+$retire$;
+notify pgrst, 'reload schema';
+commit;
+
+-- Source: 20261221123000_highway_control_section_delete_v1.sql
+-- Control Section hard-delete guard; no records are changed by installation.
+begin;
+set local lock_timeout='2s';
+set local statement_timeout='12s';
+
+create or replace function public.pn2_highway_read_control_section_delete_v1(target_section_id text)
+returns jsonb language plpgsql stable security definer set search_path='' set statement_timeout='4s' as $body$
+declare
+ uid constant uuid:='00000000-0000-0000-0000-000000000001'::uuid;
+ authority record; links jsonb; schema_supported boolean; revision text;
+ road_key text; control_key text; has_links boolean;
+begin
+ if target_section_id is null or length(target_section_id) not between 1 and 128 or btrim(target_section_id)<>target_section_id then
+  raise exception using errcode='22023', message='กรุณาระบุตอนควบคุมที่ต้องการตรวจ';
+ end if;
+ select s.id,s.route_id,r.route_code,s.section_code,s.section_name,s.is_active,
+  encode(sha256(convert_to(jsonb_build_array(to_jsonb(s),r.id,r.route_code,r.is_active)::text,'UTF8')),'hex') as digest
+ into authority
+ from public.doh_highway_control_sections s
+ join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id
+ where s.workspace_id=uid and s.id=target_section_id;
+ if not found then
+  return jsonb_build_object('supportsControlSectionDeleteV1',true,'status','not-found','section',null,'expected',null);
+ end if;
+ revision:=authority.digest;
+ road_key:=case when authority.route_code~'^[0-9]{1,4}$' then lpad(authority.route_code,4,'0') else null end;
+ control_key:=case when authority.section_code~'^[0-9]{1,4}$' then lpad(authority.section_code,4,'0') else null end;
+
+ -- Future FKs fail closed, including CASCADE/SET NULL even if currently empty.
+ select not exists(select from pg_constraint c where c.contype='f'
+  and c.confrelid='public.doh_highway_control_sections'::regclass and (
+   c.confdeltype not in ('a','r') or c.condeferrable or not (
+    (c.conrelid='public.doh_highway_pavement_segments'::regclass and c.conname='doh_highway_pavement_segments_section_id_fkey')
+    or (c.conrelid='public.doh_highway_row_segments'::regclass and c.conname='doh_highway_row_segments_section_id_fkey')
+    or (c.conrelid='public.pn2_registry_segments'::regclass and c.conname='pn2_registry_segments_highway_section_fk')
+   )))
+  and (select count(*) from pg_constraint c where c.contype='f'
+    and c.confrelid='public.doh_highway_control_sections'::regclass)=3 into schema_supported;
+
+ select jsonb_build_object(
+  'contracts',(select count(distinct c.registry_id) from public.pn2_registry_segments c
+    where c.workspace_id=uid and c.highway_section_id=target_section_id),
+  'pavement',(select count(*) from public.doh_highway_pavement_segments p where p.section_id=target_section_id),
+  'row',(select count(*) from public.doh_highway_row_segments w where w.section_id=target_section_id),
+  'provisionalDrafts',(select count(*) from public.doh_highway_row_endpoint_drafts_v1 d where d.section_id=target_section_id),
+  'imports',(select count(distinct b.id) from public.doh_highway_import_batches b
+    join public.doh_highway_import_rows ir on ir.batch_id=b.id and ir.workspace_id=b.workspace_id
+    where b.workspace_id=uid and b.status in ('staged','committed')
+      and (ir.normalized->>'section_id'=target_section_id or ir.normalized->>'sectionId'=target_section_id)),
+  'legacyContracts',(select count(distinct c.registry_id) from public.pn2_registry_segments c
+    where c.workspace_id=uid and c.highway_section_id is null and road_key is not null and control_key is not null
+     and btrim(c.road_no)~'^[0-9]{1,4}$' and lpad(btrim(c.road_no),4,'0')=road_key
+     and btrim(c.control_section)~'^[0-9]{1,4}$' and lpad(btrim(c.control_section),4,'0')=control_key),
+  'assetHistory',(select count(*) from public.pn2_asset_locations a
+    where a.workspace_id=uid and road_key is not null and control_key is not null
+     and btrim(a.road_no)~'^[0-9]{1,4}$' and lpad(btrim(a.road_no),4,'0')=road_key
+     and btrim(a.control_section)~'^[0-9]{1,4}$' and lpad(btrim(a.control_section),4,'0')=control_key)
+ ) into links;
+ select exists(select from jsonb_each_text(links) where value::bigint>0) into has_links;
+ return jsonb_build_object('supportsControlSectionDeleteV1',true,
+  'status',case when schema_supported and not has_links then 'ready' else 'blocked' end,
+  'schemaSupported',schema_supported,'links',links,
+  'section',jsonb_build_object('id',authority.id,'routeCode',authority.route_code,'sectionCode',authority.section_code,
+   'name',authority.section_name,'isActive',authority.is_active),
+  'expected',case when schema_supported and not has_links then jsonb_build_object('sectionId',authority.id,'revision',revision) else null end);
+end;
+$body$;
+
+create or replace function public.pn2_highway_delete_control_section_v1(target_section_id text,expected jsonb)
+returns jsonb language plpgsql security definer set search_path='' set statement_timeout='6s' set lock_timeout='2s' as $body$
+declare
+ uid constant uuid:='00000000-0000-0000-0000-000000000001'::uuid;
+ before_section jsonb; current_preview jsonb; deleted_id text;
+begin
+ if target_section_id is null or length(target_section_id) not between 1 and 128 or btrim(target_section_id)<>target_section_id
+   or jsonb_typeof(expected) is distinct from 'object' or pg_column_size(expected)>1024
+   or expected->>'sectionId' is distinct from target_section_id
+   or coalesce(expected->>'revision','')!~'^[a-f0-9]{64}$' then
+  raise exception using errcode='22023', message='กรุณาเปิดตรวจรายการและยืนยันตอนควบคุมเดิมก่อนลบ';
+ end if;
+ -- Serialize with existing registry and ledger/import writers, in their established order.
+ if not pg_try_advisory_xact_lock(hashtextextended(uid::text||':highway',0))
+  or not pg_try_advisory_xact_lock(hashtextextended(uid::text||':highway_p2',0)) then
+  raise exception using errcode='40001', message='ทะเบียนกำลังเปลี่ยน กรุณาเปิดตรวจอีกครั้ง';
+ end if;
+ -- Legacy natural-code links have no FK to this exact row; close the check/write race.
+ lock table public.pn2_registry_segments,public.pn2_asset_locations in share mode;
+ select to_jsonb(s) into before_section from public.doh_highway_control_sections s
+  where s.workspace_id=uid and s.id=target_section_id for update;
+ if not found then raise exception using errcode='40001',message='ไม่พบตอนควบคุมเดิม กรุณาโหลดรายการใหม่'; end if;
+ current_preview:=public.pn2_highway_read_control_section_delete_v1(target_section_id);
+ if current_preview->>'status'='blocked' then
+  raise exception using errcode='23503',message='ยังมีรายการอ้างอิงหรือตรวจความเชื่อมโยงไม่ครบ จึงไม่ได้ลบตอนควบคุม';
+ end if;
+ if current_preview->>'status' is distinct from 'ready' or current_preview->'expected' is distinct from expected then
+  raise exception using errcode='40001',message='ข้อมูลตอนควบคุมเปลี่ยน กรุณาตรวจและยืนยันใหม่';
+ end if;
+ delete from public.doh_highway_control_sections s where s.workspace_id=uid and s.id=target_section_id returning id into deleted_id;
+ if deleted_id is distinct from target_section_id then
+  raise exception using errcode='40001',message='ยืนยันรายการที่ลบไม่ได้ จึงยกเลิกการบันทึก';
+ end if;
+ -- Retain the timeline and complete removed record as historical evidence; no old audit entry is changed.
+ insert into public.doh_highway_audit_log(workspace_id,entity_kind,entity_id,action,before_doc,after_doc)
+ values(uid,'section',deleted_id,'section_delete',before_section,
+  jsonb_build_object('id',deleted_id,'route_code',current_preview->'section'->>'routeCode',
+   'section_code',before_section->>'section_code','deleted',true,'confirmed_revision',expected->>'revision'));
+ return jsonb_build_object('supportsControlSectionDeleteV1',true,'status','deleted',
+  'sectionId',deleted_id,'revision',expected->>'revision');
+end;
+$body$;
+
+revoke all on function public.pn2_highway_read_control_section_delete_v1(text),
+ public.pn2_highway_delete_control_section_v1(text,jsonb) from public,anon,authenticated;
+grant execute on function public.pn2_highway_read_control_section_delete_v1(text),
+ public.pn2_highway_delete_control_section_v1(text,jsonb) to anon,authenticated;
+notify pgrst, 'reload schema';
+commit;
+
+-- Source: 20261221130000_row_map_scoped_read_save_v2.sql
+-- PN Weekly ROW map v2: scoped read/save without default enable or adoption.
+begin;
+set local lock_timeout='2s';
+set local statement_timeout='15s';
+
+-- Require the exact side-free ledger contract; no fallback to an earlier physical shape.
+do $shape$
+begin
+ if exists(select from pg_attribute where attrelid='public.doh_highway_row_segments'::regclass
+  and attname in ('side','legal_reference') and not attisdropped)
+ or not exists(select from pg_constraint where conrelid='public.doh_highway_row_segments'::regclass
+  and conname='doh_highway_row_active_interval_excl' and obj_description(oid,'pg_constraint')='PN Weekly ROW active interval guard v2 (no side)')
+ or (select count(*) from pg_attribute where attrelid='public.doh_highway_row_segments'::regclass
+  and attname in ('distance_km','row_width_m') and attgenerated='s' and not attisdropped)<>2 then
+  raise exception 'ROW map v2 requires retired side/legal fields and generated width/distance';
+ end if;
+end;
+$shape$;
+
+-- No singleton, seed rows, or global enable. Provisioning an exact source scope is a separate reviewed operation.
+create table if not exists public.doh_highway_row_map_scope_v2 (
+ workspace_id uuid not null check(workspace_id='00000000-0000-0000-0000-000000000001'::uuid),
+ section_id text not null references public.doh_highway_control_sections(id) on delete restrict,
+ section_basis_identity text not null check(section_basis_identity~'^[a-f0-9]{64}$'),
+ read_enabled boolean not null default false,
+ allow_create boolean not null default false,
+ allow_existing_rows boolean not null default false,
+ check(read_enabled or not (allow_create or allow_existing_rows)),
+ primary key(workspace_id,section_id)
+);
+alter table public.doh_highway_row_map_scope_v2 enable row level security;
+revoke all on table public.doh_highway_row_map_scope_v2 from public,anon,authenticated,service_role;
+
+-- Vetted operational evidence only; never populated from a map save, a legacy
+-- form, or an arbitrary CSV commit. A separate, reviewed provenance decision
+-- may provision exact width intervals for the confirmed source artifact.
+create table if not exists public.doh_highway_row_map_width_evidence_v2 (
+ id text primary key check(length(id) between 1 and 128),
+ workspace_id uuid not null check(workspace_id='00000000-0000-0000-0000-000000000001'::uuid),
+ section_id text not null references public.doh_highway_control_sections(id) on delete restrict,
+ km_start_m integer not null check(km_start_m>=0),
+ km_end_m integer not null check(km_end_m>km_start_m),
+ left_width_m numeric(8,2) not null check(left_width_m>=0),
+ right_width_m numeric(8,2) not null check(right_width_m>=0),
+ section_basis_identity text not null check(section_basis_identity~'^[a-f0-9]{64}$'),
+ artifact_sha256 text not null check(artifact_sha256~'^[a-f0-9]{64}$'),
+ source_record_key text not null check(length(btrim(source_record_key)) between 1 and 200),
+ active boolean not null default false,
+ confirmed_at timestamptz not null default now(),
+ check(coalesce(left_width_m,0)+coalesce(right_width_m,0)>0)
+);
+create index if not exists doh_highway_row_map_width_evidence_scope_v2
+ on public.doh_highway_row_map_width_evidence_v2(workspace_id,section_id,section_basis_identity,km_start_m,km_end_m) where active;
+alter table public.doh_highway_row_map_width_evidence_v2 enable row level security;
+revoke all on table public.doh_highway_row_map_width_evidence_v2 from public,anon,authenticated,service_role;
+
+-- Exact active canonical authority; a privileged reviewer can derive this
+-- basis without turning on the website editor or synthesizing a user action.
+create or replace function public.pn2_row_map_section_source_v2(section text)
+returns jsonb language sql stable set search_path='' as $body$
+ select jsonb_build_object('basis',jsonb_build_object('workspaceId',s.workspace_id,'sectionId',s.id,'routeId',r.id,
+   'routeCode',r.route_code,'sectionCode',s.section_code,'kmStartM',s.km_start_m,'kmEndM',s.km_end_m,
+   'kmDirectionStatus',s.km_direction_status,'sourceSystem',s.source_system,'sourceGeometryRevision',s.geometry_revision,
+   'sourceDatasetVersion',to_jsonb(s)->'source_dataset_version','sourceRecordId',to_jsonb(s)->'source_record_id',
+   'referenceIdentity',encode(sha256(convert_to(s.reference_geom::text,'UTF8')),'hex')),
+   'geometry',s.reference_geom)
+ from public.doh_highway_control_sections s
+ join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id
+ where s.workspace_id='00000000-0000-0000-0000-000000000001'::uuid and s.id=section and s.is_active and r.is_active
+$body$;
+
+create or replace function public.pn2_row_map_width_basis_v2(section text,ref_id text)
+returns jsonb language sql stable set search_path='' as $body$
+ with eligible as materialized (
+  select e.*,encode(sha256(convert_to(to_jsonb(e)::text,'UTF8')),'hex') proof
+  from public.doh_highway_row_map_width_evidence_v2 e where e.workspace_id='00000000-0000-0000-0000-000000000001'::uuid
+   and e.section_id=section and e.section_basis_identity=ref_id and e.active order by e.id limit 129
+ )
+ select jsonb_build_object('status',case when count(*)>128 then 'scope-too-large'
+    when count(*)=0 then 'unverified' else 'available' end,
+  'version',encode(sha256(convert_to(coalesce(jsonb_agg(proof order by id),'[]')::text,'UTF8')),'hex'),
+  'intervals',case when count(*) between 1 and 128 then jsonb_agg(jsonb_build_object('id',id,'kmStartM',km_start_m,
+   'kmEndM',km_end_m,'leftWidthM',left_width_m,'rightWidthM',right_width_m) order by km_start_m,km_end_m,id)
+    else '[]'::jsonb end)
+ from eligible;
+$body$;
+
+-- Approved placement revisions are independent of any legacy ROW geometry.
+create table if not exists public.doh_highway_row_map_placements_v2 (
+ workspace_id uuid not null check(workspace_id='00000000-0000-0000-0000-000000000001'::uuid),
+ row_id text not null references public.doh_highway_row_segments(id) on delete restrict,
+ section_id text not null references public.doh_highway_control_sections(id) on delete restrict,
+ revision bigint not null check(revision between 1 and 9007199254740991),
+ source_basis jsonb not null,
+ legal_basis jsonb not null,
+ geometry jsonb not null,
+ placement_method text not null check(placement_method in ('registry-aligned-approximate','manual-within-row-width-approximate')),
+ registry_cohort text,
+ width_evidence_id text references public.doh_highway_row_map_width_evidence_v2(id) on delete restrict,
+ width_evidence_digest text,
+ path_witness jsonb,
+ check((placement_method='manual-within-row-width-approximate')=
+       (registry_cohort is not null and width_evidence_id is not null and width_evidence_digest is not null)),
+ placed_at timestamptz not null default now(),
+ primary key(workspace_id,row_id,revision)
+);
+alter table public.doh_highway_row_map_placements_v2 enable row level security;
+revoke all on table public.doh_highway_row_map_placements_v2 from public,anon,authenticated,service_role;
+
+-- Legacy upsert, checked CSV, prior draft and history definitions remain byte-unchanged.
+-- A later ordinary row mutation invalidates readback via the complete row snapshot; it need not adopt map history.
+
+create or replace function public.pn2_row_map_valid_coords_v2(coords jsonb, max_points integer, max_bytes integer)
+returns boolean language plpgsql immutable set search_path='' as $body$
+declare p jsonb; n integer; x numeric; y numeric; previous jsonb;
+begin
+ if coords is null or pg_column_size(coords)>max_bytes or jsonb_typeof(coords) is distinct from 'array' then
+  return false;
+ end if;
+ n:=jsonb_array_length(coords);
+ if n<2 or n>max_points then return false; end if;
+ for p in select value from jsonb_array_elements(coords) loop
+  if jsonb_typeof(p) is distinct from 'array' then return false; end if;
+  if jsonb_array_length(p)<>2 or jsonb_typeof(p->0) is distinct from 'number'
+    or jsonb_typeof(p->1) is distinct from 'number' then return false; end if;
+  x:=(p->>0)::numeric; y:=(p->>1)::numeric;
+  if x not between 96 and 107 or y not between 4 and 22 or p=previous then return false; end if;
+  previous:=p;
+ end loop;
+ return true;
+end;
+$body$;
+
+-- Use the same metric and orienting rules as the browser preview. This is
+-- nominal proportional placement from official reference, not legal stationing.
+create or replace function public.pn2_row_map_nominal_coords_v2(
+ coords jsonb,direction text,min_km integer,max_km integer,start_m integer,end_m integer)
+returns jsonb language plpgsql immutable set search_path='' as $body$
+declare
+ n integer; idx integer; i integer; pos integer; nominal_first integer;
+ x double precision[]:=array[]::double precision[]; y double precision[]:=array[]::double precision[];
+ cum double precision[]:=array[0::double precision]; points jsonb[]:=array[]::jsonb[];
+ result jsonb[]:=array[]::jsonb[]; p jsonb; dx double precision; dy double precision;
+ scale_x double precision; scale_y constant double precision:=6371008.8*pi()/180;
+ goal_a double precision; goal_b double precision; fraction double precision;
+begin
+ if direction not in ('ascending','reversed') or direction is null or min_km>=max_km
+   or start_m<min_km or end_m>max_km or start_m>=end_m then return null; end if;
+ n:=jsonb_array_length(coords);
+ for i in 1..n loop
+  idx:=case when direction='ascending' then i-1 else n-i end; p:=coords->idx;
+  x[i]:=(p->>0)::double precision; y[i]:=(p->>1)::double precision;
+  points[i]:=jsonb_build_array(round(x[i]::numeric,8),round(y[i]::numeric,8));
+  if i=1 then scale_x:=scale_y*cos(y[i]*pi()/180); else
+   dx:=(x[i]-x[i-1])*scale_x; dy:=(y[i]-y[i-1])*scale_y; cum[i]:=cum[i-1]+sqrt(dx*dx+dy*dy);
+  end if;
+ end loop;
+ if cum[n]<=0 then return null; end if;
+ goal_a:=(start_m-min_km)::double precision/(max_km-min_km)*cum[n];
+ goal_b:=(end_m-min_km)::double precision/(max_km-min_km)*cum[n];
+ pos:=2;
+ while pos<n and cum[pos]<goal_a loop pos:=pos+1; end loop;
+ -- Raw oriented 0-based edge corresponding to the first clipped edge.
+ nominal_first:=case when cum[pos]=goal_a then pos-1 else pos-2 end;
+ fraction:=(goal_a-cum[pos-1])/(cum[pos]-cum[pos-1]);
+ result:=array[jsonb_build_array(round((x[pos-1]+(x[pos]-x[pos-1])*fraction)::numeric,8),
+  round((y[pos-1]+(y[pos]-y[pos-1])*fraction)::numeric,8))];
+ for i in pos..n loop
+  if cum[i]>goal_a and cum[i]<goal_b then result:=array_append(result,points[i]); end if;
+  if cum[i]>=goal_b then
+   fraction:=(goal_b-cum[i-1])/(cum[i]-cum[i-1]);
+   result:=array_append(result,jsonb_build_array(round((x[i-1]+(x[i]-x[i-1])*fraction)::numeric,8),
+    round((y[i-1]+(y[i]-y[i-1])*fraction)::numeric,8)));
+   exit;
+  end if;
+ end loop;
+ -- Very close coordinates can quantize to the same 8-digit coordinate; reject an ambiguous result.
+ if not public.pn2_row_map_valid_coords_v2(to_jsonb(result),20000,1500000) then return null; end if;
+ return jsonb_build_object('coordinates',to_jsonb(result),'firstSourceSegment',nominal_first,
+  'sourceVertices',n,'reversed',direction='reversed');
+end;
+$body$;
+
+-- Match each candidate edge to the selected, ordered part of the official reference
+-- and validate every resulting subedge against its own convex side-width strip.
+-- The millimetre allowance below covers WGS84 quantization, not user movement.
+create or replace function public.pn2_row_map_check_manual_envelope_v2(
+ nominal jsonb,candidate jsonb,witness jsonb,left_w numeric,right_w numeric)
+returns boolean language plpgsql immutable set search_path='' as $body$
+declare
+ n integer:=jsonb_array_length(nominal); m integer:=jsonb_array_length(candidate);
+ lon double precision:=(nominal->0->>0)::double precision;
+ lat double precision:=(nominal->0->>1)::double precision;
+ sx double precision:=6371008.8*pi()/180*cos(lat*pi()/180);
+ sy constant double precision:=6371008.8*pi()/180;
+ epsilon constant double precision:=0.002;
+ -- Number of changed candidate edges we can cross-check against the complete path in one transaction.
+ edited_edge_budget constant integer:=512; edits integer:=0;
+ x double precision[]:=array[]::double precision[]; y double precision[]:=array[]::double precision[];
+ dist double precision[]:=array[0::double precision];
+ px double precision[]:=array[]::double precision[]; py double precision[]:=array[]::double precision[];
+ along double precision[]:=array[]::double precision[]; seg integer[]:=array[]::integer[];
+ moved boolean[]:=array[]::boolean[]; edited_edge boolean[]:=array[]::boolean[];
+ z jsonb; p jsonb; h integer; i integer; j integer; k integer; edge integer;
+ v double precision; ux double precision; uy double precision; length_m double precision; nominal_point jsonb;
+ signed_m double precision; axis_m double precision; start_m double precision; end_m double precision;
+ t double precision; qx double precision; qy double precision; marks double precision[];
+begin
+ if jsonb_typeof(witness) is distinct from 'array' or jsonb_array_length(witness)<>m
+   or pg_column_size(witness)>1000000 or n<2 or m<2 then return false; end if;
+ for i in 1..n loop
+  p:=nominal->(i-1); x[i]:=((p->>0)::double precision-lon)*sx; y[i]:=((p->>1)::double precision-lat)*sy;
+  if i>1 then
+   ux:=x[i]-x[i-1]; uy:=y[i]-y[i-1];
+   dist[i]:=dist[i-1]+sqrt(ux*ux+uy*uy);
+   if dist[i]-dist[i-1]<=epsilon then return false; end if;
+  end if;
+ end loop;
+ for i in 1..m loop
+  z:=witness->(i-1); p:=candidate->(i-1);
+  if jsonb_typeof(z) is distinct from 'array' then return false; end if;
+  if jsonb_array_length(z)<>2 or jsonb_typeof(z->0) is distinct from 'number'
+    or jsonb_typeof(z->1) is distinct from 'number' or z->>0 !~ '^[0-9]{1,5}$'
+    or (z->>1)::numeric not between 0 and 1 then return false; end if;
+  h:=(z->>0)::integer+1; v:=(z->>1)::double precision;
+  if h<1 or h>=n or (i=1 and (h<>1 or v<>0)) or (i=m and (h<>n-1 or v<>1)) then return false; end if;
+  px[i]:=((p->>0)::double precision-lon)*sx; py[i]:=((p->>1)::double precision-lat)*sy;
+  seg[i]:=h; length_m:=dist[h+1]-dist[h];
+  along[i]:=dist[h]+v*length_m;
+  if i>1 and along[i]-along[i-1]<=epsilon then return false; end if;
+  ux:=(x[h+1]-x[h])/length_m; uy:=(y[h+1]-y[h])/length_m;
+  axis_m:=(px[i]-x[h])*ux+(py[i]-y[h])*uy;
+  signed_m:=ux*(py[i]-y[h])-uy*(px[i]-x[h]);
+  if abs(axis_m-v*length_m)>epsilon or (signed_m>epsilon and signed_m>coalesce(left_w,0)::double precision)
+    or (signed_m< -epsilon and -signed_m>coalesce(right_w,0)::double precision) then return false; end if;
+  nominal_point:=jsonb_build_array(round((lon+(x[h]+ux*v*length_m)/sx)::numeric,8),
+    round((lat+(y[h]+uy*v*length_m)/sy)::numeric,8));
+  if p is distinct from nominal_point and
+    ((signed_m>0 and coalesce(left_w,0)=0) or (signed_m<0 and coalesce(right_w,0)=0)) then return false; end if;
+  moved[i]:=abs(signed_m)>epsilon;
+ end loop;
+ for edge in 1..m-1 loop
+  edited_edge[edge]:=moved[edge] or moved[edge+1];
+  if edited_edge[edge] then edits:=edits+1; end if;
+  if edits>edited_edge_budget then return false; end if;
+  for h in seg[edge]..seg[edge+1] loop
+   start_m:=greatest(along[edge],dist[h]); end_m:=least(along[edge+1],dist[h+1]);
+   if start_m>=end_m then continue; end if;
+   length_m:=dist[h+1]-dist[h]; ux:=(x[h+1]-x[h])/length_m; uy:=(y[h+1]-y[h])/length_m;
+   marks:=array[start_m,end_m];
+   foreach v in array marks loop
+    t:=(v-along[edge])/(along[edge+1]-along[edge]);
+    qx:=px[edge]+(px[edge+1]-px[edge])*t; qy:=py[edge]+(py[edge+1]-py[edge])*t;
+    axis_m:=(qx-x[h])*ux+(qy-y[h])*uy;
+    signed_m:=ux*(qy-y[h])-uy*(qx-x[h]);
+    if abs(axis_m-(v-dist[h]))>epsilon or (signed_m>epsilon and signed_m>coalesce(left_w,0)::double precision)
+      or (signed_m< -epsilon and -signed_m>coalesce(right_w,0)::double precision) then return false; end if;
+   end loop;
+  end loop;
+ end loop;
+ -- Both endpoints maintain forward stationing; additionally reject edited intersections with nonadjacent edges.
+ for i in 1..m-1 loop
+  if not edited_edge[i] then continue; end if;
+  for j in 1..m-1 loop
+   if abs(i-j)<=1 then continue; end if;
+   if greatest(px[i],px[i+1])<least(px[j],px[j+1]) or greatest(px[j],px[j+1])<least(px[i],px[i+1])
+    or greatest(py[i],py[i+1])<least(py[j],py[j+1]) or greatest(py[j],py[j+1])<least(py[i],py[i+1]) then continue; end if;
+   if (lseg(point(px[i],py[i]),point(px[i+1],py[i+1])) <-> lseg(point(px[j],py[j]),point(px[j+1],py[j+1])))<=epsilon then return false; end if;
+  end loop;
+ end loop;
+ return true;
+end;
+$body$;
+
+-- Independently reject association with another registry section or a distinct
+-- arm of this section, and intersections of changed edges with foreign references.
+create or replace function public.pn2_row_map_unambiguous_v2(
+ target_section_id text, nominal jsonb,candidate jsonb,witness jsonb, first_edge integer,source_vertices integer,is_reversed boolean)
+returns boolean language sql stable set search_path='' as $body$
+ with metric as (
+  select (nominal->0->>0)::double precision lon,(nominal->0->>1)::double precision lat,
+   6371008.8*pi()/180*cos((nominal->0->>1)::double precision*pi()/180) sx,6371008.8*pi()/180 sy
+ ), paired as (
+  select ord,k cohort_edge,t cohort_frac,
+   ((c->>0)::double precision-lon)*sx x,((c->>1)::double precision-lat)*sy y,
+   (((a->>0)::double precision+((b->>0)::double precision-(a->>0)::double precision)*t)-lon)*sx ax,
+   (((a->>1)::double precision+((b->>1)::double precision-(a->>1)::double precision)*t)-lat)*sy ay
+  from jsonb_array_elements(candidate) with ordinality q(c,ord) cross join metric
+  cross join lateral (select (witness->(ord::int-1)->>0)::int k,(witness->(ord::int-1)->>1)::double precision t) w
+  cross join lateral (select nominal->k a,nominal->(k+1) b) endpoints
+ ), local_path as materialized (
+  select *,point(x,y) <-> point(ax,ay) radial,lead(x) over(order by ord) nx,lead(y) over(order by ord) ny,lead(cohort_edge) over(order by ord) next_edge,lead(cohort_frac) over(order by ord) next_frac,
+   lead(point(x,y) <-> point(ax,ay)) over(order by ord) next_radial from paired
+ ), active_lines as (
+  select s.id,case when s.reference_geom->>'type'='LineString' then jsonb_build_array(s.reference_geom->'coordinates')
+    when s.reference_geom->>'type'='MultiLineString' and jsonb_typeof(s.reference_geom->'coordinates')='array'
+    then s.reference_geom->'coordinates' else '[]'::jsonb end raw
+  from public.doh_highway_control_sections s
+  join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id
+  where s.workspace_id='00000000-0000-0000-0000-000000000001'::uuid and s.is_active and r.is_active
+ ), numeric_vertices as (
+  select id,part_ord,ord,((v->>0)::double precision-lon)*sx rx,((v->>1)::double precision-lat)*sy ry
+  from active_lines cross join metric
+  cross join lateral jsonb_array_elements(raw) with ordinality parts(line,part_ord)
+  cross join lateral jsonb_array_elements(case when jsonb_typeof(line)='array' then line else '[]'::jsonb end)
+   with ordinality vertices(v,ord)
+  where jsonb_typeof(v)='array' and jsonb_typeof(v->0)='number' and jsonb_typeof(v->1)='number'
+ ), registry_edges as materialized (
+  select id,rx,ry,lead(rx) over par next_x,lead(ry) over par next_y,lead(ord) over par next_ord,ord
+  from numeric_vertices window par as (partition by id,part_ord order by ord)
+ ), edited_segments as (
+  select *,case when is_reversed then source_vertices-2-(first_edge+next_edge-case when next_frac=0 then 1 else 0 end)
+     else first_edge+cohort_edge+case when cohort_frac=1 then 1 else 0 end end edge_lo,
+    case when is_reversed then source_vertices-2-(first_edge+cohort_edge+case when cohort_frac=1 then 1 else 0 end)
+     else first_edge+next_edge-case when next_frac=0 then 1 else 0 end end edge_hi
+  from local_path where next_edge is not null and greatest(radial,next_radial)>0.002
+ ), bounded_edges as materialized (
+  select *,least(rx,next_x) xmin,greatest(rx,next_x) xmax,least(ry,next_y) ymin,greatest(ry,next_y) ymax
+  from registry_edges where next_ord=ord+1 and (rx<>next_x or ry<>next_y)
+ )
+ select not exists(
+  select from local_path p join bounded_edges e
+    on p.x+p.radial+0.002>=e.xmin and p.x-p.radial-0.002<=e.xmax
+   and p.y+p.radial+0.002>=e.ymin and p.y-p.radial-0.002<=e.ymax
+  cross join lateral (select (e.next_x-e.rx) dx,(e.next_y-e.ry) dy) vector
+  cross join lateral (select least(1::double precision,greatest(0::double precision,
+    ((p.x-e.rx)*dx+(p.y-e.ry)*dy)/(dx*dx+dy*dy))) t) projection
+  cross join lateral (select point(e.rx+t*dx,e.ry+t*dy) q) closest
+  where p.radial>0.002 and (point(p.x,p.y) <-> q)<=p.radial+0.002
+    and (e.id<>target_section_id or (point(p.ax,p.ay) <-> q)>0.002)
+ ) and not exists(
+  select from local_path p join bounded_edges e
+    on e.id<>target_section_id and greatest(p.x,p.nx)+greatest(p.radial,p.next_radial)+0.002>=e.xmin
+   and least(p.x,p.nx)-greatest(p.radial,p.next_radial)-0.002<=e.xmax
+   and greatest(p.y,p.ny)+greatest(p.radial,p.next_radial)+0.002>=e.ymin
+   and least(p.y,p.ny)-greatest(p.radial,p.next_radial)-0.002<=e.ymax
+  where p.nx is not null and greatest(p.radial,p.next_radial)>0.002
+   and (lseg(point(p.x,p.y),point(p.nx,p.ny)) <-> lseg(point(e.rx,e.ry),point(e.next_x,e.next_y)))
+    <=greatest(p.radial,p.next_radial)+0.002
+ ) and not exists(
+  -- Check each whole changed edge against distinct arms of the *same* section,
+  -- including geometry before/after the selected chainage. Only intended raw
+  -- edge indices are excluded (never geometry-based identity).
+  select from edited_segments p join bounded_edges e on e.id=target_section_id and e.ord-1 not between p.edge_lo and p.edge_hi
+   and greatest(p.x,p.nx)+0.002>=e.xmin and least(p.x,p.nx)-0.002<=e.xmax
+   and greatest(p.y,p.ny)+0.002>=e.ymin and least(p.y,p.ny)-0.002<=e.ymax
+  cross join lateral(select lseg(point(p.x,p.y),point(p.nx,p.ny)) l1,lseg(point(e.rx,e.ry),point(e.next_x,e.next_y)) l2) pair
+  cross join lateral(select l1 # l2 intersection_point) hit
+  where (l1 <-> l2)<=0.002 and not (
+   -- A single ordinary join at an unchanged shared endpoint is not a crossing.
+   e.ord-1 in (p.edge_lo-1,p.edge_hi+1) and intersection_point is not null and (
+    (p.radial<=0.002 and ((point(p.x,p.y) <-> point(e.rx,e.ry))<=0.002 or (point(p.x,p.y) <-> point(e.next_x,e.next_y))<=0.002)
+     and (point(p.x,p.y) <-> intersection_point)<=0.002)
+    or (p.next_radial<=0.002 and ((point(p.nx,p.ny) <-> point(e.rx,e.ry))<=0.002 or (point(p.nx,p.ny) <-> point(e.next_x,e.next_y))<=0.002)
+     and (point(p.nx,p.ny) <-> intersection_point)<=0.002)
+   )
+  )
+ );
+$body$;
+
+-- Manual ownership considered every active official reference on this workspace.
+-- Only manual placements use this cohort freshness token; no whole-registry work
+-- on unplaced/nominal rows. A reference change can require reconfirmation, never
+-- erase a confirmed journal entry.
+create or replace function public.pn2_row_map_registry_cohort_v2()
+returns text language sql stable set search_path='' as $body$
+ select encode(sha256(convert_to(coalesce(jsonb_agg(jsonb_build_array(
+  s.id,s.route_id,r.route_code,s.section_code,s.km_start_m,s.km_end_m,s.km_direction_status,
+  s.source_system,s.geometry_revision,encode(sha256(convert_to(s.reference_geom::text,'UTF8')),'hex'))
+  order by s.id),'[]')::text,'UTF8')),'hex')
+ from public.doh_highway_control_sections s
+ join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id
+ where s.workspace_id='00000000-0000-0000-0000-000000000001'::uuid and s.is_active and r.is_active
+$body$;
+
+create or replace function public.pn2_row_map_legal_basis_v2(rw public.doh_highway_row_segments)
+returns jsonb language sql immutable set search_path='' as $body$
+ select to_jsonb(rw)
+$body$;
+
+create or replace function public.pn2_highway_read_row_map_editor_v2(target_section_id text,target_segment_id text default null)
+returns jsonb language plpgsql stable security definer set search_path='' set statement_timeout='5s' as $body$
+declare uid constant uuid:='00000000-0000-0000-0000-000000000001'::uuid;
+ b jsonb; ref jsonb; rw public.doh_highway_row_segments%rowtype; rev text;
+ placement public.doh_highway_row_map_placements_v2%rowtype; placement_current boolean:=false; current_cohort text;
+ width_basis jsonb; current_evidence_digest text; source_doc jsonb; basis_id text;
+ scope public.doh_highway_row_map_scope_v2%rowtype;
+begin
+ if target_section_id is not null and length(target_section_id) between 1 and 128
+   and (target_segment_id is null or length(target_segment_id) between 1 and 128) then
+  select * into scope from public.doh_highway_row_map_scope_v2
+   where workspace_id=uid and section_id=target_section_id and read_enabled;
+  if scope.section_id is not null then
+  source_doc:=public.pn2_row_map_section_source_v2(target_section_id);
+  b:=source_doc->'basis';ref:=source_doc->'geometry';
+  end if;
+ end if;
+ if b is null then return jsonb_build_object('supportsRowMapEditorV2',true,'status','unsupported'); end if;
+ basis_id:=encode(sha256(convert_to(b::text,'UTF8')),'hex');
+ if basis_id is distinct from scope.section_basis_identity then
+  return jsonb_build_object('supportsRowMapEditorV2',true,'status','unsupported');
+ end if;
+ width_basis:=public.pn2_row_map_width_basis_v2(target_section_id,basis_id);
+ if ref->>'type'='LineString' and public.pn2_row_map_valid_coords_v2(ref->'coordinates',20000,1500000) then
+  ref:=jsonb_build_object('coordinates',ref->'coordinates');
+ else ref:=null; end if;
+ if target_segment_id is not null then
+  select * into rw from public.doh_highway_row_segments
+   where workspace_id=uid and section_id=target_section_id and id=target_segment_id and is_active;
+  if not found then return jsonb_build_object('supportsRowMapEditorV2',true,'status','unsupported'); end if;
+  -- Full exact row identity catches legacy width/detail-only writes and any ABA within a timestamp.
+  select * into placement from public.doh_highway_row_map_placements_v2
+   where workspace_id=uid and row_id=rw.id and section_id=target_section_id order by revision desc limit 1;
+  if placement.registry_cohort is not null then
+   current_cohort:=public.pn2_row_map_registry_cohort_v2();
+   select encode(sha256(convert_to(to_jsonb(e)::text,'UTF8')),'hex') into current_evidence_digest
+   from public.doh_highway_row_map_width_evidence_v2 e
+   where e.id=placement.width_evidence_id and e.workspace_id=uid and e.section_id=target_section_id
+    and e.section_basis_identity=basis_id and e.active;
+  end if;
+  if placement.row_id is not null and placement.source_basis=b
+    and placement.legal_basis=public.pn2_row_map_legal_basis_v2(rw) then
+   placement_current:=placement.registry_cohort is null or
+    (placement.registry_cohort=current_cohort and placement.width_evidence_digest is not distinct from current_evidence_digest
+     and width_basis->>'status'='available' and (
+      select count(*) from jsonb_array_elements(width_basis->'intervals') f(e)
+      where (e->>'kmStartM')::int<rw.km_end_m and rw.km_start_m<(e->>'kmEndM')::int)=1);
+  end if;
+  rev:=encode(sha256(convert_to(jsonb_build_array(to_jsonb(rw),placement.revision,current_cohort,current_evidence_digest,placement_current)::text,'UTF8')),'hex');
+ end if;
+ return jsonb_build_object('supportsRowMapEditorV2',true,'status','ready','reference',ref,
+  'maySave',case when target_segment_id is null then scope.allow_create else scope.allow_existing_rows end,
+  'manualWidthBasis',width_basis-'version',
+  'expected',jsonb_build_object('basis',b,'sectionBasisIdentity',basis_id,'rowRevision',rev,'widthEvidenceVersion',width_basis->>'version',
+   'scopeVersion',encode(sha256(convert_to(to_jsonb(scope)::text,'UTF8')),'hex')),
+  'row',case when rw.id is not null then jsonb_build_object('id',rw.id,'kmStartM',rw.km_start_m,
+   'kmEndM',rw.km_end_m,'leftWidthM',rw.row_width_left_m,'rightWidthM',rw.row_width_right_m,
+   'geometry',rw.geometry,'geometryRevision',rw.geometry_revision,
+   'placement',case when placement.row_id is not null then jsonb_build_object(
+    'geometry',case when placement_current then placement.geometry else null end,
+    'revision',placement.revision,
+    'sourceGeometryRevision',placement.source_basis->'sourceGeometryRevision',
+    'placementMethod',placement.placement_method,'widthBasisId',placement.width_evidence_id,
+    'status',case when placement_current then 'current' else 'stale' end) else null end) else null end);
+end;
+$body$;
+
+create or replace function public.pn2_highway_save_row_map_editor_v2(
+ target_section_id text,target_segment_id text,expected jsonb,payload jsonb)
+returns jsonb language plpgsql security definer set search_path='' set statement_timeout='6s' set lock_timeout='2s' as $body$
+declare uid constant uuid:='00000000-0000-0000-0000-000000000001'::uuid;
+ current_doc jsonb; after_doc jsonb; before_audit jsonb; after_audit jsonb;
+ old_row public.doh_highway_row_segments%rowtype; min_km integer; max_km integer;
+ start_m integer; end_m integer; left_m numeric; right_m numeric;
+ geom jsonb; nominal jsonb; candidate jsonb; saved_id text; next_revision bigint;
+ path_witness jsonb; placement_method text:='registry-aligned-approximate'; guard_left numeric; guard_right numeric;
+ nominal_profile jsonb; registry_cohort text; evidence_count integer; overlapping_count integer; evidence_id text; evidence_digest text;
+ proof public.doh_highway_row_map_width_evidence_v2%rowtype;
+ editing boolean:=target_segment_id is not null;
+begin
+ if target_section_id is null or length(target_section_id) not between 1 and 128
+   or (editing and length(target_segment_id) not between 1 and 128)
+   or expected is null or pg_column_size(expected)>4096
+   or jsonb_typeof(payload) is distinct from 'object' or pg_column_size(payload)>2510000 then
+  raise exception using errcode='22023',message='ข้อมูลเขตทางไม่ถูกต้อง';
+ end if;
+ if (payload - array['km_start_m','km_end_m','row_width_left_m','row_width_right_m','geometry','path_witness'])<>'{}'::jsonb
+   or jsonb_typeof(payload->'km_start_m') is distinct from 'number'
+   or jsonb_typeof(payload->'km_end_m') is distinct from 'number'
+   or jsonb_typeof(payload->'row_width_left_m') is distinct from 'number'
+   or jsonb_typeof(payload->'row_width_right_m') is distinct from 'number' then
+  raise exception using errcode='22023',message='รูปแบบเขตทางไม่ถูกต้อง';
+ end if;
+ if (payload->>'km_start_m')!~'^[0-9]{1,9}$' or (payload->>'km_end_m')!~'^[0-9]{1,9}$' then
+  raise exception using errcode='22023',message='ระบุ กม. เป็นจำนวนเต็มเมตร';
+ end if;
+ start_m:=(payload->>'km_start_m')::integer; end_m:=(payload->>'km_end_m')::integer;
+ left_m:=(payload->>'row_width_left_m')::numeric;right_m:=(payload->>'row_width_right_m')::numeric;
+ geom:=payload->'geometry';
+ if end_m<=start_m or left_m+right_m<=0
+   or left_m not between 0 and 999999.99 or round(left_m,2)<>left_m
+   or right_m not between 0 and 999999.99 or round(right_m,2)<>right_m then
+  raise exception using errcode='22023',message='กรุณากรอกช่วง กม. และความกว้างซ้ายขวาตามข้อมูลจริง';
+ end if;
+ if jsonb_typeof(geom) is distinct from 'object' or geom->>'type' is distinct from 'LineString'
+   or (geom - array['type','coordinates'])<>'{}'::jsonb
+   or not public.pn2_row_map_valid_coords_v2(geom->'coordinates',20000,1500000) then
+  raise exception using errcode='22023',message='พิกัดแนวเขตทางไม่ถูกต้อง';
+ end if;
+
+ -- Return the same OFF response before taking operational registry/ledger locks.
+ if not exists(select from public.doh_highway_row_map_scope_v2 where workspace_id=uid and section_id=target_section_id
+  and read_enabled and case when editing then allow_existing_rows else allow_create end) then
+  raise exception using errcode='55000',message='ยังไม่เปิดบันทึกเขตทางจากแผนที่สำหรับตอนนี้';
+ end if;
+ -- Keep the registry source and ledger advisory lock order; leave existing CSV definitions untouched.
+ if not pg_try_advisory_xact_lock_shared(hashtextextended(uid::text||':highway',0))
+   or not pg_try_advisory_xact_lock(hashtextextended(uid::text||':highway_p2',0)) then
+  raise exception using errcode='40001',message='บัญชีเขตทางกำลังเปลี่ยน กรุณาโหลดใหม่';
+ end if;
+ perform 1 from public.doh_highway_row_map_scope_v2 where workspace_id=uid and section_id=target_section_id
+  and read_enabled and case when editing then allow_existing_rows else allow_create end for share;
+ if not found then raise exception using errcode='55000',message='ยังไม่เปิดบันทึกเขตทางจากแผนที่สำหรับตอนนี้'; end if;
+ select s.km_start_m,s.km_end_m into min_km,max_km from public.doh_highway_control_sections s
+ join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id
+ where s.workspace_id=uid and s.id=target_section_id and s.is_active and r.is_active for share of s,r;
+ if not found then raise exception using errcode='40001',message='ตอนควบคุมเปลี่ยนหรือไม่ได้เปิดใช้งาน'; end if;
+ if start_m<min_km or end_m>max_km then
+  raise exception using errcode='22023',message='ช่วง กม. อยู่นอกตอนควบคุมที่เลือก';
+ end if;
+ if editing then
+  select * into old_row from public.doh_highway_row_segments
+   where workspace_id=uid and section_id=target_section_id and id=target_segment_id and is_active for update;
+  if not found then raise exception using errcode='40001',message='ไม่พบรายการเขตทางในตอนควบคุมที่เลือก'; end if;
+
+ end if;
+ current_doc:=public.pn2_highway_read_row_map_editor_v2(target_section_id,target_segment_id);
+ if current_doc->'maySave' is distinct from 'true'::jsonb
+  then raise exception using errcode='55000',message='ยังไม่เปิดบันทึกเขตทางจากแผนที่สำหรับตอนนี้'; end if;
+ if current_doc->>'status' is distinct from 'ready' or current_doc->'expected' is distinct from expected then
+  raise exception using errcode='40001',message='บัญชีหรือแนวอ้างอิงเปลี่ยน กรุณาโหลดและตรวจใหม่';
+ end if;
+ if jsonb_typeof(current_doc->'reference') is distinct from 'object' then
+  raise exception using errcode='55000',message='ยังไม่มีแนวอ้างอิงในทะเบียนสำหรับตรวจช่วงนี้';
+ end if;
+ nominal_profile:=public.pn2_row_map_nominal_coords_v2(current_doc->'reference'->'coordinates',
+   current_doc->'expected'->'basis'->>'kmDirectionStatus',min_km,max_km,start_m,end_m);
+ nominal:=nominal_profile->'coordinates';
+ -- Decimal normalization is representation precision, not an allowed lateral displacement.
+ select jsonb_agg(jsonb_build_array(round((v->>0)::numeric,8),round((v->>1)::numeric,8)) order by pos)
+ into candidate from jsonb_array_elements(geom->'coordinates') with ordinality f(v,pos);
+ if nominal is null then raise exception using errcode='22023',message='ยังตรวจแนวอ้างอิงและลำดับ กม. ของช่วงนี้ไม่ได้'; end if;
+ if candidate is distinct from nominal then
+  if current_doc->'manualWidthBasis'->>'status' is distinct from 'available' then
+   raise exception using errcode='22023',message='ยังไม่มีหลักฐานความกว้างที่ยืนยันสำหรับการขยับแนว ใช้แนวทะเบียนหรือตรวจหลักฐานก่อน';
+  end if;
+  select count(*)::integer,min(e->>'id') into evidence_count,evidence_id
+  from jsonb_array_elements(current_doc->'manualWidthBasis'->'intervals') as f(e)
+  where (e->>'kmStartM')::int=start_m and (e->>'kmEndM')::int=end_m;
+  select count(*)::integer into overlapping_count
+  from jsonb_array_elements(current_doc->'manualWidthBasis'->'intervals') as f(e)
+  where (e->>'kmStartM')::int<end_m and start_m<(e->>'kmEndM')::int
+   ;
+  if evidence_count<>1 or overlapping_count<>1 then
+   raise exception using errcode='22023',message='ต้องมีหลักฐานความกว้างที่ยืนยันและตรงช่วง กม. กับฝั่งทางเพียงชุดเดียว';
+  end if;
+  select * into proof from public.doh_highway_row_map_width_evidence_v2 e
+   where e.id=evidence_id and e.workspace_id=uid and e.section_id=target_section_id
+    and e.km_start_m=start_m and e.km_end_m=end_m
+    and e.section_basis_identity=current_doc->'expected'->>'sectionBasisIdentity' and e.active for share;
+  if not found then raise exception using errcode='40001',message='หลักฐานความกว้างเปลี่ยน กรุณาตรวจใหม่'; end if;
+  if (current_doc->'expected'->>'widthEvidenceVersion') is distinct from
+     (public.pn2_row_map_width_basis_v2(target_section_id,proof.section_basis_identity)->>'version') then
+   raise exception using errcode='40001',message='หลักฐานความกว้างเปลี่ยน กรุณาตรวจใหม่';
+  end if;
+  evidence_digest:=encode(sha256(convert_to(to_jsonb(proof)::text,'UTF8')),'hex');
+  -- An adjusted geometry transaction must not publish widths beyond the
+  -- independent evidence. A separate explicit nominal/legal-data save remains
+  -- possible and invalidates any manual placement whose basis changed.
+  if left_m>proof.left_width_m or right_m>proof.right_width_m then
+   raise exception using errcode='22023',message='ความกว้างที่กรอกเกินหลักฐานความกว้าง กรุณาตรวจหลักฐานหรือบันทึกข้อมูลตามแนวทะเบียนแยกก่อน';
+  end if;
+  guard_left:=least(left_m,proof.left_width_m);guard_right:=least(right_m,proof.right_width_m);
+  if editing then
+   guard_left:=least(guard_left,coalesce(old_row.row_width_left_m,0));
+   guard_right:=least(guard_right,coalesce(old_row.row_width_right_m,0));
+  end if;
+  path_witness:=payload->'path_witness';
+  if not public.pn2_row_map_check_manual_envelope_v2(nominal,candidate,path_witness,guard_left,guard_right) then
+   raise exception using errcode='22023',message='แนวแก้อยู่นอกกรอบหรือระบุช่วงไม่ได้ กรุณายืนยันแนวอ้างอิงก่อนบันทึก';
+  end if;
+  if not public.pn2_row_map_unambiguous_v2(target_section_id,nominal,candidate,path_witness,
+    (nominal_profile->>'firstSourceSegment')::integer,(nominal_profile->>'sourceVertices')::integer,
+    (nominal_profile->>'reversed')::boolean) then
+   raise exception using errcode='22023',message='แนวแก้ใกล้แนวอื่นหรือมีรอยตัดที่ยืนยันตอนควบคุมไม่ได้ กรุณาตรวจแนวอ้างอิง';
+  end if;
+  placement_method:='manual-within-row-width-approximate';
+  registry_cohort:=public.pn2_row_map_registry_cohort_v2();
+ end if;
+ geom:=jsonb_build_object('type','LineString','coordinates',candidate);
+ if exists(select from public.doh_highway_row_segments w where w.workspace_id=uid and w.section_id=target_section_id
+   and w.is_active and w.id<>coalesce(target_segment_id,'')
+   and w.km_start_m<end_m and start_m<w.km_end_m) then
+  raise exception using errcode='23P01',message='ช่วง กม. ทับซ้อนกับบัญชีเขตทางฝั่งเดียวกัน';
+ end if;
+ if editing then
+  if row(old_row.km_start_m,old_row.km_end_m,old_row.row_width_left_m,old_row.row_width_right_m)
+     is not distinct from row(start_m,end_m,left_m,right_m)
+     and current_doc->'row'->'placement'->>'status'='current'
+     and current_doc->'row'->'placement'->'geometry'=geom then return current_doc; end if;
+  before_audit:=(current_doc->'row')-'geometry'-'placement';
+  saved_id:=target_segment_id;
+  update public.doh_highway_row_segments set km_start_m=start_m,km_end_m=end_m,
+   row_width_left_m=left_m,row_width_right_m=right_m,
+   updated_at=clock_timestamp()
+  where workspace_id=uid and section_id=target_section_id and id=saved_id and is_active returning * into old_row;
+  if not found then raise exception using errcode='40001',message='รายการเขตทางเปลี่ยน กรุณาโหลดใหม่'; end if;
+ else
+  saved_id:='HWY-ROW-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,12));
+  insert into public.doh_highway_row_segments
+   (id,workspace_id,section_id,km_start_m,km_end_m,row_width_left_m,row_width_right_m)
+  values(saved_id,uid,target_section_id,start_m,end_m,left_m,right_m) returning * into old_row;
+ end if;
+ select coalesce(max(revision),0)+1 into next_revision from public.doh_highway_row_map_placements_v2
+  where workspace_id=uid and row_id=saved_id;
+ insert into public.doh_highway_row_map_placements_v2(workspace_id,row_id,section_id,revision,source_basis,legal_basis,geometry,placement_method,registry_cohort,width_evidence_id,width_evidence_digest,path_witness)
+ values(uid,saved_id,target_section_id,next_revision,current_doc->'expected'->'basis',public.pn2_row_map_legal_basis_v2(old_row),geom,placement_method,registry_cohort,evidence_id,evidence_digest,path_witness);
+ after_doc:=public.pn2_highway_read_row_map_editor_v2(target_section_id,saved_id);
+ if after_doc->'row'->>'id' is distinct from saved_id or after_doc->'row'->'placement'->'geometry' is distinct from geom
+    or (after_doc->'row'->'placement'->>'revision')::bigint is distinct from next_revision
+    or after_doc->'row'->'placement'->>'placementMethod' is distinct from placement_method
+    or after_doc->'row'->'placement'->>'widthBasisId' is distinct from evidence_id
+    or after_doc->'row'->'placement'->>'status' is distinct from 'current' then
+  raise exception using errcode='40001',message='ตรวจยืนยันข้อมูลเขตทางที่บันทึกไม่ได้';
+ end if;
+ after_audit:=(after_doc->'row')-'geometry'-'placement';
+ insert into public.doh_highway_audit_log(workspace_id,entity_kind,entity_id,action,before_doc,after_doc)
+ values(uid,'section',target_section_id,case when editing then 'row_update' else 'row_create' end,
+  before_audit,after_audit);
+ return after_doc;
+end;
+$body$;
+
+revoke all on function public.pn2_row_map_valid_coords_v2(jsonb,integer,integer),
+ public.pn2_row_map_nominal_coords_v2(jsonb,text,integer,integer,integer,integer),
+ public.pn2_row_map_check_manual_envelope_v2(jsonb,jsonb,jsonb,numeric,numeric),
+ public.pn2_row_map_unambiguous_v2(text,jsonb,jsonb,jsonb,integer,integer,boolean),
+ public.pn2_row_map_registry_cohort_v2(),
+ public.pn2_row_map_width_basis_v2(text,text),
+ public.pn2_row_map_section_source_v2(text),
+ public.pn2_row_map_legal_basis_v2(public.doh_highway_row_segments) from public,anon,authenticated;
+revoke all on function public.pn2_highway_read_row_map_editor_v2(text,text),
+ public.pn2_highway_save_row_map_editor_v2(text,text,jsonb,jsonb) from public,anon,authenticated;
+grant execute on function public.pn2_highway_read_row_map_editor_v2(text,text),
+ public.pn2_highway_save_row_map_editor_v2(text,text,jsonb,jsonb) to anon,authenticated;
+notify pgrst, 'reload schema';
+commit;
+
+-- Source: 20261221133000_row_ordinary_edit_map_cas_v1.sql
+-- Preserve ordinary ROW paths unless the exact record has map placement history.
+begin;
+set local lock_timeout='2s';
+set local statement_timeout='12s';
+
+create or replace function public.pn2_row_ordinary_edit_version_v1(target_row public.doh_highway_row_segments)
+returns text language sql immutable set search_path='' as $body$
+ select encode(sha256(convert_to(to_jsonb(target_row)::text,'UTF8')),'hex')
+$body$;
+revoke all on function public.pn2_row_ordinary_edit_version_v1(public.doh_highway_row_segments)
+ from public,anon,authenticated,service_role;
+
+do $patch$
+declare f text; start_at integer;
+begin
+ if to_regclass('public.doh_highway_row_map_placements_v2') is null then raise exception 'ROW map v2 placement schema is required'; end if;
+
+ f:=pg_get_functiondef('public.pn2_highway_upsert_row_segment(jsonb)'::regprocedure);
+ if strpos(f,'row-ordinary-upsert-map-cas-v1')=0 then
+  if strpos(f,'v_insert_only boolean')=0 or strpos(f,'pg_advisory_xact_lock(hashtextextended(v_uid::text || '':highway_p2'', 0))')=0
+   or (length(f)-length(replace(f,E'  if v_is_update then\n    update public.doh_highway_row_segments rw','')))
+       <>length(E'  if v_is_update then\n    update public.doh_highway_row_segments rw') then
+   raise exception 'Unexpected ROW upsert preimage';
+  end if;
+  f:=replace(f,E'  if v_is_update then\n    update public.doh_highway_row_segments rw',$sql$  -- row-ordinary-upsert-map-cas-v1: after the existing ledger advisory lock.
+  if v_is_update and exists(select from public.doh_highway_row_map_placements_v2 m
+    where m.workspace_id=v_uid and m.row_id=v_id) then
+    if nullif(btrim(coalesce(payload->>'id',payload->>'segment_id',payload->>'segmentId','')),'') is distinct from v_id
+      or jsonb_typeof(payload->'expected_row_edit_version_v1') is distinct from 'string'
+      or not exists(select from public.doh_highway_row_segments current_row
+       where current_row.workspace_id=v_uid and current_row.id=v_id and current_row.section_id=v_section_id
+        and public.pn2_row_ordinary_edit_version_v1(current_row)=payload->>'expected_row_edit_version_v1') then
+      raise exception using errcode='40001',
+       message='รายการเขตทางเปลี่ยนหรือยังไม่ได้โหลดรุ่นล่าสุด กรุณาเปิดแก้ไขใหม่';
+    end if;
+  end if;
+
+  if v_is_update then
+    update public.doh_highway_row_segments rw$sql$);
+  execute f;
+ end if;
+
+ f:=pg_get_functiondef('public.pn2_highway_list_segments(text,text,integer)'::regprocedure);
+ if strpos(f,'row_ledger_edit_cas_v1')=0 then
+  if strpos(f,'row_ledger_insert_only_v1')=0
+   or (length(f)-length(replace(f,E'        )\n        order by r.route_code, cs.section_code, rw.km_start_m, rw.id','')))
+       <>length(E'        )\n        order by r.route_code, cs.section_code, rw.km_start_m, rw.id') then
+   raise exception 'Unexpected ROW list preimage';
+  end if;
+  if (length(f)-length(replace(f,'coalesce(rw.details, ''{}''::jsonb) || jsonb_build_object','')))
+    <>length('coalesce(rw.details, ''{}''::jsonb) || jsonb_build_object') then raise exception 'Unexpected ROW detail anchor'; end if;
+  f:=replace(f,'coalesce(rw.details, ''{}''::jsonb) || jsonb_build_object',
+    '(coalesce(rw.details, ''{}''::jsonb)-''row_edit_version_v1'') || jsonb_build_object');
+  f:=replace(f,E'        )\n        order by r.route_code, cs.section_code, rw.km_start_m, rw.id',$sql$        ) || case when exists(select from public.doh_highway_row_map_placements_v2 m
+          where m.workspace_id=v_uid and m.row_id=rw.id) then
+          jsonb_build_object('row_edit_version_v1',public.pn2_row_ordinary_edit_version_v1(rw))
+          else '{}'::jsonb end
+        order by r.route_code, cs.section_code, rw.km_start_m, rw.id$sql$);
+  f:=replace(f,'''row_ledger_insert_only_v1'',true','''row_ledger_insert_only_v1'',true,''row_ledger_edit_cas_v1'',true');
+  execute f;
+ end if;
+
+ f:=pg_get_functiondef('public.pn2_highway_commit_import(text)'::regprocedure);
+ if strpos(f,'row-legacy-import-map-cas-v1')=0 then
+  if strpos(f,'b.source_dataset_version like ''row-csv-v1:%''')=0
+   or strpos(f,':highway_p2')=0 then raise exception 'Unexpected public legacy import commit preimage'; end if;
+  start_at:=strpos(f,' return public.pn2_highway_commit_import_internal_row_v1(requested_batch_id);');
+  if start_at=0 then raise exception 'Unexpected public legacy import commit anchor'; end if;
+  f:=overlay(f placing $sql$
+ -- row-legacy-import-map-cas-v1: only the checked ROW workflow proves a fresh full-row snapshot.
+ if exists(select from public.doh_highway_import_batches b
+    join public.doh_highway_import_rows i on i.batch_id=b.id and i.workspace_id=b.workspace_id
+    join public.doh_highway_row_segments r on r.workspace_id=i.workspace_id and r.is_active
+     and r.section_id=i.normalized->>'section_id'
+     and r.km_start_m::text=i.normalized->>'km_start_m' and r.km_end_m::text=i.normalized->>'km_end_m'
+    join public.doh_highway_row_map_placements_v2 m on m.workspace_id=r.workspace_id and m.row_id=r.id
+   where b.workspace_id=uid and b.id=btrim(coalesce(requested_batch_id,'')) and b.kind='row_csv'
+    and b.status='staged' and jsonb_array_length(i.errors)=0) then
+  raise exception using errcode='40001',
+   message='ไฟล์นี้มีรายการเขตทางที่ยืนยันบนแผนที่แล้ว กรุณาตรวจไฟล์ใหม่จากบัญชีเขตทางก่อนยืนยัน';
+ end if;
+$sql$ from start_at for 0);
+  execute f;
+ end if;
+end;
+$patch$;
+
+notify pgrst,'reload schema';
+commit;
+
+-- Source: 20261221144500_highway_direction_lines_scoped_v2.sql
+begin;
+create or replace function public.pn2_highway_direction_line_valid_v2(input_geom jsonb)
+returns boolean language plpgsql immutable strict set search_path = pg_catalog as $$
+declare points jsonb; point jsonb; x numeric; y numeric; first_point jsonb; distinct_point boolean := false;
+begin
+  if jsonb_typeof(input_geom) <> 'object' or input_geom - 'type' - 'coordinates' <> '{}'::jsonb or input_geom->>'type' is distinct from 'LineString' then return false; end if;
+  points := input_geom->'coordinates';
+  if jsonb_typeof(points) is distinct from 'array' then return false; end if;
+  if jsonb_array_length(points) not between 2 and 10000 then return false; end if;
+  for point in select value from jsonb_array_elements(points) loop
+    if jsonb_typeof(point) is distinct from 'array' then return false; end if;
+    if jsonb_array_length(point) <> 2 then return false; end if;
+    if jsonb_typeof(point->0) <> 'number' or jsonb_typeof(point->1) <> 'number' then return false; end if;
+    x := (point->>0)::numeric;
+    y := (point->>1)::numeric;
+    if x not between 96 and 107 or y not between 4 and 22 then return false; end if;
+    if first_point is null then first_point := point; elsif point <> first_point then distinct_point := true; end if;
+  end loop;
+  return distinct_point;
+end;
+$$;
+
+-- Explicit owner-approved coordinate envelope; structural scope only, not a
+-- fit to legacy geometry. A rectangle is convex, so edges also stay inside it.
+create or replace function public.pn2_highway_direction_inside_v2(g jsonb, west numeric, south numeric,east numeric,north numeric)
+returns boolean language sql immutable strict set search_path=pg_catalog as $$
+ select not exists(select 1 from jsonb_array_elements(g->'coordinates') p
+  where (p->>0)::numeric not between west and east or (p->>1)::numeric not between south and north)
+$$;
+
+-- No configuration rows or line data are created by this migration.
+create table if not exists public.doh_highway_direction_scope_v2 (
+  section_id text not null references public.doh_highway_control_sections(id) on delete restrict,
+  side text not null check (side in ('left','right')),
+  workspace_id uuid not null,
+  route_id text not null references public.doh_highway_routes(id) on delete restrict,
+  km_start_m integer not null,
+  km_end_m integer not null check (km_end_m>km_start_m),
+  km_direction_status text not null check (km_direction_status in ('ascending','reversed')),
+  west numeric not null check (west>=96),
+  south numeric not null check (south>=4),
+  east numeric not null check (east<=107 and east>west),
+  north numeric not null check (north<=22 and north>south),
+  source_id text not null check (length(btrim(source_id)) between 1 and 200),
+  source_file_sha256 text not null check (source_file_sha256 ~ '^[0-9a-f]{64}$'),
+  source_geometry jsonb not null check (public.pn2_highway_direction_line_valid_v2(source_geometry)),
+  read_enabled boolean not null default false,
+  write_enabled boolean not null default false check (not write_enabled or read_enabled),
+  activation_revision bigint not null default 1 check (activation_revision between 1 and 9007199254740991),
+  check (public.pn2_highway_direction_inside_v2(source_geometry,west,south,east,north)),
+  primary key(section_id,side)
+);
+create table if not exists public.doh_highway_direction_versions_v2 (
+  section_id text not null,
+  side text not null,
+  revision bigint not null check (revision between 2 and 9007199254740991),
+  activation_revision bigint not null,
+  geometry jsonb not null check (public.pn2_highway_direction_line_valid_v2(geometry)),
+  saved_from text not null check (saved_from in ('registry','control')),
+  saved_owner_id text not null,
+  saved_at timestamptz not null default clock_timestamp(),
+  primary key(section_id,side,revision),
+  foreign key(section_id,side) references public.doh_highway_direction_scope_v2(section_id,side) on delete restrict
+);
+alter table public.doh_highway_direction_scope_v2 enable row level security;
+alter table public.doh_highway_direction_versions_v2 enable row level security;
+revoke all on public.doh_highway_direction_scope_v2,public.doh_highway_direction_versions_v2 from public,anon,authenticated,service_role;
+
+-- Source approval is immutable; gate toggling invalidates outstanding receipts.
+create or replace function public.pn2_highway_direction_gate_update_v2()
+returns trigger language plpgsql set search_path=pg_catalog as $$
+begin
+ if (to_jsonb(new)-'read_enabled'-'write_enabled'-'activation_revision')
+  is distinct from (to_jsonb(old)-'read_enabled'-'write_enabled'-'activation_revision')
+ then raise exception 'เปลี่ยนต้นฉบับแนวเส้นเดิมไม่ได้'; end if;
+ new.activation_revision:=old.activation_revision+
+  ((new.read_enabled,new.write_enabled) is distinct from (old.read_enabled,old.write_enabled))::integer;
+ return new;
+end $$;
+drop trigger if exists pn2_highway_direction_gate_update_v2 on public.doh_highway_direction_scope_v2;
+create trigger pn2_highway_direction_gate_update_v2 before update on public.doh_highway_direction_scope_v2
+for each row execute function public.pn2_highway_direction_gate_update_v2();
+
+create or replace function public.pn2_highway_read_direction_line_v2(owner_type text,owner_id text,section_id text,side text)
+returns jsonb language sql stable security definer set search_path=pg_catalog as $$
+ select coalesce((
+  select jsonb_build_object('supportsDirectionalLinesV2',true,'status','ready',
+    'canWrite',g.write_enabled and owner_type in ('registry','control'),
+    'scope',jsonb_build_object('ownerType',owner_type,'ownerId',owner_id,'routeId',r.id,
+       'sectionId',s.id,'side',g.side,'sourceId',g.source_id,'activationRevision',g.activation_revision),
+    'revision',coalesce(v.revision,1),'geometry',coalesce(v.geometry,g.source_geometry))
+  from public.doh_highway_direction_scope_v2 g
+  join public.doh_highway_control_sections s on s.id=g.section_id and s.workspace_id=g.workspace_id and s.route_id=g.route_id and s.is_active
+    and (s.km_start_m,s.km_end_m,s.km_direction_status)=(g.km_start_m,g.km_end_m,g.km_direction_status)
+  join public.doh_highway_routes r on r.id=g.route_id and r.workspace_id=g.workspace_id and r.is_active
+  left join lateral (select t.revision,t.geometry from public.doh_highway_direction_versions_v2 t
+    where t.section_id=g.section_id and t.side=g.side order by t.revision desc limit 1) v on true
+  where g.workspace_id='00000000-0000-0000-0000-000000000001'::uuid
+    and g.section_id=$3 and g.side=$4 and g.read_enabled
+    and case owner_type
+      when 'registry' then r.id=owner_id
+      when 'control' then s.id=owner_id
+      when 'pavement' then exists(select 1 from public.doh_highway_pavement_segments p
+        where p.id=owner_id and p.workspace_id=g.workspace_id and p.section_id=s.id and p.is_active)
+      else false end
+ ),jsonb_build_object('supportsDirectionalLinesV2',true,'status','unavailable','canWrite',false));
+$$;
+
+create or replace function public.pn2_highway_save_direction_line_v2(scope jsonb,expected_revision bigint,geometry jsonb,confirmed boolean)
+returns jsonb language plpgsql security definer set search_path=pg_catalog set statement_timeout='25s' as $$
+declare current_row jsonb; actual_revision bigint;
+  bounds public.doh_highway_direction_scope_v2%rowtype;
+  workspace constant uuid:='00000000-0000-0000-0000-000000000001';
+begin
+ if confirmed is distinct from true or scope->>'ownerType' is null or scope->>'ownerType' not in ('registry','control') then
+   raise exception 'กรุณาเปิดและยืนยันจากตัวจัดการแนวเต็มตอนควบคุม' using errcode='22023';
+ end if;
+ if public.pn2_highway_direction_line_valid_v2(geometry) is distinct from true then
+   raise exception 'พิกัดแนวเส้นไม่ถูกต้อง' using errcode='22023';
+ end if;
+ -- Hold ownership, activity and gate stable through the append. Same-side writers serialize here.
+ perform 1 from public.doh_highway_routes r where r.id=scope->>'routeId' and r.workspace_id=workspace and r.is_active for share;
+ if not found then raise exception 'ขอบเขตแนวเส้นเปลี่ยน กรุณาเปิดใหม่' using errcode='40001'; end if;
+ perform 1 from public.doh_highway_control_sections s where s.id=scope->>'sectionId' and s.workspace_id=workspace
+   and s.route_id=scope->>'routeId' and s.is_active for share;
+ if not found then raise exception 'ขอบเขตแนวเส้นเปลี่ยน กรุณาเปิดใหม่' using errcode='40001'; end if;
+ select * into bounds from public.doh_highway_direction_scope_v2 g where g.section_id=scope->>'sectionId'
+   and g.side=scope->>'side' and g.workspace_id=workspace and g.route_id=scope->>'routeId' and g.write_enabled for update;
+ if not found then raise exception 'ระบบยังไม่เปิดให้บันทึกแนวเส้นนี้' using errcode='40001'; end if;
+ current_row:=public.pn2_highway_read_direction_line_v2(scope->>'ownerType',scope->>'ownerId',scope->>'sectionId',scope->>'side');
+ actual_revision:=(current_row->>'revision')::bigint;
+ if current_row->'canWrite' is distinct from 'true'::jsonb or current_row->'scope' is distinct from scope
+    or actual_revision is distinct from expected_revision
+ then raise exception 'แนวเส้นเปลี่ยน กรุณาเปิดและตรวจข้อมูลล่าสุด' using errcode='40001'; end if;
+ if public.pn2_highway_direction_inside_v2(geometry,bounds.west,bounds.south,bounds.east,bounds.north) is distinct from true
+ then raise exception 'แนวเส้นอยู่นอกขอบเขตต้นฉบับที่ยืนยันไว้ กรุณาตรวจแนวอ้างอิงก่อนบันทึก' using errcode='22023'; end if;
+ if current_row->'geometry'=geometry then return current_row; end if;
+ insert into public.doh_highway_direction_versions_v2(section_id,side,revision,activation_revision,geometry,saved_from,saved_owner_id)
+ values(scope->>'sectionId',scope->>'side',actual_revision+1,(scope->>'activationRevision')::bigint,geometry,scope->>'ownerType',scope->>'ownerId');
+ return public.pn2_highway_read_direction_line_v2(scope->>'ownerType',scope->>'ownerId',scope->>'sectionId',scope->>'side');
+end $$;
+revoke all on function public.pn2_highway_direction_gate_update_v2(),public.pn2_highway_direction_line_valid_v2(jsonb),
+  public.pn2_highway_direction_inside_v2(jsonb,numeric,numeric,numeric,numeric),
+  public.pn2_highway_read_direction_line_v2(text,text,text,text),public.pn2_highway_save_direction_line_v2(jsonb,bigint,jsonb,boolean)
+from public,anon,authenticated,service_role;
+grant execute on function public.pn2_highway_read_direction_line_v2(text,text,text,text),
+ public.pn2_highway_save_direction_line_v2(jsonb,bigint,jsonb,boolean) to anon,authenticated;
+notify pgrst,'reload schema';
+commit;
+
+-- Source: 20261221150000_control_section_delete_fk_v2.sql
+-- Control Section hard-delete guard v2: recognize WS5/WS6 incoming RESTRICT FKs
+-- and count references in those 4 tables so linked rows safely block deletion.
+-- Also adds the missing single-workspace CHECK on doh_highway_direction_scope_v2.
+begin;
+set local lock_timeout='2s';
+set local statement_timeout='12s';
+
+do $hardening$
+begin
+  if not exists (
+    select 1
+    from pg_constraint c
+    where c.conrelid = 'public.doh_highway_direction_scope_v2'::regclass
+      and c.conname = 'doh_highway_direction_scope_v2_workspace_id_check'
+  ) then
+    alter table public.doh_highway_direction_scope_v2
+      add constraint doh_highway_direction_scope_v2_workspace_id_check
+      check (workspace_id = '00000000-0000-0000-0000-000000000001'::uuid);
+  end if;
+end;
+$hardening$;
+
+create or replace function public.pn2_highway_read_control_section_delete_v1(target_section_id text)
+returns jsonb language plpgsql stable security definer set search_path='' set statement_timeout='4s' as $body$
+declare
+ uid constant uuid:='00000000-0000-0000-0000-000000000001'::uuid;
+ authority record; links jsonb; schema_supported boolean; revision text;
+ road_key text; control_key text; has_links boolean;
+begin
+ if target_section_id is null or length(target_section_id) not between 1 and 128 or btrim(target_section_id)<>target_section_id then
+  raise exception using errcode='22023', message='กรุณาระบุตอนควบคุมที่ต้องการตรวจ';
+ end if;
+ select s.id,s.route_id,r.route_code,s.section_code,s.section_name,s.is_active,
+  encode(sha256(convert_to(jsonb_build_array(to_jsonb(s),r.id,r.route_code,r.is_active)::text,'UTF8')),'hex') as digest
+ into authority
+ from public.doh_highway_control_sections s
+ join public.doh_highway_routes r on r.id=s.route_id and r.workspace_id=s.workspace_id
+ where s.workspace_id=uid and s.id=target_section_id;
+ if not found then
+  return jsonb_build_object('supportsControlSectionDeleteV1',true,'status','not-found','section',null,'expected',null);
+ end if;
+ revision:=authority.digest;
+ road_key:=case when authority.route_code~'^[0-9]{1,4}$' then lpad(authority.route_code,4,'0') else null end;
+ control_key:=case when authority.section_code~'^[0-9]{1,4}$' then lpad(authority.section_code,4,'0') else null end;
+
+ -- Future FKs fail closed, including CASCADE/SET NULL even if currently empty.
+ select not exists(select from pg_constraint c where c.contype='f'
+  and c.confrelid='public.doh_highway_control_sections'::regclass and (
+   c.confdeltype not in ('a','r') or c.condeferrable or not (
+    (c.conrelid='public.doh_highway_pavement_segments'::regclass and c.conname='doh_highway_pavement_segments_section_id_fkey')
+    or (c.conrelid='public.doh_highway_row_segments'::regclass and c.conname='doh_highway_row_segments_section_id_fkey')
+    or (c.conrelid='public.pn2_registry_segments'::regclass and c.conname='pn2_registry_segments_highway_section_fk')
+    or (c.conrelid='public.doh_highway_row_map_scope_v2'::regclass and c.conname='doh_highway_row_map_scope_v2_section_id_fkey')
+    or (c.conrelid='public.doh_highway_row_map_width_evidence_v2'::regclass and c.conname='doh_highway_row_map_width_evidence_v2_section_id_fkey')
+    or (c.conrelid='public.doh_highway_row_map_placements_v2'::regclass and c.conname='doh_highway_row_map_placements_v2_section_id_fkey')
+    or (c.conrelid='public.doh_highway_direction_scope_v2'::regclass and c.conname='doh_highway_direction_scope_v2_section_id_fkey')
+   )))
+  and (select count(*) from pg_constraint c where c.contype='f'
+    and c.confrelid='public.doh_highway_control_sections'::regclass)=7 into schema_supported;
+
+ select jsonb_build_object(
+  'contracts',(select count(distinct c.registry_id) from public.pn2_registry_segments c
+    where c.workspace_id=uid and c.highway_section_id=target_section_id),
+  'pavement',(select count(*) from public.doh_highway_pavement_segments p where p.section_id=target_section_id),
+  'row',(select count(*) from public.doh_highway_row_segments w where w.section_id=target_section_id),
+  'provisionalDrafts',(select count(*) from public.doh_highway_row_endpoint_drafts_v1 d where d.section_id=target_section_id),
+  'rowMapScope',(select count(*) from public.doh_highway_row_map_scope_v2 rms where rms.section_id=target_section_id),
+  'rowMapWidthEvidence',(select count(*) from public.doh_highway_row_map_width_evidence_v2 rmw where rmw.section_id=target_section_id),
+  'rowMapPlacements',(select count(*) from public.doh_highway_row_map_placements_v2 rmp where rmp.section_id=target_section_id),
+  'directionScope',(select count(*) from public.doh_highway_direction_scope_v2 ds where ds.section_id=target_section_id),
+  'imports',(select count(distinct b.id) from public.doh_highway_import_batches b
+    join public.doh_highway_import_rows ir on ir.batch_id=b.id and ir.workspace_id=b.workspace_id
+    where b.workspace_id=uid and b.status in ('staged','committed')
+      and (ir.normalized->>'section_id'=target_section_id or ir.normalized->>'sectionId'=target_section_id)),
+  'legacyContracts',(select count(distinct c.registry_id) from public.pn2_registry_segments c
+    where c.workspace_id=uid and c.highway_section_id is null and road_key is not null and control_key is not null
+     and btrim(c.road_no)~'^[0-9]{1,4}$' and lpad(btrim(c.road_no),4,'0')=road_key
+     and btrim(c.control_section)~'^[0-9]{1,4}$' and lpad(btrim(c.control_section),4,'0')=control_key),
+  'assetHistory',(select count(*) from public.pn2_asset_locations a
+    where a.workspace_id=uid and road_key is not null and control_key is not null
+     and btrim(a.road_no)~'^[0-9]{1,4}$' and lpad(btrim(a.road_no),4,'0')=road_key
+     and btrim(a.control_section)~'^[0-9]{1,4}$' and lpad(btrim(a.control_section),4,'0')=control_key)
+ ) into links;
+ select exists(select from jsonb_each_text(links) where value::bigint>0) into has_links;
+ return jsonb_build_object('supportsControlSectionDeleteV1',true,
+  'status',case when schema_supported and not has_links then 'ready' else 'blocked' end,
+  'schemaSupported',schema_supported,'links',links,
+  'section',jsonb_build_object('id',authority.id,'routeCode',authority.route_code,'sectionCode',authority.section_code,
+   'name',authority.section_name,'isActive',authority.is_active),
+  'expected',case when schema_supported and not has_links then jsonb_build_object('sectionId',authority.id,'revision',revision) else null end);
+end;
+$body$;
+
+revoke all on function public.pn2_highway_read_control_section_delete_v1(text) from public,anon,authenticated;
+grant execute on function public.pn2_highway_read_control_section_delete_v1(text) to anon,authenticated;
+notify pgrst, 'reload schema';
+commit;
