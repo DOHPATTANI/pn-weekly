@@ -22,7 +22,7 @@ async function resolveDirectionSql(root,explicit){
  throw Error('Set PN_DIRECTION_SQL to the 20261221022405_highway_direction_lines_scoped_v2.sql migration file');
 }
 
-test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readback, pavement read-only', async()=>{
+test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readback, pavement section-and-side isolation', async()=>{
  const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
  const sqlPath=await resolveDirectionSql(root,process.env.PN_DIRECTION_SQL);
  const launchOpts=process.env.CHROMIUM_PATH&&!process.env.PN_CHROMIUM
@@ -31,7 +31,7 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
  const db=await createPGliteSupabaseFixture();
  const one=async(q,p)=>db.transaction(async tx=>{await tx.exec('set local role anon');return Object.values((await tx.query(q,p)).rows[0])[0];});
  const shape=(x,y,n=80)=>({type:'LineString',coordinates:Array.from({length:n},(_,i)=>[+(x+.006*i/(n-1)).toFixed(8),+(y+.004*i/(n-1)).toFixed(8)])});
- const left=shape(101.10,6.70),right=shape(101.110,6.710),other=shape(101.20,6.80),legacy=shape(101.15,6.75);
+ const left=shape(101.10,6.70),right={type:'LineString',coordinates:shape(101.110,6.710).coordinates.reverse()},other=shape(101.20,6.80),legacy=shape(101.15,6.75);
  const routes=[['r1','7777'],['r2','8888']].map(([id,route_code])=>({id,route_code,official_name:'สายทดสอบ '+route_code,is_active:true}));
  const sections=[['s1','r1','0100'],['s2','r2','0301']].map(([id,route_id,section_code])=>({id,route_id,section_code,section_name:'ตอนทดสอบ '+section_code,km_start_m:0,km_end_m:5000,is_active:true,reference_geom:legacy,province_name:'ปัตตานี'}));
  const pavement={id:'p1',section_id:'s1',km_start_m:10,km_end_m:20,lane:'L1',side:'both',surface_type:'AC',survey_year:2569,road_type:'ทางหลัก',is_active:true};
@@ -55,13 +55,20 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
   for(const r of routes)await db.query('insert into public.doh_highway_routes(id,route_code,official_name) values($1,$2,$3)',[r.id,r.route_code,r.official_name]);
   for(const s of sections)await db.query('insert into public.doh_highway_control_sections(id,route_id,section_code,section_name,km_start_m,km_end_m,reference_geom) values($1,$2,$3,$4,0,5000,$5)',[s.id,s.route_id,s.section_code,s.section_name,legacy]);
   await db.exec("update public.doh_highway_control_sections set km_direction_status='ascending' where id in ('s1','s2')");
-  await db.exec("insert into public.doh_highway_pavement_segments(id,section_id,km_start_m,km_end_m,lane,surface_type,survey_year) values('p1','s1',10,20,'L1','AC',2569)");
+  await db.exec("insert into public.doh_highway_pavement_segments(id,section_id,km_start_m,km_end_m,lane,surface_type,survey_year) values('p1','s1',10,20,'L1','AC',2569),('p2','s1',20,30,'L1','AC',2569)");
+  await db.exec(`update public.doh_highway_pavement_segments set width_m=8,details='{"lanes_left":2,"lanes_right":2}' where id in ('p1','p2')`);
   await db.exec(lf(await readFile(sqlPath,'utf8')));
+  const pavSql=lf(await readFile(resolve(root,'supabase/migrations/20261221074400_pavement_direction_segments_v1.sql'),'utf8'));
+  await db.exec(pavSql);
+  await db.exec(pavSql);
   for(const [s,r,side,g] of [['s1','r1','left',left],['s1','r1','right',right],['s2','r2','left',other]]){
    await db.query("insert into public.doh_highway_direction_scope_v2(section_id,workspace_id,route_id,side,km_start_m,km_end_m,km_direction_status,west,south,east,north,source_id,source_file_sha256,source_geometry) values($1,'00000000-0000-0000-0000-000000000001',$2,$3,0,5000,'ascending',101.05,6.55,101.25,6.9,$4,$5,$6)",[s,r,side,s+' '+side,'a'.repeat(64),g]);
   }
   await db.exec("update public.doh_highway_direction_scope_v2 set read_enabled=true,write_enabled=true");
   const rline=(type,id,s,side)=>one('select public.pn2_highway_read_direction_line_v2($1,$2,$3,$4)',[type,id,s,side]);
+  const readPav=(id,side)=>one('select public.pn2_highway_read_pavement_direction_v1($1,$2,$3)',[id,'s1',side]);
+  const savePav=(a)=>one('select public.pn2_highway_save_pavement_direction_v1($1,$2,$3,$4)',[a.scope,a.expected_revision,a.geometry,a.confirmed]);
+  const savedPav=[];
   const saved=[]; const reads=[],errors=[],unexpected=[],vendor=[],osrmCalls=[];
   let blockOsmTiles=false;
   const beforeRight=await rline('control','s1','s1','right'),beforeOther=await rline('control','s2','s2','left');
@@ -93,6 +100,11 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
    if(name==='pn2_highway_list_import_batch')return done({batch:null,rows:[]});
    if(name==='pn2_highway_pavement_distance_v1')return done({kind:'pavement-distance-v1',segments:[]});
    if(name==='pn2_highway_list_segments')return done({kind:a.requested_kind,section_id:a.requested_section_id??null,segments:a.requested_kind==='pavement'?[pavement]:[]});
+   if(name==='pn2_highway_read_pavement_direction_v1')return done(await readPav(a.pavement_id,a.side));
+   if(name==='pn2_highway_save_pavement_direction_v1'){
+    savedPav.push(a);
+    try{return done(await savePav(a));}catch(e){return done({message:e.message,code:e.code},400);}
+   }
    if(name==='pn2_highway_read_direction_line_v2'){reads.push(a);return done(await rline(a.owner_type,a.owner_id,a.section_id,a.side));}
    if(name==='pn2_highway_save_direction_line_v2'){
     saved.push(a);
@@ -309,16 +321,49 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
   await open('sections','control','s2','ready');
   await p.locator('[data-direction-close]').click();
 
-  // Pavement read-only Longdo shows short pavement segment distinct from full-section reference
+  // Pavement editor only receives the clipped row, with reverse traversal for the right source.
+  const pavLeft=await readPav('p1','left'),pavRight=await readPav('p1','right'),adjacent=await readPav('p2','left');
+  assert.equal(pavLeft.canWrite,true);
+  assert.equal(pavLeft.hasStoredGeometry,false);
+  assert.equal(pavLeft.geometry.coordinates.length,2);
+  assert.ok(pavRight.geometry.coordinates[0][0]>pavRight.geometry.coordinates.at(-1)[0]);
   await open('pavement','pavement','p1','ready');
-  assert.ok(await p.locator('[data-direction-confirm]').isDisabled());
-  assert.ok(await p.getByText('แนวอ้างอิงเต็มตอนควบคุมสำหรับดูเท่านั้น ไม่ใช่แนวช่วงผิวทาง').isVisible());
+  assert.equal(await p.locator('[data-hw-edit-pavement="p1"]').locator('..').locator('[data-hw-direction-owner="pavement"]').textContent(),'แนวเส้น');
   assert.match(await p.locator('[data-direction-pavement-note]').textContent(),/0\+010.*0\+020.*L1/);
-  assert.equal(saved.length,2);
-  await p.waitForFunction(expected=>[...document.querySelectorAll('dialog [data-direction-map] [data-qa-longdo]')].some(el=>(JSON.parse(el.dataset.lines||'[]')).some(line=>JSON.stringify(line.map(x=>[x.lon,x.lat]))===JSON.stringify(expected))),afterStale.geometry.coordinates);
-  assert.equal(await p.locator('dialog [data-direction-map] [data-pn-direction-leaflet-handle]').count(),0);
+  assert.equal(await p.locator('[data-direction-confirm]').isDisabled(),true);
+  await p.locator('[data-direction-start]').click();
+  const [lon,lat]=pavLeft.geometry.coordinates[0];
+  await p.locator('[data-direction-paste]').fill(`${(lat+0.000001).toFixed(8)}, ${lon.toFixed(8)}`);
+  await p.locator('[data-direction-a]').click();
+  await p.locator('[data-direction-preview]:enabled').click();
+  assert.equal(savedPav.length,0);
+  await p.locator('[data-direction-confirm]:enabled').click();
+  await p.getByText('บันทึกและตรวจแนวจากฐานแล้ว').waitFor();
+  assert.equal(savedPav.length,1);
+  const newPav=await readPav('p1','left');
+  assert.equal(newPav.revision,2);
+  assert.equal(newPav.hasStoredGeometry,true);
+  assert.deepEqual(newPav.geometry,savedPav[0].geometry);
+  assert.deepEqual(await readPav('p1','right'),pavRight);
+  assert.deepEqual(await readPav('p2','left'),adjacent);
+  assert.deepEqual(await rline('control','s1','s1','left'),afterStale);
+  assert.deepEqual(await rline('control','s1','s1','right'),beforeRight);
+  await assert.rejects(savePav({...savedPav[0],scope:{...newPav.scope,ownerId:'p2'},expected_revision:1}),/ช่วง ฝั่ง หรือแนวอ้างอิงเปลี่ยน/);
+  await assert.rejects(savePav({...savedPav[0],expected_revision:2,geometry:left}),/ออกนอกกรอบ/);
+  await assert.rejects(savePav({...savedPav[0],expected_revision:2,confirmed:false}),/ยืนยันก่อนบันทึก/);
+  await assert.rejects(savePav(savedPav[0]),/แนวอ้างอิงเปลี่ยน/);
   await p.locator('[data-direction-close]').click();
-
+  await open('pavement','pavement','p1','ready');
+  assert.equal(await p.locator('[data-direction-start]').textContent(),'แก้ไขแนวเดิม');
+  assert.match(await p.locator('[data-direction-coordinate-a]').inputValue(),new RegExp((lat+0.000001).toFixed(8)));
+  await p.locator('[data-direction-close]').click();
+  await db.exec("update public.doh_highway_pavement_segments set km_end_m=19,updated_at=clock_timestamp() where id='p1'");
+  const afterLedgerChange=await readPav('p1','left');
+  assert.equal(afterLedgerChange.canWrite,true);
+  assert.equal(afterLedgerChange.hasStoredGeometry,false);
+  assert.notDeepEqual(afterLedgerChange.scope,newPav.scope);
+  assert.notDeepEqual(afterLedgerChange.geometry,newPav.geometry,'Never reuse prior geometry from another mileage span');
+  await assert.rejects(savePav({...savedPav[0],scope:newPav.scope,expected_revision:2}),/แนวอ้างอิงเปลี่ยน/);
   assert.ok(reads.filter(r=>r.owner_type==='control'&&r.section_id==='s1').length>=3);
   assert.ok(vendor.includes('osm')&&vendor.includes('longdo-sdk-stub'));
   assert.deepEqual(unexpected,[]);

@@ -112,6 +112,11 @@ Create/edit uses the same app dialog and save/cancel controls. Form errors prese
 
 Search filters the already loaded workspace locally. Archive search is transient and non-shareable; group/year are remembered in localStorage. Reset/clamp pagination when filtering. Empty state explains how to recover. Add buttons appear only for a non-empty exact name not already in the master list; successful create keeps the contract form open and selects the new name.
 
+### ลำดับปุ่มประจำแถว
+- คำสั่งหลักเรียง **ดู → แก้ไข → ลบ** และต้องติดกันเสมอ เมื่อแถวนั้นมีคำสั่งเหล่านี้ ไม่เพิ่มปุ่มที่ระบบไม่ได้รองรับเพื่อให้ครบสามปุ่ม
+- คำสั่งเฉพาะงาน เช่น **แนวเส้น** หรือแผนที่ ให้อยู่หน้ากลุ่มหลัก ไม่คั่นกลาง ยึดลำดับเดียวกันเมื่อแสดงในเมนูจัดการ
+- ถ้าเพิ่มปุ่มแบบไดนามิก ให้แทรกก่อนคำสั่งหลักตัวแรกที่มีในแถวนั้นและทดสอบลำดับจาก DOM จริง
+
 ### Historical data
 
 `pn2_amend_report` accepts only entry-field patches, preserves contract snapshots and report identity, records before/after automatically, and updates the amended indicator. Changing historical cumulative actual preserves later cumulative figures and recomputes their weekly increment; reject negative increments rather than guessing. Delivery and acceptance dates are independent optional fields retained when payment status changes. Awaiting delivery/payment tabs only count completed work; ongoing is separate.

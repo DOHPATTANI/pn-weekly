@@ -1142,3 +1142,8 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 - Kept the existing single centreline instead of copying route-direction storage. Existing fractional-station map editor hold is unchanged. Rollback: revert this commit; persisted ledger and placements are compatible.
 
 - Removed the former single-section preview window and its browser RPC bindings. Kept the historical SQL and stored data unchanged. In affected rows, «แนวเส้น» appears before map display; View/Edit/Delete remain contiguous.
+
+### 2026-12-21 · Preserve contiguous row actions and isolate pavement line writes
+- Row utility actions come before the first standard action. When present, View → Edit → Delete stay contiguous (see DESIGN.md). Do not add missing standard actions just to fill the group.
+- Pavement selects the saved row and direction, uses the same map editor, and writes to a dedicated append-only row/side history. It cannot write the section-direction history. Source must be approved for the chosen section and side; initial coordinates are clipped by relative reference distance, not survey anchors. Changes must remain inside both the approved side frame and the longitudinal projection of the selected span. Unknown sides are not fabricated.
+- Deploy the additive RPC/schema before the website, verify a representative read only, then release. Roll back any UI release independently; retain recorded versions, do not drop tables or rewrite actual rows.
