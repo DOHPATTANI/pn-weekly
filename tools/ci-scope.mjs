@@ -51,6 +51,35 @@ function appPinsOnly(baseApp, nextApp, bundles, read) {
   ));
 }
 
+const sectionDistanceSpec = 'tests/visual/highway-control-section-table.spec.ts';
+const sectionText = 'control-section-table-text';
+const sectionLayout = 'control-section-table-layout';
+const cellClasses = '(num tabular-nums(?: (?:text-left|text-right|text-center|whitespace-nowrap))*)';
+
+export function sectionDistanceScope(before, after) {
+  // Only recognized pure display expressions and allowlisted classes in these two cells.
+  function strip(code) {
+    const matchOne = (re, replacement, optional = false) => {
+      const m = [...code.matchAll(re)];
+      if (m.length > 1 || (!optional && m.length !== 1)) throw Error('Unexpected section display');
+      code = code.replace(re, replacement);
+      return m[0]?.[1];
+    };
+    matchOne(/^ const formatSectionDistanceKm=value=>value!==null&&value!==undefined&&value!==''&&Number\.isFinite\(Number\(value\)\)\?Number\(value\)\.toFixed\([0-6]\):'(?:ไม่ระบุ|–|—|-)';\n/gm, '', true);
+    matchOne(/^  return '<div data-section-two-lane-distance><strong>'\+(?:formatSectionDistanceKm\(value\.km\)|\(value\.km===null\?'ไม่ระบุ':value\.km\.toFixed\(3\)\))\+'<\/strong>'$/gm, '  SECTION_TWO_LANE_TEXT');
+    const left = matchOne(new RegExp('^        <td class="' + cellClasses +
+      '">\\$\\{hwEsc\\((?:sec\\.lengthKm|formatSectionDistanceKm\\(sec\\.lengthKm\\))\\)\\}</td>$','gm'), '        SECTION_TOTAL_CELL');
+    const right = matchOne(new RegExp('^        <td class="' + cellClasses +
+      '">\\$\\{renderSectionTwoLane\\(sec\\)\\}</td>$','gm'), '        SECTION_TWO_LANE_CELL');
+    return {code, classes: [left, right].join('|')};
+  }
+  try {
+    const a = strip(before), b = strip(after);
+    if (before === after || a.code !== b.code) return null;
+    return a.classes === b.classes ? sectionText : sectionLayout;
+  } catch { return null; }
+}
+
 export function chooseScope({ event, base, head, cwd = process.cwd() }) {
   const full = { lane: 'full', pages: [] };
   if (!['pull_request', 'push'].includes(event) ||
@@ -81,6 +110,12 @@ export function chooseScope({ event, base, head, cwd = process.cwd() }) {
     }
     const read = (ref, path) => git(['show', `${ref}:${path}`], cwd);
     if (!appPinsOnly(read(base, 'app.js'), read(head, 'app.js'), bundles, path => read(head, path))) return full;
+    if (selected.length === 1 && selected[0] === 'highways' &&
+        [...files.keys()].every(path => owned.has(path) || path === sectionDistanceSpec)) {
+      const source = 'src/pages/highways.js';
+      const part = sectionDistanceScope(read(base, source), read(head, source));
+      if (part) return { lane: 'page-only', pages: [part] };
+    }
     return { lane: 'page-only', pages: selected };
   } catch {
     return full;
@@ -98,10 +133,19 @@ export function pageSpecFiles(keys, directory = 'tests/visual') {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === '--page-tests') {
-    const specs = pageSpecFiles((process.env.PN_CI_PAGES || '').split(',').filter(Boolean));
-    execFileSync('npx', ['--no-install', 'playwright', 'test', ...specs], {
+    const keys = (process.env.PN_CI_PAGES || '').split(',').filter(Boolean);
+    const execute = args => execFileSync('npx', ['--no-install', 'playwright', 'test', ...args], {
       stdio: 'inherit', env: { ...process.env, PN_FOCUS_ENGINE: 'chromium' },
     });
+    if (keys.length === 1 && (keys[0] === sectionText || keys[0] === sectionLayout)) {
+      execute([sectionDistanceSpec, '--project=desktop-reference', '--grep',
+        keys[0] === sectionText ? 'section distance cell values' : 'control sections table format and shared actions']);
+      if (keys[0] === sectionLayout) {
+        execute([sectionDistanceSpec, '--project=mobile-390', '--grep', 'section distance table fits the narrow pane']);
+      }
+    } else {
+      execute(pageSpecFiles(keys));
+    }
   } else {
     const scope = chooseScope({ event: process.env.GITHUB_EVENT_NAME, base: process.env.CI_DIFF_BASE, head: process.env.GITHUB_SHA });
     const output = `lane=${scope.lane}\npages=${scope.pages.join(',')}\n`;

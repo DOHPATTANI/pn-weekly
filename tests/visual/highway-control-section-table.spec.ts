@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test';
+import {expect,test,type Page} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 test.use({serviceWorkers:'block'});
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,projects:[],contractors:[],years:[2569],reports:[],settings:{highwayConfig:{features:{longdoMap:false}}}}));
@@ -9,9 +9,7 @@ const section={depot_id:depot.id,id:'qa-section',route_id:route.id,section_code:
 const missing={...section,depot_id:null,id:'qa-section-missing',section_code:'0202',section_name:'ตอนสมมุติ ไม่มีแนว',km_start_m:90000,km_end_m:92000,reference_geom:null};
 const thin=[{id:'qa-distance',section_id:section.id,side:'both',km_start_m:69760,km_end_m:90000,survey_year:2569,is_active:true,road_type:'ทางหลัก',lanes_left:1,lanes_right:3}];
 
-for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'dark'}])test('control sections table format and shared actions '+theme+' '+mode,async({page})=>{
- await page.addInitScript(({theme,mode})=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme,mode})),{theme,mode});
- await page.setViewportSize({width:1440,height:1080});
+async function openSections(page:Page){
  const unexpected:string[]=[];
  await page.route('**/*',r=>{
   const req=r.request(),url=new URL(req.url());
@@ -29,6 +27,44 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  });
  await page.goto('/highways');
  await page.locator('[data-hw-tab=sections]').click();
+ return unexpected;
+}
+
+test('section distance cell values',async({page})=>{
+ const unexpected=await openSections(page);
+ const table=page.locator('[data-table-owner=highways-sections]');
+ const row=table.locator('tr').filter({has:page.locator('[data-hw-section-view=qa-section]')});
+ const second=table.locator('tr').filter({has:page.locator('[data-hw-section-view=qa-section-missing]')});
+ await expect(row.locator('td').nth(4)).toHaveText('20.240');
+ await expect(row.locator('[data-section-two-lane-distance] strong')).toHaveText('40.480');
+ await expect(second.locator('td').nth(4)).toHaveText('2.000');
+ await expect(second.locator('[data-section-two-lane-distance]')).toHaveText('ไม่ระบุ');
+ expect(unexpected).toEqual([]);
+});
+
+test('section distance table fits the narrow pane',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-390','This case checks the real narrow viewport');
+ const unexpected=await openSections(page);
+ const table=page.locator('[data-table-owner=highways-sections]');
+ const distance=table.locator('tr').filter({has:page.locator('[data-hw-section-view=qa-section]')}).locator('td').nth(4);
+ await expect(distance).toHaveText('20.240');
+ await distance.scrollIntoViewIfNeeded();
+ const layout=await distance.evaluate(td=>{
+  const scroll=td.closest('.table-scroll')!;
+  const t=td.getBoundingClientRect(),r=scroll.getBoundingClientRect();
+  return { viewport:innerWidth, overflow:document.documentElement.scrollWidth-innerWidth,
+    cellVisible:t.left>=r.left-2&&t.right<=r.right+2 };
+ });
+ expect(layout.viewport).toBe(390);
+ expect(layout.overflow).toBeLessThanOrEqual(1);
+ expect(layout.cellVisible).toBe(true);
+ expect(unexpected).toEqual([]);
+});
+
+for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'dark'}])test('control sections table format and shared actions '+theme+' '+mode,async({page})=>{
+ await page.addInitScript(({theme,mode})=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme,mode})),{theme,mode});
+ await page.setViewportSize({width:1440,height:1080});
+ const unexpected=await openSections(page);
  const kpi=page.locator('.hw-kpi-grid article').filter({has:page.getByText('ระยะทางต่อ 2 ช่องจราจร (กม.)',{exact:true})});
  await expect(page.locator('html')).toHaveAttribute('data-ui-theme',theme);
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
