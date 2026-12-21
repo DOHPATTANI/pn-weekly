@@ -105,7 +105,12 @@ test('desktop actual PN routes: HDMS directional editor, OSRM honesty, CAS readb
   const open=async(tab,owner,id,expectedState='ready')=>{
    await p.locator('[data-hw-tab='+tab+']').click();
    const attr={control:'section',registry:'route',pavement:'pavement'}[owner];
-   const button=p.locator('[data-hw-edit-'+attr+'="'+id+'"]+[data-hw-direction-owner="'+owner+'"]');
+   const edit=p.locator('[data-hw-edit-'+attr+'="'+id+'"]');
+   const button=edit.locator('..').locator('[data-hw-direction-owner="'+owner+'"]');
+   if(owner!=='registry'){
+    const nextId=owner==='control'?'data-hw-section-view':'data-hw-detail-pavement';
+    assert.equal(await button.evaluate((node,attr)=>node.nextElementSibling?.hasAttribute(attr),nextId),true);
+   }
    await button.waitFor({state:'attached'});
    const toggle=p.locator('.hw-table-management-toolbar [data-highway-table-manage]');
    if(await toggle.isVisible()&&await toggle.getAttribute('aria-pressed')==='false')await toggle.click();

@@ -596,6 +596,7 @@ test('ROW map v2 desktop Chromium end-to-end with PGlite and built dist', async 
     const openRowEditor = async (targetPage, rowId) => {
       const btn = targetPage.locator(`[data-row-map-edit="${rowId}"]`);
       assert.equal(await btn.textContent(), "แนวเส้น");
+      assert.equal(await btn.evaluate(node=>node.nextElementSibling?.hasAttribute("data-hw-map-row")),true);
       if (!(await btn.isVisible())) {
         const manage = targetPage.locator('[data-highway-table-manage]');
         if ((await manage.count()) === 1) await manage.click();

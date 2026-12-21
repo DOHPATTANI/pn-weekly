@@ -2181,7 +2181,7 @@ function bindDirectionalLineActions(){
  const routeCodeById=new Map((hwVm.routes??highwayState.registryData?.routes??[]).map(r=>[String(r.id??''),r.routeCode??r.route_code??'']));
  const pavList=ownerType==='pavement'?(hwPavementViewModel().filteredSegments??[]):[];
  for(const item of document.querySelectorAll('['+attr+']')){
-  if(item.nextElementSibling?.hasAttribute('data-hw-direction-owner'))continue;
+  if(item.parentElement?.querySelector('[data-hw-direction-owner]'))continue;
   const ownerId=item.getAttribute(attr);
   const pav=ownerType==='pavement'?pavList.find(seg=>String(seg.id)===ownerId):null;
   const linked=sections.flatMap(sec=>{
@@ -2237,7 +2237,9 @@ function bindDirectionalLineActions(){
     if(openToken===directionOpenToken)directionOpening=false;
    }
   };
-  item.after(button);
+  const details=ownerType==='control'?'[data-hw-section-view]':ownerType==='pavement'?'[data-hw-detail-pavement]':null;
+  if(details)(item.parentElement?.querySelector(details)??item).before(button);
+  else item.after(button);
  }
 }
 function confirmedDirectionalMapFeatures(features,layerMode){
