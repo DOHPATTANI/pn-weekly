@@ -21,6 +21,7 @@ export function rowAreaDraft(axis,row,shared={}){
  for(let i=1;i<points.length;i++)cum.push(cum[i-1]+distance(points[i-1],points[i]));
  if(!anchors.every((a,i)=>Number.isSafeInteger(a.km)&&Number.isInteger(a.index)&&a.index>=0&&a.index<points.length&&(!i||(a.km>anchors[i-1].km&&cum[a.index]>cum[anchors[i-1].index]))))throw Error('หลัก กม. ยังไม่ผ่านการตรวจลำดับ');
  if(provisional&&(axis.direction!=='ascending'||anchors.length!==2||anchors[0].index!==0||anchors[1].index!==points.length-1))throw Error('แนวทะเบียนนี้ยังไม่พร้อมใช้เป็นร่างประมาณการ');
+ if([row.start,row.end].some(value=>Number.isFinite(value)&&!Number.isInteger(value)))throw Error('ร่างพื้นที่บนแผนที่ยังไม่รองรับหลัก กม. แบบทศนิยม กรุณาดูหรือแก้ไขในตารางเขตทาง');
  if(!Number.isSafeInteger(row.start)||!Number.isSafeInteger(row.end)||row.start>=row.end||row.start<anchors[0].km||row.end>anchors.at(-1).km)throw Error('ช่วง กม. อยู่นอกหลักอ้างอิงที่ตรวจแล้ว');
  const along=km=>{
   const end=anchors.findIndex(a=>a.km>=km);

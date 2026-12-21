@@ -206,9 +206,9 @@ function hwBatchStatusMeta(status) {
 }
 
 export const createHighwayRowDetail = getBindings => (row, group) => {
- const {esc}=getBindings();
+ const {esc,pnRowChainage}=getBindings();
  const meters=value=>value==null?'ยังไม่ระบุ':value+' ม.';
- const length=row.kmStartM!=null&&row.kmEndM>row.kmStartM?row.lengthKm.toFixed(3)+' กม. · '+meters(Math.round(row.lengthKm*1000)):'ยังไม่ระบุ';
+ const length=row.kmStartM!=null&&row.kmEndM>row.kmStartM?pnRowChainage.distanceKm(row.lengthM)+' กม. · '+meters(row.lengthM):'ยังไม่ระบุ';
  const total=row.rowWidthLeftM!=null&&row.rowWidthRightM!=null?row.totalRowWidthM:row.rowWidthM;
  const geometry=row.geometrySource==='registry-estimate'?'แนวอ้างอิงจากทะเบียน (ประมาณ)':row.geometrySource==='registry'?'แนวทะเบียนทางหลวง':row.hasGeometry?'มีแนวเส้น':'ยังไม่ระบุ';
  return `<header class="record-overview"><h3 class="record-title">ทล. ${esc(row.routeCode)} · ตอน ${esc(row.sectionCode)}</h3><p>${esc(row.sectionName||'ยังไม่ระบุ')}</p><div class="record-state"><span class="pill">${esc(row.sideLabel)}</span>${row.isReadOnlySample?'<span class="pill">ตัวอย่าง</span>':''}</div></header><div class="record-sections pn-grouped-detail">
@@ -220,7 +220,7 @@ export const createHighwayRowDetail = getBindings => (row, group) => {
 };
 export const createHighwayPage = getBindings => ctx => {
   const { PN_PAVEMENT_FORM_ENABLED,
-    canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, pavementTablePresentation,
+    canManageHighwayRoadManager, esc, formatControlSectionOption, formatKmPlusFromMetres, pnRowChainage, pavementTablePresentation,
     highwayPavementDisplayColors, highwayRouteDisplayStyles, highwaySectionDisplayColors, selectHighwayWorkspaceViewModel,
     renderIconAction, selectPavementViewModel, selectRowViewModel, viewToPath, visibleHighwayLineStyles, selectControlSectionTwoLaneDistance
   } = getBindings();
@@ -1051,7 +1051,7 @@ export const createHighwayPage = getBindings => ctx => {
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-row="${hwEsc(seg.id)}" tabindex="0" aria-selected="${isSel}">
          <td><strong class="hw-route-code">ทล. ${hwEsc(seg.routeCode)}</strong> <span class="hw-section-code">${hwEsc(seg.sectionCode)}</span><div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td class="num tabular-nums"><strong class="hw-km-range">${seg.totalRowWidthM!=null ? hwEsc(seg.totalRowWidthM)+' ม.' : '–'}</strong><div class="sub">ซ้าย ${hwEsc(seg.rowWidthLeftM ?? '–')} / ขวา ${hwEsc(seg.rowWidthRightM ?? '–')} ม.</div></td>
-         <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(seg.lengthKm.toFixed(3))} กม.</div></td>
+         <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(pnRowChainage.distanceKm(seg.lengthM))} กม.</div></td>
          <td class="management-column">
           <div class="row-actions hw-pav-actions">
            ${renderIconAction('map','data-hw-map-row',seg.id)}
@@ -1423,7 +1423,7 @@ export const createHighwayPage = getBindings => ctx => {
        <span class="pill">ผ่านเกณฑ์ ${summary.valid} แถว</span>
        <span class="pill ${summary.invalid ? 'danger' : ''}">พบข้อผิดพลาด ${summary.invalid} แถว</span>
        <span class="pill">มีแนวเส้น GeoJSON ${summary.withGeometry} แถว</span>
-       <span class="pill tabular-nums">ระยะทางที่ผ่าน ${(summary.totalLengthM / 1000).toFixed(3)} กม.</span>
+       <span class="pill tabular-nums">ระยะทางที่ผ่าน ${kind==='row_csv'?pnRowChainage.distanceKm(summary.totalLengthM):(summary.totalLengthM/1000).toFixed(3)} กม.</span>
       </div>
      ` : ''}
 
@@ -1468,7 +1468,8 @@ export const createHighwayPage = getBindings => ctx => {
          const warns = r.warnings || [];
          const rawRoute = n?.route_code ?? r.raw?.route_code ?? r.raw?.['หมายเลขทางหลวง'] ?? '–';
          const rawSec = n?.section_code ?? r.raw?.section_code ?? r.raw?.['ตอนควบคุม'] ?? '–';
-         const kmStr = n ? `${fmtKm(n.km_start_m)} – ${fmtKm(n.km_end_m)}` : `${r.raw?.km_start ?? r.raw?.['เริ่ม'] ?? r.raw?.['กม. เริ่มต้น'] ?? '–'} – ${r.raw?.km_end ?? r.raw?.['สิ้นสุด'] ?? r.raw?.['กม. สิ้นสุด'] ?? '–'}`;
+         const formatStation=kind==='row_csv'?pnRowChainage.format:fmtKm;
+         const kmStr = n ? `${formatStation(n.km_start_m)} – ${formatStation(n.km_end_m)}` : `${r.raw?.km_start ?? r.raw?.['เริ่ม'] ?? r.raw?.['กม. เริ่มต้น'] ?? '–'} – ${r.raw?.km_end ?? r.raw?.['สิ้นสุด'] ?? r.raw?.['กม. สิ้นสุด'] ?? '–'}`;
          const detailText = n
           ? (kind === 'row_csv'
              ? `ซ้าย ${n.row_width_left_m ?? '–'} / ขวา ${n.row_width_right_m ?? '–'} ม. (รวม ${n.row_width_left_m!=null&&n.row_width_right_m!=null ? +(Number(n.row_width_left_m)+Number(n.row_width_right_m)).toFixed(2) : '–'} ม.)`

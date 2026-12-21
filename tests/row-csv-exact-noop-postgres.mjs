@@ -10,16 +10,16 @@ test('ROW CSV inserts the new interval without rewriting unchanged exact matches
  const build=(id,rows)=>one('select pn2_highway_stage_import($1::jsonb)',[JSON.stringify({
   kind:'row_csv',file_name:id+'.csv',file_sha256:(id==='roundtrip'?'a':'b').repeat(64),rows:rows.map(normalized=>({normalized}))
  })]);
- const row=(km,end,i)=>({section_id:'round-section',side:'both',km_start_m:km,km_end_m:end,row_width_left_m:5,row_width_right_m:5,legal_reference:'row-'+i});
+ const row=(km,end)=>({section_id:'round-section',side:'both',km_start_m:km,km_end_m:end,row_width_left_m:5,row_width_right_m:5});
  try{
   await installPGliteSupabaseFixture(db);
   await db.exec(await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8'));
   await db.exec("insert into doh_highway_routes(id,route_code,official_name) values ('round-route','0042','Fixture'); insert into doh_highway_control_sections(id,route_id,section_code,section_name,km_start_m,km_end_m) values ('round-section','round-route','0201','Fixture section',10000,30000);");
-  const rows=Array.from({length:10},(_,i)=>row(10000+600*i,10200+600*i,i));
-  for(const [i,r] of rows.entries())await db.query('insert into doh_highway_row_segments(id,section_id,side,km_start_m,km_end_m,row_width_left_m,row_width_right_m,legal_reference,geometry) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',[
-   'round-original-'+i,r.section_id,r.side,r.km_start_m,r.km_end_m,r.row_width_left_m,r.row_width_right_m,r.legal_reference,shape
+  const rows=Array.from({length:10},(_,i)=>row(10000+600*i,10200+600*i));
+  for(const [i,r] of rows.entries())await db.query('insert into doh_highway_row_segments(id,section_id,km_start_m,km_end_m,row_width_left_m,row_width_right_m,details,geometry) values($1,$2,$3,$4,$5,$6,$7,$8)',[
+   'round-original-'+i,r.section_id,r.km_start_m,r.km_end_m,r.row_width_left_m,r.row_width_right_m,{marker:"row-"+i},shape
   ]);
-  const before=await originals(),inserted=row(12050,12200,999);
+  const before=await originals(),inserted=row(12050,12200);
   const batch=await build('roundtrip',[...rows.slice(0,4),inserted,...rows.slice(4)]);
   assert.ok(batch.batch?.id);
   const result=await one('select pn2_highway_commit_import($1)',[batch.batch.id]);
@@ -33,14 +33,14 @@ test('ROW CSV inserts the new interval without rewriting unchanged exact matches
   await db.query('delete from doh_highway_import_rows where batch_id=$1',[batch.batch.id]);
   await db.query('delete from doh_highway_import_batches where id=$1',[batch.batch.id]);
   assert.deepEqual(await originals(),before);
-  const partial=await build('change',[{...rows[0],row_width_left_m:6,row_width_right_m:null,legal_reference:null}]);
+  const partial=await build('change',[{...rows[0],row_width_left_m:6,row_width_right_m:null}]);
   const result2=await one('select pn2_highway_commit_import($1)',[partial.batch.id]);
   assert.equal(result2.batch.committed_count,1);
   const after=await originals();
   assert.equal(after[0].row_width_left_m,6);
   assert.equal(after[0].row_width_right_m,5);
   assert.deepEqual(after[0].geometry,shape);
-  assert.equal(after[0].legal_reference,'row-0');
+  assert.deepEqual(after[0].details,{marker:'row-0'});
   assert.deepEqual(after.slice(1),before.slice(1));
  }finally{await db.close();}
 });

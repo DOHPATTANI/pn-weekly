@@ -1119,3 +1119,8 @@ complete app deployment, keeping ordinary native worker handoff for old tabs.
 ## 2026-12-21 — Paid Weekly Update rows stay out of ordinary inline editing
 - Paid status is independent of lifecycle-date completeness. A canonical paid status, or a valid payment date on or before the viewed report, blocks inline progress, notes and display names, including stale drafts at the write boundary. Keep explicit correction/date repair and historical percentage rules unchanged.
 - Regression: test real F2/double-click/touch entry points in current/archive and assert no save, including paid data with missing lifecycle dates; keep the ongoing/expired positive tests. Rollback reverts the narrow Weekly Update client guards without changing records or schema.
+
+## 2026-12-21 — ROW CSV station precision (28.37)
+- Preserve ROW station values to a centimetre and derived distance to five decimal places in kilometres; inclusive lower/exclusive upper ranges still allow touching boundaries and reject overlap. Do not widen official control-section, pavement or contract station parsing.
+- ROW decimal writes require the database capability. Whole-metre map placement retains its existing behaviour; fractional ledger rows must not enter its integer writer. Existing IDs/geometry/audit stay intact and the data import is executed separately, not in schema migration or CI.
+- Exact-input verification uses no rounded values and checks read-back. If the feature must be paused, stop imports and preserve fractional values; do not narrow columns or round existing data as a rollback.

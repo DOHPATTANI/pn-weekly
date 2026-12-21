@@ -15,7 +15,7 @@ test('ROW snapshot locks attributes to canonical staging, preserves geometry, an
   await installPGliteSupabaseFixture(db);
   await db.exec(await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8'));
   await db.exec("insert into doh_highway_routes(id,route_code,official_name) values('qa-road','0042','Fixture'); insert into doh_highway_control_sections(id,route_id,section_code,section_name,km_start_m,km_end_m) values('qa-section','qa-road','0201','Fixture',1000,14000);");
-  await db.query("insert into doh_highway_row_segments(id,section_id,side,km_start_m,km_end_m,row_width_left_m,row_width_right_m,legal_reference,geometry) values('qa-original','qa-section','both',1000,10000,4,4,'before',$1)",[shape]);
+  await db.query("insert into doh_highway_row_segments(id,section_id,km_start_m,km_end_m,row_width_left_m,row_width_right_m,details,geometry) values('qa-original','qa-section',1000,10000,4,4,$1,$2)",[{marker:'before'},shape]);
   assert.equal(await rowCount(),1);
   const incoming=[insert(10000,11000,{geometry:{type:'LineString',coordinates:[[0,0],[1,1]]}})];
   const first=await stage(incoming);
@@ -31,14 +31,14 @@ test('ROW snapshot locks attributes to canonical staging, preserves geometry, an
   await assert.rejects(one('select public.pn2_highway_commit_import($1)',[first.batch.id]),e=>e.code==='22023');
   await assert.rejects(one('select public.pn2_highway_commit_import_internal_row_v1($1)',[first.batch.id]),e=>e.code==='42501');
   await db.exec('reset role');
-  await db.exec("update doh_highway_row_segments set legal_reference='after' where id='qa-original'");
+  await db.exec("update doh_highway_row_segments set details=jsonb_build_object('marker','after') where id='qa-original'");
   await assert.rejects(save(first.batch.id),e=>e.code==='40001');
   assert.equal(await rowCount(),1);
   const fresh=await stage(incoming);
   assert.notEqual(fresh.batch.id,first.batch.id);
   const saved=await save(fresh.batch.id);
   assert.equal(saved.committed,1);
-  assert.equal(await one('select distance_km::text from doh_highway_row_segments where km_start_m=10000'),'1.000');
+  assert.equal(await one('select distance_km::float8 from doh_highway_row_segments where km_start_m=10000'),1);
   assert.equal(await one('select geometry from doh_highway_row_segments where km_start_m=10000'),null);
   const replay=await save(fresh.batch.id);
   assert.equal(replay.already_committed,true);
@@ -48,7 +48,7 @@ test('ROW snapshot locks attributes to canonical staging, preserves geometry, an
   const original=await one("select to_jsonb(r) from doh_highway_row_segments r where id='qa-original'");
   assert.equal(original.row_width_left_m,6);
   assert.equal(original.row_width_right_m,4);
-  assert.equal(original.legal_reference,'after');
+  assert.deepEqual(original.details,{marker:'after'});
   assert.deepEqual(original.geometry,shape);
   assert.equal(await rowCount(),2);
   const overlap=await stage([insert(11000,12000),insert(9500,10500)]);
@@ -57,5 +57,10 @@ test('ROW snapshot locks attributes to canonical staging, preserves geometry, an
   const decline=await stage([insert(13000,14300)]);
   await assert.rejects(save(decline.batch.id),e=>e.code==='22023');
   assert.equal(await rowCount(),2);
+  const fractional=await stage([insert(12000.02,12001.11,{distance_km:0.00109})]);
+  assert.equal((await save(fractional.batch.id)).committed,1);
+  assert.deepEqual(await one("select jsonb_build_array(km_start_m::text,km_end_m::text,distance_km::text) from doh_highway_row_segments where source_batch_id=$1",[fractional.batch.id]),['12000.02','12001.11','0.00109']);
+  assert.equal((await save(fractional.batch.id)).already_committed,true);
+  assert.deepEqual(await one("select to_jsonb(r) from doh_highway_row_segments r where id='qa-original'"),original);
  }finally{await db.close();}
 });

@@ -71,3 +71,28 @@ test('ROW CSV aggregate reads exact A–H plus unambiguous legacy, and rejects s
  }
  assert.throws(()=>buildVisibleHighwaySegmentsCsv([{...row,side:'left'}],'row'),/แยกฝั่ง/);
 });
+
+test('ROW fractional chainage preserves centimetres through its checked CSV and export only',async()=>{
+ const {pnRowChainage,selectRowViewModel,parseKmMetresStrict,buildSegmentsGeoJson}=await import('../roadnet.js');
+ const route={id:'decimal-route',route_code:'0042'};
+ const section={id:'decimal-section',route_id:route.id,section_code:'0201',km_start_m:69000,km_end_m:71000};
+ const context={rowCsvAggregate:true,routes:[route],sections:[section]};
+ const header='route_code,section_code,km_start,km_end,distance_km,row_width_left_m,row_width_right_m';
+ const source=header+'\n0042,0201,69+999.99,70+000.02,0.00003,8,9';
+ const n=normalizeImportBatch(parseRowCsv(source),context)[0];
+ assert.deepEqual(n.errors,[]);
+ assert.deepEqual([n.normalized.km_start_m,n.normalized.km_end_m,n.normalized.length_m],[69999.99,70000.02,.03]);
+ const exported=buildVisibleHighwaySegmentsCsv([n.normalized],'row');
+ assert.match(exported,/69\+999\.99,70\+000\.02,0\.00003,17,8,9/);
+ assert.deepEqual(normalizeImportBatch(parseRowCsv(exported),context)[0].normalized,n.normalized);
+ const {properties}=buildSegmentsGeoJson([n.normalized],{rowDecimal:true}).features[0];
+ assert.equal(properties.km_start,'69+999.99');assert.equal(properties.length_m,.03);
+ const vm=selectRowViewModel({registryData:{routes:[route],sections:[section]},rowSegments:[{...n.normalized,id:'dec-row'}]});
+ assert.deepEqual([vm.filteredSegments[0].kmStartLabel,vm.filteredSegments[0].kmEndLabel,vm.filteredSegments[0].lengthKm],['69+999.99','70+000.02',.00003]);
+ assert.equal(pnRowChainage.parse('69+999.999'),null);
+ assert.equal(pnRowChainage.parse('69+1000.00'),null);
+ assert.equal(pnRowChainage.parse('71e3'),null);
+ assert.equal(parseKmMetresStrict('69+999.99'),null);
+ assert.ok(normalizeImportBatch(parseRowCsv(source),{...context,rowCsvAggregate:false})[0].errors.includes('km_start_invalid'));
+ assert.ok(normalizeImportBatch(parseRowCsv(source.replace('0.00003','0.00004')),context)[0].errors.includes('row_csv_distance_conflict'));
+});
