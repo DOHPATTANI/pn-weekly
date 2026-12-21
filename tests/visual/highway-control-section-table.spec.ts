@@ -20,6 +20,12 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
   const method=url.pathname.split('/').at(-1)!;
   if(/^pn2_load_(screen|scope)$/.test(method))return r.fulfill({json:workspace});
   if(method==='pn2_load_branding')return r.fulfill({json:{}});
+  if(method==='pn2_highway_record_history_v1'){
+   const body=req.postDataJSON();
+   expect(body.record_kind).toBe('section');
+   expect(body.record_id).toBe(section.id);
+   return r.fulfill({json:{supportsHighwayRecordHistoryV1:true,kind:'section',id:section.id,entries:[],snapshotAt:new Date().toISOString(),nextOffset:null}});
+  }
   if(method==='pn2_highway_read_control_section_delete_v1')return r.fulfill({status:404,json:{code:'PGRST202'}});
   if(method==='pn2_highway_list_registry')return r.fulfill({json:{routes:[route],sections:[section,missing],audit:[],depot_assignment_v1:true,depots:[depot]}});
   if(method==='pn2_highway_pavement_distance_v1')return r.fulfill({json:{kind:'pavement-distance-v1',segments:thin}});
@@ -95,11 +101,11 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  await expect(table.locator('[data-row-details]')).toHaveCount(0);
  await page.locator('#app [data-highway-table-manage]').filter({visible:true}).first().click();
  const buttons=cells.nth(7).locator('button');
- await expect(buttons).toHaveCount(4);
+ await expect(buttons).toHaveCount(6);
  await expect(cells.nth(7).locator('[data-hw-toggle-active]')).toHaveCount(0);
- await expect(cells.nth(7).locator('button[data-pn-icon-action] svg.pn-action-glyph')).toHaveCount(4);
- await expect(cells.nth(7).locator('button[data-pn-icon-action]')).toHaveCount(4);
- expect(await buttons.evaluateAll(els=>els.map(x=>x.getAttribute('aria-label')||x.textContent))).toEqual(['แสดงแนวเส้น','ดู','แก้ไข','ลบ']);
+ await expect(cells.nth(7).locator('button[data-pn-icon-action] svg.pn-action-glyph')).toHaveCount(5);
+ await expect(cells.nth(7).locator('button[data-pn-icon-action]')).toHaveCount(5);
+ expect(await buttons.evaluateAll(els=>els.map(x=>x.getAttribute('aria-label')||x.textContent))).toEqual(['แนวเส้น','ดูแผนที่','ดูประวัติ','ดู','แก้ไข','ลบ']);
  const geometry=await row.evaluate(tr=>{
   const cells=[...tr.querySelectorAll(':scope > td')].map(cell=>cell.getBoundingClientRect().width);
   const buttons=[...tr.querySelectorAll('td:last-child button')].map(button=>button.getBoundingClientRect());
@@ -118,14 +124,14 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  await expect(page.locator('#hw-browse-map-pane')).toBeHidden();
  expect(await table.evaluate(el=>{const scroller=el.closest('.table-scroll')!;return scroller.scrollWidth-scroller.clientWidth;})).toBeLessThanOrEqual(2);
  if(process.env.PN_SECTION_UI_PROOF)await page.screenshot({path:process.env.PN_SECTION_UI_PROOF+'-'+theme+'-'+mode+'.png',fullPage:true,animations:'disabled'});
- await buttons.nth(1).click();
+ await cells.nth(7).locator('[data-hw-section-view]').click();
  const modal=page.locator('#modal');
  await expect(modal).toBeVisible();
  await modal.getByRole('button',{name:'ดูประวัติ'}).click();
  await expect(page.locator('#hw-audit-drawer-title')).toContainText('0201');
  await page.getByRole('button',{name:'ปิดประวัติ'}).click();
- if(!await buttons.nth(3).isVisible())await page.locator('#app [data-highway-table-manage]').filter({visible:true}).first().click();
- await buttons.nth(3).click();
+ if(!await cells.nth(7).locator('[data-hw-section-delete-preview]').isVisible())await page.locator('#app [data-highway-table-manage]').filter({visible:true}).first().click();
+ await cells.nth(7).locator('[data-hw-section-delete-preview]').click();
  await expect(modal.getByRole('heading',{name:'ลบตอนควบคุม'})).toBeVisible();
  await expect(modal).toContainText('ทางหลวงหมายเลข 0042 ตอนควบคุม 0201');
  await expect(modal).toContainText('ยังตรวจข้อมูลที่เชื่อมอยู่ไม่ได้ จึงยังไม่สามารถลบได้');
