@@ -1,0 +1,44 @@
+name: Pavement current-state disposable PG17 review
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pavement-pg17-current-state-review.yml'
+      - 'tests/fixtures/pavement-pg17-current-state/**'
+
+permissions:
+  contents: read
+
+jobs:
+  pavement-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: pn_cloud_402394_fixture
+          POSTGRES_PASSWORD: disposable_fixture_only
+        options: >-
+          --label org.pn-weekly.fixture=pn402394-cloud-review
+          --health-cmd "pg_isready -U postgres -d pn_cloud_402394_fixture"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Verify fresh and existing catalog and synthetic two-session stale CAS
+        env:
+          PN_QA_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cd tests/fixtures/pavement-pg17-current-state
+          bash native-catalog-smoke.sh
+          node native-contention.mjs
+          node check.mjs --query | docker exec -i "$PN_QA_POSTGRES_CONTAINER" psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d pn_cloud_402394_fixture | node check.mjs

@@ -1,0 +1,1896 @@
+{
+  "role": "review-only current-state equivalence oracle; no business data, no complete definitions, not historical receipt",
+  "git": "28ac1715f4ae18f6780f94c8d4454dbec3c671f3",
+  "query": "with rel as (select c.* from pg_class c where c.relnamespace='public'::regnamespace and c.relname in ('doh_highway_routes','doh_highway_control_sections','doh_highway_pavement_segments','doh_pavement_row_baseline_versions_v1','doh_highway_audit_log','doh_highway_import_batches','doh_highway_import_rows','doh_highway_row_segments','doh_highway_row_map_placements_v2','doh_highway_maintenance_depots','doh_highway_row_map_width_evidence_v2')), funcs as(select p.* from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and prokind='f' and (proname~'(^pn2_highway_.*(pavement|stage_import|commit_import|list_registry|list_segments|toggle_active|upsert_control_section|direction_line_valid|record_history)|^pn2_pavement_)' or proname in ('pn2_highway_direction_inside_v2','pn2_highway_normalize_side','pn2_highway_validate_geojson','pn2_row_shape_input_error_v2') or (n.nspname='private' and proname~'highway.*registry'))) select jsonb_build_object('server_version_num',current_setting('server_version_num'),'tables',(select jsonb_agg(jsonb_build_object('table',relname,'owner',relowner::regrole::text,'acl',relacl::text,'rls',relrowsecurity,'force_rls',relforcerowsecurity,'columns',(select jsonb_agg(jsonb_build_array(attname,format_type(atttypid,atttypmod),attnotnull,pg_get_expr(adbin,adrelid),attgenerated,attidentity) order by attnum) from pg_attribute a left join pg_attrdef d on a.attrelid=d.adrelid and a.attnum=d.adnum where a.attrelid=rel.oid and attnum>0 and not attisdropped),'constraints',(select jsonb_agg(jsonb_build_array(conname,pg_get_constraintdef(oid)) order by conname) from pg_constraint where conrelid=rel.oid),'indexes',(select jsonb_agg(pg_get_indexdef(indexrelid) order by pg_get_indexdef(indexrelid)) from pg_index where indrelid=rel.oid),'trigger_definitions',(select jsonb_agg(pg_get_triggerdef(oid) order by tgname) from pg_trigger where tgrelid=rel.oid and not tgisinternal),'policies',(select jsonb_agg(jsonb_build_array(polname,polcmd,polroles::regrole[]::text,pg_get_expr(polqual,polrelid),pg_get_expr(polwithcheck,polrelid)) order by polname) from pg_policy where polrelid=rel.oid)) order by relname) from rel),'functions',(select jsonb_agg(jsonb_build_object('signature',oid::regprocedure::text,'owner',proowner::regrole::text,'acl',proacl::text,'config',proconfig,'definer',prosecdef,'definition_sha256',encode(sha256(convert_to(pg_get_functiondef(oid),'UTF8')),'hex')) order by oid::regprocedure::text) from funcs)) snapshot",
+  "snapshot": {
+    "tables": [
+      {
+        "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_highway_audit_log",
+        "columns": [
+          [
+            "id",
+            "bigint",
+            true,
+            "nextval('doh_highway_audit_log_id_seq'::regclass)",
+            "",
+            ""
+          ],
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            "'00000000-0000-0000-0000-000000000001'::uuid",
+            "",
+            ""
+          ],
+          [
+            "entity_kind",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "entity_id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "action",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "before_doc",
+            "jsonb",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "after_doc",
+            "jsonb",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "changed_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE INDEX doh_highway_audit_changed_idx ON public.doh_highway_audit_log USING btree (workspace_id, changed_at DESC)",
+          "CREATE INDEX doh_highway_audit_entity_idx ON public.doh_highway_audit_log USING btree (workspace_id, entity_kind, entity_id, changed_at DESC)",
+          "CREATE INDEX doh_highway_audit_ledger_record_v1_idx ON public.doh_highway_audit_log USING btree (workspace_id, COALESCE((after_doc ->> 'id'::text), (before_doc ->> 'id'::text)), changed_at DESC, id DESC) WHERE (action = ANY (ARRAY['pavement_create'::text, 'pavement_update'::text, 'import_pavement_create'::text, 'import_pavement_update'::text, 'pavement_deactivate'::text, 'pavement_reactivate'::text, 'row_create'::text, 'row_update'::text, 'import_row_create'::text, 'import_row_update'::text, 'row_deactivate'::text, 'row_reactivate'::text]))",
+          "CREATE UNIQUE INDEX doh_highway_audit_log_pkey ON public.doh_highway_audit_log USING btree (id)"
+        ],
+        "policies": [
+          [
+            "shared_read",
+            "r",
+            "{anon,authenticated}",
+            "true",
+            null
+          ]
+        ],
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_highway_audit_log_entity_kind_check",
+            "CHECK ((entity_kind = ANY (ARRAY['route'::text, 'section'::text])))"
+          ],
+          [
+            "doh_highway_audit_log_pkey",
+            "PRIMARY KEY (id)"
+          ]
+        ],
+        "trigger_definitions": null
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,anon=r/postgres,authenticated=r/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_highway_control_sections",
+        "columns": [
+          [
+            "id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            "'00000000-0000-0000-0000-000000000001'::uuid",
+            "",
+            ""
+          ],
+          [
+            "route_id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "section_code",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "section_name",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "origin_name",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "destination_name",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "km_start_m",
+            "integer",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "km_end_m",
+            "integer",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "reference_geom",
+            "jsonb",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "km_direction_status",
+            "text",
+            true,
+            "'unconfirmed'::text",
+            "",
+            ""
+          ],
+          [
+            "geometry_revision",
+            "integer",
+            true,
+            "1",
+            "",
+            ""
+          ],
+          [
+            "is_active",
+            "boolean",
+            true,
+            "true",
+            "",
+            ""
+          ],
+          [
+            "source_system",
+            "text",
+            true,
+            "'manual'::text",
+            "",
+            ""
+          ],
+          [
+            "source_dataset_version",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "source_record_id",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "source_updated_at",
+            "timestamp with time zone",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "import_batch_id",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "created_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ],
+          [
+            "updated_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ],
+          [
+            "depot_id",
+            "uuid",
+            false,
+            null,
+            "",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE INDEX doh_highway_sections_depot_idx ON public.doh_highway_control_sections USING btree (workspace_id, depot_id) WHERE (depot_id IS NOT NULL)",
+          "CREATE INDEX doh_highway_sections_route_code_idx ON public.doh_highway_control_sections USING btree (workspace_id, route_id, section_code)",
+          "CREATE INDEX doh_highway_sections_route_id_idx ON public.doh_highway_control_sections USING btree (route_id)",
+          "CREATE UNIQUE INDEX doh_highway_control_sections_pkey ON public.doh_highway_control_sections USING btree (id)",
+          "CREATE UNIQUE INDEX doh_highway_sections_workspace_id_uidx ON public.doh_highway_control_sections USING btree (workspace_id, id)"
+        ],
+        "policies": [
+          [
+            "shared_read",
+            "r",
+            "{anon,authenticated}",
+            "true",
+            null
+          ]
+        ],
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_highway_control_sections_geometry_revision_check",
+            "CHECK ((geometry_revision >= 1))"
+          ],
+          [
+            "doh_highway_control_sections_km_direction_status_check",
+            "CHECK ((km_direction_status = ANY (ARRAY['ascending'::text, 'reversed'::text, 'unconfirmed'::text])))"
+          ],
+          [
+            "doh_highway_control_sections_km_start_m_check",
+            "CHECK ((km_start_m >= 0))"
+          ],
+          [
+            "doh_highway_control_sections_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "doh_highway_control_sections_route_id_fkey",
+            "FOREIGN KEY (route_id) REFERENCES doh_highway_routes(id)"
+          ],
+          [
+            "doh_highway_sections_code_nonempty_chk",
+            "CHECK ((btrim(section_code) <> ''::text))"
+          ],
+          [
+            "doh_highway_sections_depot_fk",
+            "FOREIGN KEY (workspace_id, depot_id) REFERENCES doh_highway_maintenance_depots(workspace_id, id)"
+          ],
+          [
+            "doh_highway_sections_km_range_chk",
+            "CHECK ((km_end_m > km_start_m))"
+          ],
+          [
+            "doh_highway_sections_name_nonempty_chk",
+            "CHECK ((btrim(section_name) <> ''::text))"
+          ]
+        ],
+        "trigger_definitions": null
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_highway_import_batches",
+        "columns": [
+          [
+            "id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            "'00000000-0000-0000-0000-000000000001'::uuid",
+            "",
+            ""
+          ],
+          [
+            "kind",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "file_name",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "file_sha256",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "source_dataset_version",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "status",
+            "text",
+            true,
+            "'staged'::text",
+            "",
+            ""
+          ],
+          [
+            "row_count",
+            "integer",
+            true,
+            "0",
+            "",
+            ""
+          ],
+          [
+            "error_count",
+            "integer",
+            true,
+            "0",
+            "",
+            ""
+          ],
+          [
+            "warning_count",
+            "integer",
+            true,
+            "0",
+            "",
+            ""
+          ],
+          [
+            "committed_count",
+            "integer",
+            true,
+            "0",
+            "",
+            ""
+          ],
+          [
+            "skipped_count",
+            "integer",
+            true,
+            "0",
+            "",
+            ""
+          ],
+          [
+            "created_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ],
+          [
+            "committed_at",
+            "timestamp with time zone",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "discarded_at",
+            "timestamp with time zone",
+            false,
+            null,
+            "",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE INDEX doh_highway_import_batches_created_idx ON public.doh_highway_import_batches USING btree (workspace_id, created_at DESC)",
+          "CREATE UNIQUE INDEX doh_highway_import_batches_active_sha_uidx ON public.doh_highway_import_batches USING btree (workspace_id, file_sha256) WHERE (status = ANY (ARRAY['staged'::text, 'committed'::text]))",
+          "CREATE UNIQUE INDEX doh_highway_import_batches_pkey ON public.doh_highway_import_batches USING btree (id)"
+        ],
+        "policies": [
+          [
+            "shared_read",
+            "r",
+            "{anon,authenticated}",
+            "true",
+            null
+          ]
+        ],
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_highway_import_batches_committed_count_check",
+            "CHECK ((committed_count >= 0))"
+          ],
+          [
+            "doh_highway_import_batches_error_count_check",
+            "CHECK ((error_count >= 0))"
+          ],
+          [
+            "doh_highway_import_batches_filename_chk",
+            "CHECK ((btrim(file_name) <> ''::text))"
+          ],
+          [
+            "doh_highway_import_batches_kind_check",
+            "CHECK ((kind = ANY (ARRAY['pavement_xml'::text, 'row_csv'::text])))"
+          ],
+          [
+            "doh_highway_import_batches_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "doh_highway_import_batches_row_count_check",
+            "CHECK ((row_count >= 0))"
+          ],
+          [
+            "doh_highway_import_batches_sha256_chk",
+            "CHECK ((file_sha256 ~ '^[0-9a-f]{64}$'::text))"
+          ],
+          [
+            "doh_highway_import_batches_skipped_count_check",
+            "CHECK ((skipped_count >= 0))"
+          ],
+          [
+            "doh_highway_import_batches_status_check",
+            "CHECK ((status = ANY (ARRAY['staged'::text, 'committed'::text, 'discarded'::text])))"
+          ],
+          [
+            "doh_highway_import_batches_warning_count_check",
+            "CHECK ((warning_count >= 0))"
+          ]
+        ],
+        "trigger_definitions": null
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_highway_import_rows",
+        "columns": [
+          [
+            "id",
+            "bigint",
+            true,
+            "nextval('doh_highway_import_rows_id_seq'::regclass)",
+            "",
+            ""
+          ],
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            "'00000000-0000-0000-0000-000000000001'::uuid",
+            "",
+            ""
+          ],
+          [
+            "batch_id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "row_no",
+            "integer",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "raw",
+            "jsonb",
+            true,
+            "'{}'::jsonb",
+            "",
+            ""
+          ],
+          [
+            "normalized",
+            "jsonb",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "errors",
+            "jsonb",
+            true,
+            "'[]'::jsonb",
+            "",
+            ""
+          ],
+          [
+            "warnings",
+            "jsonb",
+            true,
+            "'[]'::jsonb",
+            "",
+            ""
+          ],
+          [
+            "target_id",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "created_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE INDEX doh_highway_import_rows_ws_batch_idx ON public.doh_highway_import_rows USING btree (workspace_id, batch_id, row_no)",
+          "CREATE UNIQUE INDEX doh_highway_import_rows_batch_row_uidx ON public.doh_highway_import_rows USING btree (batch_id, row_no)",
+          "CREATE UNIQUE INDEX doh_highway_import_rows_pkey ON public.doh_highway_import_rows USING btree (id)"
+        ],
+        "policies": [
+          [
+            "shared_read",
+            "r",
+            "{anon,authenticated}",
+            "true",
+            null
+          ]
+        ],
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_highway_import_rows_batch_id_fkey",
+            "FOREIGN KEY (batch_id) REFERENCES doh_highway_import_batches(id) ON DELETE CASCADE"
+          ],
+          [
+            "doh_highway_import_rows_errors_array_chk",
+            "CHECK ((jsonb_typeof(errors) = 'array'::text))"
+          ],
+          [
+            "doh_highway_import_rows_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "doh_highway_import_rows_row_no_check",
+            "CHECK ((row_no >= 1))"
+          ],
+          [
+            "doh_highway_import_rows_warnings_array_chk",
+            "CHECK ((jsonb_typeof(warnings) = 'array'::text))"
+          ]
+        ],
+        "trigger_definitions": null
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_highway_maintenance_depots",
+        "columns": [
+          [
+            "id",
+            "uuid",
+            true,
+            "gen_random_uuid()",
+            "",
+            ""
+          ],
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            "'00000000-0000-0000-0000-000000000001'::uuid",
+            "",
+            ""
+          ],
+          [
+            "depot_code",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "depot_name",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE UNIQUE INDEX doh_highway_maintenance_depots_pkey ON public.doh_highway_maintenance_depots USING btree (id)",
+          "CREATE UNIQUE INDEX doh_highway_maintenance_depots_workspace_id_depot_code_key ON public.doh_highway_maintenance_depots USING btree (workspace_id, depot_code)",
+          "CREATE UNIQUE INDEX doh_highway_maintenance_depots_workspace_id_depot_name_key ON public.doh_highway_maintenance_depots USING btree (workspace_id, depot_name)",
+          "CREATE UNIQUE INDEX doh_highway_maintenance_depots_workspace_id_id_key ON public.doh_highway_maintenance_depots USING btree (workspace_id, id)"
+        ],
+        "policies": null,
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_highway_maintenance_depots_depot_code_check",
+            "CHECK (((depot_code <> ''::text) AND (depot_code = btrim(depot_code))))"
+          ],
+          [
+            "doh_highway_maintenance_depots_depot_name_check",
+            "CHECK (((depot_name <> ''::text) AND (depot_name = btrim(depot_name))))"
+          ],
+          [
+            "doh_highway_maintenance_depots_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "doh_highway_maintenance_depots_workspace_id_depot_code_key",
+            "UNIQUE (workspace_id, depot_code)"
+          ],
+          [
+            "doh_highway_maintenance_depots_workspace_id_depot_name_key",
+            "UNIQUE (workspace_id, depot_name)"
+          ],
+          [
+            "doh_highway_maintenance_depots_workspace_id_id_key",
+            "UNIQUE (workspace_id, id)"
+          ]
+        ],
+        "trigger_definitions": null
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,anon=r/postgres,authenticated=r/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_highway_pavement_segments",
+        "columns": [
+          [
+            "id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            "'00000000-0000-0000-0000-000000000001'::uuid",
+            "",
+            ""
+          ],
+          [
+            "section_id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "lane",
+            "text",
+            true,
+            "'all'::text",
+            "",
+            ""
+          ],
+          [
+            "surface_type",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "width_m",
+            "numeric(8,2)",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "km_start_m",
+            "integer",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "km_end_m",
+            "integer",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "geometry",
+            "jsonb",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "source_batch_id",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "is_active",
+            "boolean",
+            true,
+            "true",
+            "",
+            ""
+          ],
+          [
+            "geometry_revision",
+            "integer",
+            true,
+            "1",
+            "",
+            ""
+          ],
+          [
+            "created_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ],
+          [
+            "updated_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ],
+          [
+            "details",
+            "jsonb",
+            true,
+            "'{}'::jsonb",
+            "",
+            ""
+          ],
+          [
+            "lanes_total",
+            "integer",
+            false,
+            "\nCASE\n    WHEN ((COALESCE((details ->> 'lanes_left'::text), (details ->> 'lanesLeft'::text)) ~ '^[0-9]{1,4}$'::text) AND (COALESCE((details ->> 'lanes_right'::text), (details ->> 'lanesRight'::text)) ~ '^[0-9]{1,4}$'::text)) THEN ((COALESCE((details ->> 'lanes_left'::text), (details ->> 'lanesLeft'::text)))::integer + (COALESCE((details ->> 'lanes_right'::text), (details ->> 'lanesRight'::text)))::integer)\n    ELSE NULL::integer\nEND",
+            "s",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE INDEX doh_highway_pavement_batch_id_idx ON public.doh_highway_pavement_segments USING btree (source_batch_id) WHERE (source_batch_id IS NOT NULL)",
+          "CREATE INDEX doh_highway_pavement_lookup_idx ON public.doh_highway_pavement_segments USING btree (workspace_id, section_id, is_active, km_start_m)",
+          "CREATE INDEX doh_highway_pavement_section_id_idx ON public.doh_highway_pavement_segments USING btree (section_id)",
+          "CREATE UNIQUE INDEX doh_highway_pavement_active_lane_key_uidx ON public.doh_highway_pavement_segments USING btree (workspace_id, section_id, lane, km_start_m, km_end_m) WHERE is_active",
+          "CREATE UNIQUE INDEX doh_highway_pavement_segments_pkey ON public.doh_highway_pavement_segments USING btree (id)"
+        ],
+        "policies": [
+          [
+            "shared_read",
+            "r",
+            "{anon,authenticated}",
+            "true",
+            null
+          ]
+        ],
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_highway_pavement_km_range_chk",
+            "CHECK ((km_end_m > km_start_m))"
+          ],
+          [
+            "doh_highway_pavement_lane_nonempty_chk",
+            "CHECK ((btrim(lane) <> ''::text))"
+          ],
+          [
+            "doh_highway_pavement_segments_geometry_revision_check",
+            "CHECK ((geometry_revision >= 1))"
+          ],
+          [
+            "doh_highway_pavement_segments_km_start_m_check",
+            "CHECK ((km_start_m >= 0))"
+          ],
+          [
+            "doh_highway_pavement_segments_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "doh_highway_pavement_segments_section_id_fkey",
+            "FOREIGN KEY (section_id) REFERENCES doh_highway_control_sections(id)"
+          ],
+          [
+            "doh_highway_pavement_segments_source_batch_id_fkey",
+            "FOREIGN KEY (source_batch_id) REFERENCES doh_highway_import_batches(id)"
+          ],
+          [
+            "doh_highway_pavement_segments_width_m_check",
+            "CHECK (((width_m IS NULL) OR (width_m > (0)::numeric)))"
+          ],
+          [
+            "doh_highway_pavement_surface_nonempty_chk",
+            "CHECK ((btrim(surface_type) <> ''::text))"
+          ]
+        ],
+        "trigger_definitions": null
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,anon=r/postgres,authenticated=r/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_highway_routes",
+        "columns": [
+          [
+            "id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            "'00000000-0000-0000-0000-000000000001'::uuid",
+            "",
+            ""
+          ],
+          [
+            "route_code",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "official_name",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "aliases",
+            "jsonb",
+            true,
+            "'[]'::jsonb",
+            "",
+            ""
+          ],
+          [
+            "is_active",
+            "boolean",
+            true,
+            "true",
+            "",
+            ""
+          ],
+          [
+            "source_system",
+            "text",
+            true,
+            "'manual'::text",
+            "",
+            ""
+          ],
+          [
+            "source_dataset_version",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "source_record_id",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "source_updated_at",
+            "timestamp with time zone",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "import_batch_id",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "created_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ],
+          [
+            "updated_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE UNIQUE INDEX doh_highway_routes_pkey ON public.doh_highway_routes USING btree (id)",
+          "CREATE UNIQUE INDEX doh_highway_routes_workspace_code_uidx ON public.doh_highway_routes USING btree (workspace_id, route_code)"
+        ],
+        "policies": [
+          [
+            "shared_read",
+            "r",
+            "{anon,authenticated}",
+            "true",
+            null
+          ]
+        ],
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_highway_routes_aliases_array_chk",
+            "CHECK ((jsonb_typeof(aliases) = 'array'::text))"
+          ],
+          [
+            "doh_highway_routes_code_nonempty_chk",
+            "CHECK ((btrim(route_code) <> ''::text))"
+          ],
+          [
+            "doh_highway_routes_name_nonempty_chk",
+            "CHECK ((btrim(official_name) <> ''::text))"
+          ],
+          [
+            "doh_highway_routes_pkey",
+            "PRIMARY KEY (id)"
+          ]
+        ],
+        "trigger_definitions": null
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_highway_row_map_placements_v2",
+        "columns": [
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "row_id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "section_id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "revision",
+            "bigint",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "source_basis",
+            "jsonb",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "legal_basis",
+            "jsonb",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "geometry",
+            "jsonb",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "placement_method",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "registry_cohort",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "width_evidence_id",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "width_evidence_digest",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "path_witness",
+            "jsonb",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "placed_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE UNIQUE INDEX doh_highway_row_map_placements_v2_pkey ON public.doh_highway_row_map_placements_v2 USING btree (workspace_id, row_id, revision)"
+        ],
+        "policies": null,
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_highway_row_map_placements_v2_check",
+            "CHECK (((placement_method = 'manual-within-row-width-approximate'::text) = ((registry_cohort IS NOT NULL) AND (width_evidence_id IS NOT NULL) AND (width_evidence_digest IS NOT NULL))))"
+          ],
+          [
+            "doh_highway_row_map_placements_v2_pkey",
+            "PRIMARY KEY (workspace_id, row_id, revision)"
+          ],
+          [
+            "doh_highway_row_map_placements_v2_placement_method_check",
+            "CHECK ((placement_method = ANY (ARRAY['registry-aligned-approximate'::text, 'manual-within-row-width-approximate'::text])))"
+          ],
+          [
+            "doh_highway_row_map_placements_v2_revision_check",
+            "CHECK (((revision >= 1) AND (revision <= '9007199254740991'::bigint)))"
+          ],
+          [
+            "doh_highway_row_map_placements_v2_row_id_fkey",
+            "FOREIGN KEY (row_id) REFERENCES doh_highway_row_segments(id) ON DELETE RESTRICT"
+          ],
+          [
+            "doh_highway_row_map_placements_v2_section_id_fkey",
+            "FOREIGN KEY (section_id) REFERENCES doh_highway_control_sections(id) ON DELETE RESTRICT"
+          ],
+          [
+            "doh_highway_row_map_placements_v2_width_evidence_id_fkey",
+            "FOREIGN KEY (width_evidence_id) REFERENCES doh_highway_row_map_width_evidence_v2(id) ON DELETE RESTRICT"
+          ],
+          [
+            "doh_highway_row_map_placements_v2_workspace_id_check",
+            "CHECK ((workspace_id = '00000000-0000-0000-0000-000000000001'::uuid))"
+          ]
+        ],
+        "trigger_definitions": null
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_highway_row_map_width_evidence_v2",
+        "columns": [
+          [
+            "id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "section_id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "km_start_m",
+            "integer",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "km_end_m",
+            "integer",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "left_width_m",
+            "numeric(8,2)",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "right_width_m",
+            "numeric(8,2)",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "section_basis_identity",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "artifact_sha256",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "source_record_key",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "active",
+            "boolean",
+            true,
+            "false",
+            "",
+            ""
+          ],
+          [
+            "confirmed_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE INDEX doh_highway_row_map_width_evidence_scope_v2 ON public.doh_highway_row_map_width_evidence_v2 USING btree (workspace_id, section_id, section_basis_identity, km_start_m, km_end_m) WHERE active",
+          "CREATE UNIQUE INDEX doh_highway_row_map_width_evidence_v2_pkey ON public.doh_highway_row_map_width_evidence_v2 USING btree (id)"
+        ],
+        "policies": null,
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_highway_row_map_width_evidence_section_basis_identity_check",
+            "CHECK ((section_basis_identity ~ '^[a-f0-9]{64}$'::text))"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_artifact_sha256_check",
+            "CHECK ((artifact_sha256 ~ '^[a-f0-9]{64}$'::text))"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_check",
+            "CHECK ((km_end_m > km_start_m))"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_check1",
+            "CHECK (((COALESCE(left_width_m, (0)::numeric) + COALESCE(right_width_m, (0)::numeric)) > (0)::numeric))"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_id_check",
+            "CHECK (((length(id) >= 1) AND (length(id) <= 128)))"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_km_start_m_check",
+            "CHECK ((km_start_m >= 0))"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_left_width_m_check",
+            "CHECK ((left_width_m >= (0)::numeric))"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_right_width_m_check",
+            "CHECK ((right_width_m >= (0)::numeric))"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_section_id_fkey",
+            "FOREIGN KEY (section_id) REFERENCES doh_highway_control_sections(id) ON DELETE RESTRICT"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_source_record_key_check",
+            "CHECK (((length(btrim(source_record_key)) >= 1) AND (length(btrim(source_record_key)) <= 200)))"
+          ],
+          [
+            "doh_highway_row_map_width_evidence_v2_workspace_id_check",
+            "CHECK ((workspace_id = '00000000-0000-0000-0000-000000000001'::uuid))"
+          ]
+        ],
+        "trigger_definitions": null
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_highway_row_segments",
+        "columns": [
+          [
+            "id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "workspace_id",
+            "uuid",
+            true,
+            "'00000000-0000-0000-0000-000000000001'::uuid",
+            "",
+            ""
+          ],
+          [
+            "section_id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "km_start_m",
+            "numeric",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "km_end_m",
+            "numeric",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "row_width_left_m",
+            "numeric(8,2)",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "row_width_right_m",
+            "numeric(8,2)",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "geometry",
+            "jsonb",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "source_batch_id",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ],
+          [
+            "is_active",
+            "boolean",
+            true,
+            "true",
+            "",
+            ""
+          ],
+          [
+            "geometry_revision",
+            "integer",
+            true,
+            "1",
+            "",
+            ""
+          ],
+          [
+            "created_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ],
+          [
+            "updated_at",
+            "timestamp with time zone",
+            true,
+            "now()",
+            "",
+            ""
+          ],
+          [
+            "details",
+            "jsonb",
+            true,
+            "'{}'::jsonb",
+            "",
+            ""
+          ],
+          [
+            "row_width_m",
+            "numeric(9,2)",
+            false,
+            "(row_width_left_m + row_width_right_m)",
+            "s",
+            ""
+          ],
+          [
+            "distance_km",
+            "numeric(12,5)",
+            false,
+            "((km_end_m - km_start_m) / (1000)::numeric)",
+            "s",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE INDEX doh_highway_row_active_interval_excl ON public.doh_highway_row_segments USING gist (workspace_id, section_id, numrange(km_start_m, km_end_m, '[)'::text)) WHERE is_active",
+          "CREATE INDEX doh_highway_row_batch_id_idx ON public.doh_highway_row_segments USING btree (source_batch_id) WHERE (source_batch_id IS NOT NULL)",
+          "CREATE INDEX doh_highway_row_lookup_idx ON public.doh_highway_row_segments USING btree (workspace_id, section_id, is_active, km_start_m)",
+          "CREATE INDEX doh_highway_row_section_id_idx ON public.doh_highway_row_segments USING btree (section_id)",
+          "CREATE UNIQUE INDEX doh_highway_row_active_key_uidx ON public.doh_highway_row_segments USING btree (workspace_id, section_id, km_start_m, km_end_m) WHERE is_active",
+          "CREATE UNIQUE INDEX doh_highway_row_segments_pkey ON public.doh_highway_row_segments USING btree (id)"
+        ],
+        "policies": [
+          [
+            "shared_read",
+            "r",
+            "{anon,authenticated}",
+            "true",
+            null
+          ]
+        ],
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_highway_row_active_interval_excl",
+            "EXCLUDE USING gist (workspace_id WITH =, section_id WITH =, numrange(km_start_m, km_end_m, '[)'::text) WITH &&) WHERE (is_active)"
+          ],
+          [
+            "doh_highway_row_km_range_chk",
+            "CHECK ((km_end_m > km_start_m))"
+          ],
+          [
+            "doh_highway_row_segments_geometry_revision_check",
+            "CHECK ((geometry_revision >= 1))"
+          ],
+          [
+            "doh_highway_row_segments_km_start_m_check",
+            "CHECK ((km_start_m >= (0)::numeric))"
+          ],
+          [
+            "doh_highway_row_segments_pkey",
+            "PRIMARY KEY (id)"
+          ],
+          [
+            "doh_highway_row_segments_row_width_left_m_check",
+            "CHECK (((row_width_left_m IS NULL) OR (row_width_left_m >= (0)::numeric)))"
+          ],
+          [
+            "doh_highway_row_segments_row_width_right_m_check",
+            "CHECK (((row_width_right_m IS NULL) OR (row_width_right_m >= (0)::numeric)))"
+          ],
+          [
+            "doh_highway_row_segments_section_id_fkey",
+            "FOREIGN KEY (section_id) REFERENCES doh_highway_control_sections(id)"
+          ],
+          [
+            "doh_highway_row_segments_source_batch_id_fkey",
+            "FOREIGN KEY (source_batch_id) REFERENCES doh_highway_import_batches(id)"
+          ],
+          [
+            "doh_highway_row_station_decimal_chk",
+            "CHECK ((((km_start_m >= (0)::numeric) AND (km_start_m <= (2147483647)::numeric)) AND ((km_end_m >= (0)::numeric) AND (km_end_m <= (2147483647)::numeric)) AND (km_start_m = trunc(km_start_m, 2)) AND (km_end_m = trunc(km_end_m, 2))))"
+          ]
+        ],
+        "trigger_definitions": null
+      },
+      {
+        "acl": "{postgres=arwdDxtm/postgres}",
+        "rls": true,
+        "owner": "postgres",
+        "table": "doh_pavement_row_baseline_versions_v1",
+        "columns": [
+          [
+            "pavement_id",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "side",
+            "text",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "revision",
+            "bigint",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "scope",
+            "jsonb",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "geometry",
+            "jsonb",
+            true,
+            null,
+            "",
+            ""
+          ],
+          [
+            "saved_at",
+            "timestamp with time zone",
+            true,
+            "clock_timestamp()",
+            "",
+            ""
+          ],
+          [
+            "provenance",
+            "text",
+            false,
+            null,
+            "",
+            ""
+          ]
+        ],
+        "indexes": [
+          "CREATE UNIQUE INDEX doh_pavement_row_baseline_versions_v1_pkey ON public.doh_pavement_row_baseline_versions_v1 USING btree (pavement_id, side, revision)"
+        ],
+        "policies": null,
+        "force_rls": false,
+        "constraints": [
+          [
+            "doh_pavement_row_baseline_versions_v1_check",
+            "CHECK (((NOT ((scope ->> 'ownerType'::text) IS DISTINCT FROM 'pavement'::text)) AND (NOT ((scope ->> 'ownerId'::text) IS DISTINCT FROM pavement_id)) AND (NOT ((scope ->> 'side'::text) IS DISTINCT FROM side))))"
+          ],
+          [
+            "doh_pavement_row_baseline_versions_v1_geometry_check",
+            "CHECK (pn2_highway_direction_line_valid_v2(geometry))"
+          ],
+          [
+            "doh_pavement_row_baseline_versions_v1_pkey",
+            "PRIMARY KEY (pavement_id, side, revision)"
+          ],
+          [
+            "doh_pavement_row_baseline_versions_v1_provenance_check",
+            "CHECK (((provenance IS NULL) OR (provenance = ANY (ARRAY['official_row_baseline'::text, 'main_reference_for_parallel'::text, 'pavement_row_reference'::text]))))"
+          ],
+          [
+            "doh_pavement_row_baseline_versions_v1_revision_check",
+            "CHECK (((revision >= 2) AND (revision <= '9007199254740991'::bigint)))"
+          ],
+          [
+            "doh_pavement_row_baseline_versions_v1_side_check",
+            "CHECK ((side = 'both'::text))"
+          ]
+        ],
+        "trigger_definitions": null
+      }
+    ],
+    "functions": [
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=public, pg_temp",
+          "statement_timeout=30s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_commit_import_internal_row_v1(text)",
+        "definition_sha256": "7f959942510a7aa82f31bf20fcc135b55bfbe966f6848cfaa5c5806d68f9bd1a"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=\"\"",
+          "statement_timeout=30s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_commit_import(text)",
+        "definition_sha256": "32c6e2dad56d026337765b3b2183347d9df53c6a15c0ee3989dcfc70546cdbde"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "definer": false,
+        "signature": "pn2_highway_direction_inside_v2(jsonb,numeric,numeric,numeric,numeric)",
+        "definition_sha256": "11baf1f50d342ad5ab0bb92972b2e469b0b4e123ac1ccd048acf6d949d94e3af"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "definer": false,
+        "signature": "pn2_highway_direction_line_valid_v2(jsonb)",
+        "definition_sha256": "a11ad3e0d5aa14dd39246aea75d3d56aa5bda7684469008ca83bb86689eb5aab"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=pg_catalog, pg_temp",
+          "statement_timeout=15s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_list_registry(text,text,boolean)",
+        "definition_sha256": "aa5681b6c4fcb61ef0a38f2ebfa91ef73738a5a9fa6ec2d425e895b4bc16a9f5"
+      },
+      {
+        "acl": "{postgres=X/postgres,service_role=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=public, pg_temp",
+          "statement_timeout=15s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_list_segments(text,text,integer)",
+        "definition_sha256": "8e2618918963c09baa99f2b29d490c1937ea4dd2565587c988dd33e946c4e08f"
+      },
+      {
+        "acl": "{postgres=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=public, pg_temp"
+        ],
+        "definer": false,
+        "signature": "pn2_highway_normalize_side(text)",
+        "definition_sha256": "3766987230e4a539dc1db5cf4b83ca1f35cf85f7cd9498b087502b988a10b33d"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=\"\"",
+          "statement_timeout=8s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_pavement_distance_v1()",
+        "definition_sha256": "a241bfc6aeebd71f91a566cdcb8d7d8ce165f766f429fdf2662c5e290ca06ea7"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_read_pavement_direction_v1(text,text,text)",
+        "definition_sha256": "89879234296cdb68927d71ac0a7332a3080fbc5aa29f87d98ee87a07866d43d7"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_read_pavement_row_baseline_v1(text,text)",
+        "definition_sha256": "2c70a04cc86fc1ce1526951202c61de6673f98ff7ef0ed5687efb9f163025864"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=pg_catalog",
+          "statement_timeout=12s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_record_history_v1(text,text,integer,timestamp with time zone)",
+        "definition_sha256": "9b649bc23873f415b3eb3735f4f9c9ec2f36b4f57b21caa9c2de6664aa05f90a"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=pg_catalog",
+          "statement_timeout=25s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_save_pavement_direction_v1(jsonb,bigint,jsonb,boolean)",
+        "definition_sha256": "b9cdd49d8a10f338cfbbf16deb62f6b9f7f4352a621710a6b18d71fb15607185"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=pg_catalog",
+          "statement_timeout=25s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_save_pavement_row_baseline_v1(jsonb,bigint,jsonb,boolean)",
+        "definition_sha256": "757e67e25cde6cae603308c026e8cb8729fe8e780b9bc26ae19641676d3af787"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=public, pg_temp",
+          "statement_timeout=30s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_stage_import_internal_row_v1(jsonb)",
+        "definition_sha256": "5c0a07606007371122362e8326a18e8ad2e604e1d89975b8d933ecee6a770e8e"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=\"\"",
+          "statement_timeout=30s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_stage_import(jsonb)",
+        "definition_sha256": "f794f3377c0c820f8b347d494c8882375d2a731c62968dcfed236ee2ad0b5fcc"
+      },
+      {
+        "acl": "{postgres=X/postgres,service_role=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=public, pg_temp",
+          "statement_timeout=15s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_toggle_active(text,text,boolean)",
+        "definition_sha256": "db4a043caf5bed4f1c01e21d51ba82ae24d8ebde332cc9e597a281e049c55cf8"
+      },
+      {
+        "acl": "{postgres=X/postgres,service_role=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=public, pg_temp",
+          "statement_timeout=15s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_upsert_control_section(jsonb)",
+        "definition_sha256": "e2696cac5a3b32dc36254a225d342112af90b22e21088a83552b189fe41414ca"
+      },
+      {
+        "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=public, pg_temp",
+          "statement_timeout=15s"
+        ],
+        "definer": true,
+        "signature": "pn2_highway_upsert_pavement_segment(jsonb)",
+        "definition_sha256": "bff8ad2eecc1a81cb7dddebaad8753d0e9b5cb76fdbcb4f1aede987413f6f62a"
+      },
+      {
+        "acl": "{postgres=X/postgres,service_role=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=public, pg_temp"
+        ],
+        "definer": false,
+        "signature": "pn2_highway_validate_geojson(jsonb)",
+        "definition_sha256": "23a6852bacada580390cf221c06d3e10f04e43d7fbc480c8a7503a4da07f2376"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "definer": false,
+        "signature": "pn2_pavement_clip_direction_v1(jsonb,double precision,double precision)",
+        "definition_sha256": "fb8a1b19d47ff5f90c697dc091b50e7bdd2c43ea5d5c2ff024c5d3fd65262307"
+      },
+      {
+        "acl": "{postgres=X/postgres}",
+        "owner": "postgres",
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": false,
+        "signature": "pn2_row_shape_input_error_v2(jsonb)",
+        "definition_sha256": "3a428386ebabf255c6317d14e458f042631eafdf30e3caf8c2694512ffc8c8ab"
+      }
+    ],
+    "server_version_num": "170011"
+  }
+}
