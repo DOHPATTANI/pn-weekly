@@ -43,14 +43,16 @@ test('shared modal buttons preserve submit, confirmation, focus and palette',asy
    const icon=button.querySelector('svg')!,style=getComputedStyle(button),glyph=getComputedStyle(icon);
    const probe=document.createElement('span');probe.style.color='var(--status-danger-fg)';button.append(probe);
    const danger=getComputedStyle(probe).color;probe.remove();
-   return {tone:style.color,token:danger,stroke:glyph.stroke};
+   return {tone:style.color,gradient:style.backgroundImage,stroke:glyph.stroke};
   });
-  expect(info.tone).toBe(info.token);
+  expect(info.tone).toBe('rgb(255, 255, 255)');expect(info.gradient).toContain('linear-gradient');
   expect(info.stroke).toBe(info.tone);
   await expect.poll(()=>remove.evaluate(button=>button.getBoundingClientRect().height),{message:theme+'/'+mode+' target height'}).toBeGreaterThanOrEqual(44);
-  paints.push(info.tone);
+  paints.push(info.gradient);
  }
- expect(new Set(paints).size).toBeGreaterThan(1);
+ expect(new Set(paints).size).toBe(1);const expected=await remove.evaluate(el=>{const p=document.createElement('span');p.style.backgroundImage='var(--pn-icon-delete-gradient)';el.append(p);const g=getComputedStyle(p).backgroundImage;p.remove();return g;});expect(paints[0]).toBe(expected);expect(await save.evaluate(el=>getComputedStyle(el).backgroundImage)).not.toBe(paints[0]);
+ await expect(confirm.getByRole('button',{name:'ปิดหน้าต่างยืนยัน'})).toHaveCSS('border-top-width','0px');
+ expect(await cancel.evaluate(el=>el.getBoundingClientRect().left)).toBeLessThan(await remove.evaluate(el=>el.getBoundingClientRect().left));
  await page.keyboard.press('Escape');
  await expect(confirm).toHaveCount(0);
  await expect(save).toBeFocused();

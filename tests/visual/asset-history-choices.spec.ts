@@ -27,7 +27,7 @@ async function fixture(page:Page, hold?:(read:Read)=>Promise<void>|undefined, re
    const asset=assets.find(x=>x.routeNumber===body.requested_route&&x.controlSection===body.requested_control)||assets[0];
    const year=body.requested_year??2569;
    const funding=body.requested_funding??'DOH';
-   const contractRegistry=[...['LT','RT'].map((direction,i)=>({id:'qa-'+direction,contract:'QA-'+funding+'-'+year+'-'+direction,title:'ประวัติทดสอบ '+i,acceptanceDate:'2026-10-01',year,funding,actualCost:5000,segments:[{routeNumber:asset.routeNumber,controlSection:asset.controlSection,sectionName:asset.sectionName,kmStart:'10+000',kmEnd:'11+000',direction}]}))];
+   const contractRegistry=[...['LT','RT'].map((direction,i)=>({id:'qa-'+direction,contract:'QA-'+funding+'-'+year+'-'+direction,title:'ประวัติทดสอบ '+i,workCode:i?'20510':'11100',warrantyExpiryDate:i?'2020-01-01':'2028-12-31',acceptanceDate:'2026-10-01',year,funding,actualCost:5000,segments:[{routeNumber:asset.routeNumber,controlSection:asset.controlSection,sectionName:asset.sectionName,kmStart:'10+000',kmEnd:'11+000',direction}]}))];
    return r.fulfill({json:{asset,assets,years:[2569,2568],fundingSources:groups,contractRegistry,unlinkedContracts:0}});
   }
   if(rpc==='pn2_highway_list_registry')return r.fulfill({json:{routes,sections,audit:[]}});
@@ -39,6 +39,8 @@ async function fixture(page:Page, hold?:(read:Read)=>Promise<void>|undefined, re
  });
  await page.goto('/asset-history');
  await expect(page.locator('.asset-history-table')).toContainText('QA-DOH-2569-LT');
+ await expect(page.locator('.ah-filter-card')).toHaveClass(/pn-shared-contract-filter/);
+ await expect(page.locator('.ah-filter-card #history-search')).toBeVisible();
  const disclosure=page.getByRole('button',{name:'ตัวกรอง',exact:true});
  if(await disclosure.count()&&(await disclosure.getAttribute('aria-expanded'))!=='true')await disclosure.click();
  return {reads,network,unexpected,downloads};
@@ -228,4 +230,15 @@ for(const finish of ['dismiss','select'])test('Asset History keeps an active sea
   expect(await oldPopup!.evaluate(node=>(node as HTMLElement).hidden)).toBe(true);
   expect(unexpected).toEqual([]);expect(downloads).toEqual([]);
  }finally{release();}
+});
+
+test('Asset History work code and actual warranty date refine local rows without extra RPC',async({page})=>{
+ const {network,unexpected}=await fixture(page);
+ const before=network.length,table=page.locator('.asset-history-table');
+ const pick=async(key:string,label:RegExp)=>{await page.locator('#history-choice-'+key+'-trigger').click();await page.locator('#history-choice-'+key+'-popup').getByRole('option',{name:label}).click();};
+ await expect(table).toContainText('QA-DOH-2569-LT');await expect(table).toContainText('QA-DOH-2569-RT');
+ await pick('historyWorkCode',/^11100$/);await expect(table).toContainText('QA-DOH-2569-LT');await expect(table).not.toContainText('QA-DOH-2569-RT');
+ await pick('historyWarrantyStatus',/^หมดประกัน$/);await expect(table).toContainText('ยังไม่มีโครงการ');
+ await pick('historyWorkCode',/^ทุกรหัสงาน$/);await expect(table).toContainText('QA-DOH-2569-RT');await expect(table).not.toContainText('QA-DOH-2569-LT');
+ expect(network.length).toBe(before);expect(unexpected).toEqual([]);
 });

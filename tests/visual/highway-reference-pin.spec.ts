@@ -1,3 +1,4 @@
+import {toggleFixtureTheme} from './theme-fixture';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
@@ -218,12 +219,12 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  }
 
  await expect(pad).toHaveAttribute('data-qa-basemap','normal');
- const themeSwitch=page.locator('#executiveTheme');
+
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');
- await themeSwitch.click();
+ await toggleFixtureTheme(page);
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','light');
  await expect(pad).toHaveAttribute('data-qa-basemap','normal');
- await themeSwitch.click();
+ await toggleFixtureTheme(page);
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');
  const mapPane=page.getByRole('region',{name:'แผนที่แนวเส้นทางหลวง',exact:true});
  const zoom=mapPane.getByRole('button',{name:'ซูมแนวเส้น',exact:true});

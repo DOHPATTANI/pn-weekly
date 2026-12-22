@@ -401,11 +401,11 @@ dialog::backdrop { background: var(--backdrop-scrim); }
 .file-menu { position: relative; }
 .file-menu[open] { position: relative; z-index: var(--z-dropdown) !important; }
 .file-menu > summary { list-style: none; cursor: pointer; }
-.file-menu-items { position: absolute; inset-inline-end: 0; top: calc(100% + var(--space-2)); z-index: 110 !important; display: grid; min-width: 220px; padding: var(--space-2); background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md); }
+.file-menu-items { position: absolute; inset-inline-end: 0; top: calc(100% + var(--space-2)); z-index: 110 !important; display: grid; gap: var(--space-2); min-width: 220px; padding: var(--space-2); background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md); }
 .file-menu-items .btn { text-align: start; white-space: nowrap; }
 .file-submenu { padding: var(--space-1) var(--space-0); }
 .file-submenu > summary { padding: var(--space-3); cursor: pointer; white-space: nowrap; font-weight: 600; }
-.file-submenu > div { display: flex; flex-direction: column; padding-left: var(--space-3); }
+.file-submenu > div { display: flex; flex-direction: column; gap: var(--space-2); padding-left: var(--space-3); }
 .file-submenu .btn { text-align: left; justify-content: flex-start; }
 
 .selection-toolbar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-3) var(--space-4); border: 0; border-bottom: 1px solid var(--border); background: transparent; min-height: 58px; }
@@ -472,7 +472,7 @@ table[data-selection-key]:not(.selection-active) > tbody > tr:has([data-row-sele
 .record-routes th, .record-routes td { padding: var(--space-3); }
 .record-routes tbody th { white-space: nowrap; font-size: var(--text-xs); font-weight: 500; background: transparent; color: var(--text-primary); }
 .record-actions { position: sticky; bottom: calc(var(--space-6) * -1); background: var(--bg-surface); border-top: 1px solid var(--border); padding: var(--space-4) var(--space-0) var(--space-6); margin-top: var(--space-0); margin-bottom: calc(var(--space-6) * -1); z-index: var(--z-table-pin); }
-.record-actions #detail-delete { margin-right: auto; }
+.record-actions #detail-delete { margin-right: 0; }
 .record-actions .btn { min-height: 42px; }
 
 .segment-edit-table { min-width: 760px; font-size: var(--text-xs); }
@@ -712,7 +712,7 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .operational-table { border: 1px solid var(--border); }
 .operational-table > thead > tr > th { background: var(--pn-ui-elevated, var(--bg-elevated)); color: var(--pn-ui-ink, var(--text-primary)); font-weight: 600; border-bottom: 2px solid var(--pn-ui-line, var(--border)); font-size: var(--text-xs); }
 .operational-table > tbody > tr > td { font-size: var(--text-sm); border-right: 1px solid var(--pn-ui-line, var(--border)); vertical-align: top; }
-.operational-table > tbody > tr:nth-child(even) { background: color-mix(in srgb, var(--pn-ui-surface, var(--bg-surface)) 92%, var(--pn-ui-elevated, var(--bg-elevated))); }
+.operational-table > tbody > tr:nth-child(even) { background: var(--pn-table-row-stripe); }
 .operational-table > tbody > tr:hover { background: color-mix(in srgb, var(--pn-ui-surface, var(--bg-surface)) 72%, var(--pn-ui-elevated, var(--bg-elevated))); }
 .operational-table .management-column { position: sticky; left: 0; z-index: var(--z-table-pin); background: var(--pn-ui-surface, var(--bg-surface)); width: 126px !important; min-width: 126px !important; max-width: 126px !important; text-align: left !important; box-shadow: 2px 0 0 var(--border); }
 .operational-table thead .management-column { background: var(--pn-ui-elevated, var(--bg-elevated)); z-index: var(--z-table-head-pin); }
@@ -829,7 +829,7 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 #app .registry-panel .registry-table td:nth-child(7) { max-width: none; white-space: normal; }
 #app .registry-table.selection-active .management-column { width: 140px !important; min-width: 140px !important; }
 .registry-table .pn-registry-action-icon svg { width: 18px; height: 18px; flex: none; }
-.registry-table .pn-registry-action-icon.pn-registry-action-danger, .registry-table .pn-registry-action-icon.pn-registry-action-danger:hover { background: var(--status-danger-fg); border-color: var(--status-danger-fg); color: var(--on-primary); }
+
 
 #app .command-menu { position: relative; }
 .command-menu > summary { list-style: none; cursor: pointer; min-height: 42px; }
@@ -889,6 +889,9 @@ button[data-loading="true"]::after, .btn[aria-busy="true"]::after { content: "";
 .operation-progress:not([aria-valuenow]) > span { width: 35%; animation: feedback-progress 1.2s ease-in-out infinite; }
 #operation-feedback small { color: var(--text-muted); font-size: var(--text-xs); }
 @keyframes feedback-enter { from { opacity: 0; scale: 0.94; } to { opacity: 1; scale: 1; } }
+/* Touch controls must not shrink during feedback entrance. */
+@keyframes feedback-enter-touch { from { opacity: 0; } to { opacity: 1; } }
+@media (pointer:coarse) { #operation-feedback { animation-name: feedback-enter-touch; } }
 @keyframes feedback-check { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
 @keyframes feedback-progress { from { transform: translateX(-100%); } to { transform: translateX(380%); } }
 
@@ -4502,7 +4505,7 @@ body:has(> main > #app) {
   #app[data-screen="dashboard"] .dash-reference-tools { margin: calc(var(--space-2) * -1) var(--space-0) var(--space-5); text-align: right; }
   #app[data-screen="dashboard"] .dash-reference-tools > summary { display: inline-flex; font-size: var(--text-xs); min-height: 28px; padding: var(--space-1) var(--space-3); cursor: pointer; }
   #app[data-screen="dashboard"] .dash-reference-tools-panel { display: flex; flex-wrap: wrap; gap: var(--space-3); text-align: left; padding: var(--space-3); background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); margin-top: var(--space-2); }
-  #app[data-screen="dashboard"] .dash-reference-tools-panel label { display: grid; gap: var(--space-1); flex: 1 1 150px; font-size: var(--text-xs); }
+  #app[data-screen="dashboard"] .dash-reference-tools-panel label.field { display: grid; gap: var(--space-1); flex: 1 1 150px; font-size: var(--text-xs); }
   #app[data-screen="dashboard"] .dash-reference-tools-panel select { width: 100%; }
 
   #app[data-screen="dashboard"] .dash-v25-clean-table th,
@@ -6185,6 +6188,12 @@ dialog.hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction){width:
 .hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction) .hw-row-map-surface > [data-direction-map]{height:100%;min-height:0;min-block-size:0}
 .hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction) .hw-row-map-surface > .pn-direction-map-placeholder{min-height:0}
 .hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction) .hw-row-map-feedback:empty{display:none}
+
+/* Desktop report tools follow the P.3-01 icon/label pattern; mobile keeps its existing three-action grid. */
+@media (max-width:640px){#app.highways-ui[data-screen="highways"] .hw-row-form-settings-desktop{display:none!important;}}
+@media (min-width:641px){#app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar{align-items:center;justify-content:flex-end;}}
+#modal .hw-row-width-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:var(--space-3);margin-block:var(--space-3);}
+#modal .hw-row-form-settings{margin-block:var(--space-2);}
 /* Hallmark · shape: app screen · genre: modern-minimal · redesign: full · brand: DESIGN.md · v2.0.0 */
 /* Hallmark · pre-emit critique: P5 H4 E5 S4 R4 V4 · weakest: R, legacy cascades repeated raw hex literals and glass blurs; centralized all colors, fonts, spacing, shadows and motion into semantic theme tokens */
 
@@ -6472,15 +6481,15 @@ dialog.hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction){width:
   --t-l-icon-map-bg: #ECFEFF;
   --t-l-icon-map-fg: #0E7490;
   --t-l-icon-map-border: #A5F3FC;
-  --t-l-icon-detail-bg: #EFF6FF;
-  --t-l-icon-detail-fg: #1D4ED8;
-  --t-l-icon-detail-border: #BFDBFE;
-  --t-l-icon-edit-bg: #FFFBEB;
-  --t-l-icon-edit-fg: #B45309;
-  --t-l-icon-edit-border: #FDE68A;
-  --t-l-icon-delete-bg: #D71920;
+  --t-l-icon-detail-bg: #0878b3;
+  --t-l-icon-detail-fg: #FFFFFF;
+  --t-l-icon-detail-border: #0878b3;
+  --t-l-icon-edit-bg: #007b61;
+  --t-l-icon-edit-fg: #FFFFFF;
+  --t-l-icon-edit-border: #007b61;
+  --t-l-icon-delete-bg: #cf2446;
   --t-l-icon-delete-fg: #FFFFFF;
-  --t-l-icon-delete-border: #D71920;
+  --t-l-icon-delete-border: #cf2446;
   --t-l-add-bg: #166534;
   --t-l-add-bg-hover: #14532D;
   --t-l-add-fg: #FFFFFF;
@@ -6545,15 +6554,15 @@ dialog.hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction){width:
   --t-d-icon-map-bg: #133A46;
   --t-d-icon-map-fg: #67E8F9;
   --t-d-icon-map-border: #1E5D70;
-  --t-d-icon-detail-bg: #172E50;
-  --t-d-icon-detail-fg: #93C5FD;
-  --t-d-icon-detail-border: #2C4F82;
-  --t-d-icon-edit-bg: #422B13;
-  --t-d-icon-edit-fg: #FCD34D;
-  --t-d-icon-edit-border: #6E4920;
-  --t-d-icon-delete-bg: #D71920;
+  --t-d-icon-detail-bg: #0878b3;
+  --t-d-icon-detail-fg: #FFFFFF;
+  --t-d-icon-detail-border: #0878b3;
+  --t-d-icon-edit-bg: #007b61;
+  --t-d-icon-edit-fg: #FFFFFF;
+  --t-d-icon-edit-border: #007b61;
+  --t-d-icon-delete-bg: #cf2446;
   --t-d-icon-delete-fg: #FFFFFF;
-  --t-d-icon-delete-border: #D71920;
+  --t-d-icon-delete-border: #cf2446;
   --t-d-add-bg: #166534;
   --t-d-add-bg-hover: #15803D;
   --t-d-add-fg: #FFFFFF;
@@ -6669,6 +6678,21 @@ dialog.hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction){width:
   --pn-add-bg-hover: var(--t-l-add-bg-hover);
   --pn-add-fg: var(--t-l-add-fg);
   --pn-icon-sheen: linear-gradient(165deg, rgba(255, 255, 255, 0.12), transparent 46%, rgba(0, 0, 0, 0.10));
+
+  /* Shared control depth and interaction. */
+  --pn-card-depth: inset 0 1px 0 rgba(255,255,255,.24), inset 0 -1px 0 rgba(0,0,0,.16), 0 2px 4px rgba(4,10,14,.12), 0 7px 15px rgba(4,10,14,.21);
+  --pn-card-hover-depth: inset 0 1px 0 rgba(255,255,255,.30), 0 5px 9px rgba(4,10,14,.16), 0 10px 22px rgba(4,10,14,.26);
+  --pn-control-depth: inset 0 1px 0 rgba(255,255,255,.26), inset 0 -1px 0 rgba(0,0,0,.16), 0 2px 5px rgba(4,10,14,.18);
+  --pn-control-hover-depth: inset 0 1px 0 rgba(255,255,255,.34), 0 4px 9px rgba(4,10,14,.24);
+  --pn-control-press-depth: inset 0 2px 4px rgba(4,10,14,.22);
+  --pn-control-hover-lift: -1px;
+  --pn-control-press-shift: 1px;
+  --pn-control-motion: var(--dur-micro);
+  --pn-choice-border: color-mix(in srgb, var(--text-primary) 85%, var(--border-control));
+  --pn-choice-surface: var(--bg-surface);
+  --pn-choice-depth: var(--pn-control-depth);
+  --pn-modal-neutral-gradient:linear-gradient(110deg,var(--pn-tile-neutral-a),var(--pn-tile-neutral-b) 86%);
+  --pn-page-motion: var(--dur-short);
 
   /* Pavement Lane Chips */
   --pav-ac-bg: var(--t-l-pav-ac-bg);
@@ -7360,6 +7384,37 @@ body {
   white-space: nowrap;
   border: 0;
 }
+
+/* Shared table and status design tokens; theme-aware row surfaces, semantic status colors. */
+:root {
+ --pn-table-row-surface:var(--bg-surface);
+ --pn-table-row-stripe:color-mix(in srgb,var(--primary) 8%,var(--bg-surface));
+ --pn-status-badge-ink:#fff;
+ --pn-badge-success-a:var(--pn-tile-teal-a);--pn-badge-success-b:var(--pn-tile-teal-b);
+ --pn-badge-warning-a:var(--pn-tile-gold-a);--pn-badge-warning-b:var(--pn-tile-gold-b);
+ --pn-badge-danger-a:var(--pn-tile-rose-a);--pn-badge-danger-b:var(--pn-tile-rose-b);
+ --pn-badge-info-a:var(--pn-tile-blue-a);--pn-badge-info-b:var(--pn-tile-blue-b);
+ --pn-badge-neutral-a:var(--pn-tile-neutral-a);--pn-badge-neutral-b:var(--pn-tile-neutral-b);
+ --pn-badge-delivery-a:var(--pn-tile-violet-a);--pn-badge-delivery-b:var(--pn-tile-violet-b);
+ --pn-badge-expense-a:var(--pn-tile-copper-a);--pn-badge-expense-b:var(--pn-tile-copper-b);
+}
+
+:root {--pn-icon-detail-gradient:linear-gradient(110deg,color-mix(in srgb,var(--pn-tile-blue-a) 33%,var(--pn-tile-blue-b)) 0%,var(--pn-tile-blue-b) 100%);--pn-icon-edit-gradient:linear-gradient(110deg,color-mix(in srgb,var(--pn-tile-teal-a) 15%,var(--pn-tile-teal-b)) 0%,var(--pn-tile-teal-b) 100%);--pn-icon-delete-gradient:linear-gradient(110deg,color-mix(in srgb,var(--pn-tile-rose-a) 35%,var(--pn-tile-rose-b)) 0%,var(--pn-tile-rose-b) 100%);}
+
+/* Shared vivid palette for metric cards, actions and status badges. */
+:root {
+ --pn-tile-ink: #f7fbff;
+ --pn-tile-muted: #e1ebf6;
+ --pn-tile-blue-a: #20b4ff; --pn-tile-blue-b: #1b3fb7;
+ --pn-tile-teal-a: #1adf9c; --pn-tile-teal-b: #00675b;
+ --pn-tile-gold-a: #ffb638; --pn-tile-gold-b: #933b0a;
+ --pn-tile-violet-a: #bd74ff; --pn-tile-violet-b: #5424a3;
+ --pn-tile-rose-a: #ff648e; --pn-tile-rose-b: #9c234b;
+ --pn-tile-slate-a: #39bdf6; --pn-tile-slate-b: #1d4f92;
+ --pn-tile-copper-a: #925f3b; --pn-tile-copper-b: #52311f;
+}
+
+:root {--pn-tile-neutral-a:#7c8da3;--pn-tile-neutral-b:#394557;--pn-id-contract-a:var(--pn-tile-neutral-a);--pn-id-contract-b:var(--pn-tile-neutral-b);--pn-id-work-a:var(--pn-tile-neutral-a);--pn-id-work-b:var(--pn-tile-neutral-b);--pn-identity-ink:var(--pn-tile-ink);}
 /* PLANNET DOH — Shared Component & Shell Styles (tokens sourced from src/theme-tokens.css) */
 /* Official print outputs (.main-report, .p301-accessible, .report-preview, .p301-paper) stay completely unaffected. */
 
@@ -8836,25 +8891,8 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
   align-items: center !important;
   justify-content: flex-start !important;
   gap: var(--space-3) !important;
-  padding: 0 0 var(--space-3) !important;
- }
- html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets {
-  display: inline-flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: var(--space-2) !important;
-  min-height: 36px !important;
-  height: auto !important;
-  width: auto !important;
-  padding: var(--space-2) var(--space-4) !important;
-  border-radius: var(--radius-sm) !important;
-  font-size: var(--text-sm) !important;
-  margin: 0 !important;
- }
- html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets strong {
-  font-size: var(--text-md) !important;
-  line-height: 1.2 !important;
-  color: var(--primary) !important;
+  padding: var(--space-3) !important;
+  margin-bottom: var(--space-3);
  }
  html body.highways-shell #app.highways-ui .p301-table-tools .advanced-filter-menu { margin-left: auto; }
  html body.highways-shell .save-status-bar {
@@ -8960,7 +8998,7 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
  }
  html body.highways-shell #modal table tbody tr { background: transparent !important; }
  html body.highways-shell #modal table tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--bg-elevated) 38%, transparent) !important;
+  background: var(--pn-table-row-stripe) !important;
  }
  html body.highways-shell #modal table tbody :is(tr.source-group, tr.source-group th, th) {
   background: color-mix(in srgb, var(--bg-elevated) 65%, var(--bg-surface)) !important;
@@ -8990,7 +9028,7 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
  /* Frozen body cells must paint the row surface above horizontally scrolled cells. */
  @media (min-width: 641px) {
   html body.highways-shell #app.highways-ui .table-scroll > table:is([data-table-owner="weekly"], [data-table-owner="registry"]) > tbody > tr:nth-child(even) {
-   --pn-pin-row-fill: color-mix(in srgb, var(--bg-surface) 92%, var(--bg-elevated));
+   --pn-pin-row-fill: var(--pn-table-row-stripe);
   }
   html body.highways-shell #app.highways-ui .table-scroll > table:is([data-table-owner="weekly"], [data-table-owner="registry"]) > tbody > tr:hover {
    --pn-pin-row-fill: color-mix(in srgb, var(--bg-surface) 72%, var(--bg-elevated));
@@ -9446,7 +9484,6 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
  }
 
  /* Asset History Straight-Line Highway Engineering Diagrams (ah-*) */
- #app.highways-ui .ah-filter-card { padding: var(--space-4) !important; margin-bottom: var(--space-4); }
  #app.highways-ui .ah-filters-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -10512,8 +10549,7 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
    background: var(--bg-elevated);
   }
   #app.highways-ui .table-foot .btn,
-  #app.highways-ui .chips .chip,
-  html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets { min-height: 44px !important; }
+  #app.highways-ui .chips .chip { min-height: 44px !important; }
   header#executiveHeader.executive-header {
    margin: var(--space-3) var(--space-3) 0;
    padding: var(--space-4) var(--space-12) var(--space-4) var(--space-4);
@@ -11017,16 +11053,19 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  --pn-icon-action-border: var(--pn-icon-map-border);
 }
 [data-pn-icon-action="detail"] {
+ --pn-icon-sheen:var(--pn-icon-detail-gradient);
  --pn-icon-action-bg: var(--pn-icon-detail-bg);
  --pn-icon-action-fg: var(--pn-icon-detail-fg);
  --pn-icon-action-border: var(--pn-icon-detail-border);
 }
 :is([data-pn-icon-action="edit"], [data-pn-icon-action="date"]) {
+ --pn-icon-sheen:var(--pn-icon-edit-gradient);
  --pn-icon-action-bg: var(--pn-icon-edit-bg);
  --pn-icon-action-fg: var(--pn-icon-edit-fg);
  --pn-icon-action-border: var(--pn-icon-edit-border);
 }
 [data-pn-icon-action="delete"] {
+ --pn-icon-sheen:var(--pn-icon-delete-gradient);
  --pn-icon-action-bg: var(--pn-icon-delete-bg);
  --pn-icon-action-fg: var(--pn-icon-delete-fg);
  --pn-icon-action-border: var(--pn-icon-delete-border);
@@ -11085,6 +11124,14 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th { width: 19% !important; }
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th:nth-child(3) { width: 34% !important; }
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th:nth-child(4) { width: 9% !important; }
+#app.highways-ui [data-table-owner="highways-pavement"] .hw-pav-area-mobile { display: none; }
+@media (min-width: 641px) {
+ #app.highways-ui [data-table-owner="highways-pavement"]:not(.is-highway-managing, [data-pn-width-locked]) th[data-pn-sort-column="routeSection"] { width: 20% !important; }
+ #app.highways-ui [data-table-owner="highways-pavement"]:not(.is-highway-managing, [data-pn-width-locked]) th[data-pn-sort-column="kmStartM"] { width: 23% !important; }
+ #app.highways-ui [data-table-owner="highways-pavement"]:not(.is-highway-managing, [data-pn-width-locked]) th[data-pn-sort-column="laneTotal"] { width: 15% !important; }
+ #app.highways-ui [data-table-owner="highways-pavement"]:not(.is-highway-managing, [data-pn-width-locked]) th[data-pn-sort-column="laneSurfaces"] { width: 24% !important; }
+ #app.highways-ui [data-table-owner="highways-pavement"]:not(.is-highway-managing, [data-pn-width-locked]) th[data-pn-sort-column="area"] { width: 18% !important; }
+}
 #app.highways-ui .hw-pav-lanes {
  display: flex;
  flex-wrap: wrap;
@@ -11192,6 +11239,15 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 }
 @media (max-width: 640px), (pointer: coarse) {
  #app.highways-ui [data-pavement-table] .hw-pav-actions > .btn:not(.pn-icon-action) { min-height: 44px; min-width: 44px; }
+}
+
+@media (max-width: 640px) {
+ #app.highways-ui [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-total { grid-row: 3; padding-bottom: 0; }
+ #app.highways-ui [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-total::before { content: "ผิวทาง / ช่อง"; }
+ #app.highways-ui [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-surface { grid-row: 4; border-top: 0; padding-top: 0; }
+ #app.highways-ui [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-surface::before { content: ""; }
+ #app.highways-ui [data-table-owner="highways-pavement"] .hw-pav-area-desktop { display: none; }
+ #app.highways-ui [data-table-owner="highways-pavement"] .hw-pav-area-mobile { display: inline; }
 }
 
 /* Keep the weekly data and stage filters intact; streamline desktop presentation only. */
@@ -11581,7 +11637,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   --pn-dock-active: var(--hero-accent);
   --pn-dock-ink: var(--text-sidebar);
   isolation: isolate;
-  inset-inline: 12px 64px !important;
+  inset-inline: 12px 12px !important;
   bottom: calc(var(--space-2) + env(safe-area-inset-bottom)) !important;
   gap: 0 !important;
   padding: var(--space-3xs) var(--space-1) !important;
@@ -11642,7 +11698,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 }
 @media screen and (max-width: 360px) {
  html body.highways-shell nav#mobile-bottom-nav.mobile-dock {
-  inset-inline: var(--space-2) 62px !important;
+  inset-inline: var(--space-2) !important;
  }
 }
 
@@ -12052,7 +12108,7 @@ html body.highways-shell #mobile-dock-more:focus-visible {
   backdrop-filter: none;
   background: var(--bg-elevated);
  }
- #app.highways-ui .pn-contract-controls #dashboard-tools-panel label {
+ #app.highways-ui .pn-contract-controls #dashboard-tools-panel label.field {
   display: grid;
   gap: var(--space-1);
   grid-template-rows: minmax(1.3em, auto) auto;
@@ -12061,7 +12117,7 @@ html body.highways-shell #mobile-dock-more:focus-visible {
   line-height: 1.3;
   color: var(--text-secondary);
  }
- #app.highways-ui .pn-contract-controls #dashboard-tools-panel select {
+ #app.highways-ui .pn-contract-controls #dashboard-tools-panel :is(select,input[type=date]) {
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -12082,7 +12138,7 @@ html body.highways-shell #mobile-dock-more:focus-visible {
  }
  #app.highways-ui .pn-contract-controls .pn-review-filter-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 144px));
+  grid-template-columns: max-content;
   gap: var(--pn-control-gap);
   justify-content: end;
   align-items: stretch;
@@ -12180,18 +12236,20 @@ html body.highways-shell #mobile-dock-more:focus-visible {
 
 /* Shared data choice; listbox stays in the dialog's top layer without moving form rows. */
 .pn-smart-choice { min-inline-size:0; align-self:start; align-content:start; gap:6px; }
+.pn-smart-choice > label { display:block; flex:0 0 auto; min-block-size:0; margin:0; padding:0; }
+.pn-smart-choice-popup[hidden] {display:none!important;}
 .pn-smart-choice label { line-height:1.35; }
-.pn-smart-choice-trigger { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; min-inline-size:0; padding:8px 12px; font:inherit; text-align:start; border:1px solid var(--border); background:var(--bg-elevated); color:var(--text-primary); border-radius:var(--radius-sm,8px); cursor:pointer; }
+.pn-smart-choice-trigger { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; min-inline-size:0; padding:8px 12px; font:inherit; text-align:start; border:1px solid var(--pn-choice-border); background:var(--pn-choice-surface); color:var(--text-primary); border-radius:var(--radius-sm,8px); cursor:pointer; box-shadow:var(--pn-choice-depth); }
 .pn-smart-choice-trigger span:first-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .pn-smart-choice-trigger:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
-.pn-smart-choice-input { position:relative; min-inline-size:0; flex:none; padding:6px; }
-.pn-smart-choice-input input, :is(#modal,#app) .pn-smart-choice-input input[type=search] { box-sizing:border-box; width:100%; min-inline-size:0; padding-inline:36px 44px; }
-.pn-smart-choice-search-icon { position:absolute; inset-inline-start:17px; top:50%; transform:translateY(-50%); display:flex; pointer-events:none; color:var(--text-secondary); }
+.pn-smart-choice-input { position:relative; min-inline-size:0; flex:none; padding:6px; display:grid; grid-template-columns:36px minmax(0,1fr) 44px; align-items:center; }
+.pn-smart-choice-input input, :is(#modal,#app) .pn-smart-choice-popup .pn-smart-choice-input > input[type=search] { grid-column:1/-1; grid-row:1; box-sizing:border-box; width:100%; min-inline-size:0; padding-inline:36px 44px !important; }
+.pn-smart-choice-search-icon { position:relative; grid-column:1; grid-row:1; justify-self:center; z-index:1; display:flex; pointer-events:none; color:var(--text-secondary); }
 .pn-smart-choice-input input::placeholder { text-overflow:ellipsis; }
 .pn-smart-choice-input input::-webkit-search-cancel-button { display:none; }
-.pn-smart-choice-input button { position:absolute; inset:6px 6px 6px auto; inline-size:44px; display:grid; place-items:center; border:0; background:transparent; color:var(--text-secondary); font:inherit; cursor:pointer; }
+.pn-smart-choice-input button { position:relative; grid-column:3; grid-row:1; align-self:stretch; inline-size:44px; z-index:1; display:grid; place-items:center; border:0; background:transparent; color:var(--text-secondary); font:inherit; cursor:pointer; }
 .pn-smart-choice-input button:disabled { opacity:.45; cursor:default; }
-.pn-smart-choice-popup { position:fixed; z-index:110; inset:auto; margin:0; padding:0; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; background:var(--bg-elevated); color:var(--text-primary); border:1px solid var(--border); border-radius:var(--radius-md,8px); box-shadow:var(--shadow-md); }
+.pn-smart-choice-popup { position:fixed; z-index:110; inset:auto; margin:0; padding:0; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; background:var(--bg-elevated); color:var(--text-primary); border:1px solid var(--pn-choice-border); border-radius:var(--radius-md,8px); box-shadow:var(--shadow-md); }
 .pn-smart-choice-popup [role=listbox] { position:relative; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .pn-smart-choice-popup [role=option] { display:flex; align-items:center; min-block-size:44px; padding:6px 12px; overflow-wrap:anywhere; cursor:pointer; }
 .pn-smart-choice-popup [role=option]:is(:hover,[data-active],[aria-selected=true]) { background:var(--bg-muted,var(--bg-elevated)); outline:1px solid var(--primary); outline-offset:-2px; }
@@ -12207,12 +12265,38 @@ html body.highways-shell #mobile-dock-more:focus-visible {
 .pn-smart-choice-sheet-selection:not(:empty) { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--text-secondary); font-size:var(--text-xs); }
 .pn-smart-choice-sheet-head button { min-inline-size:44px; block-size:44px; border:0; background:transparent; color:var(--text-primary); font:inherit; }
 .pn-smart-choice-popup[data-sheet] .pn-smart-choice-input { padding-inline:16px; }
-.pn-smart-choice-popup[data-sheet] .pn-smart-choice-search-icon { inset-inline-start:27px; }
-.pn-smart-choice-popup[data-sheet] .pn-smart-choice-input button { inset-inline-end:16px; }
 .pn-smart-choice-popup[data-sheet] .pn-smart-choice-input input, :is(#modal,#app) .pn-smart-choice-popup[data-sheet] .pn-smart-choice-input input[type=search] { font-size:max(16px,1em); }
 .pn-smart-choice-popup[data-sheet] [role=listbox] { flex:1; }
 .pn-smart-choice-popup[data-sheet] [role=option] { justify-content:space-between; gap:12px; padding-inline:16px; }
 .pn-smart-choice-popup[data-sheet] [role=option][aria-selected=true]::after { content:"✓" / ""; flex:none; color:var(--primary); font-weight:700; }
+
+/* All mounted choice labels and triggers form a compact, independently sized module. */
+html body.highways-shell :is(#app,#modal,#executiveHeader) .pn-smart-choice:not([hidden]) > label {display:block!important;flex:0 0 auto!important;min-block-size:0;line-height:1.35;grid-template-rows:none;}
+html body.highways-shell :is(#app,#modal,#executiveHeader) .pn-smart-choice-trigger {border-color:var(--pn-choice-border)!important;background:var(--pn-choice-surface)!important;box-shadow:var(--pn-choice-depth)!important;}
+html body.highways-shell :is(#app,#modal,#executiveHeader) .pn-smart-choice-trigger:not(:disabled):is(:hover,[aria-expanded=true]) {border-color:var(--focus-ring)!important;}
+html body.highways-shell :is(#app,#modal,#executiveHeader) .pn-smart-choice-trigger:disabled {opacity:.6;cursor:not-allowed;}
+@keyframes pn-choice-reveal {from {opacity:0;} to {opacity:1;}}
+@media (prefers-reduced-motion:no-preference) {
+ html:not([data-ui-motion="off"]) .pn-smart-choice-popup:not([hidden]) {animation:pn-choice-reveal var(--dur-micro) var(--ease-out);}
+ html:not([data-ui-motion="off"]) .pn-smart-choice-trigger:not(:disabled) {transition:translate var(--pn-control-motion) var(--ease-out);}
+ html:not([data-ui-motion="off"]) .pn-smart-choice-trigger:not(:disabled):active {translate:0 var(--pn-control-press-shift);}
+}
+@media (forced-colors:active) {
+ html body.highways-shell :is(#app,#modal,#executiveHeader) .pn-smart-choice-trigger {border-color:ButtonText!important;box-shadow:none!important;}
+}
+
+label[data-smart-text-source][hidden] {display:none!important;}
+.pn-smart-text-choice {width:100%;max-width:100%;min-width:0;}
+.pn-smart-text-choice > .pn-smart-choice-trigger {width:100%;min-width:0;}
+.pn-smart-text-choice > [data-registry-add-master]:not([hidden]) {align-self:flex-start;}
+.pn-person-editor .pn-person-wide,.pn-master-wide {grid-column:1/-1;}
+
+.pn-child-field-group {grid-column:1/-1;margin:var(--space-2) 0 0;padding-block-end:var(--space-1);border-bottom:1px solid var(--border);color:var(--text-primary);font-size:var(--text-sm);font-weight:700;}
+.pn-span-editor [data-contract-section-waiting]:not([hidden]) {grid-column:1/-1;}
+.pn-span-editor [data-contract-section-derived] {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+.pn-span-editor .pn-person-wide {grid-column:1/-1;}
+
+#modal #catalog-form .pn-person-wide{grid-column:1/-1;}
 /* Records and weekly action polish; existing data ownership remains in operations. */
 html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-action svg { display: none; }
 html body.highways-shell #modal .pn-weekly-detail-actions .pn-dialog-main-actions {
@@ -12653,6 +12737,15 @@ input[data-pn-calendar-anchor] { display: none !important; }
  background-color: var(--pn-icon-delete-bg) !important;
  border-color: var(--pn-icon-delete-border) !important;
 }
+
+/* P.3-01 uses the shared long-form navigation and grouped cards. */
+#modal #p301-form > .form-section-rail {margin-block-end:var(--space-3);}
+#modal #p301-form .form-section-card {margin-block-end:var(--space-3);padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);}
+#modal #p301-form .form-section-head {margin-block-end:var(--space-3);}
+#modal #p301-form .form-section-head h3 {margin:0;}
+#modal .pn-grouped-dossier .record-section {box-shadow:var(--pn-control-depth);}
+
+#modal #p301-form .pn-smart-choice-trigger {scroll-margin-block-start:80px;}
 /* Shared dashboard and weekly status presentation. No report/print surface is targeted. */
 #app.highways-ui :is(.pn-overview-stage, .weekly-bento-card) { --pn-stage-tone: var(--primary); }
 #app.highways-ui :is(.pn-stage-ongoing, .card-ongoing) { --pn-stage-tone: var(--pn-status-running); }
@@ -12984,7 +13077,6 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] #weekly-table-sc
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records :is(.sub:has(> .pn-weekly-person-prefix), .mobile-cell-value:has(> [data-name-kind="supervisor"])) {
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
   gap: 0 var(--space-1);
   min-inline-size: 0;
   color: var(--text-secondary);
@@ -13001,9 +13093,9 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] #weekly-table-sc
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .weekly-name-line .name {
   color: var(--text-primary);
-  font-weight: 700;
+  font-weight: 500;
  }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .record-card-identity .contract-link {
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .record-card-identity .contract-link:not(.pn-identity-badge) {
   color: var(--text-primary) !important;
   font-weight: 700;
   padding: var(--space-3xs) var(--space-2);
@@ -13169,6 +13261,11 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   color: var(--text-primary);
   overflow-wrap: anywhere;
  }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-title {
+  font-size: 1rem !important;
+  font-weight: 500;
+ }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-person { flex-basis: 100%; }
  #app.highways-ui .pn-archived-people {
   display: flex;
   flex-wrap: wrap;
@@ -13231,20 +13328,38 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
  }
- #app.highways-ui[data-screen="weekly"] .pn-archived-metric:not(:last-child) dd {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-input, var(--bg-surface));
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
  }
- #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card] {
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dt { align-self: end; }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd { padding: 0; }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd:has(> [data-quick-card]) { position: relative; }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd:has(> [data-quick-card])::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: 0;
   box-sizing: border-box;
-  inline-size: 100%;
-  min-inline-size: 0;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
+  inline-size: min(5rem, 100%);
+  block-size: 32px;
+  border: 1px solid var(--border-control, var(--border));
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card] {
+  box-sizing: border-box;
+  inline-size: min(5rem, 100%);
+  min-inline-size: min(44px, 100%);
+  min-block-size: 44px;
+  padding: 0 var(--space-2);
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
   color: var(--text-primary);
   font: inherit;
+  text-align: center !important;
  }
  #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card]:focus-visible { outline: 2px solid var(--primary); }
  #app.highways-ui .pn-asset-preview-cards .pn-archived-status {
@@ -13368,11 +13483,11 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   grid-column: 1 / -1;
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .sub:has(> [data-name-kind="contractor"]) {
-  grid-column: 1;
+  grid-column: 1 / -1;
   margin-block-start: 0;
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records td:has([data-name-kind="supervisor"]) {
-  grid-column: 2;
+  grid-column: 1 / -1;
   padding-block: 0 !important;
  }
  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records [data-name-kind="contractor"],
@@ -13391,7 +13506,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  gap: var(--space-1) var(--space-2);
  max-inline-size: 100%;
 }
-:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-contract-expired {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-contract-expired:not(.pn-status-badge) {
  display: inline-flex !important;
  align-items: center;
  margin: 0;
@@ -13402,7 +13517,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
 }
 
 /* Open weekly reports: lifecycle badge and date action use semantic theme tokens on all sizes. */
-:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle:not(.pn-status-badge) {
  --pn-lifecycle-ink: var(--status-warning-fg);
  --pn-lifecycle-bg: var(--status-warning-bg);
  display: inline-flex;
@@ -13424,6 +13539,19 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
 :is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle-paid {
  --pn-lifecycle-ink: var(--status-success-fg);
  --pn-lifecycle-bg: var(--status-success-bg);
+}
+/* Apply each visible lifecycle status to its mobile record surface too. */
+@media (max-width: 640px) {
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(
+  :is(.pn-weekly-contract-expired, .pn-weekly-lifecycle)
+ ):not(.selected, :has([data-row-selector]:checked)) {
+  background: color-mix(in srgb, var(--weekly-record-fill) 88%, var(--bg-surface)) !important;
+ }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-ongoing) { --weekly-record-fill: var(--status-warning-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-deliver) { --weekly-record-fill: var(--status-delivery-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-pay) { --weekly-record-fill: var(--status-info-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-paid) { --weekly-record-fill: var(--status-success-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-contract-expired) { --weekly-record-fill: var(--status-danger-bg); }
 }
 /* Paid-carry verification is separate from manual confirmation and the lifecycle badge. */
 [data-paid-carry-row][hidden],
@@ -13624,10 +13752,6 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] > .operational-d
   grid-column: 1 / -1;
   grid-row: 2;
   margin: 0 !important;
- }
- html body.highways-shell #app.highways-ui .pn-filter-asset > .p301-stat {
-  grid-column: 1 / -1;
-  justify-self: end;
  }
  html body.highways-shell #app.highways-ui .pn-filter-host > [data-pn-fold-panel],
  html body.highways-shell #app.highways-ui .pn-filter-host > :is(.hw-context-strip, .hint, .notice) {
@@ -13907,16 +14031,16 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   --pn-search-painted: 36px;
   --pn-search-pad: var(--space-1);
  }
- html body.highways-shell #app.highways-ui[data-screen="projects"] .pn-filter-host.pn-filter-shared {
+ html body.highways-shell #app.highways-ui:is([data-screen="projects"],[data-screen="p301"],[data-screen="assetHistory"],[data-screen="highways"],[data-screen="audit"],[data-screen="quality"],[data-screen="reports"]) .pn-filter-host.pn-filter-shared {
   --pn-search-painted: 36px;
   --pn-search-pad: var(--space-3xs);
  }
- html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="weekly"], [data-screen="projects"]) .pn-filter-host.pn-filter-shared {
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="weekly"], [data-screen="projects"], [data-screen="p301"], [data-screen="assetHistory"], [data-screen="highways"], [data-screen="audit"], [data-screen="quality"], [data-screen="reports"]) .pn-filter-host.pn-filter-shared {
   padding-block: var(--pn-search-pad) !important;
  }
 }
 @media screen and (pointer: fine) {
- html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="weekly"], [data-screen="projects"]) .pn-filter-host.pn-filter-shared > .search-field.pn-filter-search {
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="weekly"], [data-screen="projects"], [data-screen="p301"], [data-screen="assetHistory"], [data-screen="highways"], [data-screen="audit"], [data-screen="quality"], [data-screen="reports"]) .pn-filter-host.pn-filter-shared > .search-field.pn-filter-search {
   height: var(--pn-search-painted) !important;
   block-size: var(--pn-search-painted) !important;
   min-height: var(--pn-search-painted) !important;
@@ -14045,7 +14169,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
 
 /* Phone density: keep both search and filter hit targets intact. */
 @media screen and (max-width: 600px) and (pointer: coarse) {
- html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="projects"], [data-screen="reports"]) .pn-filter-host.pn-filter-host {
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="projects"], [data-screen="reports"], [data-screen="p301"], [data-screen="assetHistory"], [data-screen="highways"], [data-screen="audit"], [data-screen="quality"]) .pn-filter-host.pn-filter-host {
   --pn-search-pad: 0px;
   padding-block: 0 !important;
   border-block-width: 0 !important;
@@ -14095,6 +14219,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   border: 1px solid var(--pn-mobile-control-border);
   border-radius: inherit;
   background: var(--pn-mobile-control-fill);
+  box-shadow: var(--pn-control-depth);
  }
  html body.highways-shell #app.highways-ui :is(
    button.pn-archived-open, button.row-details-button:not(.pn-icon-action), button[data-row-details]:not(.pn-icon-action),
@@ -14392,6 +14517,44 @@ html body.highways-shell :is(#app.highways-ui, #modal) .selection-toolbar[data-s
   border-color: currentColor !important;
  }
 }
+
+
+/* Existing highway filters keep their controls, while the shared panel owns layout. */
+html body.highways-shell #app.highways-ui .pn-filter-shared #dashboard-tools-panel.pn-filter-road-panel > .hw-filter-actions {grid-column:1/-1;gap:var(--space-3)!important;}
+html body.highways-shell #app.highways-ui .pn-filter-shared #dashboard-tools-panel.pn-filter-road-panel > label.field {display:grid;gap:var(--space-1);min-width:0;}
+
+/* Shared clear is the only generic action; page-specific commands keep their own row. */
+html body.highways-shell #app.highways-ui .pn-contract-controls .pn-review-filter-actions {display:flex!important;justify-content:flex-end!important;grid-column:1/-1!important;}
+html body.highways-shell #app.highways-ui .pn-contract-controls #dashboard-clear {min-inline-size:0!important;white-space:nowrap;}
+html body.highways-shell #app.highways-ui .pn-contract-controls .pn-page-filter-actions:empty {display:none!important;}
+
+/* One visual owner for the app-wide search and filter disclosure. */
+@media screen {
+ html body.highways-shell #app.highways-ui .pn-filter-host > .search-field.pn-filter-search {
+  border:1px solid var(--pn-choice-border)!important;background:var(--pn-choice-surface)!important;box-shadow:var(--pn-choice-depth)!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host > .search-field.pn-filter-search:focus-within {
+  border-color:var(--focus-ring)!important;outline:1px solid var(--focus-ring);outline-offset:1px;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host > :is(#dashboard-tools-toggle,.pn-filter-icon),
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-asset .advanced-filter-menu > summary.pn-filter-icon {
+  border:1px solid var(--pn-choice-border)!important;background:var(--pn-choice-surface)!important;box-shadow:var(--pn-choice-depth)!important;
+  border-radius:var(--radius-md)!important;color:var(--primary);
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host > :is(#dashboard-tools-toggle,.pn-filter-icon)[aria-expanded="true"],
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-asset .advanced-filter-menu[open] > summary.pn-filter-icon {
+  border-color:var(--primary)!important;background:color-mix(in srgb,var(--primary) 13%,var(--pn-choice-surface))!important;
+ }
+}
+@media (prefers-reduced-motion:no-preference) {
+ html:not([data-ui-motion="off"]) body.highways-shell #app.highways-ui .pn-filter-host :is(#dashboard-tools-panel,[data-pn-fold-panel],.advanced-filter-panel):not([hidden]) {animation:pn-choice-reveal var(--dur-short) var(--ease-out);}
+}
+@media (forced-colors:active) {
+ html body.highways-shell #app.highways-ui .pn-filter-host > :is(.search-field.pn-filter-search,#dashboard-tools-toggle,.pn-filter-icon),
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-asset .advanced-filter-menu > summary.pn-filter-icon {border-color:ButtonText!important;box-shadow:none!important;}
+}
+
+html body.highways-shell #app.highways-ui[data-screen="catalog"] .pn-filter-host > .actions {grid-column:1/-1;justify-content:flex-end;flex-wrap:wrap;}
 /* Single runtime surface palette. Theme-system switches the six combinations on the root; no per-screen colors. */
 @media screen {
  :root[data-ui-effective-mode] {
@@ -14438,7 +14601,7 @@ html body.highways-shell :is(#app.highways-ui, #modal) .selection-toolbar[data-s
  :root[data-ui-effective-mode] #app.highways-ui .registry-panel-shell > .registry-panel {
   border: 0 !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
+  box-shadow: var(--pn-nested-table-depth, none) !important;
   background-color: transparent !important;
  }
  /* Inline SVG icons & table sort direction indicators */
@@ -14718,6 +14881,9 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-pa
 }
 #app .hw-table-management-toolbar > label { margin-inline-end: auto; }
 #app .hw-table-management-toolbar > [data-highway-table-manage] { flex: none; }
+#app .hw-table-management-toolbar:has(> .selection-toolbar.is-selecting) { flex-wrap: wrap; }
+#app .hw-table-management-toolbar > .selection-toolbar { min-width: 0; min-height: 0; }
+#app .hw-table-management-toolbar > .selection-toolbar.is-selecting { flex: 1 1 auto; max-width: 100%; }
 html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-table-owner][data-highway-management]:not(.is-highway-managing) > :is(thead, tbody) > tr > :is(th, td).management-column {
  display: none !important;
 }
@@ -14785,7 +14951,7 @@ html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-tab
 #app .hw-transfer-menu--anchored[open] { flex-basis: auto; z-index: var(--z-dropdown); }
 html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--anchored > .file-menu-items {
  position: absolute !important;
- inset: calc(100% + var(--space-2)) auto auto 0 !important;
+ inset: calc(100% + var(--space-2)) 0 auto auto !important;
  margin: 0;
  width: max-content !important;
  /* This panel is anchored to the trigger; its width is bounded by the viewport, not by the trigger. */
@@ -14984,6 +15150,8 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
 
 @media (min-width: 901px) and (hover: hover) and (pointer: fine) {
  #app [data-pn-column-menu] { display: block; flex: none; position: relative; }
+ #app [data-pn-column-menu] > summary { display: grid; place-items: center; list-style: none; }
+ #app [data-pn-column-menu] > summary::-webkit-details-marker { display: none; }
  #app [data-pn-column-menu] > [data-pn-column-reset] {
   position: absolute;
   z-index: var(--z-dropdown);
@@ -14991,7 +15159,7 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
   inset-inline-end: 0;
   white-space: nowrap;
  }
- #app table.operational-table th[data-pn-sort-column] { position: relative; padding-inline-end: 16px; }
+ #app table.operational-table th:is([data-pn-sort-column],[data-pn-width-column]) { position: relative; padding-inline-end: 16px; }
  #app table.operational-table [data-pn-column-resize] {
   display: block;
   position: absolute;
@@ -15007,11 +15175,18 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
  }
  #app table.operational-table[data-pn-width-locked] {
   table-layout: fixed;
-  width: calc(var(--pn-table-column-width) + var(--pn-action-column-width, 0px)) !important;
+  width: calc(var(--pn-table-column-width) + var(--pn-action-column-width, 0px) + var(--pn-selection-column-width, 0px)) !important;
   min-width: 0 !important;
  }
  #app table.operational-table[data-pn-width-locked].is-highway-managing { --pn-action-column-width: 126px; }
- #app table.operational-table[data-pn-width-locked] th[data-pn-sort-column] {
+ #app table[data-highway-selection-scope][data-pn-width-locked].selection-active { --pn-selection-column-width: 44px; }
+ #app.highways-ui table.operational-table[data-highway-selection-scope][data-pn-width-locked].selection-active > :is(thead,tbody) > tr > :is(th,td):first-child:has(> .row-select-target) {
+  box-sizing: border-box;
+  width: var(--pn-selection-column-width) !important;
+  min-width: var(--pn-selection-column-width) !important;
+  max-width: var(--pn-selection-column-width) !important;
+ }
+ #app table.operational-table[data-pn-width-locked] th:is([data-pn-sort-column],[data-pn-width-column]) {
   box-sizing: border-box;
   width: var(--pn-column-width) !important;
   min-width: var(--pn-column-width) !important;
@@ -15025,7 +15200,690 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
  }
  #app table.operational-table[data-pn-width-locked] td { overflow-wrap: anywhere; }
 }
-/* required styles */
+/* Dashboard-only presentation; keep metric values, palette and action hooks in their existing owners. */
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .v282-kpi-copy {
+ gap: var(--space-2);
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .kpi-label {
+ font-weight: 650;
+ line-height: 1.4;
+ min-height: 28px;
+ padding-inline: calc(var(--space-8) + var(--space-1)) 0;
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .v {
+ align-self: stretch;
+ font-variant-numeric: tabular-nums;
+ line-height: 1.15;
+ text-align: end;
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .dash-exec-icon {
+ border-radius: var(--radius-md);
+ inset: var(--space-3) auto auto var(--space-3);
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .premium-link {
+ align-self: flex-start;
+ border-top: 1px solid var(--border-subtle);
+ inline-size: 100%;
+ padding-block-start: var(--space-2);
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi:focus-visible {
+ outline: 2px solid var(--focus-ring);
+ outline-offset: 2px;
+}
+#app.highways-ui[data-screen="dashboard"] .pn-overview-panel .pn-overview-head {
+ padding-block-end: var(--space-3);
+ border-bottom: 1px solid var(--border-subtle);
+}
+#app.highways-ui[data-screen="dashboard"] .pn-overview-panel .pn-compare-value b {
+ font-variant-numeric: tabular-nums;
+}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-metrics > .dash-exec-kpi {
+ background: linear-gradient(145deg, color-mix(in srgb, var(--card-accent) 18%, var(--bg-surface)), var(--bg-surface) 76%) !important;
+}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-pair .pn-overview-panel {
+ --dashboard-chart-accent: var(--status-info-fg);
+ background: linear-gradient(150deg, color-mix(in srgb, var(--dashboard-chart-accent) 12%, var(--bg-surface)), var(--bg-surface) 64%) !important;
+}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-pair .pn-overview-comparison {
+ --dashboard-chart-accent: var(--status-success-fg);
+}
+
+/* Shared metric composition, deliberately limited to the six dashboard/registry summary owners. */
+html body.highways-shell #app.highways-ui :is(
+ .dash-executive-metrics > .dash-exec-kpi,
+ .weekly-bento-grid > .weekly-bento-card,
+ [data-reference-metrics="projects"] > .reference-metric,
+ [data-reference-metrics="p301"] > .reference-metric,
+ .budget-summary-grid > .budget-summary-card,
+ .ah-kpi-grid > .ah-kpi,
+ .hw-kpi-grid > .v282-kpi
+) {
+ --pn-metric-tone: var(--status-info-fg);
+ --pn-metric-mast: color-mix(in srgb, var(--pn-metric-tone) 32%, var(--bg-elevated));
+ --pn-metric-mid: color-mix(in srgb, var(--pn-metric-tone) 14%, var(--bg-surface));
+ background-image: linear-gradient(148deg, var(--pn-metric-mast) 0%, var(--pn-metric-mid) 42%, var(--bg-surface) 79%) !important;
+ border-radius: var(--radius-lg);
+ border-block-start: 3px solid color-mix(in srgb, var(--pn-metric-tone) 72%, var(--border)) !important;
+}
+html body.highways-shell #app.highways-ui :is(.dash-executive-metrics > .dash-exec-kpi) { --pn-metric-tone: var(--card-accent); }
+html body.highways-shell #app.highways-ui :is(.weekly-bento-grid > .card-ongoing,.weekly-bento-grid > .card-running,.blue.v282-kpi,.ah-kpi-stations) { --pn-metric-tone: var(--status-info-fg); }
+html body.highways-shell #app.highways-ui :is(.weekly-bento-grid > .card-paid,.green.v282-kpi,.ah-kpi-length) { --pn-metric-tone: var(--status-success-fg); }
+html body.highways-shell #app.highways-ui :is(.weekly-bento-grid > .card-pay,.weekly-bento-grid > .card-review,.amber.v282-kpi,.ah-kpi-equivalent) { --pn-metric-tone: var(--status-warning-fg); }
+html body.highways-shell #app.highways-ui :is(.weekly-bento-grid > .card-expired,.red.v282-kpi) { --pn-metric-tone: var(--status-danger-fg); }
+html body.highways-shell #app.highways-ui :is(.weekly-bento-grid > .card-deliver,.violet.v282-kpi,.ah-kpi-contracts) { --pn-metric-tone: var(--status-delivery-fg); }
+html body.highways-shell #app.highways-ui .budget-summary-grid > .budget-summary-card { --pn-metric-tone: var(--primary); }
+#app.highways-ui :is(.reference-metrics,.hw-kpi-grid,.ah-kpi-grid,.budget-summary-grid) .pn-metric-title {
+ display: grid;
+ grid-template-columns: auto minmax(0, 1fr);
+ align-items: center;
+ gap: var(--space-2);
+ min-inline-size: 0;
+ color: var(--text-primary);
+}
+#app.highways-ui :is(.reference-metrics,.hw-kpi-grid,.ah-kpi-grid,.budget-summary-grid) .pn-metric-glyph {
+ display: inline-grid;
+ place-items: center;
+ inline-size: 28px;
+ block-size: 28px;
+ border-radius: var(--radius-sm);
+ background: color-mix(in srgb, var(--pn-metric-tone) 20%, var(--bg-elevated));
+ color: var(--pn-metric-tone);
+}
+#app.highways-ui :is(.reference-metrics,.hw-kpi-grid,.ah-kpi-grid,.budget-summary-grid) .pn-metric-glyph > svg {
+ width: 16px !important;
+ height: 16px !important;
+}
+#app.highways-ui :is(.reference-metrics,.hw-kpi-grid,.ah-kpi-grid,.budget-summary-grid) .pn-metric-title > :last-child {
+ min-inline-size: 0;
+ text-align: end;
+ overflow-wrap: anywhere;
+}
+#app.highways-ui :is(.weekly-bento-grid,.reference-metrics,.hw-kpi-grid,.ah-kpi-grid,.budget-summary-grid)
+ :is(.bento-body,.v,.ah-kpi-val,.budget-summary-card > strong) {
+ font-variant-numeric: tabular-nums;
+}
+#app.highways-ui .weekly-bento-grid .bento-top { min-inline-size: 0; }
+#app.highways-ui .weekly-bento-grid .pn-week-status-icon {
+ border-radius: var(--radius-sm);
+ background: color-mix(in srgb, var(--pn-metric-tone) 17%, var(--bg-elevated));
+}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-pair .pn-overview-panel {
+ --dashboard-chart-accent: var(--status-info-fg);
+ background-image: linear-gradient(155deg, color-mix(in srgb, var(--dashboard-chart-accent) 27%, var(--bg-elevated)), var(--bg-surface) 62%) !important;
+ border-block-start: 3px solid color-mix(in srgb, var(--dashboard-chart-accent) 65%, var(--border)) !important;
+}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-pair .pn-overview-comparison { --dashboard-chart-accent: var(--status-success-fg); }
+
+#app.highways-ui .pn-metric-copy { display:flex; flex:1; flex-direction:column; min-inline-size:0; inline-size:100%; }
+#app.highways-ui .pn-metric-masthead { min-inline-size:0; padding-block-end:var(--space-2); }
+#app.highways-ui .pn-metric-body { min-inline-size:0; display:grid; gap:var(--space-1); }
+#app.highways-ui .pn-metric-actions { margin-block-start:auto; }
+#app.highways-ui .pn-metric-actions .premium-link { display:flex; }
+#app.highways-ui :is(.budget-summary-card,.reference-metric,.hw-kpi-grid > .v282-kpi,.ah-kpi) .pn-metric-body {
+ border-block-start:1px solid color-mix(in srgb, var(--pn-metric-tone) 25%, var(--border));
+ padding-block-start:var(--space-2);
+ text-align:end;
+}
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .pn-metric-body .dash-exec-track { margin-block-start:var(--space-1); }
+
+/* Preserve the Weekly progress/count row after inserting the shared metric slots. */
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card :is(.bento-top,.bento-body,.bento-foot) {
+ min-inline-size:0;
+ inline-size:100%;
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .bento-top {
+ display:flex !important;
+ justify-content:flex-start !important;
+ align-items:center;
+ gap:var(--space-1);
+}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .bento-body {
+ display:flex !important;
+ flex-wrap:nowrap;
+ justify-content:space-between;
+ align-items:center;
+ gap:var(--space-1);
+}
+#app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-masthead {padding-block-end:var(--space-1);}
+
+/* Definitive metric tile design: crisp saturated semantic surfaces, no legacy accent rails. */
+
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].pn-metric-card {
+ --pn-tile-a: var(--pn-tile-blue-a); --pn-tile-b: var(--pn-tile-blue-b);
+ display:flex !important; flex-direction:column; align-items:stretch !important;
+ position:relative; isolation:isolate; text-align:right !important;
+ min-inline-size:0; min-block-size:138px; inline-size:100%;
+ padding:14px 16px 15px !important;
+ border:0 !important; border-radius:18px !important;
+ background:linear-gradient(110deg,var(--pn-tile-a) 0%,color-mix(in srgb,var(--pn-tile-a) 30%,var(--pn-tile-b)) 43%,var(--pn-tile-b) 83%) !important;
+ box-shadow:var(--pn-card-depth)!important;
+ color:var(--pn-tile-ink) !important; overflow:hidden;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card]:is(.green,.k3,.card-paid,.ah-kpi-length) { --pn-tile-a:var(--pn-tile-teal-a);--pn-tile-b:var(--pn-tile-teal-b); }
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card]:is(.amber,.k2,.card-pay,.ah-kpi-equivalent) { --pn-tile-a:var(--pn-tile-gold-a);--pn-tile-b:var(--pn-tile-gold-b); }
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card]:is(.violet,.card-deliver,.ah-kpi-contracts) { --pn-tile-a:var(--pn-tile-violet-a);--pn-tile-b:var(--pn-tile-violet-b); }
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card]:is(.red,.k4,.card-expired) { --pn-tile-a:var(--pn-tile-rose-a);--pn-tile-b:var(--pn-tile-rose-b); }
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card]:is(.budget-summary-card,.card-all) { --pn-tile-a:var(--pn-tile-slate-a);--pn-tile-b:var(--pn-tile-slate-b); }
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] > .v282-top-accent { display:none !important; }
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-copy {
+ display:grid !important; grid-template-rows:auto 1fr auto; gap:9px !important; inline-size:100%; min-inline-size:0; margin:0 !important; padding:0 !important;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-masthead {
+ display:grid !important;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center;
+ padding:0 !important; margin:0 !important; min-height:34px;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-emblem {
+ display:grid !important; place-items:center; inline-size:34px !important;block-size:34px !important;
+ border:1px solid rgb(255 255 255 / .25); border-radius:10px !important;
+ background:rgb(8 25 51 / .40) !important; color:white !important;
+ position:static !important; inset:auto !important; margin:0 !important;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-emblem svg {width:20px !important;height:20px !important;display:block;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] :is(.pn-metric-caption,.pn-metric-title,.bento-top) {
+ display:block !important;text-align:right !important; min-inline-size:0; inline-size:100%; margin:0 !important; padding:0 !important;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] :is(.kpi-label,.bento-title,.ah-kpi-label,.budget-card-label) {
+ color:var(--pn-tile-ink) !important; font-size:clamp(12px,1vw,13px) !important;font-weight:600 !important;
+ line-height:1.35 !important; min-height:0 !important; margin:0 !important;padding:0 !important;
+ display:block !important;text-align:right !important; overflow-wrap:anywhere;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-body {
+ display:grid !important; grid-template-columns:minmax(0,1fr); gap:5px !important; align-content:start;
+ text-align:right !important; padding:0 !important; border:0 !important; min-inline-size:0;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] :is(.v,.v b,.ah-kpi-val,.bento-number,.pn-metric-body > strong) {
+ color:var(--pn-tile-ink) !important; text-align:right !important; font-variant-numeric:tabular-nums;
+ font-size:clamp(22px,2.05vw,32px) !important;font-weight:730 !important;line-height:1.14 !important; letter-spacing:-.025em;
+ margin:0 !important;padding:0 !important; min-width:0; max-width:100%; overflow-wrap:anywhere;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] :is(.s,.sub,.ah-kpi-sub,.ah-meta-item,.bento-subtext,.v small,.ah-kpi-val small,.pn-metric-body > strong small) {
+ color:var(--pn-tile-muted) !important; font-size:12px !important; line-height:1.38 !important; text-align:right !important;
+ margin:0 !important; font-weight:450 !important;overflow-wrap:anywhere;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-actions {
+ margin:0 !important; padding:0 !important; text-align:right; border:none;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .premium-link {
+ display:flex !important; justify-content:flex-end !important; align-items:center; color:var(--pn-tile-ink) !important;
+ text-align:right !important; border-top:1px solid rgb(255 255 255 / .23) !important; padding-top:7px !important;
+ font-size:12px !important; margin:0 !important; gap:5px;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] :is(.dash-exec-track,.v282-progress-track,.pn-week-bar) {
+ inline-size:100% !important; background:rgb(255 255 255 / .21) !important; border:0 !important;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] :is(.dash-exec-track > i,.v283-progress,.pn-week-bar-fill) {background:rgb(255 255 255 / .86) !important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .bento-body {
+ display:flex !important;flex-direction:column-reverse !important;align-items:stretch !important;gap:6px !important;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .bento-number {display:block;width:100%;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-week-bar {height:19px !important;min-width:0!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-week-bar-number {color:var(--pn-tile-ink) !important; text-shadow:0 1px 2px #102435; font-weight:700;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-week-bar-fill {background:rgb(10 24 48 / .45)!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].has-ring .pn-metric-copy {padding-inline-start:0 !important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .v282-ring {position:static !important; align-self:flex-end; inline-size:44px !important; block-size:44px !important; order:2;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .v282-ring :is(circle,text) {stroke:var(--pn-tile-ink)!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .v282-ring text {fill:var(--pn-tile-ink)!important;stroke:none!important;}
+html body.highways-shell #app.highways-ui[data-screen] button[data-pn-metric-card]:is([aria-pressed=true],.selected,.active) {outline:2px solid var(--focus-ring) !important;outline-offset:2px;}
+html body.highways-shell #app.highways-ui[data-screen] button[data-pn-metric-card]:focus-visible {outline:3px solid var(--focus-ring) !important;outline-offset:2px;}
+@media(max-width:640px) {
+ html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].pn-metric-card {padding:11px !important;min-block-size:116px;border-radius:14px !important;}
+ html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-masthead {grid-template-columns:28px minmax(0,1fr);gap:5px;min-height:28px;}
+ html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-emblem {width:28px !important;height:28px !important;border-radius:8px !important;}
+ html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-emblem svg {width:18px !important;height:18px !important;}
+}
+
+/* The data column is always right aligned. Progress visuals keep independent full width. */
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .bento-top {justify-content:flex-end !important;text-align:right !important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .bento-title {margin-inline-start:auto!important;text-align:right!important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-week-bar-fill {background:rgb(10 24 48 / .53) !important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-week-bar-number {color:white!important;text-shadow:0 1px 3px #102435; background:rgb(8 25 51 / .54)!important;border-radius:5px;padding-inline:5px;}
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-kpi.pn-metric-card .ah-meta-list {justify-content:flex-end !important;text-align:right!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi.pn-metric-card .spark {inline-size:100%!important;justify-self:stretch;}
+
+/* Value-first bento layout: a shared hero reading + an independently styled context strip. */
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-copy {
+ display:flex!important;flex-direction:column;gap:10px!important;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-masthead {
+ display:grid!important;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:10px;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-reading {display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;text-align:right;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-value {display:block;min-width:0;width:100%;text-align:right;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-caption {width:100%;text-align:right!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-body {
+ display:flex!important;flex-direction:column;gap:7px!important;align-items:stretch!important;margin-top:auto!important;text-align:right!important;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-body:empty {display:none!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-context {
+ display:flex;flex-direction:column;align-items:flex-end;text-align:right!important;min-width:0;
+ padding:7px 9px;border-radius:9px;background:rgb(7 22 42 / .23);
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-context :is(.sub,.s,.ah-kpi-sub,.bento-foot) {width:100%;text-align:right!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-context .ah-meta-list {display:flex!important;justify-content:flex-end!important;flex-wrap:wrap;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-visual {width:100%;min-width:0;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-value :is(.v,.v b,.ah-kpi-val,.bento-number,strong) {text-align:right!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-masthead .pn-metric-caption .bento-top {justify-content:flex-end!important;text-align:right!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].has-ring .pn-metric-copy {padding:0!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-body:has(>.v282-ring) {
+ display:grid!important;grid-template-columns:44px minmax(0,1fr);align-items:center!important;
+}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-body>.v282-ring {grid-column:1;grid-row:1 / span 2;order:0;align-self:center!important;margin:0!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-body:has(>.v282-ring) > :is(.pn-metric-context,.pn-metric-visual) {grid-column:2;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-metric-card .premium-link {border:none!important;padding-top:0!important;}
+@media(min-width:1100px) {
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-grid {display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:12px!important;}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card {min-block-size:124px;}
+}
+@media(max-width:640px) {
+ html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-masthead {grid-template-columns:28px minmax(0,1fr);gap:5px;}
+ html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-context {padding:5px 6px;}
+}
+
+/* Full-width title rail: the emblem can never steal title width. */
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-masthead {display:grid!important;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto;gap:3px 8px;align-items:center;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-reading {display:contents!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-emblem {grid-area:1/1;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-value {grid-area:1/2;min-width:0;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-caption {grid-area:2/1/3/3;width:100%;text-align:right!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] :is(.kpi-label,.bento-title,.ah-kpi-label,.budget-card-label) {white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;font-size:clamp(11.5px,1vw,13px)!important;text-overflow:clip!important;}
+html body.highways-shell #app.highways-ui[data-screen] :is(.dash-executive-metrics,.weekly-bento-grid,[data-reference-metrics="projects"],[data-reference-metrics="p301"],.budget-summary-grid,.ah-kpi-grid,.hw-kpi-grid) {display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))!important;align-items:stretch!important;}
+@media(min-width:1100px){html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-grid {grid-template-columns:repeat(6,minmax(0,1fr))!important;}}
+@media(max-width:640px){html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] .pn-metric-masthead {grid-template-columns:28px minmax(0,1fr);}}
+
+/* Accurate trend area and left-centered percentage ring; accepted card layout retained. */
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-kpi-trend {display:grid;gap:3px;width:100%;min-width:0;text-align:right;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-kpi-area {display:block;width:100%;height:44px;overflow:visible;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-kpi-trend .trend-caption {display:block!important;color:var(--pn-tile-muted)!important;font-size:10px!important;line-height:1.2;text-align:right!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].has-ring.pn-metric-card {--pn-ring-size:56px;padding-inline-start:82px!important;min-block-size:160px;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].has-ring .pn-metric-masthead {grid-template-columns:minmax(0,1fr)!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].has-ring .pn-metric-emblem {position:absolute!important;inset:12px auto auto 16px!important;width:30px!important;height:30px!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].has-ring .pn-metric-value {grid-area:1/1!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].has-ring .pn-metric-caption {grid-area:2/1!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].has-ring .pn-metric-body:has(>.v282-ring) {display:flex!important;flex-direction:column;gap:7px!important;}
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].has-ring .pn-metric-body>.v282-ring {position:absolute!important;inset-inline-start:12px!important;inset-block-start:50%!important;transform:translateY(-50%)!important;inline-size:var(--pn-ring-size)!important;block-size:var(--pn-ring-size)!important;max-width:none!important;}
+@media(max-width:640px){html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].has-ring.pn-metric-card {padding-inline-start:77px!important;}}
+
+/* Semantic expense slate and guaranteed separation of percent ring and left icon. */
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card].slate {--pn-tile-a:var(--pn-tile-violet-a);--pn-tile-b:var(--pn-tile-violet-b);}
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card.has-ring,html body.highways-shell #app.highways-ui[data-screen="projects"] [data-reference-metrics="projects"] .reference-metric.pn-metric-card.has-ring {min-height:160px!important;min-block-size:160px!important;height:auto!important;max-height:none!important;max-block-size:none!important;}
+
+/* Readable percentage above the observed fill endpoint, never centered in the track or on a badge. */
+html body.highways-shell #app.highways-ui:is([data-screen="weekly"],[data-screen="projects"],[data-screen="p301"]) :is(.weekly-bento-card,.budget-summary-card,.reference-metric).pn-metric-card .pn-week-bar {position:relative!important;display:block!important;height:8px!important;min-height:8px!important;min-width:0!important;margin-block-start:17px!important;overflow:visible!important;border-radius:999px!important;}
+html body.highways-shell #app.highways-ui:is([data-screen="weekly"],[data-screen="projects"],[data-screen="p301"]) :is(.weekly-bento-card,.budget-summary-card,.reference-metric).pn-metric-card .pn-week-bar-fill {display:block!important;inline-size:var(--pn-week-fill,0%)!important;max-inline-size:100%!important;height:100%!important;background:rgb(255 255 255 / .70)!important;border-radius:999px!important;}
+html body.highways-shell #app.highways-ui:is([data-screen="weekly"],[data-screen="projects"],[data-screen="p301"]) :is(.weekly-bento-card,.budget-summary-card,.reference-metric).pn-metric-card .pn-week-bar-number {position:absolute!important;inset:auto!important;left:clamp(20px,var(--pn-week-position,0%),calc(100% - 20px))!important;top:-17px!important;transform:translateX(-50%)!important;display:block!important;width:max-content!important;background:none!important;border:none!important;box-shadow:none!important;padding:0!important;border-radius:0!important;color:#fff!important;font-size:12px!important;line-height:15px!important;text-align:center!important;font-weight:700!important;text-shadow:0 1px 2px rgb(0 0 0 / .4)!important;}
+
+/* Weekly only: keep emblem in original upper-left; title then number. */
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-caption {grid-area:1/2;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-emblem {grid-area:1/1;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-value {grid-area:2/1/3/3;}
+@media(min-width:1100px) and (max-width:1339px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-masthead {grid-template-rows:auto auto auto!important;}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-caption {grid-area:2/1/3/3;}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-value {grid-area:3/1/4/3;}
+}
+
+/* Weekly only: tighten reading to progress without changing endpoint. */
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-copy {gap:5px!important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-body {margin-top:0!important;}
+
+/* Weekly only: centered status description in its inset band. */
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-context {align-items:center!important;justify-content:center!important;text-align:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-context .bento-foot {display:flex!important;justify-content:center!important;align-items:center!important;text-align:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-context .bento-subtext {text-align:center!important;}
+
+/* Contract Registry: balance the reading with the centered ring; no artificial bottom gap. */
+html body.highways-shell #app.highways-ui[data-screen="projects"] [data-reference-metrics="projects"] .reference-metric.has-ring .pn-metric-copy {justify-content:center!important;gap:8px!important;flex:1 1 auto!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] [data-reference-metrics="projects"] .reference-metric.has-ring .pn-metric-body {margin-top:0!important;}
+
+/* Contract budget groups: identity-stable colors, white icon and text. */
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card[data-budget-tone="all"] {--pn-tile-a:var(--pn-tile-blue-a);--pn-tile-b:var(--pn-tile-blue-b);}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card[data-budget-tone="emergency"] {--pn-tile-a:var(--pn-tile-rose-a);--pn-tile-b:var(--pn-tile-rose-b);}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card:is([data-budget-tone="road"],[data-budget-tone="extra-green"]) {--pn-tile-a:var(--pn-tile-teal-a);--pn-tile-b:var(--pn-tile-teal-b);}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card:is([data-budget-tone="district"],[data-budget-tone="extra-violet"]) {--pn-tile-a:var(--pn-tile-violet-a);--pn-tile-b:var(--pn-tile-violet-b);}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card[data-budget-tone="extra-amber"] {--pn-tile-a:var(--pn-tile-gold-a);--pn-tile-b:var(--pn-tile-gold-b);}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card[data-budget-tone="extra-blue"] {--pn-tile-a:var(--pn-tile-slate-a);--pn-tile-b:var(--pn-tile-slate-b);}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card :is(.budget-card-label,strong,small,.sub,.budget-missing-note,.pn-metric-emblem) {color:#fff!important;}
+
+/* Exact visible budget-account abbreviations: keep absent domain icons absent. */
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card[data-budget-tone="planning"] {--pn-tile-a:var(--pn-tile-gold-a);--pn-tile-b:var(--pn-tile-gold-b);}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card[data-budget-tone="other"] {--pn-tile-a:#769cc7;--pn-tile-b:#364968;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card .pn-metric-emblem {display:none!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card .pn-metric-masthead {grid-template-columns:minmax(0,1fr)!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card .pn-metric-value {grid-area:1/1!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card .pn-metric-caption {grid-area:2/1!important;}
+
+/* Contract budget cards: equal tracks without legacy implicit horizontal columns. */
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-grid {grid-auto-flow:row!important;grid-auto-columns:minmax(0,1fr)!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;overflow-x:visible!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card {width:100%!important;min-width:0!important;max-width:none!important;grid-column:auto!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card.selected::after {display:none!important;}
+@media(min-width:1700px){html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-grid {grid-template-columns:repeat(6,minmax(0,1fr))!important;}}
+@media(max-width:900px){html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-grid {grid-template-columns:repeat(2,minmax(0,1fr))!important;}}
+@media(max-width:640px){html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-grid {grid-template-columns:minmax(0,1fr)!important;}}
+
+/* Budget account heading and count share a single information rail. */
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-masthead {grid-template-columns:minmax(0,1fr) max-content!important;grid-template-rows:auto!important;gap:8px;align-items:baseline!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-caption {grid-area:1/1!important;text-align:right!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-value {grid-area:1/2!important;text-align:right!important;width:auto!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-value strong {font-size:clamp(20px,1.6vw,26px)!important;white-space:nowrap!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-value small {white-space:nowrap!important;}
+
+/* Budget ribbon: desktop one row, its own horizontal scrollbar. */
+@media(min-width:901px){html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-grid {grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:minmax(240px,1fr)!important;overflow-x:auto!important;overflow-y:hidden!important;max-width:100%!important;min-width:0!important;overscroll-behavior-inline:contain;scroll-padding-inline:4px;}}
+
+/* Budget cards mirror the compact weekly reading-to-progress rhythm. */
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-copy {gap:5px!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-body {margin-top:0!important;}
+
+/* Weekly preview only: compact inset percentage pill beneath left icon. */
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-copy {display:grid!important;grid-template-columns:34px 28px minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;gap:5px 4px!important;align-items:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card :is(.pn-metric-masthead,.pn-metric-body,.pn-metric-reading) {display:contents!important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-emblem {grid-area:1/1!important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-caption {grid-area:1/2/2/4!important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-value {grid-area:2/3!important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-visual {grid-area:2/1/3/3!important;justify-self:start!important;min-width:0!important;}
+html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-context {grid-area:3/1/4/4!important;}
+html body.highways-shell #app.highways-ui:is([data-screen="weekly"],[data-screen="projects"],[data-screen="p301"]) :is(.weekly-bento-card,.budget-summary-card,.reference-metric).pn-metric-card .pn-week-bar {inline-size:100%!important;height:28px!important;min-height:28px!important;margin:0!important;border:1px solid rgb(255 255 255 / .32)!important;border-radius:9px!important;overflow:hidden!important;background:rgb(8 25 51 / .22)!important;box-sizing:border-box;}
+html body.highways-shell #app.highways-ui:is([data-screen="weekly"],[data-screen="projects"],[data-screen="p301"]) :is(.weekly-bento-card,.budget-summary-card,.reference-metric).pn-metric-card .pn-week-bar-fill {height:100%!important;background:rgb(255 255 255 / .26)!important;border-radius:8px!important;}
+html body.highways-shell #app.highways-ui:is([data-screen="weekly"],[data-screen="projects"],[data-screen="p301"]) :is(.weekly-bento-card,.budget-summary-card,.reference-metric).pn-metric-card .pn-week-bar-number {left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;color:#fff!important;line-height:1!important;font-size:13px!important;font-weight:750!important;}
+@media(min-width:1100px) and (max-width:1339px){
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-copy {grid-template-columns:28px 20px minmax(0,1fr)!important;grid-template-rows:auto auto auto auto!important;}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-caption {grid-area:2/1/3/4!important;}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-value {grid-area:3/3!important;}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-visual {grid-area:3/1/4/3!important;}
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-card.pn-metric-card .pn-metric-context {grid-area:4/1/5/4!important;}
+}
+
+/* Budget account cards use the approved compact weekly pill, with no emblem. */
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-copy {display:grid!important;grid-template-columns:66px minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;gap:5px 8px!important;align-items:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card :is(.pn-metric-masthead,.pn-metric-body,.pn-metric-reading) {display:contents!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-caption {grid-area:2/1/3/3!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-value {grid-area:1/2!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-visual {grid-area:1/1!important;justify-self:start!important;min-width:0!important;}
+html body.highways-shell #app.highways-ui[data-screen="projects"] .budget-summary-card.pn-metric-card .pn-metric-context {grid-area:3/1/4/3!important;}
+
+/* Asset Registry: balance reading and caption with the centered ring. */
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.has-ring .pn-metric-copy {justify-content:center!important;gap:8px!important;flex:1 1 auto!important;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.has-ring .pn-metric-body {margin-top:0!important;}
+
+/* Asset Registry: the same approved compact percentage pill, replacing its ring. */
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card .pn-metric-copy {display:grid!important;grid-template-columns:34px 28px minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;gap:5px 4px!important;align-items:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card :is(.pn-metric-masthead,.pn-metric-body,.pn-metric-reading) {display:contents!important;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card .pn-metric-emblem {grid-area:1/1!important;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card .pn-metric-caption {grid-area:1/2/2/4!important;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card .pn-metric-value {grid-area:2/3!important;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card .pn-metric-visual {grid-area:2/1/3/3!important;justify-self:start!important;min-width:0!important;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card .pn-metric-context {grid-area:3/1/4/4!important;}
+
+/* Asset Registry: emphasize the status headings without changing their values. */
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card .kpi-label {font-size:15px!important;font-weight:750!important;line-height:1.35!important;color:#fff!important;white-space:nowrap!important;}
+
+/* Asset Registry: centered explanatory inset on all four status cards. */
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card .pn-metric-context {align-items:center!important;justify-content:center!important;text-align:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] [data-reference-metrics="p301"] .reference-metric.pn-metric-card .pn-metric-context .s {text-align:center!important;}
+
+/* Dashboard: compact heading-to-description gap and centered explanatory band. */
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi.pn-metric-card .pn-metric-copy {gap:5px!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi.pn-metric-card:has(.dash-kpi-percent-band) .pn-metric-copy {gap:8px!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi.pn-metric-card .pn-metric-body {margin-top:0!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi.pn-metric-card .pn-metric-context {align-items:center!important;justify-content:center!important;text-align:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi.pn-metric-card .pn-metric-context .s {text-align:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi.pn-metric-card {min-block-size:0!important;min-height:0!important;height:auto!important;}
+
+/* Dashboard: a full-width progress band replaces the existing dark explanation inset. */
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kpi.pn-metric-card .pn-metric-context:has(.dash-kpi-percent-band) {padding:0!important;overflow:hidden;min-height:0!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-kpi-percent-band {position:relative;isolation:isolate;display:grid;align-items:center;width:100%;min-height:38px;box-sizing:border-box;overflow:hidden;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-kpi-percent-band > i {position:absolute;inset-block:0;inset-inline-start:0;background:rgb(255 255 255 / .25);z-index:-1;border-radius:7px;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-kpi-percent-reading {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 8px;padding:6px 8px;color:#fff;text-align:center;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-kpi-percent-reading > strong {font-size:14px;font-weight:750;color:#fff;white-space:nowrap;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-kpi-percent-reading > .s {width:auto!important;min-width:0;color:#fff!important;line-height:1.35!important;}
+
+/* Dashboard analytical panels: reuse the approved saturated metric palette, with a dark plotting inset. */
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] :is(.pn-overview-pair .pn-overview-panel,.premium-analytics .trend-card,.dash-visual-grid .dash-budget-progress,.dash-visual-grid .work-type-panel) {
+ --pn-panel-a:var(--pn-tile-blue-a);--pn-panel-b:var(--pn-tile-blue-b);
+ --text-primary:#fff;--text-secondary:#edf5ff;--text-muted:#dcecff;
+ --bg-surface:rgb(10 25 51 / .28);--bg-elevated:rgb(255 255 255 / .15);
+ --border:rgb(255 255 255 / .30);--border-control:rgb(255 255 255 / .48);--border-strong:rgb(255 255 255 / .45);
+ color:#fff!important;background:linear-gradient(112deg,color-mix(in srgb,var(--pn-panel-a) 48%,var(--pn-panel-b)),var(--pn-panel-b) 86%)!important;
+ border:0!important;border-radius:18px!important;box-shadow:var(--pn-card-depth)!important;
+ padding:16px!important;min-width:0;overflow:hidden;
+}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-pair .pn-overview-comparison {--pn-panel-a:var(--pn-tile-teal-a);--pn-panel-b:var(--pn-tile-teal-b);}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .premium-analytics .trend-card {--pn-panel-a:var(--pn-tile-violet-a);--pn-panel-b:var(--pn-tile-violet-b);--chart-trend:#b7ffdf;--chart-trend-stroke:#fff;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-visual-grid .dash-budget-progress {--pn-panel-a:var(--pn-tile-slate-a);--pn-panel-b:var(--pn-tile-slate-b);}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-visual-grid .work-type-panel {--pn-panel-a:var(--pn-tile-violet-a);--pn-panel-b:#3b247b;--chart-1:#76e2ff;--chart-2:#78ffd0;--chart-3:#ffce76;--chart-4:#ff9fbf;--chart-5:#c5a6ff;--chart-6:#fff4a8;--chart-7:#a9d5ff;--chart-8:#ffae83;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] :is(.pn-overview-panel,.trend-card,.dash-budget-progress,.work-type-panel) h2 {display:flex!important;align-items:center;justify-content:space-between;gap:8px;color:#fff!important;font-size:clamp(15px,1.3vw,19px)!important;font-weight:750!important;text-align:right!important;line-height:1.35;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] :is(.pn-overview-panel,.trend-card,.dash-budget-progress,.work-type-panel) h2 > svg {flex:0 0 30px!important;width:30px!important;height:30px!important;padding:6px;box-sizing:border-box;border-radius:9px;background:rgb(255 255 255 / .17);color:#fff!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] :is(.pn-overview-panel,.trend-card,.dash-budget-progress,.work-type-panel) h2 > span {flex:1;min-width:0;text-align:right;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-head {border-bottom:1px solid rgb(255 255 255 / .28)!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] :is(.pn-overview-progress-body,.pn-compare-scale,.premium-analytics .premium-chart,.dash-budget-progress .budget-chart-container,.work-type-panel .work-type-split) {background:rgb(9 23 52 / .31);border-radius:12px;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] :is(.pn-overview-progress-body,.pn-compare-scale,.work-type-panel .work-type-split) {padding:10px;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] :is(.pn-overview-panel,.trend-card,.dash-budget-progress,.work-type-panel) :is(.pn-overview-meta,.pn-stage-copy,.pn-stage-copy small,.pn-overview-ring-center b,.pn-overview-ring-center small,.pn-overview-key button,.pn-compare-value,.pn-compare-summary,.pn-compare-summary b,.pn-compare-scale > div,.premium-note,.chart-description,.vbar-tick,.vbar-label,.vbar-legend,.work-type-bars button,.work-type-percent,.empty,.trend-svg) {color:#fff!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-progress {--pn-overview-completed:#75ffd1;--pn-overview-remaining:#ffce76;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-comparison {--pn-overview-completed:#75ffd1;--pn-status-running:#85d4ff;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-stage:is(.pn-stage-ongoing) {--pn-stage-tone:#85d4ff;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-stage:is(.pn-stage-deliver) {--pn-stage-tone:#d3b1ff;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-stage:is(.pn-stage-pay) {--pn-stage-tone:#ffcc70;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-stage:is(.pn-stage-paid) {--pn-stage-tone:#75ffd1;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-stage:is(.pn-stage-expired) {--pn-stage-tone:#ffa0b7;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .pn-overview-stage button[aria-pressed="true"],html body.highways-shell #app.highways-ui[data-screen="dashboard"] .work-type-bars button.active {background:rgb(255 255 255 / .16)!important;border-radius:7px;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-budget-progress :is(.vbar-actual,.vbar-legend i.act) {background:linear-gradient(180deg,#91ffdb,#41d4b1)!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-budget-progress :is(.vbar-plan,.vbar-legend i.plan) {background:rgb(181 219 255 / .65)!important;border-color:#d8edff!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-budget-progress .vbar-group.selected .vbar-label {text-decoration:underline;text-underline-offset:3px;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] :is(.pn-overview-panel,.trend-card,.dash-budget-progress,.work-type-panel) button:focus-visible {outline:2px solid #fff!important;outline-offset:2px;}
+
+/* Dashboard table frames: match metric/analytics palette without recoloring data cells or changing controls. */
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-table-grid > :is(.table-card,.dash-pending) {
+ --pn-panel-a:var(--pn-tile-blue-a);--pn-panel-b:var(--pn-tile-blue-b);
+ background:linear-gradient(112deg,color-mix(in srgb,var(--pn-panel-a) 48%,var(--pn-panel-b)),var(--pn-panel-b) 86%)!important;
+ border:0!important;border-radius:18px!important;box-shadow:var(--pn-card-depth)!important;
+ padding:16px!important;min-width:0;
+}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-table-grid > .dash-pending {--pn-panel-a:var(--pn-tile-gold-a);--pn-panel-b:var(--pn-tile-gold-b);}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-table-grid > :is(.table-card,.dash-pending) :is(h2,.pn-project-table-heading > span,.table-foot > span) {color:#fff!important;font-weight:700;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-table-grid > :is(.table-card,.dash-pending) .chips .chip {color:#fff!important;background:rgb(8 25 51 / .21)!important;border:1px solid rgb(255 255 255 / .40)!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-table-grid > :is(.table-card,.dash-pending) .chips .chip.on {background:#fff!important;color:var(--pn-panel-b)!important;border-color:#fff!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-table-grid > :is(.table-card,.dash-pending) :is(.pn-project-table-export > summary,.mtop-actions > button,.table-foot .btn,.pn-project-table-heading > .btn) {color:#fff!important;background:rgb(8 25 51 / .24)!important;border:1px solid rgb(255 255 255 / .40)!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-table-grid > :is(.table-card,.dash-pending) .table-scroll {background:var(--bg-surface)!important;border-radius:11px!important;border:1px solid rgb(255 255 255 / .24)!important;overflow:auto;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-table-grid > :is(.table-card,.dash-pending) .table-foot {background:transparent!important;border-top-color:rgb(255 255 255 / .25)!important;}
+html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-table-grid > :is(.table-card,.dash-pending) :is(.chips,.mtop-actions,.table-foot,.pn-project-table-heading) :is(button,summary):focus-visible {outline:2px solid #fff!important;outline-offset:2px;}
+
+/* Asset History: maintenance lifecycle KPI layout with the approved compact weekly hierarchy. */
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-maintenance-kpis .ah-history-kpi.pn-metric-card .pn-metric-copy {display:grid!important;grid-template-columns:34px 28px minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;gap:5px 4px!important;align-items:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-maintenance-kpis .ah-history-kpi.pn-metric-card :is(.pn-metric-masthead,.pn-metric-body,.pn-metric-reading) {display:contents!important;}
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-maintenance-kpis .ah-history-kpi.pn-metric-card .pn-metric-emblem {grid-area:1/1!important;}
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-maintenance-kpis .ah-history-kpi.pn-metric-card .pn-metric-caption {grid-area:2/1/3/4!important;}
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-maintenance-kpis .ah-history-kpi.pn-metric-card .pn-metric-value {grid-area:1/2/2/4!important;}
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-maintenance-kpis .ah-history-kpi.pn-metric-card .pn-metric-context {grid-area:3/1/4/4!important;text-align:center!important;justify-content:center!important;align-items:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-maintenance-kpis .ah-history-kpi.pn-metric-card .pn-metric-context .ah-kpi-sub {text-align:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-maintenance-kpis .ah-history-kpi.pn-metric-card .ah-kpi-label {font-size:17px!important;font-weight:750!important;white-space:nowrap!important;line-height:1.35!important;}
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-engineering-summary {display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:8px;font-size:12px;color:var(--text-secondary);}
+html body.highways-shell #app.highways-ui[data-screen="assetHistory"] .ah-engineering-summary > span {padding:4px 8px;border-radius:7px;background:var(--bg-elevated);border:1px solid var(--border);}
+
+/* P.3-01 row management: retain row detail keyboard/double-click, hide separate detail button and mirror approved commands on mobile. */
+html body.highways-shell #app.highways-ui[data-screen="p301"] .p301-table [data-row-details] {display:none!important;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-asset-mobile-actions {display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:6px;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-asset-mobile-actions button {min-height:44px;}
+
+html body.highways-shell #app.highways-ui[data-screen="p301"] .p301-table :is(th,td):last-child {text-align:center!important;}
+html body.highways-shell #app.highways-ui[data-screen="p301"] :is(.p301-row-actions,.pn-asset-mobile-actions) {display:flex!important;justify-content:center!important;align-items:center;gap:6px!important;}
+
+html body.highways-shell #app.highways-ui[data-screen="p301"] .p301-row-actions {min-width:0!important;}
+.p301-save-result {text-align:center;padding:12px 0;}
+
+/* P.3-01 compact narrow-screen layout; retain semantic actions and 44px targets. */
+@media screen and (max-width: 640px) {
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-asset-preview-cards .pn-archived-card {
+  grid-template-columns: minmax(0,1fr) minmax(0,max-content);
+  align-items: center;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-asset-preview-cards .pn-archived-card > .pn-archived-card-head {grid-area:1/1;}
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-asset-preview-cards .pn-archived-card > .pn-archived-status {grid-area:1/2;justify-self:end;white-space:normal;}
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-asset-preview-cards .pn-archived-card > :not(.pn-archived-card-head,.pn-archived-status) {grid-column:1/-1;}
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-asset-preview-metrics .pn-archived-metric {
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:var(--space-2);
+ }
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-asset-preview-metrics .pn-archived-metric dt {text-align:start;}
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-asset-preview-metrics .pn-archived-metric dd {margin:0;padding-inline:0;min-width:0;}
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .pn-asset-mobile-actions {margin-top:0;}
+}
+@media screen and (max-width: 480px) {
+ html body.highways-shell #executiveHeader[data-screen="p301"] .executive-copy > #crumb {grid-column:2/-1;inset-block-start:0;}
+ html body.highways-shell #executiveHeader[data-screen="p301"] .executive-copy > #institutional-scope {grid-area:2/2/3/-1;justify-self:start;}
+ html body.highways-shell #executiveHeader[data-screen="p301"] .executive-copy > #page-description {grid-area:3/2/4/-1;}
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .operational-dock.ref-top-action-strip {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:var(--space-2);
+ }
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .operational-dock.ref-top-action-strip > :is(button,details) {
+  min-width:0;max-width:100%;width:100%;margin:0!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .operational-dock.ref-top-action-strip > .operational-more {grid-column:2;}
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .operational-dock.ref-top-action-strip > button.btn {
+  padding-inline:var(--space-2)!important;gap:var(--space-1)!important;font-size:var(--text-sm)!important;min-height:44px!important;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .operational-dock.ref-top-action-strip > button.btn > span {white-space:nowrap;flex:none;}
+ html body.highways-shell #app.highways-ui[data-screen="p301"] .operational-dock.ref-top-action-strip > button.btn > svg {flex:none;margin:0;}
+}
+
+/* Single presentation owner for all operational table rows and shared management/status controls.
+   Report/print frames and custom map graphics are intentionally outside this surface. */
+html body.highways-shell :is(#app.highways-ui,#modal) .pill.pn-status-badge {
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+ color:var(--pn-status-badge-ink)!important;--pn-status-badge-gradient:linear-gradient(110deg,var(--pn-badge-a) 0%,color-mix(in srgb,var(--pn-badge-a) 30%,var(--pn-badge-b)) 43%,var(--pn-badge-b) 83%);background:var(--pn-status-badge-gradient)!important;
+ border:0!important;border-radius:999px!important;min-height:25px;max-width:100%;padding:4px 9px!important;font-weight:650!important;font-size:12px!important;line-height:1.2!important;box-shadow:var(--pn-control-depth);white-space:normal;
+}
+html body.highways-shell :is(#app.highways-ui,#modal) .pn-status-badge > svg {width:14px!important;height:14px!important;flex:0 0 14px;}
+html body.highways-shell :is(#app.highways-ui,#modal) .pn-status-badge > span {color:var(--pn-status-badge-ink)!important;}
+.pn-status-success {--pn-badge-a:var(--pn-badge-success-a);--pn-badge-b:var(--pn-badge-success-b);}
+.pn-status-warning {--pn-badge-a:var(--pn-badge-warning-a);--pn-badge-b:var(--pn-badge-warning-b);}
+.pn-status-danger {--pn-badge-a:var(--pn-badge-danger-a);--pn-badge-b:var(--pn-badge-danger-b);}
+.pn-status-info {--pn-badge-a:var(--pn-badge-info-a);--pn-badge-b:var(--pn-badge-info-b);}
+.pn-status-neutral {--pn-badge-a:var(--pn-badge-neutral-a);--pn-badge-b:var(--pn-badge-neutral-b);}
+.pn-status-delivery {--pn-badge-a:var(--pn-badge-delivery-a);--pn-badge-b:var(--pn-badge-delivery-b);}
+.pn-status-expense {--pn-badge-a:var(--pn-badge-expense-a);--pn-badge-b:var(--pn-badge-expense-b);}
+html body.highways-shell :is(#app.highways-ui,#modal) button.btn.pn-icon-action:is([data-pn-icon-action="detail"],[data-pn-icon-action="edit"],[data-pn-icon-action="delete"],[data-pn-icon-action="date"]) {
+ background-color:var(--pn-icon-action-bg)!important;background-image:var(--pn-icon-sheen)!important;color:var(--pn-icon-action-fg)!important;border-color:var(--pn-icon-action-border)!important;
+}
+html body.highways-shell #app.highways-ui :is(.operational-table,.dash-v25-clean-table,.import-history-table,.ah-history-list) > tbody > tr:not(.source-group,.ah-year-group,.selected):not(:has([data-row-selector]:checked)):not(:has(>td[colspan])) {--pn-pin-row-fill:var(--pn-table-row-surface);background:var(--pn-table-row-surface)!important;}
+html body.highways-shell #app.highways-ui :is(.operational-table,.dash-v25-clean-table,.import-history-table,.ah-history-list) > tbody > tr:nth-child(odd):not(.source-group,.ah-year-group,.selected):not(:has([data-row-selector]:checked)):not(:has(>td[colspan])) {--pn-pin-row-fill:var(--pn-table-row-stripe);background:var(--pn-table-row-stripe)!important;}
+html body.highways-shell #app.highways-ui :is(.operational-table,.dash-v25-clean-table,.import-history-table,.ah-history-list) > tbody > tr:hover:not(.selected):not(:has([data-row-selector]:checked)):not(:has(>td[colspan])) {--pn-pin-row-fill:color-mix(in srgb,var(--primary) 14%,var(--bg-surface));background:var(--pn-pin-row-fill)!important;}
+html body.highways-shell #app.highways-ui :is(.operational-table,.dash-v25-clean-table,.import-history-table,.ah-history-list) > tbody > tr:is(.selected,:has([data-row-selector]:checked)) {--pn-pin-row-fill:color-mix(in srgb,var(--primary) 18%,var(--bg-surface));}
+@media(min-width:641px){html body.highways-shell #app.highways-ui .operational-table > tbody > tr > td:is(.management-column,.identity-column) {background-color:var(--pn-pin-row-fill,var(--pn-table-row-surface))!important;}}
+html body.highways-shell #app.highways-ui .operational-table :is(th,td).management-column {text-align:center!important;}
+html body.highways-shell #app.highways-ui .operational-table .management-column :is(.row-actions,.actions,.p301-row-actions) {justify-content:center!important;align-items:center;}
+@media(forced-colors:active){html body.highways-shell :is(#app.highways-ui,#modal) button.btn.pn-icon-action[data-pn-icon-action] {background-image:none!important;}}
+
+/* Shared identifiers: distinct from semantic warning/payment badges. Preserve button hooks and text. */
+html body.highways-shell :is(#app.highways-ui,#modal) .pn-identity-badge {
+ --pn-identity-a:var(--pn-id-contract-a);--pn-identity-b:var(--pn-id-contract-b);
+ display:inline-flex!important;align-items:center!important;justify-content:center;vertical-align:middle;
+ max-width:100%;min-width:0;padding:4px 8px!important;border-radius:7px!important;border:0!important;
+ color:var(--pn-identity-ink)!important;background:linear-gradient(110deg,var(--pn-identity-a),var(--pn-identity-b) 86%)!important;
+ font-size:inherit;font-weight:700!important;line-height:1.25!important;white-space:normal;text-decoration:none!important;overflow-wrap:anywhere;
+}
+html body.highways-shell :is(#app.highways-ui,#modal) .pn-identity-badge.pn-id-work {--pn-identity-a:var(--pn-id-work-a);--pn-identity-b:var(--pn-id-work-b);}
+html body.highways-shell :is(#app.highways-ui,#modal) button.pn-identity-badge {cursor:pointer;}
+html body.highways-shell :is(#app.highways-ui,#modal) button.pn-identity-badge:focus-visible {outline:2px solid var(--focus-ring);outline-offset:2px;}
+html body.highways-shell #app.highways-ui .pn-history-identity-badges {display:flex!important;flex-wrap:wrap;gap:5px;margin-block:3px;}
+
+/* Central depth: passive labels remain still; only interactive controls respond. */
+html body.highways-shell :is(#app.highways-ui,#modal) :is(.pill.pn-status-badge,.pn-identity-badge,button.btn.pn-icon-action,button.btn) {
+ box-shadow:var(--pn-control-depth)!important;
+}
+@media (prefers-reduced-motion:no-preference) {
+ html:not([data-ui-motion="off"]) body.highways-shell :is(#app.highways-ui,#modal) :is(button.btn,button.pn-status-badge,button.pn-identity-badge):not(:disabled,[aria-disabled="true"]) {
+  transition:translate var(--pn-control-motion) var(--ease-out);
+ }
+ @media (hover:hover) and (pointer:fine) {
+  html:not([data-ui-motion="off"]) body.highways-shell :is(#app.highways-ui,#modal) :is(button.btn,button.pn-status-badge,button.pn-identity-badge):not(:disabled,[aria-disabled="true"]):hover {
+   box-shadow:var(--pn-control-hover-depth)!important;translate:0 var(--pn-control-hover-lift);
+  }
+ }
+ html:not([data-ui-motion="off"]) body.highways-shell :is(#app.highways-ui,#modal) :is(button.btn,button.pn-status-badge,button.pn-identity-badge):not(:disabled,[aria-disabled="true"]):active {
+  box-shadow:var(--pn-control-press-depth)!important;translate:0 var(--pn-control-press-shift);
+ }
+}
+@media (forced-colors:active) {
+ html body.highways-shell :is(#app.highways-ui,#modal) :is(.pill.pn-status-badge,.pn-identity-badge,button.btn) {box-shadow:none!important;}
+}
+
+/* Metric cards share depth regardless of semantic color or owning page. */
+html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] {box-shadow:var(--pn-card-depth)!important;}
+@media (prefers-reduced-motion:no-preference) {
+ html:not([data-ui-motion="off"]) body.highways-shell #app.highways-ui[data-screen] button[data-pn-metric-card]:not(:disabled) {
+  transition:translate var(--dur-short) var(--ease-out);
+ }
+ @media (hover:hover) and (pointer:fine) {
+  html:not([data-ui-motion="off"]) body.highways-shell #app.highways-ui[data-screen] button[data-pn-metric-card]:not(:disabled):hover {box-shadow:var(--pn-card-hover-depth)!important;translate:0 var(--pn-control-hover-lift);}
+ }
+ html:not([data-ui-motion="off"]) body.highways-shell #app.highways-ui[data-screen] button[data-pn-metric-card]:not(:disabled):active {translate:0 var(--pn-control-press-shift);}
+}
+@media (forced-colors:active) {
+ html body.highways-shell #app.highways-ui[data-screen] [data-pn-metric-card] {box-shadow:none!important;}
+}
+
+/* Table depth belongs to the outer scrolling surface, never individual rows. */
+@media screen {
+ html body.highways-shell #app.highways-ui[data-screen] .table-scroll:has(> :is(.operational-table,.dash-v25-clean-table,.import-history-table,.ah-history-list)),
+ html body.highways-shell #app.highways-ui[data-screen] :is(.operational-table,.dash-v25-clean-table,.import-history-table,.ah-history-list):not(.table-scroll *) {
+  --pn-nested-table-depth:var(--pn-card-depth);outline:1px solid var(--pn-choice-border);outline-offset:-1px;box-shadow:var(--pn-card-depth)!important;
+ }
+}
+@media screen and (forced-colors:active) {
+ html body.highways-shell #app.highways-ui[data-screen] .table-scroll:has(> :is(.operational-table,.dash-v25-clean-table,.import-history-table,.ah-history-list)),
+ html body.highways-shell #app.highways-ui[data-screen] :is(.operational-table,.dash-v25-clean-table,.import-history-table,.ah-history-list):not(.table-scroll *) {--pn-nested-table-depth:none;outline-color:CanvasText;box-shadow:none!important;}
+}
+
+html body.highways-shell #app.highways-ui[data-screen] .table-scroll:has(> :is(.operational-table,.dash-v25-clean-table,.import-history-table,.ah-history-list)):focus-visible {outline:2px solid var(--focus-ring);outline-offset:-2px;}
+
+/* Shared modal action treatment. The same semantic gradients as operational buttons. */
+html body.highways-shell :is(#modal,dialog) button.btn.pn-modal-action[data-modal-tone] {
+ --pn-modal-action-gradient:var(--pn-modal-neutral-gradient);--pn-modal-action-bg:var(--pn-tile-neutral-b);
+ background-color:var(--pn-modal-action-bg)!important;background-image:var(--pn-modal-action-gradient)!important;color:var(--pn-status-badge-ink)!important;
+ border:1px solid transparent!important;box-shadow:var(--pn-control-depth)!important;
+ min-height:44px;min-width:44px;border-radius:var(--radius-md);gap:var(--space-2);
+}
+html body.highways-shell :is(#modal,dialog) button.btn.pn-modal-action[data-modal-tone="add"] {--pn-modal-action-gradient:linear-gradient(110deg,var(--pn-add-bg),var(--pn-tile-teal-b));--pn-modal-action-bg:var(--pn-add-bg);}
+html body.highways-shell :is(#modal,dialog) button.btn.pn-modal-action[data-modal-tone="edit"] {--pn-modal-action-gradient:var(--pn-icon-edit-gradient);--pn-modal-action-bg:var(--pn-icon-edit-bg);}
+html body.highways-shell :is(#modal,dialog) button.btn.pn-modal-action[data-modal-tone="detail"] {--pn-modal-action-gradient:var(--pn-icon-detail-gradient);--pn-modal-action-bg:var(--pn-icon-detail-bg);}
+html body.highways-shell :is(#modal,dialog) button.btn.pn-modal-action[data-modal-tone="delete"] {--pn-modal-action-gradient:var(--pn-icon-delete-gradient);--pn-modal-action-bg:var(--pn-icon-delete-bg);}
+html body.highways-shell :is(#modal,dialog) button.btn.pn-modal-action[data-modal-tone] > :is(svg,[data-action-label]) {color:inherit!important;}
+html body.highways-shell :is(#modal,dialog) button.btn.pn-modal-action[data-modal-tone]:disabled {opacity:.52!important;cursor:not-allowed;}
+html body.highways-shell :is(#modal,dialog) .dialog-actions:has(> .pn-modal-action) {align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--space-2);}
+html body.highways-shell :is(#modal,dialog) .dialog-actions > .pn-modal-action:first-child:not(:only-child):is([data-modal-action="close"],[data-modal-action="cancel"]) {margin-inline-end:auto;}
+/* Upper corner X is deliberately frameless, including child/confirmation and map dialogs. */
+html body.highways-shell :is(#modal,dialog) :is(.dialog-head,.hw-row-map-header,.hw-road-manager-head) button:is([data-modal-action="close"][data-modal-icon-only],[data-hw-close-import-dialog],[data-direction-close-top],[data-row-close],[data-close],[data-action-confirm-close]) {
+ background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;
+ color:var(--text-primary)!important;min-width:44px!important;min-height:44px!important;width:44px!important;height:44px!important;flex:0 0 44px;padding:0!important;
+}
+html body.highways-shell :is(#modal,dialog) :is(.dialog-head,.hw-row-map-header,.hw-road-manager-head) button:is([data-modal-action="close"][data-modal-icon-only],[data-hw-close-import-dialog],[data-direction-close-top],[data-row-close],[data-close],[data-action-confirm-close]):focus-visible {outline:2px solid var(--focus-ring);outline-offset:2px;}
+html body.highways-shell #modal .form-section-rail > .btn {border-color:var(--pn-choice-border);box-shadow:var(--pn-control-depth)!important;}
+html body.highways-shell #modal .form-section-rail > .btn:is(.active,.primary,[aria-current="true"],[aria-pressed="true"]) {background:var(--pn-icon-detail-gradient)!important;color:var(--pn-status-badge-ink)!important;}
+#modal .pn-week-detail :is(.pn-week-detail-hero,.pn-week-detail-pair > section,.pn-week-detail-note,.pn-week-detail-metrics > div) {box-shadow:var(--pn-control-depth);}
+@media (prefers-reduced-motion:no-preference) {
+ html:not([data-ui-motion="off"]) body.highways-shell :is(#modal,dialog) button.btn.pn-modal-action:not(:disabled) {transition:translate var(--pn-control-motion) var(--ease-out);}
+ html:not([data-ui-motion="off"]) body.highways-shell :is(#modal,dialog) button.btn.pn-modal-action:not(:disabled):active {translate:0 var(--pn-control-press-shift);}
+ dialog.pn-action-confirmation[open] {animation:pn-choice-reveal var(--dur-short) var(--ease-out);}
+}
+@media (forced-colors:active) {
+ html body.highways-shell :is(#modal,dialog) button.btn.pn-modal-action[data-modal-tone] {background:ButtonFace!important;color:ButtonText!important;border:1px solid ButtonText!important;box-shadow:none!important;}
+ html body.highways-shell :is(#modal,dialog) :is(.dialog-head,.hw-row-map-header) button[data-modal-action="close"][data-modal-icon-only] {border:0!important;}
+}
+
+/* Action-only review capsules reserve a genuine touch target without enlarging the paint. */
+@media (max-width:640px),(pointer:coarse) {
+ html body.highways-shell :is(#app.highways-ui,#modal) button.pill.pn-status-badge[data-review-record] {
+  position:relative;isolation:isolate;min-width:44px!important;min-height:44px!important;
+  background:none!important;box-shadow:none!important;
+ }
+ html body.highways-shell :is(#app.highways-ui,#modal) button.pill.pn-status-badge[data-review-record]::before {
+  content:"";position:absolute;z-index:-1;pointer-events:none;inset-inline:0;inset-block-start:50%;transform:translateY(-50%);
+  block-size:25px;border-radius:inherit;background:var(--pn-status-badge-gradient);box-shadow:var(--pn-control-depth);
+ }
+ html body.highways-shell :is(#app.highways-ui,#modal) button.pill.pn-status-badge[data-review-record]:focus-visible {outline:2px solid var(--focus-ring);outline-offset:2px;}
+}
+@media (forced-colors:active) and (max-width:640px),(forced-colors:active) and (pointer:coarse) {
+ html body.highways-shell :is(#app.highways-ui,#modal) button.pill.pn-status-badge[data-review-record]::before {border:1px solid ButtonText;box-shadow:none;}
+}/* required styles */
 
 .leaflet-pane,
 .leaflet-tile,

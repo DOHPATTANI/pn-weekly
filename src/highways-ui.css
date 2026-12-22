@@ -1470,3 +1470,9 @@ dialog.hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction){width:
 .hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction) .hw-row-map-surface > [data-direction-map]{height:100%;min-height:0;min-block-size:0}
 .hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction) .hw-row-map-surface > .pn-direction-map-placeholder{min-height:0}
 .hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction) .hw-row-map-feedback:empty{display:none}
+
+/* Desktop report tools follow the P.3-01 icon/label pattern; mobile keeps its existing three-action grid. */
+@media (max-width:640px){#app.highways-ui[data-screen="highways"] .hw-row-form-settings-desktop{display:none!important;}}
+@media (min-width:641px){#app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar{align-items:center;justify-content:flex-end;}}
+#modal .hw-row-width-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:var(--space-3);margin-block:var(--space-3);}
+#modal .hw-row-form-settings{margin-block:var(--space-2);}

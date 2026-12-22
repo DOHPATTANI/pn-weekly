@@ -32,37 +32,24 @@ try {
   await page.setViewportSize({width:375,height:812});await page.waitForFunction(()=>!document.querySelector('.sidebar').classList.contains('is-collapsed'));await page.locator('#mobile-menu').click();await page.waitForFunction(()=>!document.querySelector('.sidebar').inert);assert.equal(await page.locator('#sidebar-toggle').evaluate(el=>el===document.activeElement),true);await toggle.click();assert.equal(await sidebar.evaluate(el=>el.classList.contains('open')),false);assert.equal(await sidebar.evaluate(el=>el.inert),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   await context.close();
-  // The persistent theme button must use dock space, not a second overlay over page controls.
+  // Without a floating theme button, the dock uses the available width.
   const controls=await browser.newContext({viewport:{width:375,height:900},hasTouch:true,isMobile:true});
   const phone=await controls.newPage();await phone.goto(base);
   for(const width of [320,375,390,412,640,641,1440])for(const mode of ['dark','light']){
     await phone.setViewportSize({width,height:900});
     const bounds=await phone.evaluate(mode=>{
       document.documentElement.dataset.uiEffectiveMode=mode;
-      const theme=document.querySelector('#executiveTheme'),dock=document.querySelector('#mobile-bottom-nav');
+      const dock=document.querySelector('#mobile-bottom-nav');
       const box=el=>{const {x,y,width,height,right,bottom}=el.getBoundingClientRect();return {x,y,width,height,right,bottom};};
-      const themeBox=box(theme);
       const hit=(el,x,y)=>el.contains(document.elementFromPoint(x,y));
-      const tabs=[...dock.children].map(el=>{
-        const r=box(el),label=el.querySelector('span').getBoundingClientRect();
-        return {...r,labelFits:label.left>=r.x&&label.right<=r.right,hit:hit(el,r.x+r.width/2,r.y+r.height/2)};
-      });
-      return {theme:themeBox,dock:box(dock),tabs,themeHit:hit(theme,themeBox.x+themeBox.width/2,themeBox.y+themeBox.height/2),overflow:document.documentElement.scrollWidth>innerWidth, viewportWidth:innerWidth};
+      const tabs=[...dock.children].map(el=>{const r=box(el),label=el.querySelector('span').getBoundingClientRect();return {...r,labelFits:label.left>=r.x&&label.right<=r.right,hit:hit(el,r.x+r.width/2,r.y+r.height/2)};});
+      return {hasTheme:!!document.querySelector('#executiveTheme'),dock:box(dock),tabs,overflow:document.documentElement.scrollWidth>innerWidth,viewportWidth:innerWidth};
     },mode);
-    assert.equal(bounds.viewportWidth,width);
-    assert(bounds.themeHit&&!bounds.overflow,JSON.stringify({width,mode,bounds}));
+    assert.equal(bounds.viewportWidth,width);assert(!bounds.hasTheme&&!bounds.overflow,JSON.stringify({width,mode,bounds}));
     if(width<=640){
-      assert(bounds.theme.width>=44&&bounds.theme.height>=44);
-      assert(bounds.dock.width>0&&bounds.dock.right+6<=bounds.theme.x);
-      assert(bounds.theme.y>=bounds.dock.y&&bounds.theme.bottom<=bounds.dock.bottom,'theme stays within the dock band');
-      assert.equal(bounds.tabs.length,5);
-      assert(bounds.tabs.every(tab=>tab.width>=44&&tab.height>=44&&tab.labelFits&&tab.hit),JSON.stringify({width,mode,bounds}));
-    }else{
-      assert.equal(bounds.dock.width,0);
-      assert.equal(bounds.theme.width,46);
-      assert.equal(width-bounds.theme.right,22);
-      assert.equal(900-bounds.theme.bottom,22);
-    }
+      assert(bounds.dock.width>0&&Math.abs(bounds.dock.x-(width-bounds.dock.right))<=1);
+      assert.equal(bounds.tabs.length,5);assert(bounds.tabs.every(tab=>tab.width>=44&&tab.height>=44&&tab.labelFits&&tab.hit),JSON.stringify({width,mode,bounds}));
+    }else assert.equal(bounds.dock.width,0);
   }
   await controls.close();
   const restricted=await browser.newContext({viewport:{width:1200,height:850},reducedMotion:'reduce'});

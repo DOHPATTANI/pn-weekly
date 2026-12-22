@@ -83,10 +83,6 @@
   grid-row: 2;
   margin: 0 !important;
  }
- html body.highways-shell #app.highways-ui .pn-filter-asset > .p301-stat {
-  grid-column: 1 / -1;
-  justify-self: end;
- }
  html body.highways-shell #app.highways-ui .pn-filter-host > [data-pn-fold-panel],
  html body.highways-shell #app.highways-ui .pn-filter-host > :is(.hw-context-strip, .hint, .notice) {
   grid-column: 1 / -1;
@@ -365,16 +361,16 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   --pn-search-painted: 36px;
   --pn-search-pad: var(--space-1);
  }
- html body.highways-shell #app.highways-ui[data-screen="projects"] .pn-filter-host.pn-filter-shared {
+ html body.highways-shell #app.highways-ui:is([data-screen="projects"],[data-screen="p301"],[data-screen="assetHistory"],[data-screen="highways"],[data-screen="audit"],[data-screen="quality"],[data-screen="reports"]) .pn-filter-host.pn-filter-shared {
   --pn-search-painted: 36px;
   --pn-search-pad: var(--space-3xs);
  }
- html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="weekly"], [data-screen="projects"]) .pn-filter-host.pn-filter-shared {
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="weekly"], [data-screen="projects"], [data-screen="p301"], [data-screen="assetHistory"], [data-screen="highways"], [data-screen="audit"], [data-screen="quality"], [data-screen="reports"]) .pn-filter-host.pn-filter-shared {
   padding-block: var(--pn-search-pad) !important;
  }
 }
 @media screen and (pointer: fine) {
- html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="weekly"], [data-screen="projects"]) .pn-filter-host.pn-filter-shared > .search-field.pn-filter-search {
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="weekly"], [data-screen="projects"], [data-screen="p301"], [data-screen="assetHistory"], [data-screen="highways"], [data-screen="audit"], [data-screen="quality"], [data-screen="reports"]) .pn-filter-host.pn-filter-shared > .search-field.pn-filter-search {
   height: var(--pn-search-painted) !important;
   block-size: var(--pn-search-painted) !important;
   min-height: var(--pn-search-painted) !important;
@@ -503,7 +499,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
 
 /* Phone density: keep both search and filter hit targets intact. */
 @media screen and (max-width: 600px) and (pointer: coarse) {
- html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="projects"], [data-screen="reports"]) .pn-filter-host.pn-filter-host {
+ html body.highways-shell #app.highways-ui:is([data-screen="dashboard"], [data-screen="projects"], [data-screen="reports"], [data-screen="p301"], [data-screen="assetHistory"], [data-screen="highways"], [data-screen="audit"], [data-screen="quality"]) .pn-filter-host.pn-filter-host {
   --pn-search-pad: 0px;
   padding-block: 0 !important;
   border-block-width: 0 !important;
@@ -553,6 +549,7 @@ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-shared #dash
   border: 1px solid var(--pn-mobile-control-border);
   border-radius: inherit;
   background: var(--pn-mobile-control-fill);
+  box-shadow: var(--pn-control-depth);
  }
  html body.highways-shell #app.highways-ui :is(
    button.pn-archived-open, button.row-details-button:not(.pn-icon-action), button[data-row-details]:not(.pn-icon-action),
@@ -850,3 +847,41 @@ html body.highways-shell :is(#app.highways-ui, #modal) .selection-toolbar[data-s
   border-color: currentColor !important;
  }
 }
+
+
+/* Existing highway filters keep their controls, while the shared panel owns layout. */
+html body.highways-shell #app.highways-ui .pn-filter-shared #dashboard-tools-panel.pn-filter-road-panel > .hw-filter-actions {grid-column:1/-1;gap:var(--space-3)!important;}
+html body.highways-shell #app.highways-ui .pn-filter-shared #dashboard-tools-panel.pn-filter-road-panel > label.field {display:grid;gap:var(--space-1);min-width:0;}
+
+/* Shared clear is the only generic action; page-specific commands keep their own row. */
+html body.highways-shell #app.highways-ui .pn-contract-controls .pn-review-filter-actions {display:flex!important;justify-content:flex-end!important;grid-column:1/-1!important;}
+html body.highways-shell #app.highways-ui .pn-contract-controls #dashboard-clear {min-inline-size:0!important;white-space:nowrap;}
+html body.highways-shell #app.highways-ui .pn-contract-controls .pn-page-filter-actions:empty {display:none!important;}
+
+/* One visual owner for the app-wide search and filter disclosure. */
+@media screen {
+ html body.highways-shell #app.highways-ui .pn-filter-host > .search-field.pn-filter-search {
+  border:1px solid var(--pn-choice-border)!important;background:var(--pn-choice-surface)!important;box-shadow:var(--pn-choice-depth)!important;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host > .search-field.pn-filter-search:focus-within {
+  border-color:var(--focus-ring)!important;outline:1px solid var(--focus-ring);outline-offset:1px;
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host > :is(#dashboard-tools-toggle,.pn-filter-icon),
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-asset .advanced-filter-menu > summary.pn-filter-icon {
+  border:1px solid var(--pn-choice-border)!important;background:var(--pn-choice-surface)!important;box-shadow:var(--pn-choice-depth)!important;
+  border-radius:var(--radius-md)!important;color:var(--primary);
+ }
+ html body.highways-shell #app.highways-ui .pn-filter-host > :is(#dashboard-tools-toggle,.pn-filter-icon)[aria-expanded="true"],
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-asset .advanced-filter-menu[open] > summary.pn-filter-icon {
+  border-color:var(--primary)!important;background:color-mix(in srgb,var(--primary) 13%,var(--pn-choice-surface))!important;
+ }
+}
+@media (prefers-reduced-motion:no-preference) {
+ html:not([data-ui-motion="off"]) body.highways-shell #app.highways-ui .pn-filter-host :is(#dashboard-tools-panel,[data-pn-fold-panel],.advanced-filter-panel):not([hidden]) {animation:pn-choice-reveal var(--dur-short) var(--ease-out);}
+}
+@media (forced-colors:active) {
+ html body.highways-shell #app.highways-ui .pn-filter-host > :is(.search-field.pn-filter-search,#dashboard-tools-toggle,.pn-filter-icon),
+ html body.highways-shell #app.highways-ui .pn-filter-host.pn-filter-asset .advanced-filter-menu > summary.pn-filter-icon {border-color:ButtonText!important;box-shadow:none!important;}
+}
+
+html body.highways-shell #app.highways-ui[data-screen="catalog"] .pn-filter-host > .actions {grid-column:1/-1;justify-content:flex-end;flex-wrap:wrap;}

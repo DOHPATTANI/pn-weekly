@@ -1,138 +1,62 @@
-import {test,expect,type Page,type Locator} from '@playwright/test';
+import {test,expect} from '@playwright/test';
 import {normalizeState,applyWorkCodeCatalog} from '../../app.js';
-const record=(funding:string,year:number)=>({id:'QA-'+funding+'-'+year,contract:'QA-'+funding+'-'+year,title:'รายการทดสอบ '+year,funding,year});
-const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:11,years:[2568,2569],projects:[],reports:[],contractRegistry:[record('DOH',2569)]}));
+const record=(funding:string,year:number)=>({id:'QA-'+funding+'-'+year,contract:'QA-'+funding+'-'+year,title:'รายการทดสอบ '+year,funding,year,start:'2025-07-01',end:'2025-07-14',duration:14});
+const dto=(funding:string,year:number)=>({...applyWorkCodeCatalog(normalizeState({version:1,revision:11,years:[2568,2569],projects:[],reports:[],contractRegistry:[record(funding,year)]})),loadedScope:{funding,year,reportId:null}});
 test.use({serviceWorkers:'block'});
-async function fixture(page:Page,body:(group:string)=>Promise<unknown>,extraGroups:string[]=[]){
- const reads:string[]=[],unexpected:string[]=[],errors:string[]=[];
+test('P.3-01 register follows only the global year and funding controls',async({page})=>{
+ const reads:{funding:string,year:number}[]=[],unexpected:string[]=[],errors:string[]=[];
  await page.addInitScript(()=>localStorage.setItem('pn-weekly-filters',JSON.stringify({year:2569,funding:'DOH'})));
  page.on('pageerror',e=>errors.push(e.message));
  await page.context().route('**/*',async route=>{
   const url=new URL(route.request().url());
-  if(url.hostname==='127.0.0.1')return route.continue();
+  if(['127.0.0.1','localhost'].includes(url.hostname))return route.continue();
   if(!url.hostname.endsWith('.supabase.co'))return route.abort();
   const rpc=url.pathname.split('/').at(-1);
-  if(rpc==='pn2_load_scope'||rpc==='pn2_load_screen')return route.fulfill({json:{...workspace,loadedScope:{funding:'DOH',year:2569,reportId:null},fundingSources:[...workspace.fundingSources,...extraGroups.map(id=>({id,name:id}))]}});
-  if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
-  if(rpc==='pn2_load_p301_export'){
-   const {requested_funding:group}=route.request().postDataJSON();reads.push(group);
-   return route.fulfill({json:await body(group)});
+  if(rpc==='pn2_load_scope'||rpc==='pn2_load_screen'){
+   const b=route.request().postDataJSON()||{},funding=b.requested_funding||'DOH',year=Number(b.requested_year||2569);
+   reads.push({funding,year});return route.fulfill({json:dto(funding,year)});
   }
+  if(rpc==='pn2_load_branding')return route.fulfill({json:{}});
   unexpected.push(rpc||'no RPC');return route.abort();
  });
  await page.goto('/p301');
- const preview=page.locator('#p301-scope-preview'),status=preview.getByRole('status'),table=preview.getByRole('table',{name:'ทะเบียน พ.3-01 แบบดูอย่างเดียว'});
- await preview.locator('summary').click();
- const choose=async(kind:string,name:RegExp,press:(locator:Locator)=>Promise<void>)=>{
-  await press(preview.locator('#p301-preview-'+kind+'-trigger'));
-  await press(preview.locator('#p301-preview-'+kind+'-list').getByRole('option',{name}));
- };
- return {preview,status,table,choose,reads,unexpected,errors};
-}
-const dto=(group:string)=>({revision:11,activeFunding:group,settings:{p301:{}},contractRegistry:[record(group,2568),record(group,2569)],contractors:[],workCodes:[]});
-test('P.3-01 local scope follows the header, then checks independent alternate reads without changing canonical controls',async({page,hasTouch})=>{
- let release!:()=>void;const wait=new Promise<void>(resolve=>{release=resolve;});
- try {
-  const f=await fixture(page,async group=>{if(group==='DOH')await wait;return dto(group);});
-  const press=(l:Locator)=>hasTouch?l.tap():l.click();
-  await expect(f.table).toContainText('QA-DOH-2569');expect(f.reads).toEqual([]);
-  await f.choose('year',/^2568$/,press);await expect.poll(()=>f.reads).toEqual(['DOH']);
-  await f.choose('funding',/^งบจังหวัด$/,press);await expect(f.table).toContainText('QA-PROVINCE-2568');
-  expect(f.reads).toEqual(['DOH','PROVINCE']);
-  const first=page.waitForResponse(r=>r.url().includes('pn2_load_p301_export')&&r.request().postDataJSON().requested_funding==='DOH');
-  release();await (await first).finished();
-  await expect(f.table).toContainText('QA-PROVINCE-2568');
-  await f.choose('year',/^ทุกปีงบประมาณ$/,press);
-  await expect(f.table).toContainText('QA-PROVINCE-2569');await expect(f.table).toContainText('QA-PROVINCE-2568');
-  expect(f.reads).toEqual(['DOH','PROVINCE']);
-  await expect(f.table.getByRole('button')).toHaveCount(0);
-  await expect(page.locator('#institutional-scope #year')).toHaveValue('2569');
-  await expect(page.locator('#institutional-scope #funding-select')).toHaveValue('DOH');
-  await expect(page.locator('.p301-register table')).toContainText('QA-DOH-2569');
-  await expect(page.locator('.p301-register table')).not.toContainText('QA-PROVINCE');
-  await expect(f.preview.locator('select[name=p301PreviewFunding] option').filter({hasText:'ทุกกลุ่มงบ'})).toHaveCount(1);
-  expect(f.unexpected).toEqual([]);expect(f.errors).toEqual([]);
- }finally{release();}
-});
-test('P.3-01 refuses mismatched funding rather than showing misleading results',async({page,hasTouch})=>{
- const f=await fixture(page,async()=>dto('DOH'));
- const press=(l:Locator)=>hasTouch?l.tap():l.click();
- await expect(f.table).toBeVisible();
- await f.choose('funding',/^งบจังหวัด$/,press);
- await expect(f.status).toHaveText('ตรวจข้อมูลสำหรับขอบเขตนี้ไม่ได้');
- await expect(f.table).toHaveCount(0);
- await expect(f.preview.getByRole('button',{name:'ลองโหลดอีกครั้ง'})).toBeVisible();
- expect(f.reads).toEqual(['PROVINCE']);expect(f.unexpected).toEqual([]);expect(f.errors).toEqual([]);
-});
-
-test('all funding stays off by default and waits for every group at matching revision, never over two in flight',async({page,hasTouch})=>{
- let release!:()=>void;const first=new Promise<void>(resolve=>{release=resolve;});
- let active=0,maxActive=0;
- const f=await fixture(page,async group=>{
-  active++;maxActive=Math.max(maxActive,active);
-  if(group==='DOH'||group==='PROVINCE')await first;
-  const result=dto(group);
-  active--;
-  return {...result,workCodes:[{id:'QA-catalog',name:'QA-catalog',recognitionType:group==='F3'?'expense':'asset'}],
-   contractRegistry:[...result.contractRegistry,...(group==='F4'?Array.from({length:24},(_,i)=>({...record(group,2568),id:'extra-'+i,contract:'QA-extra-'+i})):[])].map(r=>({...r,workCodeId:'QA-catalog'}))};
- },['F3','F4']);
- const press=(l:Locator)=>hasTouch?l.tap():l.click();
- try{
-  await expect(f.table).toContainText('QA-DOH-2569');expect(f.reads).toEqual([]);
-  await f.choose('funding',/^ทุกกลุ่มงบ$/,press);
-  await expect.poll(()=>f.reads.slice().sort()).toEqual(['DOH','PROVINCE']);
-  await expect(f.table).toHaveCount(0);
-  release();
-  await expect(f.status).toHaveText(/2569.*ทุกกลุ่มงบ.*4 รายการ/);
-  await expect(f.table.getByRole('row').filter({hasText:'QA-F3-2569'})).toContainText('รับรู้เป็นค่าใช้จ่าย');
-  await expect(f.table.getByRole('row').filter({hasText:'QA-F4-2569'})).toContainText('รอตรวจข้อมูล');
-  expect(maxActive).toBeLessThanOrEqual(2);
-  await f.choose('year',/^ทุกปีงบประมาณ$/,press);
-  await expect(f.status).toHaveText(/ทุกปีงบประมาณ.*ทุกกลุ่มงบ.*32 รายการ/);
-  await expect(f.table.locator('tbody tr')).toHaveCount(25);
-  await press(f.preview.getByRole('button',{name:'ถัดไป',exact:true}));
-  await expect(f.preview).toContainText('หน้า 2 / 2');
-  await expect(f.table.locator('tbody tr')).toHaveCount(7);
-  expect(f.reads.slice().sort()).toEqual(['DOH','F3','F4','PROVINCE']);expect(f.unexpected).toEqual([]);
-  await expect(page.locator('#institutional-scope #year')).toHaveValue('2569');
-  await expect(page.locator('#institutional-scope #funding-select')).toHaveValue('DOH');
- }finally{release();}
-});
-for(const mode of ['mixed','uniform-newer'])test('all funding refuses '+mode+' snapshots without partial totals',async({page,hasTouch})=>{
- const f=await fixture(page,async group=>({...dto(group),revision:mode==='uniform-newer'||group==='PROVINCE'?12:11}));
- const press=(l:Locator)=>hasTouch?l.tap():l.click();
- await expect(f.table).toBeVisible();
- await f.choose('funding',/^ทุกกลุ่มงบ$/,press);
- await expect(f.status).toHaveText(/ยังยืนยันข้อมูลครบทุกกลุ่มงบไม่ได้/);
- await expect(f.table).toHaveCount(0);
- expect(f.reads.slice().sort()).toEqual(['DOH','PROVINCE']);expect(f.unexpected).toEqual([]);
-});
-test('all funding beyond the group cap stays read-only with no requests',async({page,hasTouch})=>{
- const f=await fixture(page,async group=>dto(group),['F3','F4','F5']);
- const press=(l:Locator)=>hasTouch?l.tap():l.click();
- await expect(f.table).toBeVisible();
- await f.choose('funding',/^ทุกกลุ่มงบ$/,press);
- await expect(f.status).toHaveText(/กรุณาเลือกทีละกลุ่ม/);
- await expect(f.table).toHaveCount(0);
- expect(f.reads).toEqual([]);expect(f.unexpected).toEqual([]);
-});
-
-test('changing choice mid-read cannot exceed two preview reads or install a superseded aggregate',async({page,hasTouch})=>{
- let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
- let active=0,maximum=0;
- const f=await fixture(page,async group=>{active++;maximum=Math.max(maximum,active);if(group!=='F3')await gate;active--;return dto(group);},['F3','F4']);
- const press=(l:Locator)=>hasTouch?l.tap():l.click();
- try{
-  await expect(f.table).toBeVisible();
-  await f.choose('funding',/^ทุกกลุ่มงบ$/,press);
-  await expect.poll(()=>f.reads).toHaveLength(2);
-  await f.choose('funding',/^F3$/,press);
-  await expect(f.status).toHaveText('กำลังโหลดข้อมูลสำหรับดูอย่างเดียว…');
-  expect(f.reads).toHaveLength(2);
-  release();
-  await expect(f.table).toContainText('QA-F3-2569');
-  await expect(f.table).not.toContainText('QA-DOH');
-  expect(f.reads.slice().sort()).toEqual(['DOH','F3','PROVINCE']);
-  expect(maximum).toBeLessThanOrEqual(2);expect(f.unexpected).toEqual([]);
- }finally{release();}
+ const table=page.locator('.p301-register table'),year=page.locator('#institutional-scope #year'),funding=page.locator('#institutional-scope #funding-select');
+ await expect(table).toContainText('QA-DOH-2569');
+ await expect(page.locator('#p301-scope-preview')).toHaveCount(0);
+ await expect(page.getByText('ดูทะเบียน พ.3-01 แยกตามปีและกลุ่มงบ',{exact:true})).toHaveCount(0);
+ await expect(year).toHaveValue('2569');await expect(funding).toHaveValue('DOH');
+ await expect(page.locator('#p301-preview-all')).toHaveAccessibleName('พิมพ์ / รายงาน');
+ await expect(page.locator('#p301-year-export')).toHaveCount(1);
+ const filterCard=page.locator('.p301-filter-card'),search=filterCard.locator('#p301-search');
+ await expect(page.locator('[data-p301-filter=all]')).toHaveCount(0);
+ await expect(page.locator('.p301-register #p301-search')).toHaveCount(0);
+ await expect(search).toBeVisible();
+ await search.fill('NO-MATCH-FIXTURE');await expect(table).toContainText('ไม่พบสัญญา');
+ await search.fill('');await expect(table).toContainText('QA-DOH-2569');
+ const pending=page.locator('[data-p301-filter=pending]');
+ await pending.click();await expect(pending).toHaveAttribute('aria-pressed','true');
+ await pending.click();await expect(pending).toHaveAttribute('aria-pressed','false');await expect(table).toContainText('QA-DOH-2569');
+ const toggle=filterCard.locator('#dashboard-tools-toggle'),grid=filterCard.locator('#dashboard-tools-panel');
+ await expect(filterCard).toHaveClass(/pn-shared-contract-filter/);await toggle.click();await expect(grid).toBeVisible();
+ const geometry=await grid.evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,gap:getComputedStyle(el).columnGap}));
+ expect(geometry).toEqual({columns:2,gap:'12px'});
+ await expect(filterCard.locator('#p301-filter-budget-trigger')).toBeVisible();
+ await expect(filterCard.locator('#p301-filter-assetCategory-trigger')).toBeVisible();
+ await expect(filterCard.locator('#dashboard-people-toggle')).toHaveCount(0);
+ await expect(filterCard.locator('#dashboard-clear')).toHaveText('ล้าง');
+ await expect(filterCard.locator('#p301-filter-contractor-trigger')).toBeVisible();await expect(filterCard.locator('#p301-filter-personnel-trigger')).toBeVisible();
+ const status=filterCard.locator('#p301-filter-status-trigger'),choices=filterCard.locator('#p301-filter-status-popup');
+ await status.click();
+ await expect(choices.getByRole('option')).toHaveText(['สถานะสัญญา (ทั้งหมด)','กำลังดำเนินการ','รอส่งมอบงาน','รอเบิกจ่าย','เบิกจ่ายแล้ว','หมดอายุสัญญา']);
+ await choices.getByRole('option',{name:'หมดอายุสัญญา'}).click();await expect(table).toContainText('QA-DOH-2569');
+ await status.click();await choices.getByRole('option',{name:'เบิกจ่ายแล้ว'}).click();await expect(table).toContainText('ไม่พบสัญญา');
+ await filterCard.locator('#dashboard-clear').click();await expect(table).toContainText('QA-DOH-2569');
+ const bounds=await page.evaluate(()=>{const a=document.querySelector('.p301-filter-card')!.getBoundingClientRect(),b=document.querySelector('.p301-register')!.getBoundingClientRect();return b.top-a.bottom;});
+ expect(bounds).toBeGreaterThanOrEqual(8);
+ if(await grid.isVisible())await toggle.click();
+ await year.selectOption('2568');await expect(table).toContainText('QA-DOH-2568');await expect(table).not.toContainText('QA-DOH-2569');
+ await funding.selectOption('PROVINCE');await expect(table).toContainText('QA-PROVINCE-2568');await expect(table).not.toContainText('QA-DOH-2568');
+ await expect(year).toHaveValue('2568');await expect(funding).toHaveValue('PROVINCE');
+ await expect(page.locator('#p301-scope-preview')).toHaveCount(0);
+ expect(reads.some(s=>s.year===2568&&s.funding==='PROVINCE')).toBe(true);expect(unexpected).toEqual([]);expect(errors).toEqual([]);
 });

@@ -95,6 +95,21 @@ test('Contract parent and personnel pickers retain native scope, dependent value
  await expect(form.locator('[name=classificationActivity] option[value="'+otherProject.activity!.id+'"]')).toHaveCount(1);
  await expect(form.locator('[name=classificationActivity] option[value="'+otherSafetyActivity.activity!.id+'"]')).toHaveCount(0);
  await expect(form.locator('[name=year] option')).toHaveCount(2);
+ await expect(form.locator('#registry-master-budgetAccounts-trigger')).toContainText('QA unused account');
+ await expect(form.locator('#registry-master-contractors-trigger')).toContainText('QA contractor');
+ await expect(form.locator('[name=contractorName]')).toBeHidden();
+ await form.locator('#registry-master-contractors-trigger').click();
+ await form.locator('#registry-master-contractors-search').fill('QA new contractor');
+ await form.locator('#registry-master-contractors-list').getByRole('option',{name:'ใช้ข้อความ “QA new contractor”'}).click();
+ await expect(form.locator('[name=contractorName]')).toHaveValue('QA new contractor');
+ await expect(form.locator('[data-registry-add-master=contractors]')).toBeVisible();
+ await form.locator('#registry-unit-choice-trigger').click();
+ await form.locator('#registry-unit-choice-search').fill('หน่วยทดสอบ QA');
+ await form.locator('#registry-unit-choice-list').getByRole('option',{name:'ใช้ข้อความ “หน่วยทดสอบ QA”'}).click();
+ await expect(form.locator('[name=unit]')).toHaveValue('หน่วยทดสอบ QA');
+ await expect(page.locator('#modal [data-cancel-contract]')).toHaveAttribute('data-modal-tone','neutral');
+ await expect(page.locator('#modal > #modal-content .dialog-head [data-close]').first()).toHaveCSS('border-top-width','0px');
+
  await expect(form.locator('[name=funding] option')).toHaveCount(2);
 
  await form.locator('[data-contract-child-table=inspection] [data-contract-child-add]').click();
@@ -104,6 +119,14 @@ test('Contract parent and personnel pickers retain native scope, dependent value
  await expect(child.locator('[name=duty]')).toHaveValue('ผู้ควบคุมงาน');
  await select('person-duty','ผู้ช่วยผู้ควบคุมงาน');
  await expect(child.locator('[name=duty]')).toHaveValue('ผู้ช่วยผู้ควบคุมงาน');
+ await expect(child.locator('[name=name]')).toBeHidden();
+ await child.locator('#contract-person-name-trigger').click();
+ await child.locator('#contract-person-name-search').fill('QA ผู้ควบคุมใหม่');
+ await child.locator('#contract-person-name-list').getByRole('option',{name:'ใช้ข้อความ “QA ผู้ควบคุมใหม่”'}).click();
+ await expect(child.locator('[name=name]')).toHaveValue('QA ผู้ควบคุมใหม่');
+ await expect(child.locator('[data-contract-child-save]')).toHaveAttribute('data-modal-tone','edit');
+ await expect(child.locator('.dialog-head [data-modal-action=close]')).toHaveCSS('border-top-width','0px');
+
  await child.getByRole('button',{name:'ยกเลิก',exact:true}).click();
  await expect(child).toHaveCount(0);
  await expect(form.locator('[name^=person_]')).toHaveCount(0);

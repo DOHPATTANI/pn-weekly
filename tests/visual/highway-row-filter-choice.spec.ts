@@ -71,7 +71,10 @@ test('ROW section search is read-only and restore focus after a committed filter
  await expect(nativeSection).toHaveValue('');
  await expect(primary).toBeVisible();await expect(secondary).toBeVisible();
  if(info.project.name==='mobile-390'){
-  await expect(primary.locator('td').nth(1)).toHaveAttribute('data-label','ความกว้างเขตทางทั้งหมด');
+  const identity=primary.locator('td[data-label="สายทาง / ตอน"]'),width=primary.locator('td[data-label="ความกว้างเขตทางทั้งหมด"]');
+  await expect(identity).toHaveCount(1);await expect(width).toHaveCount(1);await expect(width).toBeVisible();
+  await expect(width).toContainText(/40(?:\.0+)?/);
+  expect(await width.evaluate(el=>el.previousElementSibling?.getAttribute('data-label'))).toBe('สายทาง / ตอน');
  }else{
   await expect(page.getByRole('columnheader',{name:'ความกว้างเขตทางทั้งหมด'})).toHaveCount(1);
  }

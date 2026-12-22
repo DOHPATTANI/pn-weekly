@@ -163,6 +163,8 @@ for(const narrow of [false,true])for(const mode of ['light','dark'])test('ROW tr
   for(const label of await labels.all())await expect(label).toBeVisible();
  }
  await modal.locator('#hw-row-report-template').selectOption('roadnet');
- await expect(modal.locator('#hw-row-report-print-actions')).toBeHidden();
+ await expect(modal.locator('#hw-row-report-print')).toBeEnabled();
+ await expect(modal.locator('#hw-row-report-image')).toBeEnabled();
+ await expect(modal.locator('#hw-row-report-xlsx')).toBeEnabled();
  expect(unexpected).toEqual([]);
 });

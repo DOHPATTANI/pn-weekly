@@ -1,0 +1,25 @@
+import {expect,test} from '@playwright/test';
+import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
+test.use({serviceWorkers:'block'});
+const year=2569,funding='DOH',p={id:'qa-report-contract',contract:'QA-REPORT',title:'Synthetic contract',year,funding,category:'UNCATEGORIZED',start:'2026-01-01',end:'2026-12-31',duration:365};
+const make=(id:string,locked:boolean,start:string,end:string)=>({id,year,funding,title:id,start,end,reference:end,locked,entries:{[p.id]:{plan:50,actual:30,weekly:0,confirmed:true}},...(locked?{snapshots:{[p.id]:p}}:{})});
+const data=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[year],projects:[p],reports:[make('QA-LOCKED',true,'2026-10-06','2026-10-12'),make('QA-DRAFT',false,'2026-10-13','2026-10-19')],settings:{}}));
+test('report archive uses common searchable status and settings-only theme',async({page})=>{
+ const writes:string[]=[],errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{localStorage.setItem('pn-weekly-filters',JSON.stringify({year:2569,funding:'DOH'}));localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'ocean',mode:'light',fontSize:16,motion:false}));});
+ await page.route('**/*',r=>{const u=new URL(r.request().url()),rpc=u.pathname.split('/').at(-1)||'';if(['localhost','127.0.0.1'].includes(u.hostname))return r.continue();if(['pn2_load_screen','pn2_load_scope','pn2_revalidate_scope'].includes(rpc))return r.fulfill({json:data});if(rpc==='pn2_load_branding')return r.fulfill({json:{}});if(/patch|save|delete|commit/.test(rpc))writes.push(rpc);return r.abort();});
+ await page.goto('/reports');await expect(page.locator('.archive-table')).toBeVisible();
+ await expect(page.locator('#executiveTheme')).toHaveCount(0);
+ await expect(page.locator('.pn-filter-host .pn-filter-search #archive-search')).toBeVisible();
+ await page.locator('#dashboard-tools-toggle').click();
+ await expect(page.locator('#archive-status-choice-trigger')).toBeVisible();
+ await page.locator('#archive-status-choice-trigger').click();await page.locator('#archive-status-choice-search').fill('ฉบับร่าง');await page.locator('#archive-status-choice-list').getByRole('option',{name:'ฉบับร่าง'}).click();
+ await expect(page.locator('.archive-table tr[data-select-id="QA-DRAFT"]')).toBeVisible();await expect(page.locator('.archive-table tr[data-select-id="QA-LOCKED"]')).toHaveCount(0);
+ await page.locator('#dashboard-clear').click();await expect(page.locator('.archive-table tr[data-select-id]')).toHaveCount(2);
+ await page.locator('#archive-search').fill('ไม่พบ QA');await expect(page.locator('.archive-table tr[data-select-id]')).toHaveCount(0);
+ await page.locator('.pn-filter-search .search-clear').click();await expect(page.locator('.archive-table tr[data-select-id]')).toHaveCount(2);
+ await page.goto('/settings');await expect(page.locator('#ui-theme-mode')).toBeVisible();await expect(page.locator('#executiveTheme')).toHaveCount(0);
+ await page.locator('#ui-theme-mode').click();await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');await page.locator('#theme-confirm').click();
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('pn-weekly-ui-theme-v1')||'{}').mode)).toBe('dark');
+ expect(writes).toEqual([]);expect(errors).toEqual([]);
+});
