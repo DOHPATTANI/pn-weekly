@@ -7,6 +7,9 @@ const icon = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
 for (const theme of ['light','dark'] as const) {
  test('shared icon and label actions center together in '+theme, async ({page}, info) => {
   const widths=info.project.name==='mobile-390'?[320,390]:[info.project.name==='desktop-reference'?1440:768];
+  // These geometry assertions use fallback fonts so the isolated CI runner needs no CDN.
+  await page.route(url=>url.origin==='https://fonts.googleapis.com'&&url.pathname==='/css2',
+   route=>route.fulfill({status:200,contentType:'text/css',body:'/* use local fallback fonts */'}));
   await page.setContent(`<!doctype html><html data-ui-effective-mode="${theme}"><head><meta charset="utf-8"></head><body class="highways-shell">
    <main id="app" class="highways-ui" data-screen="projects">
     <div style="width:min(100%,290px)">
