@@ -2,6 +2,7 @@
 // This module receives UI and persistence callbacks; no separate database state.
 // Shared 24px action glyphs. Soft inset planes add depth without changing the silhouette.
 const ACTION_GLYPHS=Object.freeze({
+ columns:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M3 10h18"/>',
  previous:'<path d="m15 6-6 6 6 6"/>',sort:'<path d="m8 8 4-4 4 4m-8 8 4 4 4-4"/>',
  warning:'<path d="M10.3 4.8 3.2 18a1.6 1.6 0 0 0 1.4 2.3h14.8a1.6 1.6 0 0 0 1.4-2.3L13.7 4.8a2 2 0 0 0-3.4 0ZM12 9v4m0 3h.01"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 2.5 2.5L16 13"/>',

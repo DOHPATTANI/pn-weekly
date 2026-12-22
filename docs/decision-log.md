@@ -1225,3 +1225,8 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 
 - Fetch the canonical index with a new cache key and no-store on Service Worker install and online navigation. The unchanged visible version label does not decide build identity; existing app/CSS/member byte validation is the gate.
 - Retain the existing completed-build fallback and each open tab's release pin. No forced reload, blanket cache flush, IndexedDB, pending work, or database changes. Revert this commit to return to the previous index revalidation policy if required.
+
+### 2026-12-22 · Keep Highway row actions inside resized tables
+
+- The desktop width lock keeps the existing per-table data widths and reserves enough management-column width for the usual actions on one row. If controls grow past that reserve, wrap inside the cell instead of spilling outside the table. Reuse the single accessible Column Width icon directly before Manage.
+- Check all four Highway owners with narrow local widths, drag, reload, and keyboard reset; touch layout has no desktop resize controls. UI-only rollback: revert this patch and regenerate runtime. No database or export changes.

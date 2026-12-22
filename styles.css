@@ -14983,6 +14983,8 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
 
 @media (min-width: 901px) and (hover: hover) and (pointer: fine) {
  #app [data-pn-column-menu] { display: block; flex: none; position: relative; }
+ #app [data-pn-column-menu] > summary { list-style: none; }
+ #app [data-pn-column-menu] > summary::-webkit-details-marker { display: none; }
  #app [data-pn-column-menu] > [data-pn-column-reset] {
   position: absolute;
   z-index: var(--z-dropdown);
@@ -15009,18 +15011,26 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
   width: calc(var(--pn-table-column-width) + var(--pn-action-column-width, 0px)) !important;
   min-width: 0 !important;
  }
- #app table.operational-table[data-pn-width-locked].is-highway-managing { --pn-action-column-width: 126px; }
+ /* Icon rails need room for the actions, independent of data-column presets. */
+ #app table.operational-table[data-pn-width-locked].is-highway-managing { --pn-action-column-width: 256px; }
  #app table.operational-table[data-pn-width-locked] th[data-pn-sort-column] {
   box-sizing: border-box;
   width: var(--pn-column-width) !important;
   min-width: var(--pn-column-width) !important;
  }
- #app table.operational-table[data-pn-width-locked].is-highway-managing:is([data-table-owner="highways-sections"],[data-table-owner="highways-pavement"],[data-table-owner="highways-row"]) { --pn-action-column-width: 220px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing[data-table-owner="highways-sections"] { --pn-action-column-width: 304px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing[data-table-owner="highways-pavement"] { --pn-action-column-width: 288px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing[data-table-owner="highways-row"] { --pn-action-column-width: 336px; }
  #app table.operational-table[data-pn-width-locked].is-highway-managing :is(th,td).management-column {
   box-sizing: border-box;
   width: var(--pn-action-column-width) !important;
   min-width: var(--pn-action-column-width) !important;
   max-width: var(--pn-action-column-width) !important;
+ }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing td.management-column :is(.row-actions,.actions) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  flex-wrap: wrap !important;
  }
  #app table.operational-table[data-pn-width-locked] td { overflow-wrap: anywhere; }
 }

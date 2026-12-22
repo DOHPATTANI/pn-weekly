@@ -93,7 +93,7 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
  const measure=()=>Object.fromEntries(heads.map(head=>[head.dataset.pnSortColumn,Math.max(minWidth(head),Math.min(maxWidth,Math.round(head.getBoundingClientRect().width)))]));
  const menu=document.createElement('details');
  menu.dataset.pnColumnMenu='';
- menu.innerHTML='<summary class="btn">คอลัมน์</summary><button class="btn" type="button" data-pn-column-reset>คืนขนาดอัตโนมัติ</button>';
+ menu.innerHTML='<summary class="btn icon-action" aria-label="ตั้งค่าความกว้างคอลัมน์" title="ตั้งค่าความกว้างคอลัมน์">'+miniIcon('columns')+'</summary><button class="btn" type="button" data-pn-column-reset>คืนขนาดอัตโนมัติ</button>';
  toolbar.insertBefore(menu,toolbar.querySelector('[data-highway-table-manage]'));
  const reset=menu.querySelector('button');
  reset.onclick=()=>{
