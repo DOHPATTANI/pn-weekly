@@ -4590,6 +4590,17 @@ html body.highways-shell #mobile-dock-more:focus-visible {
 #app.highways-ui [data-reference-metrics="p301"] .reference-metric-copy .v {
  text-align: end;
 }
+#app.highways-ui[data-screen="assetHistory"] .ah-filter-search { margin-block-start: var(--space-3); }
+#app.highways-ui[data-screen="assetHistory"] .ah-filter-search > .search { width: 100%; }
+#app.highways-ui[data-screen="assetHistory"] .ah-ledger-card .p301-table-tools:empty { display: none; }
+#app.highways-ui[data-screen="assetHistory"] .ah-kpi-heading {
+ display: grid;
+ grid-template-columns: auto minmax(0, 1fr);
+ align-items: start;
+ gap: var(--space-2);
+ text-align: end;
+}
+#app.highways-ui[data-screen="assetHistory"] .ah-kpi-heading > svg { color: var(--text-secondary); }
 #app.highways-ui[data-screen="assetHistory"] .ah-kpi-grid > .ah-kpi {
  background: color-mix(in srgb, var(--asset-summary-fill) 88%, var(--bg-surface)) !important;
 }

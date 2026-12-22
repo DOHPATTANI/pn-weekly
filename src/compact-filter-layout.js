@@ -99,11 +99,6 @@ const mountPNCompactFilters=(()=>{
    }
    setupFilterHost(host,panel,host.getAttribute('aria-label')||'highways',selector);
   }
-  if(view==='assetHistory'){
-   const host=app.querySelector('.ah-filter-card'),panel=host?.querySelector('.history-filters');
-   if(panel)panel.classList.add('pn-filter-grid');
-   setupFilterHost(host,panel,'asset-history','#history-search');
-  }
   if(view==='reports'){
    const host=app.querySelector('.archive-period.filter-bar-inline'),panel=host?.querySelector('.period-control');
    if(host&&panel){

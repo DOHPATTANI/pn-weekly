@@ -1,5 +1,11 @@
 # Decision log
 
+## 2026-12-22 - Show Asset History search and filters together
+
+- Local Asset History review: place the existing list search in the visible filter panel and stop collapsing those four existing choices into a drawer. Right-align each summary title and figure, add shared decorative glyphs and remove duplicate secondary descriptions. Preserve the missing registry-link warning, genuine counts, filtering, theme and database connection.
+- Rollback: revert this local commit and regenerate bundles. No production publish or data changes.
+
+
 ## 2026-12-22 - COM-FEE local UI review stack (not a release)
 
 - Local-only review on top of 2370fce9: adopt Longdo toolbar e2dc4c9, Highway summaries 6c82c35, Weekly status f431df1 and QuickEdit f6cd5d2, and shared KPI ad5801f. Apply only source and focused tests, regenerate bundles; keep current release PWA behavior and no database/schema changes.
