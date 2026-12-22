@@ -1,5 +1,10 @@
 # Decision log
 
+## 2026-12-22 - Preserve official disjoint control-section ranges in ROW reports
+
+- One official route/control code and name can own more than one non-overlapping district interval. Keep each row's original owned stable section ID, use one logical General group and one Roadnet sheet, and list each official interval separately in the Roadnet header. Do not fill gaps, combine conflicting identities, or change selected scope or any source records.
+- Group only matching canonical route/name/depot and verified disjoint intervals. Reject inconsistent or out-of-scope inputs rather than grouping by guessed names or station. Roll back the change independently via the source commit and regenerate.
+
 ## 2026-12-22 - Add General ROW reports and bounded Highway report tools
 
 - The ROW report defaults to General. Use only the current filtered dataset and official control-section IDs. One selected section names the file and sheet; with all sections and an explicit depot the report uses the depot name and one ทั้งหมด sheet. Excel follows the corresponding General reference; print/PDF and PNG share the same A4 renderer. Single-section PDF and PNG follow the common renderer, not a separate supplied reference. Roadnet remains the original workbook.

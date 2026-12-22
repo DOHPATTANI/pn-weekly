@@ -2172,7 +2172,11 @@ function openRowReport(){
  const rawById=new Map(source.map(row=>[String(row.id),row]));
  if(rows.some(row=>{const raw=rawById.get(String(row.id));return !raw||raw.isReadOnlySample||(raw.sourceSystem??raw.source_system)==='synthetic_phase2_sample';}))
   return (0,host.toast)('ไม่สามารถส่งออกรายงานที่มีข้อมูลตัวอย่าง',true);
- const ids=new Set(rows.map(row=>row.sectionId)),sections=vm.sectionOptions.filter(s=>ids.has(s.id)&&s.isActive).map(s=>({...s}));
+ const ids=new Set(rows.map(row=>row.sectionId)),registryById=new Map((control.sections||[]).map(s=>[String(s.id),s]));
+ const sections=vm.sectionOptions.filter(s=>ids.has(s.id)&&s.isActive).map(s=>{
+  const src=registryById.get(String(s.id));
+  return {...s,routeId:String(src?.routeId??src?.route_id??''),depotId:String(src?.depotId??src?.depot_id??'')};
+ });
  const depotId=highwayState.rowFilters.depotId, depotName=depotId?(control.depots||[]).find(d=>String(d.id)===String(depotId))?.name:'';
  if(depotId&&!depotName)return (0,host.toast)('ไม่พบชื่อหมวดทางหลวงที่เลือก กรุณาโหลดข้อมูลล่าสุด',true);
    const sectionId=highwayState.rowFilters.sectionId,asOf=new Date(),zip=host.zip;
@@ -2181,20 +2185,23 @@ const $=host.$,choice=$('#hw-row-report-template'),status=$('#hw-row-report-stat
  const frame=$('#hw-row-report-preview'),print=$('#hw-row-report-print'),image=$('#hw-row-report-image'),printActions=$('#hw-row-report-print-actions');
  const general=()=>choice.value==='general';
  const open=()=>choice.isConnected&&choice.closest('dialog')?.open;
- let model,layout,loaded=false,preparing=false,imageBusy=false;
+ let model,layout,resolvedGroups,loaded=false,preparing=false,imageBusy=false;
  const fresh=()=>{
   if(!open())return false;
   if(usable())return true;
   save.disabled=true;if(print)print.disabled=image.disabled=true;
   status.textContent='ข้อมูลหรือตัวกรองเปลี่ยน กรุณาปิดแล้วเปิดรายงานใหม่';return false;
  };
- const reportModel=()=>model??=buildRowGeneralReportModel({rows,sections,asOf,sectionId,depotName},{formatStation:host.pnRowChainage.format});
+ const reportInput={rows,sections,asOf,sectionId,depotName};
+ const resolveSections=input=>resolvedGroups??=resolveRowReportGroups(input);
+ const reportModel=()=>model??=buildRowGeneralReportModel(reportInput,{formatStation:host.pnRowChainage.format,resolveSections});
  const excel=(data,filename,type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')=>(0,host.download)(data,filename,type,{timestamp:false,preserveSpaces:true});
  const paint=()=>{
   if(!fresh())return;
   const isGeneral=general();
   save.disabled=false;
-    status.textContent='ใช้ทุกรายการตามตัวกรองปัจจุบัน '+rows.length+' รายการ · '+ids.size+' ตอนควบคุม';
+    try{status.textContent='ใช้ทุกรายการตามตัวกรองปัจจุบัน '+rows.length+' รายการ · '+resolveSections(reportInput).length+' ตอนควบคุม';}
+  catch(e){save.disabled=true;status.textContent=e.message;return;}
   if(!frame)return;
   frame.hidden=printActions.hidden=!isGeneral;
   print.disabled=!loaded;image.disabled=!loaded||imageBusy;
@@ -2225,7 +2232,7 @@ const $=host.$,choice=$('#hw-row-report-template'),status=$('#hw-row-report-stat
   if(!fresh())return;
   try{
    const {blob,filename}=general()?buildRowGeneralWorkbook(reportModel(),{zip}):
-    buildRowRoadnetWorkbook({rows,sections,depotName,asOf},{zip,formatStation:host.pnRowChainage.format});
+    buildRowRoadnetWorkbook(reportInput,{zip,formatStation:host.pnRowChainage.format,resolveSections});
    excel(blob,filename);
   }catch(e){status.textContent=e.message;}
  };

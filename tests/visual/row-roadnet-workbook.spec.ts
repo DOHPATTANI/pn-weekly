@@ -8,14 +8,16 @@ const depot='qa-depot',routes=[
 ],sections=[
  {id:'qa-sa',route_id:'qa-ra',section_code:'0100',section_name:'QA Alpha',km_start_m:0,km_end_m:800,is_active:true,depot_id:depot},
  {id:'qa-sb',route_id:'qa-rb',section_code:'0101',section_name:'QA Beta',km_start_m:0,km_end_m:600,is_active:true,depot_id:depot},
- {id:'qa-sc',route_id:'qa-rb',section_code:'0102',section_name:'QA Other',km_start_m:600,km_end_m:900,is_active:true,depot_id:'qa-outside'}
+ {id:'qa-sc',route_id:'qa-rb',section_code:'0102',section_name:'QA Other',km_start_m:600,km_end_m:900,is_active:true,depot_id:'qa-outside'},
+ {id:'qa-sd',route_id:'qa-rb',section_code:'0102',section_name:'QA Other',km_start_m:1200,km_end_m:1500,is_active:true,depot_id:'qa-outside'}
 ];
 const rows=[...Array.from({length:11},(_,i)=>({
  id:'qa-a-'+i,section_id:'qa-sa',km_start_m:10+i*35+0.25,km_end_m:20+i*35+0.28,is_active:true,side:'both',
  row_width_m:i===0?12.375:27,row_width_left_m:i===0?0:12,row_width_right_m:i===0?null:15,
  legal_reference:i===0?'QA reference':null,source_status:i===0?'QA verified':null,note:i===0?'QA note':null
 })),{id:'qa-b',section_id:'qa-sb',km_start_m:12,km_end_m:28,is_active:true,row_width_m:2,row_width_left_m:2,row_width_right_m:0},
- {id:'qa-c',section_id:'qa-sc',km_start_m:610,km_end_m:620,is_active:true,row_width_m:3,row_width_left_m:1,row_width_right_m:2}];
+ {id:'qa-c',section_id:'qa-sc',km_start_m:610,km_end_m:620,is_active:true,row_width_m:3,row_width_left_m:1,row_width_right_m:2},
+ {id:'qa-d',section_id:'qa-sd',km_start_m:1210,km_end_m:1220,is_active:true,row_width_m:9,row_width_left_m:4,row_width_right_m:5}];
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],reports:[],settings:{highwayConfig:{pageSize:10,features:{longdoMap:false}}}}));
 test.use({serviceWorkers:'block'});
 function worksheets(b:Buffer){
@@ -83,7 +85,7 @@ test('ROW Roadnet XLSX follows visible page filters, not pagination, and General
  }
  await expect(table.locator('tbody tr[data-hw-select-row]')).toHaveCount(10);
  await page.locator('[data-hw-page="row:2"]').click();
- await expect(table.locator('tbody tr[data-hw-select-row]')).toHaveCount(3);
+ await expect(table.locator('tbody tr[data-hw-select-row]')).toHaveCount(4);
  await button.click();await expect(choice).toHaveValue('general');
  const reportFrame=modal.locator('#hw-row-report-preview');
  const print=modal.locator('#hw-row-report-print'),image=modal.locator('#hw-row-report-image');
@@ -93,6 +95,8 @@ test('ROW Roadnet XLSX follows visible page filters, not pagination, and General
  expect(generalParts.get('xl/workbook.xml')).toMatch(/name="ทั้งหมด"/);
  expect(generalParts.get('xl/worksheets/sheet1.xml')).toMatch(/0\+010.25 - 0\+020.28.*r="E6"[^>]*><v>0<\/v>.*r="F6"[^>]*\/>/);
  expect(generalParts.get('xl/worksheets/sheet1.xml')).toContain('QA Other');
+ expect(generalParts.get('xl/worksheets/sheet1.xml')?.match(/>0022 0102</g)).toHaveLength(1);
+ expect(generalParts.get('xl/worksheets/sheet1.xml')).toContain('1+210 - 1+220');
  expect(generalParts.has('xl/worksheets/sheet2.xml')).toBe(false);
  await expect(print).toBeEnabled();
  const frame=page.frameLocator('#hw-row-report-preview');
@@ -134,6 +138,9 @@ test('ROW Roadnet XLSX follows visible page filters, not pagination, and General
  expect(all.get('xl/worksheets/sheet1.xml')).toContain('ระหว่าง กม.0+000 - กม.0+800');
  expect(all.get('xl/worksheets/sheet1.xml')).toMatch(/r="C8"[^>]*><v>12\.375<\/v>.*r="D8"[^>]*><v>0<\/v>.*r="E8"[^>]*\/>.*QA reference.*QA verified.*QA note/);
  expect(all.get('xl/worksheets/sheet1.xml')).toContain('0+360.25');
+ expect(all.get('xl/worksheets/sheet3.xml')).toContain('ระหว่าง กม.0+600 - กม.0+900 และ กม.1+200 - กม.1+500');
+ expect(all.get('xl/worksheets/sheet3.xml')).toContain('1+210');
+ expect(all.has('xl/worksheets/sheet4.xml')).toBe(false);
  const fold=page.locator('.hw-filter-bar [data-pn-fold-toggle]'),section=page.locator('#hw-row-section-choice-trigger');
  const chooseSection=async(name)=>{if(!await section.isVisible())await fold.click();await section.click();await page.locator('#hw-row-section-choice-list').getByRole('option',{name}).click();};
  await chooseSection(/QA Alpha/);

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { zip } from '../report-output.js';
 import { pnRowChainage } from '../roadnet.js';
 import { buildRowRoadnetWorkbook } from '../src/row-roadnet-workbook.js';
+import {resolveRowReportGroups} from '../src/row-report-sections.js';
 
 const sections=[
  {id:'fixture-2',routeCode:'0022',sectionCode:'0200',sectionName:'ชื่อทดสอบ สอง',kmStartM:2000,kmEndM:4000},
@@ -13,7 +14,7 @@ const late=row('fixture-1',1350,1580,{rowWidthM:20,rowWidthLeftM:7,rowWidthRight
 const early=row('fixture-1',1000.01,1111.28,{rowWidthM:12.375,rowWidthLeftM:0,rowWidthRightM:null,legalReference:'A&B',sourceStatus:'ข้อมูลทดสอบ',note:'=a<b'});
 const other=row('fixture-2',2100,2200,{rowWidthM:null,rowWidthLeftM:null,rowWidthRightM:null});
 const args={sections,asOf:new Date('2026-12-21T18:00:00Z')};
-const workbook=(rows,more={})=>buildRowRoadnetWorkbook({...args,rows,...more},{zip,formatStation:pnRowChainage.format});
+const workbook=(rows,more={})=>buildRowRoadnetWorkbook({...args,rows,...more},{zip,formatStation:pnRowChainage.format,resolveSections:resolveRowReportGroups});
 async function unzipStored(blob){
  const b=Buffer.from(await blob.arrayBuffer()),files=new Map();let pos=0;
  while(b.readUInt32LE(pos)===0x04034b50){
@@ -61,7 +62,7 @@ test('multi and explicit depot exports name and sort only the already-filtered s
 test('empty scope, unresolved selectors or colliding sheet codes fail closed; longer sheets grow',async()=>{
  assert.throws(()=>workbook([]),/ไม่พบรายการ/);
  assert.throws(()=>workbook([early],{sections:[sections[0]]}),/ตรวจข้อมูลตอนควบคุม/);
- assert.throws(()=>workbook([early,other],{sections:[sections[1],{...sections[1],id:'fixture-2'}]}),/ชื่อชีตตอนควบคุมซ้ำ/);
+ assert.throws(()=>workbook([early,other],{sections:[sections[1],{...sections[1],id:'fixture-2'}]}),/รหัสเดียวกันมีข้อมูลขัดแย้ง/);
  assert.throws(()=>workbook([row('fixture-1',NaN,1001)]),/หลักกิโลเมตร/);
  const {blob}=workbook(Array.from({length:18},(_,i)=>row('fixture-1',1000+10*i,1010+10*i)));
  const sheet=(await unzipStored(blob)).get('xl/worksheets/sheet1.xml');assert.match(sheet,/dimension ref="A1:H25"/);
