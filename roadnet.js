@@ -3077,7 +3077,6 @@ export function selectHighwayWorkspaceViewModel({
    tone: 'forest',
    label: 'สายทางในขอบเขต',
    value: `${filteredRoutes.length} สายทาง`,
-   detail: `ทั้งหมด ${routesWithStats.length} สายทางในทะเบียน`,
    ratio: routesWithStats.length ? (filteredRoutes.length / routesWithStats.length) * 100 : 0
   },
   {
@@ -3091,7 +3090,6 @@ export function selectHighwayWorkspaceViewModel({
    tone: 'green',
    label: 'ระยะทางรวม (กม.)',
    value: `${totalLengthKm.toLocaleString('th-TH', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} กม.`,
-   detail: 'คำนวณจากช่วง กม. [start, end) ระดับเมตร',
    ratio: filteredSections.length ? 100 : 0
   },
   {
@@ -3526,7 +3524,7 @@ export function selectPavementViewModel({
   if(Number.isInteger(lanes)&&lanes>0&&row.lengthM>0){equivalentM+=row.lengthM*lanes/2;counted++;}
  }
  const summaryMetrics = [
-  {tone:'green',label:'ระยะทางรวม',value:sumKm(totalLengthM),detail:`รวมจาก ${filteredSegments.length} ช่วงตามตัวกรอง`},
+  {tone:'green',label:'ระยะทางรวม',value:sumKm(totalLengthM)},
   {tone:'blue',label:'ระยะทางเทียบ 2 ช่องจราจร',value:counted?sumKm(equivalentM):'–',detail:`มีข้อมูลจำนวนช่อง ${counted} จาก ${filteredSegments.length} ช่วง`},
  ];
  const resolvedSelectedId = selectedSegmentId ? String(selectedSegmentId) : '';
@@ -3663,19 +3661,16 @@ export function selectRowViewModel({
    tone: 'forest',
    label: 'ช่วงเขตทางที่แสดง',
    value: `${filteredSegments.length} ช่วง`,
-   detail: `ทั้งหมด ${normalizedSegments.length} ช่วงในฐานข้อมูล`
   },
   {
    tone: 'green',
    label: 'ระยะทางรวมเขตทาง',
    value: `${totalLengthKm.toLocaleString('th-TH', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} กม.`,
-   detail: 'คำนวณจากช่วง กม. [start, end)'
   },
   {
    tone: 'blue',
    label: 'ช่วงความกว้างเขตทาง',
    value: widthSummary,
-   detail: 'วัดจากแนวศูนย์กลาง (ซ้าย / ขวา)'
   },
   {
    tone: 'amber',
