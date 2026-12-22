@@ -14989,7 +14989,8 @@ html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--an
   margin-inline: 0 !important;
  }
  #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .registry-job strong > .work-code {
-  display: block;
+  /* Keep the semantic badge on its own line in mobile contract cards. */
+  display: flex !important;
   inline-size: max-content;
   max-inline-size: 100%;
   margin-block-end: var(--space-1);

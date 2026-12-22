@@ -69,6 +69,10 @@ export const createAssetHistoryPage = getBindings => ctx => {
  const hwContext = (activeAsset && typeof selectAssetHighwayContext === 'function')
   ? selectAssetHighwayContext(activeAsset, highwayState?.registryData || {})
   : null;
+ // Registry navigation is independent of filter controls and never writes data.
+ const registryJump = hwContext && (hwContext.matched || hwContext.status === 'ambiguous')
+  ? `<div class="ah-registry-link"><button type="button" class="btn hw-btn-sm ah-registry-jump" data-jump-highways="${esc(hwContext.sectionId || '')}" data-jump-route="${esc(activeAsset.routeNumber || '')}" data-jump-section="${esc(activeAsset.controlSection || '')}"><span>เปิดในทะเบียนทางหลวง</span>${miniIcon('open')}</button></div>`
+  : '';
  const allRows = historyRows();
 
  // Filter by side (ซ้ายทาง / ขวาทาง) & search query using real contract segment metadata
@@ -457,6 +461,7 @@ export const createAssetHistoryPage = getBindings => ctx => {
     <div>
      <h2>แผนภาพสายทางเสมือนจริง ทล.${esc(activeAsset.routeNumber)} <small>ตอน ${esc(activeAsset.controlSection)} ${esc(activeAsset.sectionName || '')}</small></h2>
      <p class="sub">ใช้ข้อมูลจากบัญชีผิวทางตามช่วง กม. หากไม่ระบุจำนวนช่องซ้าย–ขวา จะแสดงในตารางโดยไม่วาดช่องเพิ่ม</p>
+     ${registryJump}
      ${surfChipsHTML}
      <div class="ah-engineering-summary" aria-label="ข้อมูลกายภาพสายทาง"><span>ช่วง กม. <b>${fmtKmPlus(minKm)} – ${fmtKmPlus(maxKm)}</b></span><span>ระยะทางรวม <b>${totalLen.toFixed(3)} กม.</b> · ทางหลัก ${mainLen.toFixed(3)} กม.</span>${totalEq2===null&&twoLane.complete&&twoLane.singleLane?"":`<span>ระยะทางต่อ 2 ช่องจราจร <b data-section-two-lane-distance>${totalEq2===null?"ไม่ระบุ":totalEq2.toFixed(3)+" กม."}</b> · ${esc(twoLaneNote)}</span>`}<span>ทางหลัก ${mainSegs.length} ช่วง · ขนาน ${frontageSegs.length} · U-turn ${uturnSegs.length}</span><span>โครงการซ้ายทาง ${leftProjectsCount} · ขวาทาง ${rightProjectsCount}</span></div>
     </div>

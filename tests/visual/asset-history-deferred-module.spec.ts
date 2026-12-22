@@ -86,7 +86,7 @@ test.describe('Asset History central row actions',()=>{
   const modal=page.locator('#modal');
   await expect(modal.getByRole('heading',{name:'QA-AH-2/2569',exact:true})).toBeVisible();
   await expect(modal).not.toContainText('QA-AH-1/2569');
-  await expect(detail.getByRole('heading')).toHaveCount(4);
+  await expect(detail.getByRole('heading')).toHaveText(['สรุปรายการประวัติ','ขอบเขตงาน','สัญญาอ้างอิง']);
   await expect(detail).toContainText('ยอดรวมทั้งสัญญา');
   await expect(detail).toContainText('758,600 บาท');
   await expect(detail).toContainText('ไม่ได้แยกเฉพาะทรัพย์สินนี้');

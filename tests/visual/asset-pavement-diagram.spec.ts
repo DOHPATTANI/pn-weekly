@@ -85,7 +85,11 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(diagram.getByText('สูงสุด 1 ช่อง', {exact:true})).toBeVisible();
  await expect(page.locator('.ah-filter-card')).not.toContainText('ทะเบียน HDMS');
  await expect(page.locator('.ah-filter-card .hw-link-pill,.ah-hdms-context-strip')).toHaveCount(0);
- await expect(page.getByRole('button',{name:/เปิดในทะเบียนทางหลวง/})).toHaveAttribute('data-jump-highways',section.id);
+ const registryJump=page.getByRole('button',{name:'เปิดในทะเบียนทางหลวง',exact:true});
+ await expect(registryJump).toHaveAttribute('data-jump-highways',section.id);
+ await expect(registryJump).toHaveAttribute('data-jump-route',/^0*42$/);
+ await expect(registryJump).toHaveAttribute('data-jump-section','0201');
+ if(width<=640){const box=await registryJump.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);}
  await expect(diagram.getByText('สูงสุด 3 ช่อง', {exact:true})).toBeVisible();
  const showRows = diagram.locator('#toggle-ah-segments');
  const details = diagram.locator('.ah-subtable-wrap');
@@ -128,10 +132,13 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  await expect(details.getByText('NOT-THIS-SECTION', {exact:true})).toHaveCount(0);
  const shownIds=await ledgerRows.evaluateAll(rows=>rows.map(row=>row.getAttribute('data-asset-pavement-segment')));
  expect(shownIds).toEqual(['cur','same-km-parallel','partial']);
- const sampleCells=['.hw-pav-route','.hw-pav-chain','.hw-pav-location'];
+ const sampleCells=['.hw-pav-route','.hw-pav-chain'];
  const assetCells=await Promise.all(sampleCells.map(c=>ledgerRows.first().locator(c).innerText()));
- const surfaceWithoutExtras=async(row:typeof ledgerRows)=>row.locator('.hw-pav-surface').evaluate(el=>[...el.querySelectorAll('.hw-pav-lane-count,.hw-pav-lane-summary,.hw-pav-lanes')].map(child=>child.textContent));
- const assetOneSide=await surfaceWithoutExtras(ledgerRows.nth(1));
+ const locality=async(row:typeof ledgerRows)=>(await row.locator('.hw-pav-location').innerText()).split('·').map(x=>x.trim()).sort();
+ const assetLocality=await locality(ledgerRows.first());
+ const laneSignature=async(row:typeof ledgerRows)=>row.evaluate(el=>({summary:el.querySelector('.hw-pav-lane-summary')?.textContent,chips:[...el.querySelectorAll('.hw-pav-lane-chip')].map(child=>child.textContent)}));
+ const assetOneSide=await laneSignature(ledgerRows.nth(1));
+ const assetMain=await laneSignature(ledgerRows.first());
  const layout=await ledgerRows.first().evaluate(row=>[...row.cells].map(cell=>cell.getBoundingClientRect().top));
  expect(width<=640?layout.every((top,i)=>i===0||top>layout[i-1]):layout.every(top=>top===layout[0])).toBe(true);
  const accent=ledgerRows.first().locator('.hw-pav-route');
@@ -193,10 +200,21 @@ test('Asset diagram reads recorded lanes and widths and retains unknown fields',
  if(await mobileTable.isVisible())await mobileTable.click();
  const registry=page.locator('table[data-table-owner="highways-pavement"]');
  await expect(registry).toBeVisible();
- expect((await registry.locator('thead th').allTextContents()).slice(0,headingsText.length)).toEqual(headingsText);
+ // The operational registry has its own management selection and split lane/surface columns.
+ await expect(registry.locator('thead th:has(input[type="checkbox"])')).toHaveCount(1);
+ expect(await registry.locator('thead th:not(:has(input))').allTextContents()).toEqual(['สายทาง / ตอนควบคุม','ช่วง กม.','ช่องจราจร','ชนิดผิวทาง','พื้นที่','จัดการ']);
  const registryRow=registry.locator('[data-hw-select-pavement="cur"]');
  expect(await Promise.all(sampleCells.map(c=>registryRow.locator(c).innerText()))).toEqual(assetCells);
- expect(await surfaceWithoutExtras(registry.locator('[data-hw-select-pavement="same-km-parallel"]'))).toEqual(assetOneSide);
+ expect(await locality(registryRow)).toEqual(assetLocality);
+ expect(await laneSignature(registryRow)).toEqual(assetMain);
+ await expect(registryRow.locator('.hw-pav-lane-count')).toHaveText('4 ช่องจราจร');
+ const parallelRegistry=registry.locator('[data-hw-select-pavement="same-km-parallel"]');
+ expect(await laneSignature(parallelRegistry)).toEqual(assetOneSide);
+ await expect(parallelRegistry.locator('.hw-pav-lane-count')).toHaveText('1 ช่องจราจร');
+ await expect(parallelRegistry.getByRole('list',{name:'ซ้ายทาง'}).getByRole('listitem')).toHaveText(['L1Conc.']);
+ await expect(parallelRegistry.getByRole('list',{name:'ขวาทาง'})).toHaveCount(0);
+ await expect(registry.locator('[data-hw-select-pavement="partial"] .hw-pav-lane-count')).toHaveText('ไม่ระบุจำนวนช่องจราจร');
+ await expect(registry.locator('[data-hw-select-pavement="archived"]')).toHaveCount(0);
  await expect(registry.locator('.hw-surface-pill')).toHaveCount(0);
  expect(pavementReads).toEqual([section.id,null]);
  expect(seen).toContain('pn2_highway_list_segments');

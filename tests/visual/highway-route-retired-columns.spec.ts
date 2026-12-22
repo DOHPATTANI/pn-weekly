@@ -30,7 +30,8 @@ test('registry, Basic Data and legacy CSV preview omit retired metadata without 
  const openTable=async()=>{const pane=page.locator('[data-hw-mobile-pane="table"]');if(await pane.isVisible())await pane.click();};
  const body=page.locator('[data-table-owner="highways-search"]');
  await openTable();
- await expect(body.locator('thead th')).toHaveText(['สายทาง','ตอนควบคุม / ชื่อตอน','ช่วง กม. (ระยะทาง)','จัดการ']);
+ await expect(body.locator('thead th:has(input[type=checkbox])')).toHaveCount(1);
+ await expect(body.locator('thead th:not(:has(input))')).toHaveText(['สายทาง','ตอนควบคุม / ชื่อตอน','ช่วง กม. (ระยะทาง)','จัดการ']);
  await expect(body.locator('tbody')).toContainText('ตอนควบคุมทดสอบ');
  await expect(body).not.toContainText(retiredText);
  await expect(page.locator('#hw-filter-province,#hw-filter-bureau')).toHaveCount(0);
@@ -41,7 +42,8 @@ test('registry, Basic Data and legacy CSV preview omit retired metadata without 
  await search.fill('0042');await search.press('Enter');await expect(body.locator('tbody')).toContainText('ตอนควบคุมทดสอบ');
  await page.locator('[data-hw-tab="sections"]').click();await openTable();
  const sections=page.locator('[data-table-owner="highways-sections"]');
- await expect(sections.locator('thead th')).toHaveText(['ทางหลวงหมายเลข','ตอนควบคุม','ชื่อตอน','ช่วง กม.','ระยะทางรวม (กม.)','ระยะทางต่อ 2 ช่องจราจร (กม.)','หมวดทางหลวงที่รับผิดชอบ','จัดการ']);
+ await expect(sections.locator('thead th:has(input[type=checkbox])')).toHaveCount(1);
+ await expect(sections.locator('thead th:not(:has(input))')).toHaveText(['ทางหลวงหมายเลข','ตอนควบคุม','ชื่อตอน','ช่วง กม.','ระยะทางรวม (กม.)','ระยะทางต่อ 2 ช่องจราจร (กม.)','หมวดทางหลวงที่รับผิดชอบ','จัดการ']);
  await expect(sections.locator('tbody')).toContainText('ตอนควบคุมทดสอบ');
  await expect(sections).not.toContainText(retiredText);
  await expect(page.locator('#hw-sections-route')).not.toContainText('QA-LEGACY-OWNER');
@@ -51,7 +53,8 @@ test('registry, Basic Data and legacy CSV preview omit retired metadata without 
  const pane=page.locator('[data-hw-mobile-pane="table"]');
  if(await pane.isVisible())await pane.click();
  const list=page.locator('[data-table-owner="highways-routes"]');
- await expect(list.locator('thead th')).toHaveText(['รหัสสายทาง','ชื่อสายทางทางการ','จำนวนตอนควบคุม','สถานะ','จัดการ']);
+ await expect(list.locator('thead th:has(input[type=checkbox])')).toHaveCount(1);
+ await expect(list.locator('thead th:not(:has(input))')).toHaveText(['รหัสสายทาง','ชื่อสายทางทางการ','จำนวนตอนควบคุม','สถานะ','จัดการ']);
  await expect(list.locator('tbody')).toContainText('สายทางทดสอบ');
  await expect(list.locator('tbody')).not.toContainText(/QA-LEGACY-OWNER|ประเภทเดิมทดสอบ/);
  await list.locator('tbody tr').first().press('Enter',{timeout:7000});
