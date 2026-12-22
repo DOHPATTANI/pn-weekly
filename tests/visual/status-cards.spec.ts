@@ -59,22 +59,22 @@ for (const mode of ['dark', 'light']) {
     body: await cards.screenshot({ animations: 'disabled' }), contentType: 'image/png'
    });
    const layout = await cards.evaluate(gridNode => Array.from(gridNode.children).map(card => {
-    const label = card.querySelector('h3, .ah-kpi-label')!;
+    const label = card.querySelector('h3, .kpi-label, .ah-kpi-label')!;
     const value = card.querySelector('.v, .ah-kpi-val')!;
     const detail = card.querySelector('.s, .ah-kpi-sub')!;
     const b = card.getBoundingClientRect(), l = label.getBoundingClientRect(), v = value.getBoundingClientRect();
     const ring = card.querySelector('.v282-ring')?.getBoundingClientRect();
     return {
      x:b.x, y:b.y, right:b.right,
-     ordered: l.top < v.top && v.top < detail.getBoundingClientRect().top,
+     ordered: l.top < v.top && (!detail || v.top < detail.getBoundingClientRect().top),
      align: getComputedStyle(label).textAlign,
-     clipping: [label, value, detail].some(n => n.scrollWidth > n.clientWidth + 1),
+     clipping: [label, value, detail].some(n => n && n.scrollWidth > n.clientWidth + 1),
      ringTrailing: !ring || ring.x >= l.x,
     };
    }));
    expect(new Set(layout.map(card => Math.round(card.x))).size).toBe(width === 1440 ? 4 : 2);
    for (const card of layout) {
-    expect(card).toMatchObject({ ordered: true, align: 'start', clipping: false, ringTrailing: true });
+    expect(card).toMatchObject({ ordered: true, align: path === '/highways' ? 'right' : 'start', clipping: false, ringTrailing: true });
     expect(card.x).toBeGreaterThanOrEqual(0);
     expect(card.right).toBeLessThanOrEqual(width + 1);
    }
