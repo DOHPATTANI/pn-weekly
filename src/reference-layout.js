@@ -43,7 +43,7 @@ function renderReferenceMetrics(metrics,owner){
   const tag=m.filterKey?'button':'article';
   const attrs=m.filterKey?`type="button" data-p301-filter="${esc(m.filterKey)}" aria-pressed="${m.active?'true':'false'}"`:'';
   const progressBar=Number.isFinite(m.progress)?`<div class="v282-progress-track" aria-hidden="true"><span class="v283-progress" style="width:${Math.min(100,Math.max(0,m.progress))}%;background:${color}"></span>${Number.isFinite(m.target)?`<i class="weekly-metric-target" style="inset-inline-start:${Math.min(100,Math.max(0,m.target))}%"></i>`:''}</div>`:'';
-  return `<${tag} ${attrs} class="card relative overflow-hidden reference-metric v282-kpi v283-enter ${esc(m.tone)} ${m.active?'active':''} ${Number.isFinite(Number(m.ratio))?'has-ring':''}"><span class="v282-top-accent tone-${esc(m.tone)}" aria-hidden="true"></span>${Number.isFinite(Number(m.ratio))?kpiRingSVG(m.ratio,color):''}<div class="reference-metric-copy v282-kpi-copy"><span class="kpi-label">${esc(m.label)}</span><div class="v"><b>${esc(m.value)}</b></div>${progressBar}<div class="s">${esc(m.detail)}</div></div></${tag}>`;
+  return `<${tag} ${attrs} class="card relative overflow-hidden reference-metric v282-kpi v283-enter ${esc(m.tone)} ${m.active?'active':''} ${Number.isFinite(Number(m.ratio))?'has-ring':''}"><span class="v282-top-accent tone-${esc(m.tone)}" aria-hidden="true"></span>${Number.isFinite(Number(m.ratio))?kpiRingSVG(m.ratio,color):''}<div class="reference-metric-copy v282-kpi-copy"><span class="kpi-label">${esc(m.label)}</span><div class="v"><b>${esc(m.value)}</b></div>${progressBar}${owner==='p301'&&!m.detail ? '' : `<div class="s">${esc(m.detail)}</div>`}</div></${tag}>`;
  }).join('')}</section>`;
 }
 

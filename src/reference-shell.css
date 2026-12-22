@@ -1920,7 +1920,7 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
   min-inline-size: 0 !important;
   padding: var(--space-3) var(--space-4) !important;
   cursor: pointer;
-  background: var(--bg-surface) !important;
+  background: color-mix(in srgb, var(--budget-tone) 12%, var(--bg-surface)) !important;
   border: 1px solid color-mix(in srgb, var(--budget-tone) 32%, var(--border)) !important;
  }
  #app.highways-ui .budget-summary-card strong { font-size: var(--text-xl); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--budget-tone); }
@@ -3534,7 +3534,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executi
  align-items: stretch !important;
  min-height: 144px !important;
  border: 1px solid color-mix(in srgb, var(--card-accent) 28%, var(--border)) !important;
- background: var(--bg-surface) !important;
+ background: color-mix(in srgb, var(--card-accent) 12%, var(--bg-surface)) !important;
  box-shadow: none !important;
 }
 html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-metrics > .dash-exec-kpi.k1 { --card-accent: var(--status-info-fg); }
@@ -4582,3 +4582,30 @@ html body.highways-shell #mobile-dock-more:focus-visible {
 #weekly-draft-risk[hidden]{display:none;}
 #weekly-draft-risk p{margin:0 0 var(--space-3);}
 @media print{#weekly-draft-risk{display:none!important;}}
+
+
+/* Metric values align independently of labels, navigation, and card drilldowns. */
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .v,
+#app.highways-ui[data-screen="assetHistory"] .ah-kpi-grid .ah-kpi-val,
+#app.highways-ui [data-reference-metrics="p301"] .reference-metric-copy .v {
+ text-align: end;
+}
+#app.highways-ui[data-screen="assetHistory"] .ah-kpi-grid > .ah-kpi {
+ background: color-mix(in srgb, var(--asset-summary-fill) 88%, var(--bg-surface)) !important;
+}
+#app.highways-ui .ah-kpi.ah-kpi-stations { --asset-summary-fill: var(--status-info-bg); }
+#app.highways-ui .ah-kpi.ah-kpi-length { --asset-summary-fill: var(--status-success-bg); }
+#app.highways-ui .ah-kpi.ah-kpi-equivalent { --asset-summary-fill: var(--status-warning-bg); }
+#app.highways-ui .ah-kpi.ah-kpi-contracts { --asset-summary-fill: var(--status-delivery-bg); }
+#app.highways-ui [data-reference-metrics="p301"] .reference-metric {
+ background: color-mix(in srgb, var(--p301-summary-fill) 88%, var(--bg-surface)) !important;
+}
+#app.highways-ui [data-reference-metrics="p301"] .blue { --p301-summary-fill: var(--status-info-bg); }
+#app.highways-ui [data-reference-metrics="p301"] .green { --p301-summary-fill: var(--status-success-bg); }
+#app.highways-ui [data-reference-metrics="p301"] .amber { --p301-summary-fill: var(--status-warning-bg); }
+#app.highways-ui [data-reference-metrics="p301"] .slate { --p301-summary-fill: var(--bg-elevated); }
+
+#app.highways-ui[data-screen="catalog"] :is(.operational-dock, .ref-top-action-strip) .file-menu > summary.btn {
+ justify-content: center;
+ text-align: center;
+}

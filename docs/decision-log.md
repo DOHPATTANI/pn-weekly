@@ -1,5 +1,11 @@
 # Decision log
 
+## 2026-12-22 - COM-FEE local UI review stack (not a release)
+
+- Local-only review on top of 2370fce9: adopt Longdo toolbar e2dc4c9, Highway summaries 6c82c35, Weekly status f431df1 and QuickEdit f6cd5d2, and shared KPI ad5801f. Apply only source and focused tests, regenerate bundles; keep current release PWA behavior and no database/schema changes.
+- For rollback, revert the three local preview commits or switch only this checkout to main after checking it is clean. Keep this branch off remote.
+
+
 ## 2026-12-21 - Unify pavement editor, derived lanes_total, and CSV column order (28.36)
 
 - Combine the six-group pavement Add/Edit editor (ช่วงทาง → ช่องจราจร → เกาะกลาง → ประเภททาง → ตำแหน่ง → หมายเหตุ, with EQ1/EQ2 at the end of road type), the derived `lanes_total` display/export, and consistent area ordering on top of 28.35 (#376).

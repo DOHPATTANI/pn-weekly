@@ -30,6 +30,18 @@ async function fixture(page:Page,body:(group:string)=>Promise<unknown>,extraGrou
  return {preview,status,table,choose,reads,unexpected,errors};
 }
 const dto=(group:string)=>({revision:11,activeFunding:group,settings:{p301:{}},contractRegistry:[record(group,2568),record(group,2569)],contractors:[],workCodes:[]});
+for(const mode of ['light','dark'])test(`P.3-01 summary surfaces retain actionable status (${mode})`,async({page})=>{
+ await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode})),mode);
+ await fixture(page,async()=>dto('DOH'));
+ const cards=page.locator('[data-reference-metrics="p301"] > .reference-metric');
+ await expect(cards).toHaveCount(4);
+ expect(new Set(await cards.evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundColor))).size).toBe(4);
+ await expect(cards.first().locator('.v')).toHaveCSS('text-align','end');
+ await expect(cards.first().locator('.s')).toHaveCount(0);
+ await expect(cards.nth(2).locator('.s')).not.toBeEmpty();
+ await cards.first().click();
+ await expect(cards.first()).toHaveAttribute('aria-pressed','true');
+});
 test('P.3-01 local scope follows the header, then checks independent alternate reads without changing canonical controls',async({page,hasTouch})=>{
  let release!:()=>void;const wait=new Promise<void>(resolve=>{release=resolve;});
  try {

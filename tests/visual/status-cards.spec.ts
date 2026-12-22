@@ -58,6 +58,11 @@ for (const mode of ['dark', 'light']) {
    await info.attach(`${path.slice(1)}-${mode}-${width}`, {
     body: await cards.screenshot({ animations: 'disabled' }), contentType: 'image/png'
    });
+   if(path!=='/highways'){
+    const fills=await cards.evaluate(el=>[...el.children].map(card=>getComputedStyle(card).backgroundColor));
+    expect(new Set(fills).size).toBe(fills.length);
+    await expect(cards.locator('.v, .ah-kpi-val').first()).toHaveCSS('text-align','end');
+   }
    const layout = await cards.evaluate(gridNode => Array.from(gridNode.children).map(card => {
     const label = card.querySelector('h3, .kpi-label, .ah-kpi-label')!;
     const value = card.querySelector('.v, .ah-kpi-val')!;

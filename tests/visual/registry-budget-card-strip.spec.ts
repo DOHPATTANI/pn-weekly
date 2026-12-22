@@ -31,12 +31,13 @@ for(const mode of ['light','dark'])test('budget filters are one row, distinct, a
  await expect(one).toContainText('วงเงิน');
  await expect(one).toContainText('เบิกจ่ายจริง');
  const layout=await cards.evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect(),s=getComputedStyle(n);return {
-  y:b.y,h:b.height,w:b.width,align:s.textAlign,tone:s.borderInlineStartColor,
+  y:b.y,h:b.height,w:b.width,align:s.textAlign,tone:s.borderInlineStartColor,fill:s.backgroundColor,
   labelRight:getComputedStyle(n.querySelector('.budget-card-label')!).justifyContent,
  };}));
  expect(new Set(layout.map(x=>x.y)).size).toBe(1);
  expect(new Set(layout.map(x=>x.h)).size).toBe(1);
  expect(new Set(layout.map(x=>x.tone)).size).toBe(6);
+ expect(new Set(layout.map(x=>x.fill)).size).toBe(6);
  expect(layout.every(x=>x.align==='end'&&x.labelRight==='flex-end'&&x.h>=44)).toBeTruthy();
  expect(await strip.evaluate(n=>n.scrollWidth>n.clientWidth+2)).toBe(!desktop);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
