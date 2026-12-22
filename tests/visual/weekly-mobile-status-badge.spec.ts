@@ -8,7 +8,8 @@ const archive={id:'qa-archive',title:'สัปดาห์ทดสอบเก
 const draft={...archive,id:'qa-draft',title:'สัปดาห์ทดสอบปัจจุบัน',start:'2026-10-13',end:'2026-10-19',reference:'2026-10-19',locked:false};
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:1,projects:[ongoing,expired],reports:[archive,draft],years:[2569],settings:{}}));
 
-test('Weekly desktop rows and mobile cards show one exact status badge',async({page},info)=>{
+for(const mode of ['light','dark'])test(`Weekly desktop rows and mobile cards show one exact status badge (${mode})`,async({page},info)=>{
+ await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode})),mode);
  test.skip(!['mobile-390','desktop-reference'].includes(info.project.name));
  const mobile=info.project.name==='mobile-390';
  if(mobile)await page.setViewportSize({width:390,height:844});
@@ -31,11 +32,17 @@ test('Weekly desktop rows and mobile cards show one exact status badge',async({p
  await expect(visible(ongoing.id)).toHaveText(['ระหว่างดำเนินการ']);
  await expect(visible(expired.id)).toHaveText(['หมดอายุสัญญา']);
  await expect(row(expired.id).locator('.pn-weekly-lifecycle')).toHaveCount(0);
+ if(mobile){
+  await expect(row(ongoing.id)).toHaveCSS('--weekly-record-fill',await page.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--status-warning-bg').trim()));
+  const surface=(id:string)=>row(id).evaluate(el=>getComputedStyle(el).backgroundColor);
+  expect(await surface(ongoing.id)).not.toBe(await surface(expired.id));
+ }
  await period.selectOption(archive.id);
  if(mobile){
   const card=(contract:string)=>page.locator('.pn-archived-card').filter({has:page.getByText(contract,{exact:true})});
   await expect(card(ongoing.contract).locator('.pn-archived-identity .pill:visible')).toHaveText(['ระหว่างดำเนินการ']);
   await expect(card(expired.contract).locator('.pn-archived-identity .pill:visible')).toHaveText(['หมดอายุสัญญา']);
+  expect(await card(ongoing.contract).evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe(await card(expired.contract).evaluate(el=>getComputedStyle(el).backgroundColor));
  }else{
   await expect(page.locator('.pn-archived-cards')).toHaveCount(0);
   await expect(visible(expired.id)).toHaveText(['หมดอายุสัญญา']);
