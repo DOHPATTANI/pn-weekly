@@ -22,7 +22,7 @@ const cacheName=n=>'pn-weekly-shell-build-'+n;
 const faultBuild=problem=>problem?Buffer.from(B.toString().replace(bId,sum(problem).slice(0,16)).replace('await storage.delete(cacheName);throw e;', ()=>"await storage.delete(cacheName);await fetch(new URL('sw-test-failure?cause='+encodeURIComponent(e.message),scope)).catch(()=>{});throw e;")+'\n// interrupted fixture '+problem):B;
 const pageHTML=await readFile('dist/index.html','utf8');
 const notFound=await readFile('dist/404.html');
-let variant='baseline',fault='',seen=[],labelOnly=false;
+let variant='baseline',fault='',seen=[],labelOnly=false,staleCanonical=false;
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost');
  if(u.pathname==='/sw-test-observer'){res.setHeader('Content-Type','text/html');return res.end('<main>Observer outside worker scope</main>');}
@@ -35,7 +35,8 @@ const server=createServer(async(req,res)=>{
   const active=variant==='baseline'?oldApp:variant==='A'?A:faultBuild(fault);
   if((pathname==='/'||name==='index.html')){
    if(fault==='same-id-worker'&&name==='index.html'){seen.push({name,status:503});res.statusCode=503;return res.end();}
-   const b=variant==='B'&&!(fault==='old-index'&&name==='index.html');
+   const b=variant==='B'&&!(fault==='old-index'&&name==='index.html')
+    &&!(staleCanonical&&name==='index.html'&&!u.searchParams.has('__pn_release_probe'));
    raw=Buffer.from(pageHTML.replace(/app\.js\?v=[0-9a-f]{16}/,()=> 'app.js'+token(b?active:variant==='baseline'?oldApp:A)).replace(/styles\.css\?v=[0-9a-f]{16}/,()=> 'styles.css'+token(b?newCSS:oldCSS)).replace(/Version \d+\.\d+(?:\.\d+)?/, b?'Version QA-B':labelOnly?'Version QA-HTML':'Version QA-A'));
    res.setHeader('Content-Type','text/html');
   }else if(name==='app.js'){
@@ -210,7 +211,10 @@ try{
  assert.equal(await a.locator('#operation-feedback[data-phase="success"]:visible').count(),0);
  assert.equal(await readDraft(a),'qa-draft');
  const concurrent=await candidate.newPage();
+ staleCanonical=true;seen=[];
  await Promise.all([a.reload(),show(concurrent,'/projects')]);
+ staleCanonical=false;
+ assert.ok(seen.some(request=>request.name==='index.html'&&request.query?.startsWith('?__pn_release_probe=')), 'online launch must bypass the stale canonical CDN cache key');
  await a.locator('#app[data-screen]').first().waitFor();
  assert.equal(new URL(concurrent.url()).pathname,'/pn-weekly/projects');
  assert.equal((await proofState(concurrent)).app[0],token(B),'concurrent deep navigation selects complete B');

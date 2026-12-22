@@ -8,7 +8,7 @@ function fixture(){
  const scope=new URL('https://test.invalid/pn-weekly/'),url=name=>new URL(name,scope);
  const hash=bytes=>createHash('sha256').update(typeof bytes==='string'?bytes:Buffer.from(bytes)).digest('hex');
  const caches=new Map(),live=new Set(),requests=[];
- let opts={failPin:false,broken:''},current;
+ let opts={failPin:false,broken:'',staleIndex:null},current;
  const build=(label,body=label)=>{
   const css='/* CSS '+body+' */',js='/* lazy '+body+' */',app='const PN_OFFLINE_DIGESTS='+JSON.stringify({'styles.css':hash(css),'highway-page.js':hash(js),...Object.fromEntries(['THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'].map(name=>[name,hash('fixture')]))})+';';
   const entry=url('app.js?v='+hash(app).slice(0,16));
@@ -30,10 +30,15 @@ function fixture(){
    caches.set(name,cache);return cache;
   }
  };
- const request=async u=>{
+ const indexRequests=[];
+ const request=async (u,options)=>{
   const name=u.pathname.replace(scope.pathname,'');requests.push(name);
   if(opts.broken==='offline')throw Error('offline');
   if(opts.broken===name)return new Response('mixed');
+  if(name==='index.html'){
+   indexRequests.push({query:u.search,cache:options?.cache});
+   if(opts.staleIndex&&(!u.searchParams.get('__pn_release_probe')||options?.cache!=='no-store'))return new Response(opts.staleIndex);
+  }
   const {app,html,css,js}=current;
   return new Response(({ 'app.js':app,'index.html':html,'styles.css':css,'highway-page.js':js })[name]||'fixture');
  };
@@ -47,7 +52,7 @@ function fixture(){
  const stage=async(r,identity)=>{
   live.add(identity);return (await r.navigate({resultingClientId:identity})).text();
  };
- return {url,router,stage,start,storage,live,options:opts,build,requests,worker,deploy:release=>{current=release}};
+ return {url,router,stage,start,storage,live,options:opts,build,requests,indexRequests,worker,deploy:release=>{current=release}};
 }
 
 test('concurrent clients share one completed build; fresh worker process reads persisted client pins and never mixes a missing resource',async()=>{
@@ -149,4 +154,25 @@ test('obsolete close-all message stays hidden but real refresh and incomplete-re
  await show();assert.equal(el.hidden,false);assert.match(el.textContent,/รีเฟรชแท็บนี้/);
  worker.controller=answer({ready:true,previous:true});
  await show();assert.equal(el.hidden,false);assert.match(el.textContent,/กำลังใช้รุ่นที่ตรวจสอบแล้ว/);
+});
+
+test('online launch bypasses stale index intermediaries without dropping a verified build or an existing tab',async()=>{
+ const f=fixture();await f.start();const r=f.router();
+ const A=f.build('Version 28.37','A'),B=f.build('Version 28.37','B');
+ f.deploy(A);assert.match(await f.stage(r,'existing'),/<b>Version 28.37<\/b>/);
+ const releases=async()=> (await f.storage.keys()).filter(name=>name.startsWith('pn-weekly-refresh-build-')).sort();
+ const old=await releases();
+ f.options.staleIndex=A.html;f.deploy(B);
+ assert.equal(await f.stage(r,'fresh'),B.html,'a new build must not get stuck on the old same-label CDN index');
+ const after=await releases();assert.equal(after.length,old.length+1);assert.ok(old.every(name=>after.includes(name)));
+ assert.equal(await f.stage(r,'unchanged'),B.html);
+ assert.deepEqual(await releases(),after,'same-build launch neither stages nor deletes a release');
+ assert.equal(await (await r.pinnedAsset({clientId:'existing'},f.url('highway-page.js'),'highway-page.js')).text(),A.js);
+ f.deploy(f.build('Version 28.37','C'));f.options.broken='highway-page.js';
+ assert.equal(await f.stage(r,'partial'),B.html);
+ assert.deepEqual(await releases(),after,'partial deployment is discarded; verified caches remain');
+ f.worker.navigator.onLine=false;
+ assert.equal(await f.stage(r,'offline'),B.html);
+ assert.ok(f.indexRequests.every(x=>x.cache==='no-store'&&x.query.startsWith('?__pn_release_probe=')));
+ assert.equal(new Set(f.indexRequests.map(x=>x.query)).size,f.indexRequests.length,'never reuse an intermediary index cache key');
 });
