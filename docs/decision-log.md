@@ -1187,3 +1187,9 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 - Package ten owner-approved main-road directional pairs as exact, individually scoped versioned display assets; no raw upload or source metadata. Fetch only the selected matching pavement scope.
 - The comparison is off by default. It does not supply or change the editable line, the saved baseline, the authoritative route/control geometry, ROW, or database writes. Ignore unavailable/unrecognised assets and discard late results for replaced dialog scopes.
 - Preserve the private legacy preview fallback only on loopback. If a display issue occurs, roll back this commit or omit the affected display file; the authoritative baseline and editing remain independent.
+
+### 2026-12-22 — Reconcile Highway ledger table controls after the Noona release
+
+- Bring forward #396’s read-only sort and desktop widths for Control Sections, Pavement and ROW using the released Route Registry pattern. Each owner has independent preference storage. Sorting affects visible filtered rows and pagination only.
+- Keep current #401/#403 map/overlay actions. Existing table CSV and Pavement GeoJSON retain their original selection and order; ROW still has no bulk GIS button in the table. Touch-sized views do not expose resize handles. No database or RPC changes.
+- Roll back this table-controls commit if necessary; no stored highway data or files need to be recovered.

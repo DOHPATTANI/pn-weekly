@@ -3720,9 +3720,9 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 #app.highways-ui [data-pavement-table] .hw-pav-heading { white-space: normal; }
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing) { width: 100%; min-width: 0; table-layout: fixed; }
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing) :is(td, th) { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th { width: 19% !important; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th:nth-child(3) { width: 34% !important; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th:nth-child(4) { width: 9% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th { width: 19% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th:nth-child(3) { width: 34% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th:nth-child(4) { width: 9% !important; }
 #app.highways-ui .hw-pav-lanes {
  display: flex;
  flex-wrap: wrap;
