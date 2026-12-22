@@ -19,7 +19,7 @@ current.entries['QA-NEEDS-DATE']={...paid,weekly:0,paymentDate:'',confirmed:fals
 const proofs=['QA-PAID-BEFORE','QA-PAID-NOW'];
 const workspace={...seed,reports:[previous,current],loadedScope:{reportId:current.id,funding:'DOH',year:2569,previousEntries:previous.entries}};
 test.use({serviceWorkers:'block'});
-test('paid proof removes only verified work from active queue and keeps show-all, history totals, and repair',async({page}, info)=>{
+test('paid proof removes only verified work from active queue and keeps show-all, history totals, and repair',async({page,hasTouch}, info)=>{
  test.skip(info.project.name!=='mobile-390'&&info.project.name!=='desktop-reference');
  let gate=false,receipt:'stale'|'fresh'|'missing'='stale';let finishRefresh:()=>void=()=>{};let holdRefresh=false;
  let revision=7;const saves:Array<{id:string;revision:number;entry:{note:string;plan:number}}>=[];
@@ -103,10 +103,34 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await expect(row('QA-UNPAID')).toHaveCount(0);
  await expect(row('QA-PAID-NOW').locator('[data-entry],[data-inline-name]')).toHaveCount(0);
  await allCard.click();await expect(row('QA-PAID-NOW')).toHaveCount(0);await expect(toggle).toBeVisible();
- const status=page.locator('#dashboard-stage');
+ const scope=page.locator('#app');
+ const reportBefore=await scope.getAttribute('data-rendered-report');
+ const header=page.locator('#institutional-scope');
+ const yearBefore=await header.locator('select#year').inputValue(),fundingBefore=await header.locator('select#funding-select').inputValue();
+ await page.evaluate(()=>document.addEventListener('change',event=>{
+  if((event.target as Element).id!=='dashboard-stage')return;
+  const node=document.documentElement;
+  node.dataset.weeklyStatusChanges=String(Number(node.dataset.weeklyStatusChanges||0)+1);
+ },true));
+ const status=page.locator('#registry-filter-stage-trigger');
  if(!await status.isVisible())await tools.click();
- const paidSearch=page.locator('#search');await paidSearch.fill('QA-PAID-NOW');
- await status.selectOption('paid');
+ const paidSearch=page.locator('#search');
+ await expect(row('QA-UNPAID')).toHaveCount(1);
+ await paidSearch.fill('QA-PAID-NOW');
+ // Wait for the debounced search render before opening a picker in the rebuilt drawer.
+ await expect(row('QA-UNPAID')).toHaveCount(0);
+ if(hasTouch)await status.tap();else await status.click();
+ await page.locator('#registry-filter-stage-search').fill('เบิกจ่ายแล้ว');
+ const paidOption=page.locator('#registry-filter-stage-list').getByRole('option',{name:'เบิกจ่ายแล้ว',exact:true});
+ if(hasTouch)await paidOption.tap();else await paidOption.click();
+ await expect(page.locator('#dashboard-stage')).toHaveValue('paid');
+ await expect(page.locator('#weekly-status:visible, #category-filter:visible')).toHaveCount(0);
+ await expect(page.locator('#registry-filter-budget-trigger')).toHaveCount(1);
+ await expect(page.locator('#registry-filter-category-trigger')).toHaveCount(1);
+ await expect(page.locator('html')).toHaveAttribute('data-weekly-status-changes','1');
+ await expect(scope).toHaveAttribute('data-rendered-report',reportBefore!);
+ await expect(header.locator('select#year')).toHaveValue(yearBefore);
+ await expect(header.locator('select#funding-select')).toHaveValue(fundingBefore);
  await expect(paidSearch).toHaveValue('QA-PAID-NOW');
  await expect(row('QA-PAID-NOW')).toHaveCount(1);await expect(row('QA-PAID-BEFORE')).toHaveCount(0);
  await allCard.click();await expect(row('QA-PAID-NOW')).toHaveCount(0);
