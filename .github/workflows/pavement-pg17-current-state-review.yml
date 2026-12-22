@@ -47,4 +47,5 @@ jobs:
           [[ "$server_version_num" = "170011" ]]
           bash native-catalog-smoke.sh
           node native-contention.mjs
+          node native-wrapper-contention.mjs
           node check.mjs --query | docker exec -i "$PN_QA_POSTGRES_CONTAINER" psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d pn_cloud_402394_fixture | node check.mjs
