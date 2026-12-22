@@ -1,7 +1,54 @@
 import {readFileSync,readdirSync,writeFileSync,mkdirSync,existsSync,appendFileSync,unlinkSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-if(process.argv[2]==='canary'){
+if(process.argv[2]==='focused-pair'){
+  if(process.env.PN_CANARY_ISOLATION!=='internal'||process.env.PN_FOCUS_ENGINE!=='chromium'||
+      process.env.PLAYWRIGHT_BASE_URL||process.env.PN_CANARY_MODE) throw Error('Use the pinned internal Chromium runner and default loopback server');
+  const cases=[
+    ['shared-labeled-actions','desktop-reference','shared icon and label actions center together in light'],
+    ['mobile-top-actions','mobile-390','top strip uses compact legible faces at 320 light'],
+  ];
+  let matched=true;
+  for(const [spec,project,title] of cases){
+    const original=readFileSync('tests/visual/'+spec+'.spec.ts','utf8');
+    const temporary='tests/visual/shadow-focused-'+spec+'.spec.ts';
+    const pattern=/from\s*['"]@playwright\/test['"]/;
+    if(!pattern.test(original)) throw Error('Missing Playwright fixture import: '+spec);
+    writeFileSync(temporary,original.replace(pattern,"from '../../tools/impact/fixture.mjs'"),{flag:'wx'});
+    try{
+      const samples=[];
+      for(const mode of ['plain','coverage']){
+        const started=performance.now();
+        const result=spawnSync(process.execPath,[
+          'node_modules/@playwright/test/cli.js','test',temporary,'--project='+project,
+          '--grep',title+'$','--workers=1','--retries=0','--reporter=json','--timeout=60000',
+        ],{env:{...process.env,PN_SHADOW_FOCUSED:mode},encoding:'utf8',timeout:90000,maxBuffer:4*1024*1024});
+        const wallMs=Math.round(performance.now()-started);
+        let report;
+        try{report=JSON.parse(result.stdout);}catch{throw Error('Missing Playwright JSON: '+spec+' '+mode);}
+        const collect=suite=>[...(suite.specs??[]),...(suite.suites??[]).flatMap(collect)];
+        const selected=(report.suites??[]).flatMap(collect);
+        if(selected.length!==1||selected[0].title!==title||selected[0].tests.length!==1||
+            selected[0].tests[0].projectName!==project||selected[0].tests[0].results.length!==1)
+          throw Error('Unexpected inventory: '+spec+' '+mode);
+        const run=selected[0].tests[0].results[0];
+        const markers=(run.stdout??[]).map(line=>line.text?.trim()??'').filter(line=>line.startsWith('[shadow-focused] '));
+        const hitMatch=markers.length===1&&markers[0].match(/^\[shadow-focused\] appNamedHits=(0|[1-9]\d*)$/);
+        const appNamedHits=hitMatch?Number(hitMatch[1]):null;
+        const usableCapture=mode==='plain'?markers.length===0:
+          Number.isSafeInteger(appNamedHits)&&(spec==='shared-labeled-actions'?appNamedHits===0:appNamedHits>0);
+        const measured=Number.isFinite(run.duration)&&run.duration>0&&usableCapture;
+        const ok=result.status===0&&run.status==='passed'&&measured;
+        const firstError=run.error?.message??run.errors?.[0]?.message??report.errors?.[0]?.message;
+        console.log(JSON.stringify({spec,project,title,mode,wallMs,duration:run.duration,status:run.status,
+          measured,appNamedHits,coverageKind:mode==='plain'?'not-instrumented':spec==='shared-labeled-actions'?'css-only-control':'application',firstError:firstError?.split('\n')[0]}));
+        samples.push({ok,status:run.status});
+      }
+      matched&&=samples.every(sample=>sample.ok)&&samples[0].status===samples[1].status;
+    }finally{unlinkSync(temporary);}
+  }
+  if(!matched) process.exitCode=1;
+}else if(process.argv[2]==='canary'){
 const isolation = process.env.PN_CANARY_ISOLATION;
 if (!['none', 'internal', 'local-mocked'].includes(isolation)) throw new Error('Expected an isolated canary container');
 const source = 'tests/visual/archive-row-delete.spec.ts';

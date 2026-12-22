@@ -5,18 +5,19 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Run only shard startup by default; full is an explicit Shadow baseline
+        description: Run startup by default; focused-pair compares two fixed cases; full is explicit
         type: choice
-        options: [startup-only, full, diagnostic]
+        options: [startup-only, full, diagnostic, focused-pair]
         default: startup-only
       expected_sha:
-        description: Exact commit SHA required for full mode; optional pin for startup checks
+        description: Exact commit SHA required for full/focused-pair; optional pin for startup
         type: string
         default: ''
 permissions:
   contents: read
 jobs:
   probe:
+    if: github.event_name != 'workflow_dispatch' || inputs.mode != 'focused-pair'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     container: mcr.microsoft.com/playwright:v1.64.0-noble
@@ -25,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Confirm exact checkout for pinned Shadow
-        if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'full' || inputs.expected_sha != '')
+        if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'full' || inputs.mode == 'focused-pair' || inputs.expected_sha != '')
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
@@ -50,7 +51,7 @@ jobs:
       - name: Verify real Chromium coverage of the Weekly renderer
         run: grep -F 'weekly-page.js#weeklyDetailDialog' impact-out/rows/*.json
   shadow:
-    if: github.event_name == 'pull_request' || inputs.mode != 'diagnostic'
+    if: github.event_name == 'pull_request' || (inputs.mode != 'diagnostic' && inputs.mode != 'focused-pair')
     needs: probe
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -136,17 +137,25 @@ jobs:
           path: impact-out/*.json
           retention-days: 14
   startup_canary:
-    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic'
+    if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'diagnostic' || inputs.mode == 'focused-pair')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        isolation: [none, internal]
+        isolation: ${{ fromJSON(inputs.mode == 'focused-pair' && '["internal"]' || '["none","internal"]') }}
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Confirm exact focused-pair checkout before install
+        if: inputs.mode == 'focused-pair'
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -155,6 +164,8 @@ jobs:
       - name: Compare normal and instrumented Chromium app boot
         env:
           ISOLATION: ${{ matrix.isolation }}
+          DIAGNOSTIC_MODE: ${{ inputs.mode }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
           set -euo pipefail
           network=none
@@ -164,6 +175,13 @@ jobs:
             trap 'docker network rm "$network" >/dev/null' EXIT
             test "$(docker network inspect "$network" --format '{{.Internal}}')" = true
           fi
+          image=mcr.microsoft.com/playwright:v1.64.0-noble
+          command=canary
+          if [[ "$DIAGNOSTIC_MODE" == focused-pair ]]; then
+            test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+            image=mcr.microsoft.com/playwright@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+            command=focused-pair
+          fi
           docker run --rm --network "$network" --ipc=host -v "$PWD:/work" -w /work \
             -e CI=true -e PN_FOCUS_ENGINE=chromium -e PN_CANARY_ISOLATION="$ISOLATION" \
-            mcr.microsoft.com/playwright:v1.64.0-noble node tools/impact/shadow.mjs canary
+            "$image" node tools/impact/shadow.mjs "$command"

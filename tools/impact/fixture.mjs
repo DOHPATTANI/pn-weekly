@@ -34,6 +34,10 @@ const coverage = base.extend({
         // Preflight evidence belongs to the job log, not the full coverage baseline.
         console.log(JSON.stringify({ coveredFunctions: hits.size, coverageComplete: complete }));
         if (!complete || !hits.size) throw new Error('Canary captured no app coverage');
+      } else if (process.env.PN_SHADOW_FOCUSED === 'coverage') {
+        if (!complete) throw Error('Focused pair coverage capture incomplete');
+        const appNamedHits = [...hits].filter(hit=>hit.startsWith('app.js#')).length;
+        console.log(`[shadow-focused] appNamedHits=${appNamedHits}`);
       } else {
         mkdirSync('impact-out/rows',{recursive:true});
         writeFileSync('impact-out/rows/'+randomUUID()+'.json',JSON.stringify({
@@ -68,4 +72,5 @@ const startupCanary = engine => engine.extend({
 });
 
 const mode = process.env.PN_CANARY_MODE;
-export const test = mode ? startupCanary(mode === 'coverage' ? coverage : base) : coverage;
+export const test = process.env.PN_SHADOW_FOCUSED === 'plain' ? base :
+  mode ? startupCanary(mode === 'coverage' ? coverage : base) : coverage;
