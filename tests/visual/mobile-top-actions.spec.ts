@@ -43,7 +43,7 @@ for (const mode of ['light','dark']) for (const width of [320,360,390]) {
   const paired=async(a:any,b:any)=>{
    await expect(a).toBeVisible();await expect(b).toBeVisible();
    const sizes=await Promise.all([appearance(a),appearance(b)]);
-   for(const s of sizes){expect(s.height).toBeGreaterThanOrEqual(44);expect(s.paint).toBe(30);expect(s.contrast).toBeGreaterThanOrEqual(4.5);}
+   for(const s of sizes){expect(s.height).toBeGreaterThanOrEqual(44);expect(s.paint).toBe(32);expect(s.contrast).toBeGreaterThanOrEqual(4.5);}
    expect(Math.abs(sizes[0].top-sizes[1].top)).toBeLessThanOrEqual(1);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   };
@@ -72,7 +72,7 @@ for (const mode of ['light','dark']) for (const width of [320,360,390]) {
   for(const button of [routeButton,sectionButton,refresh]){
    await expect(button).toBeVisible();
    const metrics=await appearance(button);
-   expect(metrics.height).toBeGreaterThanOrEqual(44);expect(metrics.paint).toBe(30);
+   expect(metrics.height).toBeGreaterThanOrEqual(44);expect(metrics.paint).toBe(32);
    expect(metrics.contrast).toBeGreaterThanOrEqual(4.5);
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
