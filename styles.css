@@ -5211,6 +5211,25 @@ body:has(> main > #app) {
  text-align: center;
 }
 
+
+@media (max-width: 640px) {
+ /* A transfer menu needs a new flex line once the adjacent report action is present. */
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(> [data-hw-action="table-report"]) {
+  flex-wrap: wrap;
+  overflow: visible;
+ }
+ /* Keep the anchored ROW menu and Add on the same stable line. */
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(> [data-hw-action="row-report"]) {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  justify-content: end;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar > [data-hw-action="row-report"] {
+  grid-column: 1 / -1;
+  justify-self: end;
+ }
+}
+
 #app.highways-ui[data-screen="highways"] .hw-kpi-grid.v282-kpi-grid > .v282-kpi {
  background: color-mix(in srgb, var(--hw-summary-fill) 88%, var(--pn-ui-surface)) !important;
  text-align: right !important;

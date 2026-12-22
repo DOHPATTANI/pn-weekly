@@ -1,5 +1,18 @@
 # Decision log
 
+## 2026-12-22 - Add General ROW reports and bounded Highway report tools
+
+- The ROW report defaults to General. Use only the current filtered dataset and official control-section IDs. One selected section names the file and sheet; with all sections and an explicit depot the report uses the depot name and one ทั้งหมด sheet. Excel follows the corresponding General reference; print/PDF and PNG share the same A4 renderer. Single-section PDF and PNG follow the common renderer, not a separate supplied reference. Roadnet remains the original workbook.
+- Under 640px the four additional report toolbars wrap transfer menus rather than clipping them. ROW keeps its anchored Transfer and Add on a stable line; Report is above on mobile. This retains genuine pointer and keyboard behaviour and does not change import/export actions.
+- Supply the shared ZIP encoder through the existing controller host. This preserves direct source imports used by read-path guards, without adding a new runtime asset or changing report output.
+- Other Highway data tabs share the same button/dialog but cannot print or export until their templates are provided. Reuse the existing local server URL allowlist and report runtime modules; no data write or database migration. Roll back the source change and rebuild bundles.
+
+## 2026-12-22 - Add the ROW Roadnet Excel report
+
+- The ROW report dialog reuses the current verified ledger and its filters for a local XLSX. Roadnet uses the supplied A:H structure, one sheet per official control section, with no extra selection UI or writes. General is not implemented without a supplied template.
+- A connection, ledger, or filter change invalidates the opened export snapshot. The exact Roadnet naming opt-in preserves intentional spaces without affecting other downloads. Roll back by reverting the report slice and regenerating bundles.
+
+
 ## 2026-12-22 - Restore the app entry line budget
 
 - Build the existing Weekly screen revalidation source as a separate release-pinned module. Keep all existing app exports, callers and cache/storage behavior; move no business logic and add no dependency. This addresses physical entry size, not a claimed startup speedup.

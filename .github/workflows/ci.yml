@@ -274,6 +274,11 @@ jobs:
         if: needs.scope.outputs.lane != 'page-only'
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-row-filter-choice.spec.ts tests/visual/highway-row-editor-choices.spec.ts tests/visual/row-csv-native-choices.spec.ts tests/visual/highway-row-transfer-pointer.spec.ts tests/visual/highway-pavement-filter-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+      - name: Verify filtered ROW report downloads and pending Highway report tools
+        if: needs.scope.outputs.lane != 'page-only'
+        run: |
+          node --test tests/row-roadnet-workbook.test.mjs tests/row-general-workbook.test.mjs tests/row-general-report-renderer.test.mjs
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/row-roadnet-workbook.spec.ts --project desktop-reference --project mobile-390
       - name: Verify the provisional ROW draft in Chromium and disposable PostgreSQL
         if: needs.scope.outputs.lane == 'full'
         run: |

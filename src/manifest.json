@@ -110,6 +110,9 @@
   "row-map-editor-v2.js": ["src/row-map-editor-v2.js"],
   "row-map-readback-v2.js": ["src/row-map-readback-v2.js"],
   "highway-controller.js": [
+    "src/row-roadnet-workbook.js",
+    "src/row-general-workbook.js",
+    "src/row-general-report-renderer.js",
     "src/highway-controller.js"
   ],
   "contract-controls-page.js": [
