@@ -41,7 +41,7 @@ if(process.argv[2]==='focused-pair'){
         const ok=result.status===0&&run.status==='passed'&&measured;
         const firstError=run.error?.message??run.errors?.[0]?.message??report.errors?.[0]?.message;
         console.log(JSON.stringify({spec,project,title,mode,wallMs,duration:run.duration,status:run.status,
-          measured,appNamedHits,coverageKind:mode==='plain'?'not-instrumented':spec==='shared-labeled-actions'?'css-only-control':'application',firstError:firstError?.split('\n')[0]}));
+          measured,appNamedHits,coverageKind:mode==='plain'?'not-instrumented':spec==='shared-labeled-actions'?'css-only-control':'application',firstError:firstError?.replace(/\x1b\[[0-9;]*m/g,'').split('\n').slice(0,12).join('\n'),errorLocation:run.error?.location??run.errors?.[0]?.location??null}));
         samples.push({ok,status:run.status});
       }
       matched&&=samples.every(sample=>sample.ok)&&samples[0].status===samples[1].status;
