@@ -1208,3 +1208,10 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 
 - Port the Weekly visible, read-only drawer portion of #397 using the same native-select adapter as Dashboard. Preserve the shared budget/type filters and one native event per selection.
 - Global year/funding/week controls, hidden legacy aliases, paid visibility/editor locks and writes remain outside the change. Roll back the Weekly view guard alone if needed; no database work.
+
+## 2026-12-22 — Keep Longdo native control glyphs single on touch
+
+- Evidence: live Chromium 390 px with coarse pointer rendered the provider's 29 px SVG more than once inside a 44 px touch control. The shared application minimum sizes apply to the provider button, whose background defaults to repeat.
+- Decision: center the native icon and attribution backgrounds once inside the shared highway map wrappers on coarse pointers. Keep the physical hit area and the provider actions. Do not change geometry, layer controls, map sources, or global mobile sizing.
+- Alternative: exempt provider controls from 44 px sizing; rejected because it would shrink touch targets.
+- Rollback: revert this CSS-only change (and regenerate bundles); no storage or data migration.

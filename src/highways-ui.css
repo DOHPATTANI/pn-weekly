@@ -1317,6 +1317,13 @@ dialog.hw-row-map-dialog { grid-template-rows:minmax(0,1fr); }
 .hw-map-pane[data-hw-native-fullscreen] .hw-map-utilities [data-hw-map-expand]:not([aria-pressed=true]){display:none!important}
 
 
+/* Longdo uses small SVG backgrounds; our coarse-pointer targets are larger. */
+@media (pointer: coarse) {
+  :is(.hw-map-frame, .hw-longdo-native-tools) .maplibregl-control-container :is(.maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button) {
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+  }
+}
 /* Native Longdo More is a dropdown with its own label and child options. */
 :is(.hw-map-frame,.hw-longdo-native-tools) .ldmap-menubar > .ldmap-dropdown{color:#111!important;background:#fff!important}
 
