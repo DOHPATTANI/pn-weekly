@@ -130,6 +130,9 @@
   "highway-direction-session.js": [
     "src/highway-direction-session.js"
   ],
+  "highway-uploaded-reference.js": [
+    "src/highway-uploaded-reference.js"
+  ],
   "highway-direction-dialog.js": [
     "src/highway-direction-dialog.js"
   ],
