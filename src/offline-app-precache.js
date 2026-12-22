@@ -1,4 +1,4 @@
-import {createReleaseRouter,bindCoherentRefreshNotice,matchesReleaseStylesheet,releasePrintStylesheet} from './offline-release-pins.js';
+import {createReleaseRouter,freshReleaseIndex,bindCoherentRefreshNotice,matchesReleaseStylesheet,releasePrintStylesheet} from './offline-release-pins.js';
 const PN_OFFLINE_ID="__PN_OFFLINE_ID__";
 const PN_OFFLINE_DIGESTS=/*PN_OFFLINE_DIGESTS*/null;
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -26,7 +26,7 @@ async function startOfflineAppPrecache(worker,storage,request){
   // Its failed install must not replace or delete the active complete cache.
   if(await cache.match(marker))throw Error('Offline shell already complete for this build');
   try{
-   const index=await request(indexUrl,{cache:'reload'});
+   const index=await request(freshReleaseIndex(indexUrl),{cache:'no-store',redirect:'error'});
    if(!index.ok)throw Error('Missing offline index');
    const indexText=await index.clone().text(),appURL=offlineAppURL(indexText,scope);
    const releaseHash=appURL.searchParams.get('v');if(releaseHash!=='27.3.5'&&!matchesReleaseStylesheet(indexText,PN_OFFLINE_DIGESTS['styles.css']))throw Error('Mixed offline stylesheet and index');

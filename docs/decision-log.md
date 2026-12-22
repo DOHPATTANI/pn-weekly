@@ -1208,3 +1208,8 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 
 - Port the Weekly visible, read-only drawer portion of #397 using the same native-select adapter as Dashboard. Preserve the shared budget/type filters and one native event per selection.
 - Global year/funding/week controls, hidden legacy aliases, paid visibility/editor locks and writes remain outside the change. Roll back the Weekly view guard alone if needed; no database work.
+
+### 2026-12-22 — Fresh release index for PN Weekly online launch
+
+- Fetch the canonical index with a new cache key and no-store on Service Worker install and online navigation. The unchanged visible version label does not decide build identity; existing app/CSS/member byte validation is the gate.
+- Retain the existing completed-build fallback and each open tab's release pin. No forced reload, blanket cache flush, IndexedDB, pending work, or database changes. Revert this commit to return to the previous index revalidation policy if required.
