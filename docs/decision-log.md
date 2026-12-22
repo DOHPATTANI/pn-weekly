@@ -1193,3 +1193,8 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 - Bring forward #396’s read-only sort and desktop widths for Control Sections, Pavement and ROW using the released Route Registry pattern. Each owner has independent preference storage. Sorting affects visible filtered rows and pagination only.
 - Keep current #401/#403 map/overlay actions. Existing table CSV and Pavement GeoJSON retain their original selection and order; ROW still has no bulk GIS button in the table. Touch-sized views do not expose resize handles. No database or RPC changes.
 - Roll back this table-controls commit if necessary; no stored highway data or files need to be recovered.
+
+### 2026-12-22 — Shared searchable choice keyboard and lifecycle
+
+- Port only #397 DD-L01–03. Desktop Tab and Shift+Tab reach an enabled Clear button without committing a selection. Retained dialogs keep form values and the native change handler. Detached/replaced popovers release transient global handlers.
+- Do not alter native header filters, page rollout, Highway selectors, or database calls. The detach observer exists only while a popover is open. Roll back this commit alone if needed.
