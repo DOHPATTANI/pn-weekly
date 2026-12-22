@@ -158,7 +158,8 @@ try{
  await candidate.setOffline(true);await show(a,'/weekly');assert.deepEqual(await resource(),[0]);assert.equal((await proofState(a)).app[0],token(A));await candidate.setOffline(false);
  const idle=await candidate.newPage();await show(idle,'/projects');assert.equal((await proofState(idle)).app[0],token(A));
  const update=()=>a.evaluate(()=>navigator.serviceWorker.getRegistration().then(x=>x.update())).catch(()=>{});
- const waitFail=problem=>waitForAsyncBoolean(a,async id=>{const reg=await navigator.serviceWorker.getRegistration();const k=(await caches.keys()).includes(id)?await caches.open(id):null;return !reg?.installing&&!reg?.waiting&&!(await k?.match('/pn-weekly/__pn_weekly_shell_complete__'));},cacheName(id(faultBuild(problem))),{timeout:12000});
+ // A failed install deletes its cache. Inspect without open(), which can recreate it.
+ const waitFail=problem=>waitForAsyncBoolean(a,async id=>{const reg=await navigator.serviceWorker.getRegistration();return !reg?.installing&&!reg?.waiting&&!(await caches.match('/pn-weekly/__pn_weekly_shell_complete__',{cacheName:id}));},cacheName(id(faultBuild(problem))),{timeout:12000});
  variant='B';
  const nativeSnapshot=page=>page.evaluate(async name=>{
   const cache=await caches.open(name);
