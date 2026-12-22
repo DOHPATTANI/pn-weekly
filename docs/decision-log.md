@@ -1,5 +1,16 @@
 # Decision log
 
+## 2026-12-22 - Add General ROW reports and bounded Highway report tools
+
+- The ROW report defaults to General. Use only the current filtered dataset and official control-section IDs. One selected section names the file and sheet; with all sections and an explicit depot the report uses the depot name and one ทั้งหมด sheet. Excel follows the corresponding General reference; print/PDF and PNG share the same A4 renderer. Single-section PDF and PNG follow the common renderer, not a separate supplied reference. Roadnet remains the original workbook.
+- Other Highway data tabs share the same button/dialog but cannot print or export until their templates are provided. Reuse the existing local server URL allowlist and report runtime modules; no data write or database migration. Roll back the source change and rebuild bundles.
+
+## 2026-12-22 - Add the ROW Roadnet Excel report
+
+- The ROW report dialog reuses the current verified ledger and its filters for a local XLSX. Roadnet uses the supplied A:H structure, one sheet per official control section, with no extra selection UI or writes. General is not implemented without a supplied template.
+- A connection, ledger, or filter change invalidates the opened export snapshot. The exact Roadnet naming opt-in preserves intentional spaces without affecting other downloads. Roll back by reverting the report slice and regenerating bundles.
+
+
 ## 2026-12-22 - Restore the app entry line budget
 
 - Build the existing Weekly screen revalidation source as a separate release-pinned module. Keep all existing app exports, callers and cache/storage behavior; move no business logic and add no dependency. This addresses physical entry size, not a claimed startup speedup.

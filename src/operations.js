@@ -1053,7 +1053,7 @@ const {
  get $(){return $;},
  get $$(){return $$;},
  get DEFAULT_HIGHWAY_CONFIG(){return DEFAULT_HIGHWAY_CONFIG;},
- get PN_PAGES(){return PN_PAGES;},
+ get PN_PAGES(){return PN_PAGES;}, get p301PreviewHTML(){return p301PreviewHTML;}, get documentImageBlobs(){return documentImageBlobs;},
  get PN_PAVEMENT_FORM_ENABLED(){return PN_PAVEMENT_FORM_ENABLED;},
  get PN_PAVEMENT_FORM_FIELDS(){return PN_PAVEMENT_FORM_FIELDS;},
  get askActionConfirmation(){return askActionConfirmation;},

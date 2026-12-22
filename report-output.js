@@ -92,7 +92,7 @@ export function printWeeklyReport(target,report){
  try{target.print();}catch(error){target.removeEventListener('afterprint',restore);restore();throw error;}
 }
 function exportTimestamp(now,clockSeparator){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(now).reduce((out,x)=>({...out,[x.type]:x.value}),{});return `${parts.year}${parts.month}${parts.day}${clockSeparator}${parts.hour}${parts.minute}${parts.second}`;}
-export function exportFilename(name,{timestamp=true,now=new Date()}={}){const clean=String(name||'export').replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim();if(!timestamp)return clean;const dot=clean.lastIndexOf('.'),base=dot>0?clean.slice(0,dot):clean,ext=dot>0?clean.slice(dot):'';return `${base}_${exportTimestamp(now,'-')}${ext}`;}
+export function exportFilename(name,{timestamp=true,now=new Date(),preserveSpaces=false}={}){const clean=String(name||'export').replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,value=>preserveSpaces&&/^ +$/.test(value)?value:' ').trim();if(!timestamp)return clean;const dot=clean.lastIndexOf('.'),base=dot>0?clean.slice(0,dot):clean,ext=dot>0?clean.slice(dot):'';return `${base}_${exportTimestamp(now,'-')}${ext}`;}
 /** Name an Asset History output from its selected scope, not contract spans. */
 export const assetHistoryDistrictExcelStem=(now=new Date())=>'ประวัติบำรุงรักษาทางหลวง ขท.ปัตตานี_'+exportTimestamp(now,'_');
 export function assetHistoryExportStem(asset, section, formatKm, now=new Date()){
