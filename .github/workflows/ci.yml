@@ -194,7 +194,7 @@ jobs:
           retention-days: 1
 
   weekly_checks:
-    name: Weekly verification ${{ needs.scope.outputs.tree }} ${{ needs.scope.outputs.base }} ${{ needs.scope.outputs.lane }}
+    name: Weekly verification ${{ needs.scope.outputs.tree }} ${{ needs.scope.outputs.base }} ${{ needs.scope.outputs.lane }} · PR ${{ github.event.pull_request.number || 0 }}
     needs: scope
     if: needs.scope.outputs.lane != 'ci-only' && needs.scope.outputs.lane != 'page-only' && needs.scope.outputs.reuse == ''
     runs-on: ubuntu-latest
@@ -446,7 +446,7 @@ jobs:
           npx --no-install playwright test tests/visual/contract-child-entry-pagination.spec.ts --grep "details open the exact requested draft span|extension pagination and active sorting survive a confirmed child change" --project desktop-reference --project mobile-390
 
   page_evidence:
-    name: Page verification ${{ needs.scope.outputs.tree }} ${{ needs.scope.outputs.base }} ${{ needs.scope.outputs.pages }}
+    name: Page verification ${{ needs.scope.outputs.tree }} ${{ needs.scope.outputs.base }} ${{ needs.scope.outputs.pages }} · PR ${{ github.event.pull_request.number || 0 }}
     needs: [scope, checks, popup_checks]
     if: github.event_name == 'pull_request' && needs.scope.outputs.lane == 'page-only'
     runs-on: ubuntu-latest
