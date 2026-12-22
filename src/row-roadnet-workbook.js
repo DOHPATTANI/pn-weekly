@@ -72,8 +72,8 @@ function fileName(names,depot,date){
  return 'บัญชีเขตทาง '+place+' ข้อมูล ณ วันที่ '+parts.day+'-'+parts.month+'-'+(+parts.year+543)+'.xlsx';
 }
 /** Rows: the already-filtered ROW view model. Sections: stable ID + canonical registry title and bounds. */
-export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf,sectionId=''},{zip,formatStation,resolveSections}){
- const ordered=resolveSections({rows,sections,sectionId});
+export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf,sectionId='',sectionIds=null},{zip,formatStation,resolveSections}){
+ const ordered=resolveSections({rows,sections,sectionId,sectionIds});
  const names=ordered.map(x=>x.name);
  const rel=(id,kind,target)=>'<Relationship Id="rId'+id+'" Type="'+REL+'/'+kind+'" Target="'+target+'"/>';
  const override=(path,type)=>'<Override PartName="/'+path+'" ContentType="'+PART+type+'+xml"/>';

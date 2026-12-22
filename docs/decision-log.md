@@ -1251,3 +1251,16 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 - Remove repeated scope and calculation captions from Highway summaries. Keep useful coverage counts and status notices; no geometry, values, RPCs, or storage change.
 - Verification: fixture-only Chromium desktop/mobile light/dark; check all four tabs, card foreground layout and distinct fills, and action alignment.
 - Rollback: revert the isolated UI commit and regenerate assets if needed.
+
+### 2026-12-22 · Select disconnected responsibility intervals as one logical control section
+
+- Share the same canonical registry grouping between report and read-only highway selectors. The ledger pickers show one matching, validated control section with its separate kilometre intervals; exact route/section searches and exports use the existing filtered physical rows. Depot, status, kilometre and other data filters still narrow scope. Ambiguous or stale groups never select other rows or fall back to All. Exact pair search validates the canonical group before matching. Exclude ledger rows outside their own official interval only in logical or exact pair scopes, and show the number excluded. Direct single-ID and legacy free-text behavior are unchanged.
+- Keep physical stable IDs in rows, CSV/GIS features, imports and mutations, and keep current counters. No interpolated line across a gap or change to stored data, schema, or editor actions. Non-ROW print templates remain a separate task.
+- Rollback by reverting the follow-up source changes and regenerating assets, retaining the separate ROW report fix.
+
+### 2026-12-22 — Highway report controls fit touch screens
+
+- Scope: compact an existing report, transfer, and add toolbar rather than introduce new actions. Keep the ROW toolbar equal-width in one row at 320px and 390px, with anchored menus that never cover or move Add; the narrowest four-action toolbars can use two rows. Maintain touch targets, desktop labels, and full accessible action names. Apply existing spacing tokens to inset page size and Manage.
+- Report: show the existing Excel/PDF/image controls in three equal touch columns; Roadnet keeps only Excel, and pending report templates keep outputs disabled. Change only the displayed General name to มาตรฐาน. Preserve report preview, file generation, data selection and formats.
+- ROW cards: keep the highway/control numbers together and use an inline Thai title on mobile without changing the registry name or desktop layout. Omit decorative map coverage captions while preserving numerators, denominators and actual load errors.
+- Rollback: revert only this mobile layout patch and regenerate bundled files; no database or configuration changes.

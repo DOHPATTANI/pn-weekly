@@ -18,6 +18,11 @@ const rows=[...Array.from({length:11},(_,i)=>({
 })),{id:'qa-b',section_id:'qa-sb',km_start_m:12,km_end_m:28,is_active:true,row_width_m:2,row_width_left_m:2,row_width_right_m:0},
  {id:'qa-c',section_id:'qa-sc',km_start_m:610,km_end_m:620,is_active:true,row_width_m:3,row_width_left_m:1,row_width_right_m:2},
  {id:'qa-d',section_id:'qa-sd',km_start_m:1210,km_end_m:1220,is_active:true,row_width_m:9,row_width_left_m:4,row_width_right_m:5}];
+const pavement=sections.map((section,i)=>({
+ id:'qa-pav-'+i,section_id:section.id,km_start_m:section.km_start_m,km_end_m:section.km_end_m,
+ is_active:true,road_type:'ทางหลัก',survey_year:2569,lanes_left:1,lanes_right:1,
+ reference_geom:{type:'LineString',coordinates:[[101+i/100,6.7],[101+i/100,6.71]]}
+}));
 const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:[2569],projects:[],reports:[],settings:{highwayConfig:{pageSize:10,features:{longdoMap:false}}}}));
 test.use({serviceWorkers:'block'});
 function worksheets(b:Buffer){
@@ -31,7 +36,7 @@ function worksheets(b:Buffer){
 }
 test('ROW Roadnet XLSX follows visible page filters, not pagination, and General XLSX, print and PNG remain scoped and read-only',async({page})=>{
  await page.clock.setFixedTime(new Date('2026-12-21T18:00Z'));
- const unexpected:string[]=[];let rowReads=0;const counts=new Map<string,number>();
+ const unexpected:string[]=[];let shape:'normal'|'outside'|'ambiguous'='normal',rowReads=0;const counts=new Map<string,number>();
  await page.route('**/*',r=>{
   const req=r.request(),u=new URL(req.url()),rpc=u.pathname.split('/').at(-1)||'';
   if(['localhost','127.0.0.1'].includes(u.hostname))return r.continue();
@@ -39,10 +44,14 @@ test('ROW Roadnet XLSX follows visible page filters, not pagination, and General
   counts.set(rpc,(counts.get(rpc)||0)+1);
   if(['pn2_load_screen','pn2_load_scope'].includes(rpc))return r.fulfill({json:workspace});
   if(rpc==='pn2_load_branding')return r.fulfill({json:{}});
-  if(rpc==='pn2_highway_list_registry')return r.fulfill({json:{routes,sections,audit:[],depot_assignment_v1:true,depots:[{id:depot,name:'หมวดทางหลวงทดสอบ'},{id:'qa-outside',name:'หมวดทางหลวงนอกตัวกรอง'}]}});
+  if(rpc==='pn2_highway_list_registry')return r.fulfill({json:{routes,sections:shape==='ambiguous'?sections.map(s=>s.id==='qa-sd'?{...s,section_name:'ชื่อขัดแย้ง'}:s):sections,audit:[],depot_assignment_v1:true,depots:[{id:depot,name:'หมวดทางหลวงทดสอบ'},{id:'qa-outside',name:'หมวดทางหลวงนอกตัวกรอง'}]}});
   if(rpc==='pn2_highway_list_segments'){
    const {requested_kind:kind,requested_section_id:section_id}=req.postDataJSON();if(kind==='row')rowReads++;
-   return r.fulfill({json:{kind,section_id:section_id??null,row_decimal_station_v1:true,row_ledger_columns_v2:true,segments:kind==='row'?rows:[]}});
+   const source=kind==='row'?rows:kind==='pavement'?pavement:[];
+   const bad=shape==='outside'&&source.length?[{...source.at(-2),id:'qa-gap',km_start_m:970,km_end_m:1050},
+    {...source.at(-2),id:'qa-straddle',km_start_m:880,km_end_m:940}]:[];
+   return r.fulfill({json:{kind,section_id:section_id??null,row_decimal_station_v1:true,row_ledger_columns_v2:true,segments:[...source,...bad]}});
+
   }
   if(rpc==='pn2_highway_pavement_distance_v1')return r.fulfill({json:{kind:'pavement-distance-v1',segments:[]}});
   if(rpc==='pn2_highway_list_import_batch')return r.fulfill({json:{batch:null,rows:[]}});
@@ -191,5 +200,87 @@ test('ROW Roadnet XLSX follows visible page filters, not pagination, and General
  const narrow=await output('บัญชีเขตทาง หมวดทางหลวงทดสอบ ข้อมูล ณ วันที่ 22-12-2569.xlsx');
  expect(narrow.get('xl/workbook.xml')).toContain('0011 0100');expect(narrow.has('xl/worksheets/sheet2.xml')).toBe(false);
  await page.locator('#hw-row-query').fill('no-match-qa');await expect(button).toBeDisabled();
- expect(rowReads).toBe(before);expect([...counts]).toEqual(bootstrap);expect(unexpected).toEqual([]);
+ await page.locator('#hw-row-query').fill('');
+ await page.locator('#hw-row-width-min').fill('');
+ await page.locator('#hw-row-depot-choice-trigger').click();
+ await page.locator('#hw-row-depot-choice-list').getByRole('option',{name:'หมวดทางหลวง (ทั้งหมด)'}).click();
+ await chooseSection(/QA Other.*0\+600.*1\+200/);
+ await expect(table.locator('tbody tr[data-hw-select-row]')).toHaveCount(2);
+ const downloadFile=async(target:string)=>{
+  const cmd=page.locator('[data-hw-export="'+target+'"]').first();
+  const menu=cmd.locator('xpath=ancestor::details[1]').locator('summary');
+  if(!await cmd.isVisible())await menu.click();
+  const [file]=await Promise.all([page.waitForEvent('download'),cmd.click()]);
+  return readFile((await file.path())!,'utf8');
+ };
+ const rowCsv=await downloadFile('row-csv');
+ expect(rowCsv.trim().split(/\r?\n/)).toHaveLength(3);
+ expect(rowCsv).toContain('0022,0102,0+610,0+620');
+ expect(rowCsv).toContain('0022,0102,1+210,1+220');
+ await button.click();await expect(print).toBeEnabled();
+ await expect(frame.locator('svg')).toContainText('0+610 - 0+620');
+ await expect(frame.locator('svg')).toContainText('1+210 - 1+220');
+ await expect(frame.locator('svg')).not.toContainText('QA Beta');
+ const [logicalGeneral]=await Promise.all([page.waitForEvent('download'),save.click()]);
+ expect(logicalGeneral.suggestedFilename()).toBe('บัญชีเขตทาง ทล.0022 0102 ข้อมูล ณ วันที่ 22-12-2569.xlsx');
+ await close();
+ const logicalRoadnet=await output('บัญชีเขตทาง ทล.0022 0102 ข้อมูล ณ วันที่ 22-12-2569.xlsx');
+ expect(logicalRoadnet.get('xl/workbook.xml')).toContain('0022 0102');
+ expect(logicalRoadnet.has('xl/worksheets/sheet2.xml')).toBe(false);
+ expect(logicalRoadnet.get('xl/worksheets/sheet1.xml')).toContain('ระหว่าง กม.0+600 - กม.0+900 และ กม.1+200 - กม.1+500');
+
+ await page.locator('[data-hw-tab=pavement]').click();
+ const pavementSection=page.locator('#hw-pav-section-choice-trigger');
+ if(!await pavementSection.isVisible())await fold.click();
+ await pavementSection.click();
+ await page.locator('#hw-pav-section-choice-list').getByRole('option',{name:/QA Other.*0\+600.*1\+200/}).click();
+ const pavementCsv=await downloadFile('pavement-csv');
+ expect(pavementCsv.trim().split(/\r?\n/)).toHaveLength(3);
+ expect(pavementCsv).toContain('0022,0102,0+600,0+900');
+ expect(pavementCsv).toContain('0022,0102,1+200,1+500');
+ const gis=JSON.parse(await downloadFile('pavement-geojson'));
+ expect(gis.features.map(f=>f.geometry)).toEqual(pavement.slice(2).map(p=>p.reference_geom));
+ if(!await pavementSection.isVisible())await fold.click();
+ await pavementSection.click();
+ await page.locator('#hw-pav-section-choice-list').getByRole('option',{name:/ทั้งหมด/}).click();
+ await page.locator('#hw-pav-query').fill('0022 0102');
+ expect(await downloadFile('pavement-csv')).toBe(pavementCsv);
+ for(const [tab,input] of [['routes','#hw-routes-search'],['sections','#hw-sections-search']]){
+  await page.locator('[data-hw-tab='+tab+']').click();
+  const search=page.locator(input);
+  if(!await search.isVisible())await fold.click();
+  await search.fill('0022 0102');await search.press('Enter');
+  const registryCsv=await downloadFile('registry-csv');
+  expect(registryCsv.trim().split(/\r?\n/)).toHaveLength(3);
+  expect(registryCsv).toContain('0+600');
+  expect(registryCsv).toContain('1+200');
+  expect(registryCsv).not.toContain('QA Beta');
+ }
+ expect(rowReads).toBe(before);expect([...counts]).toEqual(bootstrap);
+ shape='outside';
+ await page.reload();await page.locator('[data-hw-tab=pavement]').click();
+ await page.locator('#hw-pav-query').fill('0022 0102');
+ await expect(page.locator('.notice').filter({hasText:'ไม่รวม 2 รายการที่อยู่นอกช่วง กม.'})).toBeVisible();
+ expect(await downloadFile('pavement-csv')).toBe(pavementCsv);
+ const safeGis=JSON.parse(await downloadFile('pavement-geojson'));
+ expect(safeGis.features.map(f=>f.geometry)).toEqual(gis.features.map(f=>f.geometry));
+ await page.locator('[data-hw-tab=row]').click();
+ await chooseSection(/QA Other.*0\+600.*1\+200/);
+ await expect(page.locator('.notice').filter({hasText:'ไม่รวม 2 รายการที่อยู่นอกช่วง กม.'})).toBeVisible();
+ expect(await downloadFile('row-csv')).toBe(rowCsv);
+ await button.click();
+ await expect(modal.locator('#hw-row-report-status')).toContainText('ไม่รวม 2 รายการที่อยู่นอกช่วง กม.');
+ await close();
+
+ shape='ambiguous';
+ await page.reload();
+ for(const [tab,input,exportAction] of [['sections','#hw-sections-search','registry-csv'],['pavement','#hw-pav-query','pavement-csv'],['row','#hw-row-query','row-csv']]){
+  await page.locator('[data-hw-tab='+tab+']').click();
+  const search=page.locator(input);
+  if(!await search.isVisible())await fold.click();
+  await search.fill('0022 0102');await search.press('Enter');
+  await expect(page.locator('.notice').filter({hasText:'ตอนควบคุมรหัสเดียวกันมีข้อมูลขัดแย้ง'})).toBeVisible();
+  await expect(page.locator('[data-hw-export="'+exportAction+'"]').first()).toBeDisabled();
+ }
+ expect(unexpected).toEqual([]);
 });

@@ -6,9 +6,9 @@ function rowGeneralWidth(value){
  if(!rowGeneralStationNumber(value))throw Error('ข้อมูลความกว้างเขตทางไม่ถูกต้อง');
  return value;
 }
-export function buildRowGeneralReportModel({rows,sections,asOf,sectionId='',depotName=''},{formatStation,resolveSections}){
- const requestedId=String(sectionId??'');
- const groups=resolveSections({rows,sections,sectionId:requestedId}).map(({section,items},i)=>({
+export function buildRowGeneralReportModel({rows,sections,asOf,sectionId='',sectionIds=null,depotName=''},{formatStation,resolveSections}){
+ const requestedId=String(sectionId??''),selected=Boolean(requestedId||sectionIds?.length);
+ const groups=resolveSections({rows,sections,sectionId:requestedId,sectionIds}).map(({section,items},i)=>({
   sectionId:String(section.id),routeCode:String(section.routeCode),sectionCode:String(section.sectionCode),sectionName:section.sectionName,ordinal:i+1,
   rows:items.map(row=>{
    if(!rowGeneralStationNumber(row.kmStartM)||!rowGeneralStationNumber(row.kmEndM)||row.kmStartM>=row.kmEndM)
@@ -20,10 +20,10 @@ export function buildRowGeneralReportModel({rows,sections,asOf,sectionId='',depo
   })
  }));
  const place=String(depotName??'').trim().replace(/^หมวดทางหลวง\s*/,'').trim();
- const depotLabel=!requestedId&&place?'หมวดทางหลวง'+place:'';
- const scope=requestedId?'section':depotLabel?'depot':'all';
- const sheetName=requestedId?groups[0].routeCode+' '+groups[0].sectionCode:'ทั้งหมด';
- const fileScope=requestedId?'ทล.'+sheetName:depotLabel.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_');
+ const depotLabel=!selected&&place?'หมวดทางหลวง'+place:'';
+ const scope=selected?'section':depotLabel?'depot':'all';
+ const sheetName=selected?groups[0].routeCode+' '+groups[0].sectionCode:'ทั้งหมด';
+ const fileScope=selected?'ทล.'+sheetName:depotLabel.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_');
  const date=asOf instanceof Date?asOf:new Date(asOf);
  if(asOf==null||!Number.isFinite(+date))throw Error('วันที่ออกรายงานไม่ถูกต้อง');
  const fields=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(date).map(p=>[p.type,p.value]));

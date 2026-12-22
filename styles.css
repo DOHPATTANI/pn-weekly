@@ -5125,6 +5125,7 @@ body:has(> main > #app) {
  width: 100%;
  grid-column: 1 / -1;
 }
+.hw-row-route-phone { display: none; }
 @media (max-width: 640px) {
  #app .hw-split-layout.is-map-collapsed > .hw-map-pane { display: none; }
 }
@@ -5213,20 +5214,74 @@ body:has(> main > #app) {
 
 
 @media (max-width: 640px) {
- /* A transfer menu needs a new flex line once the adjacent report action is present. */
- #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(> [data-hw-action="table-report"]) {
-  flex-wrap: wrap;
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(> :is([data-hw-action="table-report"], [data-hw-action="row-report"])) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  inline-size: 100%;
+  align-items: stretch;
   overflow: visible;
  }
- /* Keep the anchored ROW menu and Add on the same stable line. */
- #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(> [data-hw-action="row-report"]) {
-  display: grid;
-  grid-template-columns: repeat(2, max-content);
-  justify-content: end;
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar > .hw-transfer-menu {
+  min-width: 0;
+  order: 0;
  }
- #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar > [data-hw-action="row-report"] {
-  grid-column: 1 / -1;
-  justify-self: end;
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar > .btn,
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar > .hw-transfer-menu > summary.btn {
+  inline-size: 100%;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  gap: var(--space-1);
+  padding-inline: var(--space-1);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar > .btn[data-hw-compact-label] > span { display: none; }
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar > .btn[data-hw-compact-label]::after { content: attr(data-hw-compact-label); }
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar > .hw-transfer-menu[open] { z-index: var(--z-dropdown); }
+ /* Anchor above the trigger so neither the toolbar nor list controls move. */
+ html body.highways-shell #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(> :is([data-hw-action="table-report"], [data-hw-action="row-report"])) > .hw-transfer-menu > .file-menu-items {
+  position: absolute !important;
+  inset: auto 0 calc(100% + var(--space-2)) auto !important;
+  margin: 0;
+  inline-size: max-content !important;
+  max-inline-size: calc(100vi - var(--space-8)) !important;
+ }
+ #app.highways-ui[data-screen="highways"] .hw-table-management-toolbar { padding-inline: var(--space-2); }
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-row"] .hw-row-route-key {
+  display: inline-block;
+  white-space: nowrap;
+ }
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-row"] .hw-row-route-name {
+  display: inline;
+  font: inherit;
+  color: inherit;
+  overflow-wrap: anywhere;
+ }
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-row"] .hw-row-route-phone { display: inline; }
+ #app.highways-ui[data-screen="highways"] [data-table-owner="highways-row"] .hw-row-route-desktop { display: none; }
+ #modal .hw-report-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+ }
+ #modal .hw-report-actions:has(> #hw-row-report-print-actions[hidden]) { grid-template-columns: minmax(0, 1fr); }
+ #modal .hw-report-actions > #hw-row-report-print-actions:not([hidden]) { display: contents; }
+ #modal .hw-report-actions .btn[data-short-label] {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  justify-content: center;
+  padding-inline: var(--space-1);
+  white-space: nowrap;
+ }
+ #modal .hw-report-actions [data-action-label] { display: none; }
+ #modal .hw-report-actions .btn[data-short-label]::after { content: attr(data-short-label); }
+}
+@media (max-width: 360px) {
+ /* Four actions need two lanes only on the narrowest phones; ROW stays one row. */
+ #app.highways-ui[data-screen="highways"] .hw-ledger-csv-toolbar:has(> [data-hw-action="table-report"]):has(> :nth-child(4)) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
  }
 }
 

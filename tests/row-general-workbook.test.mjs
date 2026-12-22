@@ -167,6 +167,9 @@ test('same-code rows with conflicting identity, overlap, or range mismatch are n
   assert.throws(()=>model(input),/รหัสเดียวกันมีข้อมูลขัดแย้ง/);
   assert.throws(()=>buildRowRoadnetWorkbook(input,{zip,...reportDeps}),/รหัสเดียวกันมีข้อมูลขัดแย้ง/);
  }
+ const narrowed={...splitInput,sectionIds:['s1','s2'],rows:[row('s1',2300,2500)]};
+ assert.throws(()=>model(narrowed),/รหัสเดียวกันมีข้อมูลขัดแย้ง/);
+ assert.throws(()=>buildRowRoadnetWorkbook(narrowed,{zip,...reportDeps}),/รหัสเดียวกันมีข้อมูลขัดแย้ง/);
  const stale={...splitInput,sectionId:'s1'};
  assert.throws(()=>model(stale),/ไม่ตรงกับตอนควบคุม/);
  assert.throws(()=>buildRowRoadnetWorkbook(stale,{zip,...reportDeps}),/ไม่ตรงกับตอนควบคุม/);

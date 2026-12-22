@@ -1,5 +1,10 @@
 // An official control section can have disconnected district intervals stored under distinct stable IDs.
 const logicalSectionFinite=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+export function containsLogicalSectionRange(section,row){
+ return logicalSectionFinite(section?.kmStartM)&&logicalSectionFinite(section?.kmEndM)&&
+  logicalSectionFinite(row.kmStartM)&&logicalSectionFinite(row.kmEndM)&&row.kmStartM<row.kmEndM&&
+  row.kmStartM>=section.kmStartM&&row.kmEndM<=section.kmEndM;
+}
 const logicalSectionConflict=()=>{throw Error('ตอนควบคุมรหัสเดียวกันมีข้อมูลขัดแย้ง กรุณาตรวจทะเบียนทางหลวงก่อนส่งออก');};
 export function resolveLogicalControlSections(sections){
  const byCode=new Map(),seen=new Set();
@@ -25,10 +30,11 @@ export function resolveLogicalControlSections(sections){
   return {name,section:members[0],members,ranges:members.map(s=>({start:s.kmStartM,end:s.kmEndM}))};
  });
 }
-export function resolveRowReportGroups({rows,sections,sectionId=''}){
+export function resolveRowReportGroups({rows,sections,sectionId='',sectionIds=null}){
  if(!Array.isArray(rows)||!rows.length)throw Error('ไม่พบรายการบัญชีเขตทางตามตัวกรอง');
  if(!Array.isArray(sections))throw Error('ข้อมูลทะเบียนตอนควบคุมไม่พร้อม');
  const byId=new Map(),registry=new Map(),selected=String(sectionId??'');
+ const selectedMembers=sectionIds===null?(selected?new Set([selected]):null):new Set(sectionIds.map(String));
  for(const s of sections){
   const id=String(s.id??'');
   if(!id||registry.has(id))throw Error('ข้อมูลตอนควบคุมซ้ำหรือไม่สมบูรณ์');
@@ -36,7 +42,7 @@ export function resolveRowReportGroups({rows,sections,sectionId=''}){
  }
  for(const row of rows){
   const id=String(row.sectionId??'');
-  if(selected&&selected!==id)throw Error('รายงานไม่ตรงกับตอนควบคุมที่เลือก');
+  if(selectedMembers&&!selectedMembers.has(id))throw Error('รายงานไม่ตรงกับตอนควบคุมที่เลือก');
   if(!registry.has(id))throw Error('กรุณาตรวจข้อมูลตอนควบคุมจากทะเบียนทางหลวงก่อนส่งออก');
   if(!byId.has(id))byId.set(id,[]);
   byId.get(id).push(row);
@@ -44,8 +50,7 @@ export function resolveRowReportGroups({rows,sections,sectionId=''}){
  return resolveLogicalControlSections([...byId.keys()].map(id=>registry.get(id))).map(g=>{
   const items=g.members.flatMap(s=>{
    const items=byId.get(String(s.id));
-   if(g.members.length>1&&items.some(r=>!logicalSectionFinite(r.kmStartM)||!logicalSectionFinite(r.kmEndM)||
-    r.kmStartM<s.kmStartM||r.kmEndM>s.kmEndM||r.kmStartM>=r.kmEndM))logicalSectionConflict();
+   if((g.members.length>1||selectedMembers?.size>1)&&items.some(r=>!containsLogicalSectionRange(s,r)))logicalSectionConflict();
    return items;
   });
   return {...g,items:items.sort((a,b)=>a.kmStartM-b.kmStartM||a.kmEndM-b.kmEndM)};
