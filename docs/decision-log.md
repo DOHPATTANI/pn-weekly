@@ -1198,3 +1198,8 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 
 - Port only #397 DD-L01–03. Desktop Tab and Shift+Tab reach an enabled Clear button without committing a selection. Retained dialogs keep form values and the native change handler. Detached/replaced popovers release transient global handlers.
 - Do not alter native header filters, page rollout, Highway selectors, or database calls. The detach observer exists only while a popover is open. Roll back this commit alone if needed.
+
+### 2026-12-22 — Shared searchable choices in the Dashboard drawer
+
+- Bring forward the Dashboard-only part of #397. The visible filter drawer uses the existing native-select adapter; it preserves the same filtered data, conditional work code and people fields, and one native change per choice.
+- Keep header year/funding, separate read-only All scope, hidden aliases, Weekly and all other consumers unchanged. Roll back the Dashboard view guard alone if needed; no data migration or cleanup.

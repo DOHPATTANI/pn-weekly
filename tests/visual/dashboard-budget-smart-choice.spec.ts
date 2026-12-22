@@ -1,12 +1,12 @@
 import {expect,test} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 
-const projects=[{id:'qa-A',budgetAccount:'QA 100 งานผิวทาง'},{id:'qa-B',budgetAccount:'QA 200 งานสะพาน'}].map(p=>({...p,contract:p.id,title:p.id,year:2569,funding:'DOH',start:'2026-10-01',end:'2027-09-30',duration:365,category:'UNCATEGORIZED',extensions:[],contractor:'QA'}));
+const projects=[{id:'qa-A',budgetAccount:'QA 100 งานผิวทาง',workCode:'11100'},{id:'qa-B',budgetAccount:'QA 200 งานสะพาน',workCode:'20510'}].map(p=>({...p,contract:p.id,title:p.id,year:2569,funding:'DOH',start:'2026-10-01',end:'2027-09-30',duration:365,category:'UNCATEGORIZED',extensions:[],contractor:'QA'}));
 const entries=Object.fromEntries(projects.map(p=>[p.id,{plan:50,weekly:0,actual:10,payment:'รอส่งมอบงาน',note:'',confirmed:false}]));
 const report={id:'qa-week',title:'รอบที่ 1',start:'2026-12-01',end:'2026-12-07',year:2569,funding:'DOH',locked:false,entries};
 const ws={...applyWorkCodeCatalog(normalizeState({version:1,revision:11,years:[2569],projects,reports:[report]})),loadedScope:{funding:'DOH',year:2569,reportId:report.id}};
 test.use({serviceWorkers:'block',reducedMotion:'reduce'});
-test('Dashboard budget uses shared searchable choices without touching the header or attempting writes',async({page,hasTouch})=>{
+test('Dashboard visible drawer uses shared searchable choices without touching the header or attempting writes',async({page,hasTouch})=>{
  const denied:string[]=[],errs:string[]=[];
  page.on('pageerror',e=>errs.push(e.message));
  await page.route('**/*',route=>{
@@ -22,6 +22,26 @@ test('Dashboard budget uses shared searchable choices without touching the heade
  const native=page.locator('#dashboard-budget'),trigger=page.locator('#registry-filter-budget-trigger');
  const search=page.locator('#registry-filter-budget-search'),list=page.locator('#registry-filter-budget-list'),rows=page.locator('#dashboard-project-table tbody tr[data-id]');
  await press(page.locator('#dashboard-tools-toggle'));
+ const drawer=page.locator('#dashboard-tools-panel');
+ const expectBacked=async(key:string)=>{
+  const select=drawer.locator('#dashboard-'+key);
+  await expect(select).toBeAttached();await expect(select).toBeHidden();
+  await expect(drawer.locator('#registry-filter-'+key+'-trigger')).toBeVisible();
+ };
+ for(const key of ['budget','plan','stage','route'])await expectBacked(key);
+ await expect(drawer.locator('#registry-filter-work-code-trigger')).toHaveCount(0);
+ await press(drawer.locator('#dashboard-people-toggle'));
+ for(const key of ['contractor','supervisor'])await expectBacked(key);
+ await expect(page.locator('#category-filter:visible')).toHaveCount(0);
+ const header=page.locator('#institutional-scope');
+ await expect(header.locator('select#year')).toBeVisible();
+ await expect(header.locator('select#funding-select')).toBeVisible();
+ await page.evaluate(()=>document.addEventListener('change',event=>{
+  if((event.target as Element).id==='dashboard-budget'){
+   const node=document.documentElement;
+   node.dataset.qaDashboardNativeChanges=String(Number(node.dataset.qaDashboardNativeChanges||0)+1);
+  }
+ },true));
  await expect(rows).toHaveCount(2);
  await press(trigger);
  await search.fill('ไม่พบแน่นอน');
@@ -31,11 +51,13 @@ test('Dashboard budget uses shared searchable choices without touching the heade
  await search.press('Escape');
  await expect(trigger).toBeFocused();
  await expect(native).toHaveValue('');
+ await expect(page.locator('html')).not.toHaveAttribute('data-qa-dashboard-native-changes');
  await press(trigger);
  await search.fill('200');
  await expect(list.getByRole('option')).toHaveCount(1);
  await press(list.getByRole('option',{name:'QA 200 งานสะพาน'}));
  await expect(native).toHaveValue('QA 200 งานสะพาน');
+ await expect(page.locator('html')).toHaveAttribute('data-qa-dashboard-native-changes','1');
  await expect(rows).toHaveCount(1);
  await expect(rows.first()).toHaveAttribute('data-id','qa-B');
  await expect(page.locator('#institutional-scope #year')).toHaveValue('2569');
@@ -43,5 +65,26 @@ test('Dashboard budget uses shared searchable choices without touching the heade
  await press(page.locator('#dashboard-clear'));
  await expect(native).toHaveValue('');
  await expect(rows).toHaveCount(2);
+ await expect(page.locator('html')).toHaveAttribute('data-qa-dashboard-native-changes','1');
+ const planTrigger=drawer.locator('#registry-filter-plan-trigger');
+ await press(planTrigger);
+ const planOptions=drawer.locator('#registry-filter-plan-list').getByRole('option');
+ await expect(planOptions.nth(1)).toBeVisible();
+ await press(planOptions.nth(1));
+ await expectBacked('work-code');
+ const codeTrigger=drawer.locator('#registry-filter-work-code-trigger');
+ await press(codeTrigger);
+ const codeOptions=drawer.locator('#registry-filter-work-code-list').getByRole('option');
+ await expect(codeOptions).toHaveCount(2);
+ await press(codeOptions.nth(1));
+ const picked=await drawer.locator('#dashboard-work-code').inputValue();
+ expect(['11100','20510']).toContain(picked);
+ await expect(rows).toHaveCount(1);
+ await expect(rows.first()).toHaveAttribute('data-id',picked==='11100'?'qa-A':'qa-B');
+ await press(drawer.locator('#dashboard-clear'));
+ await expect(drawer.locator('#registry-filter-work-code-trigger')).toHaveCount(0);
+ await expect(rows).toHaveCount(2);
+ await expect(header.locator('#year')).toHaveValue('2569');
+ await expect(header.locator('#funding-select')).toHaveValue('DOH');
  expect(denied).toEqual([]);expect(errs).toEqual([]);
 });
