@@ -531,7 +531,7 @@ export const createHighwayPage = getBindings => ctx => {
  const kpiHTML = activeSummaryMetrics.length
   ? `<section class="hw-kpi-grid v282-kpi-grid" ${activeTab === 'sections' ? 'data-hw-section-summary' : ''} aria-label="สรุปทะเบียนทางหลวง">${activeSummaryMetrics.map((m, i) => {
      const tone = m.tone || ['blue', 'green', 'amber', 'violet'][i % 4];
-     return `<article class="card relative overflow-hidden v282-kpi v283-enter ${hwEsc(tone)}">${activeTab === 'sections' ? '' : `<span class="v282-top-accent tone-${hwEsc(tone)}" aria-hidden="true"></span>`}<div class="v282-kpi-copy"><span class="kpi-label">${hwEsc(m.label)}</span><div class="v"><b>${hwEsc(m.value)}</b></div><div class="s">${hwEsc(m.detail || '')}</div></div></article>`;
+     return `<article class="card relative overflow-hidden v282-kpi v283-enter ${hwEsc(tone)}">${activeTab === 'sections' ? '' : `<span class="v282-top-accent tone-${hwEsc(tone)}" aria-hidden="true"></span>`}<div class="v282-kpi-copy"><span class="kpi-label">${hwEsc(m.label)}</span><div class="v"><b>${hwEsc(m.value)}</b></div>${m.detail ? `<div class="s">${hwEsc(m.detail)}</div>` : ''}</div></article>`;
     }).join('')}</section>`
   : '';
 
