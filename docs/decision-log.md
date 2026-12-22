@@ -1220,3 +1220,10 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 - Decision: center the native icon and attribution backgrounds once inside the shared highway map wrappers on coarse pointers. Keep the physical hit area and the provider actions. Do not change geometry, layer controls, map sources, or global mobile sizing.
 - Alternative: exempt provider controls from 44 px sizing; rejected because it would shrink touch targets.
 - Rollback: revert this CSS-only change (and regenerate bundles); no storage or data migration.
+
+## 2026-12-22 — Highway summary and command alignment
+
+- Decision: extend existing Control Section summary fill and alignment to the other Highway tabs; center only labeled filter/table/view commands. Keep action groups and menu option text positions unchanged.
+- Remove repeated scope and calculation captions from Highway summaries. Keep useful coverage counts and status notices; no geometry, values, RPCs, or storage change.
+- Verification: fixture-only Chromium desktop/mobile light/dark; check all four tabs, card foreground layout and distinct fills, and action alignment.
+- Rollback: revert the isolated UI commit and regenerate assets if needed.
