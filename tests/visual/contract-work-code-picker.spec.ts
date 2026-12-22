@@ -130,7 +130,16 @@ for(const funding of ['DOH','PROVINCE'])for(const mode of ['light','dark'])test(
  await field.fill('NO-MATCH-FIXTURE');
  await expect(dialog.locator('#registry-work-code-status')).toHaveText('ไม่พบรายการ');
  await field.press('Tab');
- if(phone){await expect(unfiltered).toBeVisible();await expect(unfiltered.getByRole('button',{name:'ล้างคำค้น'})).toBeFocused();await field.press('Escape');}
+ await expect(clearQuery).toBeFocused();
+ await clearQuery.press('Shift+Tab');
+ await expect(field).toBeFocused();
+ await field.press('Tab');
+ await expect(clearQuery).toBeFocused();
+ await clearQuery.press('Enter');
+ await expect(field).toBeFocused();
+ await expect(field).toHaveValue('');
+ await expect(saved).toHaveValue('00107');
+ await field.press('Escape');
  await expect(selectionLabel).toHaveText('00107 · ทดสอบเลขศูนย์นำหน้า');
  await trigger.click();
  await field.fill('NO-MATCH-FIXTURE');
@@ -203,4 +212,52 @@ test('phone sheet grows with choices on open and retains its position while filt
  await input.press('Escape');
  await expect(dialog).toBeVisible();
  await expect(trigger).toBeFocused();
+});
+
+test('dropdown releases open listeners on replacement and survives a nested modal round trip',async({page})=>{
+ // Observe only the picker, not unrelated listeners installed during app startup.
+ await page.route('**/smart-choice-lifecycle-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><dialog id="modal"><div id="modal-content"></div></dialog>'}));
+ await page.goto('/smart-choice-lifecycle-fixture');
+ const result=await page.evaluate(async()=>{
+  const file='/contract-controls-page.js',{mountNativeSmartChoice}=await import(file);
+  const dialog=document.querySelector<HTMLDialogElement>('#modal')!,content=dialog.querySelector('#modal-content')!;
+  content.innerHTML='<form><input name="draft" value="unsaved"><label>ทดสอบ<select name="scope"><option value="001">หนึ่ง</option><option value="002">สอง</option></select></label></form>';
+  const form=content.firstElementChild as HTMLFormElement,select=form.elements.namedItem('scope') as HTMLSelectElement;
+  let changes=0;select.addEventListener('change',()=>changes++);
+  const active=new Map<string,Set<EventListenerOrEventListenerObject>>();
+  const observe=(target:EventTarget,label:string,names:string[])=>{
+   const add=target.addEventListener,remove=target.removeEventListener;
+   for(const name of names)active.set(label+name,new Set());
+   target.addEventListener=function(name,fn,opts){if(fn)active.get(label+name)?.add(fn);add.call(this,name,fn,opts);};
+   target.removeEventListener=function(name,fn,opts){if(fn)active.get(label+name)?.delete(fn);remove.call(this,name,fn,opts);};
+   return ()=>{target.addEventListener=add;target.removeEventListener=remove;};
+  };
+  const originals=[observe(window,'window',['scroll','resize']),observe(document,'document',['pointerdown'])];
+  if(window.visualViewport)originals.push(observe(window.visualViewport,'viewport',['scroll','resize']));
+  const counts=()=>[...active.values()].map(set=>set.size);
+  const settled=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
+  try{
+   mountNativeSmartChoice(select,'lifecycle-choice','ทดสอบ');
+   const trigger=form.querySelector<HTMLButtonElement>('#lifecycle-choice-trigger')!;
+   const popup=form.querySelector<HTMLElement>('#lifecycle-choice-popup')!;
+   dialog.showModal();trigger.click();
+   const listeners=counts(),retained=[...content.childNodes];
+   // Same retained-node handoff used by rowDetailDialog, not innerHTML serialization.
+   retained.forEach(node=>node.remove());content.textContent='รายละเอียดลูก';await settled();
+   const detached={counts:counts(),expanded:trigger.getAttribute('aria-expanded'),hidden:popup.hidden};
+   content.replaceChildren(...retained);trigger.click();
+   const reopened={visible:!popup.hidden,value:select.value,draft:new FormData(form).get('draft')};
+   popup.querySelector<HTMLElement>('[data-choice-index="1"]')!.click();
+   const chosen={value:select.value,changes};
+   trigger.click();content.replaceChildren();await settled();
+   const replaced={counts:counts(),expanded:trigger.getAttribute('aria-expanded'),hidden:popup.hidden};
+   return {listeners,detached,reopened,chosen,replaced};
+  }finally{dialog.close();originals.forEach(restore=>restore());}
+ });
+ expect(result.listeners).toHaveLength(5);
+ expect(result.listeners).toEqual([1,1,1,1,1]);
+ expect(result.detached).toEqual({counts:[0,0,0,0,0],expanded:'false',hidden:true});
+ expect(result.reopened).toEqual({visible:true,value:'001',draft:'unsaved'});
+ expect(result.chosen).toEqual({value:'002',changes:1});
+ expect(result.replaced).toEqual({counts:[0,0,0,0,0],expanded:'false',hidden:true});
 });
