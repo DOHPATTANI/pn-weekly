@@ -46,10 +46,10 @@ import {
   isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv, buildSegmentsGeoJson, selectHighwayWorkspaceViewModel,
   classifySurfaceTone, selectPavementViewModel, selectRowViewModel, formatSegmentLinkSummary, selectAssetHighwayContext,
   formatControlSectionOption, selectSyncedRoadCatalogRows, pavementTablePresentation, createReferenceDraft, applyReferenceDraft,
-  clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint, highwayRowWidthBand,
-  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap, highwayStylePreviewForRegistry,
-  visibleHighwayLineStyles, highwayRouteDisplayStyles, highwaySectionDisplayColors, highwayPavementAdmin, highwayPavementDisplayColors,
-  parseHighwayLineStyle
+  clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, makeHighwayStationReference, highwayLineMidpoint,
+  highwayRowWidthBand, highwayRowLabelStations, highwayRowLabelAnchor, mountHighwayMap, updateHighwayMap,
+  zoomToHighwaySection, destroyHighwayMap, highwayStylePreviewForRegistry, visibleHighwayLineStyles, highwayRouteDisplayStyles,
+  highwaySectionDisplayColors, highwayPavementAdmin, highwayPavementDisplayColors, parseHighwayLineStyle
 } from './roadnet.js';
 export {
   canManageHighwayRoadManager, filterRoadnetSampleRegistry, filterRoadnetSampleSegments, DEFAULT_HIGHWAY_CONFIG, validateHighwayConfig,
@@ -65,8 +65,9 @@ export {
   isPavementExchangeCsv, planPavementExchangeCsv, buildPavementPublicExportCsv, buildSegmentsGeoJson, selectHighwayWorkspaceViewModel,
   classifySurfaceTone, selectPavementViewModel, selectRowViewModel, formatSegmentLinkSummary, selectAssetHighwayContext,
   formatControlSectionOption, selectSyncedRoadCatalogRows, pavementTablePresentation, createReferenceDraft, applyReferenceDraft,
-  clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, highwayLineMidpoint, highwayRowWidthBand,
-  mountHighwayMap, updateHighwayMap, zoomToHighwaySection, destroyHighwayMap
+  clipHighwayReference, registeredHighwayPins, loadLongdoMapSdk, makeHighwayStationReference, highwayLineMidpoint,
+  highwayRowWidthBand, highwayRowLabelStations, highwayRowLabelAnchor, mountHighwayMap, updateHighwayMap,
+  zoomToHighwaySection, destroyHighwayMap
 };
 /* PLANNET DOH v27.3.5 — JavaScript รวมไฟล์เดียว
 หมวด 1 กติกาข้อมูล / 2 รายงาน PDF–Excel / 3 ภาพ JPG / 4 ข้อมูลพื้นฐาน
@@ -542,6 +543,13 @@ export function summarizeLaneSurfaces(seg){ensureLaneSurfaces(seg);const all=[..
 export const highwayLedgerKey=(routeNumber,controlSection)=>assetRouteKey(routeNumber,controlSection);
 export function inferSegmentDirectionSide(segments=[]){const tokens=segments.map(s=>String(s?.direction||'').trim().toUpperCase()).filter(Boolean);if(!tokens.length)return 'ยังไม่ระบุฝั่ง';const hasBoth=tokens.some(d=>d.includes('LT+RT')||d.includes('BOTH')||d.includes('ทั้งสอง'));const hasLeft=tokens.some(d=>d==='LT'||d.startsWith('LT.')||d.includes('ซ้าย'));const hasRight=tokens.some(d=>d==='RT'||d.startsWith('RT.')||d.includes('ขวา'));if(hasBoth||(hasLeft&&hasRight))return 'ทั้งสองฝั่ง';if(hasRight&&!hasLeft)return 'ขวาทาง';return hasLeft?'ซ้ายทาง':'ยังไม่ระบุฝั่ง';}
 export function resolveAssetSurfaceSegments(state,asset,rows=[]){const key=asset?highwayLedgerKey(asset.routeNumber,asset.controlSection):'';const saved=key&&state?.settings?.surfaceLedgers?.[key];if(Array.isArray(saved)&&saved.length)return saved.map(x=>ensureLaneSurfaces(clone(x)));const validNums=[];let textHint='';for(const r of rows){textHint+=' '+(r.title||'');for(const s of r.segments||[]){const a=kmMetres(s.kmStart),b=kmMetres(s.kmEnd);if(a!==null&&b!==null){validNums.push(a/1000,b/1000);}}}const minKm=validNums.length?Math.min(...validNums):0;const maxKmRaw=validNums.length?Math.max(...validNums):1;const maxKm=maxKmRaw>minKm?maxKmRaw:+(minKm+1).toFixed(3);const len=+(maxKm-minKm).toFixed(3);const surface=normalizeSurfaceToken(textHint);return [ensureLaneSurfaces({startStr:fmtKmPlus(minKm),endStr:fmtKmPlus(maxKm),startKm:minKm,endKm:maxKm,length:len,eq2Lane:+(len*2).toFixed(3),lanes:4,leftLanes:2,rightLanes:2,medianType:'เกาะกลางแบบดินถมยกขึ้น',medianWidth:'1.6',eqLeft:0,eqRight:0,mission:'ทางบำรุง',roadClass:'ทางหลัก',roadFeature:'ทางหลัก',surface,tambon:'-',amphoe:'-',province:state?.settings?.p301?.division?.replace('แขวงทางหลวง','')||'ปัตตานี',note:asset?.sectionName||''})];}
+function pavementMainlineClass(row){
+ const normalizeKind=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+ const kind=normalizeKind(row.roadType??row.road_type),form=normalizeKind(row.roadForm??row.road_form),legacyLane=normalizeKind(row.lane);
+ const separate=v=>/ทางขนาน|ทางคู่ขนาน|^frontage(?: road)?$|^parallel(?: road)?$|u[- ]?turn|ทางกลับรถ/.test(v)||['ทางอื่นๆ','ทางอื่น ๆ'].includes(v);
+ if(separate(kind)||separate(form)||(!kind&&!form&&separate(legacyLane)))return 'separate';
+ return kind&&!['ทางหลัก','main road','mainline','main'].includes(kind)?'unknown':'main';
+}
 // Projection for the existing Asset diagram. This never edits either ledger.
 export function selectAssetDiagramPavement(context, highwayState, manual = []) {
  const known = value => value != null && value !== '' && value !== '-';
@@ -557,15 +565,14 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
   : [];
  const groups = new Map();
  for (const row of canonical) {
+  if(pavementMainlineClass(row)!=='main')continue;
   const start = num(row.kmStartM ?? row.km_start_m), end = num(row.kmEndM ?? row.km_end_m);
   if (start === null || end === null || end <= start
       || (context.section?.kmStartM != null && start < context.section.kmStartM)
       || (context.section?.kmEndM != null && end > context.section.kmEndM)) continue;
   const key = `${start}:${end}`;
-  const year = num(row.surveyYear ?? row.survey_year) ?? 0;
-  const old = groups.get(key);
-  if (!old || year > old.year) groups.set(key, { start, end, year, rows: [row] });
-  else if (year === old.year) old.rows.push(row);
+  const span=groups.get(key);
+  if(span)span.rows.push(row);else groups.set(key,{start,end,rows:[row]});
  }
  const spans = Array.from(groups.values()).sort((a, b) => a.start - b.start || a.end - b.end);
  const records = spans.map(({ start, end, rows }) => {
@@ -581,7 +588,9 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
   const leftLanes = left ?? count(old?.leftLanes);
   const rightLanes = right ?? count(old?.rightLanes);
   const combined = leftLanes !== null && rightLanes !== null ? leftLanes + rightLanes : null;
-  const matchesLaneCount = combined !== null && combined > 0 && (total === null || total === combined);
+  const occupies = (row,side) => {const value=String(row.side??'both').toLowerCase();return value==='both'||value===side;};
+  const ambiguous = ['left','right'].some(side=>rows.filter(row=>occupies(row,side)).length>1);
+  const matchesLaneCount = !ambiguous && combined !== null && combined > 0 && (total === null || total === combined);
   const roadType = read('roadType', 'road_type') ?? old?.roadClass ?? '';
   const surfaceType = read('surfaceType', 'surface_type');
   const widths = Object.fromEntries(['both','left','right'].map(side => {
@@ -602,7 +611,7 @@ export function selectAssetDiagramPavement(context, highwayState, manual = []) {
    withLaneCounts: matchesLaneCount,
    startKm: start / 1000, endKm: end / 1000, startStr: formatKm(start), endStr: formatKm(end),
    length: (end - start) / 1000, eq2Lane: old?.eq2Lane ?? null,
-   lanes: total ?? combined, leftLanes: matchesLaneCount ? leftLanes : null, rightLanes: matchesLaneCount ? rightLanes : null,
+   lanes: ambiguous ? null : total ?? combined, leftLanes: matchesLaneCount ? leftLanes : null, rightLanes: matchesLaneCount ? rightLanes : null,
    widthM: widths.both, widthLeftM: widths.left, widthRightM: widths.right, medianType: read('medianType', 'median_type') ?? old?.medianType ?? '',
    medianWidth: num(read('medianWidthM', 'median_width_m')) ?? num(old?.medianWidth),
    roadClass: roadType, roadFeature: read('roadForm', 'road_form') ?? old?.roadFeature ?? '',
@@ -637,16 +646,13 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
  for(const row of highwayState?.pavementForDistance??highwayState?.pavementSegments??[]){
   if(String(row.sectionId??row.section_id??'')!==String(section.id)||row.isActive===false||row.is_active===false||row.isReadOnlySample||(row.sourceSystem??row.source_system)==='synthetic_phase2_sample')continue;
   // Section KPI is mainline only. Blank legacy types follow the asset history main-road default.
-  const normalizeKind=v=>String(v??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
-  const kind=normalizeKind(row.roadType??row.road_type),form=normalizeKind(row.roadForm??row.road_form),legacyLane=normalizeKind(row.lane);
-  const separate=v=>/ทางขนาน|ทางคู่ขนาน|^frontage(?: road)?$|^parallel(?: road)?$|u[- ]?turn|ทางกลับรถ/.test(v)||['ทางอื่นๆ','ทางอื่น ๆ'].includes(v);
-  if(separate(kind)||separate(form)||(!kind&&!form&&separate(legacyLane)))continue;
-  if(kind&&!['ทางหลัก','main road','mainline','main'].includes(kind)){result.unknownRoadType=true;result.incomplete=true;continue;}
+  const classification=pavementMainlineClass(row);
+  if(classification==='separate')continue;
+  if(classification==='unknown'){result.unknownRoadType=true;result.incomplete=true;continue;}
   const a=value(row.kmStartM??row.km_start_m),b=value(row.kmEndM??row.km_end_m);
   if(a==null||b==null||!Number.isFinite(a)||!Number.isFinite(b)||a<start||b>end||b<=a){result.incomplete=true;continue;}
   const side=String(row.side??'').toLowerCase();
-  const survey=value(row.surveyYear??row.survey_year),year=Number.isInteger(survey)&&survey>=1900&&survey<=2700?survey:null;
-  const record={side,year,left:count(row.lanesLeft??row.lanes_left),right:count(row.lanesRight??row.lanes_right),total:count(row.lanesTotal??row.lanes_total)};
+  const record={side,left:count(row.lanesLeft??row.lanes_left),right:count(row.lanesRight??row.lanes_right),total:count(row.lanesTotal??row.lanes_total)};
   event(a).add.push(record);event(b).del.push(record);
  }
  const active=new Set(), points=[...events.keys()].sort((a,b)=>a-b);
@@ -654,9 +660,7 @@ export function selectControlSectionTwoLaneDistance(section, highwayState){
  for(let i=0;i<points.length-1;i++){
   const point=points[i],{add,del}=events.get(point);
   del.forEach(row=>active.delete(row));add.forEach(row=>active.add(row));
-  // Extend the history diagram's latest-known-vintage rule to every clip interval; never combine years inside one interval.
-  let latest=null;for(const row of active)if(row.year!==null&&(latest===null||row.year>latest))latest=row.year;
-  const rows=[...active].filter(row=>row.year===latest),unknown=rows.some(row=>!['left','right','both'].includes(row.side));
+  const rows=[...active],unknown=rows.some(row=>!['left','right','both'].includes(row.side));
   const left=rows.filter(row=>row.side==='left'||row.side==='both'),right=rows.filter(row=>row.side==='right'||row.side==='both');
   if(left.length>1||right.length>1){result.overlap=true;result.incomplete=true;continue;}
   const l=left[0]?.left??(!left.length&&right[0]?.left===0?0:null);
@@ -1235,9 +1239,9 @@ const stageHighwayImportCloud=(payload,guarded=false)=>request(guarded?'pn2_high
 const loadHighwayImportBatchCloud=(batchId=null)=>request('pn2_highway_list_import_batch',{requested_batch_id:batchId||null});
 const commitHighwayImportCloud=(batchId,guarded=false)=>request(guarded?'pn2_highway_commit_row_csv_v1':'pn2_highway_commit_import',{requested_batch_id:batchId});
 const discardHighwayImportCloud=batchId=>request('pn2_highway_discard_import',{requested_batch_id:batchId});
-const loadHighwaySegmentsCloud=({sectionId=null,kind='pavement',surveyYear=null}={})=>request('pn2_highway_list_segments',{requested_section_id:sectionId||null,requested_kind:kind||'pavement',requested_survey_year:surveyYear??null});
+const loadHighwaySegmentsCloud=({sectionId=null,kind='pavement'}={})=>request('pn2_highway_list_segments',{requested_section_id:sectionId||null,requested_kind:kind||'pavement'});
 const loadHighwayPavementDistanceCloud=()=>request('pn2_highway_pavement_distance_v1',{});
-const loadHighwayRecordHistoryCloud=(kind,id,offset=0,snapshot=null)=>requestOnce('pn2_highway_record_history_v1',{record_kind:kind,record_id:id,page_offset:offset,snapshot_at:snapshot},undefined,true);const readDirectionLineCloud=({ownerType,ownerId,sectionId,side})=>ownerType==='pavement'?requestOnce('pn2_highway_read_pavement_direction_v1',{pavement_id:ownerId,section_id:sectionId,side},undefined,true):requestOnce('pn2_highway_read_direction_line_v2',{owner_type:ownerType,owner_id:ownerId,section_id:sectionId,side},undefined,true);const saveDirectionLineCloud=({scope,expectedRevision,geometry,confirmed})=>requestOnce(scope.ownerType==='pavement'?'pn2_highway_save_pavement_direction_v1':'pn2_highway_save_direction_line_v2',{scope,expected_revision:expectedRevision,geometry,confirmed},undefined,true);return {loadHighwayRecordHistoryCloud,readDirectionLineCloud,saveDirectionLineCloud,loadRowMapEditorV2Cloud,saveRowMapEditorV2Cloud,loadHighwayPavementDistanceCloud,loadWeeklyProjectionCloud,revalidateWeeklyScreen,loadPaidCarryProofCloud,loadP301ExportCloud,loadAssetHistoryCloud,loadHighwayRegistryCloud,upsertHighwayRouteCloud,upsertHighwaySectionCloud,readHighwaySectionDeleteCloud,deleteHighwaySectionCloud,toggleHighwayActiveCloud,upsertHighwayPavementCloud,upsertHighwayRowCloud,stageHighwayImportCloud,loadHighwayImportBatchCloud,commitHighwayImportCloud,discardHighwayImportCloud,loadHighwaySegmentsCloud,config,setConfig,onConfigChange,loadCloud,loadDetailCloud,loadFullCloud,loadActiveCloud,deleteRegistryHardCloud,loadHistoryCloud,loadHistoryPageCloud,loadHistoryChangeCloud,loadBrandingCloud,patchCloud,saveCloud,saveEntryCloud,amendCloud,importCloud,importChangesCloud,activityCloud,disconnect};})();
+const loadHighwayRecordHistoryCloud=(kind,id,offset=0,snapshot=null)=>requestOnce('pn2_highway_record_history_v1',{record_kind:kind,record_id:id,page_offset:offset,snapshot_at:snapshot},undefined,true);const readDirectionLineCloud=({ownerType,ownerId,sectionId,side})=>ownerType==='pavement'?side==='both'?requestOnce('pn2_highway_read_pavement_row_baseline_v1',{pavement_id:ownerId,section_id:sectionId},undefined,true):requestOnce('pn2_highway_read_pavement_direction_v1',{pavement_id:ownerId,section_id:sectionId,side},undefined,true):requestOnce('pn2_highway_read_direction_line_v2',{owner_type:ownerType,owner_id:ownerId,section_id:sectionId,side},undefined,true);const saveDirectionLineCloud=({scope,expectedRevision,geometry,confirmed})=>requestOnce(scope.ownerType==='pavement'?(scope.side==='both'?'pn2_highway_save_pavement_row_baseline_v1':'pn2_highway_save_pavement_direction_v1'):'pn2_highway_save_direction_line_v2',{scope,expected_revision:expectedRevision,geometry,confirmed},undefined,true);return {loadHighwayRecordHistoryCloud,readDirectionLineCloud,saveDirectionLineCloud,loadRowMapEditorV2Cloud,saveRowMapEditorV2Cloud,loadHighwayPavementDistanceCloud,loadWeeklyProjectionCloud,revalidateWeeklyScreen,loadPaidCarryProofCloud,loadP301ExportCloud,loadAssetHistoryCloud,loadHighwayRegistryCloud,upsertHighwayRouteCloud,upsertHighwaySectionCloud,readHighwaySectionDeleteCloud,deleteHighwaySectionCloud,toggleHighwayActiveCloud,upsertHighwayPavementCloud,upsertHighwayRowCloud,stageHighwayImportCloud,loadHighwayImportBatchCloud,commitHighwayImportCloud,discardHighwayImportCloud,loadHighwaySegmentsCloud,config,setConfig,onConfigChange,loadCloud,loadDetailCloud,loadFullCloud,loadActiveCloud,deleteRegistryHardCloud,loadHistoryCloud,loadHistoryPageCloud,loadHistoryChangeCloud,loadBrandingCloud,patchCloud,saveCloud,saveEntryCloud,amendCloud,importCloud,importChangesCloud,activityCloud,disconnect};})();
 
 
 export function validateRegistryRelations(s){const people=new Set((s.supervisors||[]).map(p=>p.id)),sourceIds=new Set();for(const r of s.contractRegistry||[]){validateP301Overrides(r.p301);if(r.sourceId){const key=[r.year,r.funding||'DOH',String(r.sourceId).trim()].join('|');if(sourceIds.has(key))throw Error('ID Code ซ้ำในกลุ่มงบและปี: '+r.sourceId);sourceIds.add(key);}if(r.segments!==undefined&&(!Array.isArray(r.segments)||r.segments.some(x=>!x||typeof x!=='object'||Array.isArray(x))))throw Error('รูปแบบช่วงทางไม่ถูกต้อง: '+r.contract);for(const key of ['committeeIds','supervisorIds'])if(r[key]!==undefined){if(!Array.isArray(r[key])||new Set(r[key]).size!==r[key].length)throw Error('รายชื่อบุคลากรซ้ำหรือรูปแบบไม่ถูกต้อง: '+r.contract);for(const id of r[key])if(!people.has(id))throw Error('ไม่พบคีย์บุคลากรที่อ้างอิงในสัญญา '+r.contract+' กรุณานำเข้าข้อมูลบุคลากรให้ครบ');}if(r.personnelAssignments!==undefined){if(!Array.isArray(r.personnelAssignments)||r.personnelAssignments.some(a=>!a||typeof a!=='object'||typeof a.position!=='string'))throw Error('รูปแบบบุคลากรไม่ถูกต้อง');for(const group of ['inspection','supervision']){const rows=r.personnelAssignments.filter(a=>a.group===group).sort((a,b)=>a.ordinal-b.ordinal),ids=rows.map(a=>a.personId);if(rows.length&&rows.filter(a=>a.duty===(group==='inspection'?'ประธาน':'ผู้ควบคุมงาน')).length!==1)throw Error(group==='inspection'?'คณะกรรมการตรวจรับต้องมีประธานหนึ่งคน':'กลุ่มผู้ควบคุมต้องมีผู้ควบคุมงานหลักหนึ่งคน');if(JSON.stringify(ids)!==JSON.stringify(r[group==='inspection'?'committeeIds':'supervisorIds']||[]))throw Error('คีย์บุคลากรและรายการบทบาทไม่ตรงกัน');for(let i=0;i<rows.length;i++){const a=rows[i];if(!people.has(a.personId)||a.ordinal!==i+1||!(group==='inspection'?['ประธาน','กรรมการ']:['ผู้ควบคุมงาน','ผู้ช่วยผู้ควบคุมงาน']).includes(a.duty))throw Error('ลำดับหรือบทบาทบุคลากรไม่ถูกต้อง');}}if(r.personnelAssignments.some(a=>!['inspection','supervision'].includes(a.group)))throw Error('ประเภทบุคลากรไม่ถูกต้อง');}}return s;}
@@ -2487,8 +2491,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 import {createReleaseRouter,bindCoherentRefreshNotice,matchesReleaseStylesheet,releasePrintStylesheet} from './offline-release-pins.js';
-const PN_OFFLINE_ID="eeeeb7ea9f120bd7";
-const PN_OFFLINE_DIGESTS={"styles.css":"b3547573cc538e7e13ccadccf32298e0b5d43444129ebb7feb1b7872779b55c1","roadnet.js":"b770ee4682c94e3ba0362f66402907e2451cae1f1e3b135cad01eb5cccbd719d","highway-page.js":"9314d114b7fd1f8089baeedace40b6c59bb6f56e7e6f2599d2f4fd15ca701ce6","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"feda51f69ad1aa5ef0777b0a9301cfe3926f4155a192c4ca35e7db2738508d81","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"5e785f6f6e7e962341692bc6cac55a3af0b9eb5d84d12177392cbf11665e93c2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"5d73cbf2966f431d269724e8edc13a907dd865156b11a849edf9076fecf8dc29","row-leaflet.js":"3163d2bfbd8f41aec631ee3c0e961ddea0f10283be8e63d3fd673474544b3ea9","row-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","row-leaflet.css":"337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303","row-map-editor-v2.js":"310e8e2620b306ad2f63256922bde0090cc8f09bf76e365c33b805ca4fcc6706","row-map-readback-v2.js":"a16f05a2b78877f41694e307eb5793d58295b97e1594f3c6629a4b69ac7dafa3","highway-controller.js":"e0e593983cacb0895c038ff21167e75ab46a64ee01ff5f36ca5a46ed54a83e9d","contract-controls-page.js":"ef43e11e1d13d5a414399854691bb327ccadf41cffb0f5c0f76b921293e28f8c","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"c6612084993e8671b641233fec5491e671df0804bd40d7d8f0c5978a2e222f53","highway-direction-session.js":"6a0c9bf6535f83748c144a964db511338607ef0d4de8bae8ed440695cbff8251","highway-direction-dialog.js":"f1712ce701f319e6f33f0da7928d5dba24a25f982baebf1f895fbef5bebbdfc5","highway-direction-leaflet.js":"543480d5f898d345ebb85b44ec0962821352dd9ce174dd58d9b8733e27ebdfc2","pn-direction-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
+const PN_OFFLINE_ID="a6d7bcf37f0567b0";
+const PN_OFFLINE_DIGESTS={"styles.css":"79c7514a5c45932f434a7f2df62faf8f6d80dd129ca8749c241e5fe9f96706d1","roadnet.js":"2b52057ac96ba579bd0b5439399110d77abddd0aabdeee1622ca56165497f1be","highway-page.js":"05aa53cc9e7ccd90909b6f24dd9f30cf6c0629441067916a1723b2cb2dfc24fd","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"feda51f69ad1aa5ef0777b0a9301cfe3926f4155a192c4ca35e7db2738508d81","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"5e785f6f6e7e962341692bc6cac55a3af0b9eb5d84d12177392cbf11665e93c2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"15b62e463c7e038f57f89643723cc47323375192d61a0eacc639c12928d179f8","row-leaflet.js":"c989dc33d4bec6d2855bf5e5b15c3115e2658bf128a271e7c74a0e3932aeaacc","row-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","row-leaflet.css":"337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303","row-map-editor-v2.js":"1de3674002a860520f319ae86b6b3ccf8d5727c6b95b5edbf14b664bf101cdd7","row-map-readback-v2.js":"a16f05a2b78877f41694e307eb5793d58295b97e1594f3c6629a4b69ac7dafa3","highway-controller.js":"28bec33d36f7e694bd2e0bf4c6a0942d1c9056b6269fceb57f5788eb4bd918d8","contract-controls-page.js":"ef43e11e1d13d5a414399854691bb327ccadf41cffb0f5c0f76b921293e28f8c","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"c6612084993e8671b641233fec5491e671df0804bd40d7d8f0c5978a2e222f53","highway-direction-session.js":"ae014102912a51bcd156afbb94b99bcb3b9dcb0c4d915bf18783ecb29687f054","highway-direction-dialog.js":"d5ce780130ce0cb9b3487b7753968641dbd4267a7e8b18ec1ae7c996396b6a11","highway-gis-codec.js":"5eb4d2f15b642d9d01e9e399d2278e100230373502116127a3421fcee24be46c","highway-direction-leaflet.js":"508895334f7bdada25946e9988150393233a90a5e42af9714c8c012a5c1c8925","pn-direction-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];

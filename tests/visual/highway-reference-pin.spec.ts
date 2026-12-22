@@ -384,7 +384,7 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  expect(errors).toEqual([]);expect(unapproved).toEqual([]);
 });
 
-test('account maps reuse registry centreline without per-row geography and keep the configured ROW map colors',async({page},info)=>{
+test('account maps reuse registry centreline without per-row geography and keep the ROW centerline and zoom-gated side labels',async({page},info)=>{
  const width={'desktop-reference':1440,'tablet-768':768,'mobile-390':375}[info.project.name];
  await page.setViewportSize({width,height:900});
  const focus={...section,km_end_m:10220};
@@ -450,26 +450,25 @@ test('account maps reuse registry centreline without per-row geography and keep 
  await expect(left).toBeVisible();
  await expect(left.getByText(/แนวทะเบียน · ช่วง กม. โดยประมาณ/)).toHaveCount(0);
  await expect(left.locator('.hw-row-side-pill')).toHaveCount(0);
- const rgb=await left.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--hw-row-left-fg)';el.append(probe);const color=getComputedStyle(probe).color;probe.remove();return color;});
+ const rgb=await left.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--hw-row-both-fg)';el.append(probe);const color=getComputedStyle(probe).color;probe.remove();return color;});
  if(width>900){await page.locator('[data-hw-map-collapse]').click();await expect(page.locator('#hw-row-map-pane')).toBeHidden();}
  await page.locator('[data-highway-table-manage]').click();
  await left.getByRole('button',{name:'ดูแผนที่',exact:true}).click();
  await expect(page.locator('#hw-row-map-pane')).toBeVisible();
  const stroke=page.locator('[data-qa-row-stroke="row-left"]');
  await expect(stroke.first()).toBeAttached();
- if(width>900){
-  await expect(page.locator('[data-hw-row-width="left"]')).toHaveText('ซ้าย 20 ม.');
-  await expect(page.locator('[data-hw-row-width="right"]')).toHaveCount(0);
- }
- expect(await stroke.evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke))).toContain(rgb);
- await expect(page.locator('[data-qa-row-stroke="row-right"]')).toHaveCount(1);
- if(width>900){
-  const both=page.locator('[data-hw-select-row="row-both"]');
-  await both.getByRole('button',{name:'ดูแผนที่',exact:true}).click();
-  await expect(page.locator('[data-hw-row-width="left"]')).toHaveText('ซ้าย 15 ม.');
-  await expect(page.locator('[data-hw-row-width="right"]')).toHaveText('ขวา 25 ม.');
- }
- expect(unexpected).toEqual([]);
+   const frame=page.locator('#hw-row-map-pane');
+  const labels=(row:string, side:string)=>frame.locator(`[data-hw-row-width-label="${row}"] [data-hw-row-width="${side}"]`);
+  await page.evaluate(()=>{(window as any).qaSetMapZoom(14);});
+  await expect(labels('row-left','left')).toHaveCount(0);
+  await page.evaluate(()=>{(window as any).qaSetMapZoom(17);});
+  await expect(labels('row-left','left').first()).toHaveText('ซ้าย 20 ม.');
+  await expect(labels('row-left','right')).toHaveCount(0);
+  await expect(labels('row-both','left').first()).toHaveText('ซ้าย 15 ม.');
+  await expect(labels('row-both','right').first()).toHaveText('ขวา 25 ม.');
+  expect(await stroke.evaluateAll(els=>els.map(el=>getComputedStyle(el).stroke))).toContain(rgb);
+  await expect(page.locator('[data-qa-row-stroke="row-right"]')).toHaveCount(1);
+expect(unexpected).toEqual([]);
 });
 
 test('registry map colors and midpoint labels follow the current tab and zoom', async ({page}, info) => {
@@ -547,9 +546,9 @@ test('four highway maps keep the edge toggle and map utilities', async ({page}, 
   await page.setViewportSize({width,height:900});
   await page.goto('/highways');
   const dock=page.locator('#app .operational-dock');
-  await expect(dock.locator('[data-hw-action="add-route"]')).toBeVisible();
-  await expect(dock.locator('[data-hw-action="add-section"]')).toBeVisible();
-  await expect(dock.locator('[data-hw-action="refresh"]')).toBeVisible();
+  await expect(dock.locator('[data-hw-action="add-route"]')).toHaveCount(0);
+  await expect(dock.locator('[data-hw-action="add-section"]')).toHaveCount(0);
+  await expect(dock.locator('[data-hw-action="refresh"]')).toHaveCount(0);
   await expect(page.locator('#app')).not.toContainText('[object Promise]');
   await expect(page.locator('[data-hw-csv-slot],[data-hw-manual-entry],[data-hw-import-csv]:visible')).toHaveCount(0);
   for(const tab of ['routes','sections','pavement','row']){
@@ -595,6 +594,7 @@ for(const mode of ['light','dark'])for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:width===1440?950:844});
   await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),mode);
   const unexpectedWrites:string[]=[];
+  const directionReads:Record<string,unknown>[]=[];
   await page.route('**/*',routeRequest=>{
    const request=routeRequest.request(),url=new URL(request.url()),rpc=url.pathname.split('/').at(-1)??'';
    if(['127.0.0.1','localhost'].includes(url.hostname)&&request.method()==='GET')return routeRequest.continue();
@@ -606,6 +606,7 @@ for(const mode of ['light','dark'])for(const width of [320,390,1440]){
     if(rpc==='pn2_highway_list_registry')return routeRequest.fulfill({json:{routes:[route,otherRoute],sections:[section,otherSection],audit:[]}});
     if(rpc==='pn2_highway_list_segments')return routeRequest.fulfill({json:{segments:[]}});
     if(rpc==='pn2_highway_list_import_batch')return routeRequest.fulfill({json:{batch:null,rows:[]}});
+    if(rpc==='pn2_highway_read_direction_line_v2'){directionReads.push(request.postDataJSON());return routeRequest.fulfill({status:404,json:{message:'Fixture has no saved directional line'}});}
    }
    if(!['GET','HEAD','OPTIONS'].includes(request.method()))unexpectedWrites.push(rpc);
    return routeRequest.abort();
@@ -652,6 +653,20 @@ for(const mode of ['light','dark'])for(const width of [320,390,1440]){
   await page.keyboard.press('Escape');
   await expect(manager).toHaveCount(0);
   await expect(opener).toBeFocused();
+  if(width===1440){
+    await page.locator('[data-hw-tab="sections"]').click();
+    const manage=page.locator('.hw-table-management-toolbar [data-highway-table-manage]');
+    if(await manage.isVisible()&&await manage.getAttribute('aria-pressed')==='false')await manage.click();
+    const editorEntry=page.locator('[data-hw-edit-section="qa-sec"]').locator('..').locator('[data-hw-direction-owner="control"]');
+    await expect(editorEntry).toHaveText('แนวเส้น');
+    await editorEntry.click();
+    const editor=page.getByRole('dialog',{name:'จัดการแนวเส้นตอนควบคุม'});
+    await expect(editor).toBeVisible();
+    await editor.getByRole('button',{name:'ปิดหน้าต่าง'}).click();
+    await expect(editor).toHaveCount(0);
+    await expect(editorEntry).toBeFocused();
+   }
+  expect(directionReads).toEqual(width===1440?[{owner_type:'control',owner_id:'qa-sec',section_id:'qa-sec',side:'left'}]:[]);
   expect(unexpectedWrites).toEqual([]);
  });
 }

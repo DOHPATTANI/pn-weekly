@@ -85,7 +85,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
    for(const key of ['x','y','width','height'] as const)expect(Math.abs(before![key]-after![key])).toBeLessThan(1);
    await add.click({trial:true});
    // The export panel must not clip inside the table header on touch widths.
-   await bar.getByRole('button',{name:'ส่งออก GeoJSON',exact:true}).click({trial:true});
+   await bar.locator('[data-hw-export="row-csv"]').click({trial:true});
    const panel=await bar.locator('.file-menu-items').boundingBox();
    expect(panel!.x).toBeGreaterThanOrEqual(0);
    expect(panel!.x+panel!.width).toBeLessThanOrEqual(width+1);
@@ -96,7 +96,8 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   await transfer.click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
-  await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();
+  if(kind==='row')await expect(page.locator('[data-hw-export="row-geojson"]')).toHaveCount(0);
+  else await expect(page.locator('[data-hw-export="pavement-geojson"]')).toBeEnabled();
   await button.scrollIntoViewIfNeeded();
   await page.evaluate(()=>document.fonts.ready);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
@@ -190,8 +191,9 @@ test('modern pavement CSV requires server support and preview before any staging
  await confirm.click();
  await expect.poll(()=>commits).toBe(1);
  expect(stages).toBe(1);
+ expect(normalized).not.toHaveProperty('survey_year');
  expect(normalized).toMatchObject({pavement_expected_id:record.id,pavement_expected_updated_at:old.updated_at,
-  survey_year:2557,surface_type:'Preserve',width_m:7,
+  surface_type:'Preserve',width_m:7,
   pavement_details_v2:{lanes_left:1,province_name:'ปัตตานี',lane_details:[{lane:'L1',surface_type:'AC',shoulder_type:'Conc'}]}});
 });
 
@@ -233,7 +235,7 @@ test('five highway tabs use separate dataset file menus and no standalone import
    await use.click();
    await expect(csv).toBeVisible();
    await expect(groups.getByRole('button',{name:'ส่งออก CSV',exact:true})).toBeVisible();
-   await expect(groups.getByRole('button',{name:'ส่งออก GeoJSON',exact:true})).toBeVisible();
+   await expect(groups.getByRole('button',{name:'ส่งออก GeoJSON',exact:true})).toHaveCount(0);
    expect(await relativeAddBox()).toEqual(before);
    await add.click({trial:true});
    if((page.viewportSize()?.width??0)<=640)expect((await csv.boundingBox())!.height).toBeGreaterThanOrEqual(44);

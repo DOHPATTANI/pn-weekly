@@ -40,9 +40,14 @@ test('preserves exact old Asset input, never stretches it to an overlapping offi
  assert.equal(project([], [manual])[0].source, 'asset');
 });
 
-test('picks latest exact range only, rejects inconsistent lanes, preserves station fractions', () => {
- const [item] = project([{ ...row, survey_year: 2568, lanes_left: 1, lanes_right: 1 }, { ...row, lanes_total: 3, lanes_left: 1, lanes_right: 1 }]);
- assert.equal(item.withLaneCounts, false);
+test('does not resolve same-side conflicts by legacy survey year, or infer inconsistent lane counts', () => {
+ const valid={...row,lanes_left:1,lanes_right:1,lanes_total:2};
+ const overlap={...valid,survey_year:2568};
+ for(const ordered of [[valid,overlap],[overlap,valid]]){
+  const [item]=project(ordered);
+  assert.deepEqual([item.withLaneCounts,item.lanes,item.leftLanes,item.rightLanes],[false,null,null,null]);
+ }
+ assert.equal(project([{...valid,lanes_total:3}])[0].withLaneCounts,false);
  assert.equal(project([{ ...row, km_start_m: 69759.25 }])[0].startStr, '69+759.25');
 });
 
@@ -62,10 +67,10 @@ test('projects current ledger locality and partial lane records without fabricat
 
 test('Asset pavement table keeps matching active ledger rows and exact ledger sort, independently of diagram grouping', () => {
  const fixture = [
-  { ...row, id: 'main', road_type: 'ทางหลัก', road_form: 'ทางตรง', median_width_m: 0 },
+  { ...row, id: 'main', road_type: 'ทางหลัก', road_form: 'ทางตรง', median_width_m: 0, lanes_left: 1, lanes_right: 3, lanes_total: 4 },
   { ...row, id: 'frontage', road_type: 'ทางขนาน', side: 'left', width_m: 5,
    lanes_left: 1, lanes_right: 0, lane_details: [{ lane: 'L1', surface_type: 'Conc.' }] },
-  { ...row, id: 'prior', side: 'right', survey_year: 2568 },
+  { ...row, id: 'prior', side: 'right', road_type: 'ทางขนาน' },
   { ...row, id: 'before-bounds', km_start_m: 69758 },
   { ...row, id: 'archived', is_active: false },
   { ...row, id: 'other', section_id: 'SEC-0202' },
@@ -76,6 +81,8 @@ test('Asset pavement table keeps matching active ledger rows and exact ledger so
  const history = selectAssetPavementTableRows(context, { pavementSegments: fixture }, selectPavementViewModel);
  assert.deepEqual(history, ledger);
  assert.deepEqual(history.map(r => r.id), ['before-bounds', 'frontage', 'main', 'prior']);
- assert.deepEqual(project(fixture).map(r => r.startStr), ['69+759']);
+ const [diagram]=project(fixture);
+ assert.deepEqual([diagram.startStr,diagram.leftLanes,diagram.rightLanes,diagram.roadClass,diagram.surface],['69+759',1,3,'ทางหลัก','AC.']);
+ assert.equal(project([fixture[1]]).length,0);
  assert.deepEqual(selectAssetPavementTableRows({ ...context, matched: false }, { pavementSegments }, selectPavementViewModel), []);
 });

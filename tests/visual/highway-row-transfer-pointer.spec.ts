@@ -45,11 +45,14 @@ for(const narrow of [false,true])test('ROW transfer panel has full pointer targe
    return r&&b&&(r.width||r.height)?[r.x-b.x,r.y-b.y,r.width,r.height]:null;
   })
  }));
+ await expect(summary).toBeVisible();
+ await expect(page.locator('[data-hw-add-row-entry]')).toBeVisible();
+ await page.evaluate(()=>document.fonts.ready);
  const before=await layout();
  await act(summary);
  expect(await layout()).toEqual(before);
  const items=menu.locator('.file-menu-items > button:not(:disabled)');
- await expect(items).toHaveCount(3);
+ await expect(items).toHaveCount(2);
  const facts=async()=>items.evaluateAll(elements=>elements.map(e=>{
   const r=e.getBoundingClientRect(),p=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
   return {kind:e.getAttribute('data-hw-go-import')??e.getAttribute('data-hw-export'),
@@ -73,8 +76,7 @@ for(const narrow of [false,true])test('ROW transfer panel has full pointer targe
  await reveal();
  await expect.poll(facts).toEqual([
   expect.objectContaining({kind:'row_csv',ownHit:true}),
-  expect.objectContaining({kind:'row-csv',ownHit:true}),
-  expect.objectContaining({kind:'row-geojson',ownHit:true})
+  expect.objectContaining({kind:'row-csv',ownHit:true})
  ]);
  const bounds=await panel.evaluate(x=>{
   const b=x.getBoundingClientRect();
@@ -91,7 +93,7 @@ for(const narrow of [false,true])test('ROW transfer panel has full pointer targe
  const dialog=page.locator('[data-hw-import-dialog][open]');
  await expect(dialog.locator('#hw-import-file')).toBeVisible();
  await act(dialog.locator('[data-hw-close-import-dialog]'));
- for(const [kind,extension] of [['row-csv',/\.csv$/i],['row-geojson',/\.geojson$/i]] as const){
+ for(const [kind,extension] of [['row-csv',/\.csv$/i]] as const){
   await act(summary);await reveal();
   await expect.poll(async()=> (await facts()).find(x=>x.kind===kind)?.ownHit).toBe(true);
   const [download]=await Promise.all([page.waitForEvent('download'),act(menu.locator('[data-hw-export='+kind+']'))]);

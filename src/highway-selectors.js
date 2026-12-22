@@ -184,8 +184,6 @@ export function selectHighwayWorkspaceViewModel({
     kmDirectionStatus: rules.normalizeHighwayCodeInput(s.kmDirectionStatus ?? s.km_direction_status) || 'unconfirmed',
     geometryRevision: Number(s.geometryRevision ?? s.geometry_revision) || 1,
     isActive: (s.isActive ?? s.is_active ?? true) !== false,
-    validFrom: s.validFrom ?? s.valid_from ?? null,
-    validTo: s.validTo ?? s.valid_to ?? null,
     sourceSystem: rules.normalizeHighwayCodeInput(s.sourceSystem ?? s.source_system) || parentRoute?.sourceSystem || 'manual',
     sourceDatasetVersion: s.sourceDatasetVersion ?? s.source_dataset_version ?? null,
     sourceRecordId: s.sourceRecordId ?? s.source_record_id ?? null,
@@ -668,7 +666,6 @@ export function selectPavementViewModel({
   .filter(Boolean)
   .map((seg, idx) => {
    const { identity, side, sourceStatus, note, position } = _hwSelLedgerSegment(seg, idx, 'PAV', sectionById, registrySlice, rules);
-   const surveyYear = seg.surveyYear ?? seg.survey_year ?? null;
    const lane = rules.normalizeHighwayCodeInput(seg.lane) || 'all';
    const roadType = rules.normalizeHighwayCodeInput(seg.roadType ?? seg.road_type) || (lane !== 'all' ? lane : '');
    const roadForm = rules.normalizeHighwayCodeInput(seg.roadForm ?? seg.road_form);
@@ -683,8 +680,6 @@ export function selectPavementViewModel({
    const widthM = _hwSelNumOrNull(seg.widthM ?? seg.width_m);
    return {
     ...identity,
-    surveyYear: surveyYear !== null && surveyYear !== '' ? Number(surveyYear) : null,
-    survey_year: surveyYear !== null && surveyYear !== '' ? Number(surveyYear) : null,
     side,
     sideLabel: _hwSelSideLabel(side),
     lane,
@@ -713,15 +708,12 @@ export function selectPavementViewModel({
   })
   .filter(s => s.isActive);
 
- const surveyYearOptions = [...new Set(normalizedSegments.map(s => s.surveyYear).filter(y => Number.isInteger(y)))]
-  .sort((a, b) => b - a);
  const surfaceOptions = [...new Set(normalizedSegments.map(s => s.surfaceType).filter(Boolean))]
   .sort((a, b) => a.localeCompare(b, 'th'));
 
  const f = filters && typeof filters === 'object' ? filters : {};
  const matchesDepot = _hwSelDepotMatches(registryData, f.depotId);
  const fSectionId = rules.normalizeHighwayCodeInput(f.sectionId);
- const fYear = f.surveyYear !== undefined && f.surveyYear !== null && String(f.surveyYear).trim() !== '' ? Number(f.surveyYear) : null;
  const fSurface = rules.normalizeHighwayCodeInput(f.surfaceType);
  const fQuery = rules.normalizeHighwayCodeInput(f.query);
  const queryLower = fQuery.toLocaleLowerCase('th');
@@ -731,13 +723,12 @@ export function selectPavementViewModel({
   .filter(s => {
    if (!matchesDepot(s.sectionId)) return false;
    if (fSectionId && f.sectionId !== 'all' && s.sectionId !== fSectionId) return false;
-   if (fYear !== null && Number.isFinite(fYear) && s.surveyYear !== fYear) return false;
    if (fSurface && fSurface !== 'all' && s.surfaceType.toLowerCase() !== fSurface.toLowerCase()) return false;
    if (fQuery) {
     if (codeToken && (rules.highwayCodeMatches(s.routeCode, codeToken) || rules.highwayCodeMatches(s.sectionCode, codeToken))) {
      return true;
     }
-    const hay = [s.routeCode, s.sectionCode, s.sectionName, s.surfaceType, s.lane, String(s.surveyYear || '')]
+    const hay = [s.routeCode, s.sectionCode, s.sectionName, s.surfaceType, s.lane]
      .join(' ')
      .toLocaleLowerCase('th');
     if (!hay.includes(queryLower)) return false;
@@ -749,7 +740,6 @@ export function selectPavementViewModel({
    a.sectionCode.localeCompare(b.sectionCode, 'th', { numeric: true }) ||
    (a.kmStartM ?? Infinity) - (b.kmStartM ?? Infinity) ||
    (a.kmEndM ?? Infinity) - (b.kmEndM ?? Infinity) ||
-   (b.surveyYear ?? 0) - (a.surveyYear ?? 0) ||
    a.id.localeCompare(b.id, 'en', { numeric: true })
   );
 
@@ -785,7 +775,6 @@ export function selectPavementViewModel({
  return {
   config: resolvedConfig,
   sectionOptions,
-  surveyYearOptions,
   surfaceOptions,
   summaryMetrics,
   surfaceCounts,

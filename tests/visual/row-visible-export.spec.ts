@@ -53,7 +53,7 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
   await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า\/ส่งออก$/}).click();
   const button = page.locator('[data-hw-export="'+kind+'-csv"]');
   await expect(button).toBeEnabled();
-  await expect(page.locator('[data-hw-export="'+kind+'-geojson"]')).toBeEnabled();
+  await expect(page.locator('[data-hw-export="row-geojson"]')).toHaveCount(0);
   await button.scrollIntoViewIfNeeded();
   await page.evaluate(()=>document.fonts.ready);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
@@ -69,7 +69,11 @@ test('ROW CSV excludes non-visible identifiers and private notes', async ({page}
   expect(suggested.startsWith(prefix)).toBe(true);
   expect(suggested.slice(prefix.length).replace(/^_ทางหลวงหมายเลข_(\d+)_ตอนควบคุม_(\d+)_/, ' ทางหลวงหมายเลข $1 ตอนควบคุม $2_')).toMatch(/^ ทางหลวงหมายเลข 42 ตอนควบคุม 0201_[0-9]{8}-[0-9]{6}\.csv$/);
   const csv = await readFile(await download.path(),'utf8');
-  expect(csv).toContain(kind==='pavement'?'0042,0201,10+000,12+000,both,2000':'0042,0201,10+000,12+000,2000,both');
+  if (kind==='pavement') expect(csv).toContain('0042,0201,10+000,12+000,both,2000');
+  else expect(csv.replace(/^\uFEFF/,'').trim().split(/\r?\n/)).toEqual([
+   'route_code,section_code,km_start,km_end,distance_km,row_width_m,row_width_left_m,row_width_right_m',
+   '0042,0201,10+000,12+000,2.000,40,20,20',
+  ]);
   expect(csv).not.toMatch(/PRIVATE-QA|section_id|qa-sec|qa-seg|original|geometry/);
  }
  expect(errors).toEqual([]);

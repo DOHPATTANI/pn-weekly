@@ -13,7 +13,7 @@ function normalize(geometry) {
 function exactScope(a, b) { return scopeKeys.every(key => a?.[key] === b?.[key]); }
 function readCurrent(dto, requested) {
   const s = dto?.scope;
-  if (dto?.supportsDirectionalLinesV2 !== true || dto.status !== 'ready' || (requested.ownerType === 'pavement' && dto.supportsPavementDirectionSegmentsV1 !== true) ||
+  if (dto?.supportsDirectionalLinesV2 !== true || dto.status !== 'ready' || (requested.ownerType === 'pavement' && (dto.supportsPavementDirectionSegmentsV1 !== true || (requested.side==='both' && dto.supportsPavementBidirectionalSegmentsV1!==true))) ||
       !scopeKeys.slice(0, 5).every(key => typeof s?.[key] === 'string' && s[key] === requested[key]) ||
       !s.sourceId || typeof s.sourceId !== 'string' ||
       !Number.isSafeInteger(s.activationRevision) || s.activationRevision < 0 ||
@@ -21,7 +21,7 @@ function readCurrent(dto, requested) {
   return {scope:Object.freeze(Object.fromEntries(scopeKeys.map(key => [key, s[key]]))),revision:dto.revision,hasStoredGeometry:requested.ownerType==='pavement'?dto.hasStoredGeometry===true:dto.revision>1,canWrite:dto.canWrite === true,geometry:normalize(dto.geometry)};
 }
 export async function openDirectionalLineSession(requested, {read, save, assertCurrent = () => {}}) {
-  if (!owners.has(requested?.ownerType) || !sides.has(requested?.side) ||
+  if (!owners.has(requested?.ownerType) || (!sides.has(requested?.side) && !(requested?.ownerType==='pavement' && requested?.side==='both')) ||
       !['ownerId','routeId','sectionId'].every(key => typeof requested[key] === 'string' && requested[key]) ||
       (requested.ownerType === 'control' && requested.ownerId !== requested.sectionId) ||
       (requested.ownerType === 'registry' && requested.ownerId !== requested.routeId)) throw Error('ขอบเขตแนวเส้นไม่ตรงกับรายการ');
@@ -30,17 +30,21 @@ export async function openDirectionalLineSession(requested, {read, save, assertC
   const before = readCurrent(await read(request), request);
   assertCurrent();
   const canEdit = before.canWrite;
-  let pending = before.geometry, previewToken = null, busy = false, needsReopen = false;
+  let baseGeometry=before.geometry, pending=baseGeometry, previewToken = null, busy = false, needsReopen = false;
   return Object.freeze({
     scope:before.scope, revision:before.revision, hasStoredGeometry:before.hasStoredGeometry, canEdit,
     geometry:() => normalize(pending),
+    useReference(geometry) {
+      if(request.ownerType!=='pavement'||before.hasStoredGeometry||busy||pending!==baseGeometry)throw Error('เปลี่ยนได้เฉพาะแนวอ้างอิงเริ่มต้นของบัญชีผิวทาง');
+      baseGeometry=normalize(geometry);pending=baseGeometry;
+    },
     edit(geometry) {
       if (!canEdit || busy || needsReopen) return false;
       pending = normalize(geometry); previewToken = null; return true;
     },
     preview() {
       assertCurrent();
-      if (!canEdit || busy || needsReopen || geometryKey(pending) === geometryKey(before.geometry)) return null;
+      if (!canEdit || busy || needsReopen || geometryKey(pending) === geometryKey(baseGeometry)) return null;
       previewToken = Object.freeze({});
       return {token:previewToken,geometry:normalize(pending)};
     },

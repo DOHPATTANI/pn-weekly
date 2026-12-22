@@ -89,7 +89,8 @@ for(const testCase of ['long','eight-edits','save-fails','same-km-types'] as con
  expect(staged).toHaveLength(1);expect(commits).toEqual([{requested_batch_id:'synthetic-batch'}]);
  const sent=staged[0].rows as {row_no:number,normalized:Record<string,unknown>}[];
  expect(sent.map(r=>r.row_no)).toEqual(Array.from({length:count},(_,i)=>i+2));
- expect(sent[0].normalized).toMatchObject({pavement_expected_id:initial.id,survey_year:2560,pavement_details_v2:{lanes_left:2}});
+ expect(sent[0].normalized).toMatchObject({pavement_expected_id:initial.id,pavement_details_v2:{lanes_left:2}});
+ expect(sent.every(({normalized})=>!Object.hasOwn(normalized,'survey_year'))).toBe(true);
  if(testCase==='long')expect(sent[1].normalized).toMatchObject({pavement_details_v2:{lanes_left:0,lanes_right:1}});
  expect(unexpected).toEqual([]);
 });
