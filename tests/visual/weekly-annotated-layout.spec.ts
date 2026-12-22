@@ -544,8 +544,21 @@ test('carried work type is visible and clears independently of the budget', asyn
   if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
  };
  await reveal();
- await page.locator('#dashboard-budget').selectOption('งบทดสอบ');
- await page.locator('#dashboard-category').selectOption('TYPE-ROAD');
+ const chooseFacet=async(key:string,label:string)=>{
+  const base='#registry-filter-'+key;
+  await page.locator(base+'-trigger').click();
+  await page.locator(base+'-search').fill(label);
+  await page.locator(base+'-list').getByRole('option',{name:label,exact:true}).click();
+ };
+ await chooseFacet('budget','งบทดสอบ');
+ // Every data select added to this shared drawer must retain its native value
+ // through the same picker; the separate global scope is intentionally native.
+ expect(await page.locator('#dashboard-tools-panel select').evaluateAll(fields=>fields.filter(el=>{
+  const label=el.closest('label');
+  return !label?.hidden||!label.nextElementSibling?.querySelector('.pn-smart-choice-trigger');
+ }).map(el=>el.id||el.getAttribute('name')))).toEqual([]);
+ await expect(page.locator('#dashboard-budget')).toHaveValue('งบทดสอบ');
+ await chooseFacet('category','ถนน');
  await switchPage('dashboard');
  const clear=page.getByRole('button',{name:'ล้างประเภทงาน: ถนน',exact:true});
  await expect(clear).toBeVisible();

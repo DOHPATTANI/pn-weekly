@@ -1203,3 +1203,8 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 
 - Bring forward the Dashboard-only part of #397. The visible filter drawer uses the existing native-select adapter; it preserves the same filtered data, conditional work code and people fields, and one native change per choice.
 - Keep header year/funding, separate read-only All scope, hidden aliases, Weekly and all other consumers unchanged. Roll back the Dashboard view guard alone if needed; no data migration or cleanup.
+
+### 2026-12-22 — Shared searchable choices in the Weekly drawer
+
+- Port the Weekly visible, read-only drawer portion of #397 using the same native-select adapter as Dashboard. Preserve the shared budget/type filters and one native event per selection.
+- Global year/funding/week controls, hidden legacy aliases, paid visibility/editor locks and writes remain outside the change. Roll back the Weekly view guard alone if needed; no database work.
