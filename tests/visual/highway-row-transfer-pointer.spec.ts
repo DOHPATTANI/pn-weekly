@@ -31,6 +31,8 @@ for(const narrow of [false,true])for(const mode of ['light','dark'])test('ROW tr
  });
  if(!hasTouch)await page.setViewportSize({width:1353,height:900});
  if(narrow)await page.setViewportSize({width:320,height:844});
+ // Tablet still taps, but the compact visual layout is a <=640px breakpoint.
+ const phoneLayout=page.viewportSize()!.width<=640;
  await page.goto('/highways');
  await page.locator('[data-hw-tab="row"]').click();
  const tablePane=page.locator('[data-hw-mobile-pane=table]');
@@ -53,15 +55,15 @@ for(const narrow of [false,true])for(const mode of ['light','dark'])test('ROW tr
  const add=page.locator('[data-hw-add-row-entry]');
  const firstTitle=page.locator('[data-hw-select-row]').first().locator('td').first();
  await expect(firstTitle.locator('.hw-row-route-key')).toHaveText('ทล. 0042 0201');
- if(hasTouch){
+ const coverage=page.locator('.hw-kpi-grid .v282-kpi').filter({hasText:'แนวเส้นแผนที่เขตทาง'});
+ await expect(coverage.locator('.v')).toContainText('/');
+ await expect(coverage.locator('.s')).toHaveCount(0);
+ if(phoneLayout){
   await expect(firstTitle.locator('.hw-row-route-key')).toHaveCSS('white-space','nowrap');
   await expect(firstTitle.locator('.hw-row-route-phone')).toHaveText('ตอน นาจวก-ดอนยาง');
   await expect(firstTitle.locator('.hw-row-route-phone')).toBeVisible();
   await expect(firstTitle.locator('.hw-row-route-desktop')).toBeHidden();
   await expect(page.locator('.hw-table-management-toolbar')).toHaveCSS('padding-left','8px');
-  const coverage=page.locator('.hw-kpi-grid .v282-kpi').filter({hasText:'แนวเส้นแผนที่เขตทาง'});
-  await expect(coverage.locator('.v')).toContainText('/');
-  await expect(coverage.locator('.s')).toHaveCount(0);
   const row=[await report.boundingBox(),await summary.boundingBox(),await add.boundingBox()];
   for(const target of row){
    expect(Math.abs(target!.y-row[0]!.y)).toBeLessThanOrEqual(1);
@@ -72,7 +74,10 @@ for(const narrow of [false,true])for(const mode of ['light','dark'])test('ROW tr
   await expect(add).toHaveAttribute('aria-label','เพิ่มบัญชีเขตทาง');
  }else{
   await expect(firstTitle.locator('.hw-row-route-desktop')).toHaveText('นาจวก - ดอนยาง');
+  await expect(firstTitle.locator('.hw-row-route-desktop')).toBeVisible();
+  await expect(firstTitle.locator('.hw-row-route-key')).toBeVisible();
   await expect(firstTitle.locator('.hw-row-route-phone')).toBeHidden();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
  }
  const before=await layout();
  await act(summary);
@@ -140,7 +145,7 @@ for(const narrow of [false,true])for(const mode of ['light','dark'])test('ROW tr
  await expect(modal.locator('#hw-row-report-template option[value=general]')).toHaveText('มาตรฐาน');
  const shortcuts=modal.locator('.hw-report-actions button');
  await expect(shortcuts).toHaveCount(3);
- if(hasTouch){
+ if(phoneLayout){
   const actions=await shortcuts.evaluateAll(items=>items.map(e=>{
    const r=e.getBoundingClientRect();
    return {y:r.y,width:r.width,height:r.height,short:getComputedStyle(e,'::after').content};
@@ -152,7 +157,11 @@ for(const narrow of [false,true])for(const mode of ['light','dark'])test('ROW tr
    expect(Math.abs(a.height-actions[0].height)).toBeLessThanOrEqual(1);
    expect(a.height).toBeGreaterThanOrEqual(44);
   }
- }else await expect(shortcuts.first().locator('[data-action-label]')).toHaveText('ดาวน์โหลด Excel');
+ }else{
+  const labels=shortcuts.locator('[data-action-label]');
+  await expect(labels).toHaveText(['ดาวน์โหลด Excel','พิมพ์ / บันทึก PDF','ดาวน์โหลดภาพ']);
+  for(const label of await labels.all())await expect(label).toBeVisible();
+ }
  await modal.locator('#hw-row-report-template').selectOption('roadnet');
  await expect(modal.locator('#hw-row-report-print-actions')).toBeHidden();
  expect(unexpected).toEqual([]);
