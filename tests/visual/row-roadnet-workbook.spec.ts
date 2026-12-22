@@ -27,7 +27,7 @@ function worksheets(b:Buffer){
  expect(b.readUInt32LE(p)).toBe(0x02014b50);
  return parts;
 }
-test('ROW Roadnet XLSX follows visible page filters, not pagination, without exporting General',async({page})=>{
+test('ROW Roadnet XLSX follows visible page filters, not pagination, and General XLSX, print and PNG remain scoped and read-only',async({page})=>{
  await page.clock.setFixedTime(new Date('2026-12-21T18:00Z'));
  const unexpected:string[]=[];let rowReads=0;const counts=new Map<string,number>();
  await page.route('**/*',r=>{
@@ -47,6 +47,24 @@ test('ROW Roadnet XLSX follows visible page filters, not pagination, without exp
   unexpected.push(rpc);return r.abort();
  });
  await page.goto('/highways');await expect(page.locator('[data-hw-action=row-report]')).toHaveCount(0);
+ const pending=page.locator('#modal[open]');
+ for(const tab of ['search','routes','sections','pavement']){
+  await page.locator('[data-hw-tab="'+tab+'"]').click();
+  const action=page.locator('[data-hw-action=table-report]');
+  if(!await action.isVisible()){
+   const showTable=page.locator('[data-hw-mobile-pane=table]');
+   if(await showTable.isVisible())await showTable.click();
+  }
+  await expect(action).toBeVisible();await expect(action.locator('svg')).toBeVisible();
+  expect(await action.evaluate(el=>el.nextElementSibling?.matches('details.hw-transfer-menu'))).toBe(true);
+  await action.click();
+  await expect(pending.locator('#hw-row-report-template')).toHaveValue('general');
+  await expect(pending.locator('#hw-row-report-status')).toContainText('ยังไม่มีเทมเพลตรายงาน');
+  await pending.locator('#hw-row-report-template').selectOption('roadnet');
+  for(const id of ['xlsx','print','image'])await expect(pending.locator('#hw-row-report-'+id)).toBeDisabled();
+  await expect(pending.locator('#hw-row-report-preview')).toHaveCount(0);
+  await pending.locator('[data-close]').first().click();
+ }
  await page.locator('[data-hw-tab=row]').click();
  const button=page.locator('[data-hw-action=row-report]');
  const table=page.locator('[data-table-owner=highways-row]');
@@ -57,8 +75,7 @@ test('ROW Roadnet XLSX follows visible page filters, not pagination, without exp
  const before=rowReads,bootstrap=[...counts],modal=page.locator('#modal[open]'),choice=modal.locator('#hw-row-report-template'),save=modal.locator('#hw-row-report-xlsx');
  const close=()=>modal.locator('[data-close]').first().click();
  async function output(filename:string){
-  await button.click();await expect(choice).toHaveValue('general');await expect(save).toBeDisabled();
-  await expect(modal.locator('#hw-row-report-status')).toContainText('ยังไม่ได้กำหนดแบบรายงานทั่วไป');
+  await button.click();await expect(choice).toHaveValue('general');
   await choice.selectOption('roadnet');await expect(save).toBeEnabled();
   const [d]=await Promise.all([page.waitForEvent('download',{timeout:6500}),save.click()]);
   expect(d.suggestedFilename()).toBe(filename);
@@ -67,6 +84,43 @@ test('ROW Roadnet XLSX follows visible page filters, not pagination, without exp
  await expect(table.locator('tbody tr[data-hw-select-row]')).toHaveCount(10);
  await page.locator('[data-hw-page="row:2"]').click();
  await expect(table.locator('tbody tr[data-hw-select-row]')).toHaveCount(3);
+ await button.click();await expect(choice).toHaveValue('general');
+ const reportFrame=modal.locator('#hw-row-report-preview');
+ const print=modal.locator('#hw-row-report-print'),image=modal.locator('#hw-row-report-image');
+ const [generalAll]=await Promise.all([page.waitForEvent('download'),save.click()]);
+ expect(generalAll.suggestedFilename()).toBe('บัญชีเขตทาง  ข้อมูล ณ วันที่ 22-12-2569.xlsx');
+ const generalParts=worksheets(await readFile((await generalAll.path())!));
+ expect(generalParts.get('xl/workbook.xml')).toMatch(/name="ทั้งหมด"/);
+ expect(generalParts.get('xl/worksheets/sheet1.xml')).toMatch(/0\+010.25 - 0\+020.28.*r="E6"[^>]*><v>0<\/v>.*r="F6"[^>]*\/>/);
+ expect(generalParts.get('xl/worksheets/sheet1.xml')).toContain('QA Other');
+ expect(generalParts.has('xl/worksheets/sheet2.xml')).toBe(false);
+ await expect(print).toBeEnabled();
+ const frame=page.frameLocator('#hw-row-report-preview');
+ await expect(frame.locator('.row-general-paper')).toHaveCount(1);
+ await expect(frame.locator('svg')).toContainText('อัพเดตเมื่อ 22/12/2569');
+ await expect(frame.locator('svg')).toContainText('QA Beta');
+ await frame.locator('body').evaluate(()=>{window.print=()=>{document.body.dataset.printCalled='yes';};});
+ await print.click();await expect(frame.locator('body')).toHaveAttribute('data-print-called','yes');
+ // Chromium real PDF output of the exact same source used by the print iframe.
+ const preview=await page.context().newPage();
+ try{
+  await preview.route('**/*',r=>new URL(r.request().url()).origin===new URL(page.url()).origin?r.continue():r.abort());
+  await preview.setContent((await reportFrame.getAttribute('srcdoc'))!);
+  const pdf=await preview.pdf({preferCSSPageSize:true,printBackground:true});
+  const bytes=pdf.toString('latin1');
+  expect(bytes).toContain('%PDF-');
+  expect(bytes.match(/\/Type\s*\/Page\b/g)?.length).toBe(1);
+  const media=bytes.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+  expect(Number(media?.[1])).toBeCloseTo(210*72/25.4,0);
+  expect(Number(media?.[2])).toBeCloseTo(297*72/25.4,0);
+  expect(bytes.includes('THSarabunPSK')).toBe(true);
+ }finally{await preview.close();}
+ const [png]=await Promise.all([page.waitForEvent('download'),image.click()]);
+ expect(png.suggestedFilename()).toBe('บัญชีเขตทาง  ข้อมูล ณ วันที่ 22-12-2569.png');
+ const pngBytes=await readFile((await png.path())!);
+ expect(pngBytes.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
+ expect([pngBytes.readUInt32BE(16),pngBytes.readUInt32BE(20)]).toEqual([1588,2246]);
+ await close();
  const all=await output('บัญชีเขตทาง  ข้อมูล ณ วันที่ 22-12-2569.xlsx');
  expect(all.get('xl/workbook.xml')).toMatch(/0011 0100.*0022 0101.*0022 0102/);
  expect(all.get('xl/worksheets/sheet1.xml')).toContain('ระหว่าง กม.0+000 - กม.0+800');
@@ -75,6 +129,17 @@ test('ROW Roadnet XLSX follows visible page filters, not pagination, without exp
  const fold=page.locator('.hw-filter-bar [data-pn-fold-toggle]'),section=page.locator('#hw-row-section-choice-trigger');
  const chooseSection=async(name)=>{if(!await section.isVisible())await fold.click();await section.click();await page.locator('#hw-row-section-choice-list').getByRole('option',{name}).click();};
  await chooseSection(/QA Alpha/);
+ await button.click();await expect(choice).toHaveValue('general');await expect(save).toBeEnabled();
+ await expect(print).toBeEnabled();
+ await expect(frame.locator('svg')).toContainText('QA Alpha');
+ await expect(frame.locator('svg')).not.toContainText('QA Beta');
+ const [nativeSingle]=await Promise.all([page.waitForEvent('download'),save.click()]);
+ expect(nativeSingle.suggestedFilename()).toBe('บัญชีเขตทาง ทล.0011 0100 ข้อมูล ณ วันที่ 22-12-2569.xlsx');
+ const nativeParts=worksheets(await readFile((await nativeSingle.path())!));
+ expect(nativeParts.get('xl/workbook.xml')).toContain('0011 0100');
+ expect(nativeParts.get('xl/worksheets/sheet1.xml')).not.toContain('QA Beta');
+ expect(nativeParts.get('xl/worksheets/sheet1.xml')).toContain('horizontalCentered="1"');
+ await close();
  const single=await output('บัญชีเขตทาง ทล.0011 0100 ข้อมูล ณ วันที่ 22-12-2569.xlsx');
  expect(single.get('xl/workbook.xml')).toContain('0011 0100');expect(single.has('xl/worksheets/sheet2.xml')).toBe(false);
  await chooseSection(/ทั้งหมด/);
@@ -82,13 +147,32 @@ test('ROW Roadnet XLSX follows visible page filters, not pagination, without exp
  await page.locator('#hw-row-depot-choice-list').getByRole('option',{name:'หมวดทางหลวงทดสอบ',exact:true}).click();
  const scoped=await output('บัญชีเขตทาง หมวดทางหลวงทดสอบ ข้อมูล ณ วันที่ 22-12-2569.xlsx');
  expect(scoped.get('xl/workbook.xml')).toMatch(/0011 0100.*0022 0101/);expect(scoped.has('xl/worksheets/sheet3.xml')).toBe(false);
+ await button.click();await expect(choice).toHaveValue('general');
+ await expect(print).toBeEnabled();
+ await expect(frame.locator('svg')).toContainText('หมวดทางหลวงทดสอบ');
+ await expect(frame.locator('svg')).not.toContainText('QA Other');
+ const [depotExcel]=await Promise.all([page.waitForEvent('download'),save.click()]);
+ expect(depotExcel.suggestedFilename()).toBe('บัญชีเขตทาง หมวดทางหลวงทดสอบ ข้อมูล ณ วันที่ 22-12-2569.xlsx');
+ const depotParts=worksheets(await readFile((await depotExcel.path())!));
+ expect(depotParts.get('xl/workbook.xml')).toContain('ทั้งหมด');
+ expect(depotParts.get('xl/worksheets/sheet1.xml')).toContain('หมวดทางหลวงทดสอบ');
+ expect(depotParts.get('xl/worksheets/sheet1.xml')).not.toContain('QA Other');
+ const [depotPNG]=await Promise.all([page.waitForEvent('download'),image.click()]);
+ expect(depotPNG.suggestedFilename()).toBe('บัญชีเขตทาง หมวดทางหลวงทดสอบ ข้อมูล ณ วันที่ 22-12-2569.png');
+ await close();
+ await chooseSection(/QA Alpha/);await button.click();await expect(choice).toHaveValue('general');
+ const [intersection]=await Promise.all([page.waitForEvent('download'),save.click()]);
+ expect(intersection.suggestedFilename()).toBe('บัญชีเขตทาง ทล.0011 0100 ข้อมูล ณ วันที่ 22-12-2569.xlsx');
+ const intersectionParts=worksheets(await readFile((await intersection.path())!));
+ expect(intersectionParts.get('xl/worksheets/sheet1.xml')).not.toMatch(/QA Beta|QA Other|หมวดทางหลวงทดสอบ/);
+ await close();await chooseSection(/ทั้งหมด/);
  await page.locator('#hw-row-query').fill('QA Beta');
  const queried=await output('บัญชีเขตทาง หมวดทางหลวงทดสอบ ข้อมูล ณ วันที่ 22-12-2569.xlsx');
  expect(queried.get('xl/workbook.xml')).toContain('0022 0101');expect(queried.has('xl/worksheets/sheet2.xml')).toBe(false);
  await page.locator('#hw-row-query').fill('');
- await button.click();await choice.selectOption('roadnet');
+ await button.click();await expect(print).toBeEnabled();
  await page.locator('#hw-row-width-min').evaluate((node:HTMLInputElement)=>{node.value='10';node.dispatchEvent(new Event('input',{bubbles:true}));});
- await save.click();await expect(save).toBeDisabled();await expect(modal.locator('#hw-row-report-status')).toContainText('ข้อมูลหรือตัวกรองเปลี่ยน');await close();
+ await save.click();await expect(save).toBeDisabled();await expect(modal.locator('#hw-row-report-status')).toContainText('ข้อมูลหรือตัวกรองเปลี่ยน');await expect(print).toBeDisabled();await expect(image).toBeDisabled();await close();
  const narrow=await output('บัญชีเขตทาง หมวดทางหลวงทดสอบ ข้อมูล ณ วันที่ 22-12-2569.xlsx');
  expect(narrow.get('xl/workbook.xml')).toContain('0011 0100');expect(narrow.has('xl/worksheets/sheet2.xml')).toBe(false);
  await page.locator('#hw-row-query').fill('no-match-qa');await expect(button).toBeDisabled();
