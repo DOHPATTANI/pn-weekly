@@ -1129,6 +1129,7 @@ ${hwMapUtilities()}
 
      </div>
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลเขตทาง">
+      <button type="button" class="btn" data-hw-action="row-report" ${!isSynthetic&&rowSegs.length?'':'disabled'}>${miniIcon('print')}<span>พิมพ์ / รายงาน</span></button>
       ${transferMenu('นำเข้า/ส่งออก', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button><button type="button" class="btn${rf.depotId ? ' hw-depot-export' : ''}" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>${rf.depotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>`, {anchored:true})}
       ${!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มบัญชีเขตทาง</button>':''}
      </div>

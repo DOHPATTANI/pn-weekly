@@ -1,5 +1,11 @@
 # Decision log
 
+## 2026-12-22 - Add the ROW Roadnet Excel report
+
+- The ROW report dialog reuses the current verified ledger and its filters for a local XLSX. Roadnet uses the supplied A:H structure, one sheet per official control section, with no extra selection UI or writes. General is not implemented without a supplied template.
+- A connection, ledger, or filter change invalidates the opened export snapshot. The exact Roadnet naming opt-in preserves intentional spaces without affecting other downloads. Roll back by reverting the report slice and regenerating bundles.
+
+
 ## 2026-12-22 - Show Asset History search and filters together
 
 - Local Asset History review: place the existing list search in the visible filter panel and stop collapsing those four existing choices into a drawer. Right-align each summary title and figure, add shared decorative glyphs and remove duplicate secondary descriptions. Preserve the missing registry-link warning, genuine counts, filtering, theme and database connection.
