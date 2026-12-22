@@ -3,6 +3,14 @@ const MAX_BUILDS=3, MAX_MEMBERS=48, MAX_BYTES=8_000_000, MAX_RELEASE_BYTES=20_00
 const hash16=/^[a-f0-9]{16}$/, hash64=/^[a-f0-9]{64}$/, memberName=/^(?:[a-z0-9-]+\.js|styles\.css|row-leaflet\.css)$/;
 const extras=['THSarabun.ttf','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 
+let releaseProbe=0;
+export function freshReleaseIndex(indexUrl){
+ const url=new URL(indexUrl);
+ // A fresh CDN cache key for the manifest only; app assets still use their verified release pins.
+ url.searchParams.set('__pn_release_probe',Date.now()+'-'+(++releaseProbe));
+ return url;
+}
+
 export function matchesReleaseStylesheet(html,digest){
  const stylesheet=[...html.matchAll(/<link\b[^>]*\bhref="styles\.css\?v=([a-f0-9]{16})"/g)];
  return stylesheet.length===1&&hash64.test(digest)&&digest.startsWith(stylesheet[0][1]);
@@ -60,9 +68,9 @@ export function createReleaseRouter(worker,storage,request,scope,{cacheName,mark
   lastSweep=now;
   return {builds:names.filter(name=>keep.has(name)).length,pins};
  };
- const fetchBytes=async(path,signal)=>{
+ const fetchBytes=async(path,signal,cache='reload')=>{
   if(path.origin!==scope.origin||!path.pathname.startsWith(scope.pathname))throw Error('Invalid release scope');
-  const response=await request(path,{cache:'reload',redirect:'error',signal});
+  const response=await request(path,{cache,redirect:'error',signal});
   if(!response.ok||Number(response.headers.get('content-length'))>MAX_BYTES)throw Error('Missing release file');
   const bytes=await response.clone().arrayBuffer();
   if(bytes.byteLength>MAX_BYTES)throw Error('Release file is too large');
@@ -109,7 +117,7 @@ export function createReleaseRouter(worker,storage,request,scope,{cacheName,mark
    try{
     if(worker.navigator?.onLine===false)throw Error('Offline');
     // Fetch the canonical index for deep links as well; the document keeps the requested browser path.
-    const doc=await fetchBytes(indexUrl,control.signal);
+    const doc=await fetchBytes(freshReleaseIndex(indexUrl),control.signal,'no-store');
     doc.text=new TextDecoder().decode(doc.bytes);
     const entry=appURL(doc.text,scope),token=entry.searchParams.get('v');
     const active=await getCache(cacheName,true);
