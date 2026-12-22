@@ -206,7 +206,7 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  await search.fill('0202');await search.press('Enter');
  await expect(second).toBeVisible();
  await expect(kpi.locator('.v')).toHaveText('ไม่ระบุ');
- await expect(kpi.locator('.s')).toBeEmpty();
+ await expect(kpi.locator('.s')).toHaveCount(0);
  await search.fill('NO-ROW-TEST-89');await search.press('Enter');
  await expect(table.locator('td.empty')).toHaveAttribute('colspan','8');
  await expect(kpi.locator('.v')).toHaveText('ไม่ระบุ');

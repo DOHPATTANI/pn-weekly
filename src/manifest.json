@@ -7,7 +7,6 @@
     "src/master-data.js",
     "src/local-storage.js",
     "src/cloud-client.js",
-    "src/weekly-revalidation.js",
     "src/registry-import.js",
     "src/application-shell.js",
     "src/router.js",
@@ -110,7 +109,11 @@
   "row-leaflet.css": ["vendor/row-leaflet/leaflet.css"],
   "row-map-editor-v2.js": ["src/row-map-editor-v2.js"],
   "row-map-readback-v2.js": ["src/row-map-readback-v2.js"],
+  "row-report-sections.js": ["src/row-report-sections.js"],
   "highway-controller.js": [
+    "src/row-roadnet-workbook.js",
+    "src/row-general-workbook.js",
+    "src/row-general-report-renderer.js",
     "src/highway-controller.js"
   ],
   "contract-controls-page.js": [
@@ -124,15 +127,22 @@
   "province-g3.js": [
     "src/province-g3.js"
   ],
+  "weekly-revalidation.js": [
+    "src/weekly-revalidation.js"
+  ],
   "offline-release-pins.js": [
     "src/offline-release-pins.js"
   ],
   "highway-direction-session.js": [
     "src/highway-direction-session.js"
   ],
+  "highway-uploaded-reference.js": [
+    "src/highway-uploaded-reference.js"
+  ],
   "highway-direction-dialog.js": [
     "src/highway-direction-dialog.js"
   ],
+  "highway-gis-codec.js": ["src/highway-gis-codec.js"],
   "highway-direction-leaflet.js": [
     "src/highway-direction-leaflet.js"
   ],

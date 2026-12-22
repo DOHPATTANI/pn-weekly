@@ -11,18 +11,20 @@ import {applyWorkCodeCatalog,normalizeState} from '../app.js';
 const sum=b=>createHash('sha256').update(b).digest('hex');
 const oldApp=execFileSync('git',['show','73c9a47:app.js'],{maxBuffer:3_000_000});
 const A=await readFile('app.js'),oldLazy=await readFile('highway-page.js'),oldCSS=await readFile('styles.css'),oldStatic=await readFile('report-output.js');
+const weeklyModule='weekly-revalidation.js',oldWeekly=await readFile(weeklyModule);
+const newWeekly=Buffer.concat([oldWeekly,Buffer.from('\n// QA weekly static B')]);
 const newStatic=Buffer.concat([oldStatic,Buffer.from('\nglobalThis.__pnQAStaticRelease="B";')]);
 const newCSS=Buffer.concat([oldCSS,Buffer.from('\n:root{--pn-qa-release:B}')]);
 const B_laz=Buffer.concat([oldLazy,Buffer.from('\nif(typeof document!=="undefined")globalThis.__pnLazyFixtureRevision="B";')]);
 const id=a=>a.toString().match(/const PN_OFFLINE_ID="([a-f0-9]{16})";/)?.[1];
 const aId=id(A),bId='bcde873ccad79942',token=a=>'?v='+sum(a).slice(0,16);
-assert.ok(aId);const B=Buffer.from(A.toString().replace('const PN_OFFLINE_ID="'+aId+'"','const PN_OFFLINE_ID="'+bId+'"').replace(sum(oldLazy),()=>sum(B_laz)).replace(sum(oldCSS),()=>sum(newCSS)).replace(sum(oldStatic),()=>sum(newStatic)).replace('export function registrySystemRows(s,records){','export function registrySystemRows(s,records){records=records.map(row=>({...row,title:row.title+" QA-"+(globalThis.__pnQAStaticRelease||"mixed")}));')+'\n// Fixture B\n');
+assert.ok(aId);const B=Buffer.from(A.toString().replace('const PN_OFFLINE_ID="'+aId+'"','const PN_OFFLINE_ID="'+bId+'"').replace(sum(oldLazy),()=>sum(B_laz)).replace(sum(oldCSS),()=>sum(newCSS)).replace(sum(oldStatic),()=>sum(newStatic)).replace(sum(oldWeekly),()=>sum(newWeekly)).replace('export function registrySystemRows(s,records){','export function registrySystemRows(s,records){records=records.map(row=>({...row,title:row.title+" QA-"+(globalThis.__pnQAStaticRelease||"mixed")}));')+'\n// Fixture B\n');
 assert.equal(id(B),bId);
 const cacheName=n=>'pn-weekly-shell-build-'+n;
 const faultBuild=problem=>problem?Buffer.from(B.toString().replace(bId,sum(problem).slice(0,16)).replace('await storage.delete(cacheName);throw e;', ()=>"await storage.delete(cacheName);await fetch(new URL('sw-test-failure?cause='+encodeURIComponent(e.message),scope)).catch(()=>{});throw e;")+'\n// interrupted fixture '+problem):B;
 const pageHTML=await readFile('dist/index.html','utf8');
 const notFound=await readFile('dist/404.html');
-let variant='baseline',fault='',seen=[],labelOnly=false;
+let variant='baseline',fault='',seen=[],labelOnly=false,staleCanonical=false;
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost');
  if(u.pathname==='/sw-test-observer'){res.setHeader('Content-Type','text/html');return res.end('<main>Observer outside worker scope</main>');}
@@ -35,7 +37,8 @@ const server=createServer(async(req,res)=>{
   const active=variant==='baseline'?oldApp:variant==='A'?A:faultBuild(fault);
   if((pathname==='/'||name==='index.html')){
    if(fault==='same-id-worker'&&name==='index.html'){seen.push({name,status:503});res.statusCode=503;return res.end();}
-   const b=variant==='B'&&!(fault==='old-index'&&name==='index.html');
+   const b=variant==='B'&&!(fault==='old-index'&&name==='index.html')
+    &&!(staleCanonical&&name==='index.html'&&!u.searchParams.has('__pn_release_probe'));
    raw=Buffer.from(pageHTML.replace(/app\.js\?v=[0-9a-f]{16}/,()=> 'app.js'+token(b?active:variant==='baseline'?oldApp:A)).replace(/styles\.css\?v=[0-9a-f]{16}/,()=> 'styles.css'+token(b?newCSS:oldCSS)).replace(/Version \d+\.\d+(?:\.\d+)?/, b?'Version QA-B':labelOnly?'Version QA-HTML':'Version QA-A'));
    res.setHeader('Content-Type','text/html');
   }else if(name==='app.js'){
@@ -43,6 +46,9 @@ const server=createServer(async(req,res)=>{
    res.setHeader('Content-Type','text/javascript');
   }else if(name==='report-output.js'){
    raw=variant==='B'||fault==='same-id-worker'?newStatic:oldStatic;
+   res.setHeader('Content-Type','text/javascript');
+  }else if(name===weeklyModule){
+   raw=variant==='B'?newWeekly:oldWeekly;
    res.setHeader('Content-Type','text/javascript');
   }else if(name==='styles.css'){
    raw=variant==='B'&&fault!=='old-css'?newCSS:oldCSS;
@@ -152,7 +158,8 @@ try{
  await candidate.setOffline(true);await show(a,'/weekly');assert.deepEqual(await resource(),[0]);assert.equal((await proofState(a)).app[0],token(A));await candidate.setOffline(false);
  const idle=await candidate.newPage();await show(idle,'/projects');assert.equal((await proofState(idle)).app[0],token(A));
  const update=()=>a.evaluate(()=>navigator.serviceWorker.getRegistration().then(x=>x.update())).catch(()=>{});
- const waitFail=problem=>waitForAsyncBoolean(a,async id=>{const reg=await navigator.serviceWorker.getRegistration();const k=(await caches.keys()).includes(id)?await caches.open(id):null;return !reg?.installing&&!reg?.waiting&&!(await k?.match('/pn-weekly/__pn_weekly_shell_complete__'));},cacheName(id(faultBuild(problem))),{timeout:12000});
+ // A failed install deletes its cache. Inspect without open(), which can recreate it.
+ const waitFail=problem=>waitForAsyncBoolean(a,async id=>{const reg=await navigator.serviceWorker.getRegistration();return !reg?.installing&&!reg?.waiting&&!(await caches.match('/pn-weekly/__pn_weekly_shell_complete__',{cacheName:id}));},cacheName(id(faultBuild(problem))),{timeout:12000});
  variant='B';
  const nativeSnapshot=page=>page.evaluate(async name=>{
   const cache=await caches.open(name);
@@ -210,7 +217,10 @@ try{
  assert.equal(await a.locator('#operation-feedback[data-phase="success"]:visible').count(),0);
  assert.equal(await readDraft(a),'qa-draft');
  const concurrent=await candidate.newPage();
+ staleCanonical=true;seen=[];
  await Promise.all([a.reload(),show(concurrent,'/projects')]);
+ staleCanonical=false;
+ assert.ok(seen.some(request=>request.name==='index.html'&&request.query?.startsWith('?__pn_release_probe=')), 'online launch must bypass the stale canonical CDN cache key');
  await a.locator('#app[data-screen]').first().waitFor();
  assert.equal(new URL(concurrent.url()).pathname,'/pn-weekly/projects');
  assert.equal((await proofState(concurrent)).app[0],token(B),'concurrent deep navigation selects complete B');
@@ -275,6 +285,13 @@ try{
  await candidate.setOffline(true);
  const lazy=page=>page.evaluate(async()=>{await import('/pn-weekly/highway-page.js');return window.__pnLazyFixtureRevision||'A';});
  assert.equal(await lazy(a),'B');assert.equal(await lazy(idle),'A');
+ const weeklyBytes=page=>page.evaluate(async name=>{
+  const res=await fetch(new URL(name,location.href));
+  if(!res.ok)throw Error('Missing pinned Weekly module');
+  return res.text();
+ },weeklyModule);
+ assert.equal(await weeklyBytes(a),newWeekly.toString(),'new offline tab gets exact Weekly B module');
+ assert.equal(await weeklyBytes(idle),oldWeekly.toString(),'old offline tab stays pinned to exact Weekly A module');
  assert.equal(await readDraft(a),'qa-draft');
  await a.reload();await a.locator('#app[data-screen]').first().waitFor();
  assert.equal((await proofState(a)).app[0],token(B),'offline refresh uses newest complete bundle');

@@ -1,3 +1,5 @@
+import { readWeeklyRevalidated, WEEKLY_REVALIDATION, weeklyRawScreenCache } from './weekly-revalidation.js';
+export { readWeeklyRevalidated, WEEKLY_REVALIDATION, weeklyRawScreenCache };
 // ==================== 10. MASTER CSV / STABLE SIX-DIGIT CODES ====================
 export const masterLabels={contractors:'ผู้รับจ้าง',supervisors:'บุคลากร',workTypes:'ประเภทงาน',workNames:'ชื่องาน',workCodes:'รหัสงาน',budgetAccounts:'บัญชีงบประมาณ',years:'ปีงบประมาณ'};
 export const masterPrefixes={contractors:'C',supervisors:'S',workTypes:'T',workNames:'J',workCodes:'W',budgetAccounts:'B',years:'Y'};
@@ -793,7 +795,7 @@ function mountHighwayManagementToolbar(table,bar,owner){
  }
  button.dataset.highwayTableManage='';
  bar.append(button);
- if(owner==='highways-routes')mountDesktopTableColumnWidths(table,bar);
+ if(owner!=='highways-search')mountDesktopTableColumnWidths(table,bar);
 }
 function mountTablePresentation(){
  for(const table of $$('#app table')){
@@ -1051,7 +1053,7 @@ const {
  get $(){return $;},
  get $$(){return $$;},
  get DEFAULT_HIGHWAY_CONFIG(){return DEFAULT_HIGHWAY_CONFIG;},
- get PN_PAGES(){return PN_PAGES;},
+ get PN_PAGES(){return PN_PAGES;}, get p301PreviewHTML(){return p301PreviewHTML;}, get documentImageBlobs(){return documentImageBlobs;}, get zip(){return zip;},
  get PN_PAVEMENT_FORM_ENABLED(){return PN_PAVEMENT_FORM_ENABLED;},
  get PN_PAVEMENT_FORM_FIELDS(){return PN_PAVEMENT_FORM_FIELDS;},
  get askActionConfirmation(){return askActionConfirmation;},
@@ -1215,7 +1217,7 @@ function bindSharedContractTools(){
  };
  const rerenderFilter=id=>{const active=document.activeElement?.id,focused=active===id||active==='registry-filter-'+id.slice(10)+'-trigger';page=dashboardPendingPage=1;render();if(focused)$('#'+active)?.focus({preventScroll:true});};
  const controls={'category':v=>category=v,'budget':v=>budgetFilter=v,'plan':v=>{sharedPlan=v;sharedWorkCode='';},'work-code':v=>sharedWorkCode=v,'stage':setSharedContractStage,'route':v=>dashboardRoute=v,'contractor':v=>sharedContractor=v,'supervisor':v=>dashboardSupervisor=v};
- for(const [key,set] of Object.entries(controls)){const id='dashboard-'+key,control=$('#'+id);if(!control)continue;control.onchange=()=>{set(control.value);rerenderFilter(id);};if((view==='projects'||view==='dashboard'&&key==='budget')&&mountNativeSmartChoice(control,'registry-filter-'+key,control.getAttribute('aria-label'))&&control.closest('label').classList.contains('pn-filter-wide'))control.closest('label').nextElementSibling.classList.add('pn-filter-wide');}
+ for(const [key,set] of Object.entries(controls)){const id='dashboard-'+key,control=$('#'+id);if(!control)continue;control.onchange=()=>{set(control.value);rerenderFilter(id);};if((view==='weekly'||view==='projects'||view==='dashboard'&&key!=='category')&&mountNativeSmartChoice(control,'registry-filter-'+key,control.getAttribute('aria-label'))&&control.closest('label').classList.contains('pn-filter-wide'))control.closest('label').nextElementSibling.classList.add('pn-filter-wide');}
  const clearCategory=$('#dashboard-clear-category');
  if(clearCategory)clearCategory.onclick=()=>{category='';rerenderFilter('dashboard-clear-category');$('#dashboard-tools-toggle')?.focus({preventScroll:true});};
  $('#dashboard-clear').onclick=()=>{query=category=budgetFilter=dashboardPendingQuery='';dashboardPendingMode='all';filter='all';filterUnconfirmed=false;registryFilter='';sharedPeopleOpen=false;resetSharedContracts();rerenderFilter('dashboard-clear');};

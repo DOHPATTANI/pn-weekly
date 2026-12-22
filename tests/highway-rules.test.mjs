@@ -950,15 +950,93 @@ test('pavement map keeps confirmed main lines while retaining every active ledge
 });
 
 test('retired route and section metadata cannot hide registry records or match search',()=>{
- const registryData={routes:[{id:'r',route_code:'0042',official_name:'Official route',aliases:['Official alias'],network_owner_code:'Retired Owner Fixture',highway_class:'Retired Class Fixture'}],sections:[{id:'s',route_id:'r',section_code:'0201',section_name:'Official section',km_start_m:100,km_end_m:200,province_name:'Retired Province Fixture',bureau_code:'Retired Bureau Fixture',district_code:'Retired District Fixture',subdistrict_code:'Retired Depot Fixture',amphoe_name:'Retired Amphoe Fixture',tambon_name:'Retired Tambon Fixture',valid_from:'2026-01-01'}]};
+ const registryData={routes:[{id:'r',route_code:'0042',official_name:'Official route',aliases:['Official alias'],network_owner_code:'Retired Owner Fixture',highway_class:'Retired Class Fixture'}],sections:[{id:'s',route_id:'r',section_code:'0201',section_name:'Official section',km_start_m:100,km_end_m:200,province_name:'Retired Province Fixture',bureau_code:'Retired Bureau Fixture',district_code:'Retired District Fixture',subdistrict_code:'Retired Depot Fixture',amphoe_name:'Retired Amphoe Fixture',tambon_name:'Retired Tambon Fixture',valid_from:'2026-01-01',valid_to:'2026-12-31'}]};
  const view=filters=>Selectors.selectHighwayWorkspaceViewModel({registryData,filters});
  assert.equal(view({province:'legacy scope',bureauCode:'legacy scope'}).filteredSections[0].id,'s');
- assert.equal(view({}).filteredSections[0].validFrom,'2026-01-01');
+ assert.ok(!('validFrom' in view({}).filteredSections[0]));
+ assert.ok(!('validTo' in view({}).filteredSections[0]));
  assert.equal(view({}).routeOptions[0].label,'ทล.0042 · Official route');
- for(const query of ['Retired Owner Fixture','Retired Class Fixture','Retired Province Fixture','Retired Bureau Fixture','Retired District Fixture','Retired Depot Fixture','Retired Amphoe Fixture','Retired Tambon Fixture']){
+ for(const query of ['Retired Owner Fixture','Retired Class Fixture','Retired Province Fixture','Retired Bureau Fixture','Retired District Fixture','Retired Depot Fixture','Retired Amphoe Fixture','Retired Tambon Fixture','2026-01-01','2026-12-31']){
   assert.equal(view({query}).filteredRoutes.length,0,query);assert.equal(view({query}).filteredSections.length,0,query);
  }
  for(const query of ['0042','0201','Official route','Official section'])assert.equal(view({query}).filteredSections.length,1,query);
  assert.equal(view({query:'Official alias'}).filteredRoutes.length,1);
  assert.equal(view({kmFrom:'0+200',kmTo:'0+300'}).filteredSections.length,0);
+});
+
+test('logical ledger section selection expands only verified physical ranges and exports retain the separate records',()=>{
+ const routes=[{id:'route-1',route_code:'0088',official_name:'ทางทดสอบ'},{id:'route-2',route_code:'0089',official_name:'ทางอื่น'}];
+ const mkSection=(id,start,end,extra={})=>({id,route_id:'route-1',section_code:'0102',section_name:'ตอนทดสอบ',
+  km_start_m:start,km_end_m:end,depot_id:'depot-a',km_direction_status:'ascending',is_active:true,
+  reference_geom:{type:'LineString',coordinates:[[101+start/100000,6.7],[101+end/100000,6.7]]},...extra});
+ const registryData={routes,sections:[mkSection('near',0,2185),mkSection('far',5385,10500),
+  mkSection('unrelated',0,250,{route_id:'route-2',depot_id:'depot-b'})],
+  depot_assignment_v1:true,depots:[{id:'depot-a'},{id:'depot-b'}]};
+ const ledgers=registryData.sections.map(s=>({id:'ledger-'+s.id,section_id:s.id,km_start_m:s.km_start_m,km_end_m:s.km_end_m,
+  road_type:'ทางหลัก',surface_type:s.id==='far'?'Concrete':'AC',lanes_left:1,lanes_right:1,row_width_left_m:0,row_width_right_m:s.id==='far'?30:20,
+  geometry:s.reference_geom,is_active:true}));
+ ledgers.push({id:'orphan',section_id:'no-canonical-parent',route_code:'0088',section_code:'0102',
+  section_name:'ตอนทดสอบ',km_start_m:2300,km_end_m:5000,is_active:true});
+ ledgers.push({...ledgers[0],id:'gap',km_start_m:3000,km_end_m:3300},
+  {...ledgers[0],id:'straddles',km_start_m:2100,km_end_m:2200});
+ const models=[
+  (filters,registry=registryData)=>Selectors.selectPavementViewModel({registryData:registry,pavementSegments:ledgers,filters}),
+  (filters,registry=registryData)=>Selectors.selectRowViewModel({registryData:registry,rowSegments:ledgers,filters})
+ ];
+ const physical=['near','far','unrelated'];
+ for(const model of models){
+  const start=model({});
+  const [choice,regular]=start.sectionFilterOptions;
+  assert.deepEqual(start.sectionOptions.map(s=>s.id),physical);
+  assert.equal(start.sectionFilterOptions.length,2);
+  assert.match(choice.label,/0088 0102.*0\+000.+2\+185.*5\+385.+10\+500/);
+  assert.equal(regular.id,'unrelated');
+  const scoped=model({sectionId:choice.id,depotId:'depot-a'});
+  assert.deepEqual(scoped.selectedSectionIds,['near','far']);
+  assert.match(scoped.sectionScopeWarning,/ไม่รวม 2 รายการ/);
+  assert.deepEqual(scoped.filteredSegments.map(s=>s.sectionId),['near','far']);
+  assert.deepEqual(scoped.mapFeatures.map(s=>s.sectionId),['near','far']);
+  assert.ok(scoped.summaryMetrics.some(m=>m.value==='7.300 กม.'));
+  assert.deepEqual(model({sectionId:choice.id,depotId:'depot-b'}).filteredSegments,[]);
+  assert.deepEqual(model({sectionId:'near'}).filteredSegments.map(s=>s.id),['ledger-near','straddles','gap']);
+  assert.ok(model({sectionId:'near'}).sectionFilterOptions.some(s=>s.id==='near'));
+  const typed=model({query:'ทล.0088 / 0102'});
+  assert.deepEqual(typed.filteredSegments.map(s=>s.sectionId),['near','far']);
+  assert.match(typed.sectionScopeWarning,/ไม่รวม 2 รายการ/);
+  assert.deepEqual(model({query:'0089 0102'}).filteredSegments.map(s=>s.id),['ledger-unrelated']);
+  const partial=model({sectionId:choice.id,widthMin:25,surfaceType:'Concrete',depotId:'depot-a'});
+  assert.deepEqual(partial.filteredSegments.map(s=>s.sectionId),['far']);
+  assert.equal(partial.sectionScopeWarning,'');
+  for(const changed of [{section_name:'ชื่อไทยต่างกัน'},{depot_id:'depot-b'},{km_start_m:2100},{is_active:false}]){
+   const conflict={...registryData,sections:[registryData.sections[0],{...registryData.sections[1],...changed},registryData.sections[2]]};
+   const stale=model({sectionId:choice.id},conflict);
+   assert.deepEqual(stale.selectedSectionIds,[]);
+   assert.deepEqual(stale.filteredSegments,[]);
+   if(changed.is_active!==false){
+    const conflictTyped=model({query:'0088 0102',depotId:'depot-a'},conflict);
+    assert.deepEqual(conflictTyped.filteredSegments,[]);
+    assert.match(conflictTyped.sectionScopeWarning,/ข้อมูลขัดแย้ง/);
+   }
+   assert.equal(stale.sectionFilterOptions.filter(s=>s.id.startsWith('logical-section:')).length,1); // only stale label
+  }
+  for(const missing of [{depot_id:''},{route_id:''}]){
+   const unverified={...registryData,sections:registryData.sections.map((s,i)=>i<2?{
+    ...s,route_code:'0088',...missing}:s)};
+   assert.ok(model({},unverified).sectionFilterOptions.every(s=>!s.id.startsWith('logical-section:')));
+   assert.deepEqual(model({sectionId:choice.id},unverified).filteredSegments,[]);
+  }
+ }
+ const ws=filters=>Selectors.selectHighwayWorkspaceViewModel({registryData,filters});
+ const exact=ws({query:'ทล.0088 / 0102',depotId:'depot-a'});
+ assert.deepEqual(exact.filteredRoutes.map(r=>r.id),['route-1']);
+ assert.deepEqual(exact.filteredSections.map(s=>s.id),['near','far']);
+ assert.deepEqual(exact.mapFeatures.map(s=>s.geometry),registryData.sections.slice(0,2).map(s=>s.reference_geom));
+ assert.equal(exact.summaryCounts.totalLengthKm,7.3);
+ assert.deepEqual(ws({query:'0088 0102',kmFrom:'3+000',kmTo:'4+000'}).filteredSections,[]);
+ assert.equal(ws({query:'0089'}).filteredSections[0].id,'unrelated');
+ const conflicting={...registryData,sections:[registryData.sections[0],{...registryData.sections[1],section_name:'ชื่อไม่ตรง'},registryData.sections[2]]};
+ const invalid=Selectors.selectHighwayWorkspaceViewModel({registryData:conflicting,filters:{query:'0088 0102'}});
+ assert.deepEqual(invalid.filteredSections,[]);
+ assert.deepEqual(invalid.filteredRoutes,[]);
+ assert.match(invalid.sectionScopeWarning,/ข้อมูลขัดแย้ง/);
 });

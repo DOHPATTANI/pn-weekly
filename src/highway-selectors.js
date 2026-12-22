@@ -1,3 +1,5 @@
+import { resolveLogicalControlSections, containsLogicalSectionRange } from './row-report-sections.js';
+
 // Pure Phase 1 Highway Registry View Model selectors.
 // Decouples UI rendering from business rules and supports both snake_case (Postgres) and camelCase (JS) inputs.
 // Zero DOM access, zero network calls, zero parameter mutation.
@@ -184,8 +186,6 @@ export function selectHighwayWorkspaceViewModel({
     kmDirectionStatus: rules.normalizeHighwayCodeInput(s.kmDirectionStatus ?? s.km_direction_status) || 'unconfirmed',
     geometryRevision: Number(s.geometryRevision ?? s.geometry_revision) || 1,
     isActive: (s.isActive ?? s.is_active ?? true) !== false,
-    validFrom: s.validFrom ?? s.valid_from ?? null,
-    validTo: s.validTo ?? s.valid_to ?? null,
     sourceSystem: rules.normalizeHighwayCodeInput(s.sourceSystem ?? s.source_system) || parentRoute?.sourceSystem || 'manual',
     sourceDatasetVersion: s.sourceDatasetVersion ?? s.source_dataset_version ?? null,
     sourceRecordId: s.sourceRecordId ?? s.source_record_id ?? null,
@@ -219,6 +219,8 @@ export function selectHighwayWorkspaceViewModel({
  const rawQuery = rules.normalizeHighwayCodeInput(filterObj.query ?? filterObj.search);
  const queryLower = rawQuery.toLocaleLowerCase('th');
  const codeToken = rawQuery.replace(/^ทล\.?\s*/u, '').trim();
+ const pair = highwayPair(codeToken);
+ const pairedScope=pair?validatedSectionGroups(_hwSelBuildSectionJoinMap(registryData,rules).sectionOptions,registryData,pair,true):null;
 
  const rawRouteId = rules.normalizeHighwayCodeInput(filterObj.routeId);
  const routeIdFilter = (!rawRouteId || rawRouteId === 'all') ? '' : rawRouteId;
@@ -248,6 +250,7 @@ export function selectHighwayWorkspaceViewModel({
 
  const sectionMatchesQuery = s => {
   if (!rawQuery) return true;
+  if (pair) return pairedScope.pairIds?.has(s.id)??false;
   if (codeToken && (rules.highwayCodeMatches(s.routeCode, codeToken) || rules.highwayCodeMatches(s.sectionCode, codeToken))) {
    return true;
   }
@@ -277,6 +280,7 @@ export function selectHighwayWorkspaceViewModel({
  const routeMatchesQuery = r => {
   if (!rawQuery) return true;
   if (filteredSectionRouteIds.has(r.id)) return true;
+  if (pair) return false;
   if (codeToken && rules.highwayCodeMatches(r.routeCode, codeToken)) return true;
   const haystack = [
    r.routeCode,
@@ -307,7 +311,6 @@ export function selectHighwayWorkspaceViewModel({
    tone: 'forest',
    label: 'สายทางในขอบเขต',
    value: `${filteredRoutes.length} สายทาง`,
-   detail: `ทั้งหมด ${routesWithStats.length} สายทางในทะเบียน`,
    ratio: routesWithStats.length ? (filteredRoutes.length / routesWithStats.length) * 100 : 0
   },
   {
@@ -321,16 +324,12 @@ export function selectHighwayWorkspaceViewModel({
    tone: 'green',
    label: 'ระยะทางรวม (กม.)',
    value: `${totalLengthKm.toLocaleString('th-TH', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} กม.`,
-   detail: 'คำนวณจากช่วง กม. [start, end) ระดับเมตร',
    ratio: filteredSections.length ? 100 : 0
   },
   {
    tone: 'amber',
    label: 'แนวเส้นแผนที่ (GeoJSON)',
    value: `${withGeometryCount} / ${filteredSections.length}`,
-   detail: missingGeometryCount
-    ? `ไม่มีแนวเส้น ${missingGeometryCount} ตอน (แสดงตารางต่อเนื่อง)`
-    : 'มีแนวเส้นแผนที่ครบทุกตอนที่แสดง',
    ratio: filteredSections.length ? (withGeometryCount / filteredSections.length) * 100 : 0
   }
  ];
@@ -412,6 +411,7 @@ export function selectHighwayWorkspaceViewModel({
   isSyntheticFallback: resolvedIsSynthetic,
   summaryMetrics,
   summaryCounts,
+  sectionScopeWarning:pairedScope?.pairConflict ? invalidSectionGroup : '',
   routeOptions,
   filteredRoutes,
   filteredSections,
@@ -488,6 +488,8 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
   sectionById.set(joined.id, joined);
   sectionOptions.push({
    id: joined.id,
+   routeId: route?.id ?? '',
+   depotId: String(s.depotId ?? s.depot_id ?? ''),
    routeCode,
    sectionCode,
    sectionName,
@@ -504,6 +506,68 @@ function _hwSelBuildSectionJoinMap(registryData, rules) {
   (a.kmStartM ?? 0) - (b.kmStartM ?? 0)
  );
  return { sectionById, sectionOptions };
+}
+
+// Logical filter tokens never serve as physical section IDs for record/map/import actions.
+const logicalSectionPrefix='logical-section:';
+const highwayPair=query=>/^(\d{4})(?:\s*\/\s*|\s+)(\d{4})$/u.exec(query);
+const invalidSectionGroup='ตอนควบคุมรหัสเดียวกันมีข้อมูลขัดแย้ง กรุณาตรวจทะเบียนหรือเลือกช่วงแยก';
+function validatedSectionGroups(sections,registry,pair,onlyPair=false){
+ const buckets=new Map(),groups=[];
+ const knownDepots=new Set(registry?.depot_assignment_v1===true?(registry.depots??[]).filter(Boolean).map(d=>String(d.id)):[]);
+ const pairKey=pair?pair[1]+' '+pair[2]:'';
+ let pairIds=null,pairConflict=false;
+ for(const s of sections){
+  if(!s.isActive)continue;
+  const key=s.routeCode+' '+s.sectionCode;
+  if(onlyPair&&key!==pairKey)continue;
+  if(!buckets.has(key))buckets.set(key,[]);
+  buckets.get(key).push(s);
+ }
+ for(const [key,members] of buckets){
+  let group;
+  try{
+   if(members.some(s=>!s.routeId||!containsLogicalSectionRange(s,s)||
+    (members.length>1&&!knownDepots.has(s.depotId))))throw new Error(invalidSectionGroup);
+   [group]=resolveLogicalControlSections(members);
+  }catch{
+   if(key===pairKey)pairConflict=true;
+   continue; // Ambiguous registry rows remain individually selectable.
+  }
+  if(key===pairKey)pairIds=new Set(group.members.map(s=>s.id));
+  if(members.length>1)groups.push(group);
+ }
+ return {groups,pairIds,pairConflict};
+}
+function ledgerSectionFilter(sections,requested,registry,pair){
+ const logicalOptions=new Map(),replaced=new Map();
+ const {groups,pairIds,pairConflict}=validatedSectionGroups(sections,registry,pair);
+ for(const group of groups){
+  const ids=group.members.map(s=>s.id),id=logicalSectionPrefix+ids.map(encodeURIComponent).join(',');
+  const ranges=group.members.map(s=>s.kmRangeLabel).join(' / ');
+  const option={id,label:group.name+' '+group.section.sectionName+' · '+ranges};
+  logicalOptions.set(id,ids);
+  ids.forEach((member,i)=>replaced.set(member,i===0?option:null));
+ }
+ const options=sections.flatMap(s=>replaced.has(s.id)
+  ? [replaced.get(s.id),...(requested===s.id?[s]:[])].filter(Boolean)
+  : [s]);
+ const isLogical=requested.startsWith(logicalSectionPrefix);
+ const selectedIds=logicalOptions.get(requested)??(isLogical?[]:requested&&requested!=='all'?[requested]:null);
+ const stale=isLogical&&!selectedIds.length;
+ if(stale)options.unshift({id:requested,label:'ตอนควบคุมที่เลือกไม่พร้อม กรุณาเลือกใหม่'});
+ const members=selectedIds===null?null:new Set(selectedIds);
+ let outside=0;
+ return {
+  options,selectedIds,
+  matches:id=>(members===null||members.has(id))&&(!pair||Boolean(pairIds?.has(id))),
+  within:(section,row)=>{
+   if((!isLogical&&!pair)||containsLogicalSectionRange(section,row))return true;
+   outside++;return false;
+  },
+  warning:()=>stale?'ตอนควบคุมที่เลือกไม่พร้อม กรุณาเลือกใหม่':
+   pairConflict?invalidSectionGroup:outside?'ไม่รวม '+outside+' รายการที่อยู่นอกช่วง กม. ของตอนควบคุม กรุณาตรวจทะเบียน':''
+ };
 }
 
 // Public map view only. Station slices are approximate along the registry centreline,
@@ -668,7 +732,6 @@ export function selectPavementViewModel({
   .filter(Boolean)
   .map((seg, idx) => {
    const { identity, side, sourceStatus, note, position } = _hwSelLedgerSegment(seg, idx, 'PAV', sectionById, registrySlice, rules);
-   const surveyYear = seg.surveyYear ?? seg.survey_year ?? null;
    const lane = rules.normalizeHighwayCodeInput(seg.lane) || 'all';
    const roadType = rules.normalizeHighwayCodeInput(seg.roadType ?? seg.road_type) || (lane !== 'all' ? lane : '');
    const roadForm = rules.normalizeHighwayCodeInput(seg.roadForm ?? seg.road_form);
@@ -683,8 +746,6 @@ export function selectPavementViewModel({
    const widthM = _hwSelNumOrNull(seg.widthM ?? seg.width_m);
    return {
     ...identity,
-    surveyYear: surveyYear !== null && surveyYear !== '' ? Number(surveyYear) : null,
-    survey_year: surveyYear !== null && surveyYear !== '' ? Number(surveyYear) : null,
     side,
     sideLabel: _hwSelSideLabel(side),
     lane,
@@ -713,43 +774,36 @@ export function selectPavementViewModel({
   })
   .filter(s => s.isActive);
 
- const surveyYearOptions = [...new Set(normalizedSegments.map(s => s.surveyYear).filter(y => Number.isInteger(y)))]
-  .sort((a, b) => b - a);
  const surfaceOptions = [...new Set(normalizedSegments.map(s => s.surfaceType).filter(Boolean))]
   .sort((a, b) => a.localeCompare(b, 'th'));
 
  const f = filters && typeof filters === 'object' ? filters : {};
  const matchesDepot = _hwSelDepotMatches(registryData, f.depotId);
- const fSectionId = rules.normalizeHighwayCodeInput(f.sectionId);
- const fYear = f.surveyYear !== undefined && f.surveyYear !== null && String(f.surveyYear).trim() !== '' ? Number(f.surveyYear) : null;
  const fSurface = rules.normalizeHighwayCodeInput(f.surfaceType);
  const fQuery = rules.normalizeHighwayCodeInput(f.query);
  const queryLower = fQuery.toLocaleLowerCase('th');
  const codeToken = fQuery.replace(/^ทล\.?\s*/u, '').trim();
+ const pair=highwayPair(codeToken);
+ const sectionFilter=ledgerSectionFilter(sectionOptions,rules.normalizeHighwayCodeInput(f.sectionId),registryData,pair);
 
  const filteredSegments = normalizedSegments
   .filter(s => {
    if (!matchesDepot(s.sectionId)) return false;
-   if (fSectionId && f.sectionId !== 'all' && s.sectionId !== fSectionId) return false;
-   if (fYear !== null && Number.isFinite(fYear) && s.surveyYear !== fYear) return false;
+   if (!sectionFilter.matches(s.sectionId)) return false;
    if (fSurface && fSurface !== 'all' && s.surfaceType.toLowerCase() !== fSurface.toLowerCase()) return false;
-   if (fQuery) {
-    if (codeToken && (rules.highwayCodeMatches(s.routeCode, codeToken) || rules.highwayCodeMatches(s.sectionCode, codeToken))) {
-     return true;
-    }
-    const hay = [s.routeCode, s.sectionCode, s.sectionName, s.surfaceType, s.lane, String(s.surveyYear || '')]
+   if (fQuery&&!pair&&!(codeToken&&(rules.highwayCodeMatches(s.routeCode,codeToken)||rules.highwayCodeMatches(s.sectionCode,codeToken)))) {
+    const hay = [s.routeCode, s.sectionCode, s.sectionName, s.surfaceType, s.lane]
      .join(' ')
      .toLocaleLowerCase('th');
     if (!hay.includes(queryLower)) return false;
    }
-   return true;
+   return sectionFilter.within(sectionById.get(s.sectionId),s);
   })
   .sort((a, b) =>
    a.routeCode.localeCompare(b.routeCode, 'th', { numeric: true }) ||
    a.sectionCode.localeCompare(b.sectionCode, 'th', { numeric: true }) ||
    (a.kmStartM ?? Infinity) - (b.kmStartM ?? Infinity) ||
    (a.kmEndM ?? Infinity) - (b.kmEndM ?? Infinity) ||
-   (b.surveyYear ?? 0) - (a.surveyYear ?? 0) ||
    a.id.localeCompare(b.id, 'en', { numeric: true })
   );
 
@@ -764,7 +818,7 @@ export function selectPavementViewModel({
   if(Number.isInteger(lanes)&&lanes>0&&row.lengthM>0){equivalentM+=row.lengthM*lanes/2;counted++;}
  }
  const summaryMetrics = [
-  {tone:'green',label:'ระยะทางรวม',value:sumKm(totalLengthM),detail:`รวมจาก ${filteredSegments.length} ช่วงตามตัวกรอง`},
+  {tone:'green',label:'ระยะทางรวม',value:sumKm(totalLengthM)},
   {tone:'blue',label:'ระยะทางเทียบ 2 ช่องจราจร',value:counted?sumKm(equivalentM):'–',detail:`มีข้อมูลจำนวนช่อง ${counted} จาก ${filteredSegments.length} ช่วง`},
  ];
  const resolvedSelectedId = selectedSegmentId ? String(selectedSegmentId) : '';
@@ -785,7 +839,9 @@ export function selectPavementViewModel({
  return {
   config: resolvedConfig,
   sectionOptions,
-  surveyYearOptions,
+  sectionFilterOptions:sectionFilter.options,
+  selectedSectionIds:sectionFilter.selectedIds,
+  sectionScopeWarning:sectionFilter.warning(),
   surfaceOptions,
   summaryMetrics,
   surfaceCounts,
@@ -853,7 +909,6 @@ export function selectRowViewModel({
 
  const f = filters && typeof filters === 'object' ? filters : {};
  const matchesDepot = _hwSelDepotMatches(registryData, f.depotId);
- const fSectionId = rules.normalizeHighwayCodeInput(f.sectionId);
  const wMinRaw = String(f.widthMin ?? '').trim();
  const wMaxRaw = String(f.widthMax ?? '').trim();
  const wMin = wMinRaw !== '' && Number.isFinite(Number(wMinRaw)) ? Number(wMinRaw) : null;
@@ -861,27 +916,26 @@ export function selectRowViewModel({
  const fQuery = rules.normalizeHighwayCodeInput(f.query);
  const queryLower = fQuery.toLocaleLowerCase('th');
  const codeToken = fQuery.replace(/^ทล\.?\s*/u, '').trim();
+ const pair=highwayPair(codeToken);
+ const sectionFilter=ledgerSectionFilter(sectionOptions,rules.normalizeHighwayCodeInput(f.sectionId),registryData,pair);
 
  const filteredSegments = normalizedSegments
   .filter(s => {
    if (!matchesDepot(s.sectionId)) return false;
-   if (fSectionId && f.sectionId !== 'all' && s.sectionId !== fSectionId) return false;
+   if (!sectionFilter.matches(s.sectionId)) return false;
    if (wMin !== null) {
     if (s.maxRowWidthM === null || s.maxRowWidthM < wMin) return false;
    }
    if (wMax !== null) {
     if (s.minRowWidthM === null || s.minRowWidthM > wMax) return false;
    }
-   if (fQuery) {
-    if (codeToken && (rules.highwayCodeMatches(s.routeCode, codeToken) || rules.highwayCodeMatches(s.sectionCode, codeToken))) {
-     return true;
-    }
+   if (fQuery&&!pair&&!(codeToken&&(rules.highwayCodeMatches(s.routeCode,codeToken)||rules.highwayCodeMatches(s.sectionCode,codeToken)))) {
     const hay = [s.routeCode, s.sectionCode, s.sectionName]
      .join(' ')
      .toLocaleLowerCase('th');
     if (!hay.includes(queryLower)) return false;
    }
-   return true;
+   return sectionFilter.within(sectionById.get(s.sectionId),s);
   })
   .sort((a, b) =>
    a.routeCode.localeCompare(b.routeCode, 'th', { numeric: true }) ||
@@ -902,25 +956,21 @@ export function selectRowViewModel({
    tone: 'forest',
    label: 'ช่วงเขตทางที่แสดง',
    value: `${filteredSegments.length} ช่วง`,
-   detail: `ทั้งหมด ${normalizedSegments.length} ช่วงในฐานข้อมูล`
   },
   {
    tone: 'green',
    label: 'ระยะทางรวมเขตทาง',
    value: `${totalLengthKm.toLocaleString('th-TH', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} กม.`,
-   detail: 'คำนวณจากช่วง กม. [start, end)'
   },
   {
    tone: 'blue',
    label: 'ช่วงความกว้างเขตทาง',
    value: widthSummary,
-   detail: 'วัดจากแนวศูนย์กลาง (ซ้าย / ขวา)'
   },
   {
    tone: 'amber',
    label: 'แนวเส้นแผนที่เขตทาง',
-   value: `${withGeometryCount} / ${filteredSegments.length}`,
-   detail: `${filteredSegments.filter(s => s.geometrySource?.startsWith('registry')).length} ช่วงอ้างอิงทะเบียน · ไม่พบแนวเส้น ${filteredSegments.length - withGeometryCount} ช่วง`
+   value: `${withGeometryCount} / ${filteredSegments.length}`
   }
  ];
 
@@ -940,6 +990,9 @@ export function selectRowViewModel({
  return {
   config: resolvedConfig,
   sectionOptions,
+  sectionFilterOptions:sectionFilter.options,
+  selectedSectionIds:sectionFilter.selectedIds,
+  sectionScopeWarning:sectionFilter.warning(),
   summaryMetrics,
   filteredSegments,
   selectedSegment,

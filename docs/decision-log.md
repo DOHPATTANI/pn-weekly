@@ -1,5 +1,29 @@
 # Decision log
 
+## 2026-12-22 - Preserve official disjoint control-section ranges in ROW reports
+
+- One official route/control code and name can own more than one non-overlapping district interval. Keep each row's original owned stable section ID, use one logical General group and one Roadnet sheet, and list each official interval separately in the Roadnet header. Do not fill gaps, combine conflicting identities, or change selected scope or any source records.
+- Group only matching canonical route/name/depot and verified disjoint intervals. Reject inconsistent or out-of-scope inputs rather than grouping by guessed names or station. Roll back the change independently via the source commit and regenerate.
+
+## 2026-12-22 - Add General ROW reports and bounded Highway report tools
+
+- The ROW report defaults to General. Use only the current filtered dataset and official control-section IDs. One selected section names the file and sheet; with all sections and an explicit depot the report uses the depot name and one ทั้งหมด sheet. Excel follows the corresponding General reference; print/PDF and PNG share the same A4 renderer. Single-section PDF and PNG follow the common renderer, not a separate supplied reference. Roadnet remains the original workbook.
+- Under 640px the four additional report toolbars wrap transfer menus rather than clipping them. ROW keeps its anchored Transfer and Add on a stable line; Report is above on mobile. This retains genuine pointer and keyboard behaviour and does not change import/export actions.
+- Supply the shared ZIP encoder through the existing controller host. This preserves direct source imports used by read-path guards, without adding a new runtime asset or changing report output.
+- Other Highway data tabs share the same button/dialog but cannot print or export until their templates are provided. Reuse the existing local server URL allowlist and report runtime modules; no data write or database migration. Roll back the source change and rebuild bundles.
+
+## 2026-12-22 - Add the ROW Roadnet Excel report
+
+- The ROW report dialog reuses the current verified ledger and its filters for a local XLSX. Roadnet uses the supplied A:H structure, one sheet per official control section, with no extra selection UI or writes. General is not implemented without a supplied template.
+- A connection, ledger, or filter change invalidates the opened export snapshot. The exact Roadnet naming opt-in preserves intentional spaces without affecting other downloads. Roll back by reverting the report slice and regenerating bundles.
+
+
+## 2026-12-22 - Restore the app entry line budget
+
+- Build the existing Weekly screen revalidation source as a separate release-pinned module. Keep all existing app exports, callers and cache/storage behavior; move no business logic and add no dependency. This addresses physical entry size, not a claimed startup speedup.
+- Validate the named exports, app line guard, and the same scoped A/B offline cache proof with exact old/new Weekly module bytes. Revert the manifest/import split and rebuild to roll back.
+
+
 ## 2026-12-21 - Unify pavement editor, derived lanes_total, and CSV column order (28.36)
 
 - Combine the six-group pavement Add/Edit editor (ช่วงทาง → ช่องจราจร → เกาะกลาง → ประเภททาง → ตำแหน่ง → หมายเหตุ, with EQ1/EQ2 at the end of road type), the derived `lanes_total` display/export, and consistent area ordering on top of 28.35 (#376).
@@ -1169,3 +1193,74 @@ Use the existing control-section assignment by ID for Control Sections, Pavement
 ## 2026-12-21 - Highway route table sorting and saved desktop widths
 
 Start with Route Registry only. Sort the complete filtered routes before pagination; route codes and section counts use numeric ordering, names use Thai collation, and management actions are not sortable. Separate resize handles from sortable headers. Store desktop widths per table in the browser on completed resize, with a per-table reset in the toolbar. Existing mobile cards, database, exports and managed data are unchanged. Roll back by reverting this feature and rebuilding bundles.
+
+### Noona highway editor parity (2026-12-22 ICT)
+
+- Reuse map controls and the A/B layout for pavement and control sections; preserve exact owner scopes and existing directional writes. File actions are in the shared bottom bar.
+- The pavement row baseline uses the dedicated read/save RPCs when available. Unsupported legacy sides are not offered as writable; no geometry is copied into a different record.
+- This frontend-only branch does not replay production migrations. Reconcile the deployed baseline SQL and server history independently before any migration dispatch.
+- Rollback: revert this frontend commit; the existing registry, ROW and pavement records remain in the database.
+
+### 2026-12-22 ICT · Retain the overview map controls with the Noona editors
+
+- Keep the existing map-local zoom and road/construction manager available on the overview, including the in-memory map preview tools. Do not restore the three removed dashboard toolbar commands. The desktop per-record line editor is separate and still operates on its selected owner.
+- Test overview controls, close/focus at 320/390px, and current ROW centerline and zoom-gated side-width labels using synthetic records. Revert this web-only patch and regenerate bundles to roll back; no RPC, geometry or database changes.
+
+### 2026-12-22 — Optional Noona pavement comparison overlay
+
+- Package ten owner-approved main-road directional pairs as exact, individually scoped versioned display assets; no raw upload or source metadata. Fetch only the selected matching pavement scope.
+- The comparison is off by default. It does not supply or change the editable line, the saved baseline, the authoritative route/control geometry, ROW, or database writes. Ignore unavailable/unrecognised assets and discard late results for replaced dialog scopes.
+- Preserve the private legacy preview fallback only on loopback. If a display issue occurs, roll back this commit or omit the affected display file; the authoritative baseline and editing remain independent.
+
+### 2026-12-22 — Reconcile Highway ledger table controls after the Noona release
+
+- Bring forward #396’s read-only sort and desktop widths for Control Sections, Pavement and ROW using the released Route Registry pattern. Each owner has independent preference storage. Sorting affects visible filtered rows and pagination only.
+- Keep current #401/#403 map/overlay actions. Existing table CSV and Pavement GeoJSON retain their original selection and order; ROW still has no bulk GIS button in the table. Touch-sized views do not expose resize handles. No database or RPC changes.
+- Roll back this table-controls commit if necessary; no stored highway data or files need to be recovered.
+
+### 2026-12-22 — Shared searchable choice keyboard and lifecycle
+
+- Port only #397 DD-L01–03. Desktop Tab and Shift+Tab reach an enabled Clear button without committing a selection. Retained dialogs keep form values and the native change handler. Detached/replaced popovers release transient global handlers.
+- Do not alter native header filters, page rollout, Highway selectors, or database calls. The detach observer exists only while a popover is open. Roll back this commit alone if needed.
+
+### 2026-12-22 — Shared searchable choices in the Dashboard drawer
+
+- Bring forward the Dashboard-only part of #397. The visible filter drawer uses the existing native-select adapter; it preserves the same filtered data, conditional work code and people fields, and one native change per choice.
+- Keep header year/funding, separate read-only All scope, hidden aliases, Weekly and all other consumers unchanged. Roll back the Dashboard view guard alone if needed; no data migration or cleanup.
+
+### 2026-12-22 — Shared searchable choices in the Weekly drawer
+
+- Port the Weekly visible, read-only drawer portion of #397 using the same native-select adapter as Dashboard. Preserve the shared budget/type filters and one native event per selection.
+- Global year/funding/week controls, hidden legacy aliases, paid visibility/editor locks and writes remain outside the change. Roll back the Weekly view guard alone if needed; no database work.
+
+### 2026-12-22 — Fresh release index for PN Weekly online launch
+
+- Fetch the canonical index with a new cache key and no-store on Service Worker install and online navigation. The unchanged visible version label does not decide build identity; existing app/CSS/member byte validation is the gate.
+- Retain the existing completed-build fallback and each open tab's release pin. No forced reload, blanket cache flush, IndexedDB, pending work, or database changes. Revert this commit to return to the previous index revalidation policy if required.
+
+2026-12-22 — Keep Longdo native control glyphs single on touch
+
+- Evidence: live Chromium 390 px with coarse pointer rendered the provider's 29 px SVG more than once inside a 44 px touch control. The shared application minimum sizes apply to the provider button, whose background defaults to repeat.
+- Decision: center the native icon and attribution backgrounds once inside the shared highway map wrappers on coarse pointers. Keep the physical hit area and the provider actions. Do not change geometry, layer controls, map sources, or global mobile sizing.
+- Alternative: exempt provider controls from 44 px sizing; rejected because it would shrink touch targets.
+- Rollback: revert this CSS-only change (and regenerate bundles); no storage or data migration.
+
+## 2026-12-22 — Highway summary and command alignment
+
+- Decision: extend existing Control Section summary fill and alignment to the other Highway tabs; center only labeled filter/table/view commands. Keep action groups and menu option text positions unchanged.
+- Remove repeated scope and calculation captions from Highway summaries. Keep useful coverage counts and status notices; no geometry, values, RPCs, or storage change.
+- Verification: fixture-only Chromium desktop/mobile light/dark; check all four tabs, card foreground layout and distinct fills, and action alignment.
+- Rollback: revert the isolated UI commit and regenerate assets if needed.
+
+### 2026-12-22 · Select disconnected responsibility intervals as one logical control section
+
+- Share the same canonical registry grouping between report and read-only highway selectors. The ledger pickers show one matching, validated control section with its separate kilometre intervals; exact route/section searches and exports use the existing filtered physical rows. Depot, status, kilometre and other data filters still narrow scope. Ambiguous or stale groups never select other rows or fall back to All. Exact pair search validates the canonical group before matching. Exclude ledger rows outside their own official interval only in logical or exact pair scopes, and show the number excluded. Direct single-ID and legacy free-text behavior are unchanged.
+- Keep physical stable IDs in rows, CSV/GIS features, imports and mutations, and keep current counters. No interpolated line across a gap or change to stored data, schema, or editor actions. Non-ROW print templates remain a separate task.
+- Rollback by reverting the follow-up source changes and regenerating assets, retaining the separate ROW report fix.
+
+### 2026-12-22 — Highway report controls fit touch screens
+
+- Scope: compact an existing report, transfer, and add toolbar rather than introduce new actions. Keep the ROW toolbar equal-width in one row at 320px and 390px, with anchored menus that never cover or move Add; the narrowest four-action toolbars can use two rows. Maintain touch targets, desktop labels, and full accessible action names. Apply existing spacing tokens to inset page size and Manage.
+- Report: show the existing Excel/PDF/image controls in three equal touch columns; Roadnet keeps only Excel, and pending report templates keep outputs disabled. Change only the displayed General name to มาตรฐาน. Preserve report preview, file generation, data selection and formats.
+- ROW cards: keep the highway/control numbers together and use an inline Thai title on mobile without changing the registry name or desktop layout. Omit decorative map coverage captions while preserving numerators, denominators and actual load errors.
+- Rollback: revert only this mobile layout patch and regenerate bundled files; no database or configuration changes.

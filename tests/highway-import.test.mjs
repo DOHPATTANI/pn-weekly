@@ -268,9 +268,10 @@ test('normalizeImportRow and normalizeImportBatch validate KM edge cases, sectio
  assert.equal(batch[2].normalized, null);
  assert.deepEqual(batch[2].errors, ['duplicate_row:2']);
 
- // Row 4 & 5: different side / survey_year not duplicates
+ // Row 4 differs by side; legacy survey year does not make row 5 distinct.
  assert.ok(batch[3].normalized);
- assert.ok(batch[4].normalized);
+ assert.equal(batch[4].normalized,null);
+ assert.deepEqual(batch[4].errors,['duplicate_row:2']);
 
  // Row 6..10: error checks
  assert(batch[5].errors.includes('km_start_blank'));
@@ -283,10 +284,10 @@ test('normalizeImportRow and normalizeImportBatch validate KM edge cases, sectio
 
  const summary = Import.summarizeImportBatch(batch, parsed);
  assert.equal(summary.total, 10);
- assert.equal(summary.valid, 4);
- assert.equal(summary.invalid, 6);
+ assert.equal(summary.valid, 3);
+ assert.equal(summary.invalid, 7);
  assert.equal(summary.withGeometry, 1);
- assert.equal(summary.totalLengthM, 4000);
+ assert.equal(summary.totalLengthM, 3000);
  assert.equal(summary.canStage, true);
  assert.equal(summary.hasValidRows, true);
  assert.equal(summary.canCommit, false);
@@ -520,7 +521,7 @@ test('parseRowCsv and normalizeImportBatch support real DOH pavement & ROW CSV h
  assert.equal(pavNorm[0].normalized.section_id, 'SEC-0042-0201');
  assert.equal(pavNorm[0].normalized.route_code, '0042');
  assert.equal(pavNorm[0].normalized.section_code, '0201');
- assert.equal(pavNorm[0].normalized.survey_year, 2569);
+ assert.equal(Object.hasOwn(pavNorm[0].normalized,'survey_year'),false);
  assert.strictEqual(pavNorm[0].normalized.width_m, null);
  assert.strictEqual(pavNorm[0].normalized.median_width_m, null);
  assert.strictEqual(pavNorm[0].normalized.note, null);

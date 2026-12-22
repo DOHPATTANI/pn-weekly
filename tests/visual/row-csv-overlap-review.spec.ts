@@ -41,7 +41,7 @@ for(const stale of [false,true])test('ROW CSV '+(stale?'rejects a stale review w
  const panel=menu.locator('xpath=following-sibling::div');
  await expect(panel.getByRole('button',{name:'นำเข้า CSV',exact:true})).toBeVisible();
  await expect(panel.getByRole('button',{name:'ส่งออก CSV',exact:true})).toBeVisible();
- await expect(panel.getByRole('button',{name:'ส่งออก GeoJSON',exact:true})).toBeVisible();
+ await expect(panel.getByRole('button',{name:'ส่งออก GeoJSON',exact:true})).toHaveCount(0);
  expect(await relativeAdd()).toEqual(before);
  await add.click({trial:true});
  await expect(panel).toBeVisible();
