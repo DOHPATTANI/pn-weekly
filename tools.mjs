@@ -1,3 +1,4 @@
+import {parseUploadedReferenceAsset,uploadedReferencePaths} from './src/highway-uploaded-reference.js';
 import { createPGliteSupabaseFixture, installPGliteSupabaseFixture } from './tests/pglite-supabase-fixture.mjs';
 // PLANNET DOH v6: หมวดทดสอบ / สร้างเว็บ / เปิดเซิร์ฟเวอร์ ในไฟล์เดียว
 import fs from 'node:fs/promises';import path from 'node:path';import{fileURLToPath}from'node:url';import{execFile}from'node:child_process';import{promisify}from'node:util';
@@ -727,6 +728,12 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  const {createHash}=await import('node:crypto');
  const deployedApp=await fs.readFile(path.join(dist,'app.js'));
  const installedDigests=JSON.parse(deployedApp.toString('utf8').match(/const PN_OFFLINE_DIGESTS=(\{[^\r\n]*\});/)?.[1]||'null');
+ for(const name of uploadedReferencePaths){
+  const dest=path.join(dist,name),data=await fs.readFile(path.join(root,name),'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+  if(data===null){await fs.rm(dest,{force:true});continue;}
+  if(!parseUploadedReferenceAsset(data,name))throw Error('Invalid uploaded highway reference asset: '+name);
+  await fs.mkdir(path.dirname(dest),{recursive:true});await fs.writeFile(dest,JSON.stringify(JSON.parse(data)));
+ }
  await fs.cp(path.join(root,'icons'),path.join(dist,'icons'),{recursive:true});
  const memberNames=(await runtimeJsFiles()).filter(name=>name!=='app.js').concat('styles.css','row-leaflet.css',offlineShellExtras).sort();
  if(!installedDigests||JSON.stringify(Object.keys(installedDigests).sort())!==JSON.stringify(memberNames))throw Error('Offline build dependency manifest differs from published runtime files');
@@ -744,6 +751,7 @@ results.push({width,surfaceChecks,rowDetailsNoWrite:true,officialCatalog:true,cl
  await fs.rm(path.join(dist,'design-preview'),{recursive:true,force:true});console.log('Built dist: app, highway, and report JavaScript modules, PWA manifest/icons, 404 fallback; no real contract data');
 }else if(mode==='serve'){
  const{default:http}=await import('node:http');const port=Number(process.env.PORT||4173);const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf','.webmanifest':'application/manifest+json; charset=utf-8','.png':'image/png'};
- const allowed=new Set(['/index.html','/404.html','/manifest.webmanifest',...(await runtimeJsFiles()).map(f=>'/'+f),'/styles.css','/row-leaflet.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);
+ Object.assign(mime,{'.json':'application/json; charset=utf-8'});
+ const allowed=new Set([...uploadedReferencePaths.map(name=>'/'+name),'/index.html','/404.html','/manifest.webmanifest',...(await runtimeJsFiles()).map(f=>'/'+f),'/styles.css','/row-leaflet.css','/THSarabun.ttf','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png']);
  http.createServer(async(req,res)=>{try{let rel=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(rel==='/pn-weekly')rel='/';else if(rel.startsWith('/pn-weekly/'))rel=rel.slice('/pn-weekly'.length);if(!rel||rel==='/'||!path.extname(rel))rel='/index.html';if(!allowed.has(rel)){res.writeHead(404);return res.end('Not found');}const data=await fs.readFile(path.join(root,rel));res.writeHead(200,{'Content-Type':mime[path.extname(rel)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(data);}catch{res.writeHead(404);res.end('Not found');}}).listen(port,'127.0.0.1',()=>console.log('PLANNET DOH: http://127.0.0.1:'+port));
 }else throw Error('Use: node tools.mjs test | build | serve');

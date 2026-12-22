@@ -1,5 +1,6 @@
 import {smartChoiceField,bindSmartChoice} from './contract-controls-page.js';
 import {openDirectionalLineSession} from './highway-direction-session.js';
+import {readUploadedReference} from './highway-uploaded-reference.js';
 import {mountPnDirectionalLeafletEditor} from './highway-direction-leaflet.js';
 import {makeHighwayStationReference} from './roadnet.js';
 import {mountRowLineToolbar,pinGraphic as pvPositionPin,parseHighwayPastedPoint as pastedPoint} from './row-leaflet.js';
@@ -252,7 +253,8 @@ export function showDirectionalLineDialog({
  gisOpen.onclick=()=>{if(!gisOpen.disabled)gisInput.click();};
  let gisBusy=false,gisReview=false,gisReopen=false,storedGeometry=null,storedBaseline='';
  let newDraft=[],newSide='',newArmed=false,newMode='move',newCut=null,newPin='',peerGeometry=null,uploaded=null;
- let uploadedSource,applyNewDraft=null,originalPavement=null,pavementReference=[];
+ const uploadedSources=new Map();
+ let applyNewDraft=null,originalPavement=null,pavementReference=[];
  const displayLayers={reference:true,stored:true,peer:true,uploaded:false};
  let pavementWholeView=false;
  const pickPv=key=>node.querySelector('[data-pv-'+key+']');
@@ -488,7 +490,8 @@ export function showDirectionalLineDialog({
    const usable=mapReady&&!gisBusy&&!busy&&!osrmBusy&&!pavementWholeView&&(session?editActive:!!newSide);
    const precise=pickPv('precise');precise.hidden=!usable||pathLength<2;
    pickPv('layers').hidden=stage.hidden;
-   node.querySelector('[data-pv-layer=uploaded]').hidden=!uploaded;
+   const uploadedLayer=node.querySelector('[data-pv-layer=uploaded]');
+   uploadedLayer.hidden=!uploaded;uploadedLayer.setAttribute('aria-pressed',String(displayLayers.uploaded));
    for(const btn of node.querySelectorAll('[data-pv-line-action]')){
     const op=btn.dataset.pvLineAction;
     btn.disabled=!usable||(['previous','next'].includes(op)&&!session)||(op==='restore'?!pathLength:pathLength<2);
@@ -804,6 +807,23 @@ export function showDirectionalLineDialog({
  pick('close-top').onclick=dismiss;
 
 
+ const getUploadedPaths=()=>displayLayers.uploaded&&uploaded?[uploaded.outbound,uploaded.inbound]:[];
+ function loadComparison(){
+  if(isPavement&&selectedItem()&&pavementSegment?.roadKind){
+   const version=generation, item=selectedItem(), id=pavementSegment.id;
+   const knownKey=[String(item.routeCode).padStart(4,'0'),String(item.sectionCode).padStart(4,'0'),pavementSegment.roadKind].join('/');
+   if(!uploadedSources.has(knownKey))uploadedSources.set(knownKey,readUploadedReference({
+    routeCode:String(item.routeCode).padStart(4,'0'),sectionCode:String(item.sectionCode).padStart(4,'0'),kind:pavementSegment.roadKind
+   }));
+   void uploadedSources.get(knownKey).then(entry=>{
+    // This affects only display; session and draft coordinates are independent.
+    if(!entry||!node.open||version!==generation||pavementSegment?.id!==id)return;
+    uploaded=entry;
+    refreshControls();map?.sync();
+   });
+  }
+ }
+
  function firstPavementDraft(key=''){
   newSide=key;stage.hidden=false;
   if(isPavement&&key)pavementReference=referenceForPavementRow(key);
@@ -843,7 +863,7 @@ export function showDirectionalLineDialog({
   pick('new-redo').onclick=()=>{if(newFuture.length){newPast.push(newDraft);newDraft=newFuture.pop();newCut=null;update();}};
   map=mountPnDirectionalLeafletEditor(stage,{
    line:pavementReference,getFullPath:()=>wholeSection().flat(),getFullReference:wholeSection,getFocusPath:points,
-   getUploadPaths:()=>displayLayers.uploaded&&uploaded?[uploaded.outbound,uploaded.inbound]:[],getEndpoints:()=>points().length>1?[points()[0],points().at(-1)]:points(),
+   getUploadPaths:getUploadedPaths,getEndpoints:()=>points().length>1?[points()[0],points().at(-1)]:points(),
    getEditPath:()=>key&&!newArmed&&!newPin&&points().length>1&&!gisBusy&&!pavementWholeView?points():null,
    getTool:()=>newMode,getSelectedCutIndex:()=>newCut,getDraftPath:points,tileUrl,
    getLayerVisibility:()=>displayLayers,getDirection:()=>isPavement&&!pavementWholeView?(key==='both'?'both':key==='right'?'backward':key?'forward':''):'',monochromeLines:isPavement,
@@ -879,19 +899,7 @@ export function showDirectionalLineDialog({
    onState(value){stage.dataset.state=value;refreshControls();}
   });
   update();
-  if(isPavement&&selectedItem()&&pavementSegment?.roadKind){
-   const version=generation, item=selectedItem(), id=pavementSegment.id;
-   const knownKey=[String(item.routeCode).padStart(4,'0'),String(item.sectionCode).padStart(4,'0'),pavementSegment.roadKind].join('/');
-   uploadedSource??=fetch('./verified-upload-direction-reference.json',{cache:'no-store'})
-    .then(r=>{if(!r.ok)throw Error('reference missing');return r.json();}).catch(()=>null);
-   void uploadedSource.then(doc=>{
-    if(!node.open||version!==generation||pavementSegment?.id!==id||session)return;
-    const entry=doc?.sections?.[knownKey];
-    if(![entry?.outbound,entry?.inbound].every(points=>Array.isArray(points)&&points.length>=2&&points.length<=10000&&points.every(valid)))return;
-    uploaded=entry;
-    refreshControls();map?.sync();if(!newDraft.length&&!newArmed)map?.focus(false);
-   });
-  }
+  loadComparison();
  }
 
  section.onchange=()=>{side.value='';reset();if(owner.ownerType==='control')firstPavementDraft();};
@@ -938,6 +946,7 @@ export function showDirectionalLineDialog({
    map=mountPnDirectionalLeafletEditor(stage,{
     line:points(),
     getPeerPath:()=>peerGeometry?.coordinates??[],
+    getUploadPaths:getUploadedPaths,
     getFocusPath:points,...(usesRowLayout?{getFullPath:()=>wholeSection().flat(),getFullReference:wholeSection,getLayerVisibility:()=>displayLayers,getDirection:()=>pavementWholeView?'':session?.scope.side==='both'?'both':session?.scope.side==='right'?'backward':'forward',monochromeLines:true}:{}),
     getEndpoints:()=>[points()[0],points().at(-1)].filter(Boolean),
     getEditPath:()=>session?.canEdit&&editing&&!busy&&!osrmBusy&&!pavementWholeView?points():null,
@@ -1011,6 +1020,7 @@ export function showDirectionalLineDialog({
     }
    });
    refreshControls();
+   loadComparison();
    if(isPavement&&side.value!=='both'&&side.value&&pavementSegment?.lanesLeft>=2&&pavementSegment?.lanesRight>=2){
     const peerSide=side.value==='left'?'right':'left', peerId=pavementSegment.id;
     void openDirectionalLineSession({...owner,ownerId:peerId,routeId:selected.routeId,sectionId:selected.sectionId,side:peerSide},

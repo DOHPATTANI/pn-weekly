@@ -1181,3 +1181,9 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 
 - Keep the existing map-local zoom and road/construction manager available on the overview, including the in-memory map preview tools. Do not restore the three removed dashboard toolbar commands. The desktop per-record line editor is separate and still operates on its selected owner.
 - Test overview controls, close/focus at 320/390px, and current ROW centerline and zoom-gated side-width labels using synthetic records. Revert this web-only patch and regenerate bundles to roll back; no RPC, geometry or database changes.
+
+### 2026-12-22 — Optional Noona pavement comparison overlay
+
+- Package ten owner-approved main-road directional pairs as exact, individually scoped versioned display assets; no raw upload or source metadata. Fetch only the selected matching pavement scope.
+- The comparison is off by default. It does not supply or change the editable line, the saved baseline, the authoritative route/control geometry, ROW, or database writes. Ignore unavailable/unrecognised assets and discard late results for replaced dialog scopes.
+- Preserve the private legacy preview fallback only on loopback. If a display issue occurs, roll back this commit or omit the affected display file; the authoritative baseline and editing remain independent.
