@@ -15745,6 +15745,10 @@ html body.highways-shell #app.highways-ui[data-screen="p301"] .p301-row-actions 
  html body.highways-shell #app.highways-ui[data-screen="p301"] .operational-dock.ref-top-action-strip > button.btn > svg {flex:none;margin:0;}
 }
 
+/* Control-section summary: retain semantic amber with readable normal-size labels. */
+html body.highways-shell #app.highways-ui[data-screen="highways"] [data-hw-section-summary] > .pn-metric-card.amber {
+ --pn-tile-a:color-mix(in srgb,var(--pn-tile-gold-a) 80%,var(--pn-tile-gold-b));
+}
 /* Single presentation owner for all operational table rows and shared management/status controls.
    Report/print frames and custom map graphics are intentionally outside this surface. */
 html body.highways-shell :is(#app.highways-ui,#modal) .pill.pn-status-badge {

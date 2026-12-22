@@ -49,9 +49,9 @@ test('section distance cell values',async({page})=>{
  const table=page.locator('[data-table-owner=highways-sections]');
  const row=table.locator('tr').filter({has:page.locator('[data-hw-section-view=qa-section]')});
  const second=table.locator('tr').filter({has:page.locator('[data-hw-section-view=qa-section-missing]')});
- await expect(row.locator('td').nth(4)).toHaveText('20.240');
+ await expect(row.locator('td[data-label="ระยะทางรวม (กม.)"]')).toHaveText('20.240');
  await expect(row.locator('[data-section-two-lane-distance] strong')).toHaveText('40.480');
- await expect(second.locator('td').nth(4)).toHaveText('2.000');
+ await expect(second.locator('td[data-label="ระยะทางรวม (กม.)"]')).toHaveText('2.000');
  await expect(second.locator('[data-section-two-lane-distance]')).toHaveText('ไม่ระบุ');
  expect(unexpected).toEqual([]);
 });
@@ -63,8 +63,9 @@ test('section distance table fits the current pane',async({page},info)=>{
  const unexpected=await openSections(page);
  const table=page.locator('[data-table-owner=highways-sections]');
  const row=table.locator('tr').filter({has:page.locator('[data-hw-section-view=qa-section]')});
- for(const [index,value] of [[4,'20.240'],[5,'40.480']] as const){
-  const distance=row.locator('td').nth(index);
+ await expect(table.locator('thead th:has(input[type="checkbox"])')).toHaveCount(1);
+ for(const [selector,value] of [['td[data-label="ระยะทางรวม (กม.)"]','20.240'],['td:has([data-section-two-lane-distance])','40.480']] as const){
+  const distance=row.locator(selector);
   await expect(distance).toHaveText(value);
   await distance.scrollIntoViewIfNeeded();
   await expectDistanceLayout(distance);
@@ -90,9 +91,10 @@ test('section distance table fits the current pane',async({page},info)=>{
  expect(unexpected).toEqual([]);
 });
 
-for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'dark'}])test('control sections table format and shared actions '+theme+' '+mode,async({page})=>{
+for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'dark'}])test('control sections table format and shared actions '+theme+' '+mode,async({page},info)=>{
+ const desktop=info.project.name==='desktop-reference';
  await page.addInitScript(({theme,mode})=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme,mode})),{theme,mode});
- await page.setViewportSize({width:1440,height:1080});
+ await page.setViewportSize({width:desktop?1440:390,height:1080});
  const unexpected=await openSections(page);
  const kpi=page.locator('.hw-kpi-grid article').filter({has:page.getByText('ระยะทางต่อ 2 ช่องจราจร (กม.)',{exact:true})});
  await expect(page.locator('html')).toHaveAttribute('data-ui-theme',theme);
@@ -102,46 +104,46 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  await expect(summary.locator('article')).toHaveCount(4);
  const readSummary=()=>summary.evaluate(el=>{
   const group=el.getBoundingClientRect(),parent=el.parentElement!.getBoundingClientRect();
-  const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true})!;
-  const rgb=(c:string)=>{
-   ctx.clearRect(0,0,1,1);ctx.fillStyle=c;ctx.fillRect(0,0,1,1);
-   return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3);
-  };
-  const luminance=(colors:number[])=>colors.reduce((sum,color,index)=>{
-   const srgb=color/255;
-   return sum+[.2126,.7152,.0722][index]*(srgb<=.04045?srgb/12.92:((srgb+.055)/1.055)**2.4);
-  },0);
   const cards=Array.from(el.querySelectorAll('article'),card=>{
-   const style=getComputedStyle(card),bg=rgb(style.backgroundColor),l=luminance(bg);
+   const style=getComputedStyle(card);
    const text=Array.from(card.querySelectorAll('.kpi-label,.v,.s'),node=>{
-    const s=getComputedStyle(node),v=luminance(rgb(s.color));
-    return {align:s.textAlign,direction:s.direction,contrast:(Math.max(l,v)+.05)/(Math.min(l,v)+.05)};
+    const s=getComputedStyle(node),ink=getComputedStyle(node.querySelector('b,strong')??node),range=document.createRange();range.selectNodeContents(node);
+    const boxes=[...range.getClientRects()].filter(r=>r.width>2&&r.height>2).map(r=>({x:r.left-group.left,y:r.top-group.top,w:r.width,h:r.height}));
+    return {align:s.textAlign,direction:s.direction,color:ink.color,large:parseFloat(ink.fontSize)>=24||(parseFloat(ink.fontSize)>=18.67&&Number(ink.fontWeight)>=700),boxes};
    });
-   return {width:card.getBoundingClientRect().width,bg,text};
+   return {width:card.getBoundingClientRect().width,gradient:style.backgroundImage,text};
   });
-  return {width:group.width,left:group.left-parent.left,right:parent.right-group.right,columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,cards,
+  return {width:group.width,left:group.left-parent.left,right:parent.right-group.right,columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,gap:parseFloat(getComputedStyle(el).columnGap),cards,
    documentOverflow:document.documentElement.scrollWidth-innerWidth};
  });
  const assertWide=(g:Awaited<ReturnType<typeof readSummary>>)=>{
-  expect(g.columns).toBe(4);expect(g.left).toBeLessThan(30);expect(g.right).toBeLessThan(30);
+  expect(g.columns).toBe(Math.min(4,Math.max(1,Math.floor((g.width+g.gap)/(270+g.gap)))));expect(g.left).toBeLessThan(30);expect(g.right).toBeLessThan(30);
   expect(Math.abs(g.left-g.right)).toBeLessThanOrEqual(2);
   expect(Math.max(...g.cards.map(c=>c.width))-Math.min(...g.cards.map(c=>c.width))).toBeLessThan(1);
   expect(g.documentOverflow).toBeLessThanOrEqual(1);
  };
  const wide=await readSummary();assertWide(wide);
  await expect(summary.locator('.v282-top-accent')).toHaveCount(0);
- expect(new Set(wide.cards.map(c=>c.bg.join(','))).size).toBe(4);
- for(const card of wide.cards)for(const text of card.text){
-  expect(text.align).toBe('right');expect(text.direction).toBe('ltr');expect(text.contrast).toBeGreaterThanOrEqual(4.5);
- }
- console.log('summary fills and contrast:',JSON.stringify(wide));
+ expect(new Set(wide.cards.map(c=>c.gradient)).size).toBe(4);
+ expect(wide.cards.every(c=>c.gradient.includes('linear-gradient'))).toBe(true);
+ // Measure the rendered gradient behind the actual glyph boxes, not the transparent CSS backgroundColor.
+ await summary.scrollIntoViewIfNeeded();const sampled=await readSummary();
+ await summary.evaluate(el=>el.querySelectorAll<HTMLElement>('.kpi-label,.v,.s').forEach(n=>n.style.visibility='hidden'));
+ let shot:Buffer;try{shot=await summary.screenshot();}finally{await summary.evaluate(el=>el.querySelectorAll<HTMLElement>('.kpi-label,.v,.s').forEach(n=>n.style.removeProperty('visibility')));}
+ const contrast=await page.evaluate(async({base,cards})=>{const image=new Image();image.src='data:image/png;base64,'+base;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d')!;ctx.drawImage(image,0,0);
+  const lum=(c:number[])=>c.reduce((a,x,i)=>{const s=x/255;return a+[.2126,.7152,.0722][i]*(s<=.04045?s/12.92:((s+.055)/1.055)**2.4)},0);
+  return cards.flatMap(c=>c.text.map(m=>{const fg=m.color.match(/\d+/g)!.slice(0,3).map(Number),vals=m.boxes.flatMap(b=>[.15,.5,.85].flatMap(x=>[.15,.5,.85].map(y=>{const bg=[...ctx.getImageData(Math.floor(b.x+b.w*x),Math.floor(b.y+b.h*y),1,1).data].slice(0,3);const a=lum(fg),z=lum(bg);return (Math.max(a,z)+.05)/(Math.min(a,z)+.05);})));return {align:m.align,direction:m.direction,color:fg,min:Math.min(...vals),large:m.large,samples:vals.length};}));
+ },{base:shot!.toString('base64'),cards:sampled.cards});
+ for(const text of contrast){expect(text.align).toBe('right');expect(text.direction).toBe('ltr');expect(text.samples).toBeGreaterThan(0);expect(text.color.every(v=>v>=220)).toBe(true);expect(text.min).toBeGreaterThanOrEqual(text.large?3:4.5);}
+ console.log('summary gradients and actual glyph contrast:',JSON.stringify(contrast));
  await expect(kpi.locator('.s')).toHaveText('ข้อมูลไม่ครบ 1 ตอน');
  await expect(page.locator('.hw-kpi-grid').getByText('แนวเส้นแผนที่ (GeoJSON)',{exact:true})).toHaveCount(0);
  const table=page.locator('[data-table-owner=highways-sections]');
  const row=table.locator('tr').filter({has:page.locator('[data-hw-section-view=qa-section]')});
  const second=table.locator('tr').filter({has:page.locator('[data-hw-section-view=qa-section-missing]')});
- await expect(table.locator('thead th')).toHaveText(['ทางหลวงหมายเลข','ตอนควบคุม','ชื่อตอน','ช่วง กม.','ระยะทางรวม (กม.)','ระยะทางต่อ 2 ช่องจราจร (กม.)','หมวดทางหลวงที่รับผิดชอบ','จัดการ']);
- const cells=row.locator(':scope > td');
+ await expect(table.locator('thead th:has(input[type=checkbox])')).toHaveCount(1);
+ await expect(table.locator('thead th:not(:has(input))')).toHaveText(['ทางหลวงหมายเลข','ตอนควบคุม','ชื่อตอน','ช่วง กม.','ระยะทางรวม (กม.)','ระยะทางต่อ 2 ช่องจราจร (กม.)','หมวดทางหลวงที่รับผิดชอบ','จัดการ']);
+ const cells=row.locator(':scope > td:not(:has(input[data-row-selector]))');
  await expect(cells).toHaveCount(8);
  await expect(cells.nth(0)).toHaveText('0042');
  await expect(cells.nth(0).locator('.hw-route-swatch + strong')).toHaveText('0042');
@@ -155,36 +157,41 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  await expectDistanceLayout(cells.nth(4));
  await expectDistanceLayout(cells.nth(5));
  await expect(cells.nth(6)).toHaveText(depot.name);
- await expect(second.locator('td').nth(4)).toHaveText('2.000');
- await expect(second.locator('td').nth(6)).toHaveText('ยังไม่ระบุ');
+ await expect(second.locator('td:not(:has(input[data-row-selector]))').nth(4)).toHaveText('2.000');
+ await expect(second.locator('td:not(:has(input[data-row-selector]))').nth(6)).toHaveText('ยังไม่ระบุ');
  await expect(second.locator('.hw-route-swatch')).toHaveCount(0);
  await expect(second.locator('[data-section-two-lane-distance]')).toHaveText('ไม่ระบุ');
  await expect(table.locator('[data-row-details]')).toHaveCount(0);
  await page.locator('#app [data-highway-table-manage]').filter({visible:true}).first().click();
  const actions=cells.nth(7);
  const buttons=cells.nth(7).locator('button');
- await expect(buttons).toHaveCount(6);
+ await expect(buttons).toHaveCount(desktop?6:5);
  await expect(cells.nth(7).locator('[data-hw-toggle-active]')).toHaveCount(0);
  await expect(cells.nth(7).locator('button[data-pn-icon-action] svg.pn-action-glyph')).toHaveCount(5);
  await expect(cells.nth(7).locator('button[data-pn-icon-action]')).toHaveCount(5);
- expect(await buttons.evaluateAll(els=>els.map(x=>x.getAttribute('aria-label')||x.textContent))).toEqual(['แนวเส้น','ดูแผนที่','ดูประวัติ','ดู','แก้ไข','ลบ']);
+ expect(await buttons.evaluateAll(els=>els.map(x=>x.getAttribute('aria-label')||x.textContent))).toEqual([...(desktop?['แนวเส้น']:[]),'ดูแผนที่','ดูประวัติ','ดู','แก้ไข','ลบ']);
  const geometry=await row.evaluate(tr=>{
-  const cells=[...tr.querySelectorAll(':scope > td')].map(cell=>cell.getBoundingClientRect().width);
+  const cells=[...tr.querySelectorAll(':scope > td:not(:has(input[data-row-selector]))')].map(cell=>cell.getBoundingClientRect().width);
   const buttons=[...tr.querySelectorAll('td:last-child button')].map(button=>button.getBoundingClientRect());
   const scroll=tr.closest('.table-scroll')!;
   return {cells,buttons:buttons.map(rect=>({top:rect.top,left:rect.left,right:rect.right})), overflow:scroll.scrollWidth-scroll.clientWidth};
  });
  console.log('section table desktop layout:',JSON.stringify(geometry));
- expect(geometry.cells[0]).toBeLessThan(120);
- expect(geometry.cells[1]).toBeLessThan(115);
- expect(geometry.cells[4]).toBeLessThan(150);
- expect(geometry.cells[5]).toBeLessThan(170);
- expect(Math.max(...geometry.buttons.map(b=>b.top))-Math.min(...geometry.buttons.map(b=>b.top))).toBeLessThan(8);
- const toggleMap=page.locator('[data-hw-map-collapse]');
- await toggleMap.click();
- await expect(toggleMap).toHaveAttribute('aria-expanded','false');
- await expect(page.locator('#hw-browse-map-pane')).toBeHidden();
- expect(await table.evaluate(el=>{const scroller=el.closest('.table-scroll')!;return scroller.scrollWidth-scroller.clientWidth;})).toBeLessThanOrEqual(2);
+ if(desktop){
+  expect(geometry.cells[0]).toBeLessThan(120);
+  expect(geometry.cells[1]).toBeLessThan(115);
+  expect(geometry.cells[4]).toBeLessThan(150);
+  expect(geometry.cells[5]).toBeLessThan(170);
+  expect(Math.max(...geometry.buttons.map(b=>b.top))-Math.min(...geometry.buttons.map(b=>b.top))).toBeLessThan(8);
+  const toggleMap=page.locator('[data-hw-map-collapse]');
+  await toggleMap.click();
+  await expect(toggleMap).toHaveAttribute('aria-expanded','false');
+  await expect(page.locator('#hw-browse-map-pane')).toBeHidden();
+  expect(await table.evaluate(el=>{const scroller=el.closest('.table-scroll')!;return scroller.scrollWidth-scroller.clientWidth;})).toBeLessThanOrEqual(2);
+ }else{
+  for(const command of await buttons.all()){const hit=await command.boundingBox();expect(hit!.width).toBeGreaterThanOrEqual(44);expect(hit!.height).toBeGreaterThanOrEqual(44);}
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+ }
  if(process.env.PN_SECTION_UI_PROOF)await page.screenshot({path:process.env.PN_SECTION_UI_PROOF+'-'+theme+'-'+mode+'.png',fullPage:true,animations:'disabled'});
  await actions.locator('[data-hw-section-view]').click();
  const modal=page.locator('#modal');
@@ -210,8 +217,7 @@ for(const {theme,mode} of [{theme:'emerald',mode:'light'},{theme:'ocean',mode:'d
  await search.fill('NO-ROW-TEST-89');await search.press('Enter');
  await expect(table.locator('td.empty')).toHaveAttribute('colspan','8');
  await expect(kpi.locator('.v')).toHaveText('ไม่ระบุ');
- await page.setViewportSize({width:1280,height:1080});assertWide(await readSummary());
- await page.setViewportSize({width:1040,height:1080});
- const narrow=await readSummary();expect(narrow.columns).toBe(2);expect(narrow.documentOverflow).toBeLessThanOrEqual(1);
+ if(desktop){await page.setViewportSize({width:1280,height:1080});assertWide(await readSummary());await page.setViewportSize({width:1040,height:1080});assertWide(await readSummary());}
+ else{const narrow=await readSummary();expect(narrow.columns).toBe(1);expect(narrow.documentOverflow).toBeLessThanOrEqual(1);}
  expect(unexpected).toEqual([]);
 });
