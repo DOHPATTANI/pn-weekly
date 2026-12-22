@@ -185,3 +185,56 @@ test('P.3-01 filtered preview and export select the same registry or manual code
  await expect(modal.locator('iframe')).toHaveAttribute('srcdoc',/qa-unrelated/);
  expect(writes).toEqual([]);expect(unexpected).toEqual([]);
 });
+
+test('P.3-01 fund and procurement overrides use searchable controls without writing before save',async({page,hasTouch})=>{
+ const {writes,unexpected}=await mockApp(page,'PROVINCE','31510');
+ await page.goto('/p301');
+ const form=page.locator('#p301-form');
+ const click=async(target:ReturnType<Page['locator']>)=>hasTouch?target.tap():target.click();
+ const fields=[['fundType','p301-edit-fund','เงินบริจาค','เงินบริจาค/เงินช่วยเหลือ'],['procurementMethod','p301-edit-method','สอบราคา','สอบราคา']];
+ const choose=async()=>{
+  for(const [name,id,search,label] of fields){
+   const backing=form.locator('select[name="'+name+'"]'),original=await backing.inputValue();
+   await expect(backing).toBeHidden();
+   await backing.evaluate(select=>select.addEventListener('change',()=>{
+    select.setAttribute('data-choice-change-count',String(Number(select.getAttribute('data-choice-change-count')||0)+1));
+   }));
+   const trigger=form.locator('#'+id+'-trigger'),input=form.locator('#'+id+'-search');
+   const list=form.locator('#'+id+'-list'),options=list.getByRole('option');
+   await click(trigger);
+   const initialCount=await options.count();
+   expect(initialCount).toBeGreaterThan(1);
+   await input.fill('qa-no-match');
+   await expect(options).toHaveCount(0);
+   await click(form.locator('#'+id+'-popup').getByRole('button',{name:'ล้างคำค้น'}));
+   await expect(input).toHaveValue('');
+   await expect(options).toHaveCount(initialCount);
+   await input.press('Escape');
+   await expect(trigger).toBeFocused();
+   await expect(backing).toHaveValue(original);
+   await expect(backing).not.toHaveAttribute('data-choice-change-count');
+   await click(trigger);
+   await input.fill(search);
+   await expect(backing).toHaveValue(original);
+   await click(list.getByRole('option',{name:label,exact:true}));
+   await expect(backing).toHaveValue(label);
+   await expect(backing).toHaveAttribute('data-choice-change-count','1');
+  }
+ };
+ await edit(page,'qa-province');
+ const starting=await Promise.all(fields.map(([name])=>form.locator('select[name="'+name+'"]').inputValue()));
+ await choose();
+ expect(writes).toEqual([]);
+ await page.locator('#modal [data-close]').click();
+ await expect(form).toBeHidden();
+ await edit(page,'qa-province');
+ for(const [i,[name]] of fields.entries())await expect(form.locator('select[name="'+name+'"]')).toHaveValue(starting[i]);
+ await choose();
+ await form.getByRole('button',{name:'บันทึก พ.3-01',exact:true}).click();
+ await expect(form).toBeHidden();
+ expect(writes).toHaveLength(1);
+ const saved=writes[0].changes.collections.contractRegistry.upsert[0];
+ expect([saved.funding,saved.workCode,saved.p301.workCodeOverride]).toEqual(['PROVINCE','31510','31510']);
+ expect(saved.p301).toMatchObject({fundType:fields[0][3],procurementMethod:fields[1][3]});
+ expect(unexpected).toEqual([]);
+});

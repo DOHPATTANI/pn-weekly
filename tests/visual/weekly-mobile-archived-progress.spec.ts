@@ -1,7 +1,7 @@
 import {expect,test} from '@playwright/test';
 import {amendReport,applyWorkCodeCatalog,normalizeState} from '../../app.js';
 const pid='QA-WEEKLY-PROGRESS',expired='QA-EXPIRED',deliver='QA-DELIVER',payment='QA-PAYMENT',paid='QA-PAID';
-const p={id:pid,year:2569,funding:'DOH',contract:'QA-PROGRESS/2569',title:'งานจำลอง',start:'2026-01-01',end:'2026-12-31',amount:100,duration:365,category:'UNCATEGORIZED'};
+const p={id:pid,year:2569,funding:'DOH',contract:'QA-PROGRESS/2569',title:'งานจำลอง',start:'2026-01-01',end:'2026-12-31',amount:100,duration:365,contractor:'QA Company',supervisor:'QA Supervisor',category:'UNCATEGORIZED'};
 const projects=[p,{...p,id:expired,contract:'QA-EXPIRED/2569',end:'2026-10-01'},{...p,id:deliver,contract:'QA-DELIVER/2569'},{...p,id:payment,contract:'QA-PAYMENT/2569'},{...p,id:paid,contract:'QA-PAID/2569'}];
 const e={plan:100,weekly:0,actual:40,confirmed:false,payment:'รอส่งมอบงาน',note:''};
 const entries={[pid]:e,[expired]:e,[deliver]:{...e,actual:100},[payment]:{...e,actual:100,payment:'รอเบิกจ่าย',deliveryDate:'2026-11-27',acceptanceDate:'2026-11-29'},[paid]:{...e,actual:100,payment:'เบิกจ่ายแล้ว',paymentDate:'2026-11-30',deliveryDate:'2026-11-27',acceptanceDate:'2026-11-29'}};
@@ -190,4 +190,53 @@ for(const target of [old,current])test('paid inline stops without dates: '+(targ
  }
  expect(writes).toEqual([]);
  expect(unexpected).toEqual([]);
+});
+
+test('QuickEdit metrics share one compact numeric row without painting the outer wrapper',async({page},info)=>{
+ const {writes,unexpected}=await mock(page,old),plan=field(page,info,old,pid,'plan'),weekly=field(page,info,old,pid,'weekly');
+ await expect(plan).toBeVisible();await expect(weekly).toBeVisible();
+ if(info.project.name==='mobile-390'){
+  const geometry=await plan.evaluate(el=>{
+   const row=el.closest('.pn-archived-metrics')!,cells=[...row.querySelectorAll('dd')];
+   return cells.map(cell=>{
+    const outline=getComputedStyle(cell,'::before');
+    const input=cell.querySelector('input'),node=input||cell,rect=node.getBoundingClientRect(),box=getComputedStyle(cell),style=getComputedStyle(node);
+    return {heading:cell.previousElementSibling!.getBoundingClientRect().bottom,value:input?.value??cell.textContent,center:rect.y+rect.height/2,height:rect.height,width:rect.width,cell:cell.getBoundingClientRect().width,
+      wrapperBorder:box.borderTopWidth,wrapperFill:box.backgroundColor,outline:parseFloat(outline.height),outlineBorder:outline.borderTopWidth,outlineColor:outline.borderTopColor,borderColor:style.borderTopColor,
+      fill:style.backgroundColor,align:style.textAlign,inset:parseFloat(style.paddingInlineStart),mode:input?.inputMode};
+   });
+  });
+  expect(geometry.map(({value})=>value)).toEqual(['100','0','40%']);
+  expect(Math.max(...geometry.map(v=>v.heading))-Math.min(...geometry.map(v=>v.heading))).toBeLessThanOrEqual(1);
+  expect(Math.max(...geometry.map(v=>v.center))-Math.min(...geometry.map(v=>v.center))).toBeLessThanOrEqual(1);
+  for(const g of geometry.slice(0,2)){
+   expect(g.height).toBeGreaterThanOrEqual(44);expect(g.width).toBeGreaterThanOrEqual(44);expect(g.width).toBeLessThan(g.cell);
+   expect(g.mode).toBe('decimal');expect(g.align).toBe('center');expect(g.inset).toBeGreaterThanOrEqual(4);
+   expect(g.wrapperBorder).toBe('0px');expect(g.wrapperFill).toBe('rgba(0, 0, 0, 0)');expect(g.outline).toBe(32);expect(g.outlineBorder).toBe('1px');
+   expect(g.outlineColor).not.toBe('rgba(0, 0, 0, 0)');expect(g.borderColor).toBe('rgba(0, 0, 0, 0)');expect(g.fill).toBe('rgba(0, 0, 0, 0)');
+  }
+ }else await expect(field(page,info,old,pid,'actual')).not.toBeEditable();
+ await start(plan,info);await plan.fill('95.5');await plan.press('Escape');await expect(plan).toHaveValue('100');
+ expect(writes).toEqual([]);expect(unexpected).toEqual([]);
+});
+
+for(const target of [old,current])test('Weekly phone person labels and contract emphasis: '+(target.locked?'archived':'current'),async({page},info)=>{
+ test.skip(info.project.name!=='mobile-390','Mobile card layout only');
+ const {writes}=await mock(page,target);
+ const row=target.locked?page.locator('.pn-archived-card').filter({hasText:p.contract}).first():page.locator('tr[data-id="'+pid+'"]');
+ const identity=row.locator(target.locked?'.pn-archived-contract':'.record-card-identity .contract-link');
+ const title=row.locator(target.locked?'.pn-archived-title':'.weekly-name-line .name');
+ await expect(identity).toBeVisible();await expect(title).toBeVisible();
+ const [idWeight,titleWeight]=await Promise.all([identity,title].map(el=>el.evaluate(node=>Number(getComputedStyle(node).fontWeight))));
+ expect(idWeight).toBeGreaterThan(titleWeight);
+ const people=target.locked?row.locator('.pn-archived-person'):row.locator('.sub:has(> [data-name-kind="contractor"]), .mobile-cell-value:has(> [data-name-kind="supervisor"])');
+ await expect(people).toHaveCount(2);
+ for(const line of await people.all()){
+  const positions=await line.evaluate(el=>{
+   const [label,name]=el.children;
+   return {label:label.getBoundingClientRect().y,name:name.getBoundingClientRect().y,overflow:el.scrollWidth-el.clientWidth};
+  });
+  expect(Math.abs(positions.label-positions.name)).toBeLessThanOrEqual(4);expect(positions.overflow).toBeLessThanOrEqual(1);
+ }
+ expect(writes).toEqual([]);
 });

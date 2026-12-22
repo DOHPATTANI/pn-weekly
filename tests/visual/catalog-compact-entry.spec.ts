@@ -18,6 +18,12 @@ for(const mode of ['light','dark'])test('Catalog compacts only single-field Add/
  });
  await page.goto('/catalog');
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
+ const transfer=page.locator('#app :is(.operational-dock,.ref-top-action-strip) .file-menu > summary.btn:visible').first();
+ await expect(transfer).toHaveCSS('text-align','center');
+ await transfer.click();
+ await expect(transfer.locator('..')).toHaveAttribute('open','');
+ await transfer.click();
+ await expect(transfer.locator('..')).not.toHaveAttribute('open','');
  const dialog=page.locator('#modal[open]'),form=dialog.locator('#catalog-form'),name=form.locator('[name=name]');
  const proveCompact=async(initial:string)=>{
   await expect(form).toHaveAttribute('data-compact-entry-form','');

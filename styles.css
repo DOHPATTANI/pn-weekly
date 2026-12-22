@@ -9282,7 +9282,7 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
   min-inline-size: 0 !important;
   padding: var(--space-3) var(--space-4) !important;
   cursor: pointer;
-  background: var(--bg-surface) !important;
+  background: color-mix(in srgb, var(--budget-tone) 12%, var(--bg-surface)) !important;
   border: 1px solid color-mix(in srgb, var(--budget-tone) 32%, var(--border)) !important;
  }
  #app.highways-ui .budget-summary-card strong { font-size: var(--text-xl); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--budget-tone); }
@@ -10896,7 +10896,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executi
  align-items: stretch !important;
  min-height: 144px !important;
  border: 1px solid color-mix(in srgb, var(--card-accent) 28%, var(--border)) !important;
- background: var(--bg-surface) !important;
+ background: color-mix(in srgb, var(--card-accent) 12%, var(--bg-surface)) !important;
  box-shadow: none !important;
 }
 html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-executive-metrics > .dash-exec-kpi.k1 { --card-accent: var(--status-info-fg); }
@@ -11944,6 +11944,44 @@ html body.highways-shell #mobile-dock-more:focus-visible {
 #weekly-draft-risk[hidden]{display:none;}
 #weekly-draft-risk p{margin:0 0 var(--space-3);}
 @media print{#weekly-draft-risk{display:none!important;}}
+
+
+/* Metric values align independently of labels, navigation, and card drilldowns. */
+#app.highways-ui[data-screen="dashboard"] .dash-exec-kpi .v,
+#app.highways-ui[data-screen="assetHistory"] .ah-kpi-grid .ah-kpi-val,
+#app.highways-ui [data-reference-metrics="p301"] .reference-metric-copy .v {
+ text-align: end;
+}
+#app.highways-ui[data-screen="assetHistory"] .ah-filter-search { margin-block-start: var(--space-3); }
+#app.highways-ui[data-screen="assetHistory"] .ah-filter-search > .search { width: 100%; }
+#app.highways-ui[data-screen="assetHistory"] .ah-ledger-card .p301-table-tools:empty { display: none; }
+#app.highways-ui[data-screen="assetHistory"] .ah-kpi-heading {
+ display: grid;
+ grid-template-columns: auto minmax(0, 1fr);
+ align-items: start;
+ gap: var(--space-2);
+ text-align: end;
+}
+#app.highways-ui[data-screen="assetHistory"] .ah-kpi-heading > svg { color: var(--text-secondary); }
+#app.highways-ui[data-screen="assetHistory"] .ah-kpi-grid > .ah-kpi {
+ background: color-mix(in srgb, var(--asset-summary-fill) 88%, var(--bg-surface)) !important;
+}
+#app.highways-ui .ah-kpi.ah-kpi-stations { --asset-summary-fill: var(--status-info-bg); }
+#app.highways-ui .ah-kpi.ah-kpi-length { --asset-summary-fill: var(--status-success-bg); }
+#app.highways-ui .ah-kpi.ah-kpi-equivalent { --asset-summary-fill: var(--status-warning-bg); }
+#app.highways-ui .ah-kpi.ah-kpi-contracts { --asset-summary-fill: var(--status-delivery-bg); }
+#app.highways-ui [data-reference-metrics="p301"] .reference-metric {
+ background: color-mix(in srgb, var(--p301-summary-fill) 88%, var(--bg-surface)) !important;
+}
+#app.highways-ui [data-reference-metrics="p301"] .blue { --p301-summary-fill: var(--status-info-bg); }
+#app.highways-ui [data-reference-metrics="p301"] .green { --p301-summary-fill: var(--status-success-bg); }
+#app.highways-ui [data-reference-metrics="p301"] .amber { --p301-summary-fill: var(--status-warning-bg); }
+#app.highways-ui [data-reference-metrics="p301"] .slate { --p301-summary-fill: var(--bg-elevated); }
+
+#app.highways-ui[data-screen="catalog"] :is(.operational-dock, .ref-top-action-strip) .file-menu > summary.btn {
+ justify-content: center;
+ text-align: center;
+}
 /* Filter pattern confirmed in PN Weekly preview. Scope: dashboard, weekly and contract register. */
 @media screen {
  #app.highways-ui[data-screen="dashboard"] .pn-contract-controls > #category-filter { display: none !important; }
@@ -12984,7 +13022,6 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] #weekly-table-sc
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records :is(.sub:has(> .pn-weekly-person-prefix), .mobile-cell-value:has(> [data-name-kind="supervisor"])) {
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
   gap: 0 var(--space-1);
   min-inline-size: 0;
   color: var(--text-secondary);
@@ -13001,7 +13038,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] #weekly-table-sc
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .weekly-name-line .name {
   color: var(--text-primary);
-  font-weight: 700;
+  font-weight: 500;
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .record-card-identity .contract-link {
   color: var(--text-primary) !important;
@@ -13169,6 +13206,11 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   color: var(--text-primary);
   overflow-wrap: anywhere;
  }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-title {
+  font-size: 1rem !important;
+  font-weight: 500;
+ }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-person { flex-basis: 100%; }
  #app.highways-ui .pn-archived-people {
   display: flex;
   flex-wrap: wrap;
@@ -13231,20 +13273,38 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
  }
- #app.highways-ui[data-screen="weekly"] .pn-archived-metric:not(:last-child) dd {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-input, var(--bg-surface));
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
  }
- #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card] {
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dt { align-self: end; }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd { padding: 0; }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd:has(> [data-quick-card]) { position: relative; }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd:has(> [data-quick-card])::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: 0;
   box-sizing: border-box;
-  inline-size: 100%;
-  min-inline-size: 0;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
+  inline-size: min(5rem, 100%);
+  block-size: 32px;
+  border: 1px solid var(--border-control, var(--border));
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card] {
+  box-sizing: border-box;
+  inline-size: min(5rem, 100%);
+  min-inline-size: min(44px, 100%);
+  min-block-size: 44px;
+  padding: 0 var(--space-2);
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
   color: var(--text-primary);
   font: inherit;
+  text-align: center !important;
  }
  #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card]:focus-visible { outline: 2px solid var(--primary); }
  #app.highways-ui .pn-asset-preview-cards .pn-archived-status {
@@ -13368,11 +13428,11 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   grid-column: 1 / -1;
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .sub:has(> [data-name-kind="contractor"]) {
-  grid-column: 1;
+  grid-column: 1 / -1;
   margin-block-start: 0;
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records td:has([data-name-kind="supervisor"]) {
-  grid-column: 2;
+  grid-column: 1 / -1;
   padding-block: 0 !important;
  }
  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records [data-name-kind="contractor"],
@@ -13424,6 +13484,19 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
 :is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle-paid {
  --pn-lifecycle-ink: var(--status-success-fg);
  --pn-lifecycle-bg: var(--status-success-bg);
+}
+/* Apply each visible lifecycle status to its mobile record surface too. */
+@media (max-width: 640px) {
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(
+  :is(.pn-weekly-contract-expired, .pn-weekly-lifecycle)
+ ):not(.selected, :has([data-row-selector]:checked)) {
+  background: color-mix(in srgb, var(--weekly-record-fill) 88%, var(--bg-surface)) !important;
+ }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-ongoing) { --weekly-record-fill: var(--status-warning-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-deliver) { --weekly-record-fill: var(--status-delivery-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-pay) { --weekly-record-fill: var(--status-info-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-paid) { --weekly-record-fill: var(--status-success-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-contract-expired) { --weekly-record-fill: var(--status-danger-bg); }
 }
 /* Paid-carry verification is separate from manual confirmation and the lifecycle badge. */
 [data-paid-carry-row][hidden],
@@ -14984,6 +15057,8 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
 
 @media (min-width: 901px) and (hover: hover) and (pointer: fine) {
  #app [data-pn-column-menu] { display: block; flex: none; position: relative; }
+ #app [data-pn-column-menu] > summary { list-style: none; }
+ #app [data-pn-column-menu] > summary::-webkit-details-marker { display: none; }
  #app [data-pn-column-menu] > [data-pn-column-reset] {
   position: absolute;
   z-index: var(--z-dropdown);
@@ -15010,18 +15085,26 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
   width: calc(var(--pn-table-column-width) + var(--pn-action-column-width, 0px)) !important;
   min-width: 0 !important;
  }
- #app table.operational-table[data-pn-width-locked].is-highway-managing { --pn-action-column-width: 126px; }
+ /* Icon rails need room for the actions, independent of data-column presets. */
+ #app table.operational-table[data-pn-width-locked].is-highway-managing { --pn-action-column-width: 256px; }
  #app table.operational-table[data-pn-width-locked] th[data-pn-sort-column] {
   box-sizing: border-box;
   width: var(--pn-column-width) !important;
   min-width: var(--pn-column-width) !important;
  }
- #app table.operational-table[data-pn-width-locked].is-highway-managing:is([data-table-owner="highways-sections"],[data-table-owner="highways-pavement"],[data-table-owner="highways-row"]) { --pn-action-column-width: 220px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing[data-table-owner="highways-sections"] { --pn-action-column-width: 304px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing[data-table-owner="highways-pavement"] { --pn-action-column-width: 288px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing[data-table-owner="highways-row"] { --pn-action-column-width: 336px; }
  #app table.operational-table[data-pn-width-locked].is-highway-managing :is(th,td).management-column {
   box-sizing: border-box;
   width: var(--pn-action-column-width) !important;
   min-width: var(--pn-action-column-width) !important;
   max-width: var(--pn-action-column-width) !important;
+ }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing td.management-column :is(.row-actions,.actions) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  flex-wrap: wrap !important;
  }
  #app table.operational-table[data-pn-width-locked] td { overflow-wrap: anywhere; }
 }

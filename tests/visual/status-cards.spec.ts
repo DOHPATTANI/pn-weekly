@@ -26,7 +26,7 @@ for (const mode of ['dark', 'light']) {
    const rpc = url.pathname.split('/').at(-1);
    if (rpc === 'pn2_load_screen') return intercepted.fulfill({ json: workspace });
    if (rpc === 'pn2_load_asset_history') return intercepted.fulfill({ json: {
-    assets: [{...asset,contractCount:1}], asset, years: [2569], fundingSources: [{id:'DOH',name:'กรมทางหลวง'}], contractRegistry: [], unlinkedContracts: 0
+    assets: [{...asset,contractCount:1}], asset, years: [2569], fundingSources: [{id:'DOH',name:'กรมทางหลวง'}], contractRegistry: [], unlinkedContracts: 5
    } });
    if (rpc === 'pn2_highway_list_registry') return intercepted.fulfill({ json: { routes: [route], sections: [section], audit: [] } });
    if (rpc === 'pn2_highway_list_segments') return intercepted.fulfill({ json: { segments: [] } });
@@ -58,6 +58,22 @@ for (const mode of ['dark', 'light']) {
    await info.attach(`${path.slice(1)}-${mode}-${width}`, {
     body: await cards.screenshot({ animations: 'disabled' }), contentType: 'image/png'
    });
+   if(path==='/asset-history'){
+    await expect(cards.locator('.ah-kpi-sub')).toHaveCount(0);
+    await expect(cards.locator('.ah-kpi-label').first()).toHaveCSS('text-align','end');
+    await expect(page.locator('.ah-filter-hint')).toContainText('5');
+    const filterCard=page.locator('.ah-filter-card'),search=filterCard.locator('#history-search');
+    await expect(page.locator('#history-search')).toHaveCount(1);
+    await expect(search).toBeVisible();
+    for(const field of ['historyFunding','historyYear','historyAsset','historySide'])await expect(filterCard.locator('#history-choice-'+field+'-trigger')).toBeVisible();
+    await expect(cards.locator('.ah-kpi-heading > svg[aria-hidden=true]')).toHaveCount(4);
+    await search.fill('QA-only');await expect(search).toBeFocused();await expect(search).toHaveValue('QA-only');await search.fill('');
+   }
+   if(path!=='/highways'){
+    const fills=await cards.evaluate(el=>[...el.children].map(card=>getComputedStyle(card).backgroundColor));
+    expect(new Set(fills).size).toBe(fills.length);
+    await expect(cards.locator('.v, .ah-kpi-val').first()).toHaveCSS('text-align','end');
+   }
    const layout = await cards.evaluate(gridNode => Array.from(gridNode.children).map(card => {
     const label = card.querySelector('h3, .kpi-label, .ah-kpi-label')!;
     const value = card.querySelector('.v, .ah-kpi-val')!;
@@ -74,7 +90,7 @@ for (const mode of ['dark', 'light']) {
    }));
    expect(new Set(layout.map(card => Math.round(card.x))).size).toBe(width === 1440 ? 4 : 2);
    for (const card of layout) {
-    expect(card).toMatchObject({ ordered: true, align: path === '/highways' ? 'right' : 'start', clipping: false, ringTrailing: true });
+    expect(card).toMatchObject({ ordered: true, align: path === '/highways' ? 'right' : path === '/asset-history' ? 'end' : 'start', clipping: false, ringTrailing: true });
     expect(card.x).toBeGreaterThanOrEqual(0);
     expect(card.right).toBeLessThanOrEqual(width + 1);
    }

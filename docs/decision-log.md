@@ -1264,3 +1264,19 @@ Start with Route Registry only. Sort the complete filtered routes before paginat
 - Report: show the existing Excel/PDF/image controls in three equal touch columns; Roadnet keeps only Excel, and pending report templates keep outputs disabled. Change only the displayed General name to มาตรฐาน. Preserve report preview, file generation, data selection and formats.
 - ROW cards: keep the highway/control numbers together and use an inline Thai title on mobile without changing the registry name or desktop layout. Omit decorative map coverage captions while preserving numerators, denominators and actual load errors.
 - Rollback: revert only this mobile layout patch and regenerate bundled files; no database or configuration changes.
+
+### 2026-12-22 · Keep Highway row actions inside resized tables
+
+- The desktop width lock keeps the existing per-table data widths and reserves enough management-column width for the usual actions on one row. If controls grow past that reserve, wrap inside the cell instead of spilling outside the table. Reuse the single accessible Column Width icon directly before Manage.
+- Check all four Highway owners with narrow local widths, drag, reload, and keyboard reset; touch layout has no desktop resize controls. UI-only rollback: revert this patch and regenerate runtime. No database or export changes.
+
+## 2026-12-22 - Show Asset History search and filters together
+
+- Local Asset History review: place the existing list search in the visible filter panel and stop collapsing those four existing choices into a drawer. Right-align each summary title and figure, add shared decorative glyphs and remove duplicate secondary descriptions. Preserve the missing registry-link warning, genuine counts, filtering, theme and database connection.
+- Rollback: revert this change and regenerate bundles. No data changes.
+
+## 2026-12-22 — P.3-01 asset form DD-F01/F02 use the shared searchable choice
+
+- Decision: use the existing native-select bridge only for fund type and procurement method. Keep both native controls as the source of truth; the global year/funding selectors, advanced filters, depreciation, contract code and P.3-01 code remain unchanged.
+- Verification: Chromium desktop and 390 fixtures cover search, clear, Escape/focus, one native change, cancel/reopen, and scope/DTO preservation on a simulated save. No production data or privileges change.
+- Rollback: revert the two mount calls and regenerate the app.

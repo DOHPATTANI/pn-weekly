@@ -160,7 +160,7 @@ test('Route Registry saves the dragged width, leaves sort alone, resets locally,
  const menu=page.locator('[data-pn-column-menu]');
  const manage=page.getByRole('button',{name:'จัดการ',exact:true}).filter({visible:true}).first();
  expect(await menu.evaluate((node,button)=>Boolean(node.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING),await manage.elementHandle())).toBe(true);
- await menu.getByText('คอลัมน์',{exact:true}).click();
+ await menu.getByLabel('ตั้งค่าความกว้างคอลัมน์',{exact:true}).click();
  await menu.locator('[data-pn-column-reset]').click();
  await expect.poll(()=>width(column)).toBeCloseTo(initial,0);
  await expect(menu.locator('[data-pn-column-reset]')).toBeDisabled();
@@ -269,7 +269,7 @@ test('Control Sections persists and resets desktop widths independently from Rou
  const menu=page.locator('[data-pn-column-menu]');
  const manage=page.getByRole('button',{name:'จัดการ',exact:true}).filter({visible:true}).first();
  expect(await menu.evaluate((node,button)=>Boolean(node.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING),await manage.elementHandle())).toBe(true);
- await menu.getByText('คอลัมน์',{exact:true}).click();
+ await menu.getByLabel('ตั้งค่าความกว้างคอลัมน์',{exact:true}).click();
  await menu.locator('[data-pn-column-reset]').click();
  await expect.poll(()=>width(column)).toBeCloseTo(initial,0);
  await openRoutes(page);
@@ -363,7 +363,11 @@ test('All four Highway table widths stay independent and keep Manage usable',asy
   await expect.poll(()=>width(column)).toBeGreaterThan(before+18);
   saved.set(owner.name,await width(column));
   const menu=page.locator('[data-pn-column-menu]'),manage=page.getByRole('button',{name:'จัดการ',exact:true}).filter({visible:true}).first();
-  expect(await menu.evaluate((node,button)=>Boolean(node.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING),await manage.elementHandle())).toBe(true);
+  expect(await menu.evaluate((node,button)=>node.nextElementSibling===button,await manage.elementHandle())).toBe(true);
+  const columns=menu.getByLabel('ตั้งค่าความกว้างคอลัมน์',{exact:true});
+  await expect(columns).toBeVisible();await expect(columns).toHaveText('');
+  await expect(columns).toHaveAttribute('title','ตั้งค่าความกว้างคอลัมน์');
+  await expect(columns.locator('svg[aria-hidden=true]')).toHaveCount(1);
   await manage.click();
   await expect(table.locator('tbody .row-actions').first()).toBeVisible();
   await expect.poll(()=>width(column)).toBeCloseTo(saved.get(owner.name)!,0);
@@ -379,11 +383,69 @@ test('All four Highway table widths stay independent and keep Manage usable',asy
    await page.setViewportSize({width:390,height:844});await expect(handle).toBeHidden();await expect(menu).toBeHidden();
    await page.setViewportSize({width:2048,height:1143});await expect(handle).toBeVisible();
   }
-  await menu.getByText('คอลัมน์',{exact:true}).click();
+  await menu.getByLabel('ตั้งค่าความกว้างคอลัมน์',{exact:true}).click();
   await menu.locator('[data-pn-column-reset]').click();
   await expect.poll(()=>width(header(table,owner.key))).toBeCloseTo(initial.get(owner.name)!,0);
  }
  const preferences=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('pn-weekly-column-widths-v1:highways-')));
  expect(preferences).toEqual([]);
+ expect(unexpected).toEqual([]);
+});
+
+test('Highway saved narrow widths keep every action within its matching header and cell',async({page},info)=>{
+ test.skip(!['desktop-reference','mobile-390'].includes(info.project.name));
+ const unexpected=await fixture(page,true);
+ await page.goto('/highways');
+ const owners=[
+  {name:'routes',open:openRoutes,table:routeTable,key:'routeCode'},
+  {name:'sections',open:openSections,table:sectionTable,key:'routeCode'},
+  {name:'pavement',open:(p:Page)=>openLedger(p,'pavement'),table:(p:Page)=>ledgerTable(p,'pavement'),key:'routeSection'},
+  {name:'row',open:(p:Page)=>openLedger(p,'row'),table:(p:Page)=>ledgerTable(p,'row'),key:'routeSection'}
+ ];
+ for(const owner of owners){
+  await owner.open(page);
+  const t=owner.table(page);
+  await expect(t.locator('tbody tr').first()).toBeVisible();
+  const handle=resize(t,owner.key);
+  if(info.project.name==='mobile-390'){await expect(handle).toBeHidden();continue;}
+  await t.evaluate(t=>{
+   const widths=Object.fromEntries([...t.querySelectorAll<HTMLElement>('thead th[data-pn-sort-column]')].map(h=>[h.dataset.pnSortColumn,h.classList.contains('num')?132:h.dataset.pnSortColumn==='status'?124:96]));
+   localStorage.setItem('pn-weekly-column-widths-v1:'+(t as HTMLTableElement).dataset.tableOwner,JSON.stringify(widths));
+  });
+ }
+ if(info.project.name==='mobile-390'){expect(unexpected).toEqual([]);return;}
+ await page.reload();
+ const evidence=[];
+ const check=async (owner:typeof owners[number],phase:string)=>{
+  await owner.open(page);const t=owner.table(page);
+  await expect(t).toHaveAttribute('data-pn-width-locked','');
+  const manage=page.getByRole('button',{name:'จัดการ',exact:true}).filter({visible:true}).first();
+  await manage.click();
+  const th=t.locator('thead th.management-column'),td=t.locator('tbody td.management-column').first();
+  await expect(th).toBeVisible();await expect(td.locator('.row-actions > button').first()).toBeVisible();await page.evaluate(()=>document.fonts.ready);
+  const dims=await t.evaluate(t=>{
+   const head=t.querySelector('thead th.management-column')!.getBoundingClientRect(),cell=t.querySelector('tbody td.management-column')!,body=cell.getBoundingClientRect();
+   const children=[...cell.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());
+   return {headLeft:head.left,headRight:head.right,cellLeft:body.left,cellRight:body.right,buttonsRight:Math.max(...children.map(b=>b.right)),buttonsLeft:Math.min(...children.map(b=>b.left)),spreadY:Math.max(...children.map(b=>b.top+b.height/2))-Math.min(...children.map(b=>b.top+b.height/2)),buttonsTop:Math.min(...children.map(b=>b.top)),buttonsBottom:Math.max(...children.map(b=>b.bottom)),cellTop:body.top,cellBottom:body.bottom,count:children.length};
+  });
+  evidence.push({name:owner.name,phase,...dims});
+  if(phase==='saved')await dragColumn(page,resize(t,owner.key),54);
+  else await manage.click();
+ };
+ for(const owner of owners)await check(owner,'saved');
+ await page.reload();
+ for(const owner of owners)await check(owner,'reopened');
+ console.log('WIDTH-EVIDENCE '+JSON.stringify(evidence));
+ for(const g of evidence){
+  const message=g.name+' '+g.phase;
+  expect(Math.abs(g.headLeft-g.cellLeft),message).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.headRight-g.cellRight),message).toBeLessThanOrEqual(1);
+  expect(g.buttonsRight,message).toBeLessThanOrEqual(g.cellRight+1);
+  expect(g.buttonsLeft,message).toBeGreaterThanOrEqual(g.cellLeft-1);
+  expect(g.buttonsTop,message).toBeGreaterThanOrEqual(g.cellTop-1);
+  expect(g.buttonsBottom,message).toBeLessThanOrEqual(g.cellBottom+1);
+  expect(g.spreadY,message).toBeLessThanOrEqual(1);
+  expect(g.count,message).toBe(({routes:4,sections:6,pavement:5,row:6})[g.name]);
+ }
  expect(unexpected).toEqual([]);
 });

@@ -30,14 +30,16 @@ for(const mode of ['light','dark'])test('budget filters are one row, distinct, a
  await expect(all).toContainText('5 สัญญา');
  await expect(one).toContainText('วงเงิน');
  await expect(one).toContainText('เบิกจ่ายจริง');
- const layout=await cards.evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect(),s=getComputedStyle(n);return {
-  y:b.y,h:b.height,w:b.width,align:s.textAlign,tone:s.borderInlineStartColor,
-  labelRight:getComputedStyle(n.querySelector('.budget-card-label')!).justifyContent,
+ const layout=await cards.evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect(),s=getComputedStyle(n),label=n.querySelector('.budget-card-label')!;return {
+  y:b.y,h:b.height,w:b.width,align:s.textAlign,tone:s.borderInlineStartColor,fill:s.backgroundColor,
+  labelRight:getComputedStyle(label).justifyContent,
+  rightGap:Math.abs(b.right-label.getBoundingClientRect().right-parseFloat(s.paddingInlineEnd)-parseFloat(s.borderInlineEndWidth)),
  };}));
  expect(new Set(layout.map(x=>x.y)).size).toBe(1);
  expect(new Set(layout.map(x=>x.h)).size).toBe(1);
  expect(new Set(layout.map(x=>x.tone)).size).toBe(6);
- expect(layout.every(x=>x.align==='end'&&x.labelRight==='flex-end'&&x.h>=44)).toBeTruthy();
+ expect(new Set(layout.map(x=>x.fill)).size).toBe(6);
+ expect(layout.every(x=>x.align==='end'&&['flex-end','flow-end'].includes(x.labelRight)&&x.rightGap<=1&&x.h>=44)).toBeTruthy();
  expect(await strip.evaluate(n=>n.scrollWidth>n.clientWidth+2)).toBe(!desktop);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
  await one.scrollIntoViewIfNeeded();
