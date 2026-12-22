@@ -1,5 +1,3 @@
-import { zip } from './report-output.js';
-
 /**
  * Creates the shared highway registry and ledger controller used by the shell and contract views.
  * Factory construction creates controller-local state; returned operations may fetch data,
@@ -2177,7 +2175,7 @@ function openRowReport(){
  const ids=new Set(rows.map(row=>row.sectionId)),sections=vm.sectionOptions.filter(s=>ids.has(s.id)&&s.isActive).map(s=>({...s}));
  const depotId=highwayState.rowFilters.depotId, depotName=depotId?(control.depots||[]).find(d=>String(d.id)===String(depotId))?.name:'';
  if(depotId&&!depotName)return (0,host.toast)('ไม่พบชื่อหมวดทางหลวงที่เลือก กรุณาโหลดข้อมูลล่าสุด',true);
-   const sectionId=highwayState.rowFilters.sectionId,asOf=new Date();
+   const sectionId=highwayState.rowFilters.sectionId,asOf=new Date(),zip=host.zip;
  openHighwayReportDialog('บัญชีเขตทาง');
 const $=host.$,choice=$('#hw-row-report-template'),status=$('#hw-row-report-status'),save=$('#hw-row-report-xlsx');
  const frame=$('#hw-row-report-preview'),print=$('#hw-row-report-print'),image=$('#hw-row-report-image'),printActions=$('#hw-row-report-print-actions');
