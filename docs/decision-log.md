@@ -3,6 +3,7 @@
 ## 2026-12-22 - Add General ROW reports and bounded Highway report tools
 
 - The ROW report defaults to General. Use only the current filtered dataset and official control-section IDs. One selected section names the file and sheet; with all sections and an explicit depot the report uses the depot name and one ทั้งหมด sheet. Excel follows the corresponding General reference; print/PDF and PNG share the same A4 renderer. Single-section PDF and PNG follow the common renderer, not a separate supplied reference. Roadnet remains the original workbook.
+- Under 640px the four additional report toolbars wrap transfer menus rather than clipping them. ROW keeps its anchored Transfer and Add on a stable line; Report is above on mobile. This retains genuine pointer and keyboard behaviour and does not change import/export actions.
 - Other Highway data tabs share the same button/dialog but cannot print or export until their templates are provided. Reuse the existing local server URL allowlist and report runtime modules; no data write or database migration. Roll back the source change and rebuild bundles.
 
 ## 2026-12-22 - Add the ROW Roadnet Excel report
