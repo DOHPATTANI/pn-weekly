@@ -1,5 +1,11 @@
 # Decision log
 
+## 2026-12-22 - Restore the app entry line budget
+
+- Build the existing Weekly screen revalidation source as a separate release-pinned module. Keep all existing app exports, callers and cache/storage behavior; move no business logic and add no dependency. This addresses physical entry size, not a claimed startup speedup.
+- Validate the named exports, app line guard, and the same scoped A/B offline cache proof with exact old/new Weekly module bytes. Revert the manifest/import split and rebuild to roll back.
+
+
 ## 2026-12-21 - Unify pavement editor, derived lanes_total, and CSV column order (28.36)
 
 - Combine the six-group pavement Add/Edit editor (ช่วงทาง → ช่องจราจร → เกาะกลาง → ประเภททาง → ตำแหน่ง → หมายเหตุ, with EQ1/EQ2 at the end of road type), the derived `lanes_total` display/export, and consistent area ordering on top of 28.35 (#376).

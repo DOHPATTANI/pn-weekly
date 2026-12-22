@@ -7,7 +7,6 @@
     "src/master-data.js",
     "src/local-storage.js",
     "src/cloud-client.js",
-    "src/weekly-revalidation.js",
     "src/registry-import.js",
     "src/application-shell.js",
     "src/router.js",
@@ -123,6 +122,9 @@
   ],
   "province-g3.js": [
     "src/province-g3.js"
+  ],
+  "weekly-revalidation.js": [
+    "src/weekly-revalidation.js"
   ],
   "offline-release-pins.js": [
     "src/offline-release-pins.js"

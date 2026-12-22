@@ -1,3 +1,5 @@
+import { readWeeklyRevalidated, WEEKLY_REVALIDATION, weeklyRawScreenCache } from './weekly-revalidation.js';
+export { readWeeklyRevalidated, WEEKLY_REVALIDATION, weeklyRawScreenCache };
 // ==================== 10. MASTER CSV / STABLE SIX-DIGIT CODES ====================
 export const masterLabels={contractors:'ผู้รับจ้าง',supervisors:'บุคลากร',workTypes:'ประเภทงาน',workNames:'ชื่องาน',workCodes:'รหัสงาน',budgetAccounts:'บัญชีงบประมาณ',years:'ปีงบประมาณ'};
 export const masterPrefixes={contractors:'C',supervisors:'S',workTypes:'T',workNames:'J',workCodes:'W',budgetAccounts:'B',years:'Y'};

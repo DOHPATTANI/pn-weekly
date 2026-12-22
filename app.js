@@ -1310,121 +1310,6 @@ export function paymentDateReviewHint(month,actual){if(actual)return '';try{cons
 export function readPlannetSubset(rows,sheet='',date1904=false){const keys=rows[0].map(label=>plannetColumns.find(([,name])=>name===cleanSource(label).replace(/\s+25\d{2}$/,''))?.[0]);return rows.slice(1).filter(row=>row.some(x=>cleanSource(x))).map((row,i)=>{const out={sourceSheet:sheet,sourceRow:i+2,sourceProfile:'pn-export'};for(let c=0;c<keys.length;c++){const key=keys[c];if(!key)continue;let value=row[c]??'';if(key==='paymentMonth')value=parsePaymentMonth(typeof value==='number'&&date1904?value+1462:value);else if(registryDateKeys.has(key)&&value!=='')value=parseG3Date(typeof value==='number'&&date1904?value+1462:value);else if(plannetNumeric.has(key)&&cleanSource(value)!==''){value=Number(String(value).replace(/,/g,''));if(!Number.isFinite(value))throw Error('แถว '+(i+2)+' '+key+' ต้องเป็นตัวเลข');}else value=cleanSource(value);out[key]=value;}const routeKeys=['routeNumber','controlSection','sectionName','kmStart','kmEnd','routeNote','direction'],pieces=routeKeys.map(k=>String(out[k]||'').split('\n'));out.segments=[];for(let i=0;i<Math.max(...pieces.map(a=>a.length));i++){const seg=Object.fromEntries(routeKeys.map((k,j)=>[k,pieces[j][i]||'']));if(Object.values(seg).some(Boolean))out.segments.push(seg);}for(const k of routeKeys)delete out[k];if(out.paymentMonth){const m=out.paymentMonth.match(/^(\d{1,2})\/(\d{4})$/);out.paymentMonth=m?String(+m[2]>2400?+m[2]-543:+m[2])+'-'+m[1].padStart(2,'0'):out.paymentMonth;}return out;});}
 export function syncRegistryCurrent(s,pid,e,keys){const r=s.contractRegistry?.find(r=>r.projectId===pid);if(!r)return;for(const [target,key]of [['deliveryDate','deliveryDate'],['acceptanceDate','acceptanceDate'],['finalPaymentDate','paymentDate'],['note','note'],['payment','payment']])if(keys.includes(key)&&e[key]!==undefined)r[target]=e[key];if(keys.includes('payment'))r.sourceStatus=e.payment==='เบิกจ่ายแล้ว'?'แล้วเสร็จ':'';r.updatedAt=new Date().toISOString();}
 
-export const WEEKLY_REVALIDATION='weekly-revalidate-v1';
-const WEEKLY_REVALIDATE_MARKER='pn-weekly/'+WEEKLY_REVALIDATION;
-const WEEKLY_TAG=/^[a-f0-9]{64}$/;
-/**
- * Encode the current connection for equality checks and the hashed key; this raw value is not persisted.
- * @param {{url?:string,key?:string}|null} c Current connection, if any.
- * @returns {string} Encoded connection identity.
- */
-const weeklyConfigIdentity=c=>JSON.stringify([c?.url,c?.key]);
-/**
- * Encode the same funding/year/report tuple that the server includes in its validator receipt.
- * @param {object} d Hydrated screen with a loadedScope.
- * @returns {string} Encoded scope tuple.
- */
-const weeklyScopeIdentity=d=>JSON.stringify([d?.loadedScope?.funding,d?.loadedScope?.year,d?.loadedScope?.reportId]);
-/**
- * Reject revisions that cannot be compared exactly in JavaScript.
- * @param {unknown} v Workspace revision.
- * @returns {boolean} True for a nonnegative safe integer.
- */
-const weeklyValidRevision=v=>Number.isSafeInteger(v)&&v>=0;
-/**
- * Require an editable, hydrated screen with its matching unlocked report, not a partial receipt.
- * @param {object|null} d Candidate screen data from the RPC or cache.
- * @returns {boolean} Whether the required arrays, scope, settings, and revision are available.
- */
-const weeklyValidScreen=d=>weeklyValidRevision(d?.revision)&&Array.isArray(d.contractors)&&Array.isArray(d.projects)&&Array.isArray(d.reports)&&d.settings&&
- typeof d.loadedScope?.funding==='string'&&Number.isInteger(d.loadedScope?.year)&&typeof d.loadedScope?.reportId==='string'&&
- d.reports.some(r=>r.id===d.loadedScope.reportId&&r.locked===false);
-/**
- * Accept a candidate snapshot only with a valid tag and matching funding when specified.
- * @param {{tag?:string,data?:object}|null} record Candidate cache or full receipt record.
- * @param {string|null} [funding] Requested funding, if explicit.
- * @returns {boolean} Whether the record can be considered for revalidation.
- */
-const weeklyValidRecord=(record,funding)=>WEEKLY_TAG.test(record?.tag||'')&&weeklyValidScreen(record.data)&&(!funding||funding===record.data.loadedScope.funding);
-/**
- * Read the current weekly screen, reusing a snapshot only when the server confirms its scope, revision, and tag.
- * @param {object} options
- * @param {{year?: number|null, reportId?: string|null, funding?: string|null}} options.scope Requested scope; explicit year/report uses the ordinary loader.
- * @param {() => ({url: string, key: string}|null|undefined)} options.config Current connection, checked again before using an asynchronous result.
- * @param {() => Promise<unknown>} options.ordinary Normal loader for unsupported scopes or invalid receipts.
- * @param {(scope: object, marker: string) => Promise<unknown>} options.request Version-aware screen request, with a conditional marker if a usable snapshot exists.
- * @param {{read: (key: string) => Promise<unknown>, write: (key: string, record: {tag: string, data: unknown}) => Promise<unknown>}} options.cache Verified snapshot store, keyed by connection and funding.
- * @param {() => Promise<boolean>} options.clean Whether no pending workspace changes can invalidate the snapshot.
- * @returns {Promise<unknown>} A normal screen response or a full verified snapshot; full receipts refresh the cache when writable.
- * @throws {Error} If pending changes or a changed connection invalidate revalidation.
- */
-export async function readWeeklyRevalidated({scope,config,ordinary,request,cache,clean}){
- const initial=weeklyConfigIdentity(config());
- if(scope.year!=null||scope.reportId!=null||!config()||!globalThis.crypto?.subtle)return ordinary();
- if(!await clean())throw Error('Weekly revalidation requires no pending changes');
- /**
-  * @returns {Promise<void>} Rejects changed scope credentials or newly pending writes before returning data.
-  */
- const guard=async()=>{if(weeklyConfigIdentity(config())!==initial||!await clean())throw Error('Weekly revalidation context changed');};
- let key,stored;
- try{
-  const keyBytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([initial,scope.funding??null])));
-  key=Array.from(new Uint8Array(keyBytes),b=>b.toString(16).padStart(2,'0')).join('');
-  stored=await cache.read(key);
- }catch{return ordinary();}
- await guard();
- const cached=weeklyValidRecord(stored,scope.funding)?stored:null;
- const marker=cached?WEEKLY_REVALIDATE_MARKER+';'+cached.data.revision+';'+cached.tag:WEEKLY_REVALIDATE_MARKER;
- let response;
- try{response=await request(scope,marker);}catch{await guard();return ordinary();}
- await guard();
- if(response?.version!==WEEKLY_REVALIDATION)return response;
- if(response.status==='notModified'&&cached&&response.revision===cached.data.revision&&response.tag===cached.tag&&
-  Array.isArray(response.scope)&&JSON.stringify(response.scope)===weeklyScopeIdentity(cached.data))return structuredClone(cached.data);
- if(response.status==='full'&&weeklyValidRecord(response,scope.funding)){
-  try{await cache.write(key,{tag:response.tag,data:structuredClone(response.data)});}catch{}
-  await guard();return response.data;
- }
- return ordinary();
-}
-
-/**
- * Open the revalidation snapshot store lazily; writes replace only the given key.
- * @returns {{read: (key: string) => Promise<unknown>, write: (key: string, record: {tag: string, data: unknown}) => Promise<unknown>}} Read and write after the IndexedDB transaction completes; unavailable storage rejects.
- */
-export function weeklyRawScreenCache(){
- let db;
- /**
-  * @returns {Promise<IDBDatabase>} Opens the snapshot store once; rejects if it is unavailable.
-  */
- const open=()=>db??=new Promise((resolve,reject)=>{
-  try{
-   const req=indexedDB.open('pn-weekly-raw-screen-v1',1);
-   req.onupgradeneeded=()=>req.result.createObjectStore('verified');
-   req.onsuccess=()=>resolve(req.result);
-   req.onerror=()=>reject(req.error);
-   req.onblocked=()=>reject(Error('Cache blocked'));
-  }catch(error){reject(error);}
- });
- /**
-  * Run a single keyed IndexedDB transaction and wait for completion.
-  * @param {boolean} write Use a readwrite transaction if true.
-  * @param {string} k Hashed connection and scope key.
-  * @param {unknown} [value] Verified record for writes.
-  * @returns {Promise<unknown>} Read result or written key.
-  */
- async function run(write,k,value){
-  const store=await open();
-  return new Promise((resolve,reject)=>{
-   const tx=store.transaction('verified',write?'readwrite':'readonly'), object=tx.objectStore('verified');
-   const req=write?object.put(value,k):object.get(k);
-   tx.oncomplete=()=>resolve(req.result);
-   tx.onabort=()=>reject(tx.error);
-   tx.onerror=()=>reject(tx.error);
-  });
- }
- return {read:k=>run(false,k),write:(k,v)=>run(true,k,v)};
-}
 export const CSV_WORKSPACE_ID='00000000-0000-0000-0000-000000000001';
 export const registryColumns=[['id','ID'],['workspaceId','workspace_id'],['year','ปีงบประมาณ'],['funding','กลุ่มงบ'],['contract','เลขสัญญา'],['title','ชื่องาน'],['workTypeId','ประเภทงาน'],['workCode','รหัสงาน'],['budgetAccount','บัญชีงบประมาณ'],['signedAt','วันที่ลงนาม'],['start','เริ่มต้นสัญญา'],['end','วันสิ้นสุดปัจจุบัน'],['duration','ระยะเวลาเดิม (วัน)'],['contractorRaw','ผู้ดำเนินการ (รอจับคู่)'],['contractValue','วงเงินค่างานตามสัญญา(บาท)'],['actualCost','ยอดเบิกจ่ายรวมโครงการ(บาท)'],['quantity','ปริมาณงาน'],['unit','หน่วยนับ'],['budgetAccountSource','บัญชีงบประมาณตามไฟล์ต้นฉบับ'],['finalPaymentDate','วันที่เบิกเงินงวดสุดท้าย'],['deliveryDate','วันส่งมอบงาน'],['acceptanceDate','วันตรวจรับงาน'],['paymentMonth','เดือนเบิกจ่ายจากต้นฉบับ'],['sourceExtendedEnd','วันสิ้นสุดหลังขยายจากต้นฉบับ'],['sourceExtensionDays','จำนวนวันขยายจากต้นฉบับ'],['sourceId','รหัสโครงการต้นฉบับ'],['sourceRow','แถวต้นฉบับ'],['supervisor','ผู้ควบคุมงาน'],['originalEnd','วันสิ้นสุดเดิมก่อนขยาย'],['extensions','ประวัติขยายสัญญา JSON'],['extras','ข้อมูลเพิ่มเติม JSON'],['warnings','ข้อควรตรวจสอบ']];
 for(const [key,label]of plannetColumns)if(!registryColumns.some(([k])=>k===key))registryColumns.push([key,label]);registryColumns.push(['p301','ตั้งค่า พ.3-01 JSON'],['segments','ช่วงทาง JSON'],['committeeIds','คณะกรรมการ ID JSON'],['supervisorIds','ผู้ควบคุม ID JSON'],['personnelAssignments','บุคลากรและบทบาท JSON'],['legacySupervisorText','ข้อมูลผู้ควบคุมเดิมที่ยังไม่เชื่อม']);
@@ -2491,8 +2376,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 import {createReleaseRouter,freshReleaseIndex,bindCoherentRefreshNotice,matchesReleaseStylesheet,releasePrintStylesheet} from './offline-release-pins.js';
-const PN_OFFLINE_ID="fa4f238c525c2fba";
-const PN_OFFLINE_DIGESTS={"styles.css":"70ea7d817f4368926944bcbd8dec54803604b5c2c346845398e921996720e56f","roadnet.js":"f1b644b9870c94fe0a75ca033ee0e742902d5858033ca337e8f20e14084e9bba","highway-page.js":"c885ab224f7078af4ea158ce4d770563e1cade859af05d5bd7a8d1b17665bfc7","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"feda51f69ad1aa5ef0777b0a9301cfe3926f4155a192c4ca35e7db2738508d81","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"5e785f6f6e7e962341692bc6cac55a3af0b9eb5d84d12177392cbf11665e93c2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"15b62e463c7e038f57f89643723cc47323375192d61a0eacc639c12928d179f8","row-leaflet.js":"c989dc33d4bec6d2855bf5e5b15c3115e2658bf128a271e7c74a0e3932aeaacc","row-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","row-leaflet.css":"337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303","row-map-editor-v2.js":"1de3674002a860520f319ae86b6b3ccf8d5727c6b95b5edbf14b664bf101cdd7","row-map-readback-v2.js":"a16f05a2b78877f41694e307eb5793d58295b97e1594f3c6629a4b69ac7dafa3","highway-controller.js":"b158a8cdd343983751166ecca644a3eca04408a39400464850c84d1cfd9e2d63","contract-controls-page.js":"8e3bbf6ea7fba2a4c75c9e274aecc703752e162a1ba0bf8c1fe43f9858ced01e","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"eb35bc83ee5732b867edfcf2efb77e85a8806c9f762ae359837ff95bd651d4a7","highway-direction-session.js":"ae014102912a51bcd156afbb94b99bcb3b9dcb0c4d915bf18783ecb29687f054","highway-uploaded-reference.js":"b012aeaa65ee5077559ec0b43a951addcb3e14525869a60760aec501510f97b6","highway-direction-dialog.js":"2da7f7d06edcd36aec40ad4e6b94086a8fb696ddac998119df368d343677d22e","highway-gis-codec.js":"5eb4d2f15b642d9d01e9e399d2278e100230373502116127a3421fcee24be46c","highway-direction-leaflet.js":"508895334f7bdada25946e9988150393233a90a5e42af9714c8c012a5c1c8925","pn-direction-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
+const PN_OFFLINE_ID="62a40a69b2118c0c";
+const PN_OFFLINE_DIGESTS={"styles.css":"70ea7d817f4368926944bcbd8dec54803604b5c2c346845398e921996720e56f","roadnet.js":"f1b644b9870c94fe0a75ca033ee0e742902d5858033ca337e8f20e14084e9bba","highway-page.js":"c885ab224f7078af4ea158ce4d770563e1cade859af05d5bd7a8d1b17665bfc7","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"feda51f69ad1aa5ef0777b0a9301cfe3926f4155a192c4ca35e7db2738508d81","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"5e785f6f6e7e962341692bc6cac55a3af0b9eb5d84d12177392cbf11665e93c2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"15b62e463c7e038f57f89643723cc47323375192d61a0eacc639c12928d179f8","row-leaflet.js":"c989dc33d4bec6d2855bf5e5b15c3115e2658bf128a271e7c74a0e3932aeaacc","row-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","row-leaflet.css":"337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303","row-map-editor-v2.js":"1de3674002a860520f319ae86b6b3ccf8d5727c6b95b5edbf14b664bf101cdd7","row-map-readback-v2.js":"a16f05a2b78877f41694e307eb5793d58295b97e1594f3c6629a4b69ac7dafa3","highway-controller.js":"b158a8cdd343983751166ecca644a3eca04408a39400464850c84d1cfd9e2d63","contract-controls-page.js":"8e3bbf6ea7fba2a4c75c9e274aecc703752e162a1ba0bf8c1fe43f9858ced01e","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","weekly-revalidation.js":"a6d382676680a13cfb01d3bf9cef1f5084e54c1e9e706044bb2fcdc150ec83cc","offline-release-pins.js":"eb35bc83ee5732b867edfcf2efb77e85a8806c9f762ae359837ff95bd651d4a7","highway-direction-session.js":"ae014102912a51bcd156afbb94b99bcb3b9dcb0c4d915bf18783ecb29687f054","highway-uploaded-reference.js":"b012aeaa65ee5077559ec0b43a951addcb3e14525869a60760aec501510f97b6","highway-direction-dialog.js":"2da7f7d06edcd36aec40ad4e6b94086a8fb696ddac998119df368d343677d22e","highway-gis-codec.js":"5eb4d2f15b642d9d01e9e399d2278e100230373502116127a3421fcee24be46c","highway-direction-leaflet.js":"508895334f7bdada25946e9988150393233a90a5e42af9714c8c012a5c1c8925","pn-direction-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -2724,6 +2609,8 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
  }
  apply(saved);
 }
+import { readWeeklyRevalidated, WEEKLY_REVALIDATION, weeklyRawScreenCache } from './weekly-revalidation.js';
+export { readWeeklyRevalidated, WEEKLY_REVALIDATION, weeklyRawScreenCache };
 // ==================== 10. MASTER CSV / STABLE SIX-DIGIT CODES ====================
 export const masterLabels={contractors:'ผู้รับจ้าง',supervisors:'บุคลากร',workTypes:'ประเภทงาน',workNames:'ชื่องาน',workCodes:'รหัสงาน',budgetAccounts:'บัญชีงบประมาณ',years:'ปีงบประมาณ'};
 export const masterPrefixes={contractors:'C',supervisors:'S',workTypes:'T',workNames:'J',workCodes:'W',budgetAccounts:'B',years:'Y'};

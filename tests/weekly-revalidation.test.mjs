@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readWeeklyRevalidated,WEEKLY_REVALIDATION} from '../src/weekly-revalidation.js';
+test('app preserves the canonical Weekly revalidation exports',async()=>{
+ const app=await import('../app.js'), module=await import('../weekly-revalidation.js');
+ assert.equal(app.readWeeklyRevalidated,module.readWeeklyRevalidated);
+ assert.equal(app.WEEKLY_REVALIDATION,module.WEEKLY_REVALIDATION);
+ assert.equal(app.weeklyRawScreenCache,module.weeklyRawScreenCache);
+ assert.equal(module.WEEKLY_REVALIDATION,WEEKLY_REVALIDATION);
+});
 const marker='pn-weekly/'+WEEKLY_REVALIDATION, tagA='a'.repeat(64),tagB='b'.repeat(64);
 const create=()=>({revision:7,contractors:[],projects:[{id:'P1'}],reports:[{id:'R',locked:false}],settings:{},loadedScope:{funding:'DOH',year:2569,reportId:'R'}});
 test('weekly revalidation reuses only a server-validated full response, isolating cache and requests',async()=>{
