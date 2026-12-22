@@ -26,8 +26,8 @@ for (const mode of ['light','dark']) for (const width of [320,360,390]) {
   await page.addInitScript(m=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({mode:m})),mode);
   await page.setViewportSize({width,height:844});
   const dock=page.locator('.operational-dock.ref-top-action-strip');
-  const appearance=async (control:any)=>control.evaluate((e:HTMLElement)=>{
-   const data=e.getBoundingClientRect(),face=getComputedStyle(e,'::before'),fg=getComputedStyle(e).color;
+  const appearance=async (control:any,pseudo:string|null='::before')=>control.evaluate((e:HTMLElement,p:string|null)=>{
+   const data=e.getBoundingClientRect(),face=getComputedStyle(e,p??undefined),fg=getComputedStyle(e).color;
    const canvas=document.createElement('canvas');
    canvas.width=canvas.height=1;
    const ctx=canvas.getContext('2d',{willReadFrequently:true})!;
@@ -39,7 +39,7 @@ for (const mode of ['light','dark']) for (const width of [320,360,390]) {
    };
    const shades=[lightness(fg),lightness(face.backgroundColor)].sort((a,b)=>b-a);
    return {height:data.height,paint:parseFloat(face.blockSize),background:face.backgroundColor,contrast:(shades[0]+.05)/(shades[1]+.05),top:data.top};
-  });
+  },pseudo);
   const paired=async(a:any,b:any)=>{
    await expect(a).toBeVisible();await expect(b).toBeVisible();
    const sizes=await Promise.all([appearance(a),appearance(b)]);
@@ -66,9 +66,10 @@ for (const mode of ['light','dark']) for (const width of [320,360,390]) {
   await page.keyboard.press('Escape');await expect(dock.locator('.operational-more')).not.toHaveAttribute('open','');
   await page.goto('/highways');
   await expect(page.getByRole('tab',{name:/ทะเบียนสายทาง/})).toContainText('1');
+  await page.getByRole('tab',{name:/ทะเบียนสายทาง/}).click();
   const routeButton=page.locator('.hw-ledger-csv-toolbar [data-hw-action=add-route]');
   await expect(routeButton).toBeVisible();
-  const routeMetrics=await appearance(routeButton);
+  const routeMetrics=await appearance(routeButton,null);
   expect(routeMetrics.height).toBeGreaterThanOrEqual(44);
   expect(routeMetrics.contrast).toBeGreaterThanOrEqual(4.5);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
@@ -77,7 +78,7 @@ for (const mode of ['light','dark']) for (const width of [320,360,390]) {
   await page.getByRole('tab',{name:/ตอนควบคุม/}).click();
   const sectionButton=page.locator('.hw-ledger-csv-toolbar [data-hw-action=add-section]');
   await expect(sectionButton).toBeVisible();
-  const sectionMetrics=await appearance(sectionButton);
+  const sectionMetrics=await appearance(sectionButton,null);
   expect(sectionMetrics.height).toBeGreaterThanOrEqual(44);
   expect(sectionMetrics.contrast).toBeGreaterThanOrEqual(4.5);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
