@@ -61,12 +61,16 @@ function maintenanceWarranty(contract,workCode){
  const date=confirmed??maintenanceWarrantyEstimate(contract?.deliveryDate,workCode);
  return date?{...date,estimated:!confirmed}:null;
 }
+function maintenanceWarrantyStatus(contract,workCode,asOf){
+ const expiry=maintenanceWarranty(contract,workCode),day=maintenanceDate(asOf);
+ return expiry&&day?(expiry.serial>=day.serial?'active':'expired'):'unknown';
+}
 const scopeHint='แสดงเฉพาะรายการที่ผูกกับรหัสตอนควบคุมในทะเบียน ไม่รวมรายการเดิมที่ยังไม่ผูก; ไม่แสดงยอดรวมสัญญาที่แยกเฉพาะตอนนี้ไม่ได้';
 const sheetKey=section=>[section.routeNumber,section.controlSection].join(' ');
 // Match zero-padding variants only to locate RPC batches; rows still use official section IDs.
 const lookupPart=value=>String(value??'').normalize('NFKC').trim().replace(/^0+(?=\d+$)/,'');
 const lookupKey=section=>JSON.stringify([lookupPart(section.routeNumber),lookupPart(section.controlSection)]);
-export async function createMaintenanceWorkbookSheets({sections,read,project,build,active,selected,query='',side='all',sideOf}){
+export async function createMaintenanceWorkbookSheets({sections,read,project,build,active,selected,query='',side='all',sideOf,workCode='',warrantyStatus='',asOf=''}){
  const ordered=sections.map(section=>({...section}));
  if(!ordered.length||ordered.some(s=>!s.id||!/^\d+ \d+$/.test(sheetKey(s)))||new Set(ordered.map(lookupKey)).size!==ordered.length||new Set(ordered.map(s=>s.id)).size!==ordered.length)throw Error('ทะเบียนตอนควบคุมไม่ครบหรือมีรหัสซ้ำ จึงยังส่งออกทุกตอนไม่ได้');
  const alive=()=>{if(!active())throw Error('ขอบเขตรายงานเปลี่ยนหรือปิดแล้ว จึงไม่ได้ส่งออก Excel');};
@@ -101,6 +105,8 @@ export async function createMaintenanceWorkbookSheets({sections,read,project,bui
  return ordered.map(section=>{
   const rows=project({contractRegistry:contracts},section).filter(r=>{
    if(selected&&!selected.has(String(r.id)))return false;
+   if(workCode&&String(r.workCode??'').trim()!==workCode)return false;
+   if(warrantyStatus&&maintenanceWarrantyStatus(records.get(String(r.id)),r.workCode,asOf)!==warrantyStatus)return false;
    const label=sideOf(r.segments);
    if(side!=='all'&&label!=='ทั้งสองฝั่ง'&&(side==='left'?label!=='ซ้ายทาง':label!=='ขวาทาง'))return false;
    return !queryText||[r.contract,r.title,r.workCode,r.year,label,...r.segments.map(s=>[s.kmStart,s.kmEnd,s.direction].join(' '))].join(' ').toLowerCase().includes(queryText);

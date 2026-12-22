@@ -43,7 +43,18 @@ function cells(i,values,style){
   return typeof v==='number'?tag+'><v>'+v+'</v></c>':tag+' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
  }).join('');
 }
-function sheet(s,ranges,items,format,bool){
+const rowRoadnetValues=(item,format)=>[requiredStation(item.kmStartM,format),requiredStation(item.kmEndM,format),width(item.rowWidthM),width(item.rowWidthLeftM),width(item.rowWidthRightM),item.legalReference,item.sourceStatus,item.note];
+export function buildRowRoadnetReportModel({rows,sections,depotName='',asOf,sectionId='',sectionIds=null},{formatStation,resolveSections}){
+ const ordered=resolveSections({rows,sections,sectionId,sectionIds});
+ return {filenameStem:fileName(ordered.map(g=>g.name),String(depotName??'').trim(),asOf).slice(0,-5),groups:ordered.map(({section:s,ranges,items})=>({
+  title:'บัญชีเขตทาง',subtitle:'ทางหลวงหมายเลข '+s.routeCode+' '+s.sectionCode+'  ตอน '+s.sectionName,
+  bounds:'ระหว่าง '+ranges.map(r=>'กม.'+requiredStation(r.start,formatStation)+' - กม.'+requiredStation(r.end,formatStation)).join(' และ '),
+  rows:items.map(item=>rowRoadnetValues(item,formatStation))
+ }))};
+}
+function sheet(s,ranges,items,format,bool,columnScale){
+ const configured=Array.isArray(columnScale)&&columnScale.length===8&&columnScale.every(x=>Number.isFinite(x)&&x>=.8&&x<=1.5);
+ const cols=configured?COLUMNS.flatMap(([a,b,w])=>Array.from({length:b-a+1},(_,i)=>[a+i,a+i,w*columnScale[a+i-1]])):COLUMNS;
  const last=Math.max(21,7+items.length);
  const row=(i,vs,style,ht=null)=>'<row r="'+i+'"'+(ht?' ht="'+ht+'" customHeight="1"':'')+'>'+cells(i,vs,style)+'</row>';
  const title=(i,v,style)=>row(i,[v,...VOID.slice(1)],style);
@@ -55,11 +66,11 @@ function sheet(s,ranges,items,format,bool){
   row(7,HEAD_7,[11,11,7,7,7,11,11,11])];
  for(let i=8;i<=last;i++){
   const item=items[i-8];
-  const values=item?[requiredStation(item.kmStartM,format),requiredStation(item.kmEndM,format),width(item.rowWidthM),width(item.rowWidthLeftM),width(item.rowWidthRightM),item.legalReference,item.sourceStatus,item.note]:VOID;
+  const values=item?rowRoadnetValues(item,format):VOID;
   rows.push(row(i,values,i===last?3:i===8?[2,2,2,2,2,2,8,2]:2));
  }
  return doc('<worksheet xmlns="'+NS+'"><dimension ref="A1:H'+last+'"/><sheetViews><sheetView workbookViewId="0"'+(bool?' tabSelected="1"':'')+'/></sheetViews><sheetFormatPr defaultRowHeight="21"/><cols>'+
- COLUMNS.map(([a,b,w])=>'<col min="'+a+'" max="'+b+'" width="'+w+'" style="1" customWidth="1"/>').join('')+'</cols><sheetData>'+rows.join('')+
+ cols.map(([a,b,w])=>'<col min="'+a+'" max="'+b+'" width="'+w+'" style="1" customWidth="1"/>').join('')+'</cols><sheetData>'+rows.join('')+
  '</sheetData><mergeCells count="'+MERGES.length+'">'+MERGES.map(r=>'<mergeCell ref="'+r+'"/>').join('')+
  '</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0" right="0" top="0" bottom="0" header="0.31496062992125984" footer="0.31496062992125984"/><pageSetup paperSize="9" orientation="portrait"/></worksheet>');
 }
@@ -72,7 +83,7 @@ function fileName(names,depot,date){
  return 'บัญชีเขตทาง '+place+' ข้อมูล ณ วันที่ '+parts.day+'-'+parts.month+'-'+(+parts.year+543)+'.xlsx';
 }
 /** Rows: the already-filtered ROW view model. Sections: stable ID + canonical registry title and bounds. */
-export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf,sectionId='',sectionIds=null},{zip,formatStation,resolveSections}){
+export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf,sectionId='',sectionIds=null},{zip,formatStation,resolveSections,columnScale}){
  const ordered=resolveSections({rows,sections,sectionId,sectionIds});
  const names=ordered.map(x=>x.name);
  const rel=(id,kind,target)=>'<Relationship Id="rId'+id+'" Type="'+REL+'/'+kind+'" Target="'+target+'"/>';
@@ -87,7 +98,7 @@ export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf,section
  rel(ordered.length+1,'styles','styles.xml')+'</Relationships>'),'xl/styles.xml':styles()
  };
  for(const [i,{section,ranges,items}] of ordered.entries()){
-  files['xl/worksheets/sheet'+(i+1)+'.xml']=sheet(section,ranges,items,formatStation,i===0);
+  files['xl/worksheets/sheet'+(i+1)+'.xml']=sheet(section,ranges,items,formatStation,i===0,columnScale);
  }
  const filename=fileName(names,String(depotName??'').trim(),asOf);
  return {blob:zip(files),filename,sheetNames:names};

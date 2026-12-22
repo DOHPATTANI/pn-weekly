@@ -2,6 +2,8 @@ import {expect,test,type Page} from '@playwright/test';
 import {applyWorkCodeCatalog,normalizeState} from '../../app.js';
 const contract={id:'QA-contract-progress',contract:'QA-SAVE/2569',title:'Synthetic contract progress',year:2569,funding:'DOH',start:'2026-07-01',originalEnd:'2026-10-12',end:'2026-10-12',duration:104,payment:'รอส่งมอบงาน',contractorId:'QA-contractor',contractorRaw:'Synthetic Contractor'};
 test.use({serviceWorkers:'block'});
+async function chooseText(form:import('@playwright/test').Locator,key:string,value:string){await form.locator('#registry-master-'+key+'-trigger').click();await form.locator('#registry-master-'+key+'-search').fill(value);await form.locator('#registry-master-'+key+'-list').getByRole('option',{name:new RegExp(value)}).first().click();}
+
 const queuedContracts=(page:Page)=>page.evaluate(()=>new Promise<string[]>((resolve,reject)=>{
  const open=indexedDB.open('pn-weekly',1);open.onerror=()=>reject(open.error);
  open.onsuccess=()=>{const db=open.result;const request=db.transaction('data').objectStore('data').get('outbox');
@@ -112,7 +114,7 @@ test('Add retains direct saving without a new confirmation',async({page})=>{
  const {writes,settle,form,feedback,pendingStatus,save}=await fixture(page,'ack',true);
  try{
   await expect(form).not.toHaveAttribute('data-confirm-save');await form.locator('[name=contract]').fill('QA-DIRECT/2569');
-  await form.locator('[name=title]').fill('Synthetic new contract');await form.locator('[name=contractorName]').fill('Synthetic Contractor');
+  await chooseText(form,'workNames','Synthetic new contract');await chooseText(form,'contractors','Synthetic Contractor');
   await save.click();await expect.poll(()=>writes.length).toBe(1);await expect(page.locator('[data-confirm-action-popup]')).toHaveCount(0);
   await expect(pendingStatus.getByRole('progressbar')).not.toHaveAttribute('value');settle();
   await expect(form).toBeHidden();await expect(feedback).toContainText('ครบ 100%');
@@ -155,8 +157,8 @@ for(const terminal of ['offline','paint'] as const)test('Dashboard Add preserves
  const {writes,settle,form,feedback,save}=await fixture(page,'ack',true,'dashboard');
  try{
   await expect(page.locator('#app')).toHaveAttribute('data-screen','dashboard');
-  await form.locator('[name=contract]').fill('QA-DASHBOARD-ADD/2569');await form.locator('[name=title]').fill('Synthetic Dashboard contract');
-  await form.locator('[name=contractorName]').fill('Synthetic Contractor');await form.locator('[name=note]').fill('QA Dashboard Add');
+  await form.locator('[name=contract]').fill('QA-DASHBOARD-ADD/2569');await chooseText(form,'workNames','Synthetic Dashboard contract');
+  await chooseText(form,'contractors','Synthetic Contractor');await form.locator('[name=note]').fill('QA Dashboard Add');
   if(terminal==='offline')await context.setOffline(true);
   await save.click();
   if(terminal==='paint'){await expect.poll(()=>writes.length).toBe(1);await failNextPaint(page);settle();}

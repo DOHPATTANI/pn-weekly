@@ -21,8 +21,9 @@ try{
  assert.deepEqual(chosen,p301Record(doc,doc.contractRegistry.find(r=>r.id==='b')));
  assert.equal(chosen.workCode,'31411');assert.equal(chosen.depreciationCode,'31410');assert.deepEqual(chosen.issues,[]);
  const structure=p301Record(province,{...byId('b'),p301:{workCodeOverride:'20510'}});
- assert.deepEqual([structure.assetCategory,structure.glAccount,structure.usefulLifeYears],['สิ่งก่อสร้าง','1205010101',40]);
- const manualStructure=p301Record(province,{...byId('b'),p301:{workCodeOverride:'20510',assetCategory:'ถนน'}});
+ assert.deepEqual([structure.assetCategory,structure.glAccount,structure.usefulLifeYears],['สิ่งก่อสร้าง','1205010101',0]);
+ assert(structure.issues.some(x=>x.includes('เลือกลักษณะย่อย')));
+ const manualStructure=p301Record(province,{...byId('b'),p301:{workCodeOverride:'20510',assetCategory:'ถนน',featureLabel:'อาคารหลัก'}});
  assert.deepEqual([manualStructure.assetCategory,manualStructure.glAccount,manualStructure.usefulLifeYears],['ถนน','1205010101',40]);
  assert.equal(missing.workCode,'');assert.equal(missing.usefulLifeYears,0);assert(missing.issues.includes('กรุณาเลือกรหัสงานสำหรับ พ.3-01'));
  assert.deepEqual(province.contractRegistry.map(r=>p301Record(province,r)).filter(r=>r.status==='ready'&&!r.issues.length).map(r=>r.id),['b']);

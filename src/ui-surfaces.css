@@ -44,7 +44,7 @@
  :root[data-ui-effective-mode] #app.highways-ui .registry-panel-shell > .registry-panel {
   border: 0 !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
+  box-shadow: var(--pn-nested-table-depth, none) !important;
   background-color: transparent !important;
  }
  /* Inline SVG icons & table sort direction indicators */
@@ -324,6 +324,9 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table-pa
 }
 #app .hw-table-management-toolbar > label { margin-inline-end: auto; }
 #app .hw-table-management-toolbar > [data-highway-table-manage] { flex: none; }
+#app .hw-table-management-toolbar:has(> .selection-toolbar.is-selecting) { flex-wrap: wrap; }
+#app .hw-table-management-toolbar > .selection-toolbar { min-width: 0; min-height: 0; }
+#app .hw-table-management-toolbar > .selection-toolbar.is-selecting { flex: 1 1 auto; max-width: 100%; }
 html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-table-owner][data-highway-management]:not(.is-highway-managing) > :is(thead, tbody) > tr > :is(th, td).management-column {
  display: none !important;
 }
@@ -391,7 +394,7 @@ html body.highways-shell #app.highways-ui[data-screen="highways"] table[data-tab
 #app .hw-transfer-menu--anchored[open] { flex-basis: auto; z-index: var(--z-dropdown); }
 html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--anchored > .file-menu-items {
  position: absolute !important;
- inset: calc(100% + var(--space-2)) auto auto 0 !important;
+ inset: calc(100% + var(--space-2)) 0 auto auto !important;
  margin: 0;
  width: max-content !important;
  /* This panel is anchored to the trigger; its width is bounded by the viewport, not by the trigger. */
@@ -429,7 +432,8 @@ html body.highways-shell #app.highways-ui .hw-transfer-menu.hw-transfer-menu--an
   margin-inline: 0 !important;
  }
  #app.highways-ui[data-screen="projects"] .registry-table.mobile-records .registry-job strong > .work-code {
-  display: block;
+  /* Keep the semantic badge on its own line in mobile contract cards. */
+  display: flex !important;
   inline-size: max-content;
   max-inline-size: 100%;
   margin-block-end: var(--space-1);
@@ -590,6 +594,8 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
 
 @media (min-width: 901px) and (hover: hover) and (pointer: fine) {
  #app [data-pn-column-menu] { display: block; flex: none; position: relative; }
+ #app [data-pn-column-menu] > summary { display: grid; place-items: center; list-style: none; }
+ #app [data-pn-column-menu] > summary::-webkit-details-marker { display: none; }
  #app [data-pn-column-menu] > [data-pn-column-reset] {
   position: absolute;
   z-index: var(--z-dropdown);
@@ -597,7 +603,7 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
   inset-inline-end: 0;
   white-space: nowrap;
  }
- #app table.operational-table th[data-pn-sort-column] { position: relative; padding-inline-end: 16px; }
+ #app table.operational-table th:is([data-pn-sort-column],[data-pn-width-column]) { position: relative; padding-inline-end: 16px; }
  #app table.operational-table [data-pn-column-resize] {
   display: block;
   position: absolute;
@@ -613,11 +619,18 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
  }
  #app table.operational-table[data-pn-width-locked] {
   table-layout: fixed;
-  width: calc(var(--pn-table-column-width) + var(--pn-action-column-width, 0px)) !important;
+  width: calc(var(--pn-table-column-width) + var(--pn-action-column-width, 0px) + var(--pn-selection-column-width, 0px)) !important;
   min-width: 0 !important;
  }
  #app table.operational-table[data-pn-width-locked].is-highway-managing { --pn-action-column-width: 126px; }
- #app table.operational-table[data-pn-width-locked] th[data-pn-sort-column] {
+ #app table[data-highway-selection-scope][data-pn-width-locked].selection-active { --pn-selection-column-width: 44px; }
+ #app.highways-ui table.operational-table[data-highway-selection-scope][data-pn-width-locked].selection-active > :is(thead,tbody) > tr > :is(th,td):first-child:has(> .row-select-target) {
+  box-sizing: border-box;
+  width: var(--pn-selection-column-width) !important;
+  min-width: var(--pn-selection-column-width) !important;
+  max-width: var(--pn-selection-column-width) !important;
+ }
+ #app table.operational-table[data-pn-width-locked] th:is([data-pn-sort-column],[data-pn-width-column]) {
   box-sizing: border-box;
   width: var(--pn-column-width) !important;
   min-width: var(--pn-column-width) !important;

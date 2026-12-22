@@ -1040,3 +1040,20 @@ test('logical ledger section selection expands only verified physical ranges and
  assert.deepEqual(invalid.filteredRoutes,[]);
  assert.match(invalid.sectionScopeWarning,/ข้อมูลขัดแย้ง/);
 });
+
+test('new highway facets use recorded depot membership, Pattani geography, counts and interval overlap',()=>{
+ const routes=[{id:'a',route_code:'0042',official_name:'สายหนึ่ง'},{id:'b',route_code:'0043',official_name:'สายสอง'}];
+ const sections=[{id:'a1',route_id:'a',section_code:'0201',section_name:'ตอนหนึ่ง',km_start_m:0,km_end_m:1000,depot_id:'d1',is_active:true},{id:'a2',route_id:'a',section_code:'0202',section_name:'ตอนปิด',km_start_m:1000,km_end_m:2000,depot_id:'d2',is_active:false},{id:'b1',route_id:'b',section_code:'0301',section_name:'ตอนสอง',km_start_m:0,km_end_m:1000,depot_id:'d2',is_active:true}];
+ const registryData={routes,sections,depot_assignment_v1:true,depots:[{id:'d1'},{id:'d2'}]};
+ const pav=[{id:'p1',section_id:'a1',km_start_m:0,km_end_m:100,road_type:'ทางหลัก',lanes_left:1,lanes_right:1,province_name:'ปัตตานี',amphoe_name:'โคกโพธิ์',tambon_name:'ทุ่งพลา',is_active:true},{id:'p2',section_id:'b1',km_start_m:0,km_end_m:100,road_type:'ทางขนาน',lanes_left:0,lanes_right:0,province_name:'ปัตตานี',amphoe_name:'เมืองปัตตานี',tambon_name:'สะบารัง',is_active:true},{id:'p3',section_id:'b1',km_start_m:100,km_end_m:200,lane:'ทางขนาน',province_name:'ยะลา',amphoe_name:'เมืองปัตตานี',tambon_name:'สะบารัง',is_active:true}];
+ const reg=filters=>Selectors.selectHighwayWorkspaceViewModel({registryData,sectionAreaRows:pav,filters});
+ assert.deepEqual(reg({depotId:'d2',routeDepotActiveOnly:true,status:'all'}).filteredRoutes.map(r=>r.id),['b']);
+ assert.deepEqual(reg({sectionArea:{province:'ปัตตานี',amphoe:'โคกโพธิ์'}}).filteredSections.map(r=>r.id),['a1']);
+ const model=filters=>Selectors.selectPavementViewModel({registryData,pavementSegments:pav,filters});
+ assert.deepEqual(model({roadType:'ทางขนาน',lanesTotal:'0',amphoe:'เมืองปัตตานี'}).filteredSegments.map(r=>r.id),['p2']);
+ assert.deepEqual(model({}).areaOptions.province,['ปัตตานี']);
+ assert.ok(model({}).laneTotalOptions.includes('0'));
+ const row=filters=>Selectors.selectRowViewModel({registryData,rowSegments:pav,filters});
+ assert.deepEqual(row({kmFrom:'0+100',kmTo:'0+200'}).filteredSegments.map(r=>r.id),['p3']);
+ assert.equal(row({kmFrom:'ไม่ใช่ กม.'}).filteredSegments.length,0);
+});

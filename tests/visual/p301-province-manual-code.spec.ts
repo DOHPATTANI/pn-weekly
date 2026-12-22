@@ -7,7 +7,7 @@ const makeRow=(id:string,funding:string)=>({id,year:2569,funding,contract:id==='
 async function mockApp(page:Page,funding:string,seedCode?:string){
  page.setDefaultTimeout(12000);
  let data=applyWorkCodeCatalog(normalizeState({version:1,revision:4,years:[2569],projects:[],reports:[],contractors:[],settings:{},workCodes:[{id:'qa-code',name:'31510'}],
- contractRegistry:[{...makeRow('qa-province','PROVINCE'),...(seedCode?{p301:{workCodeOverride:seedCode}}:{})},makeRow('qa-doh','DOH'),{...makeRow('qa-ready','PROVINCE'),p301:{workCodeOverride:'31510'}},...(seedCode?[{...makeRow('qa-unrelated','PROVINCE'),workCode:'31411',workCodeId:'',p301:{workCodeOverride:'31411'}}]:[])]}));
+ contractRegistry:[{...makeRow('qa-province','PROVINCE'),...(seedCode?{p301:{workCodeOverride:seedCode,...(seedCode==='20510'?{featureLabel:'อาคารหลัก'}:{})}}:{})},makeRow('qa-doh','DOH'),{...makeRow('qa-ready','PROVINCE'),p301:{workCodeOverride:'31510'}},...(seedCode?[{...makeRow('qa-unrelated','PROVINCE'),workCode:'31411',workCodeId:'',p301:{workCodeOverride:'31411'}}]:[])]}));
  const writes:any[]=[],unexpected:string[]=[];let denyNext=false;
  await page.addInitScript(f=>localStorage.setItem('pn-weekly-filters',JSON.stringify({funding:f,year:2569})),funding);
  await page.route('**/*',r=>{
@@ -142,12 +142,20 @@ test('Province depreciation defaults follow the chosen code but a manual categor
  expect(Object.hasOwn(first,'assetCategory')).toBe(false);
  await edit(page,'qa-province');await choose('20510');
  await expect(category).toHaveValue('สิ่งก่อสร้าง');
+ await expect(life).toHaveValue('0');
+ await form.locator('[name=confirmed]').check();
+ await form.getByRole('button',{name:'บันทึก พ.3-01',exact:true}).click();
+ await expect(form).toContainText('กรุณาเลือกลักษณะย่อยตามรหัสงานก่อนยืนยัน');
+ expect(writes).toHaveLength(1);
+ await page.locator('#operation-feedback .feedback-dismiss').click();await form.locator('[data-form-jump=p301-sec-1]').click();await form.locator('#p301-choice-variant-trigger').click();await form.locator('#p301-choice-variant-list').getByRole('option',{name:'อาคารหลัก · 40 ปี / 2.5%'}).click();
  await expect(life).toHaveValue('40');
+ await form.locator('[name=confirmed]').uncheck();
  const second=await save();
  expect(second.workCodeOverride).toBe('20510');
+ expect(second.featureLabel).toBe('อาคารหลัก');
  expect(Object.hasOwn(second,'assetCategory')).toBe(false);
  await edit(page,'qa-province');
- await category.selectOption('ถนน');
+ await form.locator('#p301-choice-assetCategory-trigger').click();await form.locator('#p301-choice-assetCategory-list').getByRole('option',{name:'ถนน',exact:true}).click();
  const manual=await save();expect(manual.assetCategory).toBe('ถนน');
  await edit(page,'qa-province');await choose('31510');
  await expect(category).toHaveValue('ถนน');

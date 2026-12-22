@@ -86,9 +86,15 @@ function _hwSelDepotMatches(registry, depotId) {
  * @param {object} [params.config] Optional highway config overrides.
  * @returns {object} Clean presentation view model.
  */
+const hwAreaValue=value=>String(value??'').trim();
+const hwPattaniArea=row=>({province:hwAreaValue(row.province??row.provinceName??row.province_name),amphoe:hwAreaValue(row.amphoe??row.amphoeName??row.amphoe_name??row.districtName??row.district_name),tambon:hwAreaValue(row.tambon??row.tambonName??row.tambon_name??row.subdistrictName??row.subdistrict_name)});
+const hwAreaMatches=(row,f={})=>{const area=hwPattaniArea(row);return (!f.province&&!f.amphoe&&!f.tambon)||area.province==='ปัตตานี'&&(!f.province||area.province===f.province)&&(!f.amphoe||area.amphoe===f.amphoe)&&(!f.tambon||area.tambon===f.tambon);};
+const hwFilterValues=values=>[...new Set(values.map(hwAreaValue).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th',{numeric:true}));
+const hwPattaniChoices=(rows,f={})=>{const area=rows.map(hwPattaniArea).filter(x=>x.province==='ปัตตานี');return {province:hwFilterValues(area.map(x=>x.province)),amphoe:hwFilterValues(area.map(x=>x.amphoe)),tambon:hwFilterValues(area.filter(x=>!f.amphoe||x.amphoe===f.amphoe).map(x=>x.tambon))};};
 export function selectHighwayWorkspaceViewModel({
  state = {},
  registryData = {},
+ sectionAreaRows = [],
  filters = {},
  selectedSectionId = null,
  selectedRouteId = null,
@@ -232,6 +238,12 @@ export function selectHighwayWorkspaceViewModel({
  const kmToM = rules.parseKmMetresStrict(filterObj.kmTo);
 
  const matchesDepot = _hwSelDepotMatches(registryData, filterObj.depotId);
+ const depotScoped=Boolean(filterObj.depotId&&registryData?.depot_assignment_v1===true);
+ const activeDepotRouteIds=depotScoped&&filterObj.routeDepotActiveOnly?new Set(normalizedSections.filter(s=>s.isActive&&matchesDepot(s.id)).map(s=>s.routeId)):null;
+ const sectionArea=filterObj.sectionArea||{},areaRows=(sectionAreaRows||[]).filter(r=>r.isActive!==false&&r.is_active!==false&&!r.isReadOnlySample);
+ const areaScoped=Boolean(sectionArea.province||sectionArea.amphoe||sectionArea.tambon);
+ const areaIds=areaScoped?new Set(areaRows.filter(row=>hwAreaMatches(row,sectionArea)).map(row=>String(row.sectionId??row.section_id??''))):null;
+ const sectionAreaOptions=hwPattaniChoices(areaRows,sectionArea);
  const sectionMatchesStatus = item =>
   statusFilter === 'all' ? true : statusFilter === 'active' ? item.isActive : !item.isActive;
 
@@ -263,7 +275,7 @@ export function selectHighwayWorkspaceViewModel({
 
  const filteredSections = normalizedSections
   .filter(s =>
-   sectionMatchesStatus(s) && matchesDepot(s.id) &&
+   sectionMatchesStatus(s) && matchesDepot(s.id) && (!areaIds||areaIds.has(s.id)) &&
    (!routeIdFilter || s.routeId === routeIdFilter) &&
    sectionMatchesKm(s) &&
    sectionMatchesQuery(s)
@@ -275,7 +287,7 @@ export function selectHighwayWorkspaceViewModel({
   );
 
  const filteredSectionRouteIds = new Set(filteredSections.map(s => s.routeId));
- const hasSectionOnlyFilter = Boolean(kmFromM !== null || kmToM !== null || (filterObj.depotId && registryData?.depot_assignment_v1 === true));
+ const hasSectionOnlyFilter = Boolean(kmFromM !== null || kmToM !== null || (depotScoped&&!activeDepotRouteIds) || areaScoped);
 
  const routeMatchesQuery = r => {
   if (!rawQuery) return true;
@@ -293,6 +305,7 @@ export function selectHighwayWorkspaceViewModel({
 
  const filteredRoutes = routesWithStats.filter(r => {
   if (!sectionMatchesStatus(r)) return false;
+  if(activeDepotRouteIds&&!activeDepotRouteIds.has(r.id))return false;
   if (routeIdFilter && r.id !== routeIdFilter) return false;
   if (!routeMatchesQuery(r)) return false;
   if (hasSectionOnlyFilter) return filteredSectionRouteIds.has(r.id);
@@ -412,7 +425,7 @@ export function selectHighwayWorkspaceViewModel({
   summaryMetrics,
   summaryCounts,
   sectionScopeWarning:pairedScope?.pairConflict ? invalidSectionGroup : '',
-  routeOptions,
+  sectionAreaOptions,routeOptions,
   filteredRoutes,
   filteredSections,
   selectedSection,
@@ -733,12 +746,15 @@ export function selectPavementViewModel({
   .map((seg, idx) => {
    const { identity, side, sourceStatus, note, position } = _hwSelLedgerSegment(seg, idx, 'PAV', sectionById, registrySlice, rules);
    const lane = rules.normalizeHighwayCodeInput(seg.lane) || 'all';
-   const roadType = rules.normalizeHighwayCodeInput(seg.roadType ?? seg.road_type) || (lane !== 'all' ? lane : '');
+   const recordedRoadType = rules.normalizeHighwayCodeInput(seg.roadType ?? seg.road_type);
+   const roadType = recordedRoadType || (lane !== 'all' ? lane : '');
    const roadForm = rules.normalizeHighwayCodeInput(seg.roadForm ?? seg.road_form);
    const lanesTotal = _hwSelNumOrNull(seg.lanesTotal ?? seg.lanes_total);
    const count = value=>/^[0-4]$/.test(String(value??'').trim()) ? Number(value) : null;
    const lanesLeft = count(seg.lanesLeft ?? seg.lanes_left);
    const lanesRight = count(seg.lanesRight ?? seg.lanes_right);
+   const laneCount=value=>/^\d{1,4}$/.test(String(value??'').trim())?Number(value):null;
+   const recordedLaneTotal=laneCount(seg.lanesTotal??seg.lanes_total)??(lanesLeft!==null&&lanesRight!==null?lanesLeft+lanesRight:null);
    const medianType = rules.normalizeHighwayCodeInput(seg.medianType ?? seg.median_type);
    const medianWidthM = _hwSelNumOrNull(seg.medianWidthM ?? seg.median_width_m);
    const surfaceType = rules.normalizeHighwayCodeInput(seg.surfaceType ?? seg.surface_type);
@@ -749,7 +765,7 @@ export function selectPavementViewModel({
     side,
     sideLabel: _hwSelSideLabel(side),
     lane,
-    roadType,
+    roadType,recordedRoadType,recordedLaneTotal,
     roadForm,
     lanesTotal,
     lanesLeft,
@@ -780,6 +796,10 @@ export function selectPavementViewModel({
  const f = filters && typeof filters === 'object' ? filters : {};
  const matchesDepot = _hwSelDepotMatches(registryData, f.depotId);
  const fSurface = rules.normalizeHighwayCodeInput(f.surfaceType);
+ const roadTypeOptions=hwFilterValues(normalizedSegments.map(s=>s.recordedRoadType));
+ const laneTotalOptions=hwFilterValues(normalizedSegments.map(s=>s.recordedLaneTotal));
+ const areaOptions=hwPattaniChoices(normalizedSegments,f);
+ const fLane=hwAreaValue(f.lanesTotal);
  const fQuery = rules.normalizeHighwayCodeInput(f.query);
  const queryLower = fQuery.toLocaleLowerCase('th');
  const codeToken = fQuery.replace(/^ทล\.?\s*/u, '').trim();
@@ -790,6 +810,9 @@ export function selectPavementViewModel({
   .filter(s => {
    if (!matchesDepot(s.sectionId)) return false;
    if (!sectionFilter.matches(s.sectionId)) return false;
+   if(f.roadType&&s.recordedRoadType!==f.roadType)return false;
+   if(fLane&&(s.recordedLaneTotal===null||String(s.recordedLaneTotal)!==fLane))return false;
+   if(!hwAreaMatches(s,f))return false;
    if (fSurface && fSurface !== 'all' && s.surfaceType.toLowerCase() !== fSurface.toLowerCase()) return false;
    if (fQuery&&!pair&&!(codeToken&&(rules.highwayCodeMatches(s.routeCode,codeToken)||rules.highwayCodeMatches(s.sectionCode,codeToken)))) {
     const hay = [s.routeCode, s.sectionCode, s.sectionName, s.surfaceType, s.lane]
@@ -842,7 +865,7 @@ export function selectPavementViewModel({
   sectionFilterOptions:sectionFilter.options,
   selectedSectionIds:sectionFilter.selectedIds,
   sectionScopeWarning:sectionFilter.warning(),
-  surfaceOptions,
+  surfaceOptions,roadTypeOptions,laneTotalOptions,areaOptions,
   summaryMetrics,
   surfaceCounts,
   filteredSegments,
@@ -909,6 +932,10 @@ export function selectRowViewModel({
 
  const f = filters && typeof filters === 'object' ? filters : {};
  const matchesDepot = _hwSelDepotMatches(registryData, f.depotId);
+ const parseKm=globalThis.__PN_HIGHWAY_IMPORT__?.pnRowChainage?.parse??rules.parseKmMetresStrict;
+ const rawFrom=hwAreaValue(f.kmFrom),rawTo=hwAreaValue(f.kmTo),from=rawFrom?parseKm(rawFrom):null,to=rawTo?parseKm(rawTo):null;
+ const kmInvalid=Boolean(rawFrom&&from===null||rawTo&&to===null);
+ const matchKm=s=>{if(kmInvalid)return false;if(from===null&&to===null)return true;const a=s.kmStartM,b=s.kmEndM;if(a===null||b===null||!(a<b))return false;if(from===null)return a<to;if(to===null)return b>from;if(from===to)return a<=from&&from<b;return rules.kmIntervalsOverlap(a,b,Math.min(from,to),Math.max(from,to));};
  const wMinRaw = String(f.widthMin ?? '').trim();
  const wMaxRaw = String(f.widthMax ?? '').trim();
  const wMin = wMinRaw !== '' && Number.isFinite(Number(wMinRaw)) ? Number(wMinRaw) : null;
@@ -923,6 +950,7 @@ export function selectRowViewModel({
   .filter(s => {
    if (!matchesDepot(s.sectionId)) return false;
    if (!sectionFilter.matches(s.sectionId)) return false;
+   if(!matchKm(s))return false;
    if (wMin !== null) {
     if (s.maxRowWidthM === null || s.maxRowWidthM < wMin) return false;
    }
@@ -992,7 +1020,7 @@ export function selectRowViewModel({
   sectionOptions,
   sectionFilterOptions:sectionFilter.options,
   selectedSectionIds:sectionFilter.selectedIds,
-  sectionScopeWarning:sectionFilter.warning(),
+  sectionScopeWarning:sectionFilter.warning(),kmInvalid,
   summaryMetrics,
   filteredSegments,
   selectedSegment,

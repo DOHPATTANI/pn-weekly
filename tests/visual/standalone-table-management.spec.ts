@@ -33,7 +33,7 @@ test('contract work-span actions only appear in management mode',async({page})=>
  const supervision=modal.locator('.personnel-editor > section.registry-section').filter({hasText:'ผู้ควบคุมงาน'});
  for(const [group,section] of [['inspection',inspection],['supervision',supervision]] as const){
   await section.locator('[data-contract-child-add]').click();
-  await page.locator('[data-contract-child-popup] input[name=name]').fill('QA '+group);
+  await page.locator('#contract-person-name-trigger').click();await page.locator('#contract-person-name-search').fill('QA '+group);await page.locator('#contract-person-name-list').getByRole('option',{name:'ใช้ข้อความ “QA '+group+'”'}).click();
   await page.locator('[data-contract-child-save]').click();
   await page.locator('[data-action-confirm-submit]').click();
   await expect(section.locator('[data-contract-child-delete]')).toBeAttached();

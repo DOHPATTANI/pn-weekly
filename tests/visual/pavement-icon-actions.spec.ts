@@ -82,7 +82,7 @@ for(const mode of ['light','dark'])test('pavement action icons stay centered and
  const min=await page.evaluate(()=>matchMedia('(max-width:640px),(pointer:coarse)').matches?44:36);
  const stats=await Promise.all(['map','detail','edit','delete'].map(action=>inspectAction(actions.locator('[data-pn-icon-action="'+action+'"]'),min)));
  expect(new Set(stats.map(x=>x.bg)).size).toBe(4);
- expect(stats[3]).toMatchObject({bg:'rgb(215, 25, 32)',fg:'rgb(255, 255, 255)'});
+ const expectedDelete=await actions.locator('[data-pn-icon-action=delete]').evaluate(el=>{const probe=document.createElement('span');probe.style.backgroundColor='var(--pn-icon-delete-bg)';el.append(probe);const result=getComputedStyle(probe).backgroundColor;probe.remove();return result;});expect(stats[3]).toMatchObject({bg:expectedDelete,fg:'rgb(255, 255, 255)'});
  await actions.getByRole('button',{name:'ดูรายละเอียด',exact:true}).click();
  const detail=page.locator('#pn-pavement-detail');
  await expect(detail).toBeVisible();

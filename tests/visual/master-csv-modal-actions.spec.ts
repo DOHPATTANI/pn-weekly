@@ -16,6 +16,10 @@ test('basic-data CSV actions preview without writing and retain native file sele
  });
  await page.goto('/catalog');
  await page.locator('#app .file-menu>summary').filter({visible:true}).first().click();
+ const opened=page.locator('#app .file-menu[open] .file-menu-items').first();
+ await expect(opened).toBeVisible();
+ const spacing=await opened.evaluate(el=>parseFloat(getComputedStyle(el).rowGap));
+ expect(spacing).toBeGreaterThanOrEqual(8);
  await page.locator('[data-master-csv-import]').filter({visible:true}).first().click();
  const form=page.locator('#master-import');
  const file=form.locator('#master-file'), read=form.getByRole('button',{name:'อ่านและตรวจข้อมูล'});

@@ -1,12 +1,12 @@
 const rowGeneralPageWidth=210*96/25.4, height=297*96/25.4;
-const columns=[19,71,257,340,542,622,695,765];
+const rowGeneralDefaultEdges=[19,71,257,340,542,622,695,765];
 const font='TH SarabunPSK';
 export const rowGeneralReportFont='18px "'+font+'"';
 const bodySize=18, lineStep=24, rowStep=28, gap=28;
 const escapes={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>escapes[c]);
 const widthText=value=>value==null||value===''?'':Number.isFinite(value)?value.toFixed(2):String(value);
-const center=i=>(columns[i]+columns[i+1])/2;
+
 const segmenter=new Intl.Segmenter('th',{granularity:'grapheme'});
 const splitLong=(value,limit,measure)=>{
  const lines=[];
@@ -24,7 +24,12 @@ const pageTableTop=i=>i===0?141:113;
 const pageTableBottom=i=>i===0?1034:1060;
 
 /** Lay out once for HTML/print and shared Canvas image output. measure(text) uses rowGeneralReportFont. */
-export function layoutRowGeneralReport(model,measure){
+export function layoutRowGeneralReport(model,measure,columnScale=[]){
+ const base=rowGeneralDefaultEdges;
+ const widths=base.slice(1).map((x,i)=>(x-base[i])*(Number.isFinite(columnScale[i])&&columnScale[i]>=.8&&columnScale[i]<=1.5?columnScale[i]:1));
+ const total=widths.reduce((a,b)=>a+b,0),span=base.at(-1)-base[0];
+ const columns=[base[0]];for(const w of widths)columns.push(columns.at(-1)+w*span/total);
+ columns[columns.length-1]=base.at(-1);
  const pages=[];
  let page;
  const openPage=()=>{
@@ -55,10 +60,12 @@ export function layoutRowGeneralReport(model,measure){
   }
  }
  if(!pages.length)throw new Error('ไม่พบรายการบัญชีเขตทางตามตัวกรอง');
- return {pages:pages.map(p=>renderPage(model,p,pages.length))};
+ return {pages:pages.map(p=>renderPage(model,p,pages.length,columns,measure))};
 }
 
-function renderPage(model,page,total){
+function renderPage(model,page,total,columns,measure){
+ const center=i=>(columns[i]+columns[i+1])/2;
+ const fitted=(value,i,pad=8)=>columns.every((v,j)=>v===rowGeneralDefaultEdges[j])?bodySize:Math.min(bodySize,bodySize*Math.max(1,columns[i+1]-columns[i]-pad)/Math.max(1,measure(String(value??''))));
  const commands=[];
  const text=(value,x,y,size=bodySize,align='center',bold=false)=>{
   if(value!==''&&value!=null)commands.push({type:'text',text:String(value),x,y,size,align,bold});
@@ -84,11 +91,11 @@ function renderPage(model,page,total){
   const baseline=g.y+18;
   text(g.ordinal,center(0),baseline);
   g.name.forEach((value,i)=>text(value,center(1),baseline+i*lineStep));
-  text(g.code,center(2),baseline);
+  text(g.code,center(2),baseline,fitted(g.code,2));
   g.rows.forEach((row,i)=>{
    const y=baseline+i*rowStep;
-   text(row.kmRange,columns[3]+13,y,bodySize,'left');
-   [row.left,row.right,row.total].forEach((value,j)=>text(widthText(value),center(j+4),y));
+   text(row.kmRange,columns[3]+13,y,fitted(row.kmRange,3,20),'left');
+   [row.left,row.right,row.total].forEach((value,j)=>text(widthText(value),center(j+4),y,fitted(widthText(value),j+4)));
   });
  }
  text('อัพเดตเมื่อ '+model.dateLabel,720,height-22,12,'right');
@@ -101,4 +108,52 @@ export function rowGeneralImageDocument(layout){return layout;}
 export function rowGeneralReportHTML({pages}){
  const css='<style>@page rowGeneralPage{size:A4 portrait;margin:0}.row-general-paper{display:block;width:210mm;height:297mm;background:#fff;color:#000;flex:none}.row-general-paper svg{display:block;width:100%;height:100%}@media print{body.p301-print-body:has(.row-general-paper){page:rowGeneralPage;margin:0;padding:0}.row-general-paper{break-inside:avoid}.row-general-paper+.row-general-paper{break-before:page}}</style>';
  return css+pages.map(({width,height,commands},i)=>`<section class="row-general-paper" aria-label="หน้าที่ ${i+1}/${pages.length}"><svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" font-family="${font}" fill="currentColor">${commands.map(c=>c.type==='line'?'<line x1="'+c.x+'" y1="'+c.y+'" x2="'+c.x2+'" y2="'+c.y2+'" stroke="currentColor" stroke-width=".7"/>':`<text x="${c.x}" y="${c.y}" font-size="${c.size}" font-weight="${c.bold?700:400}" text-anchor="${c.align==='left'?'start':c.align==='right'?'end':'middle'}">${escape(c.text)}</text>`).join('')}</svg></section>`).join('');
+}
+
+/** Roadnet print and image follow the eight-column workbook layout and its exact row values. */
+export function layoutRowRoadnetReport(model,measure,columnScale=[]){
+ const left=19,right=765,top=145,bottom=1060,headingHeight=64;
+ const widths=[12.625,12.625,12.625,10.625,10.625,13.625,7.625,11.5].map((v,i)=>v*(Number.isFinite(columnScale[i])&&columnScale[i]>=.8&&columnScale[i]<=1.5?columnScale[i]:1));
+ const sum=widths.reduce((a,b)=>a+b,0),edges=[left];
+ for(const w of widths)edges.push(edges.at(-1)+(right-left)*w/sum);edges[8]=right;
+ const center=i=>(edges[i]+edges[i+1])/2;
+ const headings=['กม.เริ่มต้น','กม.สิ้นสุด','ความกว้างเขตทางทั้งหมด','เขตทางซ้าย','เขตทางขวา','หลักฐานอ้างอิง','สถานะ','หมายเหตุ'];
+ const pages=[];
+ for(const group of model.groups){
+  const all=group.rows.map(row=>row.map((value,i)=>splitLong(value,edges[i+1]-edges[i]-10,measure)));
+  while(all.length<14)all.push(Array.from({length:8},()=>['']));
+  const titles=[...splitLong(group.subtitle,right-left-20,measure),...splitLong(group.bounds,right-left-20,measure)];
+  const tableTop=Math.max(top,60+titles.length*23);
+  if(tableTop+headingHeight+28>bottom)throw Error('หัวรายงาน Roadnet ยาวเกินพื้นที่หน้ากระดาษ');
+  let index=0;
+  while(index<all.length){
+   const commands=[];
+   const line=(x,y,x2,y2)=>commands.push({type:'line',x,y,x2,y2});
+   const txt=(value,x,y,size=bodySize,align='center',bold=false)=>{if(value!==''&&value!=null)commands.push({type:'text',text:String(value),x,y,size,align,bold});};
+   txt(group.title+(index?' (ต่อ)':''),rowGeneralPageWidth/2,35,20,'center',true);
+   titles.forEach((t,i)=>txt(t,rowGeneralPageWidth/2,59+i*23,18,'center',true));
+   const bodyTop=tableTop+headingHeight;
+   line(left,tableTop,right,tableTop);line(left,bodyTop,right,bodyTop);
+   line(edges[3],tableTop+26,edges[5],tableTop+26);
+   txt('ความกว้าง',(edges[3]+edges[5])/2,tableTop+20,18,'center',true);
+   headings.forEach((label,i)=>{
+    const lines=splitLong(label,edges[i+1]-edges[i]-8,measure);
+    const y=i===3||i===4?tableTop+43:tableTop+Math.max(14,(headingHeight-(lines.length-1)*19)/2+2);
+    lines.forEach((t,j)=>txt(t,center(i),y+j*19,17,'center',true));
+   });
+   let y=bodyTop,start=index;
+   for(;index<all.length;index++){
+    const cells=all[index],h=Math.max(27,Math.max(...cells.map(c=>c.length))*22+8);
+    if(y+h>bottom)break;
+    cells.forEach((ls,i)=>ls.forEach((t,j)=>txt(t,center(i),y+19+j*22)));
+    y+=h;line(left,y,right,y);
+   }
+   if(index===start)throw Error('ข้อมูลในแถว Roadnet ยาวเกินพื้นที่หน้ากระดาษ');
+   edges.forEach((x,i)=>line(x,tableTop+(i===4?26:0),x,y));
+   pages.push({width:rowGeneralPageWidth,height,commands});
+  }
+ }
+ if(!pages.length)throw Error('ไม่พบรายการบัญชีเขตทางตามตัวกรอง');
+ pages.forEach((p,i)=>p.commands.push({type:'text',text:'หน้าที่ '+(i+1)+'/'+pages.length,x:720,y:31,size:15,align:'right',bold:false}));
+ return {pages};
 }

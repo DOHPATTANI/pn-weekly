@@ -23,6 +23,18 @@ test('Dashboard visible drawer uses shared searchable choices without touching t
  const search=page.locator('#registry-filter-budget-search'),list=page.locator('#registry-filter-budget-list'),rows=page.locator('#dashboard-project-table tbody tr[data-id]');
  await press(page.locator('#dashboard-tools-toggle'));
  const drawer=page.locator('#dashboard-tools-panel');
+ await expect(drawer).toBeVisible();
+ const geometry=await drawer.evaluate(el=>[...el.querySelectorAll('.pn-smart-choice')].map(w=>{const l=w.querySelector('label')!,b=w.querySelector('button')!,a=l.getBoundingClientRect(),r=b.getBoundingClientRect(),c=getComputedStyle(b);return {labelHeight:a.height,gap:r.top-a.bottom,fieldHeight:w.getBoundingClientRect().height,border:c.borderTopColor,shadow:c.boxShadow};}));
+ expect(geometry).toHaveLength(6);
+ for(const selector of ['.pn-filter-host > .pn-filter-search','#dashboard-tools-toggle']){
+  const el=page.locator(selector).first();await expect(el).toBeVisible();
+  const style=await el.evaluate(e=>({border:getComputedStyle(e).borderTopWidth,shadow:getComputedStyle(e).boxShadow}));
+  expect(style.border).toBe('1px');expect(style.shadow).not.toBe('none');
+ }
+
+ for(const field of geometry){expect(field.labelHeight).toBeLessThanOrEqual(30);expect(field.gap).toBeLessThanOrEqual(10);expect(field.fieldHeight).toBeLessThanOrEqual(90);expect(field.shadow).not.toBe('none');expect(field.border).not.toBe('rgba(0, 0, 0, 0)');}
+
+
  const expectBacked=async(key:string)=>{
   const select=drawer.locator('#dashboard-'+key);
   await expect(select).toBeAttached();await expect(select).toBeHidden();
@@ -30,7 +42,7 @@ test('Dashboard visible drawer uses shared searchable choices without touching t
  };
  for(const key of ['budget','plan','stage','route'])await expectBacked(key);
  await expect(drawer.locator('#registry-filter-work-code-trigger')).toHaveCount(0);
- await press(drawer.locator('#dashboard-people-toggle'));
+ await expect(drawer.locator('#dashboard-people-toggle')).toHaveCount(0);
  for(const key of ['contractor','supervisor'])await expectBacked(key);
  await expect(page.locator('#category-filter:visible')).toHaveCount(0);
  const header=page.locator('#institutional-scope');
@@ -44,6 +56,10 @@ test('Dashboard visible drawer uses shared searchable choices without touching t
  },true));
  await expect(rows).toHaveCount(2);
  await press(trigger);
+ await expect.poll(()=>search.evaluate(el=>{
+ const input=el.getBoundingClientRect(),icon=el.parentElement!.querySelector('.pn-smart-choice-search-icon')!.getBoundingClientRect(),clear=el.parentElement!.querySelector('button')!.getBoundingClientRect(),style=getComputedStyle(el);
+ return input.left+parseFloat(style.paddingLeft)-icon.right>=5&&clear.left-(input.right-parseFloat(style.paddingRight))>=-1&&icon.left>=input.left&&icon.right<input.right&&clear.left>icon.right&&clear.right<=input.right+1;
+ })).toBeTruthy();
  await search.fill('ไม่พบแน่นอน');
  await expect(list.getByRole('option')).toHaveCount(0);
  await press(page.locator('#registry-filter-budget-popup').getByRole('button',{name:'ล้างคำค้น'}));

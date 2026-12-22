@@ -1,3 +1,4 @@
+import {toggleFixtureTheme} from './theme-fixture';
 import {expect,test} from '@playwright/test';
 import {applyWorkCodeCatalog,createReport,normalizeState} from '../../app.js';
 
@@ -63,7 +64,7 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await page.goto('/weekly');
  await expect(row('QA-PAID-NOW')).toHaveCount(1);await expect(toggle).toBeHidden();
  for(const mode of ['light','dark']){
-  if(await page.locator('html').getAttribute('data-ui-effective-mode')!==mode)await page.locator('#executiveTheme').click();
+  if(await page.locator('html').getAttribute('data-ui-effective-mode')!==mode)await toggleFixtureTheme(page);
   await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
   const colors=await table.evaluate(table=>{
    const paid=table.querySelector('tr[data-id="QA-PAID-NOW"]')!,normal=table.querySelector('tr[data-id="QA-UNPAID"]')!;
@@ -74,11 +75,15 @@ test('paid proof removes only verified work from active queue and keeps show-all
    const status=paid.querySelector('.pn-weekly-lifecycle-paid')!;
    const icon=table.querySelector('thead [data-sort-key] svg');
    const mobile=paid.querySelector('.pn-weekly-person-prefix svg');
-   return {ordinary,semantic:[color(status),resolve(status,'--status-success-fg')],
+   return {ordinary,semantic:[color(status),resolve(status,'--pn-status-badge-ink')],statusClass:status.classList.contains('pn-status-success'),statusGradient:getComputedStyle(status).backgroundImage,statusIcon:!!status.querySelector('svg'),
     icon:icon?[getComputedStyle(icon).stroke,color(icon)]:null,mobile:mobile?.getBoundingClientRect().width?[getComputedStyle(mobile).stroke,resolve(mobile,'--text-secondary')]:null};
   });
   for(const [paidColor,ordinaryColor] of colors.ordinary)expect(paidColor).toBe(ordinaryColor);
   expect(colors.semantic[0]).toBe(colors.semantic[1]);
+  expect(colors.semantic[0]).toBe('rgb(255, 255, 255)');
+  expect(colors.statusClass).toBe(true);
+  expect(colors.statusGradient).toContain('linear-gradient');
+  expect(colors.statusIcon).toBe(true);
   if(colors.icon)expect(colors.icon[0]).toBe(colors.icon[1]);
   if(colors.mobile)expect(colors.mobile[0]).toBe(colors.mobile[1]);
  }

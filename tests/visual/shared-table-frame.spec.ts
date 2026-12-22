@@ -106,6 +106,8 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
  const catalog=page.locator('.table-density').filter({has:page.locator('[data-table-size="catalog"]')});
  for(const viewport of [1659,390]){
  await page.setViewportSize({width:viewport,height:900});
+ const sharedSearch=page.locator('.pn-filter-host .pn-filter-search #catalog-search');
+ await expect(sharedSearch).toBeVisible();
  const catalogue=await catalog.evaluate(bar=>{
   const rect=bar.getBoundingClientRect();
   const count=bar.querySelector('label:has(select[data-table-size])')!.getBoundingClientRect();
@@ -115,10 +117,12 @@ test('Roadnet shared table frame aligns at both edges and retains usable horizon
   return {count:count.left-rect.left-parseFloat(css.paddingLeft),manage:rect.right-manage.right-parseFloat(css.paddingRight),
    countInset:count.left-rect.left, manageInset:rect.right-manage.right,
    overlap:Math.min(count.bottom,manage.bottom)-Math.max(count.top,manage.top),
-   gutter:getComputedStyle(scroll).scrollbarGutter,search:!!bar.querySelector('#catalog-search')};
+   gutter:getComputedStyle(scroll).scrollbarGutter,toolbarTop:rect.top};
  });
  console.log(JSON.stringify({kind:'contractors',...catalogue}));
- expect(catalogue.search).toBe(true);
+ const searchRect=await sharedSearch.boundingBox();
+ expect(searchRect).not.toBeNull();
+ expect(searchRect!.y+searchRect!.height).toBeLessThanOrEqual(catalogue.toolbarTop+1);
  expect(Math.abs(catalogue.count)).toBeLessThanOrEqual(2);
  expect(Math.abs(catalogue.manage)).toBeLessThanOrEqual(2);
  expect(catalogue.countInset).toBeGreaterThanOrEqual(8);

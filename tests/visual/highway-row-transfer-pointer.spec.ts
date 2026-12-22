@@ -53,8 +53,18 @@ for(const narrow of [false,true])for(const mode of ['light','dark'])test('ROW tr
  await page.evaluate(()=>document.fonts.ready);
  const report=page.locator('[data-hw-action=row-report]');
  const add=page.locator('[data-hw-add-row-entry]');
- const firstTitle=page.locator('[data-hw-select-row]').first().locator('td').first();
+ const firstRow=page.locator('[data-hw-select-row]').first();
+ const firstTitle=firstRow.locator('td:has(.hw-row-route-key)');
  await expect(firstTitle.locator('.hw-row-route-key')).toHaveText('ทล. 0042 0201');
+ const manage=page.locator('.selection-toolbar[data-selection-for="highway:row"] [data-selection-mode]');
+ await manage.click();
+ const checkbox=firstRow.locator('input[data-row-selector]');
+ await expect(checkbox).toBeVisible();
+ const focusBefore=await firstRow.getAttribute('aria-selected');
+ await checkbox.check();await expect(checkbox).toBeChecked();
+ await expect(firstRow).toHaveAttribute('aria-selected',focusBefore!);
+ await expect(menu).not.toHaveAttribute('open','');
+ await checkbox.uncheck();await manage.click();
  const coverage=page.locator('.hw-kpi-grid .v282-kpi').filter({hasText:'แนวเส้นแผนที่เขตทาง'});
  await expect(coverage.locator('.v')).toContainText('/');
  await expect(coverage.locator('.s')).toHaveCount(0);
@@ -163,6 +173,8 @@ for(const narrow of [false,true])for(const mode of ['light','dark'])test('ROW tr
   for(const label of await labels.all())await expect(label).toBeVisible();
  }
  await modal.locator('#hw-row-report-template').selectOption('roadnet');
- await expect(modal.locator('#hw-row-report-print-actions')).toBeHidden();
+ await expect(modal.locator('#hw-row-report-print')).toBeEnabled();
+ await expect(modal.locator('#hw-row-report-image')).toBeEnabled();
+ await expect(modal.locator('#hw-row-report-xlsx')).toBeEnabled();
  expect(unexpected).toEqual([]);
 });

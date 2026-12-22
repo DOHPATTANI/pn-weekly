@@ -29,7 +29,7 @@ for(const mode of ['light','dark'])test('asset header retains icon labels and wo
  const pdf=page.locator('#p301-year-export');
  const defaults=page.locator('#p301-defaults');
  const history=page.locator('#p301-routes');
- for(const [button,label] of [[preview,'ตัวอย่างรายงาน พ.3-01'],[pdf,'PDF รวมทุกปี'],[defaults,'ตั้งค่าแบบฟอร์ม'],[history,'ประวัติทรัพย์สิน']] as const){
+ for(const [button,label] of [[preview,'พิมพ์ / รายงาน'],[pdf,'PDF รวมทุกปี'],[defaults,'ตั้งค่าแบบฟอร์ม'],[history,'ประวัติทรัพย์สิน']] as const){
   await expect(button).toHaveClass(/pn-management-action/);
   await expect(button.locator('svg')).toHaveAttribute('aria-hidden','true');
   await expect(button.locator('span')).toHaveText(label);

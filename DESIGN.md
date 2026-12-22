@@ -227,3 +227,30 @@ This section updates the design system contract to match the live v27.4 Hallmark
    - Desktop `#executiveTheme` preserves `46px` (`right: 22px; bottom: 22px;`), while mobile `<=640px` uses `44px`.
    - At `320px`–`390px`: `#mobile-bottom-nav` fits all 5 tab labels cleanly (`--text-dock: 11px` at `<=374px`; dock inset clears `#executiveTheme` at `<=360px`), `.pn-scope-label` fits within `clientWidth`, `.table-density` on `quality` and `assetHistory` stays single-row (`flex-wrap: nowrap`), and pages maintain zero horizontal overflow.
    - Design reviews follow `.agents/skills/pn-impeccable-review/SKILL.md`, `docs/UI-LAYOUT-STANDARDS-v27.3.md`, and `docs/UI-RELEASE-GATE.md`.
+
+## Shared operational UI contract (approved 2026-12-23)
+- One shared theme palette in `src/theme-tokens.css`: use the approved vivid metric gradients for cards, semantic action icons (blue view, teal edit, rose delete) and status capsules with icon and readable white label. Warning/waiting is amber, successful/paid is green, expired is red. Neutral highlighted identifiers (contract number/work code) are dark gray gradients.
+- Table row surfaces alternate from theme tokens in `src/shared-table-chrome.css`; pin surfaces must match the row. Keep actual selection, hover, keyboard, mobile card, and print/map semantics intact.
+- Use `renderIconAction`, `renderPnStatusBadge`, shared metric renderer and identity classes; no per-page color overrides. Migrate legacy callers to the shared owner, and test desktop/mobile before claiming coverage. The source guard in `tests/shared-table-chrome-guard.test.mjs` enforces ownership; visual checks remain required.
+
+- Shared operational controls and badges use central depth tokens for inset highlights and soft shadow; interactive buttons lift/press briefly, without perpetual status animation. Respect both reduced-motion preference and the application motion switch; do not apply gameplay-like animation to official report/map content.
+
+- Metric-card and analytics frame elevation uses --pn-card-depth; hover/press only applies to interactive cards. Static status and identifier badges have depth but no idle looping effects.
+
+- Compact mobile controls preserve the 44px touch area while applying the same depth token to the actual painted ::before surface. Do not enlarge the painted control or animate noninteractive labels.
+
+- Expense recognition has its own semantic copper-brown gradient (status tone expense): distinct from neutral gray identity and from warning amber, while preserving the shared badge icon, white label, and depth.
+
+- Smart Dropdown uses a single compact field owner: label fits content, 6px label-to-trigger gap, at least 44px touch height, theme-contrast border, distinct surface and shared depth. Hidden native select remains the value owner. Popup and route entry use short opacity/translation-only motion; no delayed action, no replay on same-page render, respect reduced motion and app switch.
+
+- Shared search and filter disclosure use the same contrast border, separate surface and depth as Smart Dropdown; active state remains visible and existing focus/touch sizes are preserved.
+
+- Operational table perimeter shares the contrast outline and elevation token; stripe/pin/selection surfaces remain unchanged. No per-row elevation, no print/map effects, no change to horizontal scroll geometry.
+
+- Report archive uses the shared search/filter frame with local report status; institutional year and funding remain header-only. Theme mode is changed only through system settings, not a floating toggle.
+
+- Shared dialogs: top-right X is icon-only, frameless, 44px target and visible keyboard focus. Footer cancel/close first (left), destructive then primary action on the right; buttons and child/confirmation dialogs use same semantic gradient; view blue, edit/save green, delete rose, close neutral. Keep the specialized GIS/print layout and native submission/confirmation behavior.
+
+- Free-text master choices use the same SmartChoice popup with an explicit “ใช้ข้อความ” option for values absent from the catalog; original form value remains native, and no browser datalist is exposed. Personnel name and position span the form width; unit and dependent classification options synchronize without changing existing stored values.
+
+- Long entry forms (contract and P.3-01) share one numbered section navigation renderer and binder; P.3-01 sections cover asset recognition, depreciation, form information, signatories. Keep fields/native value owners and tax/depreciation logic unchanged.

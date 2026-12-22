@@ -1,6 +1,6 @@
 /** Shared read-only contract facets for overview, weekly reports and registry. */
 export const CONTRACT_VIEWS=Object.freeze(['dashboard','weekly','projects']);
-export const contractFilterDefaults=()=>({budget:'',plan:'',workCode:'',route:'',contractor:'',supervisor:'',category:'',status:'all',query:''});
+export const contractFilterDefaults=()=>({budget:'',plan:'',workCode:'',route:'',contractor:'',supervisor:'',category:'',status:'all',query:'',endFrom:'',endTo:'',nearDue:''});
 const contractFacet_clean=value=>String(value??'').trim();
 const contractFacet_lower=value=>contractFacet_clean(value).toLocaleLowerCase('th');
 // Route numbers are identifiers, not quantities; keep their registered leading zeros.
@@ -10,7 +10,7 @@ const contractFacet_NO_VALUE='__not_recorded__';
 const contractFacet_pair=(id,label=id)=>({value:id,label});
 const contractFacet_distinct=list=>[...new Map(list.filter(x=>x.value).map(x=>[x.value,x])).values()].sort((a,b)=>a.label.localeCompare(b.label,'th',{numeric:true}));
 /** All entry/status timestamps are supplied by the view; the mapping remains identical. */
-export function createContractFilterIndex({registry=[],workCodes=[],supervisors=[],contractors=[],stage=()=>''}={}){
+export function createContractFilterIndex({registry=[],workCodes=[],supervisors=[],contractors=[],stage=()=>'',deadline=()=>'',daysUntil=()=>NaN}={}){
  const byId=new Map();
  for(const r of registry){if(r.id)byId.set(r.id,r);if(r.projectId)byId.set(r.projectId,r);}
  const codesById=new Map(workCodes.map(c=>[c.id,c]));
@@ -45,6 +45,7 @@ export function createContractFilterIndex({registry=[],workCodes=[],supervisors=
   if(f.supervisor&&!x.personnel.some(y=>y.value===f.supervisor||y.label===f.supervisor))return false;
   if(f.category&&(f.category==='__none__'?Boolean(x.category):x.category!==f.category))return false;
   if(f.status&&f.status!=='all'&&stage(row)!==f.status)return false;
+  if(f.endFrom||f.endTo||f.nearDue){const end=deadline(row);if(!end||(f.endFrom&&end<f.endFrom)||(f.endTo&&end>f.endTo))return false;if(f.nearDue){const remaining=daysUntil(end),limit=Number(f.nearDue);if(!(stage(row)==='ongoing'&&remaining>=0&&remaining<=limit))return false;}}
   const q=contractFacet_lower(f.query);
   return !q||contractFacet_lower([p.contract,p.title,p.id,r.sourceId,x.firmLabel,x.budget,x.planLabel,x.code,x.codeRef,x.masterCode,x.codeLabel,...x.personnel.map(y=>y.label),...x.routes.flatMap(y=>[y.route,y.section,y.title])].join(' ')).includes(q);
  }

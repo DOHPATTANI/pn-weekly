@@ -438,3 +438,12 @@ input[data-pn-calendar-anchor] { display: none !important; }
  background-color: var(--pn-icon-delete-bg) !important;
  border-color: var(--pn-icon-delete-border) !important;
 }
+
+/* P.3-01 uses the shared long-form navigation and grouped cards. */
+#modal #p301-form > .form-section-rail {margin-block-end:var(--space-3);}
+#modal #p301-form .form-section-card {margin-block-end:var(--space-3);padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);}
+#modal #p301-form .form-section-head {margin-block-end:var(--space-3);}
+#modal #p301-form .form-section-head h3 {margin:0;}
+#modal .pn-grouped-dossier .record-section {box-shadow:var(--pn-control-depth);}
+
+#modal #p301-form .pn-smart-choice-trigger {scroll-margin-block-start:80px;}
