@@ -81,6 +81,52 @@ function hwSortRoutes(routes, sort) {
  });
 }
 
+const hwSectionColumns = [
+ ['routeCode', 'ทางหลวงหมายเลข'], ['sectionCode', 'ตอนควบคุม'], ['sectionName', 'ชื่อตอน'],
+ ['kmStartM', 'ช่วง กม.'], ['lengthKm', 'ระยะทางรวม (กม.)'], ['twoLaneKm', 'ระยะทางต่อ 2 ช่องจราจร (กม.)'],
+ ['depotName', 'หมวดทางหลวงที่รับผิดชอบ']
+];
+function hwSortSectionTable(sections, sort, distances, depotName) {
+ const key=sort?.key;
+ if(!hwSectionColumns.some(([column])=>column===key))return sections;
+ const numeric=['kmStartM','lengthKm','twoLaneKm'].includes(key), sign=sort.direction==='descending'?-1:1;
+ const value=section=>{
+  if(key==='depotName')return depotName(section);
+  if(key==='twoLaneKm')return distances.get(section.id)?.km;
+  if(key==='lengthKm'&&(section.kmStartM==null||section.kmEndM==null||section.kmEndM<section.kmStartM))return null;
+  return section[key];
+ };
+ const sortable=item=>item!==null&&item!==undefined&&String(item).trim()!==''&&(!numeric||Number.isFinite(Number(item)));
+ return sections.map(section=>({section,value:value(section)})).sort((a,b)=>{
+  const left=sortable(a.value),right=sortable(b.value);
+  if(!left||!right)return Number(right)-Number(left);
+  return sign*(numeric?Number(a.value)-Number(b.value):hwRouteCollator.compare(a.value,b.value));
+ }).map(item=>item.section);
+}
+
+const hwPavementSortKeys=['routeSection','kmStartM','laneSurfaces','laneTotal','area'];
+const hwRowColumns=[['routeSection','สายทาง / ตอน'],['totalRowWidthM','ความกว้างเขตทางทั้งหมด'],['kmStartM','ช่วง กม. (ระยะทาง)']];
+function hwSortLedgerTable(segments,sort,keys,value){
+ const key=sort?.key;if(!keys.includes(key))return segments;
+ const numeric=['kmStartM','laneTotal','totalRowWidthM'].includes(key),sign=sort.direction==='descending'?-1:1;
+ const exists=v=>v!=null&&String(v).trim()!==''&&(!numeric||Number.isFinite(Number(v)));
+ const compare=(a,b)=>!exists(a)||!exists(b)?Number(exists(b))-Number(exists(a)):
+  sign*(numeric?Number(a)-Number(b):hwRouteCollator.compare(a,b));
+ const tuple=key==='routeSection'||key==='area';
+ const read=seg=>key==='routeSection'?[seg.routeCode,seg.sectionCode]:value(seg,key);
+ return segments.map(seg=>({seg,key:read(seg)})).sort((a,b)=>{
+  if(!tuple)return compare(a.key,b.key);
+  for(let i=0;i<a.key.length;i++){
+   const delta=compare(a.key[i],b.key[i]);if(delta)return delta;
+  }
+  return 0;
+ }).map(row=>row.seg);
+}
+function hwLedgerSortHeader(key,label,sort,numeric=false){
+ const direction=sort?.key===key?sort.direction:'none';
+ return `<th scope="col" aria-label="${label}" data-pn-sort-column="${key}" aria-sort="${direction}"${numeric?' class="num"':''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
+}
+
 function hwNormalizeSectionRow(s, routeById) {
  const routeId = s.routeId ?? s.route_id ?? '';
  const route = routeById.get(routeId);
@@ -424,20 +470,19 @@ export const createHighwayPage = getBindings => ctx => {
  const sectionsPages = Math.max(1, Math.ceil(sections.length / pageSize));
  const sectionsPage = Math.max(1, Math.min(Number(hs.sectionsPage) || 1, sectionsPages));
  hs.sectionsPage = sectionsPage;
- const pagedSections = sections.slice((sectionsPage - 1) * pageSize, sectionsPage * pageSize);
 
  const pavSegments = pavVm.filteredSegments || [];
  const pavementMapIds = new Set(pavVm.mapFeatures.map(seg=>seg.id));
  const pavPages = Math.max(1, Math.ceil(pavSegments.length / pageSize));
  const pavementPage = Math.max(1, Math.min(Number(hs.pavementPage) || 1, pavPages));
  hs.pavementPage = pavementPage;
- const pagedPavements = pavSegments.slice((pavementPage - 1) * pageSize, pavementPage * pageSize);
+ const pagedPavements = hwSortLedgerTable(pavSegments,hs.pavementTableSort,hwPavementSortKeys,(seg,key)=>pavementTablePresentation.sortValue(seg,key)).slice((pavementPage - 1) * pageSize, pavementPage * pageSize);
 
  const rowSegs = rowVm.filteredSegments || [];
  const rowPages = Math.max(1, Math.ceil(rowSegs.length / pageSize));
  const rowPage = Math.max(1, Math.min(Number(hs.rowPage) || 1, rowPages));
  hs.rowPage = rowPage;
- const pagedRows = rowSegs.slice((rowPage - 1) * pageSize, rowPage * pageSize);
+ const pagedRows = hwSortLedgerTable(rowSegs,hs.rowTableSort,hwRowColumns.map(([key])=>key),(seg,key)=>seg[key]).slice((rowPage - 1) * pageSize, rowPage * pageSize);
 
  const isSynthetic = Boolean(vm.isSyntheticFallback || hs.isSyntheticFallback || sections.some(s => s.sourceSystem === 'synthetic_phase1_sample') || routes.some(r => r.sourceSystem === 'synthetic_phase1_sample'));
  const totalDbRoutes = vm.summaryCounts?.totalRouteCount ?? routes.length;
@@ -463,6 +508,12 @@ export const createHighwayPage = getBindings => ctx => {
    isSyntheticFallback: hs.isSyntheticFallback
   }));
  }
+ const depotNames = new Map((depotRegistry?.depots || []).map(depot => [String(depot.id), depot.name]));
+ const sectionDepots = new Map((depotRegistry?.sections || []).map(section => [String(section.id), section.depot_id]));
+ const sectionDepotNameFor = section => depotNames.get(String(sectionDepots.get(String(section.id)))) || '';
+ const pagedSections = hwSortSectionTable(sections,hs.sectionTableSort,sectionDistances,sectionDepotNameFor)
+  .slice((sectionsPage - 1) * pageSize, sectionsPage * pageSize);
+
  const sectionCoverage = [...sectionDistances.values()];
  const sectionUsable = sectionCoverage.filter(summary => summary.km !== null);
  const sectionIncomplete = sectionCoverage.filter(summary => !summary.complete).length;
@@ -783,7 +834,7 @@ ${hwMapUtilities()}
       <tr>
        ${hwRouteColumns.map(([key, label]) => {
         const direction = hs.routeTableSort?.key === key ? hs.routeTableSort.direction : 'none';
-        return `<th scope="col" data-pn-sort-column="${key}" aria-sort="${direction}"${key === 'sectionCount' ? ' class="num"' : ''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
+        return `<th scope="col" aria-label="${label}" data-pn-sort-column="${key}" aria-sort="${direction}"${key === 'sectionCount' ? ' class="num"' : ''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
        }).join('')}
        <th>จัดการ</th>
       </tr>
@@ -821,8 +872,6 @@ ${hwMapUtilities()}
    +(value.km!==null&&!value.complete?'<div class="sub">ข้อมูลไม่ครบช่วง</div>':'')+'</div>';
  };
  const renderSectionsTab = () => {
-  const depotNames = new Map((Array.isArray(depotRegistry?.depots) ? depotRegistry.depots : []).map(depot => [depot.id, depot.name]));
-  const sectionDepots = new Map((depotRegistry?.sections || []).map(section => [String(section.id), section.depot_id]));
   const routeOpts = vm.routeOptions || routes.map(r => ({ value: r.id, label: `ทล. ${r.routeCode} · ${r.officialName}` }));
   return `
    <section class="card hw-filter-bar hw-filter-list" aria-label="ตัวกรองทะเบียนตอนควบคุม">
@@ -860,13 +909,10 @@ ${hwMapUtilities()}
      <table class="tbl operational-table hw-table" data-table-owner="highways-sections" data-own-row-details>
       <thead>
        <tr>
-        <th>ทางหลวงหมายเลข</th>
-        <th>ตอนควบคุม</th>
-        <th>ชื่อตอน</th>
-        <th>ช่วง กม.</th>
-        <th class="num">ระยะทางรวม (กม.)</th>
-        <th class="num">ระยะทางต่อ 2 ช่องจราจร (กม.)</th>
-        <th>หมวดทางหลวงที่รับผิดชอบ</th>
+        ${hwSectionColumns.map(([key,label])=>{
+         const direction=hs.sectionTableSort?.key===key?hs.sectionTableSort.direction:'none';
+         return `<th scope="col" aria-label="${label}" data-pn-sort-column="${key}" aria-sort="${direction}"${['lengthKm','twoLaneKm'].includes(key)?' class="num"':''}><button type="button" class="sort-head" data-pn-column-sort="${key}" aria-label="เรียงตาม${label}">${label}<span class="sort-direction" aria-hidden="true"></span></button></th>`;
+        }).join('')}
         <th>จัดการ</th>
        </tr>
       </thead>
@@ -878,7 +924,7 @@ ${hwMapUtilities()}
         <td class="tabular-nums"><strong>กม. ${hwEsc(sec.kmStartLabel)} - กม. ${hwEsc(sec.kmEndLabel)}</strong></td>
         <td class="num tabular-nums">${hwEsc(formatSectionDistanceKm(sec.lengthKm))}</td>
         <td class="num tabular-nums">${renderSectionTwoLane(sec)}</td>
-        <td>${hwEsc(depotNames.get(sectionDepots.get(String(sec.id))) || 'ยังไม่ระบุ')}</td>
+        <td>${hwEsc(sectionDepotNameFor(sec) || 'ยังไม่ระบุ')}</td>
         <td class="management-column">
          <div class="row-actions hw-pav-actions">
           ${renderIconAction('map','data-hw-show-section-map',sec.id,{label:'ดูแผนที่'})}
@@ -968,7 +1014,7 @@ ${hwMapUtilities()}
      <table class="tbl operational-table hw-table" data-table-owner="highways-pavement" data-pavement-table data-own-row-details>
       <thead>
        <tr>
-        ${pavementTablePresentation.headings.map(label=>'<th scope="col">'+label+'</th>').join('')}
+        ${pavementTablePresentation.headings.map((label,index)=>hwLedgerSortHeader(hwPavementSortKeys[index],label,hs.pavementTableSort,index===3)).join('')}
         <th>จัดการ</th>
        </tr>
       </thead>
@@ -1091,9 +1137,7 @@ ${hwMapUtilities()}
      <table class="tbl operational-table hw-table" data-table-owner="highways-row">
       <thead>
        <tr>
-        <th>สายทาง / ตอน</th>
-        <th class="num">ความกว้างเขตทางทั้งหมด</th>
-        <th>ช่วง กม. (ระยะทาง)</th>
+        ${hwRowColumns.map(([key,label])=>hwLedgerSortHeader(key,label,hs.rowTableSort,key==='totalRowWidthM')).join('')}
         <th>จัดการ</th>
        </tr>
       </thead>

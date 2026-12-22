@@ -2491,8 +2491,8 @@ const mountPNCompactFilters=(()=>{
  };
 })();
 import {createReleaseRouter,bindCoherentRefreshNotice,matchesReleaseStylesheet,releasePrintStylesheet} from './offline-release-pins.js';
-const PN_OFFLINE_ID="11202cb879af6779";
-const PN_OFFLINE_DIGESTS={"styles.css":"79c7514a5c45932f434a7f2df62faf8f6d80dd129ca8749c241e5fe9f96706d1","roadnet.js":"2b52057ac96ba579bd0b5439399110d77abddd0aabdeee1622ca56165497f1be","highway-page.js":"05aa53cc9e7ccd90909b6f24dd9f30cf6c0629441067916a1723b2cb2dfc24fd","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"feda51f69ad1aa5ef0777b0a9301cfe3926f4155a192c4ca35e7db2738508d81","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"5e785f6f6e7e962341692bc6cac55a3af0b9eb5d84d12177392cbf11665e93c2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"15b62e463c7e038f57f89643723cc47323375192d61a0eacc639c12928d179f8","row-leaflet.js":"c989dc33d4bec6d2855bf5e5b15c3115e2658bf128a271e7c74a0e3932aeaacc","row-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","row-leaflet.css":"337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303","row-map-editor-v2.js":"1de3674002a860520f319ae86b6b3ccf8d5727c6b95b5edbf14b664bf101cdd7","row-map-readback-v2.js":"a16f05a2b78877f41694e307eb5793d58295b97e1594f3c6629a4b69ac7dafa3","highway-controller.js":"28bec33d36f7e694bd2e0bf4c6a0942d1c9056b6269fceb57f5788eb4bd918d8","contract-controls-page.js":"ef43e11e1d13d5a414399854691bb327ccadf41cffb0f5c0f76b921293e28f8c","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"c6612084993e8671b641233fec5491e671df0804bd40d7d8f0c5978a2e222f53","highway-direction-session.js":"ae014102912a51bcd156afbb94b99bcb3b9dcb0c4d915bf18783ecb29687f054","highway-uploaded-reference.js":"b012aeaa65ee5077559ec0b43a951addcb3e14525869a60760aec501510f97b6","highway-direction-dialog.js":"2da7f7d06edcd36aec40ad4e6b94086a8fb696ddac998119df368d343677d22e","highway-gis-codec.js":"5eb4d2f15b642d9d01e9e399d2278e100230373502116127a3421fcee24be46c","highway-direction-leaflet.js":"508895334f7bdada25946e9988150393233a90a5e42af9714c8c012a5c1c8925","pn-direction-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
+const PN_OFFLINE_ID="8f38b84871c159a0";
+const PN_OFFLINE_DIGESTS={"styles.css":"85a424adba9dc659127e479aa7d03bff847f1ec25939f6979262eb4a115d5dbc","roadnet.js":"f1b644b9870c94fe0a75ca033ee0e742902d5858033ca337e8f20e14084e9bba","highway-page.js":"c885ab224f7078af4ea158ce4d770563e1cade859af05d5bd7a8d1b17665bfc7","report-output.js":"1edd25ade6e4a5383516edba00333643a15e638c76cd4da79325038dcf95e6bc","weekly-image-renderer.js":"ece1e8965ea1e6466ab985708c0bfc89ea2fcbea8c12b0bc0fdf7c13d5562ebc","dashboard-page.js":"d55a9e0d17a87ec50fd77f932ddd108f23b22e11e5b28b8e0e92c7fe95876432","weekly-page.js":"feda51f69ad1aa5ef0777b0a9301cfe3926f4155a192c4ca35e7db2738508d81","projects-page.js":"ad0595a8515ce7a101d3a1b227898542a4304fe9fb73194b96df27b65f176fc6","p301-page.js":"03633c8d89966b80fef3029735c05ec0fef4e11aeb548b1ee0400c1d87c8c29e","asset-history-page.js":"5e785f6f6e7e962341692bc6cac55a3af0b9eb5d84d12177392cbf11665e93c2","reports-page.js":"bab3e6cc904acb670a14179bc8914a438dfc6be956378c5da9f9cf7b26e28081","catalog-page.js":"b3d6a2b8fa60ac16df24eebb179426d124b2f909ce311753ef469b385c03d0b0","audit-page.js":"149b13441a24497be69dc1a32e06c91e95de3227e894e9be5a999dc25c3b6c06","settings-page.js":"1d0f3b69cb9441b7c3f8e0db6577f23bd8c9e34b0a02f0f1e8afd6ec9823e135","quality-page.js":"cbda0db95c83893f5b9b03b7ae645e2dbadb0220208b8075db1f1df7315b22ed","pavement-ledger.js":"15b62e463c7e038f57f89643723cc47323375192d61a0eacc639c12928d179f8","row-leaflet.js":"c989dc33d4bec6d2855bf5e5b15c3115e2658bf128a271e7c74a0e3932aeaacc","row-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","row-leaflet.css":"337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303","row-map-editor-v2.js":"1de3674002a860520f319ae86b6b3ccf8d5727c6b95b5edbf14b664bf101cdd7","row-map-readback-v2.js":"a16f05a2b78877f41694e307eb5793d58295b97e1594f3c6629a4b69ac7dafa3","highway-controller.js":"b158a8cdd343983751166ecca644a3eca04408a39400464850c84d1cfd9e2d63","contract-controls-page.js":"ef43e11e1d13d5a414399854691bb327ccadf41cffb0f5c0f76b921293e28f8c","contract-import-review.js":"db3550e9582fde405942248c43cd93d07fa1973f3ec9a90548ec0182ee47d5d1","province-g3.js":"6a3693de346fcb6a4c1aa7c968781cb36fc6150fba815963cfb1d2df9993ff0d","offline-release-pins.js":"c6612084993e8671b641233fec5491e671df0804bd40d7d8f0c5978a2e222f53","highway-direction-session.js":"ae014102912a51bcd156afbb94b99bcb3b9dcb0c4d915bf18783ecb29687f054","highway-uploaded-reference.js":"b012aeaa65ee5077559ec0b43a951addcb3e14525869a60760aec501510f97b6","highway-direction-dialog.js":"2da7f7d06edcd36aec40ad4e6b94086a8fb696ddac998119df368d343677d22e","highway-gis-codec.js":"5eb4d2f15b642d9d01e9e399d2278e100230373502116127a3421fcee24be46c","highway-direction-leaflet.js":"508895334f7bdada25946e9988150393233a90a5e42af9714c8c012a5c1c8925","pn-direction-leaflet-vendor.js":"db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a","THSarabun.ttf":"2936ea292bf2b82c572ed50837dc4a04170076b561bbfc5a9306037a989b470a","manifest.webmanifest":"f9c5da0ca8ca479e61d4432f2aea06b8c9fc9f90a0873137ffe6a38d11c0b739","icons/icon-192.png":"0a05857467fce63c561f923709377f0049cc146f707dbcadf6beed0b1843b164","icons/icon-512.png":"5b259e05ca5933624593825e52ff6daf62962c847fff1aa297da986cc4fe400e","icons/apple-touch-icon.png":"3c57f72cde0c0e6b09fe1e7038ac184b76898251554e9086b40d0f0624b5ab79"};
 const pnOfflineHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
 export function offlineAppURL(html,scope){
  const scripts=[...String(html).matchAll(/<script\b[^>]*\bsrc="(app\.js\?v=(?:[a-f0-9]{16}|27\.3\.5))"/g)];
@@ -2645,6 +2645,15 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   }catch{return null;}
  })();
  let saved=widths;
+ const handles=new Map();
+ const announce=(head,handle)=>{
+  const width=Math.round(head.getBoundingClientRect().width);
+  if(!width)return;
+  // Automatic layout may fall outside the limits used for manual resizing.
+  handle.setAttribute('aria-valuemin',String(Math.min(minWidth(head),width)));
+  handle.setAttribute('aria-valuemax',String(Math.max(maxWidth,width)));
+  handle.setAttribute('aria-valuenow',String(width));
+ };
  const apply=value=>{
   table.toggleAttribute('data-pn-width-locked',Boolean(value));
   for(const head of heads){
@@ -2654,6 +2663,7 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   }
   if(value)table.style.setProperty('--pn-table-column-width',heads.reduce((sum,head)=>sum+value[head.dataset.pnSortColumn],0)+'px');
   else table.style.removeProperty('--pn-table-column-width');
+  for(const [head,handle] of handles)announce(head,handle);
  };
  const persist=value=>{
   saved=value;
@@ -2673,7 +2683,6 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   persist(null);apply(null);reset.disabled=true;menu.open=false;menu.querySelector('summary').focus();
  };
  reset.disabled=!saved;
- apply(saved);
  for(const head of heads){
   const key=head.dataset.pnSortColumn,min=minWidth(head);
   const handle=document.createElement('span');
@@ -2681,11 +2690,10 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   handle.tabIndex=0;handle.setAttribute('role','separator');handle.setAttribute('aria-orientation','vertical');
   handle.setAttribute('aria-label','ปรับความกว้าง '+head.querySelector('button').textContent.trim());
   handle.setAttribute('aria-valuemin',String(min));handle.setAttribute('aria-valuemax',String(maxWidth));
-  const announce=()=>handle.setAttribute('aria-valuenow',String(saved?.[key]??measure()[key]));
-  announce();
-  handle.onfocus=announce;
+  handles.set(head,handle);
+  handle.onfocus=()=>announce(head,handle);
   const adjusted=(base,width)=>({...base,[key]:Math.max(min,Math.min(maxWidth,Math.round(width)))});
-  const commit=value=>{persist(value);apply(value);announce();reset.disabled=false;};
+  const commit=value=>{persist(value);apply(value);reset.disabled=false;};
   let drag;
   handle.onpointerdown=event=>{
    if(event.button!==0||!desktop.matches)return;
@@ -2697,14 +2705,14 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
    const delta=event.clientX-drag.startX;
    if(!delta&&!drag.next)return;
    drag.next=adjusted(drag.base,drag.base[key]+delta);
-   apply(drag.next);handle.setAttribute('aria-valuenow',String(drag.next[key]));
+   apply(drag.next);
   };
   handle.onpointerup=event=>{
    if(drag?.id!==event.pointerId)return;
    const next=drag.next;drag=null;
    if(next)commit(next);
   };
-  const cancel=()=>{if(drag){drag=null;apply(saved);announce();}};
+  const cancel=()=>{if(drag){drag=null;apply(saved);}};
   handle.onpointercancel=cancel;handle.onlostpointercapture=cancel;
   handle.onkeydown=event=>{
    if(!desktop.matches||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
@@ -2714,6 +2722,7 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   };
   head.append(handle);
  }
+ apply(saved);
 }
 // ==================== 10. MASTER CSV / STABLE SIX-DIGIT CODES ====================
 export const masterLabels={contractors:'ผู้รับจ้าง',supervisors:'บุคลากร',workTypes:'ประเภทงาน',workNames:'ชื่องาน',workCodes:'รหัสงาน',budgetAccounts:'บัญชีงบประมาณ',years:'ปีงบประมาณ'};
@@ -3510,7 +3519,7 @@ function mountHighwayManagementToolbar(table,bar,owner){
  }
  button.dataset.highwayTableManage='';
  bar.append(button);
- if(owner==='highways-routes')mountDesktopTableColumnWidths(table,bar);
+ if(owner!=='highways-search')mountDesktopTableColumnWidths(table,bar);
 }
 function mountTablePresentation(){
  for(const table of $$('#app table')){

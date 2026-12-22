@@ -10995,9 +10995,9 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 #app.highways-ui [data-pavement-table] .hw-pav-heading { white-space: normal; }
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing) { width: 100%; min-width: 0; table-layout: fixed; }
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing) :is(td, th) { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th { width: 19% !important; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th:nth-child(3) { width: 34% !important; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th:nth-child(4) { width: 9% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th { width: 19% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th:nth-child(3) { width: 34% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th:nth-child(4) { width: 9% !important; }
 #app.highways-ui .hw-pav-lanes {
  display: flex;
  flex-wrap: wrap;
@@ -14929,7 +14929,13 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
   width: var(--pn-column-width) !important;
   min-width: var(--pn-column-width) !important;
  }
- #app table.operational-table[data-pn-width-locked] th.management-column { width: var(--pn-action-column-width); }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing:is([data-table-owner="highways-sections"],[data-table-owner="highways-pavement"],[data-table-owner="highways-row"]) { --pn-action-column-width: 220px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing :is(th,td).management-column {
+  box-sizing: border-box;
+  width: var(--pn-action-column-width) !important;
+  min-width: var(--pn-action-column-width) !important;
+  max-width: var(--pn-action-column-width) !important;
+ }
  #app table.operational-table[data-pn-width-locked] td { overflow-wrap: anywhere; }
 }
 /* required styles */

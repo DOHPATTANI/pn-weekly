@@ -779,6 +779,9 @@ const highwayState={
  selectedRowId:'',
  searchPage:1,
  routesPage:1,
+ sectionTableSort:null,
+ pavementTableSort:null,
+ rowTableSort:null,
  sectionsPage:1,
  pavementPage:1,
  rowPage:1,
@@ -2344,14 +2347,16 @@ function bindHighways(){
   highwayState.browseMapFocusSectionId=null;
   (0, host.render)();
  });
- (0, host.$$)('[data-table-owner="highways-routes"] [data-pn-column-sort]').forEach(button=>button.onclick=()=>{
-  const key=button.dataset.pnColumnSort;
-  const current=highwayState.routeTableSort;
-  highwayState.routeTableSort={key,direction:current?.key===key&&current.direction==='ascending'?'descending':'ascending'};
-  highwayState.routesPage=1;
-  (0, host.render)();
-  (0, host.$)(`[data-table-owner="highways-routes"] [data-pn-column-sort="${key}"]`)?.focus({preventScroll:true});
- });
+ for(const [owner,sortKey,pageKey] of [['highways-routes','routeTableSort','routesPage'],['highways-sections','sectionTableSort','sectionsPage'],['highways-pavement','pavementTableSort','pavementPage'],['highways-row','rowTableSort','rowPage']]){
+  const table=`[data-table-owner="${owner}"]`;
+  (0, host.$$)(`${table} [data-pn-column-sort]`).forEach(button=>button.onclick=()=>{
+   const key=button.dataset.pnColumnSort,current=highwayState[sortKey];
+   highwayState[sortKey]={key,direction:current?.key===key&&current.direction==='ascending'?'descending':'ascending'};
+   highwayState[pageKey]=1;
+   (0,host.render)();
+   (0,host.$)(`${table} [data-pn-column-sort="${key}"]`)?.focus({preventScroll:true});
+  });
+ }
  (0, host.$$)('[data-hw-page]').forEach(btn=>btn.onclick=()=>{
   const [tabName,p]=btn.dataset.hwPage.split(':');
   const nextPage=Math.max(1,Number(p)||1);
