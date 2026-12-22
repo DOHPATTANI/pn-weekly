@@ -535,7 +535,9 @@ export const createHighwayPage = getBindings => ctx => {
     }).join('')}</section>`
   : '';
 
+ const scopeWarning=(activeTab==='row'?rowVm:activeTab==='pavement'?pavVm:vm).sectionScopeWarning;
  const sourceNoticeHTML = `
+  ${scopeWarning?`<p class="notice" role="status">${hwEsc(scopeWarning)}</p>`:''}
   ${hs.error ? `<div class="notice" role="alert">ไม่สามารถเชื่อมต่อฐานข้อมูลทะเบียนทางหลวง: ${hwEsc(hs.error)} (${(hs.registryData?.routes?.length||hs.registryData?.sections?.length) ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด' : 'ยังไม่มีข้อมูลที่โหลดไว้บนอุปกรณ์นี้'})</div>` : typeof navigator!=='undefined'&&navigator.onLine===false&&!(hs.registryData?.routes?.length||hs.registryData?.sections?.length) ? '<div class="notice" role="alert">ออฟไลน์: ยังไม่มีข้อมูลที่โหลดไว้บนอุปกรณ์นี้</div>' : isSynthetic ? '<p class="notice">แสดงข้อมูลตัวอย่างสำรอง ไม่ใช่ทะเบียนทางหลวงจริง</p>' : ''}
  `;
 
@@ -569,7 +571,9 @@ export const createHighwayPage = getBindings => ctx => {
  const sectionDepotName = hs.tab === 'sections' && hs.sectionDepotId
   ? (hs.sectionDepotId === 'unassigned' ? 'ยังไม่ระบุหมวด' : depotOptions.find(depot => String(depot.id) === hs.sectionDepotId)?.name)
   : '';
- const reportButton=(isRow=false,disabled=false)=>'<button type="button" class="btn" data-hw-action="'+(isRow?'row-report':'table-report')+'"'+(disabled?' disabled':'')+'>'+miniIcon('print')+'<span>พิมพ์ / รายงาน</span></button>';
+ const compactLabel=(label,short)=>` aria-label="${hwEsc(label)}" title="${hwEsc(label)}" data-hw-compact-label="${hwEsc(short)}"`;
+ const reportButton=(isRow=false,disabled=false)=>'<button type="button" class="btn" data-hw-action="'+(isRow?'row-report':'table-report')+'"'+(disabled?' disabled':'')+compactLabel('พิมพ์ / รายงาน','รายงาน')+'>'+miniIcon('print')+'<span>พิมพ์ / รายงาน</span></button>';
+ const addToolbarButton=(hook,label)=>`<button type="button" class="btn primary" ${hook}${compactLabel(label,'เพิ่ม')}><span>${hwEsc(label)}</span></button>`;
  const registryTransfer=()=>transferMenu('นำเข้า','<button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="registry_bundle">นำเข้า Shapefile (.zip)</button>')
   +transferMenu('ส่งออก',`${sectionDepotName ? `<p class="sub" data-hw-export-scope>${hwEsc(sectionDepotName)} · ${rawSections.length} ตอนตามตัวกรอง</p>` : ''}<button type="button" class="btn${sectionDepotName ? ' hw-depot-export' : ''}" data-hw-export="registry-csv" ${isSynthetic||!rawRoutes.length||!rawSections.length?'disabled':''}>${hs.tab==='sections' && hs.sectionDepotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>`,{wideOnPhone:!!sectionDepotName});
 
@@ -827,7 +831,7 @@ ${hwMapUtilities()}
     <div class="hw-pane-head"><div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการรายการทะเบียนสายทาง">
 
       ${reportButton()}${registryTransfer()}
-     ${`<button type="button" class="btn primary" data-hw-action="add-route">เพิ่มสายทาง</button>`}
+      ${addToolbarButton('data-hw-action="add-route"','เพิ่มสายทาง')}
     </div></div>
     <div class="table-scroll">
     <table class="tbl operational-table hw-table" data-table-owner="highways-routes">
@@ -904,7 +908,7 @@ ${hwMapUtilities()}
     ${browseMap("sections", `<section class="card hw-list-card hw-table-pane" aria-label="ทะเบียนตอนควบคุม">
      <div class="hw-pane-head"><div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลตอนควบคุม">
       ${reportButton()}${registryTransfer()}
-      ${`<button type="button" class="btn primary" data-hw-action="add-section">เพิ่มตอนควบคุม</button>`}
+      ${addToolbarButton('data-hw-action="add-section"','เพิ่มตอนควบคุม')}
      </div></div>
    <div class="table-scroll">
      <table class="tbl operational-table hw-table" data-table-owner="highways-sections" data-own-row-details>
@@ -972,7 +976,7 @@ ${hwMapUtilities()}
      <label class="field">ตอนควบคุม
       <select id="hw-pav-section">
        <option value="">ทุกตอนควบคุม</option>
-       ${(pavVm.sectionOptions || []).map(o => `<option value="${hwEsc(o.id)}" ${String(pf.sectionId || '') === String(o.id) ? 'selected' : ''}>${hwEsc(o.label)}</option>`).join('')}
+       ${(pavVm.sectionFilterOptions || pavVm.sectionOptions || []).map(o => `<option value="${hwEsc(o.id)}" ${String(pf.sectionId || '') === String(o.id) ? 'selected' : ''}>${hwEsc(o.label)}</option>`).join('')}
       </select>
      </label>
      ${depotFilter('hw-pav-depot', pf.depotId)}
@@ -1009,7 +1013,7 @@ ${hwMapUtilities()}
       ${reportButton()}
       ${transferMenu('นำเข้า', `<button type="button" class="btn" data-hw-import-csv>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="pavement_xml">นำเข้า XML/GML</button>`)}
       ${transferMenu('ส่งออก', `<button type="button" class="btn${pf.depotId ? ' hw-depot-export' : ''}" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>${pf.depotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV (เพื่อดูข้อมูล)'}</button><button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`,{wideOnPhone:!!pf.depotId})}
-      ${PN_PAVEMENT_FORM_ENABLED&&!isSynthetic?'<button type="button" class="btn primary" data-hw-add-pavement-entry>เพิ่มบัญชีผิวทาง</button>':''}
+      ${PN_PAVEMENT_FORM_ENABLED&&!isSynthetic?addToolbarButton('data-hw-add-pavement-entry','เพิ่มบัญชีผิวทาง'):''}
      </div>
     </div>
     <div class="table-scroll">
@@ -1096,7 +1100,7 @@ ${hwMapUtilities()}
      <label class="field">ตอนควบคุม
       <select id="hw-row-section">
        <option value="">ทุกตอนควบคุม</option>
-       ${(rowVm.sectionOptions || []).map(o => `<option value="${hwEsc(o.id)}" ${String(rf.sectionId || '') === String(o.id) ? 'selected' : ''}>${hwEsc(o.label)}</option>`).join('')}
+       ${(rowVm.sectionFilterOptions || rowVm.sectionOptions || []).map(o => `<option value="${hwEsc(o.id)}" ${String(rf.sectionId || '') === String(o.id) ? 'selected' : ''}>${hwEsc(o.label)}</option>`).join('')}
       </select>
      </label>
      ${depotFilter('hw-row-depot', rf.depotId)}
@@ -1133,7 +1137,7 @@ ${hwMapUtilities()}
      <div class="hw-export-group hw-ledger-csv-toolbar" aria-label="จัดการข้อมูลเขตทาง">
       ${reportButton(true,isSynthetic||!rowSegs.length)}
       ${transferMenu('นำเข้า/ส่งออก', `<button type="button" class="btn" data-hw-go-import="row_csv">นำเข้า CSV</button><button type="button" class="btn${rf.depotId ? ' hw-depot-export' : ''}" data-hw-export="row-csv" ${rowSegs.length ? '' : 'disabled'}>${rf.depotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV'}</button>`, {anchored:true})}
-      ${!isSynthetic?'<button type="button" class="btn primary" data-hw-add-row-entry>เพิ่มบัญชีเขตทาง</button>':''}
+      ${!isSynthetic?addToolbarButton('data-hw-add-row-entry','เพิ่มบัญชีเขตทาง'):''}
      </div>
     </div>
     <div class="table-scroll">
@@ -1147,8 +1151,9 @@ ${hwMapUtilities()}
       <tbody>
        ${pagedRows.map(seg => {
         const isSel = selRow?.id === seg.id;
+        const sectionName=String(seg.sectionName || '–');
         return `<tr class="hw-select-row ${isSel ? 'is-selected' : ''}" data-hw-select-row="${hwEsc(seg.id)}" tabindex="0" aria-selected="${isSel}">
-         <td><strong class="hw-route-code">ทล. ${hwEsc(seg.routeCode)}</strong> <span class="hw-section-code">${hwEsc(seg.sectionCode)}</span><div class="sub">${hwEsc(seg.sectionName || '–')}${seg.isReadOnlySample ? ' <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
+         <td><span class="hw-row-route-key"><strong class="hw-route-code">ทล. ${hwEsc(seg.routeCode)}</strong> <span class="hw-section-code">${hwEsc(seg.sectionCode)}</span></span> <div class="sub hw-row-route-name"><span class="hw-row-route-desktop">${hwEsc(sectionName)}</span><span class="hw-row-route-phone">ตอน ${hwEsc(sectionName.replace(/\s+[-–]\s+/g,'-'))}</span>${seg.isReadOnlySample ? ' <span class="hw-sample-tag">ตัวอย่าง</span>' : ''}</div></td>
          <td class="num tabular-nums"><strong class="hw-km-range">${seg.totalRowWidthM!=null ? hwEsc(seg.totalRowWidthM)+' ม.' : '–'}</strong><div class="sub">ซ้าย ${hwEsc(seg.rowWidthLeftM ?? '–')} / ขวา ${hwEsc(seg.rowWidthRightM ?? '–')} ม.</div></td>
          <td class="tabular-nums"><strong class="hw-km-range">${hwEsc(seg.kmStartLabel)} – ${hwEsc(seg.kmEndLabel)}</strong><div class="sub">${hwEsc(pnRowChainage.distanceKm(seg.lengthM))} กม.</div></td>
          <td class="management-column">
