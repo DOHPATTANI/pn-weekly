@@ -3,6 +3,9 @@ import {test} from 'node:test';
 import {zip} from '../report-output.js';
 import {pnRowChainage} from '../roadnet.js';
 import {buildRowGeneralReportModel,buildRowGeneralWorkbook} from '../src/row-general-workbook.js';
+import {buildRowRoadnetWorkbook} from '../src/row-roadnet-workbook.js';
+import {resolveRowReportGroups} from '../src/row-report-sections.js';
+import {layoutRowGeneralReport} from '../src/row-general-report-renderer.js';
 
 const sections=[
  {id:'t2',routeCode:'0022',sectionCode:'0200',sectionName:'ทดสอบสอง'},
@@ -13,7 +16,8 @@ const a=row('t1',1000.01,1050.25,{rowWidthLeftM:0,rowWidthRightM:null,rowWidthM:
 const b=row('t1',1075,1100,{rowWidthLeftM:3.75,rowWidthRightM:6.125,rowWidthM:null});
 const c=row('t2',1090,1120,{rowWidthLeftM:7,rowWidthRightM:9,rowWidthM:16});
 const fixture={sections,rows:[c,b,a],asOf:new Date('2026-12-21T18:00:00Z')};
-const model=(more={})=>buildRowGeneralReportModel({...fixture,...more},{formatStation:pnRowChainage.format});
+const reportDeps={formatStation:pnRowChainage.format,resolveSections:resolveRowReportGroups};
+const model=(more={})=>buildRowGeneralReportModel({...fixture,...more},reportDeps);
 
 test('General rows use authoritative stable IDs, ordered chainage, exact width/zero/blank and Thai report date',()=>{
  const result=model();
@@ -37,7 +41,7 @@ test('General spreadsheet rejects empty data, guessed links, duplicate codes, in
   [{rows:[]},/ไม่พบรายการ/],
   [{rows:[{...a,sectionId:'unknown'}]},/ตอนควบคุม/],
   [{sections:[...sections,sections[0]]},/ตอนควบคุมซ้ำ/],
-  [{sections:[{...sections[1],id:'t2'},sections[1]]},/รหัสทางหลวงและตอนควบคุมซ้ำ/],
+  [{sections:[{...sections[1],id:'t2'},sections[1]]},/รหัสเดียวกันมีข้อมูลขัดแย้ง/],
   [{rows:[{...a,kmEndM:a.kmStartM}]},/ช่วงหลักกิโลเมตร/],
   [{rows:[{...a,rowWidthM:-1}]},/ความกว้าง/],
   [{rows:[{...a,rowWidthRightM:'24.0'}]},/ความกว้าง/],
@@ -109,4 +113,84 @@ test('depot scope changes title and filename only for a selected depot with All;
  const single=model({rows:[a,b],depotName:'หมวดทางหลวงทดสอบ',sectionId:'t1'});
  assert.equal(single.title,model().title);
  assert.equal(single.filenameStem,'บัญชีเขตทาง ทล.0011 0100 ข้อมูล ณ วันที่ 22-12-2569');
+});
+
+const splitSections=[
+ {id:'s2',routeId:'route-qa',routeCode:'0099',sectionCode:'0100',sectionName:'ช่วงทดสอบไม่ต่อเนื่อง',depotId:'dep-a',kmStartM:6000,kmEndM:8500},
+ {id:'s1',routeId:'route-qa',routeCode:'0099',sectionCode:'0100',sectionName:'ช่วงทดสอบไม่ต่อเนื่อง',depotId:'dep-a',kmStartM:0,kmEndM:2050}
+];
+const splitRows=splitSections.flatMap(s=>Array.from({length:3},(_,i)=>row(s.id,s.kmStartM+100*i,s.kmStartM+100*i+80,{rowWidthLeftM:i,rowWidthRightM:12,rowWidthM:12+i}))).reverse();
+const splitInput={...fixture,sections:splitSections,rows:splitRows};
+
+test('one official control code with two disjoint stable IDs exports six owned rows in one group/sheet without bridging',async()=>{
+ const g=model(splitInput);
+ assert.equal(g.groups.length,1);
+ assert.equal(g.sheetName,'ทั้งหมด');
+ assert.deepEqual(g.groups[0].rows.map(r=>r.kmRange),
+  ['0+000 - 0+080','0+100 - 0+180','0+200 - 0+280','6+000 - 6+080','6+100 - 6+180','6+200 - 6+280']);
+ const general=await zipParts(buildRowGeneralWorkbook(g,{zip}).blob);
+ assert.equal((general['xl/worksheets/sheet1.xml'].match(/>0099 0100</g)||[]).length,1);
+ const output=buildRowRoadnetWorkbook(splitInput,{zip,...reportDeps});
+ assert.deepEqual(output.sheetNames,['0099 0100']);
+ const parts=await zipParts(output.blob),sheet=parts['xl/worksheets/sheet1.xml'];
+ assert.equal(parts['xl/worksheets/sheet2.xml'],undefined);
+ assert.match(sheet,/ระหว่าง กม\.0\+000 - กม\.2\+050 และ กม\.6\+000 - กม\.8\+500/);
+ assert.doesNotMatch(sheet,/กม\.0\+000 - กม\.8\+500/);
+ for(const [start,end] of g.groups[0].rows.map(r=>r.kmRange.split(' - ')))assert.match(sheet,new RegExp('>'+start.replace('+','\\+')+'<.*>'+end.replace('+','\\+')+'<'));
+ const allRows=splitRows.filter(r=>r.sectionId==='s2');
+ const one={...splitInput,rows:allRows,sectionId:'s2'};
+ assert.equal(model(one).groups[0].rows.length,3);
+ assert.equal(model(one).sheetName,'0099 0100');
+ const selected=buildRowRoadnetWorkbook(one,{zip,...reportDeps});
+ assert.equal(selected.filename,'บัญชีเขตทาง ทล.0099 0100 ข้อมูล ณ วันที่ 22-12-2569.xlsx');
+ assert.doesNotMatch((await zipParts(selected.blob))['xl/worksheets/sheet1.xml'],/และ กม\.|กม\.0\+000/);
+ const depot={...splitInput,depotName:'หมวดทางหลวงทดสอบ'};
+ assert.equal(model(depot).sheetName,'ทั้งหมด');
+ assert.equal(model(depot).groups[0].rows.length,6);
+ const depotOutput=buildRowRoadnetWorkbook(depot,{zip,...reportDeps});
+ assert.match(depotOutput.filename,/หมวดทางหลวงทดสอบ/);
+ assert.deepEqual(depotOutput.sheetNames,['0099 0100']);
+});
+
+test('same-code rows with conflicting identity, overlap, or range mismatch are never merged',()=>{
+ const variants=[
+  {sectionName:'different'},{routeId:'other-route'},{depotId:'other-depot'},
+  {kmStartM:100},{kmStartM:6100},{kmEndM:6000},{kmStartM:null}
+ ];
+ for(const changes of variants){
+  const input={...splitInput,sections:[{...splitSections[0],...changes},splitSections[1]]};
+  assert.throws(()=>model(input),/รหัสเดียวกันมีข้อมูลขัดแย้ง/);
+  assert.throws(()=>buildRowRoadnetWorkbook(input,{zip,...reportDeps}),/รหัสเดียวกันมีข้อมูลขัดแย้ง/);
+ }
+ for(const field of ['routeId','depotId'])for(const value of ['',null,undefined,' ']){
+  const input={...splitInput,sections:splitSections.map(s=>({...s,[field]:value}))};
+  assert.throws(()=>model(input),/รหัสเดียวกันมีข้อมูลขัดแย้ง/);
+  assert.throws(()=>buildRowRoadnetWorkbook(input,{zip,...reportDeps}),/รหัสเดียวกันมีข้อมูลขัดแย้ง/);
+ }
+ const stale={...splitInput,sectionId:'s1'};
+ assert.throws(()=>model(stale),/ไม่ตรงกับตอนควบคุม/);
+ assert.throws(()=>buildRowRoadnetWorkbook(stale,{zip,...reportDeps}),/ไม่ตรงกับตอนควบคุม/);
+});
+
+test('323 synthetic filtered rows render once through both report workbooks and paginated General print',async()=>{
+ const bulk={id:'bulk',routeCode:'0100',sectionCode:'0200',sectionName:'อีกตอนหนึ่ง',kmStartM:0,kmEndM:5000};
+ const input={...splitInput,sections:[...splitSections,bulk],rows:[...splitRows,
+  ...Array.from({length:317},(_,i)=>row('bulk',i*10,i*10+5,{rowWidthLeftM:0,rowWidthRightM:7,rowWidthM:7}))]};
+ const g=model(input);
+ const doc=layoutRowGeneralReport(g,x=>x.length*5),all=doc.pages.flatMap(p=>p.commands);
+ const numbers=all.filter(c=>c.type==='text'&&/^\d+\+\d{3}(?:\.\d+)? - \d+\+\d{3}(?:\.\d+)?$/.test(c.text)).map(c=>c.text);
+ assert.deepEqual(numbers,g.groups.flatMap(x=>x.rows.map(r=>r.kmRange)));
+ assert.equal(numbers.length,323);
+ assert.equal(all.filter(c=>c.type==='text'&&c.text===g.title).length,doc.pages.length);
+ assert.ok(all.some(c=>c.type==='text'&&c.text==='(ต่อ)'));
+ const general=await zipParts(buildRowGeneralWorkbook(g,{zip}).blob);
+ assert.equal((general['xl/worksheets/sheet1.xml'].match(/\d+\+\d{3} - \d+\+\d{3}/g)||[]).length,323);
+ const roadnet=await zipParts(buildRowRoadnetWorkbook(input,{zip,...reportDeps}).blob);
+ const roadwayHeaders=Object.keys(roadnet).filter(p=>/^xl\/worksheets\/sheet\d+\.xml$/.test(p));
+ assert.equal(roadwayHeaders.length,2);
+ const expectedRows=[6,317];
+ for(const [i,f] of roadwayHeaders.entries()){
+  const starts=[...roadnet[f].matchAll(/r="A(\d+)" s="\d+" t="inlineStr"/g)].filter(m=>Number(m[1])>=8);
+  assert.equal(starts.length,expectedRows[i]);
+ }
 });

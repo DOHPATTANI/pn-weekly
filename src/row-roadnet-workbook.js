@@ -43,14 +43,14 @@ function cells(i,values,style){
   return typeof v==='number'?tag+'><v>'+v+'</v></c>':tag+' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
  }).join('');
 }
-function sheet(s,items,format,bool){
+function sheet(s,ranges,items,format,bool){
  const last=Math.max(21,7+items.length);
  const row=(i,vs,style,ht=null)=>'<row r="'+i+'"'+(ht?' ht="'+ht+'" customHeight="1"':'')+'>'+cells(i,vs,style)+'</row>';
  const title=(i,v,style)=>row(i,[v,...VOID.slice(1)],style);
  const rows=['<row r="1"><c r="H1" s="4"/></row>',
   title(2,'บัญชีเขตทาง ',4),
   title(3,'ทางหลวงหมายเลข '+s.routeCode+' '+s.sectionCode+'  ตอน '+s.sectionName,9),
-  title(4,'ระหว่าง กม.'+requiredStation(s.kmStartM,format)+' - กม.'+requiredStation(s.kmEndM,format),4),
+  title(4,'ระหว่าง '+ranges.map(r=>'กม.'+requiredStation(r.start,format)+' - กม.'+requiredStation(r.end,format)).join(' และ '),4),
   row(5,VOID,[4,4,4,5,5,4,4,4],19.5),row(6,HEAD_6,[10,10,6,12,13,10,10,10],21),
   row(7,HEAD_7,[11,11,7,7,7,11,11,11])];
  for(let i=8;i<=last;i++){
@@ -72,24 +72,9 @@ function fileName(names,depot,date){
  return 'บัญชีเขตทาง '+place+' ข้อมูล ณ วันที่ '+parts.day+'-'+parts.month+'-'+(+parts.year+543)+'.xlsx';
 }
 /** Rows: the already-filtered ROW view model. Sections: stable ID + canonical registry title and bounds. */
-export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf},{zip,formatStation}){
- if(!Array.isArray(rows)||!rows.length)return fail('ไม่พบรายการบัญชีเขตทางตามตัวกรอง');
- const registry=new Map();
- for(const section of sections){
-  if(!section.id||registry.has(String(section.id)))return fail('ข้อมูลตอนควบคุมซ้ำหรือไม่สมบูรณ์');
-  registry.set(String(section.id),section);
- }
- const groups=new Map();
- for(const item of rows){
-  const id=String(item.sectionId??'');const s=registry.get(id);
-  if(!s||!/^\d{4}$/.test(s.routeCode)||!/^\d{4}$/.test(s.sectionCode)||!String(s.sectionName??'').trim())
-   return fail('กรุณาตรวจข้อมูลตอนควบคุมจากทะเบียนทางหลวงก่อนส่งออก');
-  if(!groups.has(id))groups.set(id,{s,name:s.routeCode+' '+s.sectionCode,items:[]});
-  groups.get(id).items.push(item);
- }
- const ordered=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name));
+export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf,sectionId=''},{zip,formatStation,resolveSections}){
+ const ordered=resolveSections({rows,sections,sectionId});
  const names=ordered.map(x=>x.name);
- if(new Set(names).size!==names.length)return fail('ชื่อชีตตอนควบคุมซ้ำ กรุณาตรวจทะเบียนทางหลวง');
  const rel=(id,kind,target)=>'<Relationship Id="rId'+id+'" Type="'+REL+'/'+kind+'" Target="'+target+'"/>';
  const override=(path,type)=>'<Override PartName="/'+path+'" ContentType="'+PART+type+'+xml"/>';
  const files={
@@ -101,9 +86,8 @@ export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf},{zip,f
  'xl/_rels/workbook.xml.rels':doc('<Relationships xmlns="'+PACKAGE+'">'+ordered.map((_,i)=>rel(i+1,'worksheet','worksheets/sheet'+(i+1)+'.xml')).join('')+
  rel(ordered.length+1,'styles','styles.xml')+'</Relationships>'),'xl/styles.xml':styles()
  };
- for(const [i,{s,items}] of ordered.entries()){
-  items.sort((a,b)=>a.kmStartM-b.kmStartM||a.kmEndM-b.kmEndM);
-  files['xl/worksheets/sheet'+(i+1)+'.xml']=sheet(s,items,formatStation,i===0);
+ for(const [i,{section,ranges,items}] of ordered.entries()){
+  files['xl/worksheets/sheet'+(i+1)+'.xml']=sheet(section,ranges,items,formatStation,i===0);
  }
  const filename=fileName(names,String(depotName??'').trim(),asOf);
  return {blob:zip(files),filename,sheetNames:names};

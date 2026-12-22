@@ -1,3 +1,56 @@
+// An official control section can have disconnected district intervals stored under distinct stable IDs.
+const logicalSectionFinite=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+const logicalSectionConflict=()=>{throw Error('ตอนควบคุมรหัสเดียวกันมีข้อมูลขัดแย้ง กรุณาตรวจทะเบียนทางหลวงก่อนส่งออก');};
+export function resolveLogicalControlSections(sections){
+ const byCode=new Map(),seen=new Set();
+ for(const s of sections){
+  const id=String(s.id??'');
+  if(!id||seen.has(id))throw Error('ข้อมูลตอนควบคุมซ้ำหรือไม่สมบูรณ์');
+  if(s.isActive===false||!/^\d{4}$/.test(s.routeCode)||!/^\d{4}$/.test(s.sectionCode)||!String(s.sectionName??'').trim())
+   throw Error('กรุณาตรวจข้อมูลตอนควบคุมจากทะเบียนทางหลวงก่อนส่งออก');
+  seen.add(id);
+  const name=s.routeCode+' '+s.sectionCode;
+  if(!byCode.has(name))byCode.set(name,[]);
+  byCode.get(name).push(s);
+ }
+ return [...byCode.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([name,members])=>{
+  if(members.length>1){
+   const anchor=members[0];
+   if(typeof anchor.routeId!=='string'||!anchor.routeId.trim()||typeof anchor.depotId!=='string'||!anchor.depotId.trim())logicalSectionConflict();
+   if(members.some(s=>s.sectionName!==anchor.sectionName||s.routeId!==anchor.routeId||s.depotId!==anchor.depotId||
+    !logicalSectionFinite(s.kmStartM)||!logicalSectionFinite(s.kmEndM)||s.kmStartM>=s.kmEndM))logicalSectionConflict();
+   members.sort((a,b)=>a.kmStartM-b.kmStartM);
+   if(members.some((s,i)=>i>0&&s.kmStartM<members[i-1].kmEndM))logicalSectionConflict();
+  }
+  return {name,section:members[0],members,ranges:members.map(s=>({start:s.kmStartM,end:s.kmEndM}))};
+ });
+}
+export function resolveRowReportGroups({rows,sections,sectionId=''}){
+ if(!Array.isArray(rows)||!rows.length)throw Error('ไม่พบรายการบัญชีเขตทางตามตัวกรอง');
+ if(!Array.isArray(sections))throw Error('ข้อมูลทะเบียนตอนควบคุมไม่พร้อม');
+ const byId=new Map(),registry=new Map(),selected=String(sectionId??'');
+ for(const s of sections){
+  const id=String(s.id??'');
+  if(!id||registry.has(id))throw Error('ข้อมูลตอนควบคุมซ้ำหรือไม่สมบูรณ์');
+  registry.set(id,s);
+ }
+ for(const row of rows){
+  const id=String(row.sectionId??'');
+  if(selected&&selected!==id)throw Error('รายงานไม่ตรงกับตอนควบคุมที่เลือก');
+  if(!registry.has(id))throw Error('กรุณาตรวจข้อมูลตอนควบคุมจากทะเบียนทางหลวงก่อนส่งออก');
+  if(!byId.has(id))byId.set(id,[]);
+  byId.get(id).push(row);
+ }
+ return resolveLogicalControlSections([...byId.keys()].map(id=>registry.get(id))).map(g=>{
+  const items=g.members.flatMap(s=>{
+   const items=byId.get(String(s.id));
+   if(g.members.length>1&&items.some(r=>!logicalSectionFinite(r.kmStartM)||!logicalSectionFinite(r.kmEndM)||
+    r.kmStartM<s.kmStartM||r.kmEndM>s.kmEndM||r.kmStartM>=r.kmEndM))logicalSectionConflict();
+   return items;
+  });
+  return {...g,items:items.sort((a,b)=>a.kmStartM-b.kmStartM||a.kmEndM-b.kmEndM)};
+ });
+}
 // Layout-only ROW Roadnet workbook. The caller owns filtered rows and current registry data.
 const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const REL='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -43,14 +96,14 @@ function cells(i,values,style){
   return typeof v==='number'?tag+'><v>'+v+'</v></c>':tag+' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
  }).join('');
 }
-function sheet(s,items,format,bool){
+function sheet(s,ranges,items,format,bool){
  const last=Math.max(21,7+items.length);
  const row=(i,vs,style,ht=null)=>'<row r="'+i+'"'+(ht?' ht="'+ht+'" customHeight="1"':'')+'>'+cells(i,vs,style)+'</row>';
  const title=(i,v,style)=>row(i,[v,...VOID.slice(1)],style);
  const rows=['<row r="1"><c r="H1" s="4"/></row>',
   title(2,'บัญชีเขตทาง ',4),
   title(3,'ทางหลวงหมายเลข '+s.routeCode+' '+s.sectionCode+'  ตอน '+s.sectionName,9),
-  title(4,'ระหว่าง กม.'+requiredStation(s.kmStartM,format)+' - กม.'+requiredStation(s.kmEndM,format),4),
+  title(4,'ระหว่าง '+ranges.map(r=>'กม.'+requiredStation(r.start,format)+' - กม.'+requiredStation(r.end,format)).join(' และ '),4),
   row(5,VOID,[4,4,4,5,5,4,4,4],19.5),row(6,HEAD_6,[10,10,6,12,13,10,10,10],21),
   row(7,HEAD_7,[11,11,7,7,7,11,11,11])];
  for(let i=8;i<=last;i++){
@@ -72,24 +125,9 @@ function fileName(names,depot,date){
  return 'บัญชีเขตทาง '+place+' ข้อมูล ณ วันที่ '+parts.day+'-'+parts.month+'-'+(+parts.year+543)+'.xlsx';
 }
 /** Rows: the already-filtered ROW view model. Sections: stable ID + canonical registry title and bounds. */
-export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf},{zip,formatStation}){
- if(!Array.isArray(rows)||!rows.length)return fail('ไม่พบรายการบัญชีเขตทางตามตัวกรอง');
- const registry=new Map();
- for(const section of sections){
-  if(!section.id||registry.has(String(section.id)))return fail('ข้อมูลตอนควบคุมซ้ำหรือไม่สมบูรณ์');
-  registry.set(String(section.id),section);
- }
- const groups=new Map();
- for(const item of rows){
-  const id=String(item.sectionId??'');const s=registry.get(id);
-  if(!s||!/^\d{4}$/.test(s.routeCode)||!/^\d{4}$/.test(s.sectionCode)||!String(s.sectionName??'').trim())
-   return fail('กรุณาตรวจข้อมูลตอนควบคุมจากทะเบียนทางหลวงก่อนส่งออก');
-  if(!groups.has(id))groups.set(id,{s,name:s.routeCode+' '+s.sectionCode,items:[]});
-  groups.get(id).items.push(item);
- }
- const ordered=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name));
+export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf,sectionId=''},{zip,formatStation,resolveSections}){
+ const ordered=resolveSections({rows,sections,sectionId});
  const names=ordered.map(x=>x.name);
- if(new Set(names).size!==names.length)return fail('ชื่อชีตตอนควบคุมซ้ำ กรุณาตรวจทะเบียนทางหลวง');
  const rel=(id,kind,target)=>'<Relationship Id="rId'+id+'" Type="'+REL+'/'+kind+'" Target="'+target+'"/>';
  const override=(path,type)=>'<Override PartName="/'+path+'" ContentType="'+PART+type+'+xml"/>';
  const files={
@@ -101,9 +139,8 @@ export function buildRowRoadnetWorkbook({rows,sections,depotName='',asOf},{zip,f
  'xl/_rels/workbook.xml.rels':doc('<Relationships xmlns="'+PACKAGE+'">'+ordered.map((_,i)=>rel(i+1,'worksheet','worksheets/sheet'+(i+1)+'.xml')).join('')+
  rel(ordered.length+1,'styles','styles.xml')+'</Relationships>'),'xl/styles.xml':styles()
  };
- for(const [i,{s,items}] of ordered.entries()){
-  items.sort((a,b)=>a.kmStartM-b.kmStartM||a.kmEndM-b.kmEndM);
-  files['xl/worksheets/sheet'+(i+1)+'.xml']=sheet(s,items,formatStation,i===0);
+ for(const [i,{section,ranges,items}] of ordered.entries()){
+  files['xl/worksheets/sheet'+(i+1)+'.xml']=sheet(section,ranges,items,formatStation,i===0);
  }
  const filename=fileName(names,String(depotName??'').trim(),asOf);
  return {blob:zip(files),filename,sheetNames:names};
@@ -116,35 +153,19 @@ function rowGeneralWidth(value){
  if(!rowGeneralStationNumber(value))throw Error('ข้อมูลความกว้างเขตทางไม่ถูกต้อง');
  return value;
 }
-export function buildRowGeneralReportModel({rows,sections,asOf,sectionId='',depotName=''},{formatStation}){
- if(!Array.isArray(rows)||!rows.length)throw Error('ไม่พบรายการบัญชีเขตทางตามตัวกรอง');
- if(!Array.isArray(sections))throw Error('ข้อมูลทะเบียนตอนควบคุมไม่พร้อม');
- const registry=new Map(),grouped=new Map();
- for(const item of sections){
-  const id=String(item.id??'');
-  if(!id||registry.has(id))throw Error('ข้อมูลตอนควบคุมซ้ำหรือไม่สมบูรณ์');
-  registry.set(id,item);
- }
- for(const row of rows){
-  const sectionId=String(row.sectionId??'');
-  const current=registry.get(sectionId);
-  if(!current||!/^\d{4}$/.test(current.routeCode)||!/^\d{4}$/.test(current.sectionCode)||!String(current.sectionName??'').trim())
-   throw Error('กรุณาตรวจข้อมูลตอนควบคุมจากทะเบียนทางหลวงก่อนส่งออก');
-  if(!rowGeneralStationNumber(row.kmStartM)||!rowGeneralStationNumber(row.kmEndM)||row.kmStartM>=row.kmEndM)
-   throw Error('ข้อมูลช่วงหลักกิโลเมตรของบัญชีเขตทางไม่ถูกต้อง');
-  const from=formatStation(row.kmStartM),to=formatStation(row.kmEndM);
-  if(!rowGeneralStation.test(from)||!rowGeneralStation.test(to)||from===to)
-   throw Error('ข้อมูลหลักกิโลเมตรของบัญชีเขตทางไม่ถูกต้อง');
-  if(!grouped.has(sectionId))grouped.set(sectionId,{sectionId,routeCode:String(current.routeCode),sectionCode:String(current.sectionCode),sectionName:current.sectionName,items:[]});
-  grouped.get(sectionId).items.push({start:row.kmStartM,end:row.kmEndM,entry:{
-   kmRange:from+' - '+to,left:rowGeneralWidth(row.rowWidthLeftM),right:rowGeneralWidth(row.rowWidthRightM),total:rowGeneralWidth(row.rowWidthM)
-  }});
- }
- const ordered=[...grouped.values()].sort((a,b)=>a.routeCode.localeCompare(b.routeCode)||a.sectionCode.localeCompare(b.sectionCode));
- if(new Set(ordered.map(g=>g.routeCode+' '+g.sectionCode)).size!==ordered.length)throw Error('รหัสทางหลวงและตอนควบคุมซ้ำ กรุณาตรวจทะเบียนทางหลวง');
- const groups=ordered.map(({items,...section},i)=>({...section,ordinal:i+1,rows:items.sort((a,b)=>a.start-b.start||a.end-b.end).map(x=>x.entry)}));
+export function buildRowGeneralReportModel({rows,sections,asOf,sectionId='',depotName=''},{formatStation,resolveSections}){
  const requestedId=String(sectionId??'');
- if(requestedId&&(groups.length!==1||groups[0].sectionId!==requestedId))throw Error('รายงานไม่ตรงกับตอนควบคุมที่เลือก');
+ const groups=resolveSections({rows,sections,sectionId:requestedId}).map(({section,items},i)=>({
+  sectionId:String(section.id),routeCode:String(section.routeCode),sectionCode:String(section.sectionCode),sectionName:section.sectionName,ordinal:i+1,
+  rows:items.map(row=>{
+   if(!rowGeneralStationNumber(row.kmStartM)||!rowGeneralStationNumber(row.kmEndM)||row.kmStartM>=row.kmEndM)
+    throw Error('ข้อมูลช่วงหลักกิโลเมตรของบัญชีเขตทางไม่ถูกต้อง');
+   const from=formatStation(row.kmStartM),to=formatStation(row.kmEndM);
+   if(!rowGeneralStation.test(from)||!rowGeneralStation.test(to)||from===to)
+    throw Error('ข้อมูลหลักกิโลเมตรของบัญชีเขตทางไม่ถูกต้อง');
+   return {kmRange:from+' - '+to,left:rowGeneralWidth(row.rowWidthLeftM),right:rowGeneralWidth(row.rowWidthRightM),total:rowGeneralWidth(row.rowWidthM)};
+  })
+ }));
  const place=String(depotName??'').trim().replace(/^หมวดทางหลวง\s*/,'').trim();
  const depotLabel=!requestedId&&place?'หมวดทางหลวง'+place:'';
  const scope=requestedId?'section':depotLabel?'depot':'all';
@@ -2497,7 +2518,11 @@ function openRowReport(){
  const rawById=new Map(source.map(row=>[String(row.id),row]));
  if(rows.some(row=>{const raw=rawById.get(String(row.id));return !raw||raw.isReadOnlySample||(raw.sourceSystem??raw.source_system)==='synthetic_phase2_sample';}))
   return (0,host.toast)('ไม่สามารถส่งออกรายงานที่มีข้อมูลตัวอย่าง',true);
- const ids=new Set(rows.map(row=>row.sectionId)),sections=vm.sectionOptions.filter(s=>ids.has(s.id)&&s.isActive).map(s=>({...s}));
+ const ids=new Set(rows.map(row=>row.sectionId)),registryById=new Map((control.sections||[]).map(s=>[String(s.id),s]));
+ const sections=vm.sectionOptions.filter(s=>ids.has(s.id)&&s.isActive).map(s=>{
+  const src=registryById.get(String(s.id));
+  return {...s,routeId:String(src?.routeId??src?.route_id??''),depotId:String(src?.depotId??src?.depot_id??'')};
+ });
  const depotId=highwayState.rowFilters.depotId, depotName=depotId?(control.depots||[]).find(d=>String(d.id)===String(depotId))?.name:'';
  if(depotId&&!depotName)return (0,host.toast)('ไม่พบชื่อหมวดทางหลวงที่เลือก กรุณาโหลดข้อมูลล่าสุด',true);
    const sectionId=highwayState.rowFilters.sectionId,asOf=new Date(),zip=host.zip;
@@ -2506,20 +2531,23 @@ const $=host.$,choice=$('#hw-row-report-template'),status=$('#hw-row-report-stat
  const frame=$('#hw-row-report-preview'),print=$('#hw-row-report-print'),image=$('#hw-row-report-image'),printActions=$('#hw-row-report-print-actions');
  const general=()=>choice.value==='general';
  const open=()=>choice.isConnected&&choice.closest('dialog')?.open;
- let model,layout,loaded=false,preparing=false,imageBusy=false;
+ let model,layout,resolvedGroups,loaded=false,preparing=false,imageBusy=false;
  const fresh=()=>{
   if(!open())return false;
   if(usable())return true;
   save.disabled=true;if(print)print.disabled=image.disabled=true;
   status.textContent='ข้อมูลหรือตัวกรองเปลี่ยน กรุณาปิดแล้วเปิดรายงานใหม่';return false;
  };
- const reportModel=()=>model??=buildRowGeneralReportModel({rows,sections,asOf,sectionId,depotName},{formatStation:host.pnRowChainage.format});
+ const reportInput={rows,sections,asOf,sectionId,depotName};
+ const resolveSections=input=>resolvedGroups??=resolveRowReportGroups(input);
+ const reportModel=()=>model??=buildRowGeneralReportModel(reportInput,{formatStation:host.pnRowChainage.format,resolveSections});
  const excel=(data,filename,type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')=>(0,host.download)(data,filename,type,{timestamp:false,preserveSpaces:true});
  const paint=()=>{
   if(!fresh())return;
   const isGeneral=general();
   save.disabled=false;
-    status.textContent='ใช้ทุกรายการตามตัวกรองปัจจุบัน '+rows.length+' รายการ · '+ids.size+' ตอนควบคุม';
+    try{status.textContent='ใช้ทุกรายการตามตัวกรองปัจจุบัน '+rows.length+' รายการ · '+resolveSections(reportInput).length+' ตอนควบคุม';}
+  catch(e){save.disabled=true;status.textContent=e.message;return;}
   if(!frame)return;
   frame.hidden=printActions.hidden=!isGeneral;
   print.disabled=!loaded;image.disabled=!loaded||imageBusy;
@@ -2550,7 +2578,7 @@ const $=host.$,choice=$('#hw-row-report-template'),status=$('#hw-row-report-stat
   if(!fresh())return;
   try{
    const {blob,filename}=general()?buildRowGeneralWorkbook(reportModel(),{zip}):
-    buildRowRoadnetWorkbook({rows,sections,depotName,asOf},{zip,formatStation:host.pnRowChainage.format});
+    buildRowRoadnetWorkbook(reportInput,{zip,formatStation:host.pnRowChainage.format,resolveSections});
    excel(blob,filename);
   }catch(e){status.textContent=e.message;}
  };
