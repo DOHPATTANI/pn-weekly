@@ -75,6 +75,14 @@
 - ห้ามอ้างว่าอ่านไฟล์, ใช้ skill/plugin, ส่งต่อ agent, รันทดสอบ, deploy, วัด performance หรือใช้งานระบบจริง หากไม่ได้ทำจริง
 - ห้ามอ้าง quota หรือ usage ของ AI provider หากไม่มี telemetry จาก provider
 - **บังคับใช้สกิลทุกครั้งที่ทำงานใน repo นี้:** ก่อนวิเคราะห์ แก้ ทบทวน ทดสอบ หรือปล่อยงาน ให้เปิดอ่านและใช้ [Ponytail](https://github.com/DietrichGebert/ponytail/blob/main/AGENTS.md) คู่กับสกิลที่ตรงกับงานอย่างน้อยหนึ่งตัวเมื่อมีให้ใช้ เช่น โค้ด ฐานข้อมูล UX/UI หรือ QA ใช้โหมด `full` เป็นค่าเริ่มต้น; `lite` สำหรับงานจุดเดียว และ `ultra` สำหรับงานข้ามโมดูลหรือมีความเสี่ยงสูง
+- **เกณฑ์การเลือกใช้และเสนอสกิลตามบริบทงาน:** เลือกเฉพาะสกิลที่ตรงกับงานจริง ไม่ต้องเรียกหรือเสนอสกิลที่ไม่เกี่ยวข้อง:
+  - **โค้ด & ค้นหาจุดแก้:** `ponytail` (หลัก) + `karpathy-guidelines` (กันแก้เกินจำเป็น) + `pn-source-locator` (หาไฟล์/ฟังก์ชันใน repo)
+  - **แก้บั๊ก & CI ล้มเหลว:** `diagnosing-bugs` + `gh-fix-ci` (เมื่อ inspect/แก้ GitHub Actions fail)
+  - **UI/UX & คุณภาพเว็บ:** `pn-impeccable-review` (CSS/contrast/responsive), `web-design-guidelines`, `accessibility`, `performance`, `core-web-vitals`, `web-quality-audit`
+  - **ฐานข้อมูล Supabase / Postgres:** `supabase` + `supabase-postgres-best-practices` (schema, migration, RLS, RPC)
+  - **ทดสอบ & เบราว์เซอร์:** `tdd`, `playwright-cli` (Desktop Chromium E2E), `openbot-pn-weekly` (QA read-only)
+  - **Swarm / รีวิว / PR:** `pn-swarm-coordination` (เมื่อแบ่งงานหลายบทบาท), `code-review`, `pr`
+  - **เมื่อเสนอสกิล/ปลั๊กอินใหม่:** เสนอเฉพาะรายการที่ขาดและช่วยงานตรงหน้าได้จริง พร้อมเหตุผลสั้น ๆ 1 บรรทัด
 - หากไม่มีปลั๊กอิน Ponytail ให้ใช้กติกาต้นฉบับและข้อ 3.2.1 โดยตรง ไม่ต้องติดตั้งซ้ำ หากเปิดสกิลเฉพาะงานไม่ได้ ให้ใช้เช็กลิสต์ของ repo ที่ตรงกับงาน บอกข้อจำกัด และห้ามอ้างว่าเรียกสกิลหรือปลั๊กอินแล้ว
 - ใช้ `work/` สำหรับ scratch/test artifacts และ `outputs/` สำหรับ deliverables และลบไฟล์ชั่วคราวเมื่อเสร็จ (ยกเว้นเป็น fixture/baseline ที่มีเหตุผลและไม่มีข้อมูลอ่อนไหว)
 
