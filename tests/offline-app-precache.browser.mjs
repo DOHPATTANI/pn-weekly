@@ -197,7 +197,8 @@ try{
   const st=await proofState(a);assert.ok(st.cache.includes(cacheName(aId)));assert.equal(st.app[0],token(A));
   await a.reload();await a.locator('#app[data-screen]').first().waitFor();assert.equal((await proofState(a)).app[0],token(A),'normal refresh rejects incomplete candidate');
   assert.equal((await proofState(a)).cache.includes(cacheName(id(faultBuild(problem)))),false,'refresh while fault persists cannot create an unverified native cache');
-  console.log('preserved old cache on mixed upgrade',problem,seen.length);
+  await waitFail(problem);
+   console.log('preserved old cache on mixed upgrade',problem,seen.length);
  }
  fault='';let quota=false;
  if(engine==='chromium'&&process.env.PN_SW_QUOTA==='1'){
