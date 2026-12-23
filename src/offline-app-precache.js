@@ -21,10 +21,9 @@ async function startOfflineAppPrecache(worker,storage,request){
   return next;
  };
  async function install(){
-  const cache=await storage.open(cacheName);
-  // A worker update can pair an old root with changed unversioned imports.
-  // Its failed install must not replace or delete the active complete cache.
-  if(await cache.match(marker))throw Error('Offline shell already complete for this build');
+  // Do not create a candidate cache merely to check whether this build is sealed.
+  // A worker update can pair an old root with changed unversioned imports; never overwrite a sealed build.
+  if(await storage.match(marker,{cacheName}))throw Error('Offline shell already complete for this build');
   try{
    const index=await request(freshReleaseIndex(indexUrl),{cache:'no-store',redirect:'error'});
    if(!index.ok)throw Error('Missing offline index');
@@ -38,14 +37,20 @@ async function startOfflineAppPrecache(worker,storage,request){
     return markerPresent&&(releaseHash==='27.3.5'||(await pnOfflineHash(bytes)).startsWith(releaseHash));
    };
    if(!await checkApp(app)){app=await request(appURL,{cache:'reload'});if(!await checkApp(app))throw Error('Mixed offline app and index');}
-   await Promise.all(Object.entries(PN_OFFLINE_DIGESTS).map(async([name,hash])=>{
+   // Verify all dependency responses before opening a candidate CacheStorage key.
+   // An interrupted or mixed release must not leave an orphan key, and no pending writes may outlive cleanup.
+   const members=await Promise.allSettled(Object.entries(PN_OFFLINE_DIGESTS).map(async([name,hash])=>{
     const url=new URL(name,scope);
-    await cache.put(url,await fetchChecked(url,hash));
+    return [url,await fetchChecked(url,hash)];
    }));
+   const failure=members.find(result=>result.status==='rejected');if(failure)throw failure.reason;
+   if(await storage.match(marker,{cacheName}))throw Error('Offline shell already complete for this build');
+   const cache=await storage.open(cacheName);
+   for(const result of members)await cache.put(result.value[0],result.value[1]);
    await cache.put(appURL,app);
    await cache.put(scope,index.clone());await cache.put(indexUrl,index);
    await cache.put(marker,new Response(appURL.href));
-  }catch(e){await storage.delete(cacheName);throw e;}
+  }catch(e){if(!await storage.match(marker,{cacheName}))await storage.delete(cacheName);throw e;}
  }
  async function activate(){
   const cache=await storage.open(cacheName);

@@ -24,7 +24,7 @@ const cacheName=n=>'pn-weekly-shell-build-'+n;
 const faultBuild=problem=>problem?Buffer.from(B.toString().replace(bId,sum(problem).slice(0,16)).replace('await storage.delete(cacheName);throw e;', ()=>"await storage.delete(cacheName);await fetch(new URL('sw-test-failure?cause='+encodeURIComponent(e.message),scope)).catch(()=>{});throw e;")+'\n// interrupted fixture '+problem):B;
 const pageHTML=await readFile('dist/index.html','utf8');
 const notFound=await readFile('dist/404.html');
-let variant='baseline',fault='',seen=[],labelOnly=false,staleCanonical=false;
+let variant='baseline',fault='',seen=[],labelOnly=false,staleCanonical=false,faultGate=null;
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost');
  if(u.pathname==='/sw-test-observer'){res.setHeader('Content-Type','text/html');return res.end('<main>Observer outside worker scope</main>');}
@@ -57,7 +57,7 @@ const server=createServer(async(req,res)=>{
    raw=variant==='B'&&fault!=='old-lazy'?B_laz:oldLazy;
    res.setHeader('Content-Type','text/javascript');
   }else if(fault==='503'&&name==='icon-192.png'){
-   seen.push({name,status:503});res.statusCode=503;return res.end();
+   seen.push({name,status:503});if(faultGate)await faultGate;res.statusCode=503;return res.end();
   }else if(name&&!name.includes('.')){
    raw=notFound;res.statusCode=404;res.setHeader('Content-Type','text/html');
   }else{
@@ -159,7 +159,7 @@ try{
  const idle=await candidate.newPage();await show(idle,'/projects');assert.equal((await proofState(idle)).app[0],token(A));
  const update=()=>a.evaluate(()=>navigator.serviceWorker.getRegistration().then(x=>x.update())).catch(()=>{});
  // A failed install deletes its cache. Inspect without open(), which can recreate it.
- const waitFail=problem=>waitForAsyncBoolean(a,async id=>{const reg=await navigator.serviceWorker.getRegistration();return !reg?.installing&&!reg?.waiting&&!(await caches.match('/pn-weekly/__pn_weekly_shell_complete__',{cacheName:id}));},cacheName(id(faultBuild(problem))),{timeout:12000});
+ const waitFail=problem=>waitForAsyncBoolean(a,async id=>{const reg=await navigator.serviceWorker.getRegistration();return !reg?.installing&&!reg?.waiting&&!(await caches.keys()).includes(id);},cacheName(id(faultBuild(problem))),{timeout:12000});
  variant='B';
  const nativeSnapshot=page=>page.evaluate(async name=>{
   const cache=await caches.open(name);
@@ -183,15 +183,20 @@ try{
  assert.ok(['old-index','old-app','old-lazy','old-css','503'].includes(testedFault));
  for(const problem of [testedFault]){
   fault=problem;seen=[];
-  await update();
-  for(let i=0;i<35&&!seen.some(x=>x.name==='index.html');i++)await new Promise(r=>setTimeout(r,100));
-  assert.ok(seen.some(x=>x.name==='index.html'),'challenged install reached index: '+testedFault);
-  const observed=()=>seen.some(r=>problem==='503'?r.name==='icon-192.png'&&r.status===503:r.name==='sw-test-failure');
-  for(let i=0;i<60&&!observed();i++)await new Promise(r=>setTimeout(r,150));
-  assert.ok(observed(),JSON.stringify(seen.map(r=>[r.name,r.status??r.cause])));
+  let unblock; if(problem==='503')faultGate=new Promise(resolve=>{unblock=resolve;});
+  try{
+   await update();
+   for(let i=0;i<35&&!seen.some(x=>x.name==='index.html');i++)await new Promise(r=>setTimeout(r,100));
+   assert.ok(seen.some(x=>x.name==='index.html'),'challenged install reached index: '+testedFault);
+   const observed=()=>seen.some(r=>problem==='503'?r.name==='icon-192.png'&&r.status===503:r.name==='sw-test-failure');
+   for(let i=0;i<60&&!observed();i++)await new Promise(r=>setTimeout(r,150));
+   assert.ok(observed(),JSON.stringify(seen.map(r=>[r.name,r.status??r.cause])));
+   if(problem==='503')assert.equal((await proofState(a)).cache.includes(cacheName(id(faultBuild(problem)))),false,'unverified dependency must not create a native candidate cache');
+  }finally{unblock?.();faultGate=null;}
   await waitFail(problem);
   const st=await proofState(a);assert.ok(st.cache.includes(cacheName(aId)));assert.equal(st.app[0],token(A));
   await a.reload();await a.locator('#app[data-screen]').first().waitFor();assert.equal((await proofState(a)).app[0],token(A),'normal refresh rejects incomplete candidate');
+  assert.equal((await proofState(a)).cache.includes(cacheName(id(faultBuild(problem)))),false,'refresh while fault persists cannot create an unverified native cache');
   console.log('preserved old cache on mixed upgrade',problem,seen.length);
  }
  fault='';let quota=false;
