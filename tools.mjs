@@ -665,7 +665,7 @@ test('Dashboard uses live projections and excludes illustrative simulator record
  await p.locator('#modal .dialog-head button').click();
  await archiveOpen.click();await p.waitForURL('**/weekly');await p.locator('#amend-form').waitFor();await p.locator('#modal [data-close]').click();assert.deepEqual((await full()).reports,archiveBefore.reports);
  await nav('projects');await p.locator('.selection-toolbar [data-selection-mode]').click();const visibleRegistryView=p.locator('.registry-table button.btn[data-registry-view]').first();
- await visibleRegistryView.waitFor();await visibleRegistryView.scrollIntoViewIfNeeded();await p.screenshot({path:'work/master/ux-registry-view-'+width+'.png'});if(width<=640)await visibleRegistryView.tap();else await visibleRegistryView.press('Enter');
+ await visibleRegistryView.waitFor();await p.locator('#operation-feedback[data-phase=success]').waitFor({state:'hidden',timeout:5000});await visibleRegistryView.scrollIntoViewIfNeeded();await p.screenshot({path:'work/master/ux-registry-view-'+width+'.png'});if(width<=640)await visibleRegistryView.tap();else await visibleRegistryView.press('Enter');
  await p.getByRole('heading',{name:'รายละเอียดสัญญา',exact:true}).waitFor();
  await p.locator('#modal .dialog-head button').click();
  await checkSurface('registry visible view action');await nav('catalog');

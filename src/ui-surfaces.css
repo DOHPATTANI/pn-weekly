@@ -622,7 +622,7 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
   width: calc(var(--pn-table-column-width) + var(--pn-action-column-width, 0px) + var(--pn-selection-column-width, 0px)) !important;
   min-width: 0 !important;
  }
- #app table.operational-table[data-pn-width-locked].is-highway-managing { --pn-action-column-width: 126px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing { --pn-action-column-width: 256px; }
  #app table[data-highway-selection-scope][data-pn-width-locked].selection-active { --pn-selection-column-width: 44px; }
  #app.highways-ui table.operational-table[data-highway-selection-scope][data-pn-width-locked].selection-active > :is(thead,tbody) > tr > :is(th,td):first-child:has(> .row-select-target) {
   box-sizing: border-box;
@@ -635,7 +635,9 @@ html body.highways-shell :is(#app.highways-ui, #modal) :is(.table-density, .pn-s
   width: var(--pn-column-width) !important;
   min-width: var(--pn-column-width) !important;
  }
- #app table.operational-table[data-pn-width-locked].is-highway-managing:is([data-table-owner="highways-sections"],[data-table-owner="highways-pavement"],[data-table-owner="highways-row"]) { --pn-action-column-width: 220px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing[data-table-owner="highways-sections"] { --pn-action-column-width: 304px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing[data-table-owner="highways-pavement"] { --pn-action-column-width: 288px; }
+ #app table.operational-table[data-pn-width-locked].is-highway-managing[data-table-owner="highways-row"] { --pn-action-column-width: 336px; }
  #app table.operational-table[data-pn-width-locked].is-highway-managing :is(th,td).management-column {
   box-sizing: border-box;
   width: var(--pn-action-column-width) !important;

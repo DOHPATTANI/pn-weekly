@@ -78,7 +78,7 @@ function mountManagedLineLayout(dialog,icon,isPavement){
 }
 
 export function showDirectionalLineDialog({
- owner,pavementSegment=null,sections,read,save,assertCurrent,onReadback,onClose,
+ owner,pavementSegment=null,sections,read,save,assertCurrent,onReadback,onClose,mountNativeSmartChoice,
  osrmEndpoint=OSRM_BASE,tileUrl,longdoApiKey,onTelemetry,pavementOptions=[],icon=()=>''
 }){
  const isPavement=owner.ownerType==='pavement',isControl=owner.ownerType==='control',usesRowLayout=isPavement||isControl;
@@ -238,6 +238,7 @@ export function showDirectionalLineDialog({
 
  if(sections.length>1)section.append(new Option('เลือกตอนควบคุม',''));
  for(const item of sections)section.append(new Option([item.routeCode,item.label].filter(Boolean).join(' / '),item.sectionId));
+ const syncSectionChoice=!usesRowLayout&&sections.length>1?mountNativeSmartChoice?.(section,'hw-direction-section-choice','ตอนควบคุม'):null;
 
  const km=m=>{
   const n=m===null||m===undefined||m===''?NaN:Number(m);
@@ -796,7 +797,7 @@ export function showDirectionalLineDialog({
  };
 
  const dismiss=()=>{if(!busy&&node.open&&(!newDraft.length||window.confirm("ต้องการทิ้งแนวร่างหรือไม่?")))node.close();};
- node.addEventListener('close',()=>{reset();node.remove();onClose?.();});
+ node.addEventListener('close',()=>{syncSectionChoice?.dispose?.();reset();node.remove();onClose?.();});
  node.addEventListener('cancel',e=>{
   e.preventDefault();
   if(pinOnMap||newPin){pinOnMap='';newPin='';refreshControls();map?.sync();status.textContent='ออกจากโหมดปักหมุด';return;}
@@ -1125,7 +1126,7 @@ export function showDirectionalLineDialog({
  confirm.onclick=async()=>{
   if(busy||osrmBusy||!token||!session)return;
   busy=true;
-  for(const el of [section,side,preview,confirm,close])el.disabled=true;
+  for(const el of [section,side,preview,confirm,close])el.disabled=true;syncSectionChoice?.();
   refreshControls();
   map?.sync();
   try{
@@ -1142,7 +1143,7 @@ export function showDirectionalLineDialog({
    status.textContent=e.message;
   }finally{
    busy=false;
-   close.disabled=false;side.disabled=false;section.disabled=false;
+   close.disabled=false;side.disabled=false;section.disabled=false;syncSectionChoice?.();
    refreshControls();
    map?.sync();
   }
