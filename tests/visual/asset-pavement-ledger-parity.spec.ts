@@ -83,9 +83,11 @@ test('virtual diagram and pavement detail table use canonical locality and per-l
  if(await mobileTable.isVisible())await mobileTable.click();
  const registry=page.locator('[data-table-owner="highways-pavement"]');
  const registryRow=registry.locator('[data-hw-select-pavement="qa-b"]');
- await expect(registryRow.locator('.hw-pav-lane-count')).toHaveText('จำนวนช่องจราจร');
+ await expect(registryRow.locator('.hw-pav-lane-count')).toHaveText('8 ช่องจราจร');
  await expect(registryRow.locator('.hw-pav-lane-summary').first()).toHaveText('ซ้าย 4 · ขวา 4 · ทางหลัก');
- await expect(registryRow.locator('.hw-pav-total')).toHaveText('8');
+ await expect(registryRow.locator('.hw-pav-total')).toContainText('ซ้าย 4 · ขวา 4 · ทางหลัก');
+ await expect(registryRow.locator('.hw-pav-lane-count')).toHaveCount(1);
+ await expect(registryRow.locator('.hw-pav-surface .hw-pav-lane-missing')).toHaveText(['ไม่ระบุผิวทาง 1 ช่อง','ไม่ระบุผิวทาง 1 ช่อง']);
  await expect(registryRow.locator('.hw-pav-lane-chip')).toHaveText(['L1Conc','L2AC.','L3AC.','R1AC.','R2AC.','R3AC.']);
  await expect(registry.locator('.hw-surface-pill')).toHaveCount(0);
  expect(await registry.evaluate(el=>({frame:el.scrollWidth<=el.parentElement!.clientWidth+1,page:document.documentElement.scrollWidth<=innerWidth+1}))).toEqual({frame:true,page:true});

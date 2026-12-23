@@ -1,19 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { esc } from '../src/executive-reports.js';
-import { renderIconAction } from '../src/master-data.js';
+import { renderIconAction, renderPnStatusBadge } from '../src/master-data.js';
 import { createReportsPage } from '../src/pages/reports.js';
 
+// The bundled runtime supplies esc from its shared lexical scope.
+const bindSharedEsc=renderer=>(...args)=>{
+ const previous=globalThis.esc;
+ globalThis.esc=esc;
+ try { return renderer(...args); }
+ finally { if(previous===undefined)delete globalThis.esc;else globalThis.esc=previous; }
+};
 const render = createReportsPage(()=>({
  esc, fmt:String, reportMatchesScope:(s,r,y,f)=>r.year===y&&r.funding===f, rowsFor:()=>[],
  sortTableRecords:items=>items,
- renderIconAction(...args){
-  // The bundled runtime supplies esc from its shared lexical scope.
-  const previous=globalThis.esc;
-  globalThis.esc=esc;
-  try { return renderIconAction(...args); }
-  finally { if(previous===undefined)delete globalThis.esc;else globalThis.esc=previous; }
- }
+ renderIconAction:bindSharedEsc(renderIconAction),
+ renderPnStatusBadge:bindSharedEsc(renderPnStatusBadge)
 }));
 const context = (reports, archiveQuery='')=>({
  state:{reports}, year:2569, funding:'DOH', archiveQuery, getArchivePage:()=>1, setArchivePage:()=>{},
@@ -23,6 +25,7 @@ for (const locked of [false,true]) test('archive actions keep labels and report 
  const html=render(context([{id:'safe&"id', title:'test', year:2569,funding:'DOH',locked,end:'2026-12-07', entries:{}}]));
  const buttons=html.match(/<button[^>]+data-pn-icon-action[^>]*>/g);
  assert.equal(buttons?.length,2);
+ assert.match(html,locked?/<span class="pill pn-status-badge pn-status-success"/ : /<span class="pill pn-status-badge pn-status-warning"/);
  const [preview,open]=buttons;
  assert.match(preview,/data-pn-icon-action="preview"/);
  assert.match(preview,/data-preview-archive-report="safe&amp;&quot;id"/);

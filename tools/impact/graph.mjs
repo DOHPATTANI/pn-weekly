@@ -105,3 +105,21 @@ export function comparisonEvidence({statuses, plan, expected, observed, sha, tre
     expected.length===observed.length&&expected.every(id=>finished.has(id))&&!errors.length&&!missing.length;
   return {complete,image:image??null,fallback:complete?null:'full'};
 }
+
+/** Coverage evidence is separate from timing inventory. Zero hits remain an always-run case. */
+export function coverageEvidence(timing, captures) {
+  const errors=[], byId=new Map();
+  const timed=new Set(timing.map(r=>r.id));
+  for(const row of captures) {
+    if(typeof row.id!=='string'||!timed.has(row.id)){errors.push('coverage:unexpected-id');continue;}
+    if(byId.has(row.id)){errors.push('coverage:duplicate:'+row.id);continue;}
+    byId.set(row.id,row);
+  }
+  for(const row of timing) {
+    if(row.skipped) continue;
+    const capture=byId.get(row.id);
+    if(!capture||capture.complete!==true||!Array.isArray(capture.hits)||capture.hits.some(hit=>typeof hit!=='string'))
+      errors.push('coverage:incomplete:'+row.id);
+  }
+  return {errors,byId,alwaysRun:timing.filter(r=>!r.skipped&&!byId.get(r.id)?.hits?.length).map(r=>r.id)};
+}

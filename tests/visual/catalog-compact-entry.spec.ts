@@ -53,7 +53,7 @@ for(const mode of ['light','dark'])test('Catalog compacts only single-field Add/
   await page.locator('[data-catalog-tab="'+key+'"]').click();
   await page.locator('[data-catalog-add]').click();
   await expect(form).not.toHaveAttribute('data-compact-entry-form','');
-  await expect(form.locator('input:not([type=hidden]),select,textarea')).toHaveCount(count);
+  if(key==='workNames'){await expect(form.locator('[name=name],[name=workCode],[name=typeId]')).toHaveCount(3);await expect(form.locator('#catalog-work-code-trigger')).toBeVisible();await expect(form.locator('#catalog-work-type-trigger')).toBeVisible();}else await expect(form.locator('input:not([type=hidden]):visible,select:visible,textarea:visible')).toHaveCount(count);
   if(await page.evaluate(()=>innerWidth)>640)expect((await dialog.boundingBox())!.width).toBeGreaterThan(550);
   await dialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
  }

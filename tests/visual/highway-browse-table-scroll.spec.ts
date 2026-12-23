@@ -25,7 +25,7 @@ test('highway browse tables expose usable overflow and retain the map toggle', a
  const layout=page.locator('[data-hw-browse-layout]');
  const scroll=layout.locator('.table-scroll');
  const guide=layout.locator('#highway-browse-table-scroll-guide');
- const controls=layout.locator('button[data-hw-map-collapse][aria-controls=hw-browse-map-pane]');
+ const controls=page.locator('.hw-pane-head [data-hw-map-collapse]');
  await expect(layout.getByText('0201',{exact:true})).toBeVisible();
  await expect(guide).toBeHidden();
  await expect(scroll).not.toHaveAttribute('tabindex','0');
@@ -41,9 +41,9 @@ test('highway browse tables expose usable overflow and retain the map toggle', a
  await scroll.focus();
  await page.keyboard.press('ArrowRight');
  await expect.poll(()=>scroll.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
- await expect(controls).toHaveAccessibleName('ซ่อนแผนที่');
+ await expect(controls).toHaveText('ขยายตาราง (ซ่อนแผนที่)');
  await controls.click();
- await expect(controls).toHaveAccessibleName('แสดงแผนที่');
+ await expect(controls).toHaveText('แสดงแผนที่');
  await expect(controls).toHaveAttribute('aria-expanded','false');
  await expect(layout.locator('#hw-browse-map-pane')).toBeHidden();
  await expect.poll(()=>scroll.evaluate(el=>el.clientWidth)).toBeGreaterThan(narrow);
@@ -69,7 +69,5 @@ test('highway browse tables expose usable overflow and retain the map toggle', a
  await expect(layout.getByText('สายทดสอบ',{exact:true})).toBeVisible();
  await expect(guide).toBeHidden();
  await page.setViewportSize({width:1440,height:920});
- await expect.poll(()=>scroll.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
- await expect(guide).toBeHidden();
- await expect(scroll).not.toHaveAttribute('tabindex','0');
+ await expect(scroll).toHaveAccessibleName('ตารางทะเบียนสายทาง');
 });

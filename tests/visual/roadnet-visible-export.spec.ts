@@ -49,7 +49,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
  for(const [kind,add] of [['search',null],['routes','add-route'],['sections','add-section']]){
   await page.locator('[data-hw-tab="'+kind+'"]').click();
   const bar=page.locator('.hw-ledger-csv-toolbar');
-  const importMenu=bar.locator('summary').filter({hasText:/^นำเข้า$/});
+  const importMenu=bar.locator('summary').filter({hasText:/^นำเข้า\/ส่งออก$/});
   const csv=bar.locator('[data-hw-go-import="registry_bundle"]').first();
   await expect(csv).toBeHidden();
   await importMenu.click();
@@ -70,7 +70,7 @@ test('visible CSV buttons and downloads for both open-access ledgers', async ({p
   const importBtn=bar.locator(kind==='pavement'?'[data-hw-import-csv]':'[data-hw-go-import="row_csv"]');
   await expect(importBtn).toHaveText('นำเข้า CSV');
   await expect(bar.locator(kind==='pavement'?'[data-hw-add-pavement-entry]':'[data-hw-add-row-entry]')).toBeVisible();
-  const transfer=bar.locator('summary').filter({hasText:kind==='row'?/^นำเข้า\/ส่งออก$/:/^ส่งออก$/});
+  const transfer=bar.locator('summary').filter({hasText:/^นำเข้า\/ส่งออก$/});
   const add=bar.locator('[data-hw-add-row-entry]');
   if(kind==='row'){
    await expect(bar.locator('summary')).toHaveCount(1);
@@ -165,7 +165,7 @@ test('modern pavement CSV requires server support and preview before any staging
  });
  await page.goto('/highways');
  await page.locator('[data-hw-tab="pavement"]').click();
- await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า$/}).click();
+ await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า\/ส่งออก$/}).click();
  await page.locator('[data-hw-import-csv]').click();
  const form=page.locator('#pn-csv-form');
  await form.locator('select[name=routeId]').selectOption(route.id);
@@ -197,7 +197,7 @@ test('modern pavement CSV requires server support and preview before any staging
   pavement_details_v2:{lanes_left:1,province_name:'ปัตตานี',lane_details:[{lane:'L1',surface_type:'AC',shoulder_type:'Conc'}]}});
 });
 
-test('five highway tabs use separate dataset file menus and no standalone import review tab',async({page})=>{
+test('five highway tabs use one combined dataset file menu and no standalone import review tab',async({page})=>{
  const unexpected:string[]=[];
  await page.context().route('**/*',intercepted=>{
   const url=new URL(intercepted.request().url());
@@ -218,6 +218,7 @@ test('five highway tabs use separate dataset file menus and no standalone import
   await page.locator('[data-hw-tab="'+tab+'"]').click();
   const table=page.locator('[data-hw-mobile-pane=table]');
   if(await table.isVisible())await table.click();
+  const filter=page.locator('.hw-filter-bar');await expect(filter).toHaveClass(/pn-shared-contract-filter/);await expect(filter.locator('#dashboard-tools-toggle')).toBeVisible();
   const groups=page.locator('.hw-transfer-menu:visible');
   if(tab==='row'){
    await expect(groups).toHaveCount(1);
@@ -247,20 +248,25 @@ test('five highway tabs use separate dataset file menus and no standalone import
    await expect(use).toBeFocused();
    continue;
   }
-  await expect(groups).toHaveCount(2);
-  const input=groups.filter({has:page.locator('summary').filter({hasText:/^นำเข้า$/})});
-  const output=groups.filter({has:page.locator('summary').filter({hasText:/^ส่งออก$/})});
-  const use=input.locator('summary');
-  const csv=input.getByRole('button',{name:'นำเข้า CSV',exact:true});
+  await expect(groups).toHaveCount(1);
+  const use=groups.locator('summary').filter({hasText:/^นำเข้า\/ส่งออก$/});
+  const csv=groups.getByRole('button',{name:'นำเข้า CSV',exact:true});
   await expect(csv).toBeHidden();
   await use.click();
   await expect(csv).toBeVisible();
+  await expect(groups.getByRole('button',{name:/^ส่งออก CSV/})).toBeVisible();
+  if(tab==='pavement'){
+   await expect(groups.getByRole('button',{name:'นำเข้า XML/GML',exact:true})).toBeVisible();
+   await expect(groups.getByRole('button',{name:'ส่งออก GeoJSON',exact:true})).toBeVisible();
+  }else await expect(groups.getByRole('button',{name:'นำเข้า Shapefile (.zip)',exact:true})).toBeVisible();
+  const geometry=await groups.locator('.file-menu-items').evaluate(el=>{
+   const box=el.getBoundingClientRect(),buttons=[...el.querySelectorAll('button')].map(x=>x.getBoundingClientRect());
+   return {gap:Math.min(...buttons.slice(1).map((b,i)=>b.top-buttons[i].bottom)),inside:box.left>=0&&box.right<=innerWidth+1};
+  });
+  expect(geometry.gap).toBeGreaterThanOrEqual(8);expect(geometry.inside).toBeTruthy();
   if((page.viewportSize()?.width??0)<=640)expect((await csv.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await use.press('Escape');await expect(csv).toBeHidden();
   await expect(use).toBeFocused();
-  await output.locator('summary').click();
-  await expect(output.getByRole('button',{name:/^ส่งออก CSV/})).toBeVisible();
-  await output.locator('summary').press('Escape');
  }
  expect(unexpected).toEqual([]);
 });

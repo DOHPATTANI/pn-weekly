@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {graph,callers,balance,assess,comparisonEvidence} from './graph.mjs';
+import {graph,callers,balance,assess,comparisonEvidence,coverageEvidence} from './graph.mjs';
 import {readFileSync} from 'node:fs';
 test('cross-file transitive calls, cycles and unknown syntax',()=>{
  const {nodes,errors}=graph({'a':'function f(){g()} function g(){h()}','b':'const h=()=>g()',bad:'function ('});
@@ -50,4 +50,14 @@ test('unowned input, missing test IDs or mismatched tree keep fallback full',()=
    {missing:['b.spec.ts']},{statuses:[]}]){
    assert.equal(comparisonEvidence({...proof,...changed}).fallback,'full');
  }
+});
+
+test('coverage proof rejects duplicates, missing and unexpected captures but preserves CSS-only always-run cases',()=>{
+ const timing=[{id:'a'},{id:'css'},{id:'skipped',skipped:true}];
+ const captures=[{id:'a',complete:true,hits:['app.js#f']},{id:'css',complete:true,hits:[]}];
+ assert.deepEqual(coverageEvidence(timing,captures).errors,[]);
+ assert.deepEqual(coverageEvidence(timing,captures).alwaysRun,['css']);
+ assert.match(coverageEvidence(timing,[...captures,captures[0]]).errors.join(','),/duplicate:a/);
+ assert.match(coverageEvidence(timing,captures.slice(0,1)).errors.join(','),/incomplete:css/);
+ assert.match(coverageEvidence(timing,[...captures,{id:'foreign',complete:true,hits:[]}]).errors.join(','),/unexpected-id/);
 });

@@ -44,6 +44,8 @@
     "src/weekly-overview.css",
     "src/compact-filter-layout.css",
     "src/ui-surfaces.css",
+    "src/dashboard-polish.css",
+    "src/shared-table-chrome.css",
     "vendor/pn-direction-leaflet/leaflet.css"
   ],
   "roadnet.js": [

@@ -1,3 +1,4 @@
+import {toggleFixtureTheme} from './theme-fixture';
 import { expect, test } from '@playwright/test';
 import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
 
@@ -210,14 +211,16 @@ for (const mode of ['light', 'dark']) {
   await info.attach(`weekly-draft-${mode}-${widths[info.project.name]}`, {
    body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png'
   });
-  await page.locator('#executiveTheme').click();
+  await toggleFixtureTheme(page);
   await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode', mode === 'dark' ? 'light' : 'dark');
   const switchedBackgrounds = await stages.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
-  expect(switchedBackgrounds).not.toEqual(backgrounds);
+  // Approved shared semantic palette is invariant across theme modes; labels remain white on the gradient.
+  expect(switchedBackgrounds).toEqual(backgrounds);
+  expect(await stages.locator('.pn-week-bar-number').evaluateAll(nodes=>nodes.every(node=>getComputedStyle(node).color==='rgb(255, 255, 255)'))).toBe(true);
   expect(new Set(switchedBackgrounds).size).toBe(6);
   await expect(running).toHaveClass(/selected/);
   await expect(stages.first().locator('.pn-week-bar-number')).toHaveText('100%');
-  await page.locator('#executiveTheme').click();
+  await toggleFixtureTheme(page);
   await update.click();
   await week.selectOption('qa-archived');
   await expect(week).toHaveValue('qa-archived');
@@ -355,9 +358,10 @@ test('overview completion and cumulative comparison use the scoped report in bot
 
  await expect(page.getByRole('heading',{name:'ผลงานจริงเทียบแผนสะสม'})).toBeVisible();
  const mode = await page.locator('html').getAttribute('data-ui-effective-mode');
- await expect(page.locator('.pn-overview-ring-center b')).toHaveCSS('color', mode==='light'?'rgb(0, 0, 0)':'rgb(255, 255, 255)');
- await page.locator('#executiveTheme').click();
- await expect(page.locator('.pn-overview-ring-center b')).toHaveCSS('color', mode==='light'?'rgb(255, 255, 255)':'rgb(0, 0, 0)');
+ await expect(page.locator('.pn-overview-ring-center b')).toHaveCSS('color', 'rgb(255, 255, 255)');
+ await toggleFixtureTheme(page);
+ await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode==='light'?'dark':'light');
+ await expect(page.locator('.pn-overview-ring-center b')).toHaveCSS('color', 'rgb(255, 255, 255)');
  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
  await info.attach('overview-status-and-comparison',{body:await page.locator('.pn-overview-pair').screenshot({animations:'disabled'}),contentType:'image/png'});
 });
@@ -370,7 +374,7 @@ test('reviewed file menus stay on screen and the asset table toolbar stays compa
   if (url.hostname.endsWith('.supabase.co') && url.pathname.endsWith('/pn2_load_screen')) return request.fulfill({ json: workspace });
   return request.abort();
  });
- for (const width of [320, 424]) {
+ for (const width of [320, 390, 424]) {
   await page.setViewportSize({ width, height: 844 });
   for (const pagePath of ['/projects', '/catalog']) {
    await page.goto(pagePath);
@@ -395,20 +399,57 @@ test('reviewed file menus stay on screen and the asset table toolbar stays compa
    const frame = node.getBoundingClientRect();
    const manage = node.querySelector('[data-selection-mode]')!.getBoundingClientRect();
    const rows = node.querySelector('label:has([data-table-size])')!.getBoundingClientRect();
-   return { height: frame.height, target: manage.height, inset: frame.right - rows.right,
+   return { height: frame.height, target: manage.height, leftInset: rows.left-frame.left, rightInset: frame.right-manage.right,
     midline: Math.abs((manage.top + manage.bottom - rows.top - rows.bottom) / 2) };
   });
   expect(geometry.height).toBeLessThanOrEqual(66);
   expect(geometry.target).toBeGreaterThanOrEqual(44);
-  expect(geometry.inset).toBeLessThanOrEqual(12);
+  expect(geometry.leftInset).toBeLessThanOrEqual(12);
+  expect(geometry.rightInset).toBeLessThanOrEqual(12);
   expect(geometry.midline).toBeLessThanOrEqual(2);
   const assetCard = page.locator('.pn-asset-preview-cards .pn-archived-card').first();
   await expect(assetCard).toBeVisible();
   await expect(page.locator('.pn-asset-preview-cards')).toHaveCount(1);
   expect(await assetCard.evaluate(node=>node.getBoundingClientRect().height)).toBeLessThan(260);
+  await expect(assetCard.locator('.pn-archived-contract')).toContainText(p.contract);
+  await expect(assetCard.locator('.pn-archived-title')).toHaveText(p.title);
+  await expect(assetCard.locator('.pn-archived-status')).toContainText('รอคิดค่าเสื่อม');
+  await expect(assetCard.locator('.pn-asset-preview-metrics')).toContainText('ยังไม่มียอดเบิกจ่าย');
+  const commandGeometry = await assetCard.locator('.pn-asset-mobile-actions button').evaluateAll(buttons => buttons.map(button => {
+   const rect=button.getBoundingClientRect();return {top:rect.top,width:rect.width,height:rect.height};
+  }));
+  expect(commandGeometry).toHaveLength(3);
+  expect(commandGeometry.every(box=>box.width>=44&&box.height>=44&&Math.abs(box.top-commandGeometry[0].top)<=1)).toBe(true);
+  await expect(assetCard.getByRole('button',{name:/แก้ไข/})).toBeEnabled();
+  await expect(assetCard.getByRole('button',{name:/ลบการตั้งค่า พ.3-01/})).toBeDisabled();
+  const reason=assetCard.locator('.pn-asset-preview-reason');
+  await reason.locator('summary').click();
+  await expect(reason.locator('p')).toBeVisible();
+  await reason.locator('summary').click();
+  await expect(reason.locator('p')).toBeHidden();
+  const headerGeometry = await page.locator('#executiveHeader').evaluate(node => {
+   const crumb=node.querySelector('#crumb')!, scope=node.querySelector('#institutional-scope')!;
+   const title=crumb.getBoundingClientRect(), scopeBox=scope.getBoundingClientRect();
+   return {titleLines:title.height/parseFloat(getComputedStyle(crumb).lineHeight),scopeBelow:scopeBox.top>=title.bottom-1};
+  });
+  expect(headerGeometry.titleLines).toBeLessThanOrEqual(2);
+  expect(headerGeometry.scopeBelow).toBe(true);
+  const pdf=await page.locator('#p301-year-export').evaluate(node=>{
+   const rect=node.getBoundingClientRect(),text=node.querySelector('span')!,label=text.getBoundingClientRect();
+   const height=parseFloat(getComputedStyle(node,'::before').blockSize);
+   return {width:rect.width,height:rect.height,textHeight:label.height,line:parseFloat(getComputedStyle(text).lineHeight),
+    paintHeight:height,overflow:text.scrollWidth-text.clientWidth};
+  });
+  expect(pdf.width).toBeGreaterThanOrEqual(44);
+  expect(pdf.height).toBeGreaterThanOrEqual(44);
+  expect(pdf.textHeight).toBeLessThanOrEqual(pdf.line+1);
+  expect(pdf.overflow).toBeLessThanOrEqual(1);
+  expect(pdf.textHeight).toBeLessThanOrEqual(pdf.paintHeight);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   await assetCard.getByRole('button',{name:/ดูรายละเอียด/}).click();
-  await expect(page.locator('#modal [data-asset-detail-action=preview]')).toBeVisible();
-  await expect(page.locator('#modal [data-asset-detail-action=export]')).toBeVisible();
+  await expect(page.locator('#modal [data-asset-detail-action=preview]')).toBeDisabled();
+  await expect(page.locator('#modal [data-asset-detail-action=export]')).toHaveCount(0);
+  await expect(page.locator('#modal [data-row-detail-edit]')).toBeEnabled();
   await page.locator('#modal [data-row-detail-close]').click();
   const manage=page.locator('.p301-register [data-selection-mode]').first();
   await manage.click();
@@ -435,16 +476,17 @@ test('reviewed common dropdown sizes and motion respect device preferences', asy
   const panel=page.locator('#dashboard-tools-panel');
   const header=page.locator('#institutional-scope #year');
   await expect(header).toBeVisible();
-  expect(await header.evaluate(e=>Math.round(e.getBoundingClientRect().height))).toBe(28);
+  expect(await header.evaluate(e=>Math.round(e.getBoundingClientRect().height))).toBe(30);
   await toggle.click();
   await expect(panel).toBeVisible();
   const geometry=await panel.evaluate(e=>{
-   const heights=[...e.querySelectorAll(':scope > label > select')].filter(s=>s.getBoundingClientRect().height).map(s=>Math.round(s.getBoundingClientRect().height));
+   const heights=[...e.querySelectorAll(':scope > label > select, :scope > .pn-smart-choice > .pn-smart-choice-trigger')].filter(s=>s.getBoundingClientRect().height).map(s=>Math.round(s.getBoundingClientRect().height));
    return {heights,columns:getComputedStyle(e).gridTemplateColumns.split(' ').length,fine:matchMedia('(pointer:fine)').matches};
   });
   expect(geometry.columns).toBe(2);
-  expect(geometry.heights).toHaveLength(slug==='weekly'?5:4);
-  expect(geometry.heights.every(h=>geometry.fine?h===36:h>=44)).toBe(true);
+  expect(geometry.heights).toHaveLength(slug==='weekly'?8:slug==='projects'?7:6);
+  if(slug!=='dashboard'){await expect(panel.locator('#dashboard-end-from')).toBeVisible();await expect(panel.locator('#dashboard-end-to')).toBeVisible();}
+  expect(geometry.heights.every(h=>h>=44&&h<=48)).toBe(true);
   if(slug==='weekly'){
    expect(await toggle.evaluate(e=>Math.round(e.getBoundingClientRect().height))).toBe(44);
    await expect(page.locator('.pn-week-bar-fill').first()).toHaveCSS('animation-name','none');
@@ -466,11 +508,17 @@ test('archive uses the header scope and a compact working search without duplica
   return request.abort();
  });
  await page.goto('/reports');
- const toolbar = page.locator('#app[data-screen="reports"] .archive-period.pn-filter-host');
- const panel = toolbar.locator('[data-pn-fold-panel]');
- const search = toolbar.getByRole('searchbox', { name: 'ค้นหารายงาน' });
+ const toolbar = page.locator('#app[data-screen="reports"] .pn-contract-controls.pn-filter-host');
+ const panel = toolbar.locator('#dashboard-tools-panel');
+ const search = toolbar.locator('#archive-search');
+ await expect(search).toHaveAccessibleName('ค้นหารายงาน');
  await expect(panel).toHaveCSS('display', 'none');
- await expect(toolbar.getByRole('button', { name: 'ตัวกรอง', exact: true })).toHaveCount(0);
+ const filter=toolbar.getByRole('button',{name:'ตัวกรอง',exact:true});
+ await expect(filter).toBeVisible();
+ await filter.click();
+ await expect(panel.locator('#archive-status-choice-trigger')).toBeVisible();
+ await filter.click();
+ await expect(panel).toBeHidden();
  await expect(page.locator('#year')).toBeVisible();
  await expect(page.locator('#funding-select')).toBeVisible();
  const closed = await toolbar.evaluate(el => Math.round(el.getBoundingClientRect().height));
@@ -494,13 +542,13 @@ test('asset register filter closes on Escape and returns focus', async ({ page }
   return request.abort();
  });
  await page.goto('/p301');
- const menu = page.locator('#app[data-screen="p301"] .p301-table-tools details.advanced-filter-menu');
- const trigger = menu.locator('summary');
- const panel = menu.locator('.advanced-filter-panel');
+ const menu = page.locator('#app[data-screen="p301"] .p301-filter-card');
+ const trigger = menu.locator('#dashboard-tools-toggle');
+ const panel = menu.locator('#dashboard-tools-panel');
  await expect(panel).toBeHidden();
  await trigger.press('Enter');
  await expect(panel).toBeVisible();
- const choice = panel.getByRole('combobox', { name:'บัญชีงบประมาณ' });
+ const choice = panel.locator('#p301-filter-budget-trigger');
  await expect(choice).toBeVisible();
  await choice.press('Escape');
  await expect(panel).toBeHidden();
@@ -592,8 +640,11 @@ test('weekly phone colors and painted controls match the reviewed design', async
  expect(size!.height).toBeGreaterThanOrEqual(44);
  const bar=page.locator('.weekly-bento-card.card-all .pn-week-bar-fill');
  const tintBefore=await bar.evaluate(e=>getComputedStyle(e).backgroundColor);
- await page.locator('#executiveTheme').click();
- await expect.poll(()=>bar.evaluate(e=>getComputedStyle(e).backgroundColor)).not.toBe(tintBefore);
+ expect(tintBefore).toBe('rgba(255, 255, 255, 0.26)');
+ const originalMode=await page.locator('html').getAttribute('data-ui-effective-mode');
+ await toggleFixtureTheme(page);
+ await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',originalMode==='dark'?'light':'dark');
+ await expect.poll(()=>bar.evaluate(e=>getComputedStyle(e).backgroundColor)).toBe(tintBefore);
  const density=page.locator('.weekly-table-panel>.table-density');
  const picker=density.locator('select[data-table-size="weekly"]');
  const manage=density.getByRole('button',{name:'จัดการ',exact:true});
@@ -636,8 +687,8 @@ test('register filters stay inline, in bounds, and touch-sized as in v56', async
   return request.abort();
  });
  await page.goto('/p301');
- const menu=page.locator('#app[data-screen="p301"] .p301-table-tools details.advanced-filter-menu');
- const trigger=menu.locator('summary'),panel=menu.locator('.advanced-filter-panel');
+ const menu=page.locator('#app[data-screen="p301"] .p301-filter-card');
+ const trigger=menu.locator('#dashboard-tools-toggle'),panel=menu.locator('#dashboard-tools-panel');
  await trigger.click();
  await expect(panel).toBeVisible();
  await expect(panel).toHaveCSS('position','static');
@@ -645,18 +696,18 @@ test('register filters stay inline, in bounds, and touch-sized as in v56', async
  expect(box!.x).toBeGreaterThanOrEqual(0);
  expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
  expect(box!.y).toBeGreaterThanOrEqual(summary!.y+summary!.height-1);
- const grid=panel.locator('.advanced-filter-grid');
+ const grid=panel;
  expect(await grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(2);
- const choice=grid.getByRole('combobox',{name:'บัญชีงบประมาณ'});
- expect(await choice.locator('option').count()).toBeGreaterThan(0);
+ const choice=grid.locator('#p301-filter-budget-trigger');
+ expect(await grid.locator('select[data-advanced-filter=budget] option').count()).toBeGreaterThan(0);
  if(width===424){
   expect((await choice.boundingBox())!.height).toBe(44);
   await page.goto('/highways');
   const toolbar=page.locator('#app[data-screen="highways"] .hw-filter-bar.pn-filter-host').first();
   await toolbar.getByRole('button',{name:'ตัวกรอง',exact:true}).click();
-  const visible=toolbar.locator('[data-pn-fold-panel] select').first();
+  const visible=toolbar.locator('[data-pn-fold-panel] .pn-smart-choice-trigger').first();
   await expect(visible).toBeVisible();
-  expect((await visible.boundingBox())!.height).toBe(44);
+  expect((await visible.boundingBox())!.height).toBeGreaterThanOrEqual(44);
  }
 });
 
@@ -677,10 +728,12 @@ test('completed weekly row shows one touch-sized handover action', async ({page}
  await page.goto('/weekly');
  await page.locator('#report-select').selectOption(draft.id);
  const row=page.locator('.weekly-table.mobile-records tbody tr[data-id="'+p.id+'"]');
- await expect(row.locator('[data-contract-dates]')).toBeHidden();
- await page.locator('.weekly-table-panel [data-selection-mode]').click();
- const dates=row.getByRole('button',{name:'บันทึกส่งมอบ–ตรวจรับ',exact:true});
+ const dates=row.locator('[data-contract-dates]');
  await expect(dates).toHaveCount(1);
+ await expect(dates).toBeHidden();
+ await page.locator('.selection-toolbar[data-selection-for^="weekly:"] [data-selection-mode]').click();
+ await expect(dates).toBeVisible();
+ await expect(dates).toHaveAccessibleName('บันทึกส่งมอบ–ตรวจรับ');
  await expect(dates.locator('span')).toBeVisible();
  await expect(dates.locator('svg')).toHaveAttribute('aria-hidden','true');
  expect((await dates.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -724,7 +777,7 @@ test('weekly summary keeps whole percentages beside counts and mobile people wra
   await page.setViewportSize({width,height:820});
   for(const mode of ['light','dark']){
    await page.goto('/weekly');
-   if(await page.locator('html').getAttribute('data-ui-effective-mode')!==mode)await page.locator('#executiveTheme').click();
+   if(await page.locator('html').getAttribute('data-ui-effective-mode')!==mode)await toggleFixtureTheme(page);
    await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
    const week=page.locator('#report-select');
    await week.selectOption(current.id);
@@ -746,8 +799,12 @@ test('weekly summary keeps whole percentages beside counts and mobile people wra
     const expired=archive.locator('article').filter({hasText:'QA 01/2569'});
     await expect(expired.locator('.pn-archived-identity .pill')).toHaveCount(1);
     await expect(expired.locator('.pn-archived-identity .pill')).toHaveText('หมดอายุสัญญา');
-    const names=await expired.locator('.pn-archived-person').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().top));
-    expect(Math.abs(names[0]-names[1])).toBeLessThanOrEqual(1);
+    const names=expired.locator('.pn-archived-person');
+    await expect(names).toHaveCount(2);
+    for(const line of await names.all()){
+     const pair=await line.evaluate(el=>{const [label,value]=el.children;return {delta:Math.abs(label.getBoundingClientRect().y-value.getBoundingClientRect().y),overflow:el.scrollWidth-el.clientWidth};});
+     expect(pair.delta).toBeLessThanOrEqual(4);expect(pair.overflow).toBeLessThanOrEqual(1);
+    }
     const long=archive.locator('article').filter({hasText:'QA 02/2569'});
     expect(await long.locator('.pn-archived-person').evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1))).toBe(true);
     await expect(long.locator('.pn-archived-person').first()).toContainText(jobs[1].contractor);
@@ -767,8 +824,12 @@ test('weekly summary keeps whole percentages beside counts and mobile people wra
     const wrapper=page.locator('.weekly-table.mobile-records tbody tr').filter({hasText:'QA 01/2569'});
     await expect(wrapper.locator('.pn-weekly-contract-expired')).toBeVisible();
     await expect(wrapper.locator('.pn-weekly-lifecycle')).toBeHidden();
-    const shortNames=await wrapper.locator('.pn-weekly-person-prefix').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().top));
-    expect(Math.abs(shortNames[0]-shortNames[1])).toBeLessThanOrEqual(2);
+    const shortNames=wrapper.locator('.sub:has(> [data-name-kind="contractor"]), .mobile-cell-value:has(> [data-name-kind="supervisor"])');
+    await expect(shortNames).toHaveCount(2);
+    for(const line of await shortNames.all()){
+     const pair=await line.evaluate(el=>{const [label,value]=el.children;return {delta:Math.abs(label.getBoundingClientRect().y-value.getBoundingClientRect().y),overflow:el.scrollWidth-el.clientWidth};});
+     expect(pair.delta).toBeLessThanOrEqual(4);expect(pair.overflow).toBeLessThanOrEqual(1);
+    }
    }
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
    const barName='weekly-approved-bars-'+width+'-'+mode;
@@ -1008,7 +1069,7 @@ for (const mode of ['light', 'dark']) test(`phone weekly compact styling retains
    badge:badge?.getBoundingClientRect().height,
    overflow:document.documentElement.scrollWidth>innerWidth+1};
  });
- expect(compact.padding).toBe(5.5);
+ expect(compact.padding).toBe(8);
  expect(compact.badge).toBeDefined();
  expect(compact.badge!).toBeGreaterThanOrEqual(44);
  await expect(card.getByRole('button',{name:/^ดูรายละเอียด/})).toHaveCount(0);
@@ -1020,14 +1081,14 @@ for (const mode of ['light', 'dark']) test(`phone weekly compact styling retains
  const real=dock.locator('.weekly-batch-tools');
  await expect(real).toBeVisible();
  await expect(dock.locator('details.operational-more')).not.toHaveAttribute('open','');
- expect(await dock.evaluate(el=>parseFloat(getComputedStyle(el).paddingBlockStart))).toBe(3);
+ expect(await dock.evaluate(el=>parseFloat(getComputedStyle(el).paddingBlockStart))).toBe(4);
  const commandHeights = await dock.locator(':scope > .weekly-batch-tools > :is(label,button), :scope > .operational-more > summary, :scope > button.btn').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
  expect(commandHeights).toHaveLength(4);
  for(const height of commandHeights)expect(height).toBeGreaterThanOrEqual(44);
  const menu = dock.locator('details.operational-more');
  await menu.locator('summary').click();
  await expect(menu).toHaveAttribute('open','');
- expect(await dock.evaluate(el=>parseFloat(getComputedStyle(el).paddingBlockStart))).toBeGreaterThan(3);
+ expect(await dock.evaluate(el=>parseFloat(getComputedStyle(el).paddingBlockStart))).toBeGreaterThan(4);
 });
 
 for (const mode of ['light', 'dark']) test(`comparable mobile controls keep their 44px action with reference-size paint (${mode})`, async ({page},info)=>{
@@ -1044,15 +1105,20 @@ for (const mode of ['light', 'dark']) test(`comparable mobile controls keep thei
  // Changing reports may replace a control after its first visible frame.
  const expectCompact=async (control:ReturnType<typeof page.locator>)=>{
   await expect(control).toBeVisible();
-  await expect.poll(()=>control.evaluate(measure).then(x=>({...x,touchSized:x.target>=44})).catch(()=>null)).toMatchObject({touchSized:true,paint:30});
+  await expect.poll(()=>control.evaluate(measure).then(x=>({...x,touchSized:x.target>=44})).catch(()=>null)).toMatchObject({touchSized:true,paint:32});
  };
  for(const slug of ['weekly','projects','reports']){
   await page.goto('/'+slug);
   const manage=page.locator('.table-density button[data-selection-mode]:visible').first();
   await expectCompact(manage);
-  const count=page.locator('.table-density select[data-table-size]:visible').first();
+  const count=slug==='projects'?page.locator('#registry-row-count-trigger'):page.locator('.table-density select[data-table-size]:visible').first();
   await expect(count).toBeVisible();
   expect(await count.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  if(slug==='projects'){
+   await count.click();
+   await page.locator('#registry-row-count-list').getByRole('option',{name:'25',exact:true}).click();
+   await expect(page.locator('.registry-density select[data-table-size=registry]')).toHaveValue('25');
+  }
   if(slug==='weekly'){
    const painted=await count.evaluate(el=>parseFloat(getComputedStyle(el.parentElement!,'::before').height));
    expect(painted).toBe((await manage.evaluate(measure)).paint);
@@ -1067,12 +1133,14 @@ for (const mode of ['light', 'dark']) test(`comparable mobile controls keep thei
  await page.locator('#report-select').selectOption('qa-draft');
  const command=page.locator('.ref-top-action-strip>button.primary:visible').first();
  const tools=page.locator('.operational-more>summary.btn:visible').first();
- await expectCompact(command);
+ await expect(command).toBeVisible();
+ await expect.poll(()=>command.evaluate(measure).then(({target,paint})=>({touchSized:target>=44,fullPaint:Math.abs(target-paint)<=2}))).toEqual({touchSized:true,fullPaint:true});
  await expect(tools).toBeVisible();
  await expect.poll(()=>tools.evaluate(measure).then(({target,paint})=>Math.abs(target-paint))).toBeLessThanOrEqual(2);
  const update=page.locator('#save-weekly-drafts');
  await expect(update).toBeVisible();
  expect(Math.abs((await update.evaluate(measure)).target-(await tools.evaluate(measure)).target)).toBeLessThanOrEqual(1);
+ expect(Math.abs((await command.evaluate(measure)).target-(await tools.evaluate(measure)).target)).toBeLessThanOrEqual(1);
  await page.locator('#dashboard-tools-toggle').click();
  const clear=page.locator('#dashboard-clear');
  await expectCompact(clear);

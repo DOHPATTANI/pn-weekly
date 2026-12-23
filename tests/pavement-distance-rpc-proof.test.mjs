@@ -10,7 +10,7 @@ test('read-only thin pavement RPC preserves canonical two-lane effects without r
  const sec={id:'qa-sec',kmStartM:1000,kmEndM:5000};
  const shape={type:'LineString',coordinates:[[101,6],[101.02,6.02]]};
  const limits=(start,end,counts)=>({road_type:'ทางหลัก',lanes_left:counts,lanes_right:counts,road_form:'ทางหลัก',note:'not part of distance'});
- const put=(id,s,a,b,extra,active=true)=>db.query('insert into doh_highway_pavement_segments(id,section_id,side,lane,survey_year,surface_type,km_start_m,km_end_m,geometry,details,is_active) values($1,$2,$3,$4,2569,$5,$6,$7,$8,$9,$10)',[id,s,'both','all','AC.',a,b,shape,extra,active]);
+ const put=(id,s,a,b,extra,active=true)=>db.query('insert into doh_highway_pavement_segments(id,section_id,lane,survey_year,surface_type,km_start_m,km_end_m,geometry,details,is_active) values($1,$2,$3,2569,$4,$5,$6,$7,$8,$9)',[id,s,'all','AC.',a,b,shape,extra,active]);
  try{
   await installPGliteSupabaseFixture(db);
   await db.exec(await readFile(new URL('../supabase/schema.sql',import.meta.url),'utf8'));

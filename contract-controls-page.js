@@ -2,7 +2,7 @@ export const smartChoiceSearchIcon='<svg width="16" height="16" viewBox="0 0 24 
 export function smartChoiceField(label,id,name,value,extra='',attrs=''){
  return `<div class="field pn-smart-choice ${extra}"><label id="${id}-label" for="${id}-trigger">${label}</label><button id="${id}-trigger" type="button" class="pn-smart-choice-trigger" aria-labelledby="${id}-label ${id}-selection" aria-haspopup="dialog" aria-controls="${id}-popup" aria-expanded="false"><span id="${id}-selection"></span><span aria-hidden="true">⌄</span></button><input type="hidden" name="${name}" ${attrs} value="${String(value||'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')}"><div id="${id}-popup" class="pn-smart-choice-popup" role="dialog" aria-labelledby="${id}-label" tabindex="-1" popover="manual" hidden><div class="pn-smart-choice-sheet-head" hidden><div><strong>${label}</strong><span class="pn-smart-choice-sheet-selection"></span></div><button type="button" aria-label="ปิดรายการ">ปิด</button></div><div class="pn-smart-choice-input"><span class="pn-smart-choice-search-icon" aria-hidden="true">${smartChoiceSearchIcon}</span><input id="${id}-search" type="search" aria-label="ค้นหา${label}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list" autocomplete="off" placeholder="ค้นหา"><button type="button" aria-label="ล้างคำค้น" disabled>×</button></div><div id="${id}-list" role="listbox" aria-label="${label}"></div><span id="${id}-status" role="status"></span></div></div>`;
 }
-export function bindSmartChoice(form,id,value,{nativeOptions=false,commitOnClick=false}={}){
+export function bindSmartChoice(form,id,value,{nativeOptions=false,commitOnClick=false,allowCustom=false}={}){
  const input=form.querySelector('#'+id+'-search'),picker=input.closest('.pn-smart-choice'),trigger=form.querySelector('#'+id+'-trigger'),summary=form.querySelector('#'+id+'-selection'),clear=picker.querySelector('.pn-smart-choice-input button'),popup=form.querySelector('#'+id+'-popup'),list=form.querySelector('#'+id+'-list'),status=form.querySelector('#'+id+'-status'),head=popup.querySelector('.pn-smart-choice-sheet-head'),closeButton=head.querySelector('button'),sheetSelection=head.querySelector('.pn-smart-choice-sheet-selection'),isPhone=matchMedia('(max-width: 600px)');
  let rows=[],matches=[],active=-1,open=false,sheetHeight=0,disposed=false,ownerDialog;
  // Removed popovers do not reliably dispatch a close or focus event. Keep the binding reusable on reattach.
@@ -28,6 +28,7 @@ export function bindSmartChoice(form,id,value,{nativeOptions=false,commitOnClick
   const query=input.value.trim().normalize('NFC').toLocaleLowerCase('th');
   clear.disabled=!query;active=-1;input.removeAttribute('aria-activedescendant');
   matches=rows.filter(row=>[row.value,row.label,...(row.aliases||[])].some(x=>x.normalize('NFC').toLocaleLowerCase('th').includes(query)));
+  const typed=input.value.trim();if(allowCustom&&typed&&!rows.some(row=>row.value.normalize('NFC').toLocaleLowerCase('th')===query))matches.push({value:typed,label:'ใช้ข้อความ “'+typed+'”',custom:true});
   list.replaceChildren(...matches.map((row,i)=>{
    const b=document.createElement('div');b.id=id+'-option-'+i;b.dataset.choiceIndex=String(i);b.setAttribute('role','option');b.setAttribute('aria-selected',String(row.value===value.value));b.textContent=row.label;return b;
   }));
@@ -51,7 +52,7 @@ export function bindSmartChoice(form,id,value,{nativeOptions=false,commitOnClick
  });
  input.addEventListener('input',update);
  input.addEventListener('keydown',event=>{
-  if(event.key==='Enter'){event.preventDefault();if(!open)show();else if(matches[active])choose(matches[active]);return;}
+  if(event.key==='Enter'){event.preventDefault();if(!open)show();else if(matches[active])choose(matches[active]);else if(allowCustom){const exact=matches.find(row=>row.value===input.value.trim())||matches.find(row=>row.custom);if(exact)choose(exact);}return;}
   if(!['ArrowDown','ArrowUp'].includes(event.key))return;
   event.preventDefault();show();if(!matches.length)return;
   active=active<0?(event.key==='ArrowDown'?0:matches.length-1):(active+(event.key==='ArrowDown'?1:matches.length-1))%matches.length;
@@ -132,13 +133,36 @@ export function mountNativeSmartChoice(select,id,label){
   binding.setOptions(options,select.value,preserveOpen===true&&!select.disabled);
   trigger.disabled=select.disabled||!options.length;
  };
- field.hidden=true;sync();
+ select.dataset.smartTextTrigger=id+'-trigger';field.hidden=true;sync();
  if(hadFocus&&!trigger.disabled)trigger.focus({preventScroll:true});
  return Object.assign(sync,{dispose:binding.dispose});
 }
 export function mountContractNativeChoices(form,owner){
  const choices=contractNativeOwners[owner].map(([selector,key,label])=>mountNativeSmartChoice(form.querySelector(selector),'contract-native-'+key,label));
  return ()=>choices.forEach(sync=>sync?.());
+}
+
+/** Shared searchable free-text adapter. Real input remains the form value owner. */
+export function mountSmartTextChoice(input,id,label){
+ const field=input?.closest('label');if(!input||!field||field.dataset.smartTextSource)return;
+ const source=input.getAttribute('list');input.removeAttribute('list');input.setAttribute('autocomplete','off');input.dataset.smartTextTrigger=id+'-trigger';
+ const template=field.ownerDocument.createElement('template');
+ template.innerHTML=smartChoiceField(label,id,'',input.value);
+ const widget=template.content.firstElementChild;widget.classList.add('pn-smart-text-choice');
+ widget.querySelector('input[type=hidden]').remove();field.after(widget);
+ const add=field.querySelector('[data-registry-add-master]');if(add)widget.append(add);
+ const binding=bindSmartChoice(widget,id,input,{nativeOptions:true,commitOnClick:true,allowCustom:true});
+ field.dataset.smartTextSource='';field.hidden=true;
+ let supplied=null;
+ const sync=(values=null)=>{
+  if(values!==null)supplied=values;
+  const raw=supplied??[...(source?field.ownerDocument.getElementById(source)?.options||[]:[])].map(o=>o.value);
+  const options=[...new Set(raw.map(x=>String(x?.value??x??'')).filter(Boolean))].map(value=>({value,label:value}));
+  if(!input.required)options.unshift({value:'',label:'ไม่ระบุ'});
+  binding.setOptions(options,input.value,true);
+ };
+ input.addEventListener('input',()=>sync());input.addEventListener('change',()=>sync());sync();
+ return Object.assign(sync,{widget,focus:()=>widget.querySelector('.pn-smart-choice-trigger')?.focus(),dispose:binding.dispose});
 }
 // The scoped export DTO has no full work-code registry; use the same bundled code catalogue in every P.3-01 view.
 export function p301ProvinceCode(value,workCodePath){
@@ -157,11 +181,11 @@ export function refreshP301ManualCode(form,previous,next){
   const field=form.elements[key],from=key==='recognitionOverride'?previous.recognitionType:previous[key],to=key==='recognitionOverride'?next.recognitionType:next[key];
   if(String(from??'')===field.value)field.value=String(to??'');
  }
- form.elements.variant.replaceChildren(new Option('กำหนดเอง / คงค่าปัจจุบัน',''),...next.variants.map((v,i)=>new Option((v.label||v.feature)+' · '+v.usefulLifeYears+' ปี / '+v.rate+'%',String(i))));
+ form.elements.variant.replaceChildren(new Option(next.variantSelectionRequired?'เลือกลักษณะย่อยก่อนยืนยัน':'กำหนดเอง / คงค่าปัจจุบัน',''),...next.variants.map((v,i)=>new Option((v.label||v.feature)+' · '+v.usefulLifeYears+' ปี / '+v.rate+'%',String(i))));if(next.variantSelectionRequired&&next.depreciationCode!==previous.depreciationCode){form.elements.featureLabel.value='';form.elements.usefulLifeYears.value='0';form.elements.depreciationRate.value='0';form.elements.variant.value='';}else if(next.selectedVariantIndex>=0)form.elements.variant.value=String(next.selectedVariantIndex);
  form.elements.confirmed.checked=false;
 }
 
 export function p301MatchesFilteredRecord({r,data},{p301Filter,p301Query,advancedFilterMatch,p301WorkflowStatus}){
- return advancedFilterMatch({r})&&(p301Filter==='all'||p301WorkflowStatus(data)===p301Filter)
+ return advancedFilterMatch({r,data})&&(p301Filter==='all'||p301WorkflowStatus(data)===p301Filter)
   &&(!p301Query||[r.contract,r.title,r.workCode,r.funding==='PROVINCE'?data.workCode:'',data.contractorName].join(' ').toLowerCase().includes(p301Query.toLowerCase()));
 }

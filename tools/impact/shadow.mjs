@@ -2,8 +2,9 @@ import {readFileSync,readdirSync,writeFileSync,mkdirSync,existsSync,appendFileSy
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 if(process.argv[2]==='focused-pair'){
-  if(process.env.PN_CANARY_ISOLATION!=='internal'||process.env.PN_FOCUS_ENGINE!=='chromium'||
-      process.env.PLAYWRIGHT_BASE_URL||process.env.PN_CANARY_MODE) throw Error('Use the pinned internal Chromium runner and default loopback server');
+  const localDiagnostic=process.env.PN_CANARY_ISOLATION==='local-mocked'&&/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(process.env.PLAYWRIGHT_BASE_URL||'');
+  if((process.env.PN_CANARY_ISOLATION!=='internal'&&!localDiagnostic)||process.env.PN_FOCUS_ENGINE!=='chromium'||
+      (process.env.PLAYWRIGHT_BASE_URL&&!localDiagnostic)||process.env.PN_CANARY_MODE) throw Error('Use the pinned internal Chromium runner, or explicitly local-mocked diagnostics with an IPv4 loopback URL');
   const cases=[
     ['shared-labeled-actions','desktop-reference','shared icon and label actions center together in light'],
     ['mobile-top-actions','mobile-390','top strip uses compact legible faces at 320 light'],
@@ -40,7 +41,7 @@ if(process.argv[2]==='focused-pair'){
         const measured=Number.isFinite(run.duration)&&run.duration>0&&usableCapture;
         const ok=result.status===0&&run.status==='passed'&&measured;
         const firstError=run.error?.message??run.errors?.[0]?.message??report.errors?.[0]?.message;
-        console.log(JSON.stringify({spec,project,title,mode,wallMs,duration:run.duration,status:run.status,
+        console.log(JSON.stringify({isolation:process.env.PN_CANARY_ISOLATION,spec,project,title,mode,wallMs,duration:run.duration,status:run.status,
           measured,appNamedHits,coverageKind:mode==='plain'?'not-instrumented':spec==='shared-labeled-actions'?'css-only-control':'application',firstError:firstError?.replace(/\x1b\[[0-9;]*m/g,'').split('\n').slice(0,12).join('\n'),errorLocation:run.error?.location??run.errors?.[0]?.location??null}));
         samples.push({ok,status:run.status});
       }
@@ -74,12 +75,12 @@ try {
   unlinkSync(temporary);
 }
 }else{
-const {balance,graph,assess,comparisonEvidence}=await import('./graph.mjs');
+const {balance,graph,assess,comparisonEvidence,coverageEvidence}=await import('./graph.mjs');
 const read=p=>readFileSync(p,'utf8');
 const json=p=>JSON.parse(read(p));
 const save=(p,data)=>writeFileSync(p,JSON.stringify(data));
 const cache=existsSync('impact-history/state.json')?json('impact-history/state.json'):null;
-const old=cache?.provenance?.schema===2?cache:{rows:[],times:{},hashes:{}};
+const old=cache?.provenance?.schema===3?cache:{rows:[],times:{},hashes:{}};
 const sha=process.env.PN_SHADOW_SHA||process.env.GITHUB_SHA;
 const tree=process.env.PN_SHADOW_TREE;
 const lock=createHash('sha256').update(read('package-lock.json')).digest('hex');
@@ -118,9 +119,11 @@ if(process.argv[2]==='run'){
   }
   const dir='impact-out/rows/';
   const paths=(existsSync(dir)?readdirSync(dir):[]).filter(f=>f.endsWith('.json')&&!/^(status|expected)-/.test(f));
-  const coverage=new Map(paths.filter(f=>!f.startsWith('time-')).map(f=>{const r=json(dir+f);return [r.id,r];}));
-  const rows=paths.filter(f=>f.startsWith('time-')).map(f=>json(dir+f)).map(r=>{
-    const c=coverage.get(r.id);
+  const timing=paths.filter(f=>f.startsWith('time-')).map(f=>json(dir+f));
+  const captures=paths.filter(f=>!f.startsWith('time-')).map(f=>json(dir+f));
+  const coverage=coverageEvidence(timing,captures);
+  const rows=timing.map(r=>{
+    const c=coverage.byId.get(r.id);
     return {...r,hits:c?.hits||[],complete:!!c?.complete&&!r.skipped};
   });
   const expand=r=>({...r,hits:r.hits.flatMap(k=>byHit.get(k)||[])});
@@ -134,10 +137,10 @@ if(process.argv[2]==='run'){
   const expectedIds=expected.flatMap(x=>Array.isArray(x)?x:[]);
   const missingReceipts=expected.flatMap((x,i)=>Array.isArray(x)&&x.length?[]:['expected-'+i]);
   const proof=comparisonEvidence({statuses:outputs('status-'),plan,expected:expectedIds,
-    observed:rows.map(r=>r.id),sha,tree,lock,errors:[...errors,...missingReceipts],missing});
-  const provenance={schema:2,sha,tree,lock,image:proof.image};
+    observed:rows.map(r=>r.id),sha,tree,lock,errors:[...errors,...missingReceipts,...coverage.errors],missing});
+  const provenance={schema:3,sha,tree,lock,image:proof.image};
   const summary={baseline:!old.rows.length,functions:nodes.length,changed:changed.length,observed:rows.length,
-    missing,errors,completeRuns:proof.complete,provenance,expected:expectedIds.length,missingReceipts,
+    missing,errors,coverageErrors:coverage.errors,alwaysRun:coverage.alwaysRun,completeRuns:proof.complete,provenance,expected:expectedIds.length,missingReceipts,
     skipped:rows.filter(r=>r.skipped).map(r=>r.id),
     unmeasured:rows.filter(r=>!r.skipped&&(!r.complete||!r.hits.length)).map(r=>r.id),
     removed:Object.keys(old.hashes).filter(k=>!hashes[k]),...report};

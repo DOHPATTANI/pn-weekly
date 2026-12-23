@@ -50,7 +50,7 @@ function rowGeneralStyles(){
    '<alignment horizontal="'+align+'" vertical="center"'+(align==='left'?' indent="1"':'')+(font===5?' wrapText="1"':'')+'/></xf>').join('')+
   '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 }
-export function buildRowGeneralWorkbook(model,{zip}){
+export function buildRowGeneralWorkbook(model,{zip,columnScale=[]}){
  const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
  const escape=value=>String(value).replace(/[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu,'').replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[x]);
  const lineup=(index,values,styles,height)=>{
@@ -86,7 +86,7 @@ export function buildRowGeneralWorkbook(model,{zip}){
   'xl/_rels/workbook.xml.rels':relationships(relation(1,'worksheet','worksheets/sheet1.xml')+relation(2,'styles','styles.xml')),
   'xl/styles.xml':rowGeneralStyles(),
   'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><dimension ref="A1:G'+rows.length+'"/><sheetViews><sheetView workbookViewId="0" tabSelected="1"/></sheetViews><sheetFormatPr defaultRowHeight="30.75"/><cols>'+
-   rowGeneralColumns.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows.join('')+'</sheetData><mergeCells count="'+rowGeneralMerges.length+'">'+
+   rowGeneralColumns.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w*(Number.isFinite(columnScale[i])&&columnScale[i]>=.8&&columnScale[i]<=1.5?columnScale[i]:1)+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows.join('')+'</sheetData><mergeCells count="'+rowGeneralMerges.length+'">'+
    rowGeneralMerges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells><printOptions '+(model.scope==='all'?'verticalCentered="1"':'horizontalCentered="1"')+'/><pageMargins left="0.1968503937007874" right="0" top="'+(model.scope==='all'?'0.31496062992125984':'0.5905511811023623')+'" bottom="0.3937007874015748" header="0" footer="0"/>'+
    '<pageSetup paperSize="9" scale="71" orientation="portrait"/></worksheet>'
  };

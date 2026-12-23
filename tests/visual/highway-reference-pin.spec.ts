@@ -1,3 +1,4 @@
+import {toggleFixtureTheme} from './theme-fixture';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { applyWorkCodeCatalog, normalizeState } from '../../app.js';
@@ -218,12 +219,12 @@ test('pin and preview only the chosen highway reference on responsive layouts', 
  }
 
  await expect(pad).toHaveAttribute('data-qa-basemap','normal');
- const themeSwitch=page.locator('#executiveTheme');
+
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');
- await themeSwitch.click();
+ await toggleFixtureTheme(page);
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','light');
  await expect(pad).toHaveAttribute('data-qa-basemap','normal');
- await themeSwitch.click();
+ await toggleFixtureTheme(page);
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');
  const mapPane=page.getByRole('region',{name:'แผนที่แนวเส้นทางหลวง',exact:true});
  const zoom=mapPane.getByRole('button',{name:'ซูมแนวเส้น',exact:true});
@@ -434,7 +435,16 @@ test('account maps reuse registry centreline without per-row geography and keep 
  const parallel=page.locator('[data-hw-select-pavement="pav-parallel-same-km"]');
  await expect(parallel).toContainText('ทางขนาน');
  await expect(parallel).toContainText('10+000');
- await parallel.locator('td').first().click();
+ // Shared Manage prepends a bulk-selection checkbox; it is separate from map focus.
+ if(info.project.name==='tablet-768'){
+  const checkbox=parallel.locator('input[data-row-selector]');
+  await expect(checkbox).toBeVisible();
+  await checkbox.check();
+  await expect(checkbox).toBeChecked();
+  await expect(parallel).toHaveAttribute('aria-selected','false');
+  await checkbox.uncheck();
+ }
+ await parallel.locator('td.hw-pav-route').click();
  await expect(parallel).toHaveAttribute('aria-selected','true');
  await expect(page.locator('#hw-pavement-map-pane [data-hw-action="focus-pavement-map"]')).toHaveCount(0);
  await p.getByRole('button',{name:'ดูแผนที่',exact:true}).click();

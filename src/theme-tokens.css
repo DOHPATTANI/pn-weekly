@@ -285,15 +285,15 @@
   --t-l-icon-map-bg: #ECFEFF;
   --t-l-icon-map-fg: #0E7490;
   --t-l-icon-map-border: #A5F3FC;
-  --t-l-icon-detail-bg: #EFF6FF;
-  --t-l-icon-detail-fg: #1D4ED8;
-  --t-l-icon-detail-border: #BFDBFE;
-  --t-l-icon-edit-bg: #FFFBEB;
-  --t-l-icon-edit-fg: #B45309;
-  --t-l-icon-edit-border: #FDE68A;
-  --t-l-icon-delete-bg: #D71920;
+  --t-l-icon-detail-bg: #0878b3;
+  --t-l-icon-detail-fg: #FFFFFF;
+  --t-l-icon-detail-border: #0878b3;
+  --t-l-icon-edit-bg: #007b61;
+  --t-l-icon-edit-fg: #FFFFFF;
+  --t-l-icon-edit-border: #007b61;
+  --t-l-icon-delete-bg: #cf2446;
   --t-l-icon-delete-fg: #FFFFFF;
-  --t-l-icon-delete-border: #D71920;
+  --t-l-icon-delete-border: #cf2446;
   --t-l-add-bg: #166534;
   --t-l-add-bg-hover: #14532D;
   --t-l-add-fg: #FFFFFF;
@@ -358,15 +358,15 @@
   --t-d-icon-map-bg: #133A46;
   --t-d-icon-map-fg: #67E8F9;
   --t-d-icon-map-border: #1E5D70;
-  --t-d-icon-detail-bg: #172E50;
-  --t-d-icon-detail-fg: #93C5FD;
-  --t-d-icon-detail-border: #2C4F82;
-  --t-d-icon-edit-bg: #422B13;
-  --t-d-icon-edit-fg: #FCD34D;
-  --t-d-icon-edit-border: #6E4920;
-  --t-d-icon-delete-bg: #D71920;
+  --t-d-icon-detail-bg: #0878b3;
+  --t-d-icon-detail-fg: #FFFFFF;
+  --t-d-icon-detail-border: #0878b3;
+  --t-d-icon-edit-bg: #007b61;
+  --t-d-icon-edit-fg: #FFFFFF;
+  --t-d-icon-edit-border: #007b61;
+  --t-d-icon-delete-bg: #cf2446;
   --t-d-icon-delete-fg: #FFFFFF;
-  --t-d-icon-delete-border: #D71920;
+  --t-d-icon-delete-border: #cf2446;
   --t-d-add-bg: #166534;
   --t-d-add-bg-hover: #15803D;
   --t-d-add-fg: #FFFFFF;
@@ -482,6 +482,21 @@
   --pn-add-bg-hover: var(--t-l-add-bg-hover);
   --pn-add-fg: var(--t-l-add-fg);
   --pn-icon-sheen: linear-gradient(165deg, rgba(255, 255, 255, 0.12), transparent 46%, rgba(0, 0, 0, 0.10));
+
+  /* Shared control depth and interaction. */
+  --pn-card-depth: inset 0 1px 0 rgba(255,255,255,.24), inset 0 -1px 0 rgba(0,0,0,.16), 0 2px 4px rgba(4,10,14,.12), 0 7px 15px rgba(4,10,14,.21);
+  --pn-card-hover-depth: inset 0 1px 0 rgba(255,255,255,.30), 0 5px 9px rgba(4,10,14,.16), 0 10px 22px rgba(4,10,14,.26);
+  --pn-control-depth: inset 0 1px 0 rgba(255,255,255,.26), inset 0 -1px 0 rgba(0,0,0,.16), 0 2px 5px rgba(4,10,14,.18);
+  --pn-control-hover-depth: inset 0 1px 0 rgba(255,255,255,.34), 0 4px 9px rgba(4,10,14,.24);
+  --pn-control-press-depth: inset 0 2px 4px rgba(4,10,14,.22);
+  --pn-control-hover-lift: -1px;
+  --pn-control-press-shift: 1px;
+  --pn-control-motion: var(--dur-micro);
+  --pn-choice-border: color-mix(in srgb, var(--text-primary) 85%, var(--border-control));
+  --pn-choice-surface: var(--bg-surface);
+  --pn-choice-depth: var(--pn-control-depth);
+  --pn-modal-neutral-gradient:linear-gradient(110deg,var(--pn-tile-neutral-a),var(--pn-tile-neutral-b) 86%);
+  --pn-page-motion: var(--dur-short);
 
   /* Pavement Lane Chips */
   --pav-ac-bg: var(--t-l-pav-ac-bg);
@@ -1173,3 +1188,34 @@ body {
   white-space: nowrap;
   border: 0;
 }
+
+/* Shared table and status design tokens; theme-aware row surfaces, semantic status colors. */
+:root {
+ --pn-table-row-surface:var(--bg-surface);
+ --pn-table-row-stripe:color-mix(in srgb,var(--primary) 8%,var(--bg-surface));
+ --pn-status-badge-ink:#fff;
+ --pn-badge-success-a:var(--pn-tile-teal-a);--pn-badge-success-b:var(--pn-tile-teal-b);
+ --pn-badge-warning-a:var(--pn-tile-gold-a);--pn-badge-warning-b:var(--pn-tile-gold-b);
+ --pn-badge-danger-a:var(--pn-tile-rose-a);--pn-badge-danger-b:var(--pn-tile-rose-b);
+ --pn-badge-info-a:var(--pn-tile-blue-a);--pn-badge-info-b:var(--pn-tile-blue-b);
+ --pn-badge-neutral-a:var(--pn-tile-neutral-a);--pn-badge-neutral-b:var(--pn-tile-neutral-b);
+ --pn-badge-delivery-a:var(--pn-tile-violet-a);--pn-badge-delivery-b:var(--pn-tile-violet-b);
+ --pn-badge-expense-a:var(--pn-tile-copper-a);--pn-badge-expense-b:var(--pn-tile-copper-b);
+}
+
+:root {--pn-icon-detail-gradient:linear-gradient(110deg,color-mix(in srgb,var(--pn-tile-blue-a) 33%,var(--pn-tile-blue-b)) 0%,var(--pn-tile-blue-b) 100%);--pn-icon-edit-gradient:linear-gradient(110deg,color-mix(in srgb,var(--pn-tile-teal-a) 15%,var(--pn-tile-teal-b)) 0%,var(--pn-tile-teal-b) 100%);--pn-icon-delete-gradient:linear-gradient(110deg,color-mix(in srgb,var(--pn-tile-rose-a) 35%,var(--pn-tile-rose-b)) 0%,var(--pn-tile-rose-b) 100%);}
+
+/* Shared vivid palette for metric cards, actions and status badges. */
+:root {
+ --pn-tile-ink: #f7fbff;
+ --pn-tile-muted: #e1ebf6;
+ --pn-tile-blue-a: #20b4ff; --pn-tile-blue-b: #1b3fb7;
+ --pn-tile-teal-a: #1adf9c; --pn-tile-teal-b: #00675b;
+ --pn-tile-gold-a: #ffb638; --pn-tile-gold-b: #933b0a;
+ --pn-tile-violet-a: #bd74ff; --pn-tile-violet-b: #5424a3;
+ --pn-tile-rose-a: #ff648e; --pn-tile-rose-b: #9c234b;
+ --pn-tile-slate-a: #39bdf6; --pn-tile-slate-b: #1d4f92;
+ --pn-tile-copper-a: #925f3b; --pn-tile-copper-b: #52311f;
+}
+
+:root {--pn-tile-neutral-a:#7c8da3;--pn-tile-neutral-b:#394557;--pn-id-contract-a:var(--pn-tile-neutral-a);--pn-id-contract-b:var(--pn-tile-neutral-b);--pn-id-work-a:var(--pn-tile-neutral-a);--pn-id-work-b:var(--pn-tile-neutral-b);--pn-identity-ink:var(--pn-tile-ink);}

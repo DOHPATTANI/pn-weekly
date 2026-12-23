@@ -88,7 +88,7 @@ for(const mode of ['light','dark'])test('catalog actions use shared pictograms a
  await expect(remove).toHaveCSS('background-image',/linear-gradient/);
  await expect(remove.locator('svg.pn-action-glyph')).toHaveAttribute('viewBox','0 0 24 24');
  await expect(remove).toHaveCSS('color','rgb(255, 255, 255)');
- await expect(remove).toHaveCSS('background-color','rgb(215, 25, 32)');
+ const sharedDelete=await remove.evaluate(el=>{const probe=document.createElement('span');probe.style.backgroundImage='var(--pn-icon-delete-gradient)';probe.style.backgroundColor='var(--pn-icon-delete-bg)';el.append(probe);const style=getComputedStyle(probe),value={image:style.backgroundImage,color:style.backgroundColor};probe.remove();return value;});await expect(remove).toHaveCSS('background-image',sharedDelete.image);await expect(remove).toHaveCSS('background-color',sharedDelete.color);
  const dimensions=await Promise.all([edit,remove,transfer].map(async b=>{
   const box=await b.locator('svg').boundingBox();
   return [box?.width,box?.height];

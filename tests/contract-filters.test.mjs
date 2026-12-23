@@ -17,3 +17,14 @@ assert.equal(index.matches({p:{id:'unknown',title:'ไม่ทราบรห�
 assert.equal(index.options(scope,'unknown').workCode.length,0);
 assert.equal(scope.filter(x=>index.matches(x,contractFilterDefaults())).length,2);
 console.log('PASS: shareable facets, registry/report parity, multilevel plan, exact route/section, no committee-as-supervisor, status separation, empty/reset');
+
+const deadlineIndex=createContractFilterIndex({...state,deadline:r=>r.p?.end||r.r?.end||'',daysUntil:end=>(Date.parse(end)-Date.parse('2026-12-22'))/86400000});
+const due=(end,status='ongoing')=>({p:{id:'x',end},e:{status}});
+assert.equal(deadlineIndex.matches(due('2026-12-22'),{nearDue:'7'}),true);
+assert.equal(deadlineIndex.matches(due('2026-12-29'),{nearDue:'7'}),true);
+assert.equal(deadlineIndex.matches(due('2026-12-30'),{nearDue:'7'}),false);
+assert.equal(deadlineIndex.matches(due('2026-12-21'),{nearDue:'7'}),false);
+assert.equal(deadlineIndex.matches(due('2026-12-25','paid'),{nearDue:'7'}),false);
+assert.equal(deadlineIndex.matches(due(''),{nearDue:'7'}),false);
+assert.equal(deadlineIndex.matches(due('2026-12-25','paid'),{endFrom:'2026-12-25',endTo:'2026-12-25'}),true);
+console.log('PASS: deadline scope, inclusive range, near-due excludes paid/expired and unknown dates');

@@ -20,7 +20,7 @@ const sections=routes.flatMap((route,i)=>Array.from({length:i===0?12:i===1?2:1},
 
 test.use({serviceWorkers:'block'});
 
-async function fixture(page:Page,withLedgers=false){
+async function fixture(page:Page,withLedgers=false,sectionDistances=false){
  const geometry={type:'LineString',coordinates:[[101.1,6.7],[101.2,6.8]]};
  const span=(i:number)=>({section_id:'qa-route-2-cs-'+i,km_start_m:i*1000,km_end_m:i*1000+700,is_active:true,side:'both',geometry});
  const pavement=Array.from({length:12},(_,i)=>({...span(i),id:'qa-pav-'+i,survey_year:2569,lane:'all',
@@ -48,7 +48,7 @@ async function fixture(page:Page,withLedgers=false){
   if(rpc==='pn2_highway_list_registry')return r.fulfill({json:{routes,sections,audit:[],depot_assignment_v1:true,depots:[{id:'qa-depot-m',name:'มะลิ'},{id:'qa-depot-k',name:'กล้วย'}]}});
   if(rpc==='pn2_highway_list_segments'){
    const {requested_kind:kind,requested_section_id:section_id}=req.postDataJSON();
-   const list=withLedgers?(kind==='pavement'?pavement:row):[];
+   const list=sectionDistances&&kind==='pavement'?distances:withLedgers?(kind==='pavement'?pavement:row):[];
    return r.fulfill({json:{kind,section_id:section_id??null,row_decimal_station_v1:true,row_ledger_columns_v2:true,
     segments:list.filter(row=>!section_id||row.section_id===section_id)}});
   }
@@ -60,10 +60,10 @@ async function fixture(page:Page,withLedgers=false){
  return unexpected;
 }
 const routeTable=(page:Page)=>page.locator('table[data-table-owner="highways-routes"]');
-const header=(table:Locator,key:string)=>table.locator('th[data-pn-sort-column="'+key+'"]');
+const header=(table:Locator,key:string)=>table.locator('th:is([data-pn-sort-column="'+key+'"],[data-pn-width-column="'+key+'"])');
 const sorter=(table:Locator,key:string)=>table.locator('[data-pn-column-sort="'+key+'"]');
 const resize=(table:Locator,key:string)=>table.locator('[data-pn-column-resize="'+key+'"]');
-const codes=(table:Locator)=>table.locator('tbody tr td:first-child strong');
+const codes=(table:Locator)=>table.locator('tbody tr td:nth-child(1 of :not(:has([data-row-selector]))) strong');
 async function openRoutes(page:Page){
  await page.locator('[data-hw-tab="routes"]').click();
  const pane=page.locator('[data-hw-mobile-pane="table"]');
@@ -71,6 +71,16 @@ async function openRoutes(page:Page){
  await expect(codes(routeTable(page)).first()).toBeVisible();
 }
 async function width(column:Locator){return column.evaluate(el=>el.getBoundingClientRect().width);}
+const highwayManage=(page:Page)=>page.locator('.hw-table-management-toolbar [data-selection-mode]');
+async function expectWidthBeforeManage(menu:Locator,manage:Locator){
+ const control=await manage.elementHandle();
+ expect(await menu.evaluate((node,button)=>{
+  if(!button||node.parentElement!==button.closest('.hw-table-management-toolbar'))return false;
+  return Boolean(node.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING);
+ },control)).toBe(true);
+ const [icon,action]=await Promise.all([menu.locator('summary').boundingBox(),manage.boundingBox()]);
+ expect(icon&&action&&icon.x+icon.width<=action.x+1).toBeTruthy();
+}
 
 test('Route Registry sorts all filtered rows before pagination, with keyboard and announced direction',async({page},info)=>{
  test.skip(info.project.name!=='desktop-reference');
@@ -96,15 +106,15 @@ test('Route Registry sorts all filtered rows before pagination, with keyboard an
 
  await sorter(table,'sectionCount').click();
  await expect(header(table,'sectionCount')).toHaveAttribute('aria-sort','ascending');
- await expect(table.locator('tbody td:nth-child(3)')).toHaveText(Array(10).fill('1'));
+ await expect(table.locator('tbody td:nth-child(3 of :not(:has([data-row-selector])))')).toHaveText(Array(10).fill('1'));
  await sorter(table,'sectionCount').click();
  await expect(header(table,'sectionCount')).toHaveAttribute('aria-sort','descending');
- await expect(table.locator('tbody td:nth-child(3)').nth(0)).toHaveText('12');
- await expect(table.locator('tbody td:nth-child(3)').nth(1)).toHaveText('2');
+ await expect(table.locator('tbody td:nth-child(3 of :not(:has([data-row-selector])))').nth(0)).toHaveText('12');
+ await expect(table.locator('tbody td:nth-child(3 of :not(:has([data-row-selector])))').nth(1)).toHaveText('2');
 
  await sorter(table,'officialName').click();
  const thaiOrder=routes.slice(0,12).map(r=>r.official_name.normalize('NFKC')).sort(new Intl.Collator('th',{numeric:true}).compare);
- await expect(table.locator('tbody td:nth-child(2)')).toHaveText(thaiOrder.slice(0,10));
+ await expect(table.locator('tbody td:nth-child(2 of :not(:has([data-row-selector])))')).toHaveText(thaiOrder.slice(0,10));
  await expect(header(table,'officialName')).toHaveAttribute('aria-sort','ascending');
  await expect(table.locator('thead th[aria-sort="ascending"],thead th[aria-sort="descending"]')).toHaveCount(1);
 
@@ -150,7 +160,7 @@ test('Route Registry saves the dragged width, leaves sort alone, resets locally,
  await page.setViewportSize({width:390,height:844});
  await expect(handle).toBeHidden();
  await expect(page.locator('[data-pn-column-menu]')).toBeHidden();
- const mobileColumn=table.locator('thead th').nth(1);
+ const mobileColumn=header(table,'officialName');
  const mobile=await width(mobileColumn);
  expect(mobile).not.toBeCloseTo(chosen,0);
 
@@ -158,9 +168,9 @@ test('Route Registry saves the dragged width, leaves sort alone, resets locally,
  await expect(handle).toBeVisible();
  await expect.poll(()=>width(column)).toBeCloseTo(chosen,0);
  const menu=page.locator('[data-pn-column-menu]');
- const manage=page.getByRole('button',{name:'จัดการ',exact:true}).filter({visible:true}).first();
- expect(await menu.evaluate((node,button)=>Boolean(node.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING),await manage.elementHandle())).toBe(true);
- await menu.getByText('คอลัมน์',{exact:true}).click();
+ const manage=highwayManage(page);
+ await expectWidthBeforeManage(menu,manage);
+ await menu.locator('summary[aria-label="ปรับคอลัมน์"]').click();
  await menu.locator('[data-pn-column-reset]').click();
  await expect.poll(()=>width(column)).toBeCloseTo(initial,0);
  await expect(menu.locator('[data-pn-column-reset]')).toBeDisabled();
@@ -177,7 +187,7 @@ test('Route Registry saves the dragged width, leaves sort alone, resets locally,
 });
 
 const sectionTable=(page:Page)=>page.locator('table[data-table-owner="highways-sections"]');
-const sectionCodes=(table:Locator)=>table.locator('tbody tr td:nth-child(2) strong');
+const sectionCodes=(table:Locator)=>table.locator('tbody tr td:nth-child(2 of :not(:has([data-row-selector]))) strong');
 async function openSections(page:Page) {
  await page.locator('[data-hw-tab="sections"]').click();
  const pane=page.locator('[data-hw-mobile-pane="table"]');
@@ -195,7 +205,7 @@ async function dragColumn(page:Page,handle:Locator,delta:number){
 }
 test('Control Sections sorts all filtered pages, keeps missing values last and preserves CSV order',async({page},info)=>{
  test.skip(info.project.name!=='desktop-reference');
- const unexpected=await fixture(page);await page.goto('/highways');await openSections(page);
+ const unexpected=await fixture(page,false,true);await page.goto('/highways');await openSections(page);
  const table=sectionTable(page);
  const namedtable= table.getByRole('columnheader',{name:'ทางหลวงหมายเลข',exact:true});
  await expect(namedtable.getByRole('button',{name:'เรียงตามทางหลวงหมายเลข',exact:true})).toHaveCount(1);
@@ -213,6 +223,7 @@ test('Control Sections sorts all filtered pages, keeps missing values last and p
  await expect(header(table,'kmStartM')).toHaveAttribute('aria-sort','ascending');
  await expect(sorter(table,'kmStartM')).toBeFocused();
  await expect(sectionCodes(table).first()).toHaveText('0001');
+ await expect(table.locator('[data-select-id=qa-route-2-cs-1] [data-section-two-lane-distance]')).toContainText('1.000');
  await sorter(table,'kmStartM').press('Enter');
  await expect(sectionCodes(table).first()).toHaveText('0012');
  await expect(table.locator('th[aria-sort=descending]')).toHaveCount(1);
@@ -220,21 +231,21 @@ test('Control Sections sorts all filtered pages, keeps missing values last and p
  await lane.click();
  await expect(sectionCodes(table).first()).toHaveText('0002');
  await expect(sectionCodes(table).nth(2)).toHaveText('0001'); // Single-lane-only is unreported, not zero.
- await expect(table.locator('tbody tr td:nth-child(6)').last()).toContainText('ไม่ระบุ');
+ await expect(table.locator('tbody tr td:nth-child(6 of :not(:has([data-row-selector])))').last()).toContainText('ไม่ระบุ');
  await lane.click();
  await expect(sectionCodes(table).first()).toHaveText('0003');
  await expect(table.locator('[data-section-two-lane-distance] strong').first()).toHaveText('1.500');
- await expect(table.locator('tbody tr td:nth-child(6)').first()).toContainText('ข้อมูลไม่ครบ');
+ await expect(table.locator('tbody tr td:nth-child(6 of :not(:has([data-row-selector])))').first()).toContainText('ข้อมูลไม่ครบ');
  await expect(sectionCodes(table).nth(2)).toHaveText('0001');
- await expect(table.locator('tbody tr td:nth-child(6)').last()).toContainText('ไม่ระบุ');
+ await expect(table.locator('tbody tr td:nth-child(6 of :not(:has([data-row-selector])))').last()).toContainText('ไม่ระบุ');
  await sorter(table,'depotName').click();
- await expect(table.locator('tbody tr td:nth-child(7)').first()).toHaveText('กล้วย');
- await expect(table.locator('tbody tr td:nth-child(7)').last()).toHaveText('ยังไม่ระบุ');
+ await expect(table.locator('tbody tr td:nth-child(7 of :not(:has([data-row-selector])))').first()).toHaveText('กล้วย');
+ await expect(table.locator('tbody tr td:nth-child(7 of :not(:has([data-row-selector])))').last()).toHaveText('ยังไม่ระบุ');
  await sorter(table,'depotName').click();
- await expect(table.locator('tbody tr td:nth-child(7)').first()).toHaveText('มะลิ');
- await expect(table.locator('tbody tr td:nth-child(7)').last()).toHaveText('ยังไม่ระบุ');
+ await expect(table.locator('tbody tr td:nth-child(7 of :not(:has([data-row-selector])))').first()).toHaveText('มะลิ');
+ await expect(table.locator('tbody tr td:nth-child(7 of :not(:has([data-row-selector])))').last()).toHaveText('ยังไม่ระบุ');
  await expect(sorter(table,'actions')).toHaveCount(0);
- await page.locator('.hw-transfer-menu summary').filter({hasText:/^ส่งออก$/}).click();
+ await page.locator('.hw-transfer-menu summary').filter({hasText:/^นำเข้า\/ส่งออก$/}).click();
  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('[data-hw-export=registry-csv]').click()]);
  const csv=await readFile((await download.path())!,'utf8');
  const data=tokenizeCsv(csv).rows.slice(1);
@@ -267,9 +278,9 @@ test('Control Sections persists and resets desktop widths independently from Rou
  await expect(handle).toBeVisible();
  await expect.poll(()=>width(column)).toBeCloseTo(changed,0);
  const menu=page.locator('[data-pn-column-menu]');
- const manage=page.getByRole('button',{name:'จัดการ',exact:true}).filter({visible:true}).first();
- expect(await menu.evaluate((node,button)=>Boolean(node.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING),await manage.elementHandle())).toBe(true);
- await menu.getByText('คอลัมน์',{exact:true}).click();
+ const manage=highwayManage(page);
+ await expectWidthBeforeManage(menu,manage);
+ await menu.locator('summary[aria-label="ปรับคอลัมน์"]').click();
  await menu.locator('[data-pn-column-reset]').click();
  await expect.poll(()=>width(column)).toBeCloseTo(initial,0);
  await openRoutes(page);
@@ -335,10 +346,11 @@ test('Ledger sort preserves CSV, Pavement GeoJSON and ROW map-only GIS',async({p
  await expect(page.locator('[data-hw-export="row-geojson"]')).toHaveCount(0);
  expect(unexpected).toEqual([]);
 });
-test('All four Highway table widths stay independent and keep Manage usable',async({page},info)=>{
+test('All five Highway table widths stay independent and keep Manage usable',async({page},info)=>{
  test.skip(!['desktop-reference','mobile-390'].includes(info.project.name));
  const unexpected=await fixture(page,true);await page.goto('/highways');
  const owners=[
+  {name:'search',open:async(page:Page)=>{await page.locator('[data-hw-tab="search"]').click();const pane=page.locator('[data-hw-mobile-pane="table"]');if(await pane.isVisible())await pane.click();await expect(page.locator('[data-table-owner="highways-search"] [data-hw-select-section]').first()).toBeVisible();},table:(page:Page)=>page.locator('[data-table-owner="highways-search"]'),key:'route'},
   {name:'routes',open:openRoutes,table:routeTable,key:'routeCode'},
   {name:'sections',open:openSections,table:sectionTable,key:'routeCode'},
   {name:'pavement',open:(page:Page)=>openLedger(page,'pavement'),table:(page:Page)=>ledgerTable(page,'pavement'),key:'routeSection'},
@@ -362,8 +374,8 @@ test('All four Highway table widths stay independent and keep Manage usable',asy
   await dragColumn(page,resize(table,owner.key),55);
   await expect.poll(()=>width(column)).toBeGreaterThan(before+18);
   saved.set(owner.name,await width(column));
-  const menu=page.locator('[data-pn-column-menu]'),manage=page.getByRole('button',{name:'จัดการ',exact:true}).filter({visible:true}).first();
-  expect(await menu.evaluate((node,button)=>Boolean(node.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING),await manage.elementHandle())).toBe(true);
+  const menu=page.locator('[data-pn-column-menu]'),manage=highwayManage(page);
+  await expectWidthBeforeManage(menu,manage);
   await manage.click();
   await expect(table.locator('tbody .row-actions').first()).toBeVisible();
   await expect.poll(()=>width(column)).toBeCloseTo(saved.get(owner.name)!,0);
@@ -379,11 +391,78 @@ test('All four Highway table widths stay independent and keep Manage usable',asy
    await page.setViewportSize({width:390,height:844});await expect(handle).toBeHidden();await expect(menu).toBeHidden();
    await page.setViewportSize({width:2048,height:1143});await expect(handle).toBeVisible();
   }
-  await menu.getByText('คอลัมน์',{exact:true}).click();
+  await menu.locator('summary[aria-label="ปรับคอลัมน์"]').click();
   await menu.locator('[data-pn-column-reset]').click();
   await expect.poll(()=>width(header(table,owner.key))).toBeCloseTo(initial.get(owner.name)!,0);
  }
  const preferences=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('pn-weekly-column-widths-v1:highways-')));
  expect(preferences).toEqual([]);
+ expect(unexpected).toEqual([]);
+});
+
+test('Route Registry exports only selected route rows, not related control sections',async({page},info)=>{
+ test.skip(info.project.name!=='desktop-reference');
+ const unexpected=await fixture(page);
+ await page.goto('/highways');await openRoutes(page);
+ const table=routeTable(page),bar=page.locator('[data-selection-for="highway:routes"]');
+ const first=table.locator('[data-select-id="qa-route-2"] [data-row-selector]');
+ await expect(first).toBeHidden();
+ await bar.locator('[data-selection-mode]').click();
+ await expect(first).toBeVisible();await first.check();
+ await expect(bar.getByRole('status')).toContainText('เลือก 1 /');
+ await expect(bar.locator('[data-selection-delete]')).toBeDisabled();
+ await expect(bar.getByRole('status')).toContainText('การปิดใช้งานไม่ใช่การลบ');
+ const pending=page.waitForEvent('download');
+ await bar.locator('[data-selection-export]').click();
+ const stream=await (await pending).createReadStream(),parts:Buffer[]=[];for await(const part of stream)parts.push(part);
+ const csv=Buffer.concat(parts).toString('utf8').trim();
+ expect(csv.split(/\r?\n/)).toEqual(['Road No.,Road Name','"0002","มะลิ ชุดทดสอบ"']);
+ const filter=page.locator('#hw-routes-search');
+ await filter.fill('มะลิ');await filter.press('Enter');
+ await expect(bar.locator('[data-selection-mode]')).toHaveAttribute('aria-pressed','false');
+ await bar.locator('[data-selection-mode]').click();
+ await expect(bar.getByRole('status')).toContainText('เลือก 0 / 1');
+ expect(unexpected).toEqual([]);
+});
+test('Selected Section, Pavement and ROW exports match each owner and validation remains read-only',async({page},info)=>{
+ test.skip(info.project.name!=='desktop-reference');
+ const unexpected=await fixture(page,true);
+ await page.goto('/highways');
+ const scenarios=[
+  {owner:'sections',open:openSections,table:sectionTable,id:'qa-route-2-cs-1',code:'0002 0002',
+   findings:['ไม่พบปัญหาตามเงื่อนไขที่ตรวจ'],exportHeaders:['Road No.','CS No.','Description','Start','End','Length'],
+   exported:(values:string[])=>expect(values).toEqual(['0002','0002','ช่วงทดสอบ 2','1+000','2+000','1.000'])},
+  {owner:'pavement',open:(p:Page)=>openLedger(p,'pavement'),table:(p:Page)=>ledgerTable(p,'pavement'),id:'qa-pav-1',code:'0002 0002',
+   findings:['ไม่ระบุจำนวนช่องซ้าย','ไม่ระบุจำนวนช่องขวา'],exportHeaders:['route_code','section_code','km_start','km_end','distance_km','two_lane_distance_km','lanes_total'],
+   exported:(values:string[])=>expect(values.slice(0,7)).toEqual(['0002','0002','1+000','1+700','0.700','',''])},
+  {owner:'row',open:(p:Page)=>openLedger(p,'row'),table:(p:Page)=>ledgerTable(p,'row'),id:'qa-row-unknown',code:'0002 0001',
+   findings:['ไม่ระบุความกว้างขวา'],exportHeaders:['route_code','section_code','km_start','km_end','distance_km','row_width_m','row_width_left_m','row_width_right_m'],
+   exported:(values:string[])=>expect(values).toEqual(['0002','0001','0+010.05','0+100.05','0.090','','1',''])},
+ ];
+ for(const scenario of scenarios){
+  await scenario.open(page);
+  const table=scenario.table(page),bar=page.locator('[data-selection-for="highway:'+scenario.owner+'"]');
+  const checkbox=table.locator('[data-select-id="'+scenario.id+'"] [data-row-selector]');
+  await bar.locator('[data-selection-mode]').click();await expect(checkbox).toBeVisible();await checkbox.check();
+  await expect(bar.getByRole('status')).toContainText('เลือก 1 /');
+  if(scenario.owner!=='sections'){
+   await expect(bar.locator('[data-selection-delete]')).toBeDisabled();
+   await expect(bar.getByRole('status')).toContainText('เก็บถาวรทีละรายการ');
+  }
+  await bar.locator('[data-selection-review]').click();
+  const dialog=page.locator('#modal[open]');
+  await expect(dialog).toContainText('ตรวจข้อมูลที่เลือก 1 รายการ');
+  await expect(dialog).toContainText('ไม่ได้บันทึกผลหรือเปลี่ยนข้อมูล');
+  await expect(dialog.locator('li')).toHaveCount(1);
+  await expect(dialog.locator('li')).toContainText(scenario.code);
+  for(const finding of scenario.findings)await expect(dialog.locator('li')).toContainText(finding);
+  await dialog.locator('[data-modal-cancel]').click();
+  const [download]=await Promise.all([page.waitForEvent('download',{timeout:10000}),bar.locator('[data-selection-export]').click()]);
+  const csv=tokenizeCsv(await readFile((await download.path())!,'utf8')).rows;
+  expect(csv).toHaveLength(2);
+  expect(csv[0].slice(0,scenario.exportHeaders.length)).toEqual(scenario.exportHeaders);
+  scenario.exported(csv[1]);
+  await bar.locator('[data-selection-mode]').click();
+ }
  expect(unexpected).toEqual([]);
 });

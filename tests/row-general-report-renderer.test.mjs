@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {layoutRowGeneralReport,rowGeneralReportHTML,rowGeneralImageDocument} from '../src/row-general-report-renderer.js';
+import {layoutRowGeneralReport,rowGeneralReportHTML,rowGeneralImageDocument,layoutRowRoadnetReport} from '../src/row-general-report-renderer.js';
 
 const measure=text=>[...text].length*7;
 const rows=(first,n)=>Array.from({length:n},(_,i)=>({kmRange:'0+'+String(first+i).padStart(3,'0')+' - 0+999',left:0,right:null,total:12.375}));
@@ -44,4 +44,26 @@ test('exact page boundary starts a new section without falsely adding a continua
  assert.ok(texts(pages[1]).includes('ตอนสอง'));
  assert.ok(!texts(pages[1]).includes('(ต่อ)'));
  assert.throws(()=>layoutRowGeneralReport(model([]),measure),/ไม่พบรายการ/);
+});
+
+test('custom column widths fit A4 and preserve all row values',()=>{
+ const sample=model([group(1,'ตอนสมมุติ',1,2)]);
+ const original=layoutRowGeneralReport(sample,measure);
+ const changed=layoutRowGeneralReport(sample,measure,[1,1.3,1,1,1,1,1]);
+ assert.notDeepEqual(changed.pages[0].commands.filter(x=>x.type==='line'),original.pages[0].commands.filter(x=>x.type==='line'));
+ assert.deepEqual(texts(changed.pages[0]),texts(original.pages[0]));
+ assert.equal(changed.pages[0].width,original.pages[0].width);
+ assert.equal(Math.max(...changed.pages[0].commands.filter(x=>x.type==='line').map(x=>x.x2)),765);
+});
+
+test('Roadnet uses eight actual fields and repeats separate section headings across A4 pages',()=>{
+ const row=['0+001','0+002',12.375,0,null,'อ้างอิง','ตรวจแล้ว','หมายเหตุ'];
+ const group={title:'บัญชีเขตทาง',subtitle:'ทางหลวงหมายเลข 0042 0201 ตอน ทดสอบ',bounds:'ระหว่าง กม.0+000 - กม.0+100',rows:Array.from({length:38},()=>row)};
+ const layout=layoutRowRoadnetReport({groups:[group,{...group,subtitle:'ทางหลวงหมายเลข 0043 0202 ตอน สอง',rows:[row]}]},measure);
+ assert.ok(layout.pages.length>=3);
+ assert.equal(layout.pages.flatMap(texts).filter(v=>v==='12.375').length,39);
+ assert.equal(layout.pages.flatMap(texts).filter(v=>v==='0').length,39);
+ assert.ok(layout.pages.every(p=>p.width/p.height===210/297));
+ assert.ok(layout.pages.some(p=>texts(p).includes('บัญชีเขตทาง (ต่อ)')));
+ assert.ok(layout.pages.at(-1).commands.some(c=>c.text.includes('0043')));
 });

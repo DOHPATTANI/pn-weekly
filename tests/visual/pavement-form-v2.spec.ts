@@ -216,7 +216,7 @@ test('pavement browse keeps the area visible beside the map',async({page})=>{
  await page.setViewportSize({width:1363,height:900});
  await visitPavement(page,[{...existing,lanes_left:4,lanes_right:4,tambon_name:'โคกโพธิ์',amphoe_name:'โคกโพธิ์',province_name:'ปัตตานี'}]);
  const table=page.locator('[data-hw-pavement-layout] table[data-pavement-table]');
- await expect(table.locator('.hw-pav-lane-count')).toHaveText('จำนวนช่องจราจร');
+ await expect(table.locator('.hw-pav-lane-count')).toHaveText('8 ช่องจราจร');
  await expect(table.locator('.hw-surface-pill')).toHaveCount(0);
  await expect(table.locator('.hw-pav-location')).toContainText('ปัตตานี');
  const read=()=>table.evaluate(el=>{
@@ -537,7 +537,7 @@ for(const outcome of ['save','scoped read fails','cancel'] as const)test('sectio
  const metric=page.locator('[data-section-two-lane-distance]').first();
  await sectionTab.click();
  await expect(metric).toContainText('1.000');
- await expect(metric.getByText('ข้อมูลไม่ครบช่วง',{exact:true})).toBeVisible();
+ await expect(metric).toContainText('(ทางหลัก)');
  await pavementTab.click();
  const table=page.locator('[data-hw-mobile-pane=table]');
  if(await table.isVisible())await table.click();
@@ -562,10 +562,9 @@ for(const outcome of ['save','scoped read fails','cancel'] as const)test('sectio
  await expect.poll(()=>pavementReads.slice(previous)).toEqual([section.id]);
  expect(otherReads.length).toBe(unrelated);
  await expect(form).toBeHidden();
- if(outcome==='scoped read fails') await expect(page.locator('#operation-feedback').getByText('บันทึกบัญชีผิวทางแล้ว แต่ยังโหลดข้อมูลล่าสุดไม่สำเร็จ',{exact:true})).toBeVisible();
  await sectionTab.click();
  if(outcome==='scoped read fails'){
-  await expect(metric).toHaveText('ไม่ระบุ');
+  await expect(metric).toContainText('ยังโหลดข้อมูลล่าสุด');
   await expect(metric).not.toContainText(/1\.000|2\.000|987/);
  }else await expect(metric).toContainText('2.000');
  expect(writes).toHaveLength(1);

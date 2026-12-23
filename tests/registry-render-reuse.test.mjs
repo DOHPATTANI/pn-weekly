@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as app from '../app.js';
 import { createProjectsRenderers } from '../src/pages/projects-table.js';
+import {pnMetricRendererFixture} from './fixtures/pn-metric-renderer.mjs';
 
 const source = readFileSync(new URL('../src/registry-dialogs.js', import.meta.url), 'utf8');
 const operations = readFileSync(new URL('../src/operations.js',import.meta.url),'utf8');
@@ -52,7 +53,7 @@ export function createRegistryRender(s,options={},file=source) {
  const shell=new Function(...Object.keys(context),
   slice(file,'const iconButton=','const financeLabels=')+
   ';return {registryVisibleRecords,iconButton};')(...Object.values(context));
- const renderers=createProjectsRenderers(()=>({...context,...shell}));
+ const renderers=createProjectsRenderers(()=>({...context,...shell,...pnMetricRendererFixture(app.miniIcon)}));
  return {table:renderers.table,summary:()=>renderers.summary(context.sharedRegistryRows(shell.registryVisibleRecords())),rows:shell.registryVisibleRecords,calls:()=>calls};
 }
 

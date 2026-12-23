@@ -13,10 +13,10 @@ test('deleted contracts disappear from recent-import review but active unreviewe
 });
 test('registry save status hides only completed timestamps',()=>{
  const segment=src.slice(src.indexOf('function updateSaveStatus()'),src.indexOf('function restoreEdits()'));
- const run=new Function('g',`const {view,$,lastSavedAt,syncError,syncing,outbox,navigator,editDrafts,pendingWrites,scopeLoading,cloudMode,cloud,selected}=g; ${segment}\nupdateSaveStatus();`);
+ const run=new Function('g',`const {view,$,lastSavedAt,syncError,syncing,outbox,navigator,editDrafts,pendingWrites,scopeLoading,cloudMode,cloud,selected,weeklyOfflineInstallError,weeklyDraftRisk,updateWeeklyDraftNotice}=g; ${segment}\nupdateSaveStatus();`);
  function status(view,changes={}){
   const el={closest(){return {toggleAttribute(){}};}};
-  run({view,$:x=>x==='#save-status'?el:null,lastSavedAt:new Date('2026-12-13T13:37:31Z'),syncError:'',syncing:false,outbox:[],navigator:{onLine:true},editDrafts:new Map(),pendingWrites:0,scopeLoading:false,cloudMode:true,cloud:{config:()=>({})},selected:'fixture',...changes});
+  run({view,$:x=>x==='#save-status'?el:null,lastSavedAt:new Date('2026-12-13T13:37:31Z'),syncError:'',syncing:false,outbox:[],navigator:{onLine:true},editDrafts:new Map(),pendingWrites:0,scopeLoading:false,cloudMode:true,cloud:{config:()=>({})},selected:'fixture',weeklyOfflineInstallError:'',weeklyDraftRisk:()=>false,updateWeeklyDraftNotice:(weekly,risk)=>assert.deepEqual([weekly,risk],[view==='weekly',false]),...changes});
   return el.textContent;
  }
  assert.equal(status('projects'),'');

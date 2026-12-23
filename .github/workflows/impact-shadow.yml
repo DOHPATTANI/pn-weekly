@@ -71,8 +71,8 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
         with:
           path: impact-history
-          key: pn-impact-v2-${{ github.run_id }}
-          restore-keys: pn-impact-v2-
+          key: pn-impact-v3-${{ github.run_id }}
+          restore-keys: pn-impact-v3-
       - run: npm ci --prefer-offline
       - if: github.event_name == 'workflow_dispatch' && inputs.mode == 'full'
         run: npm install --prefix tools/impact --ignore-scripts --no-save --no-audit acorn@8.15.0
@@ -116,8 +116,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: impact-history
-          key: pn-impact-v2-${{ github.run_id }}
-          restore-keys: pn-impact-v2-
+          key: pn-impact-v3-${{ github.run_id }}
+          restore-keys: pn-impact-v3-
       - uses: actions/download-artifact@v4
         with:
           pattern: shadow-*
@@ -129,7 +129,7 @@ jobs:
         if: success() && needs.shadow.result == 'success'
         with:
           path: impact-history
-          key: pn-impact-v2-${{ github.run_id }}
+          key: pn-impact-v3-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

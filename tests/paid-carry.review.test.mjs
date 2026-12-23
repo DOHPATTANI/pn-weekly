@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as Payment from '../app.js';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
+import {pnMetricRendererFixture} from './fixtures/pn-metric-renderer.mjs';
 import {isValidISODate, needsArchivePaymentDateRepair, openWeeklyLifecycle, paymentNote, validateDates, validateEntry} from '../src/data-rules.js';
 import {weeklyPaidCarryCandidate,weeklyVerifiedPaidCarryIds,weeklyArchiveIssues,archivedWeeklyReport,weeklyUpdateQueueRows} from '../app.js';
 const scope={reportId:'R',funding:'DOH',year:2569,revision:9};
@@ -132,7 +133,7 @@ test('explicit paid status includes all 43 verified rows without changing the de
  let dashboardStage='all',query='',page=1,shownReport;
  const label=()=>'',byOrder=(a,b)=>Number(a.p.id)-Number(b.p.id);
  const render=createWeeklyRenderers(()=>({
-  ...Payment,activePaidCarryIds:()=>ids,noPaidCarry:new Set(),dashboardStage,weeklyPaidShowAllReport:shownReport,selected:'R',
+  ...Payment,...pnMetricRendererFixture(Payment.miniIcon),activePaidCarryIds:()=>ids,noPaidCarry:new Set(),dashboardStage,weeklyPaidShowAllReport:shownReport,selected:'R',
   sortTableRecords:x=>x,sortRows:byOrder,weeklySort:{},tableSize:()=>10,getPage:()=>page,setPage:v=>{page=v;},esc:String,query,
   state:{contractRegistry:[],workTypes:[]},report:()=>report,reportRowsMatching:(items,{omitStatus=false}={})=>items.filter(row=>idx.matches(row,{status:omitStatus?'all':dashboardStage,query})),
   weeklyExpired:()=>false,sortHead:label,weeklyInlinePaidLocked:()=>false,miniIcon:label,renderIconAction:label,renderWeeklyPersonPrefix:label,renderPnStatusIcon:label
