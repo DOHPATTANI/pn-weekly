@@ -38,6 +38,16 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+      - name: Verify release intent without mutating the checkout
+        env:
+          RELEASE_EVENT: ${{ github.event_name }}
+          RELEASE_DIFF_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node --test tests/release-version.test.mjs
+          base="$RELEASE_DIFF_BASE"
+          if [ "$RELEASE_EVENT" = workflow_dispatch ]; then base=HEAD; fi
+          test -n "$base" || { echo "Missing release comparison base"; exit 1; }
+          node tools/release-version.mjs check --base "$base" --head HEAD --legacy-bootstrap 28.38:28.39
       - name: Select test scope and bind it to the checkout
         id: scope
         env:

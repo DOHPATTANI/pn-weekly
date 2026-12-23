@@ -108,7 +108,7 @@ test('proof policy compares real workflow/action/helper files, not ordinary appl
     git('init','-b','main');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');
     const base=commit('.github/workflows/ci.yml','baseline'), app=commit('app.js','ui change');
     assert.equal(proofInputsUnchanged({base,commit:app,cwd}),true);
-    for(const path of ['.github/workflows/other.yml','.github/actions/example/action.yml','tools/ci-scope.mjs','tools/ci-pr-proof.mjs']) {
+    for(const path of ['.github/workflows/other.yml','.github/actions/example/action.yml','tools/ci-scope.mjs','tools/ci-pr-proof.mjs','tools/release-version.mjs']) {
       git('checkout','--detach',app);
       const changed=commit(path,'changed');
       assert.equal(proofInputsUnchanged({base,commit:changed,cwd}),false,path);

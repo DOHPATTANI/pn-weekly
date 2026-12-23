@@ -19,19 +19,6 @@ function kpiRingSVG(ratio,color='var(--tone-green, var(--primary))'){
  const pct=Math.max(0,Math.min(100,Number(ratio)||0));
  return `<svg class="v282-ring" viewBox="0 0 64 64" role="img" aria-label="${pct.toFixed(1)}%"><circle cx="32" cy="32" r="25" fill="none" stroke="${esc(color)}" stroke-opacity=".18" stroke-width="5"/><circle cx="32" cy="32" r="25" fill="none" stroke="${esc(color)}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(pct*1.5708).toFixed(2)} 157.08" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" fill="${esc(color)}" font-size="12" font-weight="700">${Math.round(pct)}%</text></svg>`;
 }
-/** Render executive budget summary banner matching plannet_doh_(2).html slim tinted ribbon. */
-function renderScopeBudgetStrip(b){
- if(!b)return '';
- const totalVal=(Number(b.totalValue||0)).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
- const actualVal=(Number(b.actualCost||0)).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
- const pctText=b.disbursePct===null?'0%':b.disbursePct.toFixed(1)+'%';
- return `<div class="ref-budget-ribbon" aria-label="สรุปงบประมาณตามขอบเขตที่เลือก">
-  <strong>ทุกบัญชีงบประมาณ</strong><span class="sep">|</span>
-  <span class="tabular-nums">${b.contractCount} สัญญา</span><span class="sep">|</span>
-  <span class="tabular-nums">วงเงิน ${esc(totalVal)} บาท</span><span class="sep">|</span>
-  <span class="tabular-nums">เบิกจ่ายจริง ${esc(actualVal)} บาท (${esc(pctText)})</span>
- </div>`;
-}
 /** Render v282 top-accent + circular ring KPI cards from resolved view model.
  * @param {Array<object>} metrics Resolved labels and values. @param {string} owner Stable section key.
  * @returns {string} Escaped HTML; never binds new business handlers.

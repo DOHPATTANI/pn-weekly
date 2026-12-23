@@ -3099,7 +3099,7 @@ export function selectHighwayWorkspaceViewModel({
    ratio: routesWithStats.length ? (filteredRoutes.length / routesWithStats.length) * 100 : 0
   },
   {
-   tone: 'blue',
+   tone: 'violet',
    label: 'ตอนควบคุมที่แสดง',
    value: `${filteredSections.length} ตอน`,
    detail: `ใช้งาน ${activeFilteredCount} ตอน · ปิดใช้งาน ${inactiveFilteredCount} ตอน`,
@@ -3763,7 +3763,7 @@ export function selectRowViewModel({
    value: `${totalLengthKm.toLocaleString('th-TH', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} กม.`,
   },
   {
-   tone: 'blue',
+   tone: 'violet',
    label: 'ช่วงความกว้างเขตทาง',
    value: widthSummary,
   },

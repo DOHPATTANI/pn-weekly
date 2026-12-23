@@ -4,7 +4,20 @@ Vanilla ESM application with generated app.js/styles.css from src/manifest.json.
 
 ### Release numbering
 
-Increment the minor number for a scoped, compatible change (27.4 → 27.5 for the provincial ก-3 import). Use the next major number (28.0) for a substantial change. The sidebar label in `index.html` is the user-facing release number. After Pages publishes, check the deployed label and asset fingerprints independently; do not change the legacy source asset tokens or package/database version fields to relabel the site.
+The sidebar label in `index.html` remains the user-facing release number. Do not edit it manually. Prepare the complete intended product release on the current main, generate its runtime assets, then run the version command **once before staging/committing the final release**:
+
+```sh
+git fetch origin main
+npm run release:prepare -- --base origin/main
+# Explicit major release only (for example 28.39 → 29.0):
+# npm run release:prepare -- --base origin/main --major
+```
+
+The command increments integer segments (28.9 → 28.10; 28.39 → 28.40), writes the canonical label and an adjacent committed unique intent marker, and is idempotent for the same intent. It never commits, tags, pushes, deploys or touches package/database versions, data, or source asset tokens. A stale/parallel intent must be reconciled with the current main and revalidated before merge. Do not reuse another release's marker; if two candidates reserve the same number, only the one whose marker follows the current main release may pass. Prepare on the rebased/merged current main and keep the intent in the same tested product release tree.
+
+Docs, tests, diagnostics, workflow/tooling-only and DB-only migrations do not increment the visible web version. Published runtime artifacts, their manifest-listed sources, real shell/index changes, and changes to source/build behavior require a release intent. CI checks this read-only, including reruns/dispatch and unchanged-head ancestry; it never edits the label at deploy time. The one bounded marker-free legacy transition 28.38 → 28.39 is reserved for the already-prepared release; adopt managed release preparation after that deployment, and require the first managed 28.40 intent (or an explicit major). All later product changes require their own intent. CI scope removes only a verified label/intent metadata delta if every other index byte is identical; any shell, pin or malformed/stale marker change retains full checks.
+
+Run `npm run test:release` for the release command/guard tests. After Pages publishes, verify the deployed label and asset fingerprints independently; PWA release identity stays bound to actual app/CSS/member digests, not the visible number.
 
 ### Highway and pavement runtime modules
 

@@ -535,7 +535,7 @@ export const createHighwayPage = getBindings => ctx => {
 
  const kpiHTML = activeSummaryMetrics.length
   ? `<section class="hw-kpi-grid v282-kpi-grid" ${activeTab === 'sections' ? 'data-hw-section-summary' : ''} aria-label="สรุปทะเบียนทางหลวง">${activeSummaryMetrics.map((m, i) => {
-     const tone = activeTab==='sections'&&m.label==='ตอนควบคุมที่แสดง' ? 'violet' : (m.tone || ['blue', 'green', 'amber', 'violet'][i % 4]);
+     const tone = m.tone || ['blue', 'green', 'amber', 'violet'][i % 4];
      return renderPnMetricCard({iconRole:['roads','sections','distance','geo'][i%4],className:`card relative overflow-hidden v282-kpi v283-enter ${hwEsc(tone)}`,copyClass:'v282-kpi-copy',outside:activeTab==='sections'?'':`<span class="v282-top-accent tone-${hwEsc(tone)}" aria-hidden="true"></span>`,heading:pnMetricHeading(['map','transfer','select','archive'][i%4],`<span class="kpi-label">${hwEsc(m.label)}</span>`),metric:`<div class="v"><b>${hwEsc(m.value)}</b></div>`,detail:m.detail?`<div class="s">${hwEsc(m.detail)}</div>`:''});
     }).join('')}</section>`
   : '';
