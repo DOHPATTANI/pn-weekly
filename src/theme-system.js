@@ -46,13 +46,7 @@ function applyUiTheme(value = readUiTheme()) {
  root.dataset.uiMode = mode;
  root.dataset.uiEffectiveMode = effectiveMode;
  root.style.colorScheme = mode === 'dark' ? 'dark' : mode === 'system' ? 'light dark' : 'light';
- const modeBtn = document.getElementById('executiveTheme'), modeIcon = document.getElementById('mode-icon');
- if (modeBtn) {
-  const dark = effectiveMode === 'dark';
-  modeBtn.setAttribute('aria-pressed', String(dark));
-  modeBtn.title = dark ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด';
-  if (modeIcon) modeIcon.innerHTML = uiModeIconSVG(dark);
- }
+
 }
 
 function saveUiTheme(value) {

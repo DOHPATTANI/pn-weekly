@@ -29,7 +29,6 @@ const pages = {
   audit: ['audit', 'audit'],
   quality: ['quality', 'quality'],
 };
-const pageSource = path => /^src\/pages\/([a-z0-9-]+)\.js$/.exec(path)?.[1];
 const testOwned = (page, basename) => new RegExp(`^(?:${pages[page][1]})(?:-.*)?\\.spec\\.ts$`).test(basename);
 const pinSize = /^[0-9a-f]{64}$/;
 
@@ -97,20 +96,59 @@ export function chooseScope({ event, base, head, cwd = process.cwd() }) {
       if (files.has(parts[i + 1])) return full;
       files.set(parts[i + 1], parts[i]);
     }
-    const selected = [...files].filter(([path, status]) => status === 'M' && Object.hasOwn(pages, pageSource(path)))
-      .map(([path]) => pageSource(path)).sort();
-    if (!selected.length) return full;
-    const bundles = selected.map(page => `${pages[page][0]}-page.js`);
-    const owned = new Set(['app.js', ...bundles, ...selected.map(page => `src/pages/${page}.js`)]);
-    if ([...owned].some(path => files.get(path) !== 'M')) return full;
+    // Only ordinary Markdown notes. Keep deletes, renames and unknown inputs conservative.
     for (const [path, status] of files) {
-      if (owned.has(path)) continue;
-      const p = /^tests\/visual\/([^/]+)$/.exec(path);
-      if (!p || !['A', 'M'].includes(status) || !selected.some(page => testOwned(page, p[1]))) return full;
+      if (['A', 'M'].includes(status) && /^docs\/([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.md$/.test(path)) files.delete(path);
+    }
+    if (parts.length && !files.size) return { lane: 'page-only', pages: ['docs-only'] };
+    const ciFiles = new Set(['.github/workflows/ci.yml', 'tools/ci-scope.mjs', 'tools/ci-pr-proof.mjs',
+      'tests/ci-scope.test.mjs', 'tests/ci-pr-proof.test.mjs']);
+    const shadowFiles = new Set(['.github/workflows/impact-shadow.yml', ...[
+      'fixture.mjs','graph.mjs','graph.test.mjs','mutation.test.mjs','probe.config.mjs','probe.spec.mjs','reporter.mjs','shadow.mjs'
+    ].map(name => 'tools/impact/' + name)]);
+    if (files.size && [...files].every(([path, status]) =>
+      (status === 'M' && ciFiles.has(path)) || (['A','M'].includes(status) && shadowFiles.has(path)))) {
+      return { lane: 'ci-only', pages: [] };
+    }
+    if (files.size === 2 && [...files].every(([p, status]) => cssOnly.has(p) && status === 'M')) {
+      return { lane: 'ui-css', pages: [] };
+    }
+    // Union of all page bundles and suites. Never infer ownership of a shared entry point.
+    const affected = new Set();
+    const sources = [];
+    for (const [path, status] of files) {
+      const spec = /^tests\/visual\/([a-zA-Z0-9-]+\.spec\.ts)$/.exec(path);
+      if (spec && ['A','M'].includes(status)) {
+        const owners = Object.keys(pages).filter(key => testOwned(key, spec[1]));
+        if (!owners.length) return full;
+        for (const key of owners) affected.add(key);
+      } else if (status === 'M' && path.startsWith('src/') && path.endsWith('.js')) {
+        sources.push(path);
+      } else if (status !== 'M' || (path !== 'app.js' && !path.endsWith('-page.js'))) return full;
     }
     const read = (ref, path) => git(['show', `${ref}:${path}`], cwd);
-    if (!appPinsOnly(read(base, 'app.js'), read(head, 'app.js'), bundles, path => read(head, path))) return full;
-    if (selected.length === 1 && selected[0] === 'highways' &&
+    const bundles = new Set();
+    if (sources.length) {
+      const manifest = JSON.parse(read(base, 'src/manifest.json'));
+      for (const path of sources) {
+        const outputs = Object.keys(manifest).filter(k => manifest[k].includes(path));
+        if (!outputs.length) return full;
+        for (const output of outputs) {
+          const key = Object.keys(pages).find(k => output === `${pages[k][0]}-page.js`);
+          if (!key || files.get(output) !== 'M') return full;
+          bundles.add(output);
+          affected.add(key);
+        }
+      }
+    }
+    const selected = [...affected].sort();
+    if (!selected.length) return full;
+    const owned = new Set(['app.js', ...bundles, ...sources]);
+    if ([...files.keys()].some(path => !owned.has(path) && !path.startsWith('tests/visual/'))) return full;
+    if (!bundles.size) return files.has('app.js') ? full : { lane:'page-only', pages:selected };
+    if (files.get('app.js') !== 'M') return full;
+    if (!appPinsOnly(read(base, 'app.js'), read(head, 'app.js'), [...bundles], path => read(head, path))) return full;
+    if (sources.length === 1 && sources[0] === 'src/pages/highways.js' && selected.length === 1 && selected[0] === 'highways' &&
         [...files.keys()].every(path => owned.has(path) || path === sectionDistanceSpec)) {
       const source = 'src/pages/highways.js';
       const part = sectionDistanceScope(read(base, source), read(head, source));
@@ -137,7 +175,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const execute = args => execFileSync('npx', ['--no-install', 'playwright', 'test', ...args], {
       stdio: 'inherit', env: { ...process.env, PN_FOCUS_ENGINE: 'chromium' },
     });
-    if (keys.length === 1 && (keys[0] === sectionText || keys[0] === sectionLayout)) {
+    if (keys.length === 1 && keys[0] === 'docs-only') {
+      console.log('Markdown only: keeping source, build, popup and offline checks.');
+    } else if (keys.length === 1 && (keys[0] === sectionText || keys[0] === sectionLayout)) {
       if (keys[0] === sectionText) {
         execute([sectionDistanceSpec, '--project=desktop-reference', '--grep', 'section distance cell values']);
       } else {
@@ -145,12 +185,39 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           'section distance table fits the current pane']);
       }
     } else {
-      execute(pageSpecFiles(keys));
+      const specs = pageSpecFiles(keys);
+      if (process.env.GITHUB_STEP_SUMMARY) {
+        const lines = keys.map(key => {
+          const owned = specs.filter(path => testOwned(key, path.split('/').pop()));
+          return `- ${key} → ${owned.join(', ')}`;
+        });
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, ['### Selected page suites', ...lines, ''].join('\n'));
+      }
+      execute(specs);
     }
   } else {
-    const scope = chooseScope({ event: process.env.GITHUB_EVENT_NAME, base: process.env.CI_DIFF_BASE, head: process.env.GITHUB_SHA });
+    let scope = chooseScope({ event: process.env.GITHUB_EVENT_NAME, base: process.env.CI_DIFF_BASE, head: process.env.GITHUB_SHA });
+    // A CI-only push may have superseded an unfinished application deployment.
+    if (scope.lane === 'ci-only' && process.env.GITHUB_EVENT_NAME === 'push') {
+      try {
+        const repo = process.env.GITHUB_REPOSITORY;
+        const runs = JSON.parse(execFileSync('gh', ['api',
+          `repos/${repo}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${process.env.CI_DIFF_BASE}&status=success&per_page=1`],
+          {encoding:'utf8', timeout:10000})).workflow_runs;
+        const id = runs[0]?.id;
+        if (!Number.isSafeInteger(id)) throw Error('Missing successful base');
+        const {jobs} = JSON.parse(execFileSync('gh', ['api', `repos/${repo}/actions/runs/${id}/jobs`],
+          {encoding:'utf8', timeout:10000}));
+        if (!jobs.some(j => j.name === 'deploy' && j.conclusion === 'success')) throw Error('Base not deployed');
+      } catch {
+        console.log('Base deployment unconfirmed; keeping full release checks.');
+        scope = {lane:'full', pages:[]};
+      }
+    }
     const output = `lane=${scope.lane}\npages=${scope.pages.join(',')}\n`;
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
     process.stdout.write(output);
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      `CI scope: ${scope.lane} — ${scope.pages.join(', ') || (scope.lane === 'ci-only' ? 'workflow and scope checks only' : scope.lane === 'ui-css' ? 'paired stylesheets' : 'shared, mixed or unverified inputs')}\n`);
   }
 }

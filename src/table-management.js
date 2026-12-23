@@ -49,28 +49,39 @@ export function mountStandaloneTableManagement(root){
 // The table owner and named headers are stable across filtering and pagination.
 const pnColumnWidthPresets = new Map();
 export function mountDesktopTableColumnWidths(table, toolbar) {
- const heads=[...table.querySelectorAll('thead th[data-pn-sort-column]')];
+ const heads=[...table.querySelectorAll('thead th:is([data-pn-sort-column],[data-pn-width-column])')];
+ const keyFor=head=>head.dataset.pnSortColumn??head.dataset.pnWidthColumn;
  if(!heads.length)return;
  const storageKey='pn-weekly-column-widths-v1:'+table.dataset.tableOwner;
  const desktop=matchMedia('(min-width: 901px) and (hover: hover) and (pointer: fine)');
- const minWidth=head=>head.classList.contains('num')?132:head.dataset.pnSortColumn==='status'?124:96;
+ const minWidth=head=>head.classList.contains('num')?132:keyFor(head)==='status'?124:96;
  const maxWidth=1200;
  const widths=pnColumnWidthPresets.has(storageKey)?pnColumnWidthPresets.get(storageKey):(()=>{
   try{
    const value=JSON.parse(localStorage.getItem(storageKey));
-   return value&&heads.every(head=>Number.isInteger(value[head.dataset.pnSortColumn])&&value[head.dataset.pnSortColumn]>=minWidth(head)&&value[head.dataset.pnSortColumn]<=maxWidth)?value:null;
+   return value&&heads.every(head=>Number.isInteger(value[keyFor(head)])&&value[keyFor(head)]>=minWidth(head)&&value[keyFor(head)]<=maxWidth)?value:null;
   }catch{return null;}
  })();
  let saved=widths;
+ const handles=new Map();
+ const announce=(head,handle)=>{
+  const width=Math.round(head.getBoundingClientRect().width);
+  if(!width)return;
+  // Automatic layout may fall outside the limits used for manual resizing.
+  handle.setAttribute('aria-valuemin',String(Math.min(minWidth(head),width)));
+  handle.setAttribute('aria-valuemax',String(Math.max(maxWidth,width)));
+  handle.setAttribute('aria-valuenow',String(width));
+ };
  const apply=value=>{
   table.toggleAttribute('data-pn-width-locked',Boolean(value));
   for(const head of heads){
-   const width=value?.[head.dataset.pnSortColumn];
+   const width=value?.[keyFor(head)];
    if(width)head.style.setProperty('--pn-column-width',width+'px');
    else head.style.removeProperty('--pn-column-width');
   }
-  if(value)table.style.setProperty('--pn-table-column-width',heads.reduce((sum,head)=>sum+value[head.dataset.pnSortColumn],0)+'px');
+  if(value)table.style.setProperty('--pn-table-column-width',heads.reduce((sum,head)=>sum+value[keyFor(head)],0)+'px');
   else table.style.removeProperty('--pn-table-column-width');
+  for(const [head,handle] of handles)announce(head,handle);
  };
  const persist=value=>{
   saved=value;
@@ -80,29 +91,29 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
    else localStorage.removeItem(storageKey);
   }catch{/* The current browser session can still retain the preference in memory. */}
  };
- const measure=()=>Object.fromEntries(heads.map(head=>[head.dataset.pnSortColumn,Math.max(minWidth(head),Math.min(maxWidth,Math.round(head.getBoundingClientRect().width)))]));
+ const measure=()=>Object.fromEntries(heads.map(head=>[keyFor(head),Math.max(minWidth(head),Math.min(maxWidth,Math.round(head.getBoundingClientRect().width)))]));
  const menu=document.createElement('details');
  menu.dataset.pnColumnMenu='';
- menu.innerHTML='<summary class="btn">คอลัมน์</summary><button class="btn" type="button" data-pn-column-reset>คืนขนาดอัตโนมัติ</button>';
- toolbar.insertBefore(menu,toolbar.querySelector('[data-highway-table-manage]'));
+ menu.innerHTML='<summary class="btn pn-icon-action" aria-label="ปรับคอลัมน์" title="ปรับคอลัมน์">'+miniIcon('columns')+'</summary><button class="btn" type="button" data-pn-column-reset>คืนขนาดอัตโนมัติ</button>';
+ const manage=toolbar.querySelector('[data-highway-table-manage]');
+ let anchor=manage;while(anchor&&anchor.parentElement!==toolbar)anchor=anchor.parentElement;
+ toolbar.insertBefore(menu,anchor??null);
  const reset=menu.querySelector('button');
  reset.onclick=()=>{
   persist(null);apply(null);reset.disabled=true;menu.open=false;menu.querySelector('summary').focus();
  };
  reset.disabled=!saved;
- apply(saved);
  for(const head of heads){
-  const key=head.dataset.pnSortColumn,min=minWidth(head);
+  const key=keyFor(head),min=minWidth(head);
   const handle=document.createElement('span');
   handle.dataset.pnColumnResize=key;
   handle.tabIndex=0;handle.setAttribute('role','separator');handle.setAttribute('aria-orientation','vertical');
-  handle.setAttribute('aria-label','ปรับความกว้าง '+head.querySelector('button').textContent.trim());
+  handle.setAttribute('aria-label','ปรับความกว้าง '+(head.querySelector('button')?.textContent??head.textContent).trim());
   handle.setAttribute('aria-valuemin',String(min));handle.setAttribute('aria-valuemax',String(maxWidth));
-  const announce=()=>handle.setAttribute('aria-valuenow',String(saved?.[key]??measure()[key]));
-  announce();
-  handle.onfocus=announce;
+  handles.set(head,handle);
+  handle.onfocus=()=>announce(head,handle);
   const adjusted=(base,width)=>({...base,[key]:Math.max(min,Math.min(maxWidth,Math.round(width)))});
-  const commit=value=>{persist(value);apply(value);announce();reset.disabled=false;};
+  const commit=value=>{persist(value);apply(value);reset.disabled=false;};
   let drag;
   handle.onpointerdown=event=>{
    if(event.button!==0||!desktop.matches)return;
@@ -114,14 +125,14 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
    const delta=event.clientX-drag.startX;
    if(!delta&&!drag.next)return;
    drag.next=adjusted(drag.base,drag.base[key]+delta);
-   apply(drag.next);handle.setAttribute('aria-valuenow',String(drag.next[key]));
+   apply(drag.next);
   };
   handle.onpointerup=event=>{
    if(drag?.id!==event.pointerId)return;
    const next=drag.next;drag=null;
    if(next)commit(next);
   };
-  const cancel=()=>{if(drag){drag=null;apply(saved);announce();}};
+  const cancel=()=>{if(drag){drag=null;apply(saved);}};
   handle.onpointercancel=cancel;handle.onlostpointercapture=cancel;
   handle.onkeydown=event=>{
    if(!desktop.matches||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
@@ -131,4 +142,5 @@ export function mountDesktopTableColumnWidths(table, toolbar) {
   };
   head.append(handle);
  }
+ apply(saved);
 }

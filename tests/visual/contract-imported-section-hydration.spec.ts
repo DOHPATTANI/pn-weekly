@@ -22,9 +22,7 @@ for(const funding of ['DOH','PROVINCE'])test('imported '+funding+' range shows t
   return r.abort();
  });
  await page.goto('/projects');
- const fundingScope=page.locator('#institutional-scope select#funding-select');
- await expect(fundingScope).toBeVisible();
- await fundingScope.selectOption(funding);
+ await page.locator('#institutional-scope #funding-select').selectOption(funding);
  await expect(page.locator('#funding-select')).toHaveValue(funding);
  const toolbar=page.locator('.selection-toolbar[data-selection-for^="registry:"] [data-selection-mode]');
  const edit=page.locator('[data-registry-edit="qa-imported"]');

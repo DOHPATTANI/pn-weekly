@@ -1,3 +1,4 @@
+import {toggleFixtureTheme} from './theme-fixture';
 import {expect,test} from '@playwright/test';
 import {applyWorkCodeCatalog,createReport,normalizeState} from '../../app.js';
 
@@ -63,7 +64,7 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await page.goto('/weekly');
  await expect(row('QA-PAID-NOW')).toHaveCount(1);await expect(toggle).toBeHidden();
  for(const mode of ['light','dark']){
-  if(await page.locator('html').getAttribute('data-ui-effective-mode')!==mode)await page.locator('#executiveTheme').click();
+  if(await page.locator('html').getAttribute('data-ui-effective-mode')!==mode)await toggleFixtureTheme(page);
   await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
   const colors=await table.evaluate(table=>{
    const paid=table.querySelector('tr[data-id="QA-PAID-NOW"]')!,normal=table.querySelector('tr[data-id="QA-UNPAID"]')!;
@@ -74,11 +75,15 @@ test('paid proof removes only verified work from active queue and keeps show-all
    const status=paid.querySelector('.pn-weekly-lifecycle-paid')!;
    const icon=table.querySelector('thead [data-sort-key] svg');
    const mobile=paid.querySelector('.pn-weekly-person-prefix svg');
-   return {ordinary,semantic:[color(status),resolve(status,'--status-success-fg')],
+   return {ordinary,semantic:[color(status),resolve(status,'--pn-status-badge-ink')],statusClass:status.classList.contains('pn-status-success'),statusGradient:getComputedStyle(status).backgroundImage,statusIcon:!!status.querySelector('svg'),
     icon:icon?[getComputedStyle(icon).stroke,color(icon)]:null,mobile:mobile?.getBoundingClientRect().width?[getComputedStyle(mobile).stroke,resolve(mobile,'--text-secondary')]:null};
   });
   for(const [paidColor,ordinaryColor] of colors.ordinary)expect(paidColor).toBe(ordinaryColor);
   expect(colors.semantic[0]).toBe(colors.semantic[1]);
+  expect(colors.semantic[0]).toBe('rgb(255, 255, 255)');
+  expect(colors.statusClass).toBe(true);
+  expect(colors.statusGradient).toContain('linear-gradient');
+  expect(colors.statusIcon).toBe(true);
   if(colors.icon)expect(colors.icon[0]).toBe(colors.icon[1]);
   if(colors.mobile)expect(colors.mobile[0]).toBe(colors.mobile[1]);
  }
@@ -103,6 +108,15 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await expect(row('QA-UNPAID')).toHaveCount(0);
  await expect(row('QA-PAID-NOW').locator('[data-entry],[data-inline-name]')).toHaveCount(0);
  await allCard.click();await expect(row('QA-PAID-NOW')).toHaveCount(0);await expect(toggle).toBeVisible();
+ const scope=page.locator('#app');
+ const reportBefore=await scope.getAttribute('data-rendered-report');
+ const header=page.locator('#institutional-scope');
+ const yearBefore=await header.locator('select#year').inputValue(),fundingBefore=await header.locator('select#funding-select').inputValue();
+ await page.evaluate(()=>document.addEventListener('change',event=>{
+  if((event.target as Element).id!=='dashboard-stage')return;
+  const node=document.documentElement;
+  node.dataset.weeklyStatusChanges=String(Number(node.dataset.weeklyStatusChanges||0)+1);
+ },true));
  const status=page.locator('#registry-filter-stage-trigger');
  if(!await status.isVisible())await tools.click();
  const paidSearch=page.locator('#search');
@@ -118,6 +132,10 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await expect(page.locator('#weekly-status:visible, #category-filter:visible')).toHaveCount(0);
  await expect(page.locator('#registry-filter-budget-trigger')).toHaveCount(1);
  await expect(page.locator('#registry-filter-category-trigger')).toHaveCount(1);
+ await expect(page.locator('html')).toHaveAttribute('data-weekly-status-changes','1');
+ await expect(scope).toHaveAttribute('data-rendered-report',reportBefore!);
+ await expect(header.locator('select#year')).toHaveValue(yearBefore);
+ await expect(header.locator('select#funding-select')).toHaveValue(fundingBefore);
  await expect(paidSearch).toHaveValue('QA-PAID-NOW');
  await expect(row('QA-PAID-NOW')).toHaveCount(1);await expect(row('QA-PAID-BEFORE')).toHaveCount(0);
  await allCard.click();await expect(row('QA-PAID-NOW')).toHaveCount(0);
@@ -234,9 +252,7 @@ test('paid proof removes only verified work from active queue and keeps show-all
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  await expect.poll(()=>requests.length).toBeGreaterThan(requestCount);
  const note=row('QA-UNPAID').locator('[data-entry="note"]');
- await note.press('F2');
- await expect(note).toBeEditable();
- await note.fill('Synthetic pending draft');
+ await note.evaluate((input:HTMLInputElement)=>{input.focus();input.value='Synthetic pending draft';input.dispatchEvent(new Event('input',{bubbles:true}));});
  finishRefresh();
  await expect(row('QA-PAID-NOW')).toHaveCount(1);
  await expect(row('QA-PAID-BEFORE')).toHaveCount(1);

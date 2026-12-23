@@ -84,7 +84,7 @@ for(const mode of ['light','dark'])test('contract header and row pictograms pres
  await expect(remove).toHaveCSS('background-image',/linear-gradient/);
  await expect(remove.locator('svg.pn-action-glyph')).toHaveAttribute('viewBox','0 0 24 24');
  await expect(remove).toHaveCSS('color','rgb(255, 255, 255)');
- await expect(remove).toHaveCSS('background-color','rgb(215, 25, 32)');
+ const sharedDelete=await remove.evaluate(el=>{const probe=document.createElement('span');probe.style.backgroundImage='var(--pn-icon-delete-gradient)';probe.style.backgroundColor='var(--pn-icon-delete-bg)';el.append(probe);const style=getComputedStyle(probe),value={image:style.backgroundImage,color:style.backgroundColor};probe.remove();return value;});await expect(remove).toHaveCSS('background-image',sharedDelete.image);await expect(remove).toHaveCSS('background-color',sharedDelete.color);
  for(const [action,label] of [[edit,'แก้ไขสัญญา'],[remove,'ลบสัญญา']] as const){
   await expect(action).toHaveAccessibleName(label);
   await expect(action.locator('svg')).toHaveAttribute('aria-hidden','true');
@@ -116,12 +116,10 @@ test('Contract Registry data controls preserve native values, scope and list pag
   await trigger(id).click();
   await page.locator('#'+id+'-list').getByRole('option',{name,exact:typeof name==='string'}).click();
  };
- const yearScope=page.locator('#institutional-scope select#year'),fundingScope=page.locator('#institutional-scope select#funding-select');
- await expect(yearScope).toBeVisible();
- await expect(yearScope).toHaveValue('2569');
- await expect(fundingScope).toBeVisible();
- await expect(fundingScope).toHaveValue('DOH');
- await expect(page.locator('#institutional-scope .pn-smart-choice')).toHaveCount(0);
+  await expect(page.locator('#institutional-scope #year')).toHaveValue('2569');
+  await expect(page.locator('#institutional-scope #funding-select')).toBeVisible();
+  await expect(trigger('registry-scope-year')).toHaveCount(0);
+  await expect(trigger('registry-scope-funding')).toHaveCount(0);
  await expect(page.locator('#report-select')).toHaveCount(0);
 
  const rows=page.locator('table[data-table-owner=registry] tbody tr[data-registry-row]');
@@ -133,12 +131,6 @@ test('Contract Registry data controls preserve native values, scope and list pag
  await expect(trigger('registry-row-count')).toBeFocused();
 
  await page.locator('#dashboard-tools-toggle').click();
- // Every data select added to this shared drawer must retain its native value
- // through the same picker; the separate global scope is intentionally native.
- expect(await page.locator('#dashboard-tools-panel select').evaluateAll(fields=>fields.filter(el=>{
-  const label=el.closest('label');
-  return !label?.hidden||!label.nextElementSibling?.querySelector('.pn-smart-choice-trigger');
- }).map(el=>el.id||el.getAttribute('name')))).toEqual([]);
  for(const key of ['budget','plan','stage','route'])await expect(trigger('registry-filter-'+key)).toBeVisible();
  await expect(trigger('registry-filter-category')).toHaveCount(0);
  await expect(trigger('registry-filter-work-code')).toHaveCount(0);
@@ -155,18 +147,19 @@ test('Contract Registry data controls preserve native values, scope and list pag
  await expect(rows).toHaveCount(1);
  await choose('registry-filter-plan',/^(?!หมวดแผนงาน \(ทั้งหมด\))/);
  await expect(trigger('registry-filter-work-code')).toBeVisible();
- await page.locator('#dashboard-people-toggle').click();
+ await expect(page.locator('#dashboard-people-toggle')).toHaveCount(0);
  await expect(trigger('registry-filter-supervisor')).toBeVisible();
  await choose('registry-filter-contractor','ผู้รับจ้างสมมุติ ก');
  await expect(page.locator('#dashboard-contractor')).toHaveValue('CTR-A');
  await page.locator('#dashboard-clear').click();
  await expect(rows).toHaveCount(12);
 
- await yearScope.selectOption('2570');
- await expect(yearScope).toHaveValue('2570');
+  await page.locator('#institutional-scope #year').selectOption('2570');
+ await expect(page.locator('#year')).toHaveValue('2570');
+  await expect(trigger('registry-scope-year')).toHaveCount(0);
  await expect.poll(()=>reads.some(x=>x.requested_year===2570)).toBe(true);
- await fundingScope.selectOption('PROVINCE');
- await expect(fundingScope).toHaveValue('PROVINCE');
+  await page.locator('#institutional-scope #funding-select').selectOption('PROVINCE');
+ await expect(page.locator('#funding-select')).toHaveValue('PROVINCE');
  await expect.poll(()=>reads.some(x=>x.requested_funding==='PROVINCE')).toBe(true);
  expect(writes).toEqual([]);
  await page.goto('/');

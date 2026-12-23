@@ -555,7 +555,7 @@
   #app[data-screen="dashboard"] .dash-reference-tools { margin: calc(var(--space-2) * -1) var(--space-0) var(--space-5); text-align: right; }
   #app[data-screen="dashboard"] .dash-reference-tools > summary { display: inline-flex; font-size: var(--text-xs); min-height: 28px; padding: var(--space-1) var(--space-3); cursor: pointer; }
   #app[data-screen="dashboard"] .dash-reference-tools-panel { display: flex; flex-wrap: wrap; gap: var(--space-3); text-align: left; padding: var(--space-3); background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md); margin-top: var(--space-2); }
-  #app[data-screen="dashboard"] .dash-reference-tools-panel label { display: grid; gap: var(--space-1); flex: 1 1 150px; font-size: var(--text-xs); }
+  #app[data-screen="dashboard"] .dash-reference-tools-panel label.field { display: grid; gap: var(--space-1); flex: 1 1 150px; font-size: var(--text-xs); }
   #app[data-screen="dashboard"] .dash-reference-tools-panel select { width: 100%; }
 
   #app[data-screen="dashboard"] .dash-v25-clean-table th,

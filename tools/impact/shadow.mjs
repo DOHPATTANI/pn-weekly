@@ -1,0 +1,65 @@
+import {readFileSync,readdirSync,writeFileSync,mkdirSync,existsSync,appendFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {balance,graph,assess} from './graph.mjs';
+const read=p=>readFileSync(p,'utf8');
+const json=p=>JSON.parse(read(p));
+const save=(p,data)=>writeFileSync(p,JSON.stringify(data));
+const old=existsSync('impact-history/state.json')?json('impact-history/state.json'):{rows:[],times:{},hashes:{}};
+const files=readdirSync('tests/visual').filter(f=>/^[\w.-]+\.spec\.ts$/.test(f)).sort();
+const plan=balance(files,old.times,2);
+if(process.argv[2]==='run'){
+  const shard=plan[Number(process.argv[3])];
+  if(!shard.files.length) throw Error('Empty shard');
+  // Only modify the disposable shadow checkout, never the normal test jobs.
+  for(const f of shard.files){
+    const path='tests/visual/'+f;
+    writeFileSync(path,read(path).replace(/from\s*['"]@playwright\/test['"]/g,"from '../../tools/impact/fixture.mjs'"));
+  }
+  mkdirSync('impact-out/rows',{recursive:true});
+  const result=spawnSync('node',['node_modules/@playwright/test/cli.js','test',...shard.files.map(f=>'tests/visual/'+f.replaceAll('.','\\.')+'$'),'--reporter=line,./tools/impact/reporter.mjs','--retries=0'],{stdio:'inherit',env:{...process.env,PN_FOCUS_ENGINE:'chromium'}});
+  save('impact-out/rows/status-'+process.argv[3]+'.json',{status:result.status,files:shard.files});
+  process.exitCode=result.status??1;
+}else{
+  const manifest=json('src/manifest.json'), sources={};
+  for(const list of Object.values(manifest)) for(const f of list)
+    if(f.startsWith('src/') && f.endsWith('.js')) sources[f]=read(f);
+  const {nodes,errors}=graph(sources);
+  const byHit=new Map(),hashes={},changed=[];
+  for(const n of nodes){
+    const key=n.file+'#'+n.name;
+    hashes[key]=(hashes[key]||'')+n.hash;
+    for(const [bundle,paths] of Object.entries(manifest)) if(paths.includes(n.file)){
+      const hit=bundle+'#'+n.name;
+      if(!byHit.has(hit)) byHit.set(hit,[]);
+      byHit.get(hit).push(n.id);
+    }
+  }
+  for(const n of nodes){
+    const key=n.file+'#'+n.name;
+    if(hashes[key]!==old.hashes[key]) changed.push(n.id);
+  }
+  const dir='impact-out/rows/';
+  const paths=readdirSync(dir).filter(f=>f.endsWith('.json')&&!f.startsWith('status-'));
+  const coverage=new Map(paths.filter(f=>!f.startsWith('time-')).map(f=>{const r=json(dir+f);return [r.id,r];}));
+  const rows=paths.filter(f=>f.startsWith('time-')).map(f=>json(dir+f)).map(r=>{
+    const c=coverage.get(r.id);
+    return {...r,hits:c?.hits||[],complete:!!c?.complete&&!r.skipped};
+  });
+  const expand=r=>({...r,hits:r.hits.flatMap(k=>byHit.get(k)||[])});
+  const report=assess(nodes,changed,old.rows.map(expand),rows.map(expand));
+  const times={};
+  for(const r of rows) times[r.file]=(times[r.file]||0)+r.ms;
+  const missing=files.filter(f=>!times[f]);
+  const ok=plan.every((_,i)=>existsSync(dir+'status-'+i+'.json')&&json(dir+'status-'+i+'.json').status===0);
+  const summary={baseline:!old.rows.length,functions:nodes.length,changed:changed.length,observed:rows.length,
+    missing,errors,completeRuns:ok,unmeasured:rows.filter(r=>!r.complete||!r.hits.length).map(r=>r.id),
+    removed:Object.keys(old.hashes).filter(k=>!hashes[k]),...report};
+  save('impact-out/report.json',summary);
+  save('impact-out/graph.json',{nodes,plan});
+  const line=`Shadow only | baseline: ${summary.baseline} | functions: ${nodes.length} | observed cases: ${rows.length} | uncovered changes: ${report.gaps.length} | missed cases: ${report.missed.length} | missed failures: ${report.missedFailures.length} | unobserved specs: ${missing.length} | unmeasured cases: ${summary.unmeasured.length} | parse errors: ${errors.length}`;
+  console.log(line);
+  if(process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,line+'\n');
+  if(!ok||!rows.length||report.missedFailures.length) throw Error('Incomplete or missed failure; see report');
+  mkdirSync('impact-history',{recursive:true});
+  save('impact-history/state.json',{rows,times,hashes});
+}

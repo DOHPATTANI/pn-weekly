@@ -12,7 +12,7 @@ const data=[
  {...row,id:'qa-parallel',survey_year:2568,surface_type:'Conc.',road_type:'ทางขนาน',side:'right'},
  {...row,id:'qa-missing',section_id:second.id,survey_year:2568,surface_type:null,side:'left'},
 ];
-const keys=['section','year','surface'] as const;
+const keys=['section','surface'] as const;
 type Key=typeof keys[number];
 test.use({serviceWorkers:'block'});
 
@@ -46,7 +46,9 @@ async function paved(page:Page,rows:typeof data,mode:'light'|'dark'){
  const native=(key:Key)=>filter.locator('#hw-pav-'+key);
  const show=async()=>{
   const button=filter.getByRole('button',{name:'ตัวกรอง',exact:true});
-  if(await button.count()&&(await button.getAttribute('aria-expanded'))!=='true')await button.click();
+  await expect(button).toBeVisible();
+  if((await button.getAttribute('aria-expanded'))!=='true')await button.click();
+  await expect(button).toHaveAttribute('aria-expanded','true');
   await expect(trigger('section')).toBeVisible();
  };
  const visibleRows=()=>page.locator('[data-pavement-table] [data-hw-select-pavement]');
@@ -64,12 +66,16 @@ test('pavement Browse choices retain independent filters, current native values 
  await expectRows('qa-main','qa-parallel','qa-missing');
  for(const key of keys){await expect(native(key)).toBeHidden();await expect(native(key)).toHaveValue('');}
  await page.evaluate(()=>document.addEventListener('change',e=>{
-  if((e.target as Element).matches('#hw-pav-section,#hw-pav-year,#hw-pav-surface')){
+  if((e.target as Element).matches('#hw-pav-section,#hw-pav-surface')){
    const html=document.documentElement;html.dataset.pavChanges=String(Number(html.dataset.pavChanges||0)+1);
   }
  },true));
  await press(trigger('section'));
  const search=popup('section').getByRole('combobox');
+ await expect.poll(()=>search.evaluate(el=>{
+ const input=el.getBoundingClientRect(),icon=el.parentElement!.querySelector('.pn-smart-choice-search-icon')!.getBoundingClientRect(),clear=el.parentElement!.querySelector('button')!.getBoundingClientRect(),style=getComputedStyle(el);
+ return input.left+parseFloat(style.paddingLeft)-icon.right>=5&&clear.left-(input.right-parseFloat(style.paddingRight))>=-1&&icon.left>=input.left&&icon.right<input.right&&clear.left>icon.right&&clear.right<=input.right+1;
+ })).toBeTruthy();
  if(page.viewportSize()!.width<=600){await expect(popup('section')).toBeFocused();await expect(search).not.toBeFocused();await press(search);}
  await search.fill('0202');
  await expect(popup('section').getByRole('option')).toHaveCount(1);
@@ -89,17 +95,16 @@ test('pavement Browse choices retain independent filters, current native values 
  };
  await pick('section',/0042.*0202/,second.id);await expectRows('qa-missing');
  await pick('section',/ทั้งหมด|ทุกตอน/,'');await expectRows('qa-main','qa-parallel','qa-missing');
- await pick('year',/2568/,'2568');await expectRows('qa-parallel','qa-missing');
  await pick('surface',/^ไม่ระบุ$/,'ไม่ระบุ');await expectRows('qa-missing');
- await expect(filter.locator('#hw-pav-side,#hw-pav-side-choice-trigger')).toHaveCount(0);
- await expect(page.locator('html')).toHaveAttribute('data-pav-changes','4');
+ await expect(filter.locator('#hw-pav-side,#hw-pav-side-choice-trigger,#hw-pav-year,#hw-pav-year-choice-trigger')).toHaveCount(0);
+ await expect(page.locator('html')).toHaveAttribute('data-pav-changes','3');
 
  await page.locator('[data-hw-tab=row]').click();
  await expect(trigger('section')).toHaveCount(0);
  await expect(page.locator('#hw-row-section-choice-trigger')).toHaveCount(1);
  await expect(page.locator('#hw-row-side')).toHaveCount(0);
  await open();await show();
- await expect(native('year')).toHaveValue('2568');await expect(native('surface')).toHaveValue('ไม่ระบุ');
+ await expect(native('section')).toHaveValue('');await expect(native('surface')).toHaveValue('ไม่ระบุ');
  await expectRows('qa-missing');
 
  await press(filter.locator('[data-hw-action=reset-pavement]'));
@@ -115,7 +120,7 @@ test('pavement Browse empty catalog shows meaningful unfiltered choices in dark 
  const {unexpected,trigger,popup,native,visibleRows}=await paved(page,[],'dark');
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode','dark');
  await expect(visibleRows()).toHaveCount(0);
- for(const key of ['year','surface'] as const){
+ for(const key of ['surface'] as const){
   const button=trigger(key);
   if(hasTouch)await button.tap();else await button.click();
   await expect(popup(key).getByRole('option')).toHaveCount(1);
@@ -127,7 +132,7 @@ test('pavement Browse empty catalog shows meaningful unfiltered choices in dark 
  expect(unexpected).toEqual([]);
 });
 
-test('pavement shared total preserves true zero and unknown; geography displays province first',async({page},info)=>{
+test('pavement shared total preserves true zero and unknown; geography displays subdistrict first on desktop and preserves mobile area',async({page},info)=>{
  const scope={...row,id:'qa-one-source',survey_year:2569,surface_type:'AC.',side:'both',lanes_left:1};
  const geography={province_name:'ปัตตานี',amphoe_name:'หนองจิก',tambon_name:'ตุยง'};
  const {unexpected}=await paved(page,[{...scope,...geography,lanes_left:0,lanes_right:0},{...scope,id:'qa-unknown',lanes_right:null,lanes_total:8}] as typeof data,'light');
@@ -137,10 +142,10 @@ test('pavement shared total preserves true zero and unknown; geography displays 
  }else{
   await expect(table.getByRole('columnheader',{name:'ช่องจราจร',exact:true})).toHaveCount(1);
  }
- await expect(table.locator('[data-hw-select-pavement=qa-one-source] .hw-pav-total')).toHaveText('0');
- await expect(table.locator('[data-hw-select-pavement=qa-unknown] .hw-pav-total')).toHaveText('–');
- await expect(table.locator('[data-hw-select-pavement=qa-one-source] .hw-pav-location')).toHaveText('จ.ปัตตานี · อ.หนองจิก · ต.ตุยง');
- await page.getByText('ส่งออก',{exact:true}).click();
+ await expect(table.locator('[data-hw-select-pavement=qa-one-source] .hw-pav-total .hw-pav-lane-count')).toHaveText('0 ช่องจราจร');
+ await expect(table.locator('[data-hw-select-pavement=qa-unknown] .hw-pav-total .hw-pav-lane-count')).toHaveText('ไม่ระบุจำนวนช่องจราจร');
+ await expect(table.locator('[data-hw-select-pavement=qa-one-source] .hw-pav-location '+(info.project.name==='mobile-390'?'.hw-pav-area-mobile':'.hw-pav-area-desktop'))).toHaveText(info.project.name==='mobile-390'?'จ.ปัตตานี · อ.หนองจิก · ต.ตุยง':'ต.ตุยง · อ.หนองจิก · จ.ปัตตานี');
+ await page.getByText('นำเข้า/ส่งออก',{exact:true}).click();
  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('[data-hw-export=pavement-csv]').click()]);
  const [header,...lines]=(await readFile(await download.path(),'utf8')).trim().split(/\r?\n/);
  const names=header.split(',');

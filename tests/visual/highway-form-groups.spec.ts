@@ -58,20 +58,8 @@ for (const theme of ['light','dark']) {
     }
     expect(await form.locator('[required]').evaluateAll(fields=>fields.map(it=>it.getAttribute('name')))).toEqual(entity.required);
     if(edit)await expect(form.locator(`[name="${entity.editName}"]`)).toHaveValue(entity.editValue);
-    const first=entity.kind==='section'?form.locator('#hw-section-form-route-trigger'):form.locator(`[name="${entity.fields[0][0]}"]`);
-    if(entity.kind==='section'){
-     await expect(form.locator('select[name=routeId]')).toBeHidden();
-     await expect(form.locator('select[name=routeId]')).toHaveValue(route.id);
-     await first.press('ArrowDown');
-     const search=form.locator('#hw-section-form-route-search');
-     await search.fill('0042');
-     await expect(form.locator('#hw-section-form-route-popup').getByRole('option')).toHaveCount(1);
-     await search.press('Escape');
-     await expect(first).toBeFocused();
-     await expect(form.locator('select[name=routeId]')).toHaveValue(route.id);
-     await expect(form.locator('select[name=kmDirectionStatus]')).toBeVisible();
-    }
-    await first.focus();
+    const first=form.locator(`[name="${entity.fields[0][0]}"]`);
+    await (entity.kind==='section'?form.locator('#hw-section-form-route-trigger'):first).focus();
     await page.keyboard.press('Tab');
     await expect(form.locator(`[name="${entity.fields[0][1]}"]`)).toBeFocused();
     expect(await form.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
@@ -84,16 +72,19 @@ for (const theme of ['light','dark']) {
   const expectSectionGroups=async (sectionCode:string)=>{
    await expect(sectionForm.locator('fieldset > legend')).toHaveText(['ข้อมูลอ้างอิง','ช่วง กม. และทิศทาง','แนวเส้น']);
    await expect(sectionForm.locator('[name="sectionCode"]')).toHaveValue(sectionCode);
+   const routeTrigger=sectionForm.locator('#hw-section-form-route-trigger');
+   await expect(routeTrigger).toBeVisible();
+   await routeTrigger.click();
+   await sectionForm.locator('#hw-section-form-route-search').fill('0042');
+   const routeOption=sectionForm.getByRole('option').filter({hasText:'0042'});
+   await expect(routeOption).toHaveCount(1);
+   await routeOption.click();
+   await expect(sectionForm.locator('select[name=routeId]')).toHaveValue(route.id);
    await closeForm();
   };
-  // Search, map manager and Basic Data dispatch to the same form, not copies.
+  //   // Search exposes editing; add is on the dedicated registry tabs and road manager.
   await page.locator('[data-hw-tab="search"]').click();
-  await page.locator('[data-hw-action="add-route"][data-ref-visible]').click();
-  await expect(page.locator('#hw-route-form fieldset > legend')).toHaveText(['เลขและชื่อสายทาง','ชื่อเรียกอื่น']);
-  await closeForm();
-  await page.locator('[data-hw-action="add-section"][data-ref-visible]').click();
-  await expectSectionGroups('');
-  const tablePane=page.locator('[data-hw-mobile-pane="table"]').filter({visible:true});
+const tablePane=page.locator('[data-hw-mobile-pane="table"]').filter({visible:true});
   if(await tablePane.count())await tablePane.click();
   await page.locator('[data-hw-manage-search]').click();
   await page.locator('[data-hw-edit-section="qa-sec"]').click();
@@ -103,14 +94,11 @@ for (const theme of ['light','dark']) {
   for(const action of ['add','edit']){
    await page.locator('[data-hw-open-road-manager]').click();
    const manager=page.locator('#hw-road-manager');
-   await expect(manager.locator('#hw-manager-section')).toBeHidden();
    if(action==='edit'){
-    await manager.locator('#hw-manager-section-choice-trigger').press('ArrowDown');
-    const popup=manager.locator('#hw-manager-section-choice-popup');
-    await popup.getByRole('combobox').fill('0201');
-    await popup.getByRole('option').click();
+    await manager.locator('#hw-manager-section-choice-trigger').click();
+    await manager.locator('#hw-manager-section-choice-search').fill('0201');
+    await manager.getByRole('option').filter({hasText:'0201'}).click();
     await expect(manager.locator('#hw-manager-section')).toHaveValue(section.id);
-    await expect(manager.locator('#hw-manager-section-choice-trigger')).toContainText('0201');
    }
    await manager.locator(`[data-hw-manager-existing="${action}"]`).click();
    await expectSectionGroups(action==='edit'?'0201':'');

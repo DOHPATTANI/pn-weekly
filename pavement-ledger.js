@@ -1,7 +1,7 @@
 // Roadnet3 form values shared by browser and the owner review boundary.
 export const PN_PAVEMENT_FORM_PROFILE = 'roadnet-pavement-v1';
 export const PN_PAVEMENT_FORM_FIELDS = Object.freeze([
- ['km_start_m','กม. เริ่มต้น','km'],['km_end_m','กม. สิ้นสุด','km'],['survey_year','ปีสำรวจ','count'],
+ ['km_start_m','กม. เริ่มต้น','km'],['km_end_m','กม. สิ้นสุด','km'],
  ['lanes_left','ช่องซ้าย','count'],['lanes_right','ช่องขวา','count'],
  ['surface_type','ชนิดผิวทางรวม','text'],['width_m','ความกว้างผิวทาง (ม.)','decimal'],
  ['median_type','ประเภทฉนวนกั้นกลาง','text'],['median_width_m','ความกว้างฉนวนกั้นกลาง (ม.)','decimal'],
@@ -45,9 +45,7 @@ export function pnValidatePavementForm(input, section) {
   throw Error('ช่วง กม. ต้องเรียงจากน้อยไปมากและอยู่ในตอนควบคุม');
  const left=pnPavementLaneCount(input.lanes_left),right=pnPavementLaneCount(input.lanes_right);
  if(left===null||right===null||left+right<1)throw Error('กรอกจำนวนช่องซ้ายและขวาให้ครบ รวมอย่างน้อย 1 ช่อง');
- const year=String(input.survey_year??'').trim();
- if(!/^\d{4}$/.test(year)||Number(year)<1900||Number(year)>2700)throw Error('กรุณาระบุปีสำรวจ');
- const row={km_start_m:start,km_end_m:end,survey_year:Number(year),lanes_left:left,lanes_right:right};
+ const row={km_start_m:start,km_end_m:end,lanes_left:left,lanes_right:right};
  for(const [key,label,type] of PN_PAVEMENT_FORM_FIELDS){
   if(type==='text')row[key]=pnPavementText(input[key],key==='note'?300:80,key==='note');
   if(type==='decimal'){
@@ -229,7 +227,7 @@ async function openPnPavementForm(segment=null){
  const catalog=Array.isArray(highwayState.pavementSegments)?highwayState.pavementSegments:[];
  const choice=(name,label,key=name,max=80,current='')=>`<div class="field" data-pav-choice="${key}"><label><span>${esc(label)}</span><select aria-label="${esc(label)}" data-pav-select></select></label><input name="${name}" aria-label="${esc(label)} (ระบุเอง)" maxlength="${max}" value="${esc(current)}" data-pav-choice-value hidden></div>`;
  const legacy={};
- const legacyKeys=new Set(['survey_year','surface_type','width_m']);
+ const legacyKeys=new Set(['surface_type','width_m']);
  const headings=[
   ['pn-pav-step-1','ช่วงทาง','open'],
   ['pn-pav-step-lanes','ช่องจราจร','tools'],

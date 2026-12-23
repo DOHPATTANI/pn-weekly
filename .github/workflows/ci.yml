@@ -41,12 +41,16 @@ jobs:
       - name: Select test scope and bind it to the checkout
         id: scope
         env:
+          GH_TOKEN: ${{ github.token }}
           CI_DIFF_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           node tools/ci-scope.mjs
           echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
           echo "base=$CI_DIFF_BASE" >> "$GITHUB_OUTPUT"
-      - name: Find a successful PR run for the identical page tree
+      - name: Validate CI routing and access policy without starting the application
+        if: steps.scope.outputs.lane == 'ci-only'
+        run: node --test tests/ci-scope.test.mjs tests/ci-pr-proof.test.mjs tests/open-access-guard.test.mjs
+      - name: Find a successful PR run for the identical tree and scope
         id: reuse
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,6 +61,7 @@ jobs:
         run: node tools/ci-pr-proof.mjs
 
   checks_core:
+    if: needs.scope.outputs.lane != 'ci-only'
     needs: scope
     runs-on: ubuntu-latest
     container:
@@ -129,28 +134,6 @@ jobs:
       - name: Verify unpaid-only archive against disposable PostgreSQL
         if: needs.scope.outputs.lane != 'page-only'
         run: node --test tests/weekly-unpaid-review-postgres.mjs tests/weekly-mobile-paid-successor-postgres.mjs tests/control-section-retirement-postgres.mjs tests/highway-registry-retirement-repair-postgres.mjs tests/highway-route-metadata-retirement-postgres.mjs
-      - name: Verify the approved weekly command layouts and themes
-        if: needs.scope.outputs.lane != 'page-only'
-        run: npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors' --project desktop-reference --project mobile-390
-      - name: Verify Weekly scoped presentation and QuickEdit in Chromium
-        if: needs.scope.outputs.lane != 'page-only'
-        run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors|weekly summary keeps|archived mobile cards keep|Weekly More tools stays'
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-mobile-archived-progress.spec.ts tests/visual/weekly-device-warning.spec.ts
-      - name: Verify current Weekly lifecycle save outcomes
-        if: needs.scope.outputs.lane != 'page-only'
-        run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-lifecycle-save-feedback.spec.ts --project desktop-reference --project mobile-390
-      - name: Verify compact payment and Catalog forms in Chromium
-        if: needs.scope.outputs.lane != 'page-only'
-        run: |
-          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-payment-date-fit.spec.ts tests/visual/catalog-compact-entry.spec.ts tests/visual/weekly-paid-saved-queue.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
-      - name: Verify the weekly registry sync command on desktop and mobile
-        if: needs.scope.outputs.lane != 'page-only'
-        run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts tests/visual/weekly-management-column.spec.ts tests/visual/weekly-unpaid-review.spec.ts --project desktop-reference --project mobile-390
-      - name: Verify deferred pages and offline cache
-        if: needs.scope.outputs.lane != 'page-only'
-        run: npx --no-install playwright test tests/visual/weekly-deferred-module.spec.ts tests/visual/projects-deferred-module.spec.ts tests/visual/asset-history-deferred-module.spec.ts tests/visual/p301-deferred-module.spec.ts tests/visual/reports-deferred-module.spec.ts
       - name: Verify manual Province work codes in P.3-01
         if: needs.scope.outputs.lane != 'page-only'
         run: |
@@ -210,10 +193,52 @@ jobs:
           path: dist/
           retention-days: 1
 
+  weekly_checks:
+    name: Weekly verification ${{ needs.scope.outputs.tree }} ${{ needs.scope.outputs.base }} ${{ needs.scope.outputs.lane }} · PR ${{ github.event.pull_request.number || 0 }}
+    needs: scope
+    if: needs.scope.outputs.lane != 'ci-only' && needs.scope.outputs.lane != 'page-only' && needs.scope.outputs.reuse == ''
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: 'npm'
+      - run: npm ci --prefer-offline
+      - name: Verify the approved weekly command layouts and themes
+        if: needs.scope.outputs.lane != 'page-only'
+        run: npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors' --project desktop-reference --project mobile-390
+      - name: Verify Weekly scoped presentation and QuickEdit in Chromium
+        if: needs.scope.outputs.lane != 'page-only'
+        run: |
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-annotated-layout.spec.ts --grep 'weekly annotation layout|weekly phone colors|weekly summary keeps|archived mobile cards keep|Weekly More tools stays'
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-mobile-archived-progress.spec.ts tests/visual/weekly-device-warning.spec.ts
+      - name: Verify current Weekly lifecycle save outcomes
+        if: needs.scope.outputs.lane != 'page-only'
+        run: |
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-lifecycle-save-feedback.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify compact payment and Catalog forms in Chromium
+        if: needs.scope.outputs.lane != 'page-only'
+        run: |
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/weekly-payment-date-fit.spec.ts tests/visual/catalog-compact-entry.spec.ts tests/visual/weekly-paid-saved-queue.spec.ts --project desktop-reference --project tablet-768 --project mobile-390
+      - name: Verify the weekly registry sync command on desktop and mobile
+        if: needs.scope.outputs.lane != 'page-only'
+        run: npx --no-install playwright test tests/visual/weekly-registry-sync.spec.ts tests/visual/weekly-management-column.spec.ts tests/visual/weekly-unpaid-review.spec.ts --project desktop-reference --project mobile-390
+      - name: Verify deferred pages and offline cache
+        if: needs.scope.outputs.lane != 'page-only'
+        run: npx --no-install playwright test tests/visual/weekly-deferred-module.spec.ts tests/visual/projects-deferred-module.spec.ts tests/visual/asset-history-deferred-module.spec.ts tests/visual/p301-deferred-module.spec.ts tests/visual/reports-deferred-module.spec.ts
+
   road_checks:
     name: Highway, pavement and ROW browser checks
     needs: scope
-    if: needs.scope.outputs.lane != 'page-only'
+    if: needs.scope.outputs.lane != 'ci-only' && needs.scope.outputs.lane != 'page-only'
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
@@ -249,6 +274,11 @@ jobs:
         if: needs.scope.outputs.lane != 'page-only'
         run: |
           PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/highway-row-filter-choice.spec.ts tests/visual/highway-row-editor-choices.spec.ts tests/visual/row-csv-native-choices.spec.ts tests/visual/highway-row-transfer-pointer.spec.ts tests/visual/highway-pavement-filter-choices.spec.ts --project desktop-reference --project mobile-390 --project tablet-768
+      - name: Verify filtered ROW report downloads and pending Highway report tools
+        if: needs.scope.outputs.lane != 'page-only'
+        run: |
+          node --test tests/row-roadnet-workbook.test.mjs tests/row-general-workbook.test.mjs tests/row-general-report-renderer.test.mjs
+          PN_FOCUS_ENGINE=chromium npx --no-install playwright test tests/visual/row-roadnet-workbook.spec.ts --project desktop-reference --project mobile-390
       - name: Verify the provisional ROW draft in Chromium and disposable PostgreSQL
         if: needs.scope.outputs.lane == 'full'
         run: |
@@ -273,7 +303,7 @@ jobs:
   contract_checks:
     name: Contract and CSV browser checks
     needs: scope
-    if: needs.scope.outputs.lane != 'page-only'
+    if: needs.scope.outputs.lane != 'ci-only' && needs.scope.outputs.lane != 'page-only'
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
@@ -330,7 +360,7 @@ jobs:
 
   checks:
     if: ${{ !cancelled() }}
-    needs: [scope, checks_core, road_checks, contract_checks]
+    needs: [scope, checks_core, road_checks, contract_checks, weekly_checks]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -340,18 +370,27 @@ jobs:
           LANE: ${{ needs.scope.outputs.lane }}
           SCOPE: ${{ needs.scope.result }}
           CORE: ${{ needs.checks_core.result }}
+          WEEKLY: ${{ needs.weekly_checks.result }}
+          REUSE: ${{ needs.scope.outputs.reuse }}
           ROAD: ${{ needs.road_checks.result }}
           CONTRACT: ${{ needs.contract_checks.result }}
         run: |
           test "$SCOPE" = success
+          if [ "$LANE" = ci-only ]; then
+            test "$CORE:$ROAD:$CONTRACT:$WEEKLY" = skipped:skipped:skipped:skipped
+            exit 0
+          fi
           test "$CORE" = success
           expected=success
           if [ "$LANE" = page-only ]; then expected=skipped; fi
           test "$ROAD" = "$expected"
           test "$CONTRACT" = "$expected"
+          if [ -n "$REUSE" ]; then expected=skipped; fi
+          test "$WEEKLY" = "$expected"
 
   popup_checks:
     name: Shared popup browser checks
+    if: needs.scope.outputs.lane != 'ci-only'
     needs: scope
     runs-on: ubuntu-latest
     container:
@@ -407,7 +446,7 @@ jobs:
           npx --no-install playwright test tests/visual/contract-child-entry-pagination.spec.ts --grep "details open the exact requested draft span|extension pagination and active sorting survive a confirmed child change" --project desktop-reference --project mobile-390
 
   page_evidence:
-    name: Page verification ${{ needs.scope.outputs.tree }} ${{ needs.scope.outputs.base }} ${{ needs.scope.outputs.pages }}
+    name: Page verification ${{ needs.scope.outputs.tree }} ${{ needs.scope.outputs.base }} ${{ needs.scope.outputs.pages }} · PR ${{ github.event.pull_request.number || 0 }}
     needs: [scope, checks, popup_checks]
     if: github.event_name == 'pull_request' && needs.scope.outputs.lane == 'page-only'
     runs-on: ubuntu-latest

@@ -174,8 +174,8 @@ export function selectP301ReferenceMetrics(items=[]){
  const pendingCount=items.filter(x=>p301WorkflowStatus(x.data)==='pending').length;
  const exemptCount=items.filter(x=>p301WorkflowStatus(x.data)==='exempt').length;
  return [
-  {filterKey:'ready',tone:'blue',label:'พร้อมจัดทำ',value:String(readyCount),detail:'สัญญาพร้อมพิมพ์ พ.3-01',ratio:total?readyCount/total*100:0},
-  {filterKey:'done',tone:'green',label:'จัดทำแล้ว',value:String(doneCount),detail:'ยืนยันทะเบียนทรัพย์สินแล้ว',ratio:total?doneCount/total*100:0},
+  {filterKey:'ready',tone:'blue',label:'พร้อมจัดทำ',value:String(readyCount),ratio:total?readyCount/total*100:0},
+  {filterKey:'done',tone:'green',label:'จัดทำแล้ว',value:String(doneCount),ratio:total?doneCount/total*100:0},
   {filterKey:'pending',tone:'amber',label:'รอคิดค่าเสื่อม',value:String(pendingCount),detail:'รอวันตรวจรับหรือยอดเบิกจ่าย',ratio:total?pendingCount/total*100:0},
   {filterKey:'exempt',tone:'slate',label:'รับรู้เป็นค่าใช้จ่าย',value:String(exemptCount),detail:'งานบำรุง/ซ่อมที่ไม่คิดค่าเสื่อม',ratio:total?exemptCount/total*100:0}
  ];

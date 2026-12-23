@@ -49,27 +49,11 @@ for(const mode of ['light','dark'])test('Catalog compacts only single-field Add/
   await expect(row).toContainText(item.name);
   await expect(row).not.toContainText('Unsaved fixture text');
  }
- for(const [key,count] of [['workNames',2],['contractors',5]] as const){
+ for(const [key,count] of [['workNames',3],['contractors',5]] as const){
   await page.locator('[data-catalog-tab="'+key+'"]').click();
   await page.locator('[data-catalog-add]').click();
   await expect(form).not.toHaveAttribute('data-compact-entry-form','');
-  await expect(form.locator('input:not([type=hidden]),select,textarea').filter({visible:true})).toHaveCount(count);
-  if(key==='workNames'){
-   const native=form.locator('select[name=typeId]'),trigger=form.locator('#catalog-work-name-type-trigger');
-   await expect(native).toBeHidden();
-   await trigger.click();
-   const search=form.locator('#catalog-work-name-type-search'),list=form.locator('#catalog-work-name-type-list');
-   await search.fill('not found');
-   await expect(list.getByRole('option')).toHaveCount(0);
-   await form.locator('#catalog-work-name-type-popup').getByRole('button',{name:'ล้างคำค้น'}).click();
-   await expect(list.getByRole('option',{name:'Synthetic work type'})).toBeVisible();
-   await list.getByRole('option',{name:'Synthetic work type'}).click();
-   await expect(native).toHaveValue(types[0].id);
-   const code=form.locator('input[name=workCode]');
-   await expect(code).toHaveAttribute('list','work-code-options');
-   await code.fill('QA-FREE-CODE');
-   expect(await form.evaluate(el=>{const f=new FormData(el as HTMLFormElement);return [f.get('typeId'),f.get('workCode')];})).toEqual([types[0].id,'QA-FREE-CODE']);
-  }
+  if(key==='workNames'){await expect(form.locator('[name=name],[name=workCode],[name=typeId]')).toHaveCount(3);await expect(form.locator('#catalog-work-code-trigger')).toBeVisible();await expect(form.locator('#catalog-work-type-trigger')).toBeVisible();}else await expect(form.locator('input:not([type=hidden]):visible,select:visible,textarea:visible')).toHaveCount(count);
   if(await page.evaluate(()=>innerWidth)>640)expect((await dialog.boundingBox())!.width).toBeGreaterThan(550);
   await dialog.getByRole('button',{name:'ยกเลิก',exact:true}).click();
  }

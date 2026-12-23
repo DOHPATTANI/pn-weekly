@@ -75,9 +75,13 @@ test(owner+' frozen body cells mask horizontally scrolled content ('+mode+')',as
   if(!clip)throw Error('Missing frozen-column overlap evidence');
   await page.mouse.move(clip.x+2,clip.y+2);
   expect((await pinStyles(cells))[0].alpha).toBe(255);
+  // Let hover/scroll rasterization settle before comparing identical opaque pixels.
+  const settlePaint=()=>page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await settlePaint();
   const withText=await page.screenshot({clip,animations:'disabled'});
   const marker=row.locator('[data-pin-probe-text]');
   await marker.evaluate(el=>el.style.visibility='hidden');
+  await settlePaint();
   const withoutText=await page.screenshot({clip,animations:'disabled'});
   expect(withText.equals(withoutText),'underlying row text must not change the pixels of the pinned cell').toBe(true);
   await marker.evaluate(el=>el.replaceWith(...el.childNodes));

@@ -2,7 +2,7 @@ export const smartChoiceSearchIcon='<svg width="16" height="16" viewBox="0 0 24 
 export function smartChoiceField(label,id,name,value,extra='',attrs=''){
  return `<div class="field pn-smart-choice ${extra}"><label id="${id}-label" for="${id}-trigger">${label}</label><button id="${id}-trigger" type="button" class="pn-smart-choice-trigger" aria-labelledby="${id}-label ${id}-selection" aria-haspopup="dialog" aria-controls="${id}-popup" aria-expanded="false"><span id="${id}-selection"></span><span aria-hidden="true">⌄</span></button><input type="hidden" name="${name}" ${attrs} value="${String(value||'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')}"><div id="${id}-popup" class="pn-smart-choice-popup" role="dialog" aria-labelledby="${id}-label" tabindex="-1" popover="manual" hidden><div class="pn-smart-choice-sheet-head" hidden><div><strong>${label}</strong><span class="pn-smart-choice-sheet-selection"></span></div><button type="button" aria-label="ปิดรายการ">ปิด</button></div><div class="pn-smart-choice-input"><span class="pn-smart-choice-search-icon" aria-hidden="true">${smartChoiceSearchIcon}</span><input id="${id}-search" type="search" aria-label="ค้นหา${label}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list" autocomplete="off" placeholder="ค้นหา"><button type="button" aria-label="ล้างคำค้น" disabled>×</button></div><div id="${id}-list" role="listbox" aria-label="${label}"></div><span id="${id}-status" role="status"></span></div></div>`;
 }
-export function bindSmartChoice(form,id,value,{nativeOptions=false,commitOnClick=false}={}){
+export function bindSmartChoice(form,id,value,{nativeOptions=false,commitOnClick=false,allowCustom=false}={}){
  const input=form.querySelector('#'+id+'-search'),picker=input.closest('.pn-smart-choice'),trigger=form.querySelector('#'+id+'-trigger'),summary=form.querySelector('#'+id+'-selection'),clear=picker.querySelector('.pn-smart-choice-input button'),popup=form.querySelector('#'+id+'-popup'),list=form.querySelector('#'+id+'-list'),status=form.querySelector('#'+id+'-status'),head=popup.querySelector('.pn-smart-choice-sheet-head'),closeButton=head.querySelector('button'),sheetSelection=head.querySelector('.pn-smart-choice-sheet-selection'),isPhone=matchMedia('(max-width: 600px)');
  let rows=[],matches=[],active=-1,open=false,sheetHeight=0,disposed=false,ownerDialog;
  // Removed popovers do not reliably dispatch a close or focus event. Keep the binding reusable on reattach.
@@ -18,22 +18,24 @@ export function bindSmartChoice(form,id,value,{nativeOptions=false,commitOnClick
   Object.assign(popup.style,{height:'auto',top:flip?'auto':Math.max(top+4,r.bottom+4)+'px',bottom:flip?innerHeight-r.top+4+'px':'auto',left:Math.max(minX,Math.min(r.left+(r.width-width)/2,maxX-width))+'px',width:width+'px',maxHeight:Math.max(44,Math.min(276,flip?above:below))+'px'});
  };
  const close=(restore=false)=>{
-  if(open){detachObserver.disconnect();ownerDialog?.removeEventListener('close',close);ownerDialog=null;popup.hidePopover?.();popup.hidden=true;open=false;picker.removeEventListener('focusout',blur);document.removeEventListener('pointerdown',dismiss,true);window.removeEventListener('scroll',place,true);window.removeEventListener('resize',place);window.visualViewport?.removeEventListener('resize',place);window.visualViewport?.removeEventListener('scroll',place);}
+  if(open){detachObserver.disconnect();ownerDialog?.removeEventListener('close',onOwnerClose);ownerDialog=null;popup.hidePopover?.();popup.hidden=true;open=false;picker.removeEventListener('focusout',blur);document.removeEventListener('pointerdown',dismiss,true);window.removeEventListener('scroll',place,true);window.removeEventListener('resize',place);window.visualViewport?.removeEventListener('resize',place);window.visualViewport?.removeEventListener('scroll',place);}
   trigger.setAttribute('aria-expanded','false');input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');input.value='';summary.textContent=selected()||'เลือกรายการ';clear.disabled=true;active=-1;sheetHeight=0;if(restore===true)trigger.focus({preventScroll:true});
  };
+ const onOwnerClose=()=>{if(!ownerDialog?.open)close();};
  const dismiss=event=>{if(!isPhone.matches&&!picker.contains(event.target))close();};
  const blur=event=>{if(event.relatedTarget&&!picker.contains(event.relatedTarget))close();};
  const update=()=>{
   const query=input.value.trim().normalize('NFC').toLocaleLowerCase('th');
   clear.disabled=!query;active=-1;input.removeAttribute('aria-activedescendant');
   matches=rows.filter(row=>[row.value,row.label,...(row.aliases||[])].some(x=>x.normalize('NFC').toLocaleLowerCase('th').includes(query)));
+  const typed=input.value.trim();if(allowCustom&&typed&&!rows.some(row=>row.value.normalize('NFC').toLocaleLowerCase('th')===query))matches.push({value:typed,label:'ใช้ข้อความ “'+typed+'”',custom:true});
   list.replaceChildren(...matches.map((row,i)=>{
    const b=document.createElement('div');b.id=id+'-option-'+i;b.dataset.choiceIndex=String(i);b.setAttribute('role','option');b.setAttribute('aria-selected',String(row.value===value.value));b.textContent=row.label;return b;
   }));
   status.textContent=matches.length?'':'ไม่พบรายการ';place();
  };
  const show=(query='',fromPointer=false)=>{
-  if(open||disposed||!picker.isConnected)return;syncLayout();sheetSelection.textContent=selected();input.value=query;popup.hidden=false;popup.showPopover?.();open=true;ownerDialog=picker.closest('dialog');ownerDialog?.addEventListener('close',close);detachObserver.observe(document,{childList:true,subtree:true});trigger.setAttribute('aria-expanded','true');input.setAttribute('aria-expanded','true');picker.addEventListener('focusout',blur);document.addEventListener('pointerdown',dismiss,true);window.addEventListener('scroll',place,true);window.addEventListener('resize',place);window.visualViewport?.addEventListener('resize',place);window.visualViewport?.addEventListener('scroll',place);update();
+  if(open||disposed||!picker.isConnected)return;syncLayout();sheetSelection.textContent=selected();input.value=query;popup.hidden=false;popup.showPopover?.();open=true;ownerDialog=picker.closest('dialog');ownerDialog?.addEventListener('close',onOwnerClose);detachObserver.observe(document,{childList:true,subtree:true});trigger.setAttribute('aria-expanded','true');input.setAttribute('aria-expanded','true');picker.addEventListener('focusout',blur);document.addEventListener('pointerdown',dismiss,true);window.addEventListener('scroll',place,true);window.addEventListener('resize',place);window.visualViewport?.addEventListener('resize',place);window.visualViewport?.addEventListener('scroll',place);update();
   if(isPhone.matches){
    const style=getComputedStyle(popup);
    sheetHeight=head.offsetHeight+input.parentElement.offsetHeight+list.scrollHeight+status.offsetHeight+Number.parseFloat(style.paddingBottom)+2;
@@ -50,7 +52,7 @@ export function bindSmartChoice(form,id,value,{nativeOptions=false,commitOnClick
  });
  input.addEventListener('input',update);
  input.addEventListener('keydown',event=>{
-  if(event.key==='Enter'){event.preventDefault();if(!open)show();else if(matches[active])choose(matches[active]);return;}
+  if(event.key==='Enter'){event.preventDefault();if(!open)show();else if(matches[active])choose(matches[active]);else if(allowCustom){const exact=matches.find(row=>row.value===input.value.trim())||matches.find(row=>row.custom);if(exact)choose(exact);}return;}
   if(!['ArrowDown','ArrowUp'].includes(event.key))return;
   event.preventDefault();show();if(!matches.length)return;
   active=active<0?(event.key==='ArrowDown'?0:matches.length-1):(active+(event.key==='ArrowDown'?1:matches.length-1))%matches.length;

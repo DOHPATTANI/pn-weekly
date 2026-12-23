@@ -27,9 +27,7 @@ for(const funding of ['DOH','PROVINCE'])for(const mode of ['light','dark'])test(
  });
  await page.goto('/projects');
  await expect(page.locator('html')).toHaveAttribute('data-ui-effective-mode',mode);
- const fundingScope=page.locator('#institutional-scope select#funding-select');
- await expect(fundingScope).toBeVisible();
- await fundingScope.selectOption(funding);
+ await page.locator('#institutional-scope #funding-select').selectOption(funding);
  await expect(page.locator('#funding-select')).toHaveValue(funding);
  const dialog=page.locator('#modal[open]');
  const field=dialog.locator('#registry-work-code-search'),trigger=dialog.locator('#registry-work-code-trigger'),selectionLabel=dialog.locator('#registry-work-code-selection'),saved=dialog.locator('input[type=hidden][name=workCode]');
@@ -63,6 +61,10 @@ for(const funding of ['DOH','PROVINCE'])for(const mode of ['light','dark'])test(
   await expect(field).toBeFocused();
  }
  await expect(field).toHaveValue('');
+ await expect.poll(()=>field.evaluate(el=>{
+ const input=el.getBoundingClientRect(),icon=el.parentElement!.querySelector('.pn-smart-choice-search-icon')!.getBoundingClientRect(),clear=el.parentElement!.querySelector('button')!.getBoundingClientRect(),style=getComputedStyle(el);
+ return input.left+parseFloat(style.paddingLeft)-icon.right>=5&&clear.left-(input.right-parseFloat(style.paddingRight))>=-1&&icon.left>=input.left&&icon.right<input.right&&clear.left>icon.right&&clear.right<=input.right+1;
+ })).toBeTruthy();
  const clearQuery=unfiltered.getByRole('button',{name:'ล้างคำค้น'});
  await expect(clearQuery).toBeVisible();
  await expect(clearQuery).toBeDisabled();
@@ -211,7 +213,6 @@ test('phone sheet grows with choices on open and retains its position while filt
  await expect(dialog).toBeVisible();
  await expect(trigger).toBeFocused();
 });
-
 
 test('dropdown releases open listeners on replacement and survives a nested modal round trip',async({page})=>{
  // Observe only the picker, not unrelated listeners installed during app startup.

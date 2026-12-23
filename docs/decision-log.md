@@ -1,5 +1,37 @@
 # Decision log
 
+## 2026-12-23 - Noona pavement and shared table controls (local review)
+
+- Owner requested responsive desktop pavement columns: lane count with left/right, separate recorded surface details, subdistrict → district → province. Mobile retains the existing card with one count, unchanged area order, and no duplicate total. Unknown lane counts/material remain unknown; CSV and database untouched.
+- Source: `src/highway-pavement-table.js`, `src/pages/highways.js`, `src/reference-shell.css`. Shared column sizing `src/table-management.js`, `src/ui-surfaces.css`, `src/master-data.js`: icon-only prior to Manage, stable owner/key storage; search gets width-only headers without fake sort. User widths retained.
+- Verify Chrome desktop/mobile: recorded zero vs unknown, lane details, summary and mobile geometry, exact CSV, resize/reset by all five owners. Rollback isolated source changes and regenerate bundles; never change persisted widths or database records.
+- Superseding UI direction: reusable `renderPnMetricCard` in `src/reference-layout.js` reorders heading/value/visual/detail across Dashboard, Weekly, Contract Registry budget/overview, P.3-01, Asset History and Highway Registry. `src/dashboard-polish.css` is dedicated style owner: bright semantic gradients, role-specific 20px glyphs, number-first rail, right-aligned full-width single-line title, independent progress/ring. Keep original values, descriptions, filtering actions, and reports. Local Chromium real-data read-only inspection: all 26 primary summary cards in six pages passed current structure, gradient, text fit, single-line titles and alignment at 1440/390; no write requests. User supplied ANVA reference and is reviewing latest layout. Do not treat visual approval or local build as public deploy.
+
+
+## 2026-12-22 - Preserve official disjoint control-section ranges in ROW reports
+
+- One official route/control code and name can own more than one non-overlapping district interval. Keep each row's original owned stable section ID, use one logical General group and one Roadnet sheet, and list each official interval separately in the Roadnet header. Do not fill gaps, combine conflicting identities, or change selected scope or any source records.
+- Group only matching canonical route/name/depot and verified disjoint intervals. Reject inconsistent or out-of-scope inputs rather than grouping by guessed names or station. Roll back the change independently via the source commit and regenerate.
+
+## 2026-12-22 - Add General ROW reports and bounded Highway report tools
+
+- The ROW report defaults to General. Use only the current filtered dataset and official control-section IDs. One selected section names the file and sheet; with all sections and an explicit depot the report uses the depot name and one ทั้งหมด sheet. Excel follows the corresponding General reference; print/PDF and PNG share the same A4 renderer. Single-section PDF and PNG follow the common renderer, not a separate supplied reference. Roadnet remains the original workbook.
+- Under 640px the four additional report toolbars wrap transfer menus rather than clipping them. ROW keeps its anchored Transfer and Add on a stable line; Report is above on mobile. This retains genuine pointer and keyboard behaviour and does not change import/export actions.
+- Supply the shared ZIP encoder through the existing controller host. This preserves direct source imports used by read-path guards, without adding a new runtime asset or changing report output.
+- Other Highway data tabs share the same button/dialog but cannot print or export until their templates are provided. Reuse the existing local server URL allowlist and report runtime modules; no data write or database migration. Roll back the source change and rebuild bundles.
+
+## 2026-12-22 - Add the ROW Roadnet Excel report
+
+- The ROW report dialog reuses the current verified ledger and its filters for a local XLSX. Roadnet uses the supplied A:H structure, one sheet per official control section, with no extra selection UI or writes. General is not implemented without a supplied template.
+- A connection, ledger, or filter change invalidates the opened export snapshot. The exact Roadnet naming opt-in preserves intentional spaces without affecting other downloads. Roll back by reverting the report slice and regenerating bundles.
+
+
+## 2026-12-22 - Restore the app entry line budget
+
+- Build the existing Weekly screen revalidation source as a separate release-pinned module. Keep all existing app exports, callers and cache/storage behavior; move no business logic and add no dependency. This addresses physical entry size, not a claimed startup speedup.
+- Validate the named exports, app line guard, and the same scoped A/B offline cache proof with exact old/new Weekly module bytes. Revert the manifest/import split and rebuild to roll back.
+
+
 ## 2026-12-21 - Unify pavement editor, derived lanes_total, and CSV column order (28.36)
 
 - Combine the six-group pavement Add/Edit editor (ช่วงทาง → ช่องจราจร → เกาะกลาง → ประเภททาง → ตำแหน่ง → หมายเหตุ, with EQ1/EQ2 at the end of road type), the derived `lanes_total` display/export, and consistent area ordering on top of 28.35 (#376).
@@ -1169,3 +1201,164 @@ Use the existing control-section assignment by ID for Control Sections, Pavement
 ## 2026-12-21 - Highway route table sorting and saved desktop widths
 
 Start with Route Registry only. Sort the complete filtered routes before pagination; route codes and section counts use numeric ordering, names use Thai collation, and management actions are not sortable. Separate resize handles from sortable headers. Store desktop widths per table in the browser on completed resize, with a per-table reset in the toolbar. Existing mobile cards, database, exports and managed data are unchanged. Roll back by reverting this feature and rebuilding bundles.
+
+### Noona highway editor parity (2026-12-22 ICT)
+
+- Reuse map controls and the A/B layout for pavement and control sections; preserve exact owner scopes and existing directional writes. File actions are in the shared bottom bar.
+- The pavement row baseline uses the dedicated read/save RPCs when available. Unsupported legacy sides are not offered as writable; no geometry is copied into a different record.
+- This frontend-only branch does not replay production migrations. Reconcile the deployed baseline SQL and server history independently before any migration dispatch.
+- Rollback: revert this frontend commit; the existing registry, ROW and pavement records remain in the database.
+
+### 2026-12-22 ICT · Retain the overview map controls with the Noona editors
+
+- Keep the existing map-local zoom and road/construction manager available on the overview, including the in-memory map preview tools. Do not restore the three removed dashboard toolbar commands. The desktop per-record line editor is separate and still operates on its selected owner.
+- Test overview controls, close/focus at 320/390px, and current ROW centerline and zoom-gated side-width labels using synthetic records. Revert this web-only patch and regenerate bundles to roll back; no RPC, geometry or database changes.
+
+### 2026-12-22 — Optional Noona pavement comparison overlay
+
+- Package ten owner-approved main-road directional pairs as exact, individually scoped versioned display assets; no raw upload or source metadata. Fetch only the selected matching pavement scope.
+- The comparison is off by default. It does not supply or change the editable line, the saved baseline, the authoritative route/control geometry, ROW, or database writes. Ignore unavailable/unrecognised assets and discard late results for replaced dialog scopes.
+- Preserve the private legacy preview fallback only on loopback. If a display issue occurs, roll back this commit or omit the affected display file; the authoritative baseline and editing remain independent.
+
+### 2026-12-22 — Reconcile Highway ledger table controls after the Noona release
+
+- Bring forward #396’s read-only sort and desktop widths for Control Sections, Pavement and ROW using the released Route Registry pattern. Each owner has independent preference storage. Sorting affects visible filtered rows and pagination only.
+- Keep current #401/#403 map/overlay actions. Existing table CSV and Pavement GeoJSON retain their original selection and order; ROW still has no bulk GIS button in the table. Touch-sized views do not expose resize handles. No database or RPC changes.
+- Roll back this table-controls commit if necessary; no stored highway data or files need to be recovered.
+
+### 2026-12-22 — Shared searchable choice keyboard and lifecycle
+
+- Port only #397 DD-L01–03. Desktop Tab and Shift+Tab reach an enabled Clear button without committing a selection. Retained dialogs keep form values and the native change handler. Detached/replaced popovers release transient global handlers.
+- Do not alter native header filters, page rollout, Highway selectors, or database calls. The detach observer exists only while a popover is open. Roll back this commit alone if needed.
+
+### 2026-12-22 — Shared searchable choices in the Dashboard drawer
+
+- Bring forward the Dashboard-only part of #397. The visible filter drawer uses the existing native-select adapter; it preserves the same filtered data, conditional work code and people fields, and one native change per choice.
+- Keep header year/funding, separate read-only All scope, hidden aliases, Weekly and all other consumers unchanged. Roll back the Dashboard view guard alone if needed; no data migration or cleanup.
+
+### 2026-12-22 — Shared searchable choices in the Weekly drawer
+
+- Port the Weekly visible, read-only drawer portion of #397 using the same native-select adapter as Dashboard. Preserve the shared budget/type filters and one native event per selection.
+- Global year/funding/week controls, hidden legacy aliases, paid visibility/editor locks and writes remain outside the change. Roll back the Weekly view guard alone if needed; no database work.
+
+### 2026-12-22 — Fresh release index for PN Weekly online launch
+
+- Fetch the canonical index with a new cache key and no-store on Service Worker install and online navigation. The unchanged visible version label does not decide build identity; existing app/CSS/member byte validation is the gate.
+- Retain the existing completed-build fallback and each open tab's release pin. No forced reload, blanket cache flush, IndexedDB, pending work, or database changes. Revert this commit to return to the previous index revalidation policy if required.
+
+2026-12-22 — Keep Longdo native control glyphs single on touch
+
+- Evidence: live Chromium 390 px with coarse pointer rendered the provider's 29 px SVG more than once inside a 44 px touch control. The shared application minimum sizes apply to the provider button, whose background defaults to repeat.
+- Decision: center the native icon and attribution backgrounds once inside the shared highway map wrappers on coarse pointers. Keep the physical hit area and the provider actions. Do not change geometry, layer controls, map sources, or global mobile sizing.
+- Alternative: exempt provider controls from 44 px sizing; rejected because it would shrink touch targets.
+- Rollback: revert this CSS-only change (and regenerate bundles); no storage or data migration.
+
+## 2026-12-22 — Highway summary and command alignment
+
+- Decision: extend existing Control Section summary fill and alignment to the other Highway tabs; center only labeled filter/table/view commands. Keep action groups and menu option text positions unchanged.
+- Remove repeated scope and calculation captions from Highway summaries. Keep useful coverage counts and status notices; no geometry, values, RPCs, or storage change.
+- Verification: fixture-only Chromium desktop/mobile light/dark; check all four tabs, card foreground layout and distinct fills, and action alignment.
+- Rollback: revert the isolated UI commit and regenerate assets if needed.
+
+### 2026-12-22 · Select disconnected responsibility intervals as one logical control section
+
+- Share the same canonical registry grouping between report and read-only highway selectors. The ledger pickers show one matching, validated control section with its separate kilometre intervals; exact route/section searches and exports use the existing filtered physical rows. Depot, status, kilometre and other data filters still narrow scope. Ambiguous or stale groups never select other rows or fall back to All. Exact pair search validates the canonical group before matching. Exclude ledger rows outside their own official interval only in logical or exact pair scopes, and show the number excluded. Direct single-ID and legacy free-text behavior are unchanged.
+- Keep physical stable IDs in rows, CSV/GIS features, imports and mutations, and keep current counters. No interpolated line across a gap or change to stored data, schema, or editor actions. Non-ROW print templates remain a separate task.
+- Rollback by reverting the follow-up source changes and regenerating assets, retaining the separate ROW report fix.
+
+### 2026-12-22 — Highway report controls fit touch screens
+
+- Scope: compact an existing report, transfer, and add toolbar rather than introduce new actions. Keep the ROW toolbar equal-width in one row at 320px and 390px, with anchored menus that never cover or move Add; the narrowest four-action toolbars can use two rows. Maintain touch targets, desktop labels, and full accessible action names. Apply existing spacing tokens to inset page size and Manage.
+- Report: show the existing Excel/PDF/image controls in three equal touch columns; Roadnet keeps only Excel, and pending report templates keep outputs disabled. Change only the displayed General name to มาตรฐาน. Preserve report preview, file generation, data selection and formats.
+- ROW cards: keep the highway/control numbers together and use an inline Thai title on mobile without changing the registry name or desktop layout. Omit decorative map coverage captions while preserving numerators, denominators and actual load errors.
+- Rollback: revert only this mobile layout patch and regenerate bundled files; no database or configuration changes.
+
+### 2026-12-22 — Contract registry: single global scope
+- Owner requested remove the page-local alternate fiscal-year/funding browse panel from Contract Registry. Keep Top Bar, normal registry operations and exports; no data or schema changes.
+- Removed the dedicated read-only panel, its binder and lazy-module export. Other pages retain independent previews. Updated regression to check global scope only. Rollback: revert these scoped source/test changes and regenerate.
+- Restore shared native global Top Bar year and funding on Registry like other screens; keep the row-count and business filters.
+
+### 2026-12-22 — P.3-01: use global scope only
+- Owner requested removal of the independent alternate year/funding P.3-01 browse panel. Keep the existing Top Bar, official report preview, PDF all years, filters and registry actions.
+- Removed view and its data-loading code only; no schema or data changes. Scope regression now checks header-driven reads and no alternate export reads. Rollback: revert these scoped sources/tests and regenerate.
+- Renamed the existing P.3-01 report button to พิมพ์ / รายงาน and reused the Highway print icon; no action change. Synthetic scope fixture now includes valid contract dates so normal validation remains enforced.
+
+### 2026-12-22 — Noona local: ปรับแบบรายงานบัญชีเขตทาง
+- ตามคำสั่งผู้ใช้: ตั้งค่าความกว้างแต่ละคอลัมน์แยกมาตรฐาน/Roadnet (80–150% ของแม่แบบเดิม) โดยเก็บในเบราว์เซอร์นี้ ไม่เขียนฐานข้อมูล; คืนค่าเริ่มต้นได้. ไม่เปลี่ยนข้อมูล/ลำดับ/ชื่อคอลัมน์; Roadnet ยังคง Excel เท่านั้น; มาตรฐานปรับ Excel + PDF/ภาพให้พอดี A4.
+- ปุ่มตั้งค่าแบบฟอร์มใช้ไอคอนเดียวกับ พ.3-01 บนเดสก์ท็อป และเรียกตั้งค่าจากหน้าพิมพ์ได้บนมือถือ. ยังไม่มีแม่แบบของตารางอื่น จึงไม่เดาแบบฟอร์ม. ไม่ push.
+
+- คำสั่งเพิ่มเติม 2026-12-22: Roadnet ต้องมีพิมพ์/PDF และภาพด้วย ใช้โมเดล 8 คอลัมน์เดียวกับ Excel แยกแผ่นตามตอนควบคุมและแบ่งหน้าตามพื้นที่จริง ปุ่มใช้ร่วมกับมาตรฐาน; รายงานที่ไม่มีแม่แบบยังคงปิดใช้งาน.
+
+### 2026-12-22 — Noona local: SmartChoice search spacing
+- ภาพผู้ใช้: แว่นขยายทับ placeholder ค้นหา. ใช้กริดกลาง 36px / ช่องข้อความยืดหยุ่น / 44px และสงวน padding ทั้งสองข้างใน component โดยไม่เปลี่ยน logic การค้นหา/ล้าง/เลือก, native select หรือฐานข้อมูล. ทดสอบ geometry ใน popup สัญญา, Dashboard, บัญชีผิวทาง.
+
+### 2026-12-22 — Noona local: ระยะช่องไฟเมนูนำเข้า/ส่งออก
+- แก้ที่ shared .file-menu-items และ .file-submenu > div ให้มี gap ของ design token space-2 (8px) คงขอบเมนูและ action เดิม; ตรวจ geometry เปิดเมนูบัญชีเขตทางและข้อมูลพื้นฐานโดยไม่เขียนข้อมูล.
+
+### 2026-12-22 — Noona local: ต้นเหตุรีเฟรชเห็นเว็บรุ่นเก่า
+- HTTP localhost ส่งไฟล์ P.3-01 ใหม่แต่ index ใช้ app.js?v=27.3.5 / styles.css?v=27.3.6 คงที่; coherent release router จับ index/entry เดิมได้จึงอาจใช้ native cache เดิม.
+- ออก fingerprint ตาม SHA256 ของไฟล์ runtime จริงใน index สำหรับ localhost ปัจจุบัน และใน tools.mjs serve ทุก navigation; production build ใช้ fingerprint อยู่แล้ว. ไม่ลบ Service Worker, IndexedDB, คิวบันทึก, ข้อมูล หรือ settings.
+- อัปเดตสอง regression test ที่ยังคาดเมนูแยกหรือ Roadnet ซ่อน PDF/ภาพ ให้ตรวจผลใหม่โดยคง acceptance จริง.
+
+### 2026-12-22 — Noona local: พ.3-01 ค้นหาและตัวกรองแยกจากตาราง
+- ลบป้ายสถานะทั้งหมด/จำนวนออกจาก UI เท่านั้น; กดการ์ดสถานะเดิมซ้ำเพื่อคืนทุกสถานะ. แยกการ์ดค้นหาและตัวกรองจาก table-density, คง search/advanced filters เดิม.
+- จัดกริดตัวกรอง 2 คอลัมน์ ระยะ 12px และแสดง label เหนือช่อง ตามทะเบียนสัญญา; ไม่แก้ข้อมูลหรือสูตร.
+
+- เพิ่มตัวกรองสถานะสัญญา พ.3-01 ตามคำสั่งผู้ใช้ ใช้ shared registryContractStage และ DASHBOARD_STAGES เดียวกับทะเบียนสัญญา 5 สถานะ; แสดงเต็มแถวสุดท้าย ไม่ผูกสถานะการจัดทำ พ.3-01 และไม่แก้ข้อมูล.
+
+- ตามคำสั่งแก้ให้เหมือนทะเบียนสัญญาจริง: ใช้ renderContractFilterFrame/Field และ pn-contract-controls ร่วมกันทั้งทะเบียนสัญญา พ.3-01 ประวัติทรัพย์สิน; P.3-01 ใช้ mountNativeSmartChoice เดิม กลุ่มผู้รับจ้าง/บุคลากรอยู่ภายใต้ผู้เกี่ยวข้อง; ประวัติทรัพย์สินเก็บตัวเลือกและคำสั่งเดิม ไม่สร้างกรอบหรือขนาดรายหน้าซ้ำ.
+
+### 2026-12-22 — Noona local: รวม Smart Search/Choice และกรอบตัวกรองกลาง
+- ย้ายตัวสร้างกรอบและ field พร้อม bindClearSearches ไปที่ compact-filter-layout.js; ใช้ร่วมกับ SmartChoice และ native-select adapter เดิม. คง handler และขอบเขตข้อมูลรายหน้า.
+- ทะเบียนทางหลวง 5 แท็บ, ประวัติการเปลี่ยนแปลง, ตรวจคุณภาพและรายงาน ใช้กรอบกลาง; ช่องค้นหาข้อมูลพื้นฐาน/ตารางย่อย/ป๊อปอัปยังใช้ bindClearSearches กลาง. สถานะหน้าค้นหาและสรุปใช้ SmartChoice; ไม่เปลี่ยน topbar ปี/งบ หรือเพิ่มตัวกรองที่ยังไม่อนุมัติ.
+
+- ผู้ใช้สั่งให้ผู้รับจ้าง/ผู้ควบคุมงานแสดงเต็มแผงโดยไม่ต้องกดผู้เกี่ยวข้อง; ใช้ปุ่มล้างมีไอคอนเพียงหนึ่งปุ่มชิดขวาตาม shared frame. คำสั่งงานเฉพาะหน้า (ค้นหา/ซูมแผนที่) ยังอยู่แยกจากปุ่มล้าง.
+
+- ผู้ใช้อนุมัติชุดตัวกรองเพิ่ม: ทะเบียนสัญญา/รายสัปดาห์ ช่วงสิ้นสุดสัญญา+ใกล้ครบกำหนด 7/15/30 วัน (ใช้ as-of ของสัปดาห์และ effectiveEnd จริง); พ.3-01 ประเภทสินทรัพย์จาก p301Record; ประวัติทรัพย์สินรหัสงานและสถานะประกันจาก maintenanceWarranty เดิม วันหมดวันนี้ยังอยู่ในประกัน; ตัวกรองส่งออกตามรายการที่เลือกและ Excel ทุกตอนควบคุมใช้เงื่อนไขเดียวกัน.
+
+- ตัวกรองทางหลวง: เพิ่มหมวดค้นหาสรุป/ทะเบียนสายทาง (สายทางต้องมีตอนใช้งานจริงในหมวด); ผิวทางเพิ่มประเภทถนน, ช่องจราจรจากข้อมูลจริง และพื้นที่จังหวัดปัตตานีแบบสัมพันธ์อำเภอ/ตำบล; เขตทางเพิ่มช่วง กม. overlap แบบไม่ต่อช่วงขาดและคงทศนิยม; ตอนควบคุมใช้พื้นที่ที่บันทึกจริงในบัญชีผิวทางและแสดงแหล่งชัด ไม่เดาจากจังหวัดตั้งต้นหรือระบุเป็นขอบเขตราชการ. โหลดข้อมูลผิวทางเฉพาะเมื่อเปิดตัวกรองตอนควบคุม.
+
+- ประวัติการเปลี่ยนแปลง: แยกตัวกรองช่วงวันที่ไว้ใน Noona ต้นฉบับสำหรับรอบถัดไป เนื่องจากยังไม่ยืนยัน RPC ใหม่ pn2_search_history_date_v1 ในฐานจริง จึงไม่มีฟอร์ม/การเรียก RPC/migration วันที่ใน release นี้ คงการค้นหาและตัวกรองเดิมพร้อมปุ่มล้างกลางไว้
+
+### 2026-12-23 — local review: shared design palette and explicit P.3-01 variant
+- User approved new cards and a single table/action/status/identity design system. Shared gradients and row fills in theme tokens, `shared-table-chrome.css` central presentation, and renderer in `master-data.js`. Old per-page calls migrated; retain print and map styles. Future UI changes must pass shared guard.
+- P.3-01 confirmed-report and configuration-only reset tested with intercepted synthetic writes; existing contract remains intact. Multi-life work codes require a specific catalog variant before confirmation or report; no implicit highest-life default. No production writes, no GitHub push. Rollback only the affected local source and regenerate output; never reset unrelated local work.
+
+### 2026-12-23 — Weekly archive report action and shared control depth
+- Requested: after actual archive acknowledgement show the same compact report action pattern as P.3-01; use exact archived snapshot, existing PDF/print, Excel and JPG paths, without a sample-report title. No production writes.
+- Shared control depth/motion uses central theme tokens; passive labels stay still, interaction respects motion settings. Rollback affected source only and rebuild.
+
+- พ.3-01: expense recognition badge uses distinct copper brown semantic token in table and detail; no change to underlying financial classification or data.
+
+- ผู้ใช้ยกเลิกแผงดูปี/กลุ่มงบเฉพาะหน้าภาพรวมโครงการ: ถอด UI และตัวโหลดของแผงนี้เท่านั้น; แถบหัวและตัวกรองสัญญาปกติคงอยู่. ชุดตรวจเดิมที่ทดสอบแผงถูกแทนด้วยการยืนยันการใช้ขอบเขตแถบหัวโดยไม่มีแผง.
+
+- Shared filter layout root cause: selector applied flex-basis 150px to inner SmartChoice label, measured 150px label and 200px field. Constrain legacy label.field selector, keep shared standalone label content sized, apply theme-owned dropdown border/surface/depth; short route entry opacity only.
+
+- คลังรายงาน: เพิ่มตัวกรองสถานะรายงาน (เก็บแล้ว/ฉบับร่าง) ผ่าน SmartChoice กลาง และค้นหา/ล้างด้วยโมดูลกลาง คงปีและกลุ่มงบตามแถบหัว. ถอดปุ่มลอยโหมดสว่าง/มืดทั้งสองขนาดจอ คงหน้าตั้งค่าระบบ.
+
+- ตรวจป๊อปอัปรายละเอียดรายสัปดาห์ วันที่ส่งมอบ/ตรวจรับ/เบิกจ่าย รายละเอียดและแก้ไขสัญญา พ.3-01 และกล่องลูกบุคลากร/ช่วงทาง: ใช้ semantic modal action กลาง, X ไม่มีขอบ, ยกเลิก/ปิดซ้าย. คณะกรรมการ/ผู้ควบคุมงาน ผู้รับจ้าง บัญชีงบ ประเภทและชื่องาน หน่วยนับย้ายจาก datalist เป็น SmartChoice free-text adapter ที่คง native form owner. ไม่แตะข้อมูลจริง.
+
+- จัดรายละเอียดประวัติทรัพย์สินโดยรวมระดับของยอดเงินไว้กับสรุปยอด ลดรายการซ้ำของช่วง กม. และขยายสัญญาอ้างอิงเต็มแถว. ย้ายปุ่มท้ายกล่องนำเข้า/กู้คิวและการยืนยันไปใช้ renderModalAction กลาง.
+
+- ข้อมูลพื้นฐาน: ตัวกรองสถานะ/ติดต่อ ตำแหน่ง การเชื่อมโยงรหัสและประเภท ใช้ frame/SmartChoice กลาง พร้อมค้นหา alias/ตำแหน่ง/ประเภทงาน และผูกปุ่มย้ายผู้รับจ้างซ้ำหลังค้นหา ฟอร์มเพิ่มแก้ไขมี confirm และ SmartChoice ผสมค่าใหม่สำหรับรหัสงาน.
+
+- Release QA: ปรับเฉดไอคอนจัดการสีน้ำเงินและเขียวให้ผ่าน contrast 4.5:1 ขึ้นไป และลดปลายสว่างเฉพาะ action gradient โดยใช้สีตระกูลการ์ดเดิม (ไม่เปลี่ยนการ์ด).
+
+
+### 2026-12-23 — one-commit release candidate against b57ba3a
+- Preserve newer Noona semantic design and shared controls, plus confirmed COM-FEE Weekly mobile metric alignment, single compact outlined numeric field with 44px hit target, contract identity emphasis, full-width personnel lines, and distinct lifecycle record surfaces; retain selection and edit guards. Bring over behavior-specific tests from #419 only; do not import stale color/filter assertions from older design.
+- Remove redundant P.3-01 ready/done captions while retaining pending/exempt explanatory text. Date RPC migration and corresponding UI/test changes are deferred independently; no database writes. Rollback is limited to affected source/compiled assets.
+
+- Release candidate mobile QA identified 25px actionable import-review badges (not passive badges) and feedback dismiss temporarily shrinking to 42px during the shared scale entrance. In shared table chrome, actionable review capsule now reserves 44px while the 25px paint and desktop appearance stay unchanged; coarse pointer feedback entrance fades without shrinking controls. Focused Chromium light/dark 640/375 and desktop verifies paint, true top/bottom hit target, cancel/no write, feedback start/end, reduced motion and unchanged desktop animation. No business rule/database change. Rollback only these two CSS owners plus generated bundles.
+### 2026-12-23 — PR #423 hosted QA corrective batch
+- Hosted Chromium found that the genuine PN Weekly highway registry jump had been unintentionally omitted when Asset History moved into the shared filter frame. Restore the existing matched/ambiguous route/section navigation in the diagram header, outside shared filters, preserving its existing handler and access model. Do not restore the stale HDMS chip. No data or RPC changes.
+- Align legacy tests to approved shared operation modes: distinguish checkbox selection from map focus, separately assert selection column and split pavement ledger headers, retain route/KM/locality/lane data and unknown labels, passive archive status tone via actual shared renderer, and exact three consolidated Asset History detail groups while retaining warning, money, scope, focus and no-write assertions. Rollback only affected source/compiled assets and related tests; no database writes.- Local preemptive run of the hosted core steps skipped by the first failure found an existing approved mobile contract layout regression: the new inline-flex identity badge overrode the work-code-above-title rule. Restore block-level flex only on the existing registry mobile work-code layout owner; keep shared semantic color, content width, and desktop behavior. Strengthen geometry test across 320/360/375/390/425 and both themes, maintaining management checkbox, action ordering, and no-write guards.- Frozen-column pixel guard showed nondeterministic raw screenshot differences from paint settling (three of five isolated light Weekly repetitions, selection active: 1,323/3,078 pixels changed by at most one RGB level, zero magenta probe pixels; all ten settled comparisons byte-identical). Wait two animation frames before both screenshots; retain exact byte equality, opaque alpha, column bounds and true scrolling-underneath probe. No sticky source behavior change.
+### 2026-12-23 — PR #423 second hosted QA test alignment
+- Hosted Core, Weekly, Shared Popup and four standalone evidence workflows passed the same source tree. Remaining older tests incorrectly read legacy budget border colors/single strip on mobile and positional first/nth cells after shared management selection. Verify approved six distinct gradients, exact amount/count per group and total, white/right-aligned metrics, responsive 1600/768/390 tracks, keyboard/click selection; separate checkbox from ROW map/transfer focus and preserve pointer, downloaded CSV/reports, and zero writes. Section distance test uses its business column label and exact numeric value/clip assertions, not a shifted positional cell. These test alignments themselves do not change production data, runtime, or release cache behavior.- Full control-section visual review found two cards shared the same blue gradient and sampled normal amber label contrast reached only 4.388:1. Keep route blue and assign displayed control sections the existing violet semantic metric role; darken only the section-summary amber highlight through an existing-gold-token mix. Measured four distinct gradients and minimum normal text 4.828:1 desktop / 5.645:1 mobile, large text 4.196:1 desktop / 5.352:1 mobile with actual underlying glyph-area samples, right aligned and light ink, both themes. Desktop and mobile exact values/actions/no-write and responsive distances pass. No change to calculations, DB, other card palettes, or release cache policy; regenerate source and assets.
+### 2026-12-23 — Consolidate residual UI from PRs #397 and #419 on live b28c270
+- #397's central picker keyboard, detached listener cleanup, reattach and nested modal behavior are already present on live 28.38, with current-main Chromium 11 passes and one intentional viewport skip. Preserve the newer picker and existing P.3-01 form/filter, catalog, archive-status and Highway filter adapters; do not cherry-pick old generated files.
+- Remaining native selection callers reused mountNativeSmartChoice for section route, manager section, registry direction section (desktop fine-pointer capability retained), depreciation group/rule category, and weekly amendment contract/payment. The original native IDs, dirty lock, confirmation, record scope, backend and read-only geometry capability are unchanged. Search typing cannot lock the contract; actual data edits do. Test the visible trigger, selection, exact backing identity, cancel and no writes before confirmation. Existing search tab no longer exposes add-route/add-section controls; use dedicated registry tab and road manager paths.
+- #419's weekly progress/status and P.3-01 caption behavior are already shipped. Current icon precedes Manage; fresh narrow-width regression reproduced visible action spill (button right beyond cell right). Budget the reserved desktop management rail by actual labeled control plus 36px buttons and gaps: routes 256px, control sections 304px, pavement 288px, ROW 336px. Final Chromium proved all four headers align exactly with cells after saved widths and drag/reload, 4/6/5/6 controls within their cells on one line; mobile resize remains absent. Existing widths of data columns, global palettes, existing selection and data untouched.
+- No schema/RPC/migration or access profile change. Isolated Windows SQL checkout needed physical LF normalization for PGlite's exact function body patches; tracked SQL blobs remain identical. Rollback: revert this scoped UI/test commit and regenerate bundles. Production writes: none.
+- Full local QA at 640px reproduced an existing success notification overlay covering the following Registry view touch target. The unchanged feedback owner expires success after 3.5s. Wait only for successful notification to hide before the real tap; preserve the exact detail heading and confirmation/data assertions. No runtime feedback change.
+- Release label increments from live 28.38 to 28.39 in authoritative index.html only; generated dist shells carry this label, package/schema version and cache policy unchanged.

@@ -10,9 +10,9 @@ const row = {
  row_width_m: 21, name: 'PRIVATE-NAME', note: 'PRIVATE-NOTE', sourceBatchId: 'PRIVATE-BATCH',
  geometry: { type: 'LineString', coordinates: [[101,7],[101.1,7.1]] }
 };
-test('read-only pavement CSV keeps chainage, zero and escaped cells; reveals no hidden or ROW fields',()=>{
+test('read-only pavement CSV keeps chainage, zero and escaped cells; omits old survey year and hidden fields',()=>{
  const csv = buildVisibleHighwaySegmentsCsv([row], 'pavement');
- assert.equal(csv, "\uFEFFroute_code,section_code,km_start,km_end,length_m,survey_year,lane,surface_type,width_m\r\n0042,0201,69+759,90+000,20241,2568,all,'=formula(),0\r\n");
+ assert.equal(csv, "\uFEFFroute_code,section_code,km_start,km_end,length_m,lane,surface_type,width_m\r\n0042,0201,69+759,90+000,20241,all,'=formula(),0\r\n");
 });
 test('read-only ROW CSV is limited to displayed widths and omits legal reference; legacy exporter stays unchanged',()=>{
  const csv = buildVisibleHighwaySegmentsCsv([row], 'row');

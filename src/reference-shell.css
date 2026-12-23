@@ -1474,25 +1474,8 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
   align-items: center !important;
   justify-content: flex-start !important;
   gap: var(--space-3) !important;
-  padding: 0 0 var(--space-3) !important;
- }
- html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets {
-  display: inline-flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: var(--space-2) !important;
-  min-height: 36px !important;
-  height: auto !important;
-  width: auto !important;
-  padding: var(--space-2) var(--space-4) !important;
-  border-radius: var(--radius-sm) !important;
-  font-size: var(--text-sm) !important;
-  margin: 0 !important;
- }
- html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets strong {
-  font-size: var(--text-md) !important;
-  line-height: 1.2 !important;
-  color: var(--primary) !important;
+  padding: var(--space-3) !important;
+  margin-bottom: var(--space-3);
  }
  html body.highways-shell #app.highways-ui .p301-table-tools .advanced-filter-menu { margin-left: auto; }
  html body.highways-shell .save-status-bar {
@@ -1598,7 +1581,7 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
  }
  html body.highways-shell #modal table tbody tr { background: transparent !important; }
  html body.highways-shell #modal table tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--bg-elevated) 38%, transparent) !important;
+  background: var(--pn-table-row-stripe) !important;
  }
  html body.highways-shell #modal table tbody :is(tr.source-group, tr.source-group th, th) {
   background: color-mix(in srgb, var(--bg-elevated) 65%, var(--bg-surface)) !important;
@@ -1628,7 +1611,7 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
  /* Frozen body cells must paint the row surface above horizontally scrolled cells. */
  @media (min-width: 641px) {
   html body.highways-shell #app.highways-ui .table-scroll > table:is([data-table-owner="weekly"], [data-table-owner="registry"]) > tbody > tr:nth-child(even) {
-   --pn-pin-row-fill: color-mix(in srgb, var(--bg-surface) 92%, var(--bg-elevated));
+   --pn-pin-row-fill: var(--pn-table-row-stripe);
   }
   html body.highways-shell #app.highways-ui .table-scroll > table:is([data-table-owner="weekly"], [data-table-owner="registry"]) > tbody > tr:hover {
    --pn-pin-row-fill: color-mix(in srgb, var(--bg-surface) 72%, var(--bg-elevated));
@@ -2084,7 +2067,6 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
  }
 
  /* Asset History Straight-Line Highway Engineering Diagrams (ah-*) */
- #app.highways-ui .ah-filter-card { padding: var(--space-4) !important; margin-bottom: var(--space-4); }
  #app.highways-ui .ah-filters-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3150,8 +3132,7 @@ html[data-ui-motion="off"] *::after { transition: none !important; animation: no
    background: var(--bg-elevated);
   }
   #app.highways-ui .table-foot .btn,
-  #app.highways-ui .chips .chip,
-  html body.highways-shell #app.highways-ui .p301-table-tools .p301-stat.reference-all-assets { min-height: 44px !important; }
+  #app.highways-ui .chips .chip { min-height: 44px !important; }
   header#executiveHeader.executive-header {
    margin: var(--space-3) var(--space-3) 0;
    padding: var(--space-4) var(--space-12) var(--space-4) var(--space-4);
@@ -3655,16 +3636,19 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
  --pn-icon-action-border: var(--pn-icon-map-border);
 }
 [data-pn-icon-action="detail"] {
+ --pn-icon-sheen:var(--pn-icon-detail-gradient);
  --pn-icon-action-bg: var(--pn-icon-detail-bg);
  --pn-icon-action-fg: var(--pn-icon-detail-fg);
  --pn-icon-action-border: var(--pn-icon-detail-border);
 }
 :is([data-pn-icon-action="edit"], [data-pn-icon-action="date"]) {
+ --pn-icon-sheen:var(--pn-icon-edit-gradient);
  --pn-icon-action-bg: var(--pn-icon-edit-bg);
  --pn-icon-action-fg: var(--pn-icon-edit-fg);
  --pn-icon-action-border: var(--pn-icon-edit-border);
 }
 [data-pn-icon-action="delete"] {
+ --pn-icon-sheen:var(--pn-icon-delete-gradient);
  --pn-icon-action-bg: var(--pn-icon-delete-bg);
  --pn-icon-action-fg: var(--pn-icon-delete-fg);
  --pn-icon-action-border: var(--pn-icon-delete-border);
@@ -3720,9 +3704,17 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 #app.highways-ui [data-pavement-table] .hw-pav-heading { white-space: normal; }
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing) { width: 100%; min-width: 0; table-layout: fixed; }
 #app.highways-ui [data-pavement-table]:not(.is-highway-managing) :is(td, th) { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th { width: 19% !important; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th:nth-child(3) { width: 34% !important; }
-#app.highways-ui [data-pavement-table]:not(.is-highway-managing) th:nth-child(4) { width: 9% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th { width: 19% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th:nth-child(3) { width: 34% !important; }
+#app.highways-ui [data-pavement-table]:not(.is-highway-managing, [data-pn-width-locked]) th:nth-child(4) { width: 9% !important; }
+#app.highways-ui [data-table-owner="highways-pavement"] .hw-pav-area-mobile { display: none; }
+@media (min-width: 641px) {
+ #app.highways-ui [data-table-owner="highways-pavement"]:not(.is-highway-managing, [data-pn-width-locked]) th[data-pn-sort-column="routeSection"] { width: 20% !important; }
+ #app.highways-ui [data-table-owner="highways-pavement"]:not(.is-highway-managing, [data-pn-width-locked]) th[data-pn-sort-column="kmStartM"] { width: 23% !important; }
+ #app.highways-ui [data-table-owner="highways-pavement"]:not(.is-highway-managing, [data-pn-width-locked]) th[data-pn-sort-column="laneTotal"] { width: 15% !important; }
+ #app.highways-ui [data-table-owner="highways-pavement"]:not(.is-highway-managing, [data-pn-width-locked]) th[data-pn-sort-column="laneSurfaces"] { width: 24% !important; }
+ #app.highways-ui [data-table-owner="highways-pavement"]:not(.is-highway-managing, [data-pn-width-locked]) th[data-pn-sort-column="area"] { width: 18% !important; }
+}
 #app.highways-ui .hw-pav-lanes {
  display: flex;
  flex-wrap: wrap;
@@ -3830,6 +3822,15 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 }
 @media (max-width: 640px), (pointer: coarse) {
  #app.highways-ui [data-pavement-table] .hw-pav-actions > .btn:not(.pn-icon-action) { min-height: 44px; min-width: 44px; }
+}
+
+@media (max-width: 640px) {
+ #app.highways-ui [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-total { grid-row: 3; padding-bottom: 0; }
+ #app.highways-ui [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-total::before { content: "ผิวทาง / ช่อง"; }
+ #app.highways-ui [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-surface { grid-row: 4; border-top: 0; padding-top: 0; }
+ #app.highways-ui [data-table-owner="highways-pavement"].mobile-records > tbody > tr > .hw-pav-surface::before { content: ""; }
+ #app.highways-ui [data-table-owner="highways-pavement"] .hw-pav-area-desktop { display: none; }
+ #app.highways-ui [data-table-owner="highways-pavement"] .hw-pav-area-mobile { display: inline; }
 }
 
 /* Keep the weekly data and stage filters intact; streamline desktop presentation only. */
@@ -4219,7 +4220,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
   --pn-dock-active: var(--hero-accent);
   --pn-dock-ink: var(--text-sidebar);
   isolation: isolate;
-  inset-inline: 12px 64px !important;
+  inset-inline: 12px 12px !important;
   bottom: calc(var(--space-2) + env(safe-area-inset-bottom)) !important;
   gap: 0 !important;
   padding: var(--space-3xs) var(--space-1) !important;
@@ -4280,7 +4281,7 @@ html body.highways-shell #app.highways-ui[data-screen="dashboard"] .dash-exec-kp
 }
 @media screen and (max-width: 360px) {
  html body.highways-shell nav#mobile-bottom-nav.mobile-dock {
-  inset-inline: var(--space-2) 62px !important;
+  inset-inline: var(--space-2) !important;
  }
 }
 

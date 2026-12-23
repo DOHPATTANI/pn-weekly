@@ -329,7 +329,6 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] #weekly-table-sc
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records :is(.sub:has(> .pn-weekly-person-prefix), .mobile-cell-value:has(> [data-name-kind="supervisor"])) {
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
   gap: 0 var(--space-1);
   min-inline-size: 0;
   color: var(--text-secondary);
@@ -346,9 +345,9 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] #weekly-table-sc
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .weekly-name-line .name {
   color: var(--text-primary);
-  font-weight: 700;
+  font-weight: 500;
  }
- html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .record-card-identity .contract-link {
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .record-card-identity .contract-link:not(.pn-identity-badge) {
   color: var(--text-primary) !important;
   font-weight: 700;
   padding: var(--space-3xs) var(--space-2);
@@ -514,6 +513,11 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   color: var(--text-primary);
   overflow-wrap: anywhere;
  }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-title {
+  font-size: 1rem !important;
+  font-weight: 500;
+ }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-person { flex-basis: 100%; }
  #app.highways-ui .pn-archived-people {
   display: flex;
   flex-wrap: wrap;
@@ -576,20 +580,38 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
  }
- #app.highways-ui[data-screen="weekly"] .pn-archived-metric:not(:last-child) dd {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-input, var(--bg-surface));
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
  }
- #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card] {
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dt { align-self: end; }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd { padding: 0; }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd:has(> [data-quick-card]) { position: relative; }
+ #app.highways-ui[data-screen="weekly"] .pn-archived-metric dd:has(> [data-quick-card])::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: 0;
   box-sizing: border-box;
-  inline-size: 100%;
-  min-inline-size: 0;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
+  inline-size: min(5rem, 100%);
+  block-size: 32px;
+  border: 1px solid var(--border-control, var(--border));
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+ }
+ html body.highways-shell #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card] {
+  box-sizing: border-box;
+  inline-size: min(5rem, 100%);
+  min-inline-size: min(44px, 100%);
+  min-block-size: 44px;
+  padding: 0 var(--space-2);
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
   color: var(--text-primary);
   font: inherit;
+  text-align: center !important;
  }
  #app.highways-ui[data-screen="weekly"] .pn-archived-metric [data-quick-card]:focus-visible { outline: 2px solid var(--primary); }
  #app.highways-ui .pn-asset-preview-cards .pn-archived-status {
@@ -713,11 +735,11 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
   grid-column: 1 / -1;
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records .sub:has(> [data-name-kind="contractor"]) {
-  grid-column: 1;
+  grid-column: 1 / -1;
   margin-block-start: 0;
  }
  html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records td:has([data-name-kind="supervisor"]) {
-  grid-column: 2;
+  grid-column: 1 / -1;
   padding-block: 0 !important;
  }
  #app.highways-ui[data-screen="weekly"] .weekly-table.mobile-records [data-name-kind="contractor"],
@@ -736,7 +758,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
  gap: var(--space-1) var(--space-2);
  max-inline-size: 100%;
 }
-:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-contract-expired {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-contract-expired:not(.pn-status-badge) {
  display: inline-flex !important;
  align-items: center;
  margin: 0;
@@ -747,7 +769,7 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
 }
 
 /* Open weekly reports: lifecycle badge and date action use semantic theme tokens on all sizes. */
-:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle {
+:is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle:not(.pn-status-badge) {
  --pn-lifecycle-ink: var(--status-warning-fg);
  --pn-lifecycle-bg: var(--status-warning-bg);
  display: inline-flex;
@@ -769,6 +791,19 @@ html body.highways-shell #app.highways-ui[data-screen="weekly"] .weekly-bento-gr
 :is(#app.highways-ui[data-screen="weekly"], #modal .pn-week-detail) .pn-weekly-lifecycle-paid {
  --pn-lifecycle-ink: var(--status-success-fg);
  --pn-lifecycle-bg: var(--status-success-bg);
+}
+/* Apply each visible lifecycle status to its mobile record surface too. */
+@media (max-width: 640px) {
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(
+  :is(.pn-weekly-contract-expired, .pn-weekly-lifecycle)
+ ):not(.selected, :has([data-row-selector]:checked)) {
+  background: color-mix(in srgb, var(--weekly-record-fill) 88%, var(--bg-surface)) !important;
+ }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-ongoing) { --weekly-record-fill: var(--status-warning-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-deliver) { --weekly-record-fill: var(--status-delivery-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-pay) { --weekly-record-fill: var(--status-info-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-lifecycle-paid) { --weekly-record-fill: var(--status-success-bg); }
+ #app.highways-ui[data-screen="weekly"] :is(.weekly-table.mobile-records > tbody > tr, .pn-archived-card):has(.pn-weekly-contract-expired) { --weekly-record-fill: var(--status-danger-bg); }
 }
 /* Paid-carry verification is separate from manual confirmation and the lifecycle badge. */
 [data-paid-carry-row][hidden],

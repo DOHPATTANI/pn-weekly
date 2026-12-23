@@ -6,7 +6,7 @@ const workspace=applyWorkCodeCatalog(normalizeState({version:1,revision:0,years:
 ]}));
 fillMissingReportContracts(workspace,'QA-report',{automatic:true});
 test.use({serviceWorkers:'block'});
-for(const theme of ['light','dark'])for(const width of [320,360,390,425,1440])test('the shared management toolbar keeps actions ordered and compact ('+theme+', '+width+'px)',async({page},info)=>{
+for(const theme of ['light','dark'])for(const width of [320,360,375,390,425,1440])test('the shared management toolbar keeps actions ordered and compact ('+theme+', '+width+'px)',async({page},info)=>{
  test.skip(info.project.name!==(width<768?'mobile-390':'desktop-reference'));
  await page.setViewportSize({width,height:width===425?822:900});
  await page.addInitScript(mode=>localStorage.setItem('pn-weekly-ui-theme-v1',JSON.stringify({theme:'emerald',mode,fontSize:16,motion:false})),theme);
@@ -107,7 +107,7 @@ for(const theme of ['light','dark'])for(const width of [320,360,390,425,1440])te
    await expect(exportButton).toBeHidden();
    await exportButton.evaluate(el=>el.hidden=false);
    await expect(exportButton).toBeVisible();
-   if(width===320||width===425){
+   if(width<768){
     const card=page.locator('[data-registry-row]').first();
     const check=card.locator('[data-row-selector]');
     const heading=card.locator('.record-card-identity strong');
