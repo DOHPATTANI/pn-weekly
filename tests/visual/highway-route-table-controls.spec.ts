@@ -466,3 +466,79 @@ test('Selected Section, Pavement and ROW exports match each owner and validation
  }
  expect(unexpected).toEqual([]);
 });
+test('Saved narrow highway columns retain complete action rails after reload',async({page},info)=>{
+ const unexpected=await fixture(page,true);
+ await page.goto('/highways');
+ const owners=[
+  {name:'routes',open:openRoutes,table:routeTable,key:'routeCode'},
+  {name:'sections',open:openSections,table:sectionTable,key:'routeCode'},
+  {name:'pavement',open:(p:Page)=>openLedger(p,'pavement'),table:(p:Page)=>ledgerTable(p,'pavement'),key:'routeSection'},
+  {name:'row',open:(p:Page)=>openLedger(p,'row'),table:(p:Page)=>ledgerTable(p,'row'),key:'routeSection'}
+ ];
+ for(const owner of owners){
+  await owner.open(page);const t=owner.table(page);
+  await expect(t.locator('tbody tr').first()).toBeVisible();
+  if(info.project.name!=='desktop-reference'){await expect(resize(t,owner.key)).toBeHidden();continue;}
+  await t.evaluate(t=>{
+   const widths=Object.fromEntries([...t.querySelectorAll<HTMLElement>('thead th[data-pn-sort-column]')].map(h=>[h.dataset.pnSortColumn,h.classList.contains('num')?132:h.dataset.pnSortColumn==='status'?124:96]));
+   localStorage.setItem('pn-weekly-column-widths-v1:'+(t as HTMLTableElement).dataset.tableOwner,JSON.stringify(widths));
+  });
+ }
+ if(info.project.name!=='desktop-reference'){expect(unexpected).toEqual([]);return;}
+ await page.reload();
+ for(const phase of ['saved','reopened']){
+  for(const owner of owners){
+   await owner.open(page);const t=owner.table(page);
+   await expect(t).toHaveAttribute('data-pn-width-locked','');
+   const toolbar=page.locator('[data-selection-for="highway:'+owner.name+'"]');
+   const manage=toolbar.locator('[data-selection-mode]');
+   const menu=page.locator('[data-pn-column-menu]:visible');
+   await expect(menu.locator('summary')).toHaveAccessibleName('ปรับคอลัมน์');
+   await expect(menu.locator('summary svg')).toHaveCount(1);
+   await manage.click();
+   const th=t.locator('thead th.management-column'),td=t.locator('tbody td.management-column').first();
+   await expect(th).toBeVisible();await expect(td.locator('button').first()).toBeVisible();
+   await page.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame);});
+   const g=await t.evaluate(t=>{
+    const head=t.querySelector('thead th.management-column')!.getBoundingClientRect(), cell=t.querySelector('tbody td.management-column')!;
+    const row=cell.getBoundingClientRect(), buttons=[...cell.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());
+    return {head:[head.left,head.right],cell:[row.left,row.right,row.top,row.bottom],actions:buttons.map(b=>[b.left,b.right,b.top,b.bottom])};
+   });
+   console.log("RAIL-GEOMETRY "+JSON.stringify({owner:owner.name,phase,...g})); expect(g.actions.length,owner.name).toBe(({routes:4,sections:6,pavement:5,row:6})[owner.name]);
+   expect(Math.abs(g.head[0]-g.cell[0]),owner.name).toBeLessThanOrEqual(1);
+   expect(Math.abs(g.head[1]-g.cell[1]),owner.name).toBeLessThanOrEqual(1);
+   for(const [left,right,top,bottom] of g.actions){
+    expect(left,owner.name).toBeGreaterThanOrEqual(g.cell[0]-1);expect(right,owner.name).toBeLessThanOrEqual(g.cell[1]+1);
+    expect(top,owner.name).toBeGreaterThanOrEqual(g.cell[2]-1);expect(bottom,owner.name).toBeLessThanOrEqual(g.cell[3]+1);
+   }
+   const centers=g.actions.map(b=>(b[2]+b[3])/2);
+   expect(Math.max(...centers)-Math.min(...centers),owner.name).toBeLessThanOrEqual(1);
+   if(phase==='saved')await dragColumn(page,resize(t,owner.key),54);
+   await manage.click();
+  }
+  if(phase==='saved')await page.reload();
+ }
+ expect(unexpected).toEqual([]);
+});
+test('Multi-section route direction chooses exact section through shared picker without saving',async({page})=>{
+ const unexpected=await fixture(page,true);
+ await page.goto('/highways');await openRoutes(page);
+ const table=routeTable(page),manage=page.locator('[data-selection-for="highway:routes"] [data-selection-mode]');
+ await manage.click();
+ const row=table.locator('tbody tr').filter({hasText:'0002'}).first();
+ const direction=row.locator('[data-hw-direction-owner=registry]');
+ if(!await page.evaluate(()=>matchMedia('(min-width: 1024px) and (pointer: fine)').matches)){await expect(direction).toHaveCount(0);expect(unexpected).toEqual([]);return;}
+ await expect(direction).toBeVisible();await direction.click();
+ const dialog=page.locator('dialog.pn-direction-dialog[open]');
+ const trigger=dialog.locator('#hw-direction-section-choice-trigger');
+ await expect(trigger).toBeVisible();await trigger.click();
+ await dialog.locator('#hw-direction-section-choice-search').fill('0007');
+ const options=dialog.locator('#hw-direction-section-choice-list [role=option]');
+ await expect(options).toHaveCount(1);await options.first().click();
+ await expect(dialog.locator('[data-direction-section]')).toHaveValue('qa-route-2-cs-6');
+ await expect(trigger).toContainText('0007');
+ await dialog.locator('[data-direction-close-top]').click();
+ await expect(dialog).toHaveCount(0);
+ await expect(direction).toBeFocused();
+ expect(unexpected).toEqual([]);
+});

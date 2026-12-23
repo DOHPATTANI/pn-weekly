@@ -1300,6 +1300,7 @@ function openHighwaySectionDialog(sectionId=''){
   (0, host.toast)(existing?'บันทึกการแก้ไขตอนควบคุมแล้ว':'เพิ่มตอนควบคุมทางหลวงแล้ว');
  });
  (0, host.$)('#modal').style.width='920px';
+ host.mountNativeSmartChoice?.((0,host.$)('#hw-section-form select[name=routeId]'),'hw-section-form-route','สายทางอ้างอิง');
 }
 function toggleHighwayActiveRecord(entityKind,targetId,nextActive){
  ensureHighwayRegistrySeed();
@@ -1504,6 +1505,7 @@ function bindHighwayRoadManager(){
  }
  const panel=dialog.querySelector('[data-hw-manager-tools]'), mapHost=dialog.querySelector('[data-hw-manager-map]');
  const select=dialog.querySelector('#hw-manager-section'), hint=dialog.querySelector('[data-hw-manager-selection]');
+ const syncSectionChoice=host.mountNativeSmartChoice?.(select,'hw-manager-section-choice','ตอนควบคุม');
  const mapPane=(0, host.$)('#hw-longdo-map')?.closest('.hw-map-pane');
  const moved=[];
  const resize=()=>requestAnimationFrame(()=>{
@@ -1518,6 +1520,7 @@ function bindHighwayRoadManager(){
  const sync=()=>{
   const current=section();
   select.value=current?.id??'';
+  syncSectionChoice?.();
   hint.textContent=current ? (current.hasGeometry ? current.kmStartLabel+' – '+current.kmEndLabel : 'ตอนนี้ยังไม่มีแนวเส้นให้แก้') : (select.disabled ? 'ไม่พบตอนควบคุมจากตัวกรองปัจจุบัน' : 'เลือกตอนควบคุมเพื่อดูบนแผนที่');
   for(const button of dialog.querySelectorAll('[data-hw-manager-existing]')){
    const action=button.dataset.hwManagerExisting;
@@ -2510,7 +2513,7 @@ function bindDirectionalLineActions(){
       throw Error('ตอนหรือแหล่งข้อมูลเปลี่ยน กรุณาเปิดใหม่');
     };
     assertCurrent();
-    directionDismiss=showDirectionalLineDialog({owner:{ownerType,ownerId},pavementSegment,pavementOptions,sections:linked,assertCurrent,icon:host.miniIcon,
+    directionDismiss=showDirectionalLineDialog({owner:{ownerType,ownerId},pavementSegment,pavementOptions,sections:linked,assertCurrent,icon:host.miniIcon,mountNativeSmartChoice:host.mountNativeSmartChoice,
      longdoApiKey:['registry','pavement','control'].includes(ownerType)&&hwVm.config.features?.longdoMap!==false?hwVm.config.longdoApiKey:'',
      read:req=>host.cloud.readDirectionLineCloud(req),save:payload=>host.cloud.saveDirectionLineCloud(payload),
      onReadback(receipt){if(ownerType!=='pavement'){directionPlacements.set(receipt.scope.sectionId+':'+receipt.scope.side,receipt);redraw=true;}},
