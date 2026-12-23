@@ -150,3 +150,41 @@ test('CI-only changes, visual test ownership and unknown mixed inputs', () => {
     assert.equal(scope().lane,'full');
   } finally { rmSync(cwd,{recursive:true,force:true}); }
 });
+
+test('verified release metadata preserves page/CSS scope, while shell or stale metadata remains full',async()=>{
+ const {prepareRelease}=await import('../tools/release-version.mjs');
+ const cwd=mkdtempSync(join(tmpdir(),'pn-ci-release-label-'));
+ const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+ const write=(f,s)=>writeFileSync(join(cwd,f),s),commit=name=>{git('add','.');git('commit','-qm',name);return git('rev-parse','HEAD');};
+ const hash=s=>createHash('sha256').update(s).digest('hex');
+ const app=h=>`const PN_OFFLINE_ID="${hash(h).slice(0,16)}";\nconst PN_OFFLINE_DIGESTS=${JSON.stringify({'highway-page.js':hash(h),'roadnet.js':hash('shared')})};\nconst shared=true;\n`;
+ const baseline='<link rel="stylesheet" href="styles.css?v=pin"><div class="version-label">Version 28.39</div><script src="app.js?v=pin"></script>';
+ const first=prepareRelease({baseHtml:baseline,currentHtml:baseline,product:true,newId:()=>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'}).html;
+ const other=prepareRelease({baseHtml:baseline,currentHtml:baseline,product:true,newId:()=>'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'}).html;
+ try{
+  git('init','-q');git('config','user.email','fixture@example.invalid');git('config','user.name','Fixture');
+  mkdirSync(join(cwd,'src/pages'),{recursive:true});mkdirSync(join(cwd,'tests/visual'),{recursive:true});
+  write('src/manifest.json',JSON.stringify({'highway-page.js':['src/pages/highways.js'],'styles.css':['src/reference-shell.css']}));
+  write('src/pages/highways.js','old');write('highway-page.js','old');write('app.js',app('old'));write('index.html',baseline);
+  write('src/reference-shell.css','body{}');write('styles.css','body{}');
+  const base=commit('base');
+  const select=(ref=base)=>chooseScope({event:'pull_request',base:ref,head:git('rev-parse','HEAD'),cwd});
+  const pageChange=(value,releaseHtml)=>{write('src/pages/highways.js',value);write('highway-page.js',value);write('app.js',app(value));write('index.html',releaseHtml);};
+  pageChange('new',first);const managed=commit('valid release plus owned page');
+  assert.deepEqual(select(),{lane:'page-only',pages:['highways']});
+  for(const [name,modified] of [
+   ['shell markup',first.replace('</script>','</script><aside>other shell</aside>')],
+   ['asset pin',first.replace('app.js?v=pin','app.js?v=changed')],
+   ['malformed marker',first.replace('PN_RELEASE_INTENT:v1','PN_RELEASE_INTENT:v9')],
+   ['manual missing marker',baseline.replace('28.39','28.40')],
+   ['unverified previous version',first.replace('from=28.39','from=28.38')],
+  ]){
+   git('switch','-q','--detach',base);pageChange('new',modified);commit(name);assert.equal(select().lane,'full',name);
+  }
+  git('switch','-q','--detach',managed);pageChange('next',other);commit('parallel old intent after managed release');
+  assert.equal(select(managed).lane,'full','same visible number from other stale candidate');
+  git('switch','-q','--detach',base);write('index.html',first);commit('metadata only without product');assert.equal(select().lane,'full');
+  git('switch','-q','--detach',base);write('index.html',first);write('src/reference-shell.css','body{color:black}');write('styles.css','body{color:black}');commit('valid release plus CSS');
+  assert.deepEqual(select(),{lane:'ui-css',pages:[]});
+ }finally{rmSync(cwd,{recursive:true,force:true});}
+});

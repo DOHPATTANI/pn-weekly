@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 const isSha = s => /^[0-9a-f]{40}$/.test(s || '');
 const stamp = s => typeof s === 'string' ? Date.parse(s) : NaN;
-const proofInputs = ['.github/workflows', '.github/actions', 'tools/ci-scope.mjs', 'tools/ci-pr-proof.mjs'];
+const proofInputs = ['.github/workflows', '.github/actions', 'tools/ci-scope.mjs', 'tools/ci-pr-proof.mjs', 'tools/release-version.mjs'];
 export const proofName = ({tree, base, pages, lane = 'page-only', prNumber}) =>
   (lane === 'page-only' ? `Page verification ${tree} ${base} ${pages}` : `Weekly verification ${tree} ${base} ${lane}`) + ` · PR ${prNumber}`;
 

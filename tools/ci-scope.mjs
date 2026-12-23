@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { checkRelease, releaseProductPaths, stripReleaseMetadata } from './release-version.mjs';
 
 const cssOnly = new Set(['src/reference-shell.css', 'styles.css']);
 const sha = /^[0-9a-f]{40}$/;
@@ -96,13 +97,25 @@ export function chooseScope({ event, base, head, cwd = process.cwd() }) {
       if (files.has(parts[i + 1])) return full;
       files.set(parts[i + 1], parts[i]);
     }
+    const read = (ref, path) => git(['show', `${ref}:${path}`], cwd);
+    // Omit only a verified managed release marker/label delta, never a real shell/pin edit.
+    // The separate release-intent workflow gate remains mandatory and read-only.
+    if (files.has('index.html')) {
+      if (files.get('index.html') !== 'M') return full;
+      const baseHtml = read(base, 'index.html'), currentHtml = read(head, 'index.html');
+      if (stripReleaseMetadata(baseHtml) !== stripReleaseMetadata(currentHtml)) return full;
+      const product = releaseProductPaths({paths:[...files.keys()],readBase:p=>read(base,p),readCurrent:p=>read(head,p)}).length>0;
+      if (checkRelease({baseHtml,currentHtml,product}).status !== 'release-verified') return full;
+      files.delete('index.html');
+      if (!files.size) return full;
+    }
     // Only ordinary Markdown notes. Keep deletes, renames and unknown inputs conservative.
     for (const [path, status] of files) {
       if (['A', 'M'].includes(status) && /^docs\/([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.md$/.test(path)) files.delete(path);
     }
     if (parts.length && !files.size) return { lane: 'page-only', pages: ['docs-only'] };
     const ciFiles = new Set(['.github/workflows/ci.yml', 'tools/ci-scope.mjs', 'tools/ci-pr-proof.mjs',
-      'tests/ci-scope.test.mjs', 'tests/ci-pr-proof.test.mjs']);
+      'tests/ci-scope.test.mjs', 'tests/ci-pr-proof.test.mjs', 'tools/release-version.mjs', 'tests/release-version.test.mjs']);
     const shadowFiles = new Set(['.github/workflows/impact-shadow.yml', ...[
       'fixture.mjs','graph.mjs','graph.test.mjs','mutation.test.mjs','probe.config.mjs','probe.spec.mjs','reporter.mjs','shadow.mjs'
     ].map(name => 'tools/impact/' + name)]);
@@ -126,7 +139,6 @@ export function chooseScope({ event, base, head, cwd = process.cwd() }) {
         sources.push(path);
       } else if (status !== 'M' || (path !== 'app.js' && !path.endsWith('-page.js'))) return full;
     }
-    const read = (ref, path) => git(['show', `${ref}:${path}`], cwd);
     const bundles = new Set();
     if (sources.length) {
       const manifest = JSON.parse(read(base, 'src/manifest.json'));
