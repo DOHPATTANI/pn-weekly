@@ -2,18 +2,38 @@ import { parse } from 'acorn';
 import { createHash } from 'node:crypto';
 
 // Advisory only: ambiguous names retain all candidate callers.
-export function graph(files) {
+export function graph(files, manifest) {
   const nodes = [], names = new Map(), errors = [];
-  for (const [file, code] of Object.entries(files)) {
+  const sets = manifest
+    ? Object.entries(manifest).filter(([bundle])=>bundle.endsWith('.js'))
+      .map(([bundle, paths])=>[bundle,paths.filter(p=>p.startsWith('src/')&&p.endsWith('.js'))])
+      .filter(([,paths])=>paths.length)
+    : Object.keys(files).map(file=>[file,[file]]);
+  const owners=new Set();
+  for (const [bundle, paths] of sets) {
+    let code='', line=1;
+    const sections=[];
+    for(const file of paths){
+      if(owners.has(file)||typeof files[file]!=='string'){errors.push(file);continue;}
+      owners.add(file);
+      const source=files[file].replace(/\r\n/g,'\n');
+      sections.push({file,start:code.length,end:code.length+source.length,line});
+      code+=source;line+=(source.match(/\n/g)||[]).length;
+    }
     let tree;
     try { tree = parse(code, {ecmaVersion:'latest',sourceType:'module',locations:true}); }
-    catch { errors.push(file); continue; }
+    catch { errors.push(bundle); continue; }
     function visit(n, owner, parent) {
       if (!n?.type) return;
       if (/^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(n.type)) {
-        const name = n.id?.name || parent?.id?.name || parent?.key?.name || '@'+n.start;
-        const id = file+'#'+name+':'+n.start;
-        owner = {id,file,name,start:n.start,end:n.end,line:n.loc.start.line,
+        const section=sections.find(s=>n.start>=s.start&&n.start<s.end);
+        const tail=sections.find(s=>n.end>s.start&&n.end<=s.end);
+        if(!section||!tail){errors.push(bundle+':unowned-function');return;}
+        const file=section.file,start=n.start-section.start;
+        const name = n.id?.name || parent?.id?.name || parent?.key?.name || '@'+start;
+        const id = file+'#'+name+':'+start;
+        owner = {id,file,name,start,end:n.end-tail.start,line:n.loc.start.line-section.line+1,
+          ...(tail===section?{}:{endFile:tail.file,endLine:n.loc.end.line-tail.line+1}),
           hash:createHash('sha256').update(code.slice(n.start,n.end)).digest('hex'),calls:[]};
         nodes.push(owner);
         if (!names.has(name)) names.set(name, []);
@@ -30,6 +50,7 @@ export function graph(files) {
     }
     visit(tree);
   }
+  for (const file of Object.keys(files)) if(!owners.has(file)) errors.push(file);
   for (const n of nodes) n.targets = [...new Set(n.calls.flatMap(c => names.get(c) || []))];
   return {nodes,errors};
 }
@@ -69,4 +90,36 @@ export function assess(nodes, changed, prior, current) {
     if (r.failed) missedFailures.push(r.id);
   }
   return {selected:[...selected],gaps,missed,missedFailures};
+}
+
+/** Invalid evidence never justifies narrowing the existing test gate. */
+export function comparisonEvidence({statuses, plan, expected, observed, sha, tree, lock, errors, missing}) {
+  const image=statuses[0]?.image;
+  const exact=statuses.length===plan.length && /^[0-9a-f]{40}$/.test(sha||'') &&
+    /^[0-9a-f]{40}$/.test(tree||'') && /^[0-9a-f]{64}$/.test(lock||'') &&
+    /^sha256:[0-9a-f]{64}$/.test(image||'') &&
+    plan.every((shard,i)=>statuses[i]?.status===0&&statuses[i].sha===sha&&statuses[i].tree===tree&&
+      statuses[i].lock===lock&&statuses[i].image===image&&JSON.stringify(statuses[i].files)===JSON.stringify(shard.files));
+  const ids=new Set(expected),finished=new Set(observed);
+  const complete=exact&&observed.length>0&&ids.size===expected.length&&finished.size===observed.length&&
+    expected.length===observed.length&&expected.every(id=>finished.has(id))&&!errors.length&&!missing.length;
+  return {complete,image:image??null,fallback:complete?null:'full'};
+}
+
+/** Coverage evidence is separate from timing inventory. Zero hits remain an always-run case. */
+export function coverageEvidence(timing, captures) {
+  const errors=[], byId=new Map();
+  const timed=new Set(timing.map(r=>r.id));
+  for(const row of captures) {
+    if(typeof row.id!=='string'||!timed.has(row.id)){errors.push('coverage:unexpected-id');continue;}
+    if(byId.has(row.id)){errors.push('coverage:duplicate:'+row.id);continue;}
+    byId.set(row.id,row);
+  }
+  for(const row of timing) {
+    if(row.skipped) continue;
+    const capture=byId.get(row.id);
+    if(!capture||capture.complete!==true||!Array.isArray(capture.hits)||capture.hits.some(hit=>typeof hit!=='string'))
+      errors.push('coverage:incomplete:'+row.id);
+  }
+  return {errors,byId,alwaysRun:timing.filter(r=>!r.skipped&&!byId.get(r.id)?.hits?.length).map(r=>r.id)};
 }
