@@ -21,3 +21,5 @@ agent/
 
 playwright-report/
 test-results/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
