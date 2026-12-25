@@ -1477,12 +1477,12 @@ dialog.hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction){width:
 #modal .hw-row-width-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:var(--space-3);margin-block:var(--space-3);}
 #modal .hw-row-form-settings{margin-block:var(--space-2);}
 
-/* Shared highway report modal: responsive width and single-row aligned action bar. */
-#modal:has(#hw-row-report-template){width:min(96vw,82rem);max-width:96vw;}
+/* Shared report modal: responsive width and single-row aligned action bar. */
+#modal:has(:is(#hw-row-report-template,.hw-report-toolbar)){width:min(96vw,82rem);max-width:96vw;}
 #modal .hw-report-toolbar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--space-3);margin-block-end:var(--space-2);}
 #modal .hw-report-toolbar-main{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2);flex:1 1 18rem;min-width:0;}
-#modal .hw-report-template-field{margin:0;flex:0 1 15rem;min-width:min(100%,11rem);}
-#modal .hw-report-toolbar-main > #hw-row-report-settings{margin:0;white-space:nowrap;flex-shrink:0;}
+#modal .hw-report-toolbar-main > .field{margin:0;flex:0 1 15rem;min-width:min(100%,11rem);}
+#modal .hw-report-toolbar-main > .btn{margin:0;white-space:nowrap;flex-shrink:0;}
 #modal .hw-report-toolbar > .hw-report-actions{margin:0;padding:0;border:0;background:transparent;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:var(--space-2);}
 #modal .hw-report-toolbar > .hw-report-actions > #hw-row-report-print-actions:not([hidden]){display:contents;}
 #modal .hw-report-toolbar > .hw-report-actions .btn{white-space:nowrap;flex-shrink:0;}
@@ -1493,9 +1493,9 @@ dialog.hw-row-map-dialog:is(.pn-pavement-direction,.pn-control-direction){width:
  #modal .hw-report-toolbar > .hw-report-actions{justify-content:flex-start;flex-wrap:wrap;}
 }
 @media (max-width:640px){
- #modal:has(#hw-row-report-template){width:calc(100vw - var(--space-3));max-width:calc(100vw - var(--space-3));}
+ #modal:has(:is(#hw-row-report-template,.hw-report-toolbar)){width:calc(100vw - var(--space-3));max-width:calc(100vw - var(--space-3));}
  #modal .hw-report-toolbar-main{flex:1 1 100%;}
- #modal .hw-report-template-field{flex:1 1 auto;}
+ #modal .hw-report-toolbar-main > .field{flex:1 1 auto;}
  #modal .hw-report-toolbar > .hw-report-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2);width:100%;}
  #modal .hw-report-toolbar > .hw-report-actions:has(> #hw-row-report-print-actions[hidden]){grid-template-columns:minmax(0,1fr);}
 }
