@@ -116,6 +116,10 @@
     "src/row-roadnet-workbook.js",
     "src/row-general-workbook.js",
     "src/row-general-report-renderer.js",
+    "src/pavement-report-model.js",
+    "src/pavement-roadnet-workbook.js",
+    "src/pavement-general-workbook.js",
+    "src/pavement-report-renderer.js",
     "src/highway-controller.js"
   ],
   "contract-controls-page.js": [

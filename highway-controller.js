@@ -357,6 +357,1642 @@ export function layoutRowRoadnetReport(model,measure,columnScale=[]){
  pages.forEach((p,i)=>p.commands.push({type:'text',text:'หน้าที่ '+(i+1)+'/'+pages.length,x:720,y:31,size:15,align:'right',bold:false}));
  return {pages};
 }
+// Pavement report shared model for XLSX workbooks and A4 landscape preview/image renderers.
+// Pure functions only — no DOM, no storage, no network calls.
+
+/** Ordered 11 surface columns corresponding to Excel columns H..R (2-lane equivalent km). */
+export const PAVEMENT_SURFACE_COLUMNS = [
+ { key: 'conc', col: 'H', label: 'Conc.', headerTop: 'Conc.', headerBottom: '', asphaltic: false },
+ { key: 'ac', col: 'I', label: 'AC.', headerTop: 'AC.', headerBottom: '', asphaltic: true },
+ { key: 'mod_ac', col: 'J', label: 'Mod. AC.', headerTop: 'Mod.  AC.', headerBottom: '', asphaltic: true },
+ { key: 'cold_mix', col: 'K', label: 'Cold Mix', headerTop: 'Cold  Mix', headerBottom: '', asphaltic: true },
+ { key: 'micro_seal', col: 'L', label: 'Micro Seal', headerTop: 'Micro  Seal', headerBottom: '', asphaltic: true },
+ { key: 'slurry_seal', col: 'M', label: 'Slurry Seal', headerTop: 'Slurry  Seal', headerBottom: '', asphaltic: true },
+ { key: 'cape_seal', col: 'N', label: 'Cape Seal', headerTop: 'Cape  Seal', headerBottom: '', asphaltic: true },
+ { key: 'dst', col: 'O', label: 'D.S.T.', headerTop: 'D.S.T.', headerBottom: '', asphaltic: true },
+ { key: 'sst', col: 'P', label: 'S.S.T.', headerTop: 'S.S.T.', headerBottom: '', asphaltic: true },
+ { key: 'pm', col: 'Q', label: 'P.M.', headerTop: 'P.M.', headerBottom: '', asphaltic: true },
+ { key: 'unstd_pm', col: 'R', label: 'Un.Std. P.M.', headerTop: 'Un.Std.', headerBottom: 'P.M.', asphaltic: true }
+];
+
+/** Extra surface column T (S.A.) shown alongside H..R, excluded from asphalt total (S) and U total. */
+export const PAVEMENT_SA_COLUMN = { key: 'sa', col: 'T', label: 'S.A.' };
+
+/** Exact 18 headers for the Roadnet pavement report (columns A..R). */
+export const PAVEMENT_ROADNET_HEADERS = [
+ 'เริ่ม',
+ 'สิ้นสุด',
+ 'ระยะทาง (กม.)',
+ 'ระยะทางต่อ 2 ช่องจราจร (กม.)',
+ 'ช่อง',
+ 'ช่องซ้าย',
+ 'ช่องขวา',
+ 'ประเภทฉนวนกั้นกลาง',
+ 'ความกว้างฉนวนกั้นกลาง',
+ 'Eq',
+ 'ภารกิจ',
+ 'ประเภททาง',
+ 'ลักษณะทาง',
+ 'ผิว',
+ 'ตำบล',
+ 'อำเภอ',
+ 'จังหวัด',
+ 'หมายเหตุ'
+];
+
+/** Shared editable width-group labels used by both report settings UI and renderers/workbooks. */
+export const PAVEMENT_REPORT_WIDTH_LABELS = {
+ general: [
+  'ทางหลวง',
+  'ตอนควบคุม',
+  'ชื่อตอน',
+  'เริ่ม–สิ้นสุด กม.',
+  'ระยะทางจริง',
+  'จำนวนช่อง',
+  'ชนิดผิวทาง (H–T)',
+  'รวมเทียบ 2 ช่อง',
+  'หมายเหตุ'
+ ],
+ roadnet: [
+  'เริ่ม–สิ้นสุด',
+  'ระยะทาง/2ช่อง',
+  'ช่องจราจร',
+  'เกาะกลาง',
+  'Eq/ภารกิจ',
+  'ประเภท/ลักษณะ',
+  'ผิวทาง',
+  'พื้นที่ (ต./อ./จ.)',
+  'หมายเหตุ'
+ ]
+};
+
+export const PAVEMENT_GENERAL_WIDTH_LABELS = PAVEMENT_REPORT_WIDTH_LABELS.general;
+export const PAVEMENT_ROADNET_WIDTH_LABELS = PAVEMENT_REPORT_WIDTH_LABELS.roadnet;
+
+/** Zero-based column index mapping for each editable width group (22 general cols, 18 roadnet cols). */
+export const PAVEMENT_COLUMN_WIDTH_GROUPS = {
+ general: [[0], [1], [2], [3, 4], [5], [6], [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19], [20], [21]],
+ roadnet: [[0, 1], [2, 3], [4, 5, 6], [7, 8], [9, 10], [11, 12], [13], [14, 15, 16], [17]]
+};
+
+const pavSurfaceAliasMap = new Map([
+ ['conc', 0], ['concrete', 0], ['con', 0], ['pcc', 0], ['rcp', 0], ['คอนกรีต', 0], ['ผิวคอนกรีต', 0],
+ ['ac', 1], ['asphalt', 1], ['asphaltconcrete', 1], ['แอสฟัลต์', 1], ['แอสฟัลต์คอนกรีต', 1],
+ ['modac', 2], ['modifiedac', 2], ['modifiedasphalt', 2], ['pma', 2], ['polymermodifiedasphalt', 2],
+ ['coldmix', 3], ['cm', 3],
+ ['microseal', 4], ['microsurfacing', 4], ['ms', 4],
+ ['slurryseal', 5], ['ss', 5],
+ ['capeseal', 6], ['cs', 6],
+ ['dst', 7], ['doublesurfacetreatment', 7],
+ ['sst', 8], ['singlesurfacetreatment', 8],
+ ['pm', 9], ['penetrationmacadam', 9],
+ ['unstdpm', 10], ['unstandardpm', 10], ['unstd', 10],
+ ['sa', -1], ['surfaceapplication', -1], ['soilaggregate', -1]
+]);
+
+const pavRound3 = n => Math.round((Number(n) + Number.EPSILON) * 1000) / 1000;
+const pavFiniteNonNeg = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const pavStationPattern = /^\d+\+\d{3}(?:\.\d{1,2})?$/;
+const pavFileUnsafePattern = /[\\/:*?"<>|\u0000-\u001f]/g;
+const pavSheetUnsafePattern = /[\\/?*\[\]:\u0000-\u001f]/g;
+
+const pavCleanText = v => {
+ if (v == null) return '';
+ return String(v).trim();
+};
+const pavDashIfEmpty = v => {
+ const s = pavCleanText(v);
+ return s === '' ? '-' : s;
+};
+const pavStripDepotPrefix = v => pavCleanText(v).replace(/^หมวดทางหลวง\s*/, '').trim();
+const pavSafeFilePart = v => pavCleanText(v).replace(pavFileUnsafePattern, '_');
+
+const pavValidScale = x => typeof x === 'number' && Number.isFinite(x) && x >= 0.8 && x <= 1.5;
+
+/**
+ * Expand grouped (9) or per-column (22/18) scale ratios into a full per-column array clamped to valid range.
+ * @param {'general'|'roadnet'} kind
+ * @param {number[]|undefined} columnScale
+ * @returns {number[]}
+ */
+export function expandPavementColumnScale(kind, columnScale) {
+ const groups = PAVEMENT_COLUMN_WIDTH_GROUPS[kind];
+ const colCount = kind === 'general' ? 22 : 18;
+ const ones = Array(colCount).fill(1);
+ if (!Array.isArray(columnScale) || !groups) return ones;
+ if (columnScale.length === colCount && columnScale.every(pavValidScale)) {
+  return columnScale.slice();
+ }
+ if (columnScale.length === groups.length && columnScale.every(pavValidScale)) {
+  const out = ones.slice();
+  groups.forEach((indices, gi) => {
+   for (const ci of indices) out[ci] = columnScale[gi];
+  });
+  return out;
+ }
+ return ones;
+}
+
+const pavOptionalNumber = v => {
+ if (v == null || v === '' || v === '-') return null;
+ const n = Number(v);
+ return Number.isFinite(n) && n >= 0 ? n : null;
+};
+
+const pavRequiredStation = (value, formatStation) => {
+ if (!pavFiniteNonNeg(value)) throw new Error('ข้อมูลหลักกิโลเมตรบัญชีผิวทางไม่สมบูรณ์');
+ const label = formatStation(value);
+ if (!pavStationPattern.test(label)) throw new Error('ข้อมูลหลักกิโลเมตรบัญชีผิวทางไม่ถูกต้อง');
+ return label;
+};
+
+const pavNormalizeSurfaceToken = raw => pavCleanText(raw).toLowerCase().replace(/[\s._-]+/g, '');
+
+const pavMatchSurfaceColumn = raw => {
+ const token = pavNormalizeSurfaceToken(raw);
+ if (!token) return { colIndex: 10, meta: PAVEMENT_SURFACE_COLUMNS[10], isSa: false, unknown: true, raw: '' };
+ if (pavSurfaceAliasMap.has(token)) {
+  const idx = pavSurfaceAliasMap.get(token);
+  if (idx === -1) return { colIndex: -1, meta: PAVEMENT_SA_COLUMN, isSa: true, unknown: false, raw: pavCleanText(raw) };
+  return { colIndex: idx, meta: PAVEMENT_SURFACE_COLUMNS[idx], isSa: false, unknown: false, raw: pavCleanText(raw) };
+ }
+ // Fallback to Un.Std. P.M. (R) so distance is never silently dropped.
+ return { colIndex: 10, meta: PAVEMENT_SURFACE_COLUMNS[10], isSa: false, unknown: true, raw: pavCleanText(raw) };
+};
+
+/**
+ * Format report date in Asia/Bangkok timezone using Buddhist Era (Gregorian + 543).
+ * @param {Date|string|number} asOf
+ * @returns {{ day: string, month: string, beYear: string, dmyDash: string, dmySlash: string }}
+ */
+export function formatPavementReportDate(asOf) {
+ if (asOf == null) throw new Error('วันที่ออกรายงานไม่ถูกต้อง');
+ const date = asOf instanceof Date ? asOf : new Date(asOf);
+ if (!Number.isFinite(+date)) throw new Error('วันที่ออกรายงานไม่ถูกต้อง');
+ const parts = Object.fromEntries(
+  new Intl.DateTimeFormat('en-GB', {
+   timeZone: 'Asia/Bangkok',
+   calendar: 'gregory',
+   day: '2-digit',
+   month: '2-digit',
+   year: 'numeric'
+  }).formatToParts(date).map(p => [p.type, p.value])
+ );
+ const beYear = String(+parts.year + 543);
+ return {
+  day: parts.day,
+  month: parts.month,
+  beYear,
+  dmyDash: `${parts.day}-${parts.month}-${beYear}`,
+  dmySlash: `${parts.day}/${parts.month}/${beYear}`
+ };
+}
+
+/**
+ * Sanitize an Excel worksheet name: strip forbidden chars, cap at 31 chars, deduplicate via usedSet.
+ * @param {string} name
+ * @param {Set<string>} [usedSet]
+ * @returns {string}
+ */
+export function sanitizeExcelSheetName(name, usedSet) {
+ let base = pavCleanText(name).replace(pavSheetUnsafePattern, ' ').replace(/\s+/g, ' ').replace(/^'+|'+$/g, '').trim();
+ if (!base) base = 'Sheet';
+ let candidate = base.slice(0, 31).trim() || 'Sheet';
+ if (usedSet) {
+  let suffix = 2;
+  while (usedSet.has(candidate)) {
+   const tail = ` (${suffix++})`;
+   candidate = base.slice(0, Math.max(1, 31 - tail.length)).trim() + tail;
+  }
+  usedSet.add(candidate);
+ }
+ return candidate;
+}
+
+const pavResolveDepotLabel = (section, depots = []) => {
+ const direct = pavStripDepotPrefix(section?.depotName ?? section?.depot_name);
+ if (direct) return 'หมวดทางหลวง' + direct;
+ const depotId = pavCleanText(section?.depotId ?? section?.depot_id);
+ if (depotId && Array.isArray(depots)) {
+  const found = depots.find(d => pavCleanText(d?.id ?? d?.depotId ?? d?.depot_id) === depotId);
+  const name = pavStripDepotPrefix(found?.name ?? found?.depotName ?? found?.depot_name ?? found?.label);
+  if (name) return 'หมวดทางหลวง' + name;
+ }
+ return '';
+};
+
+const pavResolveRowLanes = row => {
+ const left = pavOptionalNumber(row?.lanesLeft ?? row?.lanes_left);
+ const right = pavOptionalNumber(row?.lanesRight ?? row?.lanes_right);
+ const explicitTotal = pavOptionalNumber(row?.lanesTotal ?? row?.lanes_total);
+ let total = explicitTotal;
+ if (total == null && (left != null || right != null)) {
+  total = (left ?? 0) + (right ?? 0);
+ }
+ return { left, right, total };
+};
+
+/**
+ * Allocate equivalent 2-lane distances per surface column (H..R plus T=S.A.) for a pavement segment.
+ * Prefers `laneDetails`/`lane_details` (each lane = distanceKm * 1/2), falling back to `surfaceType` * totalLanes/2.
+ * Never silently drops distance: unknown surfaces map to Un.Std. P.M. (R) with a warning.
+ * @param {object} row
+ * @returns {{
+ *   mode: 'lane_details'|'single',
+ *   distanceKm: number,
+ *   lanesTotal: number,
+ *   allocations: Array<{ colIndex: number, key: string, col: string, label: string, isSa: boolean, laneCount: number, distanceKm: number }>,
+ *   byCol: number[],
+ *   byKey: Record<string, number>,
+ *   saKm: number,
+ *   asphaltTotalKm: number,
+ *   total2LaneKm: number,
+ *   warnings: string[]
+ * }}
+ */
+export function allocateSurfaceLanes(row) {
+ const kmStartM = row?.kmStartM ?? row?.km_start_m;
+ const kmEndM = row?.kmEndM ?? row?.km_end_m;
+ let distanceKm = 0;
+ if (pavFiniteNonNeg(kmStartM) && pavFiniteNonNeg(kmEndM) && kmEndM > kmStartM) {
+  distanceKm = pavRound3((kmEndM - kmStartM) / 1000);
+ } else {
+  const rawKm = pavOptionalNumber(row?.distanceKm ?? row?.distance_km);
+  distanceKm = rawKm != null ? pavRound3(rawKm) : 0;
+ }
+ const { total: parsedTotal } = pavResolveRowLanes(row);
+ const laneDetailsRaw = row?.laneDetails ?? row?.lane_details;
+ const activeLanes = Array.isArray(laneDetailsRaw)
+  ? laneDetailsRaw.filter(l => pavCleanText(l?.surface_type ?? l?.surfaceType) !== '')
+  : [];
+ const warnings = [];
+ const laneCounts = Array(11).fill(0);
+ let saLaneCount = 0;
+ let mode = 'single';
+ let lanesTotal = parsedTotal ?? 0;
+
+ const addLaneCount = (rawSurface, count) => {
+  if (!(count > 0)) return;
+  const match = pavMatchSurfaceColumn(rawSurface);
+  if (match.unknown) {
+   warnings.push(`ไม่พบชนิดผิวทาง "${match.raw || '(ว่าง)'}" — จัดเข้า Un.Std. P.M. (R)`);
+  }
+  if (match.isSa) saLaneCount += count;
+  else laneCounts[match.colIndex] += count;
+ };
+
+ if (activeLanes.length > 0) {
+  mode = 'lane_details';
+  for (const lane of activeLanes) {
+   addLaneCount(lane?.surface_type ?? lane?.surfaceType, 1);
+  }
+  if (parsedTotal != null && parsedTotal > activeLanes.length) {
+   const remainder = parsedTotal - activeLanes.length;
+   addLaneCount(row?.surfaceType ?? row?.surface_type, remainder);
+   warnings.push(`ข้อมูลรายช่องมี ${activeLanes.length}/${parsedTotal} ช่อง — เติมส่วนที่เหลือด้วยชนิดผิวทางรวม`);
+   lanesTotal = parsedTotal;
+  } else {
+   lanesTotal = Math.max(parsedTotal ?? 0, activeLanes.length);
+  }
+ } else {
+  const effectiveLanes = parsedTotal ?? 0;
+  lanesTotal = effectiveLanes;
+  if (effectiveLanes > 0) {
+   addLaneCount(row?.surfaceType ?? row?.surface_type, effectiveLanes);
+  }
+ }
+
+ const byCol = laneCounts.map(count => (count > 0 ? pavRound3((distanceKm * count) / 2) : 0));
+ const saKm = saLaneCount > 0 ? pavRound3((distanceKm * saLaneCount) / 2) : 0;
+ const byKey = {};
+ const allocations = [];
+
+ PAVEMENT_SURFACE_COLUMNS.forEach((meta, colIndex) => {
+  byKey[meta.key] = byCol[colIndex];
+  if (laneCounts[colIndex] > 0) {
+   allocations.push({
+    colIndex,
+    key: meta.key,
+    col: meta.col,
+    label: meta.label,
+    isSa: false,
+    laneCount: laneCounts[colIndex],
+    distanceKm: byCol[colIndex]
+   });
+  }
+ });
+ byKey.sa = saKm;
+ if (saLaneCount > 0) {
+  allocations.push({
+   colIndex: -1,
+   key: PAVEMENT_SA_COLUMN.key,
+   col: PAVEMENT_SA_COLUMN.col,
+   label: PAVEMENT_SA_COLUMN.label,
+   isSa: true,
+   laneCount: saLaneCount,
+   distanceKm: saKm
+  });
+ }
+
+ const asphaltTotalKm = pavRound3(byCol.slice(1).reduce((sum, v) => sum + v, 0));
+ const total2LaneKm = pavRound3(byCol.reduce((sum, v) => sum + v, 0));
+
+ return {
+  mode,
+  distanceKm,
+  lanesTotal,
+  allocations,
+  byCol,
+  byKey,
+  saKm,
+  asphaltTotalKm,
+  total2LaneKm,
+  warnings
+ };
+}
+
+const pavSumTotals = rows => {
+ const surfaceByCol = Array(11).fill(0);
+ let distanceKm = 0;
+ let asphaltTotalKm = 0;
+ let saKm = 0;
+ let total2LaneKm = 0;
+ for (const r of rows) {
+  distanceKm += r.distanceKm;
+  asphaltTotalKm += r.asphaltTotalKm;
+  saKm += r.saKm;
+  total2LaneKm += r.total2LaneKm;
+  for (let i = 0; i < 11; i++) surfaceByCol[i] += r.surfaceByCol[i];
+ }
+ return {
+  distanceKm: pavRound3(distanceKm),
+  surfaceByCol: surfaceByCol.map(pavRound3),
+  asphaltTotalKm: pavRound3(asphaltTotalKm),
+  saKm: pavRound3(saKm),
+  total2LaneKm: pavRound3(total2LaneKm)
+ };
+};
+
+const pavIsMaintenanceRow = row => !row.mission || row.mission === 'ทางบำรุง';
+
+/**
+ * Build the Roadnet-format pavement report model (18 columns A..R, 1 sheet per logical control section).
+ * @param {{ rows: object[], sections: object[], depots?: object[], depotName?: string, asOf: Date|string|number, sectionId?: string, sectionIds?: string[]|null }} input
+ * @param {{ formatStation: (m: number) => string, resolveSections: Function }} deps
+ */
+export function buildPavementRoadnetReportModel(
+ { rows, sections, depots = [], depotName = '', asOf, sectionId = '', sectionIds = null },
+ { formatStation, resolveSections }
+) {
+ const ordered = resolveSections({ rows, sections, sectionId, sectionIds });
+ const dateInfo = formatPavementReportDate(asOf);
+ const rawDepot = pavStripDepotPrefix(depotName);
+ const scope = rawDepot ? 'depot' : ordered.length === 1 ? 'section' : 'all';
+ const filenameStem = rawDepot
+  ? `บัญชีลักษณะผิวทาง__หมวดทางหลวง${pavSafeFilePart(rawDepot)}_ข้อมูล_ณ_วันที่_${dateInfo.dmyDash}`
+  : ordered.length === 1
+   ? `บัญชีลักษณะผิวทาง_ทล.${ordered[0].section.routeCode}_${ordered[0].section.sectionCode}_ข้อมูล_ณ_วันที่_${dateInfo.dmyDash}`
+   : `บัญชีลักษณะผิวทาง_ข้อมูล_ณ_วันที่_${dateInfo.dmyDash}`;
+
+ const usedSheets = new Set();
+ const sheets = ordered.map(({ section: s, ranges, items }) => {
+  const sheetName = sanitizeExcelSheetName(`${s.routeCode} ${s.sectionCode}`, usedSheets);
+  const bounds = ranges
+   .map(r => `กม.${pavRequiredStation(r.start, formatStation)} - กม.${pavRequiredStation(r.end, formatStation)}`)
+   .join(' และ ');
+  const mappedRows = items.map(item => {
+   const kmStartLabel = pavRequiredStation(item.kmStartM, formatStation);
+   const kmEndLabel = pavRequiredStation(item.kmEndM, formatStation);
+   if (item.kmStartM >= item.kmEndM) throw new Error('ข้อมูลช่วงหลักกิโลเมตรบัญชีผิวทางไม่ถูกต้อง');
+   const distanceKm = pavRound3((item.kmEndM - item.kmStartM) / 1000);
+   const { left, right, total } = pavResolveRowLanes(item);
+   const twoLaneKm = total != null ? pavRound3((distanceKm * total) / 2) : 0;
+   const medianWidthNum = pavOptionalNumber(item.medianWidthM ?? item.median_width_m);
+   const noteText = pavCleanText(item.note);
+   return {
+    kmStartM: item.kmStartM,
+    kmEndM: item.kmEndM,
+    kmStartLabel,
+    kmEndLabel,
+    distanceKm,
+    twoLaneKm,
+    lanesTotal: total,
+    lanesLeft: left,
+    lanesRight: right,
+    medianType: pavDashIfEmpty(item.medianType ?? item.median_type),
+    medianWidth: medianWidthNum != null ? medianWidthNum : '-',
+    eq: pavDashIfEmpty(item.eq),
+    mission: pavDashIfEmpty(item.mission),
+    roadType: pavDashIfEmpty(item.roadType ?? item.road_type),
+    roadForm: pavDashIfEmpty(item.roadForm ?? item.road_form),
+    surfaceType: pavDashIfEmpty(item.surfaceType ?? item.surface_type),
+    tambon: pavDashIfEmpty(item.tambon ?? item.tambonName ?? item.tambon_name ?? item.subdistrictName ?? item.subdistrict_name),
+    amphoe: pavDashIfEmpty(item.amphoe ?? item.amphoeName ?? item.amphoe_name ?? item.districtName ?? item.district_name),
+    province: pavDashIfEmpty(item.province ?? item.provinceName ?? item.province_name),
+    note: noteText === '' ? '-' : noteText
+   };
+  });
+  const totalDistanceKm = pavRound3(mappedRows.reduce((acc, r) => acc + r.distanceKm, 0));
+  const totalTwoLaneKm = pavRound3(mappedRows.reduce((acc, r) => acc + r.twoLaneKm, 0));
+  return {
+   sheetName,
+   routeCode: String(s.routeCode),
+   sectionCode: String(s.sectionCode),
+   sectionName: String(s.sectionName),
+   depotLabel: pavResolveDepotLabel(s, depots),
+   title: 'ข้อมูลบัญชีลักษณะผิวทาง  ตามบัญชี Roadnet',
+   subtitle: `ทางหลวงหมายเลข ${s.routeCode} ${s.sectionCode}  ตอน ${s.sectionName} ระหว่าง ${bounds}`,
+   bounds,
+   headers: PAVEMENT_ROADNET_HEADERS,
+   rows: mappedRows,
+   totalDistanceKm,
+   totalTwoLaneKm
+  };
+ });
+
+ return {
+  kind: 'roadnet',
+  filenameStem,
+  dateLabel: dateInfo.dmySlash,
+  dateDash: dateInfo.dmyDash,
+  scope,
+  depotName: rawDepot ? 'หมวดทางหลวง' + rawDepot : '',
+  sheets
+ };
+}
+
+/**
+ * Build the General (มาตรฐาน) pavement report model (22 columns A..V, grouped by depot or single section).
+ * @param {{ rows: object[], sections: object[], depots?: object[], depotName?: string, asOf: Date|string|number, sectionId?: string, sectionIds?: string[]|null }} input
+ * @param {{ formatStation: (m: number) => string, resolveSections: Function }} deps
+ */
+export function buildPavementGeneralReportModel(
+ { rows, sections, depots = [], depotName = '', asOf, sectionId = '', sectionIds = null },
+ { formatStation, resolveSections }
+) {
+ const ordered = resolveSections({ rows, sections, sectionId, sectionIds });
+ const dateInfo = formatPavementReportDate(asOf);
+ const rawDepot = pavStripDepotPrefix(depotName);
+ const depotFull = rawDepot ? 'หมวดทางหลวง' + rawDepot : '';
+ const scope = rawDepot ? 'depot' : ordered.length === 1 ? 'section' : 'all';
+ const filenameStem = rawDepot
+  ? `บัญชีรายละเอียดลักษณะผิวทาง_หมวดทางหลวง${pavSafeFilePart(rawDepot)}_ข้อมูล_ณ_วันที่_${dateInfo.dmyDash}`
+  : ordered.length === 1
+   ? `บัญชีรายละเอียดลักษณะผิวทาง_ทล.${ordered[0].section.routeCode}_${ordered[0].section.sectionCode}_ข้อมูล_ณ_วันที่_${dateInfo.dmyDash}`
+   : `บัญชีรายละเอียดลักษณะผิวทาง_ข้อมูล_ณ_วันที่_${dateInfo.dmyDash}`;
+
+ const sheetBuckets = [];
+ if (depotFull) {
+  sheetBuckets.push({ label: depotFull, subtitleOwner: depotFull, groups: ordered });
+ } else if (ordered.length === 1) {
+  const s = ordered[0].section;
+  const owner = pavResolveDepotLabel(s, depots) || 'แขวงทางหลวงปัตตานี';
+  sheetBuckets.push({ label: `${s.routeCode} ${s.sectionCode}`, subtitleOwner: owner, groups: ordered });
+ } else {
+  const byDepot = new Map();
+  for (const g of ordered) {
+   const label = pavResolveDepotLabel(g.section, depots) || 'ไม่ระบุหมวดทางหลวง';
+   if (!byDepot.has(label)) byDepot.set(label, []);
+   byDepot.get(label).push(g);
+  }
+  for (const [label, groups] of byDepot.entries()) {
+   const subtitleOwner = label === 'ไม่ระบุหมวดทางหลวง' ? 'แขวงทางหลวงปัตตานี' : label;
+   sheetBuckets.push({ label, subtitleOwner, groups });
+  }
+ }
+
+ const usedSheets = new Set();
+ const allWarnings = [];
+ const sheets = sheetBuckets.map(bucket => {
+  const sheetName = sanitizeExcelSheetName(bucket.label, usedSheets);
+  const sectionBlocks = bucket.groups.map(({ section: s, items }) => {
+   const blockRows = items.map(item => {
+    const kmStartLabel = pavRequiredStation(item.kmStartM, formatStation);
+    const kmEndLabel = pavRequiredStation(item.kmEndM, formatStation);
+    if (item.kmStartM >= item.kmEndM) throw new Error('ข้อมูลช่วงหลักกิโลเมตรบัญชีผิวทางไม่ถูกต้อง');
+    const alloc = allocateSurfaceLanes(item);
+    for (const w of alloc.warnings) allWarnings.push(`${s.routeCode} ${s.sectionCode} (${kmStartLabel}-${kmEndLabel}): ${w}`);
+    return {
+     kmStartM: item.kmStartM,
+     kmEndM: item.kmEndM,
+     kmStartLabel,
+     kmEndLabel,
+     distanceKm: alloc.distanceKm,
+     lanesTotal: alloc.lanesTotal,
+     surfaceByCol: alloc.byCol,
+     surfaceByKey: alloc.byKey,
+     surfaceAllocations: alloc.allocations,
+     asphaltTotalKm: alloc.asphaltTotalKm,
+     saKm: alloc.saKm,
+     total2LaneKm: alloc.total2LaneKm,
+     note: pavCleanText(item.note),
+     mission: pavCleanText(item.mission),
+     laneMode: alloc.mode,
+     warnings: alloc.warnings
+    };
+   });
+   return {
+    routeCode: String(s.routeCode),
+    sectionCode: String(s.sectionCode),
+    sectionName: String(s.sectionName),
+    rows: blockRows,
+    subtotal: pavSumTotals(blockRows)
+   };
+  });
+
+  const allSheetRows = sectionBlocks.flatMap(b => b.rows);
+  const maintenanceRows = allSheetRows.filter(pavIsMaintenanceRow);
+  const maintenanceTotal = pavSumTotals(maintenanceRows);
+  const grandTotal = pavSumTotals(allSheetRows);
+  const allMaintenance = maintenanceRows.length === allSheetRows.length;
+
+  return {
+   sheetName,
+   depotLabel: bucket.label,
+   title: 'บัญชีรายละเอียดลักษณะผิวทาง',
+   subtitle: `ทางหลวงอยู่ในความรับผิดชอบ${bucket.subtitleOwner}`,
+   sectionBlocks,
+   maintenanceTotal,
+   grandTotal,
+   allMaintenance
+  };
+ });
+
+ return {
+  kind: 'general',
+  filenameStem,
+  dateLabel: dateInfo.dmySlash,
+  dateDash: dateInfo.dmyDash,
+  scope,
+  depotName: depotFull,
+  surfaceColumns: PAVEMENT_SURFACE_COLUMNS,
+  sheets,
+  warnings: allWarnings
+ };
+}
+// Roadnet pavement XLSX workbook builder (18 columns A..R, A4 landscape).
+// Prefix all private symbols with pavRn* to avoid collisions in concatenated highway-controller.js bundle.
+
+const pavRnNs = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const pavRnRel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const pavRnPkg = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const pavRnTypes = 'http://schemas.openxmlformats.org/package/2006/content-types';
+const pavRnPart = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+const pavRnBaseWidths = [9.5, 9.5, 10.5, 11.5, 6.5, 7.5, 7.5, 24.125, 11.5, 6.5, 9.5, 9.5, 14.375, 6.5, 10, 10, 10, 21];
+const pavRnWidthGroups = [[0, 1], [2, 3], [4, 5, 6], [7, 8], [9, 10], [11, 12], [13], [14, 15, 16], [17]];
+const pavRnExpandScale = columnScale => {
+ const ones = Array(18).fill(1);
+ const ok = x => typeof x === 'number' && Number.isFinite(x) && x >= 0.8 && x <= 1.5;
+ if (!Array.isArray(columnScale)) return ones;
+ if (columnScale.length === 18 && columnScale.every(ok)) return columnScale.slice();
+ if (columnScale.length === pavRnWidthGroups.length && columnScale.every(ok)) {
+  const out = ones.slice();
+  pavRnWidthGroups.forEach((idxs, gi) => idxs.forEach(ci => { out[ci] = columnScale[gi]; }));
+  return out;
+ }
+ return ones;
+};
+
+const pavRnXml = value => String(value ?? '')
+ .replace(/[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '')
+ .replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch]);
+const pavRnDoc = text => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + text;
+const pavRnColLetter = index => String.fromCharCode(65 + index);
+const pavRnFmtNum = n => (Number.isFinite(n) ? String(n) : '0');
+
+function pavRnStyles() {
+ const font = (name, size, bold = false) =>
+  `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="FF000000"/><name val="${name}"/><family val="2"/></font>`;
+ const fonts = [
+  font('Tahoma', 11, false),       // 0
+  font('TH SarabunPSK', 14, false), // 1
+  font('TH SarabunPSK', 14, true),  // 2
+  font('TH SarabunPSK', 16, true)   // 3
+ ];
+ const borderDef = edges =>
+  '<border>' + ['left', 'right', 'top', 'bottom', 'diagonal']
+   .map(edge => (edges.includes(edge[0]) ? `<${edge} style="thin"><color auto="1"/></${edge}>` : `<${edge}/>`))
+   .join('') + '</border>';
+ const borders = [borderDef(''), borderDef('lrtb')];
+ const numFmts = '<numFmts count="2"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.00"/></numFmts>';
+ // [fontId, borderId, horizontal, vertical, wrapText, numFmtId]
+ const xfDefs = [
+  [0, 0, '', '', false, 0],            // 0 default
+  [3, 0, 'center', 'center', false, 0], // 1 title
+  [2, 0, 'center', 'center', false, 0], // 2 subtitle
+  [2, 1, 'center', 'center', true, 0],  // 3 header
+  [1, 1, 'center', 'center', true, 0],  // 4 body center text
+  [1, 1, 'left', 'center', true, 0],    // 5 body left text
+  [1, 1, 'right', 'center', false, 164],// 6 body km 0.000
+  [1, 1, 'center', 'center', false, 165],// 7 body median width 0.00
+  [1, 1, 'center', 'center', false, 0], // 8 body integer/dash
+  [2, 1, 'center', 'center', false, 0], // 9 total label
+  [2, 1, 'right', 'center', false, 164] // 10 total km 0.000
+ ];
+ const xfs = xfDefs.map(([f, b, h, v, w, fmt]) =>
+  `<xf numFmtId="${fmt}" fontId="${f}" fillId="0" borderId="${b}" xfId="0"${f ? ' applyFont="1"' : ''}${b ? ' applyBorder="1"' : ''}${fmt ? ' applyNumberFormat="1"' : ''}${h ? ` applyAlignment="1"><alignment horizontal="${h}"${v ? ` vertical="${v}"` : ''}${w ? ' wrapText="1"' : ''}/></xf>` : '/>'}`
+ );
+ return pavRnDoc(
+  `<styleSheet xmlns="${pavRnNs}">${numFmts}<fonts count="${fonts.length}">${fonts.join('')}</fonts>` +
+  '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+  `<borders count="${borders.length}">${borders.join('')}</borders>` +
+  '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+  `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>` +
+  '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
+ );
+}
+
+const pavRnTextCell = (r, c, value, style) => {
+ const ref = `${pavRnColLetter(c)}${r}`;
+ if (value === '' || value == null) return `<c r="${ref}" s="${style}"/>`;
+ return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${pavRnXml(value)}</t></is></c>`;
+};
+
+const pavRnNumCell = (r, c, value, style) => {
+ const ref = `${pavRnColLetter(c)}${r}`;
+ if (value === '' || value == null || typeof value !== 'number' || !Number.isFinite(value)) {
+  return pavRnTextCell(r, c, value ?? '-', style);
+ }
+ return `<c r="${ref}" s="${style}"><v>${pavRnFmtNum(value)}</v></c>`;
+};
+
+const pavRnFormulaCell = (r, c, formula, cachedValue, style) =>
+ `<c r="${pavRnColLetter(c)}${r}" s="${style}"><f>${pavRnXml(formula)}</f><v>${pavRnFmtNum(cachedValue)}</v></c>`;
+
+function pavRnBuildSheetXml(sheetData, isFirst, colScales) {
+ const colsXml = pavRnBaseWidths
+  .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${(w * (colScales[i] ?? 1)).toFixed(3)}" customWidth="1"/>`)
+  .join('');
+
+ const rowsXml = [];
+ const blankStyledRow = (r, style = 0, ht = null) =>
+  `<row r="${r}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${Array.from({ length: 18 }, (_, c) => pavRnTextCell(r, c, '', style)).join('')}</row>`;
+
+ rowsXml.push(blankStyledRow(1, 0, 12));
+ rowsXml.push(`<row r="2" ht="24" customHeight="1">${pavRnTextCell(2, 0, sheetData.title, 1)}</row>`);
+ rowsXml.push(`<row r="3" ht="22" customHeight="1">${pavRnTextCell(3, 0, sheetData.subtitle, 2)}</row>`);
+ rowsXml.push(blankStyledRow(4, 0, 10));
+
+ const headerCells = sheetData.headers.map((h, c) => pavRnTextCell(5, c, h, 3)).join('');
+ rowsXml.push(`<row r="5" ht="57.75" customHeight="1">${headerCells}</row>`);
+
+ const dataStart = 6;
+ sheetData.rows.forEach((row, idx) => {
+  const r = dataStart + idx;
+  const distFormula = `ROUND(SUBSTITUTE(B${r},"+",".")-SUBSTITUTE(A${r},"+","."),3)`;
+  const twoLaneFormula = `ROUND(C${r}*E${r}/2,3)`;
+  const cells = [
+   pavRnTextCell(r, 0, row.kmStartLabel, 4),
+   pavRnTextCell(r, 1, row.kmEndLabel, 4),
+   pavRnFormulaCell(r, 2, distFormula, row.distanceKm, 6),
+   pavRnFormulaCell(r, 3, twoLaneFormula, row.twoLaneKm, 6),
+   row.lanesTotal == null ? pavRnTextCell(r, 4, '-', 8) : pavRnNumCell(r, 4, row.lanesTotal, 8),
+   row.lanesLeft == null ? pavRnTextCell(r, 5, '-', 8) : pavRnNumCell(r, 5, row.lanesLeft, 8),
+   row.lanesRight == null ? pavRnTextCell(r, 6, '-', 8) : pavRnNumCell(r, 6, row.lanesRight, 8),
+   pavRnTextCell(r, 7, row.medianType, 5),
+   typeof row.medianWidth === 'number' ? pavRnNumCell(r, 8, row.medianWidth, 7) : pavRnTextCell(r, 8, row.medianWidth, 4),
+   pavRnTextCell(r, 9, row.eq, 4),
+   pavRnTextCell(r, 10, row.mission, 4),
+   pavRnTextCell(r, 11, row.roadType, 4),
+   pavRnTextCell(r, 12, row.roadForm, 4),
+   pavRnTextCell(r, 13, row.surfaceType, 4),
+   pavRnTextCell(r, 14, row.tambon, 4),
+   pavRnTextCell(r, 15, row.amphoe, 4),
+   pavRnTextCell(r, 16, row.province, 4),
+   pavRnTextCell(r, 17, row.note, 5)
+  ];
+  rowsXml.push(`<row r="${r}" ht="21.75" customHeight="1">${cells.join('')}</row>`);
+ });
+
+ const dataEnd = dataStart + sheetData.rows.length - 1;
+ const totalRow = Math.max(dataStart, dataEnd + 1);
+ const totalDistFormula = sheetData.rows.length ? `SUM(C${dataStart}:C${dataEnd})` : '0';
+ const totalTwoLaneFormula = sheetData.rows.length ? `SUM(D${dataStart}:D${dataEnd})` : '0';
+ const totalCells = [
+  pavRnTextCell(totalRow, 0, 'รวม', 9),
+  pavRnTextCell(totalRow, 1, '', 9),
+  pavRnFormulaCell(totalRow, 2, totalDistFormula, sheetData.totalDistanceKm, 10),
+  pavRnFormulaCell(totalRow, 3, totalTwoLaneFormula, sheetData.totalTwoLaneKm, 10),
+  ...Array.from({ length: 14 }, (_, i) => pavRnTextCell(totalRow, 4 + i, '', 9))
+ ];
+ rowsXml.push(`<row r="${totalRow}" ht="22" customHeight="1">${totalCells.join('')}</row>`);
+
+ const merges = ['A1:R1', 'A2:R2', 'A3:R3', 'A4:R4', `A${totalRow}:B${totalRow}`];
+ return pavRnDoc(
+  `<worksheet xmlns="${pavRnNs}">` +
+  `<dimension ref="A1:R${totalRow}"/>` +
+  `<sheetViews><sheetView workbookViewId="0"${isFirst ? ' tabSelected="1"' : ''}/></sheetViews>` +
+  '<sheetFormatPr defaultRowHeight="21"/>' +
+  `<cols>${colsXml}</cols>` +
+  `<sheetData>${rowsXml.join('')}</sheetData>` +
+  `<mergeCells count="${merges.length}">${merges.map(ref => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>` +
+  '<printOptions horizontalCentered="1"/>' +
+  '<pageMargins left="0.2" right="0.2" top="0.25" bottom="0.25" header="0.15" footer="0.15"/>' +
+  '<pageSetup paperSize="9" scale="72" orientation="landscape"/>' +
+  '</worksheet>'
+ );
+}
+
+/**
+ * Build the Roadnet pavement XLSX workbook from a model returned by `buildPavementRoadnetReportModel`.
+ * @param {object} model
+ * @param {{ zip: (files: Record<string, string>) => any, columnScale?: number[] }} options
+ * @returns {{ blob: any, filename: string, sheetNames: string[] }}
+ */
+export function buildPavementRoadnetWorkbook(model, { zip, columnScale } = {}) {
+ if (!model || !Array.isArray(model.sheets) || !model.sheets.length) {
+  throw new Error('ไม่มีข้อมูลรายงานบัญชีลักษณะผิวทาง (Roadnet) สำหรับส่งออก');
+ }
+ const colScales = pavRnExpandScale(columnScale);
+ const sheetNames = model.sheets.map(s => s.sheetName);
+ const rel = (id, kind, target) => `<Relationship Id="rId${id}" Type="${pavRnRel}/${kind}" Target="${target}"/>`;
+ const override = (path, type) => `<Override PartName="/${path}" ContentType="${pavRnPart}${type}+xml"/>`;
+
+ const files = {
+  '[Content_Types].xml': pavRnDoc(
+   `<Types xmlns="${pavRnTypes}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+   '<Default Extension="xml" ContentType="application/xml"/>' +
+   override('xl/workbook.xml', 'sheet.main') +
+   override('xl/styles.xml', 'styles') +
+   model.sheets.map((_, i) => override(`xl/worksheets/sheet${i + 1}.xml`, 'worksheet')).join('') +
+   '</Types>'
+  ),
+  '_rels/.rels': pavRnDoc(`<Relationships xmlns="${pavRnPkg}">${rel(1, 'officeDocument', 'xl/workbook.xml')}</Relationships>`),
+  'xl/workbook.xml': pavRnDoc(
+   `<workbook xmlns="${pavRnNs}" xmlns:r="${pavRnRel}"><bookViews><workbookView activeTab="0"/></bookViews>` +
+   `<sheets>${model.sheets.map((s, i) => `<sheet name="${pavRnXml(s.sheetName)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>` +
+   '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'
+  ),
+  'xl/_rels/workbook.xml.rels': pavRnDoc(
+   `<Relationships xmlns="${pavRnPkg}">` +
+   model.sheets.map((_, i) => rel(i + 1, 'worksheet', `worksheets/sheet${i + 1}.xml`)).join('') +
+   rel(model.sheets.length + 1, 'styles', 'styles.xml') +
+   '</Relationships>'
+  ),
+  'xl/styles.xml': pavRnStyles()
+ };
+
+ model.sheets.forEach((s, i) => {
+  files[`xl/worksheets/sheet${i + 1}.xml`] = pavRnBuildSheetXml(s, i === 0, colScales);
+ });
+
+ return { blob: zip(files), filename: `${model.filenameStem}.xlsx`, sheetNames };
+}
+// General (มาตรฐาน) pavement XLSX workbook builder (22 columns A..V, 3-row merged header, A4 landscape).
+// Prefix all private symbols with pavGn* to avoid collisions in concatenated highway-controller.js bundle.
+
+const pavGnNs = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const pavGnRel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const pavGnPkg = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const pavGnTypes = 'http://schemas.openxmlformats.org/package/2006/content-types';
+const pavGnPart = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+
+// Template-matched column widths for A..V (22 columns).
+const pavGnBaseWidths = [
+ 11.14, 9.71, 28.43, 11.29, 10.43, 10.14, 10.71,
+ 9.0, 10.0, 8.43, 10.43, 9.43, 8.57, 7.71, 7.14, 7.0, 8.29, 9.14,
+ 10.14, 7.86, 18.0, 32.29
+];
+
+const pavGnHeaderMerges = [
+ 'A2:V2', 'A3:V3',
+ 'A5:A7', 'B5:B7', 'C5:C7',
+ 'D5:E5', 'D6:D7', 'E6:E7',
+ 'F5:F7', 'G5:G7',
+ 'H5:T5',
+ 'H6:H7', 'I6:I7', 'J6:J7', 'K6:K7', 'L6:L7', 'M6:M7', 'N6:N7', 'O6:O7', 'P6:P7', 'Q6:Q7',
+ 'S6:S7', 'T6:T7',
+ 'U5:U7', 'V5:V7'
+];
+const pavGnSurfaceTopHeaders = [
+ 'Conc.', 'AC.', 'Mod.  AC.', 'Cold  Mix', 'Micro  Seal', 'Slurry  Seal',
+ 'Cape  Seal', 'D.S.T.', 'S.S.T.', 'P.M.', 'Un.Std.'
+];
+const pavGnWidthGroups = [[0], [1], [2], [3, 4], [5], [6], [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19], [20], [21]];
+const pavGnExpandScale = columnScale => {
+ const ones = Array(22).fill(1);
+ const ok = x => typeof x === 'number' && Number.isFinite(x) && x >= 0.8 && x <= 1.5;
+ if (!Array.isArray(columnScale)) return ones;
+ if (columnScale.length === 22 && columnScale.every(ok)) return columnScale.slice();
+ if (columnScale.length === pavGnWidthGroups.length && columnScale.every(ok)) {
+  const out = ones.slice();
+  pavGnWidthGroups.forEach((idxs, gi) => idxs.forEach(ci => { out[ci] = columnScale[gi]; }));
+  return out;
+ }
+ return ones;
+};
+
+const pavGnXml = value => String(value ?? '')
+ .replace(/[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '')
+ .replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch]);
+const pavGnDoc = text => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + text;
+const pavGnColLetter = index => String.fromCharCode(65 + index);
+const pavGnFmtNum = n => (Number.isFinite(n) ? String(n) : '0');
+
+function pavGnStyles() {
+ const font = (name, size, bold = false) =>
+  `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="FF000000"/><name val="${name}"/><family val="2"/></font>`;
+ const fonts = [
+  font('Arial', 10, false),         // 0
+  font('TH SarabunPSK', 16, false), // 1
+  font('TH SarabunPSK', 16, true),  // 2
+  font('TH SarabunPSK', 18, true)   // 3
+ ];
+ const borderDef = edges =>
+  '<border>' + ['left', 'right', 'top', 'bottom', 'diagonal']
+   .map(edge => (edges.includes(edge[0]) ? `<${edge} style="thin"><color auto="1"/></${edge}>` : `<${edge}/>`))
+   .join('') + '</border>';
+ const borders = [borderDef(''), borderDef('lrtb'), borderDef('lrt'), borderDef('lrb'), borderDef('tb')];
+ const numFmts = '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.000"/></numFmts>';
+ // [fontId, borderId, horizontal, vertical, wrapText, numFmtId]
+ const xfDefs = [
+  [0, 0, '', '', false, 0],             // 0 default
+  [3, 0, 'center', 'center', false, 0], // 1 title
+  [2, 0, 'center', 'center', false, 0], // 2 subtitle
+  [2, 1, 'center', 'center', true, 0],  // 3 header boxed
+  [2, 2, 'center', 'center', true, 0],  // 4 header R6 (Un.Std.)
+  [2, 3, 'center', 'center', true, 0],  // 5 header R7 (P.M.)
+  [1, 1, 'center', 'center', false, 0], // 6 body center text
+  [1, 1, 'left', 'center', true, 0],    // 7 body left text (section name / note)
+  [1, 1, 'right', 'center', false, 164],// 8 body km 0.000
+  [1, 1, 'center', 'center', false, 0], // 9 body integer (lanes)
+  [2, 1, 'right', 'center', false, 164],// 10 subtotal / grand km 0.000
+  [2, 1, 'center', 'center', true, 0],  // 11 subtotal / grand label
+  [2, 1, 'left', 'center', true, 0]     // 12 total label left
+ ];
+ const xfs = xfDefs.map(([f, b, h, v, w, fmt]) =>
+  `<xf numFmtId="${fmt}" fontId="${f}" fillId="0" borderId="${b}" xfId="0"${f ? ' applyFont="1"' : ''}${b ? ' applyBorder="1"' : ''}${fmt ? ' applyNumberFormat="1"' : ''}${h ? ` applyAlignment="1"><alignment horizontal="${h}"${v ? ` vertical="${v}"` : ''}${w ? ' wrapText="1"' : ''}/></xf>` : '/>'}`
+ );
+ return pavGnDoc(
+  `<styleSheet xmlns="${pavGnNs}">${numFmts}<fonts count="${fonts.length}">${fonts.join('')}</fonts>` +
+  '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+  `<borders count="${borders.length}">${borders.join('')}</borders>` +
+  '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+  `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>` +
+  '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
+ );
+}
+
+const pavGnTextCell = (r, c, value, style) => {
+ const ref = `${pavGnColLetter(c)}${r}`;
+ if (value === '' || value == null) return `<c r="${ref}" s="${style}"/>`;
+ return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${pavGnXml(value)}</t></is></c>`;
+};
+
+const pavGnNumCell = (r, c, value, style) => {
+ const ref = `${pavGnColLetter(c)}${r}`;
+ if (value == null || value === '' || typeof value !== 'number' || !Number.isFinite(value)) return `<c r="${ref}" s="${style}"/>`;
+ return `<c r="${ref}" s="${style}"><v>${pavGnFmtNum(value)}</v></c>`;
+};
+
+const pavGnFormulaCell = (r, c, formula, cachedValue, style) =>
+ `<c r="${pavGnColLetter(c)}${r}" s="${style}"><f>${pavGnXml(formula)}</f><v>${pavGnFmtNum(cachedValue)}</v></c>`;
+
+const pavGnEmptyRowCells = (r, style) => Array.from({ length: 22 }, (_, c) => pavGnTextCell(r, c, '', style)).join('');
+
+const pavGnSumRefsFormula = (colLetter, rowNums) =>
+ rowNums.length ? rowNums.map(rn => `${colLetter}${rn}`).join('+') : '0';
+
+function pavGnBuildSheetXml(sheetData, isFirst, colScales) {
+ const colsXml = pavGnBaseWidths
+  .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${(w * (colScales[i] ?? 1)).toFixed(3)}" customWidth="1"/>`)
+  .join('');
+
+ const rowsXml = [];
+ rowsXml.push(`<row r="1" ht="10" customHeight="1">${pavGnEmptyRowCells(1, 0)}</row>`);
+ rowsXml.push(`<row r="2" ht="28" customHeight="1">${pavGnTextCell(2, 0, sheetData.title, 1)}</row>`);
+ rowsXml.push(`<row r="3" ht="24" customHeight="1">${pavGnTextCell(3, 0, sheetData.subtitle, 2)}</row>`);
+ rowsXml.push(`<row r="4" ht="10" customHeight="1">${pavGnEmptyRowCells(4, 0)}</row>`);
+
+ // 3-row merged header A5:V7
+ const r5 = Array(22).fill('').map((_, c) => pavGnTextCell(5, c, '', 3));
+ r5[0] = pavGnTextCell(5, 0, 'ทางหลวงหมายเลข', 3);
+ r5[1] = pavGnTextCell(5, 1, 'หมายเลขควบคุม', 3);
+ r5[2] = pavGnTextCell(5, 2, 'ตอน', 3);
+ r5[3] = pavGnTextCell(5, 3, 'ระหว่าง', 3);
+ r5[5] = pavGnTextCell(5, 5, 'ระยะทางจริง  (กม.)', 3);
+ r5[6] = pavGnTextCell(5, 6, 'จำนวนช่องจราจร', 3);
+ r5[7] = pavGnTextCell(5, 7, 'ชนิดผิวทางต่อ  2  ช่องจราจร', 3);
+ r5[20] = pavGnTextCell(5, 20, 'รวมระยะทางต่อ  2  ช่องจราจร', 3);
+ r5[21] = pavGnTextCell(5, 21, 'หมายเหตุ', 3);
+ rowsXml.push(`<row r="5" ht="26" customHeight="1">${r5.join('')}</row>`);
+
+ const r6 = Array(22).fill('').map((_, c) => pavGnTextCell(6, c, '', c === 17 ? 4 : 3));
+ r6[3] = pavGnTextCell(6, 3, 'กม.', 3);
+ r6[4] = pavGnTextCell(6, 4, 'กม.', 3);
+ pavGnSurfaceTopHeaders.forEach((label, idx) => {
+  r6[7 + idx] = pavGnTextCell(6, 7 + idx, label, idx === 10 ? 4 : 3);
+ });
+ r6[18] = pavGnTextCell(6, 18, 'รวมผิวลาดยาง', 3);
+ r6[19] = pavGnTextCell(6, 19, 'S.A.', 3);
+ rowsXml.push(`<row r="6" ht="24" customHeight="1">${r6.join('')}</row>`);
+
+ const r7 = Array(22).fill('').map((_, c) => pavGnTextCell(7, c, '', c === 17 ? 5 : 3));
+ r7[17] = pavGnTextCell(7, 17, 'P.M.', 5);
+ rowsXml.push(`<row r="7" ht="22" customHeight="1">${r7.join('')}</row>`);
+
+ let cursor = 8;
+ const subtotalRows = [];
+ const maintenanceRowNums = [];
+
+ for (const block of sheetData.sectionBlocks) {
+  if (!block.rows.length) continue;
+  const blockStart = cursor;
+  block.rows.forEach((row, idx) => {
+   const r = cursor++;
+   const isFirstInBlock = idx === 0;
+   if (!row.mission || row.mission === 'ทางบำรุง') maintenanceRowNums.push(r);
+
+   const rowCells = Array(22).fill('').map((_, c) => pavGnTextCell(r, c, '', 6));
+   rowCells[0] = pavGnTextCell(r, 0, isFirstInBlock ? block.routeCode : '', 6);
+   rowCells[1] = pavGnTextCell(r, 1, isFirstInBlock ? block.sectionCode : '', 6);
+   rowCells[2] = pavGnTextCell(r, 2, isFirstInBlock ? block.sectionName : '', 7);
+   rowCells[3] = pavGnTextCell(r, 3, row.kmStartLabel, 6);
+   rowCells[4] = pavGnTextCell(r, 4, row.kmEndLabel, 6);
+   rowCells[5] = pavGnFormulaCell(r, 5, `ROUND(SUBSTITUTE(E${r},"+",".")-SUBSTITUTE(D${r},"+","."),3)`, row.distanceKm, 8);
+   rowCells[6] = row.lanesTotal > 0 ? pavGnNumCell(r, 6, row.lanesTotal, 9) : pavGnTextCell(r, 6, '', 9);
+
+   for (const alloc of row.surfaceAllocations) {
+    const colIdx = alloc.isSa ? 19 : 7 + alloc.colIndex;
+    const shareExpr = row.laneMode === 'single' ? `G${r}/2` : `${alloc.laneCount}/2`;
+    rowCells[colIdx] = pavGnFormulaCell(r, colIdx, `ROUND(F${r}*${shareExpr},3)`, alloc.distanceKm, 8);
+   }
+   for (let c = 7; c <= 17; c++) {
+    if (rowCells[c].includes('s="6"')) rowCells[c] = pavGnTextCell(r, c, '', 8);
+   }
+   if (rowCells[19].includes('s="6"')) rowCells[19] = pavGnTextCell(r, 19, '', 8);
+
+   rowCells[18] = pavGnFormulaCell(r, 18, `ROUND(SUM(I${r}:R${r}),3)`, row.asphaltTotalKm, 8);
+   rowCells[20] = pavGnFormulaCell(r, 20, `ROUND(SUM(H${r}:R${r}),3)`, row.total2LaneKm, 8);
+   rowCells[21] = pavGnTextCell(r, 21, row.note, 7);
+
+   rowsXml.push(`<row r="${r}" ht="21.75" customHeight="1">${rowCells.join('')}</row>`);
+  });
+
+  const blockEnd = cursor - 1;
+  const subRow = cursor++;
+  subtotalRows.push(subRow);
+  const sub = block.subtotal;
+  const subCells = Array(22).fill('').map((_, c) => pavGnTextCell(subRow, c, '', 11));
+  subCells[5] = pavGnFormulaCell(subRow, 5, `SUM(F${blockStart}:F${blockEnd})`, sub.distanceKm, 10);
+  for (let i = 0; i < 11; i++) {
+   const col = 7 + i;
+   if (sub.surfaceByCol[i] > 0) {
+    const letter = pavGnColLetter(col);
+    subCells[col] = pavGnFormulaCell(subRow, col, `SUM(${letter}${blockStart}:${letter}${blockEnd})`, sub.surfaceByCol[i], 10);
+   } else {
+    subCells[col] = pavGnTextCell(subRow, col, '', 10);
+   }
+  }
+  subCells[18] = pavGnFormulaCell(subRow, 18, `SUM(S${blockStart}:S${blockEnd})`, sub.asphaltTotalKm, 10);
+  if (sub.saKm > 0) {
+   subCells[19] = pavGnFormulaCell(subRow, 19, `SUM(T${blockStart}:T${blockEnd})`, sub.saKm, 10);
+  } else {
+   subCells[19] = pavGnTextCell(subRow, 19, '', 10);
+  }
+  subCells[20] = pavGnFormulaCell(subRow, 20, `SUM(U${blockStart}:U${blockEnd})`, sub.total2LaneKm, 10);
+  rowsXml.push(`<row r="${subRow}" ht="22" customHeight="1">${subCells.join('')}</row>`);
+
+  // Blank separator row between section blocks (and before summary totals).
+  const sepRow = cursor++;
+  rowsXml.push(`<row r="${sepRow}" ht="12" customHeight="1">${pavGnEmptyRowCells(sepRow, 0)}</row>`);
+ }
+
+ const buildSummaryRow = (r, label, totalObj, targetRowNums) => {
+  const cells = Array(22).fill('').map((_, c) => pavGnTextCell(r, c, '', 11));
+  cells[2] = pavGnTextCell(r, 2, label, 12);
+  cells[5] = pavGnFormulaCell(r, 5, pavGnSumRefsFormula('F', targetRowNums), totalObj.distanceKm, 10);
+  for (let i = 0; i < 11; i++) {
+   const col = 7 + i;
+   if (totalObj.surfaceByCol[i] > 0) {
+    cells[col] = pavGnFormulaCell(r, col, pavGnSumRefsFormula(pavGnColLetter(col), targetRowNums), totalObj.surfaceByCol[i], 10);
+   } else {
+    cells[col] = pavGnTextCell(r, col, '', 10);
+   }
+  }
+  cells[18] = pavGnFormulaCell(r, 18, pavGnSumRefsFormula('S', targetRowNums), totalObj.asphaltTotalKm, 10);
+  if (totalObj.saKm > 0) {
+   cells[19] = pavGnFormulaCell(r, 19, pavGnSumRefsFormula('T', targetRowNums), totalObj.saKm, 10);
+  } else {
+   cells[19] = pavGnTextCell(r, 19, '', 10);
+  }
+  cells[20] = pavGnFormulaCell(r, 20, pavGnSumRefsFormula('U', targetRowNums), totalObj.total2LaneKm, 10);
+  return `<row r="${r}" ht="23" customHeight="1">${cells.join('')}</row>`;
+ };
+
+ const maintRow = cursor++;
+ const maintRefs = sheetData.allMaintenance ? subtotalRows : maintenanceRowNums;
+ rowsXml.push(buildSummaryRow(maintRow, 'รวมทางบำรุง', sheetData.maintenanceTotal, maintRefs));
+
+ const grandRow = cursor++;
+ rowsXml.push(buildSummaryRow(grandRow, 'รวมระยะทางควบคุมทั้งสิ้น', sheetData.grandTotal, subtotalRows));
+
+ return pavGnDoc(
+  `<worksheet xmlns="${pavGnNs}">` +
+  `<dimension ref="A1:V${grandRow}"/>` +
+  `<sheetViews><sheetView workbookViewId="0"${isFirst ? ' tabSelected="1"' : ''}/></sheetViews>` +
+  '<sheetFormatPr defaultRowHeight="21"/>' +
+  `<cols>${colsXml}</cols>` +
+  `<sheetData>${rowsXml.join('')}</sheetData>` +
+  `<mergeCells count="${pavGnHeaderMerges.length}">${pavGnHeaderMerges.map(ref => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>` +
+  '<printOptions horizontalCentered="1"/>' +
+  '<pageMargins left="0.15" right="0.15" top="0.2" bottom="0.2" header="0.1" footer="0.1"/>' +
+  '<pageSetup paperSize="9" scale="54" orientation="landscape"/>' +
+  '</worksheet>'
+ );
+}
+
+/**
+ * Build the General (มาตรฐาน) pavement XLSX workbook from a model returned by `buildPavementGeneralReportModel`.
+ * @param {object} model
+ * @param {{ zip: (files: Record<string, string>) => any, columnScale?: number[] }} options
+ * @returns {{ blob: any, filename: string, sheetNames: string[] }}
+ */
+export function buildPavementGeneralWorkbook(model, { zip, columnScale } = {}) {
+ if (!model || !Array.isArray(model.sheets) || !model.sheets.length) {
+  throw new Error('ไม่มีข้อมูลรายงานบัญชีรายละเอียดลักษณะผิวทางสำหรับส่งออก');
+ }
+ const colScales = pavGnExpandScale(columnScale);
+ const sheetNames = model.sheets.map(s => s.sheetName);
+ const rel = (id, kind, target) => `<Relationship Id="rId${id}" Type="${pavGnRel}/${kind}" Target="${target}"/>`;
+ const override = (path, type) => `<Override PartName="/${path}" ContentType="${pavGnPart}${type}+xml"/>`;
+
+ const files = {
+  '[Content_Types].xml': pavGnDoc(
+   `<Types xmlns="${pavGnTypes}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+   '<Default Extension="xml" ContentType="application/xml"/>' +
+   override('xl/workbook.xml', 'sheet.main') +
+   override('xl/styles.xml', 'styles') +
+   model.sheets.map((_, i) => override(`xl/worksheets/sheet${i + 1}.xml`, 'worksheet')).join('') +
+   '</Types>'
+  ),
+  '_rels/.rels': pavGnDoc(`<Relationships xmlns="${pavGnPkg}">${rel(1, 'officeDocument', 'xl/workbook.xml')}</Relationships>`),
+  'xl/workbook.xml': pavGnDoc(
+   `<workbook xmlns="${pavGnNs}" xmlns:r="${pavGnRel}"><bookViews><workbookView activeTab="0"/></bookViews>` +
+   `<sheets>${model.sheets.map((s, i) => `<sheet name="${pavGnXml(s.sheetName)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>` +
+   '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'
+  ),
+  'xl/_rels/workbook.xml.rels': pavGnDoc(
+   `<Relationships xmlns="${pavGnPkg}">` +
+   model.sheets.map((_, i) => rel(i + 1, 'worksheet', `worksheets/sheet${i + 1}.xml`)).join('') +
+   rel(model.sheets.length + 1, 'styles', 'styles.xml') +
+   '</Relationships>'
+  ),
+  'xl/styles.xml': pavGnStyles()
+ };
+
+ model.sheets.forEach((s, i) => {
+  files[`xl/worksheets/sheet${i + 1}.xml`] = pavGnBuildSheetXml(s, i === 0, colScales);
+ });
+
+ return { blob: zip(files), filename: `${model.filenameStem}.xlsx`, sheetNames };
+}
+// A4 Landscape SVG/Canvas report renderer for Pavement General (22 cols) and Roadnet (18 cols).
+// Prefix all private symbols with pavRd* to avoid collisions in concatenated highway-controller.js bundle.
+// Zero cross-file imports so both standalone ESM and tools.mjs concatenation work identically.
+
+const pavRdWidth = 297 * 96 / 25.4;
+const pavRdHeight = 210 * 96 / 25.4;
+const pavRdLeft = 20;
+const pavRdRight = pavRdWidth - 20;
+const pavRdSpan = pavRdRight - pavRdLeft;
+const pavRdFont = 'TH SarabunPSK';
+const pavRdMeasureSize = 16;
+
+/** Reference font loaded before calling measure(text) for pavement report layouts. */
+export const pavementReportFont = pavRdMeasureSize + 'px "' + pavRdFont + '"';
+
+const pavRdEscMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const pavRdEscape = value => String(value ?? '').replace(/[&<>"']/g, c => pavRdEscMap[c]);
+const pavRdSegmenter = new Intl.Segmenter('th', { granularity: 'grapheme' });
+
+// Mirror workbook base column widths and logical scale groups (PAVEMENT_COLUMN_WIDTH_GROUPS).
+const pavRdGeneralBaseWidths = [
+ 11.14, 9.71, 28.43, 11.29, 10.43, 10.14, 10.71,
+ 9.0, 10.0, 8.43, 10.43, 9.43, 8.57, 7.71, 7.14, 7.0, 8.29, 9.14,
+ 10.14, 7.86, 18.0, 32.29
+];
+const pavRdGeneralWidthGroups = [[0], [1], [2], [3, 4], [5], [6], [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19], [20], [21]];
+const pavRdGeneralSurfaceHeaders = [
+ 'Conc.', 'AC.', 'Mod.\nAC.', 'Cold\nMix', 'Micro\nSeal', 'Slurry\nSeal',
+ 'Cape\nSeal', 'D.S.T.', 'S.S.T.', 'P.M.', 'Un.Std.'
+];
+
+const pavRdRoadnetBaseWidths = [
+ 9.5, 9.5, 10.5, 11.5, 6.5, 7.5, 7.5, 24.125, 11.5,
+ 6.5, 9.5, 9.5, 14.375, 6.5, 10, 10, 10, 21
+];
+const pavRdRoadnetWidthGroups = [[0, 1], [2, 3], [4, 5, 6], [7, 8], [9, 10], [11, 12], [13], [14, 15, 16], [17]];
+const pavRdRoadnetDefaultHeaders = [
+ 'เริ่ม', 'สิ้นสุด', 'ระยะทาง (กม.)', 'ระยะทางต่อ 2 ช่องจราจร (กม.)',
+ 'ช่อง', 'ช่องซ้าย', 'ช่องขวา', 'ประเภทฉนวนกั้นกลาง', 'ความกว้างฉนวนกั้นกลาง',
+ 'Eq', 'ภารกิจ', 'ประเภททาง', 'ลักษณะทาง', 'ผิว',
+ 'ตำบล', 'อำเภอ', 'จังหวัด', 'หมายเหตุ'
+];
+
+const pavRdValidScale = x => typeof x === 'number' && Number.isFinite(x) && x >= 0.8 && x <= 1.5;
+
+const pavRdComputeEdges = (baseWidths, groups, columnScale) => {
+ const count = baseWidths.length;
+ const scales = Array(count).fill(1);
+ if (Array.isArray(columnScale)) {
+  if (columnScale.length === count) {
+   for (let i = 0; i < count; i++) {
+    if (pavRdValidScale(columnScale[i])) scales[i] = columnScale[i];
+   }
+  } else if (columnScale.length === groups.length) {
+   groups.forEach((idxs, gi) => {
+    const s = pavRdValidScale(columnScale[gi]) ? columnScale[gi] : 1;
+    for (const ci of idxs) scales[ci] = s;
+   });
+  }
+ }
+ const widths = baseWidths.map((w, i) => w * scales[i]);
+ const total = widths.reduce((a, b) => a + b, 0);
+ const edges = [pavRdLeft];
+ for (const w of widths) edges.push(edges.at(-1) + (pavRdSpan * w) / total);
+ edges[edges.length - 1] = pavRdRight;
+ return edges;
+};
+
+const pavRdMeasureAt = (measure, text, fontSize) => {
+ const str = String(text ?? '');
+ if (!str) return 0;
+ return measure(str) * (fontSize / pavRdMeasureSize);
+};
+
+const pavRdFittedSize = (measure, text, colWidth, baseSize, pad = 5) => {
+ const str = String(text ?? '');
+ if (!str) return baseSize;
+ const measured = pavRdMeasureAt(measure, str, baseSize);
+ const avail = Math.max(1, colWidth - pad);
+ if (measured <= avail) return baseSize;
+ return Math.max(7, (baseSize * avail) / measured);
+};
+
+const pavRdWrapText = (value, maxWidth, fontSize, measure) => {
+ const raw = String(value ?? '');
+ if (!raw) return [''];
+ const limit = Math.max(1, maxWidth);
+ const lines = [];
+ for (const paragraph of raw.split(/\r?\n/u)) {
+  let line = '';
+  const tokens = paragraph.split(/(\s+)/u).filter(Boolean);
+  for (const token of tokens) {
+   if (/^\s+$/u.test(token)) {
+    if (line && pavRdMeasureAt(measure, line + token, fontSize) <= limit) line += token;
+    else if (line) { lines.push(line.trimEnd()); line = ''; }
+    continue;
+   }
+   if (line && pavRdMeasureAt(measure, line + token, fontSize) <= limit) { line += token; continue; }
+   if (line) { lines.push(line.trimEnd()); line = ''; }
+   if (pavRdMeasureAt(measure, token, fontSize) <= limit) { line = token; continue; }
+   for (const { segment } of pavRdSegmenter.segment(token)) {
+    const next = line ? line + segment : segment.trimStart();
+    if (line && pavRdMeasureAt(measure, next, fontSize) > limit) {
+     lines.push(line.trimEnd());
+     line = segment.trimStart();
+    } else {
+     line = next;
+    }
+   }
+  }
+  lines.push(line.trimEnd());
+ }
+ return lines.length ? lines : [''];
+};
+
+const pavRdFmtKm = value => (typeof value === 'number' && Number.isFinite(value) ? value.toFixed(3) : '');
+const pavRdFmtKmNonZero = value => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value.toFixed(3) : '');
+const pavRdFmtIntOrBlank = value => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? String(value) : '');
+const pavRdFmtDash = value => {
+ if (value == null) return '-';
+ const s = String(value).trim();
+ return s === '' ? '-' : s;
+};
+const pavRdFmtMedianWidth = value => {
+ if (value === '-' || value == null || value === '') return '-';
+ return typeof value === 'number' && Number.isFinite(value) ? String(value) : String(value);
+};
+
+const pavRdMakeCanvasOps = commands => ({
+ text(value, x, y, size, align = 'center', bold = false) {
+  if (value !== '' && value != null) {
+   commands.push({ type: 'text', text: String(value), x, y, size, align, bold });
+  }
+ },
+ line(x, y, x2, y2) {
+  commands.push({ type: 'line', x, y, x2, y2 });
+ }
+});
+
+/**
+ * Lay out the General (มาตรฐาน) 22-column pavement report onto A4 landscape pages.
+ * Repeats the 3-row merged header (A5:V7 structure) on every page and preserves subtotals and totals.
+ * @param {object} model Output of buildPavementGeneralReportModel
+ * @param {(text: string) => number} measure Width measurer using pavementReportFont
+ * @param {number[]} [columnScale=[]] 9-group or 22-column scale factors in [0.8..1.5]
+ * @returns {{ pages: Array<{ width: number, height: number, commands: object[] }> }}
+ */
+export function layoutPavementGeneralReport(model, measure, columnScale = []) {
+ if (!model || !Array.isArray(model.sheets) || !model.sheets.length) {
+  throw new Error('ไม่พบรายการบัญชีผิวทางตามตัวกรอง');
+ }
+ const edges = pavRdComputeEdges(pavRdGeneralBaseWidths, pavRdGeneralWidthGroups, columnScale);
+ const center = i => (edges[i] + edges[i + 1]) / 2;
+ const colW = i => edges[i + 1] - edges[i];
+
+ const titleY = 34;
+ const subtitleY = 54;
+ const tableTop = 64;
+ const headerH = 54; // 3 rows x 18px
+ const headRow1End = tableTop + 18;
+ const headRow2End = tableTop + 36;
+ const headBottom = tableTop + headerH;
+ const bodyBottom = pavRdHeight - 28;
+ const bodySize = 11.5;
+ const headerSize = 11;
+ const lineStep = 14;
+ const minRowH = 20;
+ const sepH = 8;
+
+ const drawHeader = (ops, sheet) => {
+  ops.text(sheet.title, pavRdWidth / 2, titleY, 18, 'center', true);
+  ops.text(sheet.subtitle, pavRdWidth / 2, subtitleY, 14, 'center', true);
+
+  // Outer horizontal borders and merged header band lines
+  ops.line(edges[0], tableTop, edges[22], tableTop);
+  ops.line(edges[3], headRow1End, edges[5], headRow1End);
+  ops.line(edges[7], headRow1End, edges[20], headRow1End);
+  ops.line(edges[0], headBottom, edges[22], headBottom);
+
+  // Vertical header dividers matching merged spans A5:V7
+  for (let i = 0; i <= 22; i++) {
+   const startY = i === 4 || (i >= 8 && i <= 19) ? headRow1End : tableTop;
+   ops.line(edges[i], startY, edges[i], headBottom);
+  }
+
+  // Helper to center wrapped lines inside a header cell box
+  const boxLabel = (label, xLeft, xRight, yTop, yBottom, size = headerSize) => {
+   const lines = label.includes('\n') ? label.split('\n') : pavRdWrapText(label, xRight - xLeft - 4, size, measure);
+   const startY = (yTop + yBottom) / 2 - ((lines.length - 1) * (size + 1)) / 2 + size * 0.34;
+   const cx = (xLeft + xRight) / 2;
+   lines.forEach((ln, idx) => {
+    const fs = pavRdFittedSize(measure, ln, xRight - xLeft, size, 3);
+    ops.text(ln, cx, startY + idx * (size + 1), fs, 'center', true);
+   });
+  };
+
+  boxLabel('ทางหลวง\nหมายเลข', edges[0], edges[1], tableTop, headBottom);
+  boxLabel('หมายเลข\nควบคุม', edges[1], edges[2], tableTop, headBottom);
+  boxLabel('ตอน', edges[2], edges[3], tableTop, headBottom);
+  boxLabel('ระหว่าง', edges[3], edges[5], tableTop, headRow1End);
+  boxLabel('กม.', edges[3], edges[4], headRow1End, headBottom);
+  boxLabel('กม.', edges[4], edges[5], headRow1End, headBottom);
+  boxLabel('ระยะทางจริง\n(กม.)', edges[5], edges[6], tableTop, headBottom);
+  boxLabel('จำนวน\nช่องจราจร', edges[6], edges[7], tableTop, headBottom);
+  boxLabel('ชนิดผิวทางต่อ 2 ช่องจราจร', edges[7], edges[20], tableTop, headRow1End);
+
+  pavRdGeneralSurfaceHeaders.forEach((label, idx) => {
+   if (idx === 10) {
+    // R6: Un.Std., R7: P.M. (matching Excel template R6/R7)
+    boxLabel('Un.Std.', edges[17], edges[18], headRow1End, headRow2End, 10.5);
+    boxLabel('P.M.', edges[17], edges[18], headRow2End, headBottom, 10.5);
+   } else {
+    boxLabel(label, edges[7 + idx], edges[8 + idx], headRow1End, headBottom, 10.5);
+   }
+  });
+
+  boxLabel('รวมผิว\nลาดยาง', edges[18], edges[19], headRow1End, headBottom, 10.5);
+  boxLabel('S.A.', edges[19], edges[20], headRow1End, headBottom, 10.5);
+  boxLabel('รวมระยะทางต่อ\n2 ช่องจราจร', edges[20], edges[21], tableTop, headBottom, 10.5);
+  boxLabel('หมายเหตุ', edges[21], edges[22], tableTop, headBottom);
+ };
+
+ const drawFullGridRowLines = (ops, yTop, yBottom) => {
+  ops.line(edges[0], yBottom, edges[22], yBottom);
+  for (let i = 0; i <= 22; i++) ops.line(edges[i], yTop, edges[i], yBottom);
+ };
+
+ const drawTotalRow = (ops, yTop, rowH, label, totalObj) => {
+  const baseline = yTop + rowH / 2 + bodySize * 0.34;
+  if (label) {
+   const fs = pavRdFittedSize(measure, label, colW(2), bodySize, 6);
+   ops.text(label, edges[2] + 4, baseline, fs, 'left', true);
+  }
+  const fTxt = pavRdFmtKm(totalObj.distanceKm);
+  ops.text(fTxt, edges[6] - 3, baseline, pavRdFittedSize(measure, fTxt, colW(5), bodySize, 4), 'right', true);
+  for (let i = 0; i < 11; i++) {
+   const txt = pavRdFmtKmNonZero(totalObj.surfaceByCol[i]);
+   if (txt) {
+    ops.text(txt, edges[8 + i] - 2.5, baseline, pavRdFittedSize(measure, txt, colW(7 + i), bodySize, 3), 'right', true);
+   }
+  }
+  const sTxt = pavRdFmtKm(totalObj.asphaltTotalKm);
+  ops.text(sTxt, edges[19] - 2.5, baseline, pavRdFittedSize(measure, sTxt, colW(18), bodySize, 3), 'right', true);
+  const tTxt = pavRdFmtKmNonZero(totalObj.saKm);
+  if (tTxt) {
+   ops.text(tTxt, edges[20] - 2.5, baseline, pavRdFittedSize(measure, tTxt, colW(19), bodySize, 3), 'right', true);
+  }
+  const uTxt = pavRdFmtKm(totalObj.total2LaneKm);
+  ops.text(uTxt, edges[21] - 3, baseline, pavRdFittedSize(measure, uTxt, colW(20), bodySize, 4), 'right', true);
+  drawFullGridRowLines(ops, yTop, yTop + rowH);
+ };
+
+ const pages = [];
+ for (const sheet of model.sheets) {
+  const nonEmptyBlocks = (sheet.sectionBlocks || []).filter(b => Array.isArray(b.rows) && b.rows.length > 0);
+  if (!nonEmptyBlocks.length) continue;
+
+  let cur = null;
+  const openPage = () => {
+   const commands = [];
+   const ops = pavRdMakeCanvasOps(commands);
+   drawHeader(ops, sheet);
+   cur = { commands, ops, y: headBottom, hasRows: false };
+   pages.push(cur);
+  };
+  openPage();
+
+  for (let bi = 0; bi < nonEmptyBlocks.length; bi++) {
+   const block = nonEmptyBlocks[bi];
+   if (bi > 0 && cur.hasRows) {
+    if (cur.y + sepH + minRowH > bodyBottom) {
+     openPage();
+    } else {
+     cur.y += sepH;
+     // Draw top rule for the next block after the blank gap
+     cur.ops.line(edges[0], cur.y, edges[22], cur.y);
+    }
+   }
+
+   let showSectionHeader = true;
+   for (let ri = 0; ri < block.rows.length; ri++) {
+    const row = block.rows[ri];
+    const isContinued = ri > 0 && showSectionHeader;
+    const secNameText = showSectionHeader ? block.sectionName + (isContinued ? ' (ต่อ)' : '') : '';
+    const nameLines = secNameText ? pavRdWrapText(secNameText, colW(2) - 8, bodySize, measure) : [''];
+    const noteLines = row.note ? pavRdWrapText(row.note, colW(21) - 8, bodySize, measure) : [''];
+    const rowH = Math.max(minRowH, Math.max(nameLines.length, noteLines.length) * lineStep + 6);
+
+    if (cur.y + rowH > bodyBottom && cur.hasRows) {
+     openPage();
+     const contLines = ri > 0 ? pavRdWrapText(block.sectionName + ' (ต่อ)', colW(2) - 8, bodySize, measure) : nameLines;
+     const contH = Math.max(minRowH, Math.max(contLines.length, noteLines.length) * lineStep + 6);
+     if (cur.y + contH > bodyBottom) throw new Error('ข้อมูลในแถวบัญชีผิวทางยาวเกินพื้นที่หน้ากระดาษ');
+     drawDataRow(cur.ops, cur.y, contH, block, row, contLines, noteLines, true);
+     cur.y += contH;
+     cur.hasRows = true;
+     showSectionHeader = false;
+     continue;
+    }
+    if (cur.y + rowH > bodyBottom) throw new Error('ข้อมูลในแถวบัญชีผิวทางยาวเกินพื้นที่หน้ากระดาษ');
+    drawDataRow(cur.ops, cur.y, rowH, block, row, nameLines, noteLines, showSectionHeader);
+    cur.y += rowH;
+    cur.hasRows = true;
+    showSectionHeader = false;
+   }
+
+   // Subtotal row for the section block
+   if (cur.y + minRowH > bodyBottom) openPage();
+   drawTotalRow(cur.ops, cur.y, minRowH, `รวมตอน ${block.sectionCode}`, block.subtotal);
+   cur.y += minRowH;
+  }
+
+  // Final maintenance & grand totals kept together when possible
+  const summaryH = minRowH * 2;
+  if (cur.y + sepH + summaryH > bodyBottom) {
+   openPage();
+  } else {
+   cur.y += sepH;
+   cur.ops.line(edges[0], cur.y, edges[22], cur.y);
+  }
+  drawTotalRow(cur.ops, cur.y, minRowH, 'รวมทางบำรุง', sheet.maintenanceTotal);
+  cur.y += minRowH;
+  drawTotalRow(cur.ops, cur.y, minRowH, 'รวมระยะทางควบคุมทั้งสิ้น', sheet.grandTotal);
+  cur.y += minRowH;
+ }
+
+ function drawDataRow(ops, yTop, rowH, block, row, nameLines, noteLines, showHeader) {
+  const baseline = yTop + Math.min(rowH / 2 + bodySize * 0.34, 14.5);
+  if (showHeader) {
+   ops.text(block.routeCode, center(0), baseline, pavRdFittedSize(measure, block.routeCode, colW(0), bodySize, 3), 'center');
+   ops.text(block.sectionCode, center(1), baseline, pavRdFittedSize(measure, block.sectionCode, colW(1), bodySize, 3), 'center');
+   nameLines.forEach((ln, idx) => {
+    const y = nameLines.length === 1 ? yTop + rowH / 2 + bodySize * 0.34 : yTop + 13 + idx * lineStep;
+    ops.text(ln, edges[2] + 4, y, pavRdFittedSize(measure, ln, colW(2), bodySize, 6), 'left');
+   });
+  }
+  ops.text(row.kmStartLabel, center(3), baseline, pavRdFittedSize(measure, row.kmStartLabel, colW(3), bodySize, 3), 'center');
+  ops.text(row.kmEndLabel, center(4), baseline, pavRdFittedSize(measure, row.kmEndLabel, colW(4), bodySize, 3), 'center');
+  const fTxt = pavRdFmtKm(row.distanceKm);
+  ops.text(fTxt, edges[6] - 3, baseline, pavRdFittedSize(measure, fTxt, colW(5), bodySize, 4), 'right');
+  const gTxt = pavRdFmtIntOrBlank(row.lanesTotal);
+  if (gTxt) ops.text(gTxt, center(6), baseline, pavRdFittedSize(measure, gTxt, colW(6), bodySize, 3), 'center');
+
+  for (let i = 0; i < 11; i++) {
+   const txt = pavRdFmtKmNonZero(row.surfaceByCol[i]);
+   if (txt) {
+    ops.text(txt, edges[8 + i] - 2.5, baseline, pavRdFittedSize(measure, txt, colW(7 + i), bodySize, 3), 'right');
+   }
+  }
+  const sTxt = pavRdFmtKm(row.asphaltTotalKm);
+  ops.text(sTxt, edges[19] - 2.5, baseline, pavRdFittedSize(measure, sTxt, colW(18), bodySize, 3), 'right');
+  const tTxt = pavRdFmtKmNonZero(row.saKm);
+  if (tTxt) {
+   ops.text(tTxt, edges[20] - 2.5, baseline, pavRdFittedSize(measure, tTxt, colW(19), bodySize, 3), 'right');
+  }
+  const uTxt = pavRdFmtKm(row.total2LaneKm);
+  ops.text(uTxt, edges[21] - 3, baseline, pavRdFittedSize(measure, uTxt, colW(20), bodySize, 4), 'right');
+
+  noteLines.forEach((ln, idx) => {
+   if (!ln) return;
+   const y = noteLines.length === 1 ? yTop + rowH / 2 + bodySize * 0.34 : yTop + 13 + idx * lineStep;
+   ops.text(ln, edges[21] + 4, y, pavRdFittedSize(measure, ln, colW(21), bodySize, 6), 'left');
+  });
+  drawFullGridRowLines(ops, yTop, yTop + rowH);
+ }
+
+ if (!pages.length) throw new Error('ไม่พบรายการบัญชีผิวทางตามตัวกรอง');
+ const total = pages.length;
+ const dateFooter = model.dateLabel ? `ข้อมูล ณ วันที่ ${model.dateLabel}` : '';
+ return {
+  pages: pages.map((p, i) => {
+   p.ops.text(`หน้าที่ ${i + 1}/${total}`, pavRdRight, 20, 12, 'right', false);
+   if (dateFooter) p.ops.text(dateFooter, pavRdRight, pavRdHeight - 12, 11, 'right', false);
+   return { width: pavRdWidth, height: pavRdHeight, commands: p.commands };
+  })
+ };
+}
+
+/**
+ * Lay out the Roadnet 18-column pavement report onto A4 landscape pages (1+ page per control section).
+ * Displays '-' for blank fields and renders the 'รวม' row summing columns C and D.
+ * @param {object} model Output of buildPavementRoadnetReportModel
+ * @param {(text: string) => number} measure Width measurer using pavementReportFont
+ * @param {number[]} [columnScale=[]] 9-group or 18-column scale factors in [0.8..1.5]
+ * @returns {{ pages: Array<{ width: number, height: number, commands: object[] }> }}
+ */
+export function layoutPavementRoadnetReport(model, measure, columnScale = []) {
+ if (!model || !Array.isArray(model.sheets) || !model.sheets.length) {
+  throw new Error('ไม่พบรายการบัญชีผิวทางตามตัวกรอง');
+ }
+ const edges = pavRdComputeEdges(pavRdRoadnetBaseWidths, pavRdRoadnetWidthGroups, columnScale);
+ const center = i => (edges[i] + edges[i + 1]) / 2;
+ const colW = i => edges[i + 1] - edges[i];
+
+ const bodySize = 11.5;
+ const headerSize = 11;
+ const lineStep = 14.5;
+ const headerLineStep = 13.5;
+ const minRowH = 21;
+ const bodyBottom = pavRdHeight - 28;
+ // Alignment per column index A..R: C,D right; H,J,K,L,M,O,P,Q,R left; rest center.
+ const leftCols = new Set([7, 17]);
+ const rightCols = new Set([2, 3]);
+
+ const pages = [];
+ for (const sheet of model.sheets) {
+  const headers = Array.isArray(sheet.headers) && sheet.headers.length === 18 ? sheet.headers : pavRdRoadnetDefaultHeaders;
+  const wrappedHeaders = headers.map((label, i) => pavRdWrapText(label, colW(i) - 6, headerSize, measure));
+  const headerH = Math.max(38, Math.max(...wrappedHeaders.map(lines => lines.length)) * headerLineStep + 10);
+  const subtitleLines = pavRdWrapText(sheet.subtitle, pavRdSpan - 12, 14, measure);
+  const tableTop = Math.max(66, 48 + subtitleLines.length * 18 + 6);
+  const headBottom = tableTop + headerH;
+  if (headBottom + minRowH > bodyBottom) {
+   throw new Error('หัวรายงานบัญชีผิวทางยาวเกินพื้นที่หน้ากระดาษ');
+  }
+
+  const drawHeader = (ops, continued) => {
+   ops.text(sheet.title + (continued ? ' (ต่อ)' : ''), pavRdWidth / 2, 32, 18, 'center', true);
+   subtitleLines.forEach((ln, idx) => {
+    ops.text(ln, pavRdWidth / 2, 52 + idx * 18, 14, 'center', true);
+   });
+   ops.line(edges[0], tableTop, edges[18], tableTop);
+   ops.line(edges[0], headBottom, edges[18], headBottom);
+   for (let i = 0; i <= 18; i++) ops.line(edges[i], tableTop, edges[i], headBottom);
+   wrappedHeaders.forEach((lines, i) => {
+    const startY = tableTop + headerH / 2 - ((lines.length - 1) * headerLineStep) / 2 + headerSize * 0.34;
+    lines.forEach((ln, idx) => {
+     const fs = pavRdFittedSize(measure, ln, colW(i), headerSize, 3);
+     ops.text(ln, center(i), startY + idx * headerLineStep, fs, 'center', true);
+    });
+   });
+  };
+
+  const rows = Array.isArray(sheet.rows) ? sheet.rows : [];
+  const formattedRows = rows.map(r => [
+   pavRdFmtDash(r.kmStartLabel),
+   pavRdFmtDash(r.kmEndLabel),
+   pavRdFmtKm(r.distanceKm),
+   pavRdFmtKm(r.twoLaneKm),
+   pavRdFmtIntOrBlank(r.lanesTotal) || '-',
+   pavRdFmtIntOrBlank(r.lanesLeft) || '-',
+   pavRdFmtIntOrBlank(r.lanesRight) || '-',
+   pavRdFmtDash(r.medianType),
+   pavRdFmtMedianWidth(r.medianWidth),
+   pavRdFmtDash(r.eq),
+   pavRdFmtDash(r.mission),
+   pavRdFmtDash(r.roadType),
+   pavRdFmtDash(r.roadForm),
+   pavRdFmtDash(r.surfaceType),
+   pavRdFmtDash(r.tambon),
+   pavRdFmtDash(r.amphoe),
+   pavRdFmtDash(r.province),
+   pavRdFmtDash(r.note)
+  ]);
+
+  let cur = null;
+  const openPage = continued => {
+   const commands = [];
+   const ops = pavRdMakeCanvasOps(commands);
+   drawHeader(ops, continued);
+   cur = { commands, ops, y: headBottom, hasRows: false };
+   pages.push(cur);
+  };
+  openPage(false);
+
+  for (let ri = 0; ri < formattedRows.length; ri++) {
+   const vals = formattedRows[ri];
+   const wrapped = vals.map((v, ci) =>
+    leftCols.has(ci) ? pavRdWrapText(v, colW(ci) - 8, bodySize, measure) : [v]
+   );
+   const rowH = Math.max(minRowH, Math.max(...wrapped.map(ls => ls.length)) * lineStep + 6);
+   if (cur.y + rowH > bodyBottom && cur.hasRows) {
+    openPage(true);
+   }
+   if (cur.y + rowH > bodyBottom) throw new Error('ข้อมูลในแถว Roadnet ยาวเกินพื้นที่หน้ากระดาษ');
+
+   const yTop = cur.y;
+   const yBottom = yTop + rowH;
+   wrapped.forEach((lines, ci) => {
+    lines.forEach((ln, idx) => {
+     if (!ln) return;
+     const y = lines.length === 1 ? yTop + rowH / 2 + bodySize * 0.34 : yTop + 13 + idx * lineStep;
+     if (rightCols.has(ci)) {
+      opsText(ln, edges[ci + 1] - 3, y, pavRdFittedSize(measure, ln, colW(ci), bodySize, 4), 'right');
+     } else if (leftCols.has(ci)) {
+      opsText(ln, edges[ci] + 4, y, pavRdFittedSize(measure, ln, colW(ci), bodySize, 6), 'left');
+     } else {
+      opsText(ln, center(ci), y, pavRdFittedSize(measure, ln, colW(ci), bodySize, 4), 'center');
+     }
+    });
+   });
+   function opsText(txt, x, y, fs, align) {
+    cur.ops.text(txt, x, y, fs, align, false);
+   }
+   cur.ops.line(edges[0], yBottom, edges[18], yBottom);
+   for (let i = 0; i <= 18; i++) cur.ops.line(edges[i], yTop, edges[i], yBottom);
+   cur.y = yBottom;
+   cur.hasRows = true;
+  }
+
+  // Total row ("รวม") merging A..B, summing C and D.
+  if (cur.y + minRowH > bodyBottom && cur.hasRows) openPage(true);
+  const tyTop = cur.y;
+  const tyBot = tyTop + minRowH;
+  const tyBase = tyTop + minRowH / 2 + bodySize * 0.34;
+  cur.ops.text('รวม', (edges[0] + edges[2]) / 2, tyBase, bodySize, 'center', true);
+  const cTot = pavRdFmtKm(sheet.totalDistanceKm);
+  const dTot = pavRdFmtKm(sheet.totalTwoLaneKm);
+  cur.ops.text(cTot, edges[3] - 3, tyBase, pavRdFittedSize(measure, cTot, colW(2), bodySize, 4), 'right', true);
+  cur.ops.text(dTot, edges[4] - 3, tyBase, pavRdFittedSize(measure, dTot, colW(3), bodySize, 4), 'right', true);
+  cur.ops.line(edges[0], tyBot, edges[18], tyBot);
+  for (let i = 0; i <= 18; i++) {
+   if (i === 1) continue; // A:B merged for "รวม"
+   cur.ops.line(edges[i], tyTop, edges[i], tyBot);
+  }
+  cur.y = tyBot;
+ }
+
+ if (!pages.length) throw new Error('ไม่พบรายการบัญชีผิวทางตามตัวกรอง');
+ const total = pages.length;
+ const dateFooter = model.dateLabel ? `ข้อมูล ณ วันที่ ${model.dateLabel}` : '';
+ return {
+  pages: pages.map((p, i) => {
+   p.ops.text(`หน้าที่ ${i + 1}/${total}`, pavRdRight, 20, 12, 'right', false);
+   if (dateFooter) p.ops.text(dateFooter, pavRdRight, pavRdHeight - 12, 11, 'right', false);
+   return { width: pavRdWidth, height: pavRdHeight, commands: p.commands };
+  })
+ };
+}
+
+/** Existing documentImageBlobs() consumes the same physical A4 landscape pages as iframe print. */
+export function pavementImageDocument(layout) {
+ return layout;
+}
+
+/** Render A4 landscape SVG pages isolated with .pavement-report-paper so portrait ROW print CSS does not collide. */
+export function pavementReportHTML({ pages }) {
+ const css = '<style>@page pavementLandscapePage{size:A4 landscape;margin:0}.pavement-report-paper{display:block;width:297mm;height:210mm;background:#fff;color:#000;flex:none}.pavement-report-paper svg{display:block;width:100%;height:100%}@media print{body.p301-print-body:has(.pavement-report-paper){page:pavementLandscapePage;margin:0;padding:0}.pavement-report-paper{break-inside:avoid}.pavement-report-paper+.pavement-report-paper{break-before:page}}</style>';
+ return css + pages.map(({ width, height, commands }, i) =>
+  `<section class="pavement-report-paper" aria-label="หน้าที่ ${i + 1}/${pages.length}"><svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" font-family="${pavRdFont}" fill="currentColor">${commands.map(c =>
+   c.type === 'line'
+    ? `<line x1="${c.x}" y1="${c.y}" x2="${c.x2}" y2="${c.y2}" stroke="currentColor" stroke-width=".7"/>`
+    : `<text x="${c.x}" y="${c.y}" font-size="${c.size}" font-weight="${c.bold ? 700 : 400}" text-anchor="${c.align === 'left' ? 'start' : c.align === 'right' ? 'end' : 'middle'}">${pavRdEscape(c.text)}</text>`
+  ).join('')}</svg></section>`
+ ).join('');
+}
 import { resolveRowReportGroups } from './row-report-sections.js';
 
 /**
@@ -2512,61 +4148,75 @@ async function openHighwayImportBatch(batchId){
 }
 
 const rowReportWidthKey='pn-weekly:row-report-widths:v1';
+const pavementReportWidthKey='pn-weekly:pavement-report-widths:v1';
 const rowReportWidthLabels={
  general:['ลำดับที่','ชื่อตอน','ตอนควบคุม','ระหว่าง กม. - กม.','ซ้ายทาง','ขวาทาง','รวม'],
  roadnet:['กม.เริ่มต้น','กม.สิ้นสุด','ความกว้างทั้งหมด','เขตทางซ้าย','เขตทางขวา','หลักฐานอ้างอิง','สถานะ','หมายเหตุ']
 };
+const reportWidthConfig=scope=>scope==='pavement'
+ ?{key:pavementReportWidthKey,labels:PAVEMENT_REPORT_WIDTH_LABELS}
+ :{key:rowReportWidthKey,labels:rowReportWidthLabels};
 let lastRowReportTemplate='general';
-const defaultRowReportWidths=kind=>rowReportWidthLabels[kind].map(()=>100);
-function getRowReportWidths(kind){
+let lastPavementReportTemplate='general';
+const defaultRowReportWidths=(kind,scope='row')=>reportWidthConfig(scope).labels[kind].map(()=>100);
+function getRowReportWidths(kind,scope='row'){
+ const cfg=reportWidthConfig(scope);
  try{
-  const values=JSON.parse(localStorage.getItem(rowReportWidthKey)||'{}')[kind];
-  if(Array.isArray(values)&&values.length===rowReportWidthLabels[kind].length&&values.every(v=>Number.isInteger(v)&&v>=80&&v<=150))return values;
+  const values=JSON.parse(localStorage.getItem(cfg.key)||'{}')[kind];
+  if(Array.isArray(values)&&values.length===cfg.labels[kind].length&&values.every(v=>Number.isInteger(v)&&v>=80&&v<=150))return values;
  }catch{}
- return defaultRowReportWidths(kind);
+ return defaultRowReportWidths(kind,scope);
 }
-function saveRowReportWidths(kind,values){
- let stored={};try{stored=JSON.parse(localStorage.getItem(rowReportWidthKey)||'{}')||{};}catch{}
- localStorage.setItem(rowReportWidthKey,JSON.stringify({...stored,[kind]:values}));
+function saveRowReportWidths(kind,values,scope='row'){
+ const key=reportWidthConfig(scope).key;
+ let stored={};try{stored=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
+ localStorage.setItem(key,JSON.stringify({...stored,[kind]:values}));
 }
 function rowReportSettingsMarkup(){
  const action=host.renderModalAction;
  return '<section class="hw-row-form-settings" id="hw-row-settings-panel" hidden aria-label="ตั้งค่าแบบฟอร์ม"><p class="hint">ความกว้างเทียบกับแบบเดิม (%) · บันทึกแยกตามรูปแบบในเบราว์เซอร์นี้</p><div class="hw-row-width-grid" id="hw-row-width-fields"></div><p role="status" id="hw-row-width-status" class="hint"></p><div class="dialog-actions">'+
  action('retry',{id:'hw-row-width-reset',label:'คืนค่าเริ่มต้น'})+action('save',{id:'hw-row-width-save',label:'บันทึกค่ารูปแบบ'})+'</div></section>';
 }
-function bindRowReportSettings(choice,onSave=()=>{}){
+function bindRowReportSettings(choice,onSave=()=>{},scope='row'){
  const $=host.$,panel=$('#hw-row-settings-panel'),fields=$('#hw-row-width-fields'),status=$('#hw-row-width-status');
- const draw=(values=getRowReportWidths(choice.value))=>{
-  fields.innerHTML=rowReportWidthLabels[choice.value].map((label,i)=>'<label class="field">'+label+' (%)<input type="number" min="80" max="150" step="1" required data-row-report-width="'+i+'" value="'+values[i]+'"></label>').join('');
+ const draw=(values=getRowReportWidths(choice.value,scope))=>{
+  fields.innerHTML=reportWidthConfig(scope).labels[choice.value].map((label,i)=>'<label class="field">'+label+' (%)<input type="number" min="80" max="150" step="1" required data-row-report-width="'+i+'" value="'+values[i]+'"></label>').join('');
   status.textContent='';
  };
- $('#hw-row-width-reset').onclick=()=>draw(defaultRowReportWidths(choice.value));
+ $('#hw-row-width-reset').onclick=()=>draw(defaultRowReportWidths(choice.value,scope));
  $('#hw-row-width-save').onclick=()=>{
   const inputs=[...fields.querySelectorAll('input')];
   if(inputs.some(x=>!x.checkValidity())){status.textContent='กรุณาระบุความกว้าง 80–150% ทุกช่อง';inputs.find(x=>!x.checkValidity())?.focus();return;}
-  try{saveRowReportWidths(choice.value,inputs.map(x=>Number(x.value)));status.textContent='บันทึกค่ารูปแบบนี้แล้ว';onSave();}
+  try{saveRowReportWidths(choice.value,inputs.map(x=>Number(x.value)),scope);status.textContent='บันทึกค่ารูปแบบนี้แล้ว';onSave();}
   catch{status.textContent='ไม่สามารถบันทึกค่าในเบราว์เซอร์นี้';}
  };
  draw();
  return {panel,draw};
 }
-function openRowFormSettings(){
+function openFormSettingsDialog(title,scope){
  const $=host.$;
- host.modal('ตั้งค่าแบบฟอร์มบัญชีเขตทาง','<label class="field">รูปแบบรายงาน<select id="hw-row-settings-template"><option value="general">มาตรฐาน</option><option value="roadnet">Roadnet</option></select></label>'+rowReportSettingsMarkup());
- const choice=$('#hw-row-settings-template');choice.value=lastRowReportTemplate;
- const settings=bindRowReportSettings(choice);
+ host.modal(title,'<label class="field">รูปแบบรายงาน<select id="hw-row-settings-template"><option value="general">มาตรฐาน</option><option value="roadnet">Roadnet</option></select></label>'+rowReportSettingsMarkup());
+ const choice=$('#hw-row-settings-template');
+ choice.value=scope==='pavement'?lastPavementReportTemplate:lastRowReportTemplate;
+ const settings=bindRowReportSettings(choice,()=>{},scope);
  settings.panel.hidden=false;
- choice.onchange=()=>{lastRowReportTemplate=choice.value;settings.draw();};
+ choice.onchange=()=>{if(scope==='pavement')lastPavementReportTemplate=choice.value;else lastRowReportTemplate=choice.value;settings.draw();};
 }
+const openRowFormSettings=()=>openFormSettingsDialog('ตั้งค่าแบบฟอร์มบัญชีเขตทาง','row');
+const openPavementFormSettings=()=>openFormSettingsDialog('ตั้งค่าแบบฟอร์มบัญชีผิวทาง','pavement');
 
-function openHighwayReportDialog(label,{pending=false}={}){
+function openHighwayReportDialog(label,{pending=false,previewTitle='ตัวอย่างรายงานบัญชีเขตทาง'}={}){
  const actions=(0,host.renderModalAction);
- const reportType='<label class="field">รูปแบบรายงาน<select id="hw-row-report-template"><option value="general">มาตรฐาน</option><option value="roadnet">Roadnet</option></select></label>';
- const dialogText=reportType+(pending?'':actions('edit',{id:'hw-row-report-settings',label:'ตั้งค่าแบบฟอร์ม'})+rowReportSettingsMarkup())+'<p class="hint" role="status" id="hw-row-report-status">'+(pending?'ยังไม่มีเทมเพลตรายงานสำหรับตารางนี้':'')+'</p><div class="dialog-actions hw-report-actions">'+
+ const reportType='<label class="field hw-report-template-field">รูปแบบรายงาน<select id="hw-row-report-template"><option value="general">มาตรฐาน</option><option value="roadnet">Roadnet</option></select></label>';
+ const settingsBtn=pending?'':actions('edit',{id:'hw-row-report-settings',label:'ตั้งค่าแบบฟอร์ม'});
+ const exportButtons='<div class="dialog-actions hw-report-actions">'+
   actions('export',{id:'hw-row-report-xlsx',label:'ดาวน์โหลด Excel',variant:'primary',disabled:pending})+
   '<span id="hw-row-report-print-actions">'+actions('print',{id:'hw-row-report-print',label:'พิมพ์ / บันทึก PDF',disabled:true})+
-  actions('export',{id:'hw-row-report-image',label:'ดาวน์โหลดภาพ',disabled:true})+'</span></div>'+
-  (pending?'':'<iframe id="hw-row-report-preview" class="p301-preview" title="ตัวอย่างรายงานบัญชีเขตทาง" hidden></iframe>');
+  actions('export',{id:'hw-row-report-image',label:'ดาวน์โหลดภาพ',disabled:true})+'</span></div>';
+ const dialogText='<div class="hw-report-toolbar"><div class="hw-report-toolbar-main">'+reportType+settingsBtn+'</div>'+exportButtons+'</div>'+
+  (pending?'':rowReportSettingsMarkup())+
+  '<p class="hint hw-report-status" role="status" id="hw-row-report-status">'+(pending?'ยังไม่มีเทมเพลตรายงานสำหรับตารางนี้':'')+'</p>'+
+  (pending?'':'<iframe id="hw-row-report-preview" class="p301-preview hw-report-preview" title="'+(0,host.esc)(previewTitle)+'" hidden></iframe>');
  (0,host.modal)('พิมพ์ / รายงาน'+label,dialogText);
  for(const [id,short] of [['xlsx','Excel'],['print','PDF'],['image','ภาพ']]){
   const action=(0,host.$)('#hw-row-report-'+id);
@@ -2579,7 +4229,7 @@ function openHighwayReportDialog(label,{pending=false}={}){
  }
 }
 function openPendingHighwayTableReport(){
- const labels={search:'ค้นหาและสรุป',routes:'ทะเบียนสายทาง',sections:'ตอนควบคุม',pavement:'บัญชีผิวทาง'};
+ const labels={search:'ค้นหาและสรุป',routes:'ทะเบียนสายทาง',sections:'ตอนควบคุม'};
  const label=labels[highwayState.tab];
  if(label)openHighwayReportDialog(label,{pending:true});
 }
@@ -2677,6 +4327,108 @@ const $=host.$,choice=$('#hw-row-report-template'),status=$('#hw-row-report-stat
   finally{imageBusy=false;if(open()&&usable())image.disabled=!loaded;}
  };
 
+}
+
+function openPavementReport(){
+ const usesScope=deferredRowReads()||deferPavementReads;
+ const token=usesScope?rowScope():null,control=highwayState.registryData,source=highwayState.pavementSegments,filters=JSON.stringify(highwayState.pavementFilters);
+ const pavementReady=()=>!pavementStatus()||pavementStatus()==='ready';
+ const usable=()=>host.view==='highways'&&highwayState.tab==='pavement'&&host.online&&host.cloudMode&&
+  highwayState.loaded&&!highwayState.loading&&!highwayState.error&&!highwayState.isSyntheticFallback&&pavementReady()&&
+  (!usesScope||sameRowScope(token,rowScope()))&&highwayState.registryData===control&&highwayState.pavementSegments===source&&JSON.stringify(highwayState.pavementFilters)===filters;
+ if(!usable())return (0,host.toast)('บัญชีผิวทางยังไม่พร้อม กรุณาโหลดข้อมูลล่าสุดแล้วลองใหม่',true);
+ const vm=hwPavementViewModel();
+ if(!vm.filteredSegments.length)return (0,host.toast)('ไม่พบรายการบัญชีผิวทางตามตัวกรอง',true);
+ const rawById=new Map((source||[]).map(row=>[String(row.id),row]));
+ if(vm.filteredSegments.some(row=>{const raw=rawById.get(String(row.id));return !raw||raw.isReadOnlySample||(raw.sourceSystem??raw.source_system)==='synthetic_phase2_sample';}))
+  return (0,host.toast)('ไม่สามารถส่งออกรายงานที่มีข้อมูลตัวอย่าง',true);
+ // Preserve canonical filtered order while keeping raw DB-only fields (eq, mission, lane_details, road_type/form).
+ const rows=vm.filteredSegments.map(row=>{
+  const raw=rawById.get(String(row.id))??{};
+  const laneDetails=Array.isArray(row.laneDetails)&&row.laneDetails.length?row.laneDetails:(Array.isArray(raw.lane_details)?raw.lane_details:(Array.isArray(raw.laneDetails)?raw.laneDetails:[]));
+  return {...row,laneDetails,eq:row.eq??raw.eq??null,mission:row.mission??raw.mission??null,roadType:row.recordedRoadType||raw.road_type||raw.roadType||row.roadType||'',roadForm:row.roadForm||raw.road_form||raw.roadForm||'',note:row.note||raw.note||''};
+ });
+ const ids=new Set(rows.map(row=>row.sectionId));
+ const sections=vm.sectionOptions.filter(s=>ids.has(s.id)&&s.isActive);
+ const depots=control.depots||[],depotId=highwayState.pavementFilters.depotId,depotName=depotId?depots.find(d=>String(d.id)===String(depotId))?.name:'';
+ if(depotId&&!depotName)return (0,host.toast)('ไม่พบชื่อหมวดทางหลวงที่เลือก กรุณาโหลดข้อมูลล่าสุด',true);
+ const sectionIds=vm.selectedSectionIds,asOf=new Date(),zip=host.zip;
+ openHighwayReportDialog('บัญชีผิวทาง',{previewTitle:'ตัวอย่างรายงานบัญชีผิวทาง'});
+ const $=host.$,choice=$('#hw-row-report-template'),status=$('#hw-row-report-status'),save=$('#hw-row-report-xlsx');
+ const frame=$('#hw-row-report-preview'),print=$('#hw-row-report-print'),image=$('#hw-row-report-image'),printActions=$('#hw-row-report-print-actions');
+ const general=()=>choice.value==='general';
+ const scales=()=>getRowReportWidths(choice.value,'pavement').map(v=>v/100);
+ const settings=bindRowReportSettings(choice,()=>{layout=null;loaded=false;previewVersion++;paint();},'pavement');
+ $('#hw-row-report-settings').onclick=()=>{settings.panel.hidden=!settings.panel.hidden;if(!settings.panel.hidden)settings.draw();};
+ const open=()=>choice.isConnected&&choice.closest('dialog')?.open;
+ let model,roadnetModel,layout,resolvedGroups,loaded=false,preparing=false,imageBusy=false,previewVersion=0;
+ const fresh=()=>{
+  if(!open())return false;
+  if(usable())return true;
+  save.disabled=true;if(print)print.disabled=image.disabled=true;
+  status.textContent='ข้อมูลหรือตัวกรองเปลี่ยน กรุณาปิดแล้วเปิดรายงานใหม่';return false;
+ };
+ const reportInput={rows,sections,depots,depotName,asOf,sectionIds};
+ const resolveSections=input=>resolvedGroups??=resolveRowReportGroups(input);
+ const generalReportModel=()=>model??=buildPavementGeneralReportModel(reportInput,{formatStation:host.pnRowChainage.format,resolveSections});
+ const roadnetReportModel=()=>roadnetModel??=buildPavementRoadnetReportModel(reportInput,{formatStation:host.pnRowChainage.format,resolveSections});
+ const selectedModel=()=>general()?generalReportModel():roadnetReportModel();
+ const emit=(data,filename,type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')=>(0,host.download)(data,filename,type,{timestamp:false,preserveSpaces:true});
+ const paint=()=>{
+  if(!fresh())return;
+  save.disabled=false;
+  try{status.textContent='ใช้ทุกรายการตามตัวกรองปัจจุบัน '+rows.length+' รายการ · '+resolveSections(reportInput).length+' ตอนควบคุม'+(vm.sectionScopeWarning?' · '+vm.sectionScopeWarning:'');}
+  catch(e){save.disabled=true;status.textContent=e.message;return;}
+  if(!frame)return;
+  frame.hidden=!loaded;printActions.hidden=false;
+  print.disabled=!loaded;image.disabled=!loaded||imageBusy;
+  if(!layout&&!preparing)void preview();
+ };
+ const preview=async()=>{
+  preparing=true;const version=previewVersion,kind=choice.value;
+  try{
+   const current=selectedModel();
+   await document.fonts.load(pavementReportFont);
+   if(!fresh()||kind!==choice.value||version!==previewVersion)return;
+   const canvas=document.createElement('canvas').getContext('2d');
+   canvas.font=pavementReportFont;
+   layout=(kind==='general'?layoutPavementGeneralReport:layoutPavementRoadnetReport)(current,text=>canvas.measureText(text).width,scales());
+   frame.onload=async()=>{
+    const doc=frame.contentDocument;
+    if(!doc?.querySelector('.pavement-report-paper'))return;
+    await doc.fonts.ready;
+    if(!fresh()||version!==previewVersion)return;
+    doc.title=current.filenameStem;loaded=true;paint();
+   };
+   frame.srcdoc=(0,host.p301PreviewHTML)(pavementReportHTML(layout));
+  }catch(e){if(open()&&version===previewVersion)status.textContent=e.message;}
+  finally{preparing=false;if(version!==previewVersion&&open())paint();}
+ };
+ choice.onchange=()=>{lastPavementReportTemplate=choice.value;settings.draw();layout=null;loaded=false;previewVersion++;paint();};paint();
+ save.onclick=()=>{
+  if(!fresh())return;
+  try{
+   const {blob,filename}=general()?buildPavementGeneralWorkbook(generalReportModel(),{zip,columnScale:scales()}):
+    buildPavementRoadnetWorkbook(roadnetReportModel(),{zip,columnScale:scales()});
+   emit(blob,filename);
+  }catch(e){status.textContent=e.message;}
+ };
+ if(print)print.onclick=()=>{if(fresh()&&loaded)frame.contentWindow.print();};
+ if(image)image.onclick=async()=>{
+  if(!fresh()||!loaded||imageBusy)return;
+  const version=previewVersion;imageBusy=true;image.disabled=true;
+  try{
+   const images=await (0,host.documentImageBlobs)(pavementImageDocument(layout)),stem=selectedModel().filenameStem;
+   if(!fresh()||version!==previewVersion)return;
+   if(images.length===1)emit(images[0],stem+'.png','image/png');
+   else{
+    const files={};
+    for(const [i,blob] of images.entries())files[stem+'-หน้า-'+(i+1)+'.png']=new Uint8Array(await blob.arrayBuffer());
+    if(fresh()&&version===previewVersion)emit(zip(files),stem+'.zip','application/zip');
+   }
+  }catch(e){if(open()&&version===previewVersion)status.textContent=e.message;}
+  finally{imageBusy=false;if(open()&&usable())image.disabled=!loaded;}
+ };
 }
 
 function highwayBulkDeleteReason(owner,ids){
@@ -3035,7 +4787,8 @@ function bindHighways(){
   const act=btn.dataset.hwAction;
   if(act==='row-report')openRowReport();
   else if(act==='row-form-settings')openRowFormSettings();
-  else if(act==='table-report')openPendingHighwayTableReport();
+  else if(act==='pavement-form-settings')openPavementFormSettings();
+  else if(act==='table-report')highwayState.tab==='pavement'?openPavementReport():openPendingHighwayTableReport();
   else if(act==='add-route')openHighwayRouteDialog();
   else if(act==='add-section')openHighwaySectionDialog();
   else if(act==='refresh')void (0, host.withButtonLock)(btn,()=>loadHighwayRegistry(true),e=>(0, host.toast)(e.message,true));

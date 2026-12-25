@@ -1023,6 +1023,7 @@ ${hwMapUtilities()}
       ${reportButton()}
       ${transferMenu('นำเข้า/ส่งออก', `<button type="button" class="btn" data-hw-import-csv>นำเข้า CSV</button><button type="button" class="btn" data-hw-go-import="pavement_xml">นำเข้า XML/GML</button><button type="button" class="btn${pf.depotId ? ' hw-depot-export' : ''}" data-hw-export="pavement-csv" ${pavSegments.length ? '' : 'disabled'}>${pf.depotId ? 'ส่งออก CSV ตามตัวกรอง' : 'ส่งออก CSV (เพื่อดูข้อมูล)'}</button><button type="button" class="btn" data-hw-export="pavement-geojson" ${pavSegments.length ? '' : 'disabled'}>ส่งออก GeoJSON</button>`,{anchored:true})}
       ${PN_PAVEMENT_FORM_ENABLED&&!isSynthetic?addToolbarButton('data-hw-add-pavement-entry','เพิ่มบัญชีผิวทาง'):''}
+      <button type="button" class="btn pn-management-action hw-row-form-settings-desktop" data-hw-action="pavement-form-settings">${miniIcon('edit')}<span>ตั้งค่าแบบฟอร์ม</span></button>
      </div>
     </div>
     <div class="table-scroll">
